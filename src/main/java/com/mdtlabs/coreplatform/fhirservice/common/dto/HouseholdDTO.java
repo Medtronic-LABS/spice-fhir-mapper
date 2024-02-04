@@ -1,0 +1,30 @@
+package com.mdtlabs.coreplatform.fhirservice.common.dto;
+
+import java.util.List;
+
+import lombok.Data;
+
+/**
+ * <p>
+ * This is a DTO class for Household entity.
+ * </p>
+ *
+ * @author Nandhakumar karthikeyan Created on Feb 05, 2024.
+ */
+@Data
+public class HouseholdDTO {
+
+    private Long id;
+    private Long householdNo;
+    private String name;
+    private Long villageId;
+    private String landmark;
+    private String headPhoneNumber;
+    private Integer noOfPeople;
+    private boolean ownedHandWashingFacilityWithSoap;
+    private boolean ownedTreatedBedNet;
+    private Boolean ownedAnImprovedLatrine;
+    private Integer bedNetCount;
+    private List<HouseholdMemberDTO> householdMembers;
+    private String houseHoldUUID;
+}

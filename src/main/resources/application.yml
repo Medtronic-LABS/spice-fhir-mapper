@@ -1,0 +1,13 @@
+server:
+  servlet:
+    contextPath: /
+    session:
+      persistent: true
+  port: 8092
+  
+app:
+  connectionTimeOut: 30000
+  readTimeOut: 30000
+  fhir-server-url: ${HAPI_SERVER_URL}
+  auth-service: ${ADMIN_SERVICE}  
+

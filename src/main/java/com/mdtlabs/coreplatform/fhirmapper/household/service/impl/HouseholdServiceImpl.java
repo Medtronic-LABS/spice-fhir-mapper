@@ -1,9 +1,9 @@
-package com.mdtlabs.coreplatform.fhirservice.household.service.impl;
+package com.mdtlabs.coreplatform.fhirmapper.household.service.impl;
 
 import java.util.List;
 import java.util.Objects;
 
-import com.mdtlabs.coreplatform.fhirservice.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,11 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.fhirservice.common.Constants;
-import com.mdtlabs.coreplatform.fhirservice.common.dto.HouseholdDTO;
-import com.mdtlabs.coreplatform.fhirservice.common.utils.RestTemplateUtil;
-import com.mdtlabs.coreplatform.fhirservice.fhirMapper.FhirMapper;
-import com.mdtlabs.coreplatform.fhirservice.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestTemplateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;

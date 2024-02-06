@@ -1,24 +1,24 @@
-package com.mdtlabs.coreplatform.fhirservice;
+package com.mdtlabs.coreplatform.fhirmapper;
+
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/**
- * <p>
- * In this class is the entry point for user authentication and authorization.
- * </p>
- *
- * @author Nandhakumar
- * @since 05 Feb 2024
- */
+
 @Configuration
 @EnableWebSecurity
 public class SecurityConfiguration {
@@ -47,17 +47,29 @@ public class SecurityConfiguration {
         return source;
     }
 
+
     /**
-     * This method is used to filter request.
+     * This method is used  to filter request.
      *
      * @param http - http request
      * @return SecurityFilterChain - security filter chain
      * @throws Exception - exception
      */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf((csrf) -> csrf.disable()).sessionManagement((session) -> session
-                .sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+    public SecurityFilterChain filterChain(HttpSecurity http, AuthenticationFilter authenticationFilter
+    ) throws Exception {
+
+        http.cors(Customizer.withDefaults())
+                .authorizeHttpRequests((requests) -> requests.anyRequest().authenticated())
+                .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .exceptionHandling((exception) -> exception
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))).sessionManagement((session) -> {
+                            session.sessionCreationPolicy(SessionCreationPolicy.STATELESS);
+                        }
+                ).csrf((csrf) -> {
+                    csrf.disable();
+                }).httpBasic(Customizer.withDefaults());
+        
         return http.build();
     }
 

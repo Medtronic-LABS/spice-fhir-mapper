@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice.message;
+package com.mdtlabs.coreplatform.fhirmapper.message;
 
 /**
  * <p>

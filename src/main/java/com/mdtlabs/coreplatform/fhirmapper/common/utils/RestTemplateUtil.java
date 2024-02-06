@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice.common.utils;
+package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;

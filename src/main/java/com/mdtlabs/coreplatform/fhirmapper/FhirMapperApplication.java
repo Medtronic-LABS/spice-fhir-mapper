@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice;
+package com.mdtlabs.coreplatform.fhirmapper;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

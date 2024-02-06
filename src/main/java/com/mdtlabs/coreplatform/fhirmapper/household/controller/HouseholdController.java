@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice.household.controller;
+package com.mdtlabs.coreplatform.fhirmapper.household.controller;
 
 import java.util.List;
 
@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.mdtlabs.coreplatform.fhirservice.common.dto.HouseholdDTO;
-import com.mdtlabs.coreplatform.fhirservice.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 
 /**
  * <p>

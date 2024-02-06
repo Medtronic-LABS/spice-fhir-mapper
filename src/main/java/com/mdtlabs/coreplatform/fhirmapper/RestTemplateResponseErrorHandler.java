@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice;
+package com.mdtlabs.coreplatform.fhirmapper;
 
 import java.io.IOException;
 

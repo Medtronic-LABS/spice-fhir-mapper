@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice.common.dto;
+package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.List;
 

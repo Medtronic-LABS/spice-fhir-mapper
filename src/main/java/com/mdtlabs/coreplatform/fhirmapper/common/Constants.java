@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice.common;
+package com.mdtlabs.coreplatform.fhirmapper.common;
 
 /**
  * <p>

@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice.fhirMapper;
+package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,8 +18,8 @@ import org.hl7.fhir.r4.model.Group.GroupMemberComponent;
 import org.hl7.fhir.r4.model.Group.GroupType;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.fhirservice.common.Constants;
-import com.mdtlabs.coreplatform.fhirservice.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 
 /**
  * <p>

@@ -1,8 +1,8 @@
-package com.mdtlabs.coreplatform.fhirservice.household.service;
+package com.mdtlabs.coreplatform.fhirmapper.household.service;
 
 import java.util.List;
 
-import com.mdtlabs.coreplatform.fhirservice.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import org.springframework.http.ResponseEntity;
 
 /**

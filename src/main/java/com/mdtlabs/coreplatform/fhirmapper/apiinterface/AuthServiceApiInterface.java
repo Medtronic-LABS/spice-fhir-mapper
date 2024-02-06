@@ -1,10 +1,13 @@
-package com.mdtlabs.coreplatform.fhirservice.apiinterface;
+package com.mdtlabs.coreplatform.fhirmapper.apiinterface;
 
+import com.mdtlabs.coreplatform.commonservice.common.Constants;
+import feign.FeignException;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.ContextsDTO;
+import org.springframework.web.bind.annotation.RequestHeader;
 
 /**
  * <p>
@@ -17,5 +20,5 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.ContextsDTO;
 public interface AuthServiceApiInterface {
 
     @PostMapping("/authenticate")
-    public ContextsDTO validateToken(@RequestBody String token) throws Exception;
+    public ContextsDTO validateToken(@RequestHeader(Constants.AUTHORIZATION) String token, @RequestHeader(Constants.CLIENT) String client) throws FeignException;
 }

@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirservice.apiinterface;
+package com.mdtlabs.coreplatform.fhirmapper.apiinterface;
 
 import java.util.Map;
 
@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * @author Nandhakumar karthikeyan created on Feb 05, 2024
  */
-@FeignClient(name = "fhir-service", url = "${app.fhir-server-url}")
+@FeignClient(name = "fhir-server", url = "${app.fhir-server-url}")
 public interface FhirApiInterface {
 
     @PostMapping("/fhir")

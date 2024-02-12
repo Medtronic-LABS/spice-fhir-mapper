@@ -1,9 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.service;
 
-import java.util.List;
-
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
-import org.springframework.http.ResponseEntity;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 
 /**
  * <p>
@@ -23,6 +21,39 @@ public interface HouseholdService {
      * @param householdDTO A list of HouseholdDTO objects.
      * @return The method is returning a ResponseEntity object with a generic type of String.
      */
-    public ResponseEntity createHousehold(List<HouseholdDTO> householdDTO);
+    HouseholdDTO createHousehold(HouseholdDTO householdDTO);
+
+    /**
+     * The function updates a household using a list of household DTOs and returns a ResponseEntity with a
+     * string.
+     *
+     * @param householdDTO A list of HouseholdDTO objects.
+     * @return The method is returning a ResponseEntity object with a generic type of String.
+     */
+    HouseholdDTO updateHousehold(HouseholdDTO householdDTO);
+
+    /**
+     * To get household details
+     *
+     * @param householdId A HouseholdDTO objects.
+     * @return The method is returning a HouseholdDTO object.
+     */
+    HouseholdDTO getHousehold(String householdDTO);
+
+    /**
+     * To create household member
+     *
+     * @param HouseholdMemberDTO A HouseholdDTO Member.
+     * @return The method is returning a HouseholdMemberDTO object.
+     */
+    HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO);
+
+    /**
+     * To create household member
+     *
+     * @param HouseholdMemberDTO A HouseholdDTO Member.
+     * @return The method is returning a HouseholdMemberDTO object.
+     */
+    HouseholdMemberDTO updateHouseholdMember(HouseholdMemberDTO householdMemberDTO);
 
 }

@@ -1,28 +1,36 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.service.impl;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
+import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.parser.IParser;
+import ca.uhn.fhir.rest.client.api.IGenericClient;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.Group;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Reference;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestTemplateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 
-import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.parser.IParser;
+import javax.xml.transform.stream.StreamSource;
 
 /**
  * <p>
@@ -42,21 +50,186 @@ public class HouseholdServiceImpl implements HouseholdService {
     private FhirMapper fhirMapper;
 
     @Autowired
-    private RestTemplateUtil restTemplate;
+    private FhirUtils fhirUtils;
+
+    @Autowired
+    private RestApiUtil restApiUtil;
 
     @Override
-    public ResponseEntity createHousehold(List<HouseholdDTO> householdDTO) {
-        FhirContext fhirContext = new FhirContext();
-        Bundle bundle = fhirMapper.setGroupAndRelatedPerson(householdDTO);
-        IParser parser = fhirContext.newJsonParser();
-        String bundleDto = parser.encodeResourceToString(bundle);
-
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(Constants.CLIENT, CommonUtil.getClient());
-        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<String> requestEntity = new HttpEntity<>(bundleDto, headers);
-        return restTemplate.postRequest(fhirServerUrl, requestEntity, FhirResponseDTO.class);
+    public HouseholdDTO createHousehold(HouseholdDTO householdDTO) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        UUID uuid = UUID.randomUUID();
+        Group group = fhirMapper.setGroup(householdDTO, new Group());
+        String deviceUrl = postBundleDevice(uuid.toString(), householdDTO, bundle);
+        group.addMember(new Group.GroupMemberComponent().setEntity(new Reference(deviceUrl)));
+        householdDTO.getHouseholdMembers().forEach(member -> {
+            String memberUrl = postBundleHouseholdMember(member, bundle);
+            fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, member);
+        });
+        fhirUtils.setBundle(Constants.FHIR_RESOURCE_GROUP + Constants.BACK_SLASH
+                + Constants.FHIR_BASE_URL + Constants.FHIR_RESOURCE_GROUP + uuid, Constants.FHIR_BASE_URL
+                + Constants.FHIR_RESOURCE_GROUP + uuid, Bundle.HTTPVerb.POST, group, bundle);
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        return constructHouseholdResponse(householdDTO, responseEntity.getBody());
     }
+
+    /**
+     * Construct Response for household create, sets a Fhir id to household and member
+     *
+     * @param householdDTO    HouseHold and member Details
+     * @param fhirResponseDTO Fhir household create Response
+     * @return householdDTO - with FHIR id
+     */
+    private HouseholdDTO constructHouseholdResponse(HouseholdDTO householdDTO, FhirResponseDTO fhirResponseDTO) {
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(fhirResponseDTO);
+        householdDTO.setId(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_GROUP))
+                ? response.get(Constants.FHIR_RESOURCE_GROUP).get(Constants.ZERO) : null);
+        Bundle memberBundle = getHouseholdById(householdDTO.getId());
+        Map<String, String> memberIds = new HashMap<>();
+        memberBundle.getEntry().forEach(entry -> {
+            Group groupRes = (Group) entry.getResource();
+            groupRes.getCharacteristic().forEach(charV -> {
+                String[] parts = charV.getValueReference().getReference().split(Constants.BACK_SLASH);
+                memberIds.put(charV.getCode().getText(), parts[1]);
+            });
+        });
+        householdDTO.getHouseholdMembers().forEach(member -> {
+            member.setId(memberIds.get(member.getNationalId()));
+        });
+        return householdDTO;
+    }
+
+    @Override
+    public HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Bundle groupValue = getHouseholdById(householdMemberDTO.getHouseholdId());
+        groupValue.getEntry().forEach(entry -> {
+            Group group = (Group) entry.getResource();
+            String memberUrl = postBundleHouseholdMember(householdMemberDTO, bundle);
+            fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, householdMemberDTO);
+            fhirUtils.setBundle(Constants.FHIR_RESOURCE_GROUP + Constants.BACK_SLASH
+                    + householdMemberDTO.getHouseholdId(), Constants.FHIR_BASE_URL
+                    + householdMemberDTO.getHouseholdId(), Bundle.HTTPVerb.PUT, group, bundle);
+        });
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        householdMemberDTO.setId(response.get(Constants.FHIR_RESOURCE_RELEATEDPERSON).get(Constants.ZERO));
+        return householdMemberDTO;
+    }
+
+    /**
+     * Add Entry in bundle for member
+     *
+     * @param householdMemberDTO member details
+     * @param bundle             FHIR bundle
+     * @return member reference
+     */
+    private String postBundleHouseholdMember(HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
+        UUID uuid = UUID.randomUUID();
+        String url = Constants.FHIR_RESOURCE_RELEATEDPERSON + Constants.BACK_SLASH
+                + Constants.FHIR_BASE_URL + householdMemberDTO.getHouseholdRelationship() + uuid;
+        String fullUrl = Constants.FHIR_BASE_URL + householdMemberDTO.getHouseholdRelationship() + uuid;
+        RelatedPerson relatedPerson = fhirMapper.setRelatedPerson(householdMemberDTO, new RelatedPerson());
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, relatedPerson, bundle);
+        return url;
+    }
+
+    /**
+     * Add Entry in bundle for Device
+     *
+     * @param uuid         unique Id
+     * @param householdDTO Household details
+     * @param bundle       FHIR Bundle Object
+     * @return Device Reference
+     */
+    private String postBundleDevice(String uuid, HouseholdDTO householdDTO, Bundle bundle) {
+        String url = Constants.FHIR_RESOURCE_DEVICE + Constants.BACK_SLASH + Constants.FHIR_BASE_URL
+                + Constants.FHIR_RESOURCE_DEVICE + uuid;
+        Device device = fhirMapper.setDeviceEntity(householdDTO, new Device());
+        fhirUtils.setBundle(url, Constants.FHIR_BASE_URL + Constants.FHIR_RESOURCE_DEVICE
+                + uuid, Bundle.HTTPVerb.POST, device, bundle);
+        return url;
+    }
+
+    @Override
+    public HouseholdDTO updateHousehold(HouseholdDTO householdDTO) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Bundle groupValue = getHouseholdById(householdDTO.getId());
+        groupValue.getEntry().forEach(entry -> {
+            Group group = (Group) entry.getResource();
+            group = fhirMapper.setGroup(householdDTO, group);
+            fhirUtils.setBundle(Constants.FHIR_RESOURCE_GROUP + Constants.BACK_SLASH
+                    + householdDTO.getId(), Constants.FHIR_BASE_URL
+                    + householdDTO.getId(), Bundle.HTTPVerb.PUT, group, bundle);
+        });
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        return !Objects.isNull(response.get(Constants.FHIR_RESOURCE_RELEATEDPERSON)) ? householdDTO : null;
+    }
+
+    @Override
+    public HouseholdMemberDTO updateHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Bundle bundleResponse = getHouseholdMemberById(householdMemberDTO.getId());
+        bundleResponse.getEntry().forEach(entry -> {
+            RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
+            fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson);
+            String url = Constants.FHIR_RESOURCE_RELEATEDPERSON + Constants.BACK_SLASH + householdMemberDTO.getId();
+            String fullUrl = Constants.FHIR_BASE_URL + householdMemberDTO.getId();
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, relatedPerson, bundle);
+        });
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        return !Objects.isNull(response.get(Constants.FHIR_RESOURCE_RELEATEDPERSON)) ? householdMemberDTO : null;
+    }
+
+    @Override
+    public HouseholdDTO getHousehold(String groupId) {
+        Bundle bundle = getHouseholdById(groupId);
+        return fhirMapper.mapGroupResourceIntoHouseHold(bundle);
+    }
+
+    /**
+     * Get Household member by id
+     *
+     * @param memberId member
+     * @return Bundle Object
+     */
+    private Bundle getHouseholdMemberById(String memberId) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return client.search().forResource(RelatedPerson.class)
+                .where(RelatedPerson.RES_ID.exactly().identifier(memberId))
+                .returnBundle(Bundle.class).execute();
+    }
+
+    /**
+     * Get House hold by id
+     *
+     * @param groupId household id
+     * @return Bundle Object
+     */
+    private Bundle getHouseholdById(String groupId) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return client.search().forResource(Group.class)
+                .where(Group.RES_ID.exactly().identifier(groupId))
+                .returnBundle(Bundle.class).execute();
+    }
+
 
 }

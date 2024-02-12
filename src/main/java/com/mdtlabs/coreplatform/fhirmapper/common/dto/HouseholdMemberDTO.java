@@ -14,9 +14,9 @@ import lombok.Data;
 @Data
 public class HouseholdMemberDTO {
 
-    private Long id;
+    private String id;
     private String name;
-    private Long householdId;
+    private String householdId;
     private String phoneNumber;
     private String phoneNumberCategory;
     private String nationalId;

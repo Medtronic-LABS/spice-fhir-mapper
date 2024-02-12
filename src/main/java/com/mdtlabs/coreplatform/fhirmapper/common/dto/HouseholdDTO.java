@@ -14,13 +14,13 @@ import lombok.Data;
 @Data
 public class HouseholdDTO {
 
-    private Long id;
+    private String id;
     private Long householdNo;
     private String name;
     private Long villageId;
     private String landmark;
     private String headPhoneNumber;
-    private Integer noOfPeople;
+    private int noOfPeople;
     private boolean ownedHandWashingFacilityWithSoap;
     private boolean ownedTreatedBedNet;
     private Boolean ownedAnImprovedLatrine;

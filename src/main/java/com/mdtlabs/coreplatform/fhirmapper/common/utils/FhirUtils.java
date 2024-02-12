@@ -1,0 +1,84 @@
+package com.mdtlabs.coreplatform.fhirmapper.common.utils;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Resource;
+import org.springframework.stereotype.Component;
+
+
+/**
+ * <p>
+ * This class Implements FHIR util operations
+ * </p>
+ *
+ * @author Nandhakumar Karthikeyan created on Feb 09, 2024
+ */
+@Component
+public class FhirUtils {
+
+    /**
+     * Get FHIR IDs from FHIR response
+     *
+     * @param fhirResponseDTO FHIR successResponse
+     * @return Map of IDs
+     */
+    public Map<String, List<String>> getFhirIdsFromResponse(FhirResponseDTO fhirResponseDTO) {
+        Map<String, List<String>> fhirIds = new HashMap<>();
+        fhirResponseDTO.getEntry().forEach(entry -> {
+            Map<String, Object> fhirRes = (Map<String, Object>) entry;
+            if (!Objects.isNull(fhirRes.get(Constants.RESPONSE))) {
+                Map<String, Object> res = (Map<String, Object>) fhirRes.get(Constants.RESPONSE);
+                if (!Objects.isNull(res.get(Constants.STATUS))) {
+                    String locationString = !Objects.isNull(res.get(Constants.LOCATION)) ? res.get(Constants.LOCATION).toString() : "";
+                    String[] parts = locationString.split(Constants.BACK_SLASH);
+                    if (Objects.isNull(fhirIds.get(parts[0]))) {
+                        fhirIds.put(parts[0], new ArrayList<>());
+                    }
+                    fhirIds.get(parts[0]).add(parts[1]);
+                }
+            }
+        });
+        return fhirIds;
+    }
+
+    /**
+     * Create a Client for FHIR values fetch
+     *
+     * @param url         FHIR server url
+     * @param clientValue Spice client
+     * @param token       Spice auth token
+     * @return Client Object
+     */
+    public IGenericClient getClient(String url, String clientValue, String token) {
+        FhirContext fhirContext = FhirContext.forR4();
+        // Create a FHIR client
+        IGenericClient client = fhirContext.newRestfulGenericClient(url);
+        client.registerInterceptor(new SimpleRequestHeaderInterceptor(Constants.CLIENT, clientValue));
+        client.registerInterceptor(new SimpleRequestHeaderInterceptor(Constants.AUTHORIZATION, token));
+        return client;
+    }
+
+    /**
+     * set Bundle values
+     *
+     * @param url resource url
+     * @param fullUrl resource full url
+     * @param verb request type
+     * @param resource resource object
+     * @param bundle Bundle Object
+     */
+    public void setBundle(String url, String fullUrl, Bundle.HTTPVerb verb, Resource resource, Bundle bundle) {
+        bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
+    }
+
+}

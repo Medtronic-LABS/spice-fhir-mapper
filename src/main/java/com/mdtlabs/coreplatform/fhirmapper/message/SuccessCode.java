@@ -9,16 +9,16 @@ package com.mdtlabs.coreplatform.fhirmapper.message;
  * @author Nandhakumar created on Feb 05, 2024
  */
 public enum SuccessCode {
+    HOUSEHOLD_CREATED(1000), HOUSEHOLD_MEMBER_CREATED(1001),
+	GOT_HOUSEHOLD(1002), HEALTH_CHEACK(9000);
 
-	HEALTH_CHEACK(9000);
-	
-	private int key;
+    private int key;
 
-	SuccessCode(int key) {
-		this.key = key;
-	}
+    SuccessCode(int key) {
+        this.key = key;
+    }
 
-	public int getKey() {
-		return this.key;
-	}
+    public int getKey() {
+        return this.key;
+    }
 }

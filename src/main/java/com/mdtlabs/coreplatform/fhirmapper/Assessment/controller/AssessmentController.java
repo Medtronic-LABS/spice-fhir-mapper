@@ -1,0 +1,40 @@
+package com.mdtlabs.coreplatform.fhirmapper.Assessment.controller;
+
+
+import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * <p>
+ * This class is a controller class to perform operation on Assessment
+ * operations.
+ * </p>
+ *
+ * @author Nandhakumar karthikeyan created on Feb 12, 2024
+ */
+@RestController
+@RequestMapping(value = "/assessment")
+@Validated
+public class AssessmentController {
+
+    @Autowired
+    AssessmentService assessmentService;
+
+    /**
+     * Create Assessment For the patient
+     *
+     * @param assessmentDTO assessment Details
+     * @return AssessmentResponse
+     */
+    @PostMapping("/create")
+    public ResponseEntity<FhirResponseDTO> createAssessment(@RequestBody AssessmentDTO assessmentDTO) {
+        return assessmentService.createAssessment(assessmentDTO);
+    }
+
+}

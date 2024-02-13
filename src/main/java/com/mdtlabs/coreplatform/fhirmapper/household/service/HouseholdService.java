@@ -35,7 +35,7 @@ public interface HouseholdService {
     /**
      * To get household details
      *
-     * @param householdId A HouseholdDTO objects.
+     * @param householdDTO A HouseholdDTO objects.
      * @return The method is returning a HouseholdDTO object.
      */
     HouseholdDTO getHousehold(String householdDTO);
@@ -43,7 +43,7 @@ public interface HouseholdService {
     /**
      * To create household member
      *
-     * @param HouseholdMemberDTO A HouseholdDTO Member.
+     * @param householdMemberDTO A HouseholdDTO Member.
      * @return The method is returning a HouseholdMemberDTO object.
      */
     HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO);
@@ -51,7 +51,7 @@ public interface HouseholdService {
     /**
      * To create household member
      *
-     * @param HouseholdMemberDTO A HouseholdDTO Member.
+     * @param householdMemberDTO A HouseholdDTO Member.
      * @return The method is returning a HouseholdMemberDTO object.
      */
     HouseholdMemberDTO updateHouseholdMember(HouseholdMemberDTO householdMemberDTO);

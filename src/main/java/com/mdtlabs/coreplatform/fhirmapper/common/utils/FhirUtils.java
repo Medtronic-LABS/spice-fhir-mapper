@@ -5,15 +5,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Resource;
 import org.springframework.stereotype.Component;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 
 
 /**
@@ -71,14 +73,23 @@ public class FhirUtils {
     /**
      * set Bundle values
      *
-     * @param url resource url
-     * @param fullUrl resource full url
-     * @param verb request type
+     * @param url      resource url
+     * @param fullUrl  resource full url
+     * @param verb     request type
      * @param resource resource object
-     * @param bundle Bundle Object
+     * @param bundle   Bundle Object
      */
     public void setBundle(String url, String fullUrl, Bundle.HTTPVerb verb, Resource resource, Bundle bundle) {
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
+    }
+
+    /**
+     * Generate Unique Id For FHIR ID
+     *
+     * @return unique Id
+     */
+    public String getUniqueId() {
+        return UUID.randomUUID().toString();
     }
 
 }

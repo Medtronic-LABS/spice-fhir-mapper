@@ -15,9 +15,7 @@ import lombok.Data;
 public class FhirResponseDTO {
 
     private String id;
-
     private String resourceType;
-
     private List<Object> entry;
 
 }

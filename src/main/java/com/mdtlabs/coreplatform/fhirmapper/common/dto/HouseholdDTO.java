@@ -17,7 +17,8 @@ public class HouseholdDTO {
     private String id;
     private Long householdNo;
     private String name;
-    private Long villageId;
+    private String villageName;
+    private String villageId;
     private String landmark;
     private String headPhoneNumber;
     private int noOfPeople;

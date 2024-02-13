@@ -33,7 +33,7 @@ public class HouseholdController {
     /**
      * Creates new household.
      *
-     * @param householdDto - householdDto dto
+     * @param householdDTO - householdDto dto
      * @return householdDto Entity
      */
     @PostMapping("/create")
@@ -44,7 +44,7 @@ public class HouseholdController {
     /**
      * Get a household form FHIR DB.
      *
-     * @param householdDto - householdDto dto
+     * @param householdId - householdDto dto
      * @return householdDto Entity
      */
     @GetMapping("/{householdId}")
@@ -55,7 +55,7 @@ public class HouseholdController {
     /**
      * Creates new household Member.
      *
-     * @param HouseholdMemberDTO - HouseholdMember Entity
+     * @param householdMember - HouseholdMember Entity
      * @return HouseholdMember Entity
      */
     @PostMapping("/create-member")
@@ -66,7 +66,7 @@ public class HouseholdController {
     /**
      * Update Household Details
      *
-     * @param HouseHoldDTO - Household Entity
+     * @param householdDTO - Household Entity
      * @return HouseholdDTO Entity
      */
     @PostMapping("/update")

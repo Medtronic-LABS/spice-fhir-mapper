@@ -20,7 +20,7 @@ public class PatientDTO {
     private String patientId;
     private String gender;
     private String village;
-    private String mobileNumber;
+    private String phoneNumber;
     private Long age;
     private String Performer;
     private String memberId;

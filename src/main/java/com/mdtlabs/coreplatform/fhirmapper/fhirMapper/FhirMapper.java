@@ -21,9 +21,12 @@ import org.hl7.fhir.r4.model.Group.GroupCharacteristicComponent;
 import org.hl7.fhir.r4.model.Group.GroupType;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.stereotype.Component;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 
 /**
  * <p>
@@ -46,7 +49,7 @@ public class FhirMapper {
         List<GroupCharacteristicComponent> groupList = new ArrayList<>();
         group.setActive(Boolean.TRUE);
         group.setName(householdRequestDTO.getVillageName());
-       // group.(householdRequestDTO.getVillageName());
+        // group.(householdRequestDTO.getVillageName());
 
         group.setType(GroupType.PERSON);
         group.setActual(Boolean.TRUE);
@@ -65,11 +68,11 @@ public class FhirMapper {
     /**
      * Set Location Object using household location and village
      *
-     * @param location FHIR Location Object
+     * @param location     FHIR Location Object
      * @param householdDTO Household DTO
      * @return Location Object
      */
-    public Location setLocation(Location location, HouseholdDTO  householdDTO) {
+    public Location setLocation(Location location, HouseholdDTO householdDTO) {
         location.setName(householdDTO.getName());
         Address address = new Address();
         address.setCity(householdDTO.getVillageName());
@@ -162,7 +165,9 @@ public class FhirMapper {
     }
 
     /**
+     * bundle
      * Map roup FHIR Object to Household Object
+     *
      * @param bundle Fhir bundle
      * @return Household object
      */
@@ -187,4 +192,26 @@ public class FhirMapper {
         return householdDTO;
     }
 
+    /**
+     * bundle
+     * Map group FHIR Object to Patient Object
+     *
+     * @param bundle Fhir bundle
+     * @return Patient object
+     */
+    public List<PatientDTO> mapGroupResourceIntoPatients(Bundle bundle) {
+        List<PatientDTO> patientList = new ArrayList<>();
+        bundle.getEntry().forEach(entry -> {
+            PatientDTO patientDTO = new PatientDTO();
+            Patient patient = (Patient) entry.getResource();
+            patientDTO.setName(patient.getName().get(0).getText());
+            patientDTO.setId(patient.getId());
+            patientDTO.setGender(patient.getGender().toString());
+            patientDTO.setPhoneNumber(patient.getTelecom().get(0).getValue());
+            patientList.add(patientDTO);
+
+        });
+        return patientList;
+
+    }
 }

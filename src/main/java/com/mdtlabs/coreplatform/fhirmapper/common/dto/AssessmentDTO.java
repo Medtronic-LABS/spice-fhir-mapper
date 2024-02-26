@@ -24,5 +24,6 @@ public class AssessmentDTO {
     private Date endTime;
     private String tenantId;
     private boolean referred;
+    private TbDTO tb;
 
 }

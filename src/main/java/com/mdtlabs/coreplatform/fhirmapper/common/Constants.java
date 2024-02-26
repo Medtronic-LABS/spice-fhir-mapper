@@ -74,6 +74,12 @@ public class Constants {
     public static final String SYSTEM = "system";
     public static final String CODE = "code";
     public static final String VALUE = "value";
+    
+    public static final String HAS_COUGH = "has_cough";
+	public static final String COUGH_LASTED_THAN_2_WEEKS = "cough_lasted_than_2_weeks";
+	public static final String DRENCHING_SWEATS = "drenching_sweats";
+	public static final String HAS_FEVER = "has_fever";
+	public static final String WEIGHT_LOSS = "weight_loss";
 
     private Constants() {
 

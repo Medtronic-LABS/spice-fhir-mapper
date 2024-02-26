@@ -36,5 +36,18 @@ public class AssessmentController {
     public ResponseEntity<FhirResponseDTO> createAssessment(@RequestBody AssessmentDTO assessmentDTO) {
         return assessmentService.createAssessment(assessmentDTO);
     }
+    
+	/**
+	 * <p>
+	 * To save TB workflow.
+	 * </p>
+	 *
+	 * @param assessmentDTO
+	 * @return ResponseEntity
+	 */
+	@PostMapping("/tb/create")
+	public ResponseEntity createTB(@RequestBody AssessmentDTO assessmentDTO) {
+		return assessmentService.createTB(assessmentDTO);
+	}
 
 }

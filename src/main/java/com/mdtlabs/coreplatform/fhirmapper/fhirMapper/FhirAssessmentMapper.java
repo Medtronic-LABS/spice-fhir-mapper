@@ -110,12 +110,15 @@ public class FhirAssessmentMapper {
      * @param valueString String value
      * @return Observation Object
      */
-    public Observation setObservation(String referenceEncounter, List<String> displayNames, boolean answer,
+    public Observation setObservation(String referenceEncounter, String referencePatient, List<String> displayNames, boolean answer,
                                       String identifier, String valueString) {
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(identifier);
         observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
         observation.setEncounter(new Reference(referenceEncounter));
+        if (Objects.nonNull(referencePatient)) {
+			observation.setSubject(new Reference(referencePatient));
+		}
         Observation.ObservationComponentComponent assessmentComponent = new Observation.ObservationComponentComponent();
         displayNames.forEach(name -> {
             assessmentComponent.getCode().addCoding()

@@ -23,5 +23,15 @@ public interface AssessmentService {
      * @return AssessmentResponse
      */
     public ResponseEntity<FhirResponseDTO> createAssessment(@RequestBody AssessmentDTO assessmentDTO);
+    
+    /**
+     * <p>
+     * To create TB workflow
+     * </p>
+     *
+     * @param assessmentDto
+     * @return ResponseEntity - FhirResponseDTO
+     */
+     public ResponseEntity<FhirResponseDTO> createTB(AssessmentDTO assessmentDto);
 
 }

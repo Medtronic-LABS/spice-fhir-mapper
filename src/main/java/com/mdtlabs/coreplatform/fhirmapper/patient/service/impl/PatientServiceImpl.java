@@ -165,6 +165,7 @@ public class PatientServiceImpl implements PatientService {
                 .forResource(Patient.class)
                 .where(Patient.NAME.matches().value(nameQuery))
                 .and(Patient.TELECOM.hasSystemWithAnyCode(request.getPhoneNumber()))
+                .where(Patient.IDENTIFIER.exactly().systemAndCode(request.getIdSystem(), request.getIdCode()))
                 .returnBundle(Bundle.class)
                 .execute();
 

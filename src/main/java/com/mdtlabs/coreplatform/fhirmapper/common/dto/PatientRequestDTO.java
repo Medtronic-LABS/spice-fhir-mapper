@@ -19,4 +19,6 @@ public class PatientRequestDTO {
     private String villageId;
     private String page;
     private String offset;
+    private String idSystem;
+    private String idCode;
 }

@@ -130,26 +130,30 @@ public class FhirMapper {
     /**
      * This method is to set GroupCharacteristicComponent and relatedPerson person reference
      *
-     * @param HouseholdDTO Household and List of householdMembers
-     * @param url          releatedPerson Reference
+     * @param member Household and List of householdMembers
+     * @param url    Releated Person Reference
      */
     public void setGroupCharacteristicComponent(List<GroupCharacteristicComponent> groupList, String url, HouseholdMemberDTO member) {
-        GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
+        groupList.forEach(group -> {
+            if (!Objects.isNull(member.getPatientId()) && !member.getPatientId().equals(group.getCode().getText())) {
+                GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
 
-        CodeableConcept codeableConcept = new CodeableConcept();
-        Coding coding = new Coding();
-        coding.setSystem(Constants.EXAMPLE_SYSTEM_URL);
-        coding.setCode(Constants.ATTRIBUTED_TO);
-        codeableConcept.setText(member.getPatientId());
-        codeableConcept.addCoding(coding);
-        groupCharacteristicComponent.setCode(codeableConcept);
+                CodeableConcept codeableConcept = new CodeableConcept();
+                Coding coding = new Coding();
+                coding.setSystem(Constants.EXAMPLE_SYSTEM_URL);
+                coding.setCode(Constants.ATTRIBUTED_TO);
+                codeableConcept.setText(member.getPatientId());
+                codeableConcept.addCoding(coding);
+                groupCharacteristicComponent.setCode(codeableConcept);
 
-        Reference reference = new Reference();
-        reference.setReference(url);
+                Reference reference = new Reference();
+                reference.setReference(url);
 
-        // set relatedPerson reference to group
-        groupCharacteristicComponent.setValue(reference);
-        groupList.add(groupCharacteristicComponent);
+                // set relatedPerson reference to group
+                groupCharacteristicComponent.setValue(reference);
+                groupList.add(groupCharacteristicComponent);
+            }
+        });
     }
 
     /**

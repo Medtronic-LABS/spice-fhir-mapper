@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Resource;
 import org.springframework.stereotype.Component;
 
@@ -81,6 +84,18 @@ public class FhirUtils {
      */
     public void setBundle(String url, String fullUrl, Bundle.HTTPVerb verb, Resource resource, Bundle bundle) {
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
+    }
+
+    /**
+     * Get id value form Reference URL
+     * @param regex Url Regex with Resources
+     * @param url Reference URL
+     * @return Id value
+     */
+    public String getIdFromReference(String regex, String url) {
+        Pattern pattern = Pattern.compile(regex);
+        Matcher matcher = pattern.matcher(url);
+        return (matcher.find()) ? matcher.group(Constants.ONE): null;
     }
 
     /**

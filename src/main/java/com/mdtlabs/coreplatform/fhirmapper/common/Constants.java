@@ -20,6 +20,8 @@ public class Constants {
     public static final String FHIR_RESOURCE_ORGANIZATION = "Organization";
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
     public static final String FHIR_RESOURCE_ORSERVATION = "Observation";
+    public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
+    public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
     public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
@@ -60,9 +62,12 @@ public class Constants {
     public static final String MUAC_CODE = "MUAC";
     public static final String ZINC = "ZINC";
     public static final String ORS = "ORS";
+    public static final int ONE = 1;
     public static final String NOT_APPLICABLE = "N/A";
     public static final String YES_CODE = "Y";
-    public static final String NO_CODE = "Y";
+    public static final String NO_CODE = "N";
+    public static final String YES = "YES";
+    public static final String NO = "NO";
     public static final String DISPENSED = "DISPENSED";
     public static final String VOMITING = "Vomiting";
     public static final String GENERAL_DANGER_SIGNS = "generalDangerSigns";
@@ -80,6 +85,8 @@ public class Constants {
 	public static final String DRENCHING_SWEATS = "drenching_sweats";
 	public static final String HAS_FEVER = "has_fever";
 	public static final String WEIGHT_LOSS = "weight_loss";
+    public static final String FHIR_PATIENT_ID_REGEX = "/(.*?)/_history";
+    public static final String TB = "TB";
 
     private Constants() {
 

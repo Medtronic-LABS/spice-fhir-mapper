@@ -18,7 +18,7 @@ public class DiarrhoeaDTO {
     private Integer id;
     private Boolean isDiarrhoea;
     private Boolean isBloodyDiarrhoea;
-    private List<String> sings = new ArrayList<>();
+    private List<String> signs;
     private String zincDispensedStatus;
     private String orsDispensedStatus;
     private Long numberOfDaysDiarrhoea;

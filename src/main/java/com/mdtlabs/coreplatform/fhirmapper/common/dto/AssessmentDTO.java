@@ -15,11 +15,13 @@ import java.util.Date;
 public class AssessmentDTO {
 
     private String id;
-    private boolean isIccmAssessment;
     private String householdId;
     private String assessmentType;
     private ICCMDTO iccm;
     private PatientDTO patient;
+    private String patientId;
+    private String Performer;
+    private String memberId;
     private Date startTime;
     private Date endTime;
     private String tenantId;

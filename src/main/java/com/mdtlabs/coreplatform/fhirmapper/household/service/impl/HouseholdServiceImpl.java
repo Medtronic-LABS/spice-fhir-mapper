@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
+import org.apache.logging.log4j.message.EntryMessage;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Group;
@@ -61,8 +62,11 @@ public class HouseholdServiceImpl implements HouseholdService {
         String deviceUrl = postBundleDevice(uuid, householdDTO, bundle);
         group.addMember(new Group.GroupMemberComponent().setEntity(new Reference(deviceUrl)));
         householdDTO.getHouseholdMembers().forEach(member -> {
-            String memberUrl = postBundleHouseholdMember(member, bundle);
-            fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, member);
+            String url = validateMember(member);
+            if (Objects.isNull(url)) {
+                url = postBundleHouseholdMember(member, bundle);
+            }
+            fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), url, member);
         });
         fhirUtils.setBundle(Constants.FHIR_RESOURCE_GROUP + Constants.BACK_SLASH
                 + Constants.FHIR_BASE_URL + Constants.FHIR_RESOURCE_GROUP + uuid, Constants.FHIR_BASE_URL
@@ -73,6 +77,23 @@ public class HouseholdServiceImpl implements HouseholdService {
             throw new Validation(1006);
         }
         return constructHouseholdResponse(householdDTO, responseEntity.getBody());
+    }
+
+    /**
+     * Validate Household members
+     * @param householdMemberDTO Member details
+     * @return Member url
+     */
+    private String validateMember(HouseholdMemberDTO householdMemberDTO) {
+        Bundle bundle = getHouseholdMemberByPatientId(householdMemberDTO.getPatientId());
+        String url = null;
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            RelatedPerson relatedPerson  = (RelatedPerson) entry.getResource();
+            url = Constants.FHIR_RESOURCE_RELEATEDPERSON + Constants.BACK_SLASH + fhirUtils.getIdFromReference(Constants.BACK_SLASH
+                    + Constants.FHIR_RESOURCE_RELEATEDPERSON
+                    + Constants.FHIR_PATIENT_ID_REGEX, relatedPerson.getId());
+        }
+        return url;
     }
 
     /**
@@ -230,6 +251,19 @@ public class HouseholdServiceImpl implements HouseholdService {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.search().forResource(RelatedPerson.class)
                 .where(RelatedPerson.RES_ID.exactly().identifier(memberId))
+                .returnBundle(Bundle.class).execute();
+    }
+
+    /**
+     * Get Household member by Identifier patientId
+     *
+     * @param patientId patientId value
+     * @return Bundle Object
+     */
+    private Bundle getHouseholdMemberByPatientId(String patientId) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return client.search().forResource(RelatedPerson.class)
+                .where(RelatedPerson.IDENTIFIER.exactly().systemAndValues(Constants.EXAMPLE_SYSTEM_URL, patientId))
                 .returnBundle(Bundle.class).execute();
     }
 

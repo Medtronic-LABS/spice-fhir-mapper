@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper;
 
-
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,9 +14,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.web.servlet.config.annotation.CorsRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import com.mdtlabs.coreplatform.commonservice.AuthenticationFilter;
+import com.mdtlabs.coreplatform.commonservice.common.Constants;
 
 @Configuration
 @EnableWebSecurity
@@ -58,7 +57,7 @@ public class SecurityConfiguration {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, AuthenticationFilter authenticationFilter
     ) throws Exception {
-
+        authenticationFilter.setServiceName(Constants.FHIR_MAPPER_SERVICE);
         http.cors(Customizer.withDefaults())
                 .authorizeHttpRequests((requests) -> requests.anyRequest().authenticated())
                 .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class)
@@ -69,7 +68,6 @@ public class SecurityConfiguration {
                 ).csrf((csrf) -> {
                     csrf.disable();
                 }).httpBasic(Customizer.withDefaults());
-        
         return http.build();
     }
 

@@ -42,19 +42,15 @@ public class FhirMapper {
      * This method map householdRequestDTO to FHIR group.
      *
      * @param householdRequestDTO households Details
-     * @param Group               FHIR group object
+     * @param group    FHIR group object
      * @return Group FHIR group object
      */
     public Group setGroup(HouseholdDTO householdRequestDTO, Group group) {
         List<GroupCharacteristicComponent> groupList = new ArrayList<>();
         group.setActive(Boolean.TRUE);
         group.setName(householdRequestDTO.getVillageName());
-        // group.(householdRequestDTO.getVillageName());
-
         group.setType(GroupType.PERSON);
         group.setActual(Boolean.TRUE);
-
-        //group.setCharacteristic(Objects.isNull(group.getCharacteristic()) ? groupList: group.getCharacteristic());
         group.setQuantity(householdRequestDTO.getNoOfPeople());
         if (group.getIdentifier().isEmpty()) {
             group.addIdentifier().setSystem(Constants.EXAMPLE_SYSTEM_URL)
@@ -77,6 +73,8 @@ public class FhirMapper {
         Address address = new Address();
         address.setCity(householdDTO.getVillageName());
         address.setText(householdDTO.getLandmark());
+        location.getPosition().setLatitude(householdDTO.getLatitude());
+        location.getPosition().setLongitude(householdDTO.getLongitude());
         location.setAddress(address);
         return location;
     }
@@ -84,8 +82,8 @@ public class FhirMapper {
     /**
      * This method map HouseholdMemberDTO to FHIR RelatedPerson.
      *
-     * @param HouseholdMemberDTO member Details
-     * @param RelatedPerson      FHIR group object
+     * @param member member Details
+     * @param relatedPerson  FHIR group object
      * @return RelatedPerson FHIR group object
      */
     public RelatedPerson setRelatedPerson(HouseholdMemberDTO member, RelatedPerson relatedPerson) {
@@ -131,9 +129,10 @@ public class FhirMapper {
      * This method is to set GroupCharacteristicComponent and relatedPerson person reference
      *
      * @param member Household and List of householdMembers
-     * @param url    Releated Person Reference
+     * @param url    Related Person Reference
      */
     public void setGroupCharacteristicComponent(List<GroupCharacteristicComponent> groupList, String url, HouseholdMemberDTO member) {
+        List<GroupCharacteristicComponent> memberList = new ArrayList<>();
         groupList.forEach(group -> {
             if (!Objects.isNull(member.getPatientId()) && !member.getPatientId().equals(group.getCode().getText())) {
                 GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
@@ -151,9 +150,10 @@ public class FhirMapper {
 
                 // set relatedPerson reference to group
                 groupCharacteristicComponent.setValue(reference);
-                groupList.add(groupCharacteristicComponent);
+                memberList.add(groupCharacteristicComponent);
             }
         });
+        groupList.addAll(memberList);
     }
 
     /**

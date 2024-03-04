@@ -14,6 +14,7 @@ public class Constants {
     public static final String BACK_SLASH = "/";
     public static final int ZERO = 0;
     public static final String FHIR_RESOURCE_RELEATEDPERSON = "RelatedPerson";
+    public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
     public static final String FHIR_RESOURCE_GROUP = "Group";
     public static final String FHIR_RESOURCE_DEVICE = "Device";
     public static final String FHIR_RESOURCE_LOCATION = "Location";

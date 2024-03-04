@@ -13,13 +13,15 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Provenance;
+import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 
 /**
  * <p>
@@ -82,8 +84,31 @@ public class FhirUtils {
      * @param resource resource object
      * @param bundle   Bundle Object
      */
-    public void setBundle(String url, String fullUrl, Bundle.HTTPVerb verb, Resource resource, Bundle bundle) {
+    public void setBundle(String url, String fullUrl, Bundle.HTTPVerb verb, Resource resource, Bundle bundle, ProvenanceDTO provenance) {
+        setCreatedBy(url, bundle, provenance);
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
+    }
+
+    /**
+     * Create provenance Document for the resources
+     * @param url FHIR Url
+     * @param bundle Bundle Object
+     * @param provenanceDTO provenanceDTO Details
+     */
+    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDTO) {
+        Provenance provenance = new Provenance();
+        String uuid = getUniqueId();
+        provenance.setRecorded(provenanceDTO.getCreatedDataTime());
+        provenance.addTarget(new Reference(url));
+        provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+                Constants.BACK_SLASH, provenanceDTO.getOrganizationId())));
+        provenance.addAgent().setWho(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
+                Constants.BACK_SLASH, provenanceDTO.getUsedId())));
+
+        bundle.addEntry().setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid)).setResource(provenance).getRequest()
+                .setMethod(Bundle.HTTPVerb.POST)
+                .setUrl(StringUtil.concatString(Constants.FHIR_RESOURCE_PROVENANCE, Constants.BACK_SLASH,
+                        Constants.FHIR_BASE_URL, uuid));
     }
 
     /**

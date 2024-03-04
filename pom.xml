@@ -9,9 +9,9 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.mdtlabs.coreplatform</groupId>
-    <artifactId>fhir-service</artifactId>
+    <artifactId>fhir-mapper</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>fhir-service</name>
+    <name>fhir-mapper</name>
     <description>Contains fhir related APIs</description>
     <properties>
         <java.version>21</java.version>

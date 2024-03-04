@@ -23,9 +23,6 @@ public class PatientController {
     @Autowired
     private PatientService patientService;
 
-    @Autowired
-    private FhirContext fhirContext;
-
 
     /**
      * Get a patient form FHIR DB.

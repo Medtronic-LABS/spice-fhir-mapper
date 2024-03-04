@@ -27,5 +27,6 @@ public class AssessmentDTO {
     private String tenantId;
     private boolean referred;
     private TbDTO tb;
+    private ProvenanceDTO provenanceDTO;
 
 }

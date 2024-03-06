@@ -29,6 +29,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
@@ -50,7 +51,8 @@ import ca.uhn.fhir.rest.gclient.IUntypedQuery;
  * class.
  * </p>
  *
- * @author Nandhakumar created on Feb 29, 2024
+ * @author Nandhakumar
+ * @since Feb 29, 2024
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -77,14 +79,16 @@ public class HouseholdServiceImplTest {
         Group g = new Group();
         TestDataProvider.init();
         TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "url");
+        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         // Mock the behavior of the client search
         IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse("2", "RelatedPerson", TestDataProvider.getHouseholdData());
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                TestDataProvider.getHouseholdData());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
         IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
@@ -94,8 +98,9 @@ public class HouseholdServiceImplTest {
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(fhirMapper.setGroup(any(), any())).thenReturn(g);
-        when(fhirUtils.getClient("url", "admin", "BearerTest")).thenReturn(client);
-        when(restApiUtil.postBatchRequest("url", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
+        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
         HouseholdDTO response = householdService.createHousehold(householdDTO);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();
@@ -103,14 +108,14 @@ public class HouseholdServiceImplTest {
 
     @Test
     void getHouseholdById() {
-		TestDataProvider.init();
+        TestDataProvider.init();
         TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "url");
+        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
         HouseholdDTO householdDto = TestDataProvider.getHouseholdData();
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
-        when(fhirUtils.getClient("url", "admin", "BearerTest")).thenReturn(client);
+        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
         IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
         when(client.search()).thenReturn((mockClient));
@@ -118,21 +123,21 @@ public class HouseholdServiceImplTest {
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirMapper.mapGroupResourceIntoHouseHold(bundle)).thenReturn(householdDto);
-        HouseholdDTO response = householdService.getHousehold("1");
+        HouseholdDTO response = householdService.getHousehold(TestConstants.ONE_STR);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();
     }
 
     @Test
     void createHouseholdMember() {
-		TestDataProvider.init();
+        TestDataProvider.init();
         TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "url");
+        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         bundle.setEntry(new ArrayList<>());
         IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        when(fhirUtils.getClient("url", "admin", "BearerTest")).thenReturn(client);
+        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
         IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
         when(client.search()).thenReturn((mockClient));
@@ -141,12 +146,15 @@ public class HouseholdServiceImplTest {
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse("2", "RelatedPerson", householdMemberDTO);
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                householdMemberDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(restApiUtil.postBatchRequest("url", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
         Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(Constants.FHIR_RESOURCE_RELEATEDPERSON, List.of("2"));
+        responseMap.put(Constants.FHIR_RESOURCE_RELATED_PERSON, List.of(TestConstants.TWO_STR));
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
         HouseholdMemberDTO response = householdService.createHouseholdMember(householdMemberDTO);
         Assertions.assertNotNull(response);
@@ -155,15 +163,15 @@ public class HouseholdServiceImplTest {
 
     @Test
     void updateHousehold() {
-		TestDataProvider.init();
+        TestDataProvider.init();
         TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "url");
+        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         Bundle groupValue = new Bundle();
         groupValue.setEntry(new ArrayList<>());
         IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        when(fhirUtils.getClient("url", "admin", "BearerTest")).thenReturn(client);
+        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
         IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
         when(client.search()).thenReturn((mockClient));
@@ -172,12 +180,15 @@ public class HouseholdServiceImplTest {
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse("2", "RelatedPerson", householdDTO);
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                householdDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(restApiUtil.postBatchRequest("url", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
         Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(Constants.FHIR_RESOURCE_GROUP, List.of("2"));
+        responseMap.put(Constants.FHIR_RESOURCE_GROUP, List.of(TestConstants.TWO_STR));
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
         HouseholdDTO response = householdService.updateHousehold(householdDTO);
         Assertions.assertNotNull(response);
@@ -186,15 +197,15 @@ public class HouseholdServiceImplTest {
 
     @Test
     void updateHouseholdMember() {
-		TestDataProvider.init();
+        TestDataProvider.init();
         TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "url");
+        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         Bundle bundleResponse = new Bundle();
         bundleResponse.setEntry(new ArrayList<>());
         IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        when(fhirUtils.getClient("url", "admin", "BearerTest")).thenReturn(client);
+        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
         IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
         when(client.search()).thenReturn((mockClient));
@@ -203,12 +214,14 @@ public class HouseholdServiceImplTest {
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse("2", "RelatedPerson", householdMemberDTO);
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                householdMemberDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(restApiUtil.postBatchRequest("url", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
         Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(Constants.FHIR_RESOURCE_RELEATEDPERSON, List.of("2"));
+        responseMap.put(Constants.FHIR_RESOURCE_RELATED_PERSON, List.of(TestConstants.TWO_STR));
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
         HouseholdMemberDTO response = householdService.updateHouseholdMember(householdMemberDTO);
         Assertions.assertNotNull(response);

@@ -61,7 +61,7 @@ public class FhirAssessmentMapper {
         patient.addGeneralPractitioner(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
                 Constants.BACK_SLASH, userId)));
         Patient.PatientLinkComponent patientLink = new Patient.PatientLinkComponent();
-        patientLink.setOther(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
+        patientLink.setOther(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
                 Constants.BACK_SLASH, householdMemberDTO.getId())));
         patientLink.setType(Patient.LinkType.SEEALSO);
         patient.addLink(patientLink);
@@ -94,7 +94,7 @@ public class FhirAssessmentMapper {
         } else {
             encounter.setStatus(Encounter.EncounterStatus.FINISHED);
             Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
-            encounterParticipantPerson.setIndividual(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
+            encounterParticipantPerson.setIndividual(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
                     Constants.BACK_SLASH, assessmentDTO.getMemberId())));
             encounter.addParticipant(encounterParticipantPerson);
             encounter.setSubject(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP, Constants.BACK_SLASH,
@@ -128,7 +128,7 @@ public class FhirAssessmentMapper {
         if (assessmentDTO.isReferred()) {
             observation.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
-        observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
+        observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
                 Constants.BACK_SLASH, assessmentDTO.getMemberId())));
         observation.getCode().setText(name);
 
@@ -202,7 +202,7 @@ public class FhirAssessmentMapper {
         if (assessmentDTO.isReferred()) {
             medicationRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
-        medicationRequest.setPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
+        medicationRequest.setPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
                 Constants.BACK_SLASH, assessmentDTO.getMemberId())));
         medicationRequest.setEncounter(new Reference(assessmentDTO.getId()));
         return medicationRequest;

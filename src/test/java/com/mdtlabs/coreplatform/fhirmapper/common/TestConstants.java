@@ -19,5 +19,22 @@ public class TestConstants {
     public static final String EMPTY = "empty";
     public static final String NAME = "Name";
     public static final String GENDER = "male";
-
+    public static final String FHIR_SERVER_URL = "fhirServerUrl";
+    public static final String URL = "url";
+    public static final String ONE_STR = "1";
+    public static final String TWO_STR = "2";
+    public static final String UNIQUE_ID = "abcd-efgh-ijkl-mnop";
+    public static final String ADMIN = "admin";
+    public static final String BEARER_TEST = "BearerTest";
+    public static final String ONE_TWO_THREE = "123";
+    public static final String ONE_TWO_THREE_FOUR = "1234";
+    public static final String TWO_THREE_FOUR = "234";
+    public static final String TWO_THREE_FOUR_FIVE = "2345";
+    public static final String FIRST_NAME = "First Name";
+    public static final String LAST_NAME = "Last Name";
+    public static final String ADDRESS = "Address";
+    public static final String COUNTRY_CODE = "+21";
+    public static final String COUNTRY = "Sierra Leone";
+    public static final String POSTAL_CODE = "1234";
+    public static final String DISTRICT = "Bommali";
 }

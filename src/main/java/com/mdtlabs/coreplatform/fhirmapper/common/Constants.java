@@ -20,27 +20,27 @@ public class Constants {
     public static final String FHIR_BASE_URL = "urn:uuid:";
     public static final String BACK_SLASH = "/";
     public static final int ZERO = 0;
-    public static final String FHIR_RESOURCE_RELEATEDPERSON = "RelatedPerson";
+    public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
     public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
     public static final String FHIR_RESOURCE_GROUP = "Group";
     public static final String FHIR_RESOURCE_DEVICE = "Device";
     public static final String FHIR_RESOURCE_LOCATION = "Location";
     public static final String FHIR_RESOURCE_ORGANIZATION = "Organization";
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
-    public static final String FHIR_RESOURCE_ORSERVATION = "Observation";
     public static final String FHIR_RESOURCE_SERVICE_REQUEST = "ServiceRequest";
+    public static final String FHIR_RESOURCE_OBSERVATION = "Observation";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
     public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
     public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_CODE_SYSTEM_V3_ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
-    public static final String FHIR_PATIENT_ID_CODE= "mdtlabs.com/national-id";
-    public static final String FHIR_OBSERVATION_ID_CODE= "mdtlabs.com/observation-type";
+    public static final String FHIR_PATIENT_ID_CODE = "mdtlabs.com/national-id";
+    public static final String FHIR_OBSERVATION_ID_CODE = "mdtlabs.com/observation-type";
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
-    public static final String FHIR_ENCOUNTER_TYPE_DIARRHOEA= "mdtlabs.com/Diarrhoea";
-    public static final String FHIR_ENCOUNTER_TYPE_FEVER= "mdtlabs.com/fever";
-    public static final String FHIR_ENCOUNTER_TYPE_COUGH= "mdtlabs.com/cough";
+    public static final String FHIR_ENCOUNTER_TYPE_DIARRHOEA = "mdtlabs.com/Diarrhoea";
+    public static final String FHIR_ENCOUNTER_TYPE_FEVER = "mdtlabs.com/fever";
+    public static final String FHIR_ENCOUNTER_TYPE_COUGH = "mdtlabs.com/cough";
     public static final String FEVER = "Fever";
     public static final String DIARRHOEA = "Diarrhoea";
     public static final String SIGNS = "Signs";
@@ -94,15 +94,20 @@ public class Constants {
     public static final String SYSTEM = "system";
     public static final String CODE = "code";
     public static final String VALUE = "value";
-    
+
     public static final String HAS_COUGH = "has_cough";
-	public static final String COUGH_LASTED_THAN_2_WEEKS = "cough_lasted_than_2_weeks";
-	public static final String DRENCHING_SWEATS = "drenching_sweats";
-	public static final String HAS_FEVER = "has_fever";
-	public static final String WEIGHT_LOSS = "weight_loss";
+    public static final String COUGH_LASTED_THAN_2_WEEKS = "cough_lasted_than_2_weeks";
+    public static final String DRENCHING_SWEATS = "drenching_sweats";
+    public static final String HAS_FEVER = "has_fever";
+    public static final String WEIGHT_LOSS = "weight_loss";
     public static final String FHIR_PATIENT_ID_REGEX = "/(.*?)/_history";
     public static final String TB = "TB";
     public static final Map<String, List<FhirCodeDTO>> CODES = new HashMap<>();
+    public static final String USER_IDENTIFIER_URL = "http://mdtlabs.com/user";
+    public static final String CLINIC = "Clinic";
+    public static final String ORGANIZATION_IDENTIFIER_URL = "http://mdtlabs.com/organization";
+    public static final String LOINC_URL = "http://loinc.org";
+    public static final String EMPTY_SPACE = " ";
 
     private Constants() {
 

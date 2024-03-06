@@ -90,6 +90,19 @@ public class FhirUtils {
     }
 
     /**
+     * Set Bundle values without Provenance
+     *
+     * @param url      resource url
+     * @param fullUrl  resource full url
+     * @param verb     request type
+     * @param resource resource object
+     * @param bundle   Bundle Object
+     */
+    public void setBundle(String url, String fullUrl, Bundle.HTTPVerb verb, Resource resource, Bundle bundle) {
+        bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
+    }
+
+    /**
      * Create provenance Document for the resources
      * @param url FHIR Url
      * @param bundle Bundle Object

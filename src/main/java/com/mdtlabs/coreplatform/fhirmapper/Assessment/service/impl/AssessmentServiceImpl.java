@@ -137,7 +137,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Constants.NEAREST_PHU_REFERRED_TO, observationSummary.getComponent(), Map.of());
         fhirAssessmentMapper.createObservationComponent(iccmDto.getIccmOtherDetails().getNextVisitDate(),
                 Constants.NEXT_VISIT_DATE, observationSummary.getComponent(), Map.of());
-        String summaryUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
+        String summaryUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.BACK_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
         String fullSummaryUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         fhirUtils.setBundle(summaryUrl, fullSummaryUrl, Bundle.HTTPVerb.POST, observationSummary, bundle, assessmentDTO.getProvenance());
@@ -242,7 +242,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(value)) {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid);
+            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid);
             Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO, name, value, identifier, null);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, assessmentDTO.getProvenance());
         }
@@ -261,7 +261,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(valueString)) {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid);
+            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid);
             Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO, name,
                     null, identifier, valueString);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, assessmentDTO.getProvenance());
@@ -279,7 +279,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Map<String, FhirCodeDTO> codes = new HashMap<>();
         String uuidDiarrhoea = fhirUtils.getUniqueId();
         String fullUrlDiarrhoea = StringUtil.concatString(Constants.FHIR_BASE_URL, uuidDiarrhoea);
-        String urlDiarrhoea = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION,
+        String urlDiarrhoea = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
                 Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuidDiarrhoea);
         Observation observationDiarrhoea = fhirAssessmentMapper.setObservation(assessmentDTO,
                 Constants.DIARRHOEA, Boolean.TRUE,Constants.DIARRHOEA, null);
@@ -322,7 +322,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             fhirAssessmentMapper.createObservationComponent(Boolean.TRUE, sign, observation.getComponent(), codes);
         });
 
-        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
+        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.BACK_SLASH,
                 Constants.FHIR_BASE_URL, uuidSign);
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidSign),
                 Bundle.HTTPVerb.POST,
@@ -386,7 +386,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation observationFever = fhirAssessmentMapper.setObservation(assessmentDTO, Constants.FEVER,
                 Boolean.TRUE, Constants.FEVER, null);
         createDiagnosticReport(bundle, Constants.RDT_TEST, assessmentDTO, iccmDto.getFever().getRdtTest(),
-                StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid));
+                StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid));
         fhirAssessmentMapper.setQuantityToObservation(observationFever, new Quantity(iccmDto.getFever().getNoOfDaysOfFever()),
                 Constants.NO_OF_DAYS_OF_FEVER, List.of());
         observationFever.addBasedOn(new Reference(createMedicationRequest(bundle, Constants.ACT, assessmentDTO)));
@@ -395,7 +395,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         quantityMap.setUnit(Constants.TEMPERATURE_UNIT);
         quantityMap.setCode(Constants.TEMPERATURE_CODE);
         fhirAssessmentMapper.setQuantityToObservation(observationFever, quantityMap, Constants.TEMPERATURE, List.of());
-        String feverUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
+        String feverUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.BACK_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
         String fullFeverUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
 
@@ -423,7 +423,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         observationCough.addBasedOn(new Reference(createMedicationRequest(bundle, Constants.AMOXICILLIN, assessmentDTO)));
         fhirAssessmentMapper.createObservationComponent(iccmDto.getCough().getChestInDrawing(), Constants.CHEST_DRAWING,
                 observationCough.getComponent(), Map.of());
-        String coughUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
+        String coughUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.BACK_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
         String fullCoughUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
 

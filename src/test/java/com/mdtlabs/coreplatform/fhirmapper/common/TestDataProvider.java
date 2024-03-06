@@ -15,7 +15,11 @@ import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserSelectedTenantContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserTenantsContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.District;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Role;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
@@ -27,7 +31,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 /**
  * This class used to set testData for unit Testcases
  *
- * @author Nandhakumar karthikeyan, Mar 4, 2024
+ * @author Nandhakumar karthikeyan
+ * @since Mar 4, 2024
  */
 public class TestDataProvider {
 
@@ -181,4 +186,33 @@ public class TestDataProvider {
         return dto;
     }
 
+    public static UserRequestDTO getUserRequestDTO() {
+        UserRequestDTO user = new UserRequestDTO();
+        user.setId(TestConstants.ONE);
+        user.setFirstName(TestConstants.FIRST_NAME);
+        user.setLastName(TestConstants.LAST_NAME);
+        user.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        user.setUsername(TestConstants.USER_NAME);
+        user.setTenantId(TestConstants.ONE);
+        user.setCountryCode(TestConstants.COUNTRY_CODE);
+        user.setTimezone(getTimezone());
+        user.setGender(TestConstants.GENDER);
+        user.setFhirId(TestConstants.ONE_TWO_THREE);
+        return user;
+    }
+
+    public static HealthFacilityRequestDTO getHealthFacilityRequestDTO() {
+        HealthFacilityRequestDTO healthFacilityRequestDTO = new HealthFacilityRequestDTO();
+        healthFacilityRequestDTO.setId(TestConstants.ONE);
+        healthFacilityRequestDTO.setTenantId(TestConstants.ONE);
+        healthFacilityRequestDTO.setFhirId(TestConstants.ONE_TWO_THREE);
+        healthFacilityRequestDTO.setName(TestConstants.NAME);
+        healthFacilityRequestDTO.setPhuFocalPersonNumber(TestConstants.PHONE_NUMBER);
+        healthFacilityRequestDTO.setDistrict(new District(TestConstants.DISTRICT));
+        healthFacilityRequestDTO.setCountry(new Country(TestConstants.COUNTRY));
+        healthFacilityRequestDTO.setPostalCode(TestConstants.POSTAL_CODE);
+        healthFacilityRequestDTO.setAddress(TestConstants.ADDRESS);
+        healthFacilityRequestDTO.setUsers(List.of(getUserRequestDTO(), getUserRequestDTO()));
+        return healthFacilityRequestDTO;
+    }
 }

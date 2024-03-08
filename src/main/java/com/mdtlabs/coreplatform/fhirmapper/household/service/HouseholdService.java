@@ -1,5 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.service;
 
+import java.util.List;
+
+import org.hl7.fhir.r4.model.Bundle;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 
@@ -39,6 +43,14 @@ public interface HouseholdService {
      * @return The method is returning a HouseholdDTO object.
      */
     HouseholdDTO getHousehold(String householdDTO);
+
+    /**
+     * To get household member details
+     *
+     * @param patientId a household member PatientId.
+     * @return The method is returning a HouseholdMemberDto object.
+     */
+    HouseholdMemberDTO getHouseholdMemberByPatientId(String patientId);
 
     /**
      * To create household member

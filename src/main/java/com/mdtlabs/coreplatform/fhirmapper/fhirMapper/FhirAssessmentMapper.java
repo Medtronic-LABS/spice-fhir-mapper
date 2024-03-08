@@ -28,7 +28,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirCodeDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 
 /**
  * <p>
@@ -44,30 +44,30 @@ public class FhirAssessmentMapper {
      * Map FHIR Patient from SPICE PatientDTO
      *
      * @param patient FHIR patient object
-     * @param patientDTO SPICE patientDTO
+     * @param householdMemberDTO SPICE household member dto.
      * @return FHIR Patient Object
      */
-    public Patient setPatient(Patient patient, PatientDTO patientDTO) {
+    public Patient setPatient(Patient patient, HouseholdMemberDTO householdMemberDTO, String userId) {
         Address address = new Address();
-        address.setCity(patientDTO.getVillage());
+        address.setCity(householdMemberDTO.getVillage());
         patient.setActive(true);
-        patient.setBirthDate(patientDTO.getBirthDate());
-        patient.addIdentifier().setSystem(Constants.FHIR_PATIENT_ID_CODE).setValue(patientDTO.getPatientId());
+        patient.setBirthDate(householdMemberDTO.getDateOfBirth());
+        patient.addIdentifier().setSystem(Constants.FHIR_PATIENT_ID_CODE).setValue(householdMemberDTO.getPatientId());
         ContactPoint contactPoint = new ContactPoint();
         contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
-        contactPoint.setValue(patientDTO.getPhoneNumber());
+        contactPoint.setValue(householdMemberDTO.getPhoneNumber());
         patient.addTelecom(contactPoint);
         patient.addAddress(address);
         patient.addGeneralPractitioner(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
-                Constants.BACK_SLASH, patientDTO.getPerformer())));
+                Constants.BACK_SLASH, userId)));
         Patient.PatientLinkComponent patientLink = new Patient.PatientLinkComponent();
         patientLink.setOther(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
-                Constants.BACK_SLASH, patientDTO.getMemberId())));
+                Constants.BACK_SLASH, householdMemberDTO.getId())));
         patientLink.setType(Patient.LinkType.SEEALSO);
         patient.addLink(patientLink);
-        patient.setGender(Enumerations.AdministrativeGender.fromCode(patientDTO.getGender()));
+        patient.setGender(Enumerations.AdministrativeGender.fromCode(householdMemberDTO.getGender()));
         HumanName name = new HumanName();
-        name.setText(patientDTO.getName());
+        name.setText(householdMemberDTO.getName());
         patient.addName(name);
         return patient;
     }
@@ -87,15 +87,15 @@ public class FhirAssessmentMapper {
         encounter.addIdentifier().setSystem(Constants.FHIR_ENCOUNTER_TYPE_DIARRHOEA).setValue(assessmentType);
         encounter.setPeriod(period);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                Constants.BACK_SLASH, assessmentDTO.getTenantId())));
+                Constants.BACK_SLASH, assessmentDTO.getProvenance().getOrganizationId())));
         if (assessmentDTO.isReferred()) {
             encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-            encounter.setSubject(new Reference(assessmentDTO.getPatient().getFhirUrl()));
+            encounter.setSubject(new Reference(assessmentDTO.getPatientReference()));
         } else {
             encounter.setStatus(Encounter.EncounterStatus.FINISHED);
             Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
             encounterParticipantPerson.setIndividual(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
-                    Constants.BACK_SLASH, assessmentDTO.getPatient().getMemberId())));
+                    Constants.BACK_SLASH, assessmentDTO.getMemberId())));
             encounter.addParticipant(encounterParticipantPerson);
             encounter.setSubject(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP, Constants.BACK_SLASH,
                     assessmentDTO.getHouseholdId())));
@@ -103,7 +103,7 @@ public class FhirAssessmentMapper {
 
         Encounter.EncounterParticipantComponent encounterParticipantComponent = new Encounter.EncounterParticipantComponent();
         encounterParticipantComponent.setIndividual(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
-                Constants.BACK_SLASH, assessmentDTO.getPatient().getPerformer())));
+                Constants.BACK_SLASH, assessmentDTO.getProvenance().getUserId())));
         encounter.addParticipant(encounterParticipantComponent);
         return encounter;
     }
@@ -118,23 +118,29 @@ public class FhirAssessmentMapper {
      * @param valueString String value
      * @return Observation Object
      */
-    public Observation setObservation(AssessmentDTO assessmentDTO, String name, boolean answer,
+    public Observation setObservation(AssessmentDTO assessmentDTO, String name, Boolean answer,
                                       String identifier, String valueString) {
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(identifier);
         observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
         observation.setEncounter(new Reference(assessmentDTO.getId()));
+
         if (assessmentDTO.isReferred()) {
-            observation.setSubject(new Reference(assessmentDTO.getPatient().getFhirUrl()));
-        } else {
-            observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
-                    Constants.BACK_SLASH, assessmentDTO.getPatient().getMemberId())));
+            observation.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
-        observation.getValueCodeableConcept().addCoding()
-                .setSystem(Constants.FHIR_YES_NO_CODE)
-                .setCode((answer ? Constants.YES_CODE : Constants.NO_CODE))
-                .setDisplay(answer ? Constants.YES : Constants.NO);
+        observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
+                Constants.BACK_SLASH, assessmentDTO.getMemberId())));
         observation.getCode().setText(name);
+
+        if (!Objects.isNull(answer)) {
+            observation.getValueCodeableConcept().addCoding()
+                    .setSystem(Constants.FHIR_YES_NO_CODE)
+                    .setCode((answer ? Constants.YES_CODE : Constants.NO_CODE))
+                    .setDisplay(answer ? Constants.YES : Constants.NO);
+        } else if (!Objects.isNull(valueString)) {
+            observation.getValueStringType().setValue(valueString);
+        }
+        // user Constants.CODES
         //observation.setCode(setCodes(List.of(new FhirCodeDTO("system", "code", "display"))));
         return observation;
     }
@@ -146,7 +152,8 @@ public class FhirAssessmentMapper {
      * @param quantity Quantity Object
      * @param question single quantity value
      */
-    public void setQuantityToObservation(Observation observation, Quantity quantity, String question, List<FhirCodeDTO> codeDTOs) {
+    public void setQuantityToObservation(Observation observation, Quantity quantity,
+                                         String question, List<FhirCodeDTO> codeDTOs) {
         Observation.ObservationComponentComponent assessmentComponent = new Observation.ObservationComponentComponent();
         if (!Objects.isNull(quantity)) {
             assessmentComponent.setValue(quantity);
@@ -193,8 +200,10 @@ public class FhirAssessmentMapper {
         medicationRequest.getMedicationCodeableConcept().setCoding(coding);
         medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.DRAFT);
         if (assessmentDTO.isReferred()) {
-            medicationRequest.setSubject(new Reference(assessmentDTO.getPatient().getFhirUrl()));
+            medicationRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
+        medicationRequest.setPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
+                Constants.BACK_SLASH, assessmentDTO.getMemberId())));
         medicationRequest.setEncounter(new Reference(assessmentDTO.getId()));
         return medicationRequest;
     }
@@ -281,7 +290,7 @@ public class FhirAssessmentMapper {
         diagnosticReport.getCode().setText(name);
         diagnosticReport.setConclusion(result);
         if (assessmentDTO.isReferred()) {
-            diagnosticReport.setSubject(new Reference(assessmentDTO.getPatient().getFhirUrl()));
+            diagnosticReport.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
         diagnosticReport.setStatus(Constants.NOT_APPLICABLE.equals(name) ? DiagnosticReport.DiagnosticReportStatus.REGISTERED
                 : DiagnosticReport.DiagnosticReportStatus.FINAL);

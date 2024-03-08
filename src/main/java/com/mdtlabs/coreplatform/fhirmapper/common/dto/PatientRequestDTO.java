@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.List;
+
 import lombok.Data;
 
 import java.util.List;
@@ -13,16 +15,30 @@ import java.util.List;
  */
 @Data
 public class PatientRequestDTO {
+
     private String name;
+
     private String phoneNumber;
+
     private String id;
+
     private String siteId;
+
     private String status;
+
     private String villageId;
+    
     private int page;
+
     private int count;
-    private String idSystem;
-    private String idCode;
+
     private List<String> villageNames;
+
+    private String offset;
+
+    private String idSystem;
+
+    private String idCode;
+
     private int pageNo;
 }

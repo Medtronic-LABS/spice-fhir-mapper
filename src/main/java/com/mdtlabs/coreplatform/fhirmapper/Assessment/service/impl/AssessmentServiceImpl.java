@@ -14,6 +14,7 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -26,12 +27,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirCodeDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 
 /**
  * <p>
@@ -53,6 +55,9 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Autowired
     RestApiUtil restApiUtil;
 
+    @Autowired
+    HouseholdService householdService;
+
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
@@ -62,23 +67,54 @@ public class AssessmentServiceImpl implements AssessmentService {
         String uuid = fhirUtils.getUniqueId();
 
         //Create Patient
-        String patientReference = StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.BACK_SLASH,
-                assessmentDTO.getPatient().getId());
-        if (Objects.isNull(assessmentDTO.getPatient().getId()) && assessmentDTO.isReferred()) {
-            patientReference = createPatient(assessmentDTO.getPatient(), bundle, assessmentDTO.getProvenanceDTO());
+        if (assessmentDTO.isReferred() && (Objects.isNull(assessmentDTO.getPatientReference())
+                || Objects.isNull(assessmentDTO.getMemberId()))) {
+            HouseholdMemberDTO member = householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId());
+            assessmentDTO.setMemberId(member.getId());
+            assessmentDTO.setPatientReference(createPatient(member, bundle, assessmentDTO.getProvenance()));
         }
-        assessmentDTO.getPatient().setFhirUrl(patientReference);
 
         //Create Encounter
         assessmentDTO.setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.BACK_SLASH,
                 Constants.FHIR_BASE_URL, uuid));
-        Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(), assessmentDTO, assessmentDTO.getAssessmentType());
-        fhirUtils.setBundle(assessmentDTO.getId(), StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), Bundle.HTTPVerb.POST,
-                encounter, bundle, assessmentDTO.getProvenanceDTO());
+        Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(), assessmentDTO,
+                assessmentDTO.getAssessmentType());
+        fhirUtils.setBundle(assessmentDTO.getId(), StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
+                Bundle.HTTPVerb.POST,
+                encounter, bundle, assessmentDTO.getProvenance());
         if (Constants.ICCM.equals(assessmentDTO.getAssessmentType())) {
             createIccmAssessment(assessmentDTO, bundle);
         }
+        createReferralTicket(assessmentDTO, bundle);
         return restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+    }
+
+    /**
+     * Create Service Request for the Referred Patient
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle FHIR bundle Object
+     */
+    private void createReferralTicket(AssessmentDTO assessmentDTO, Bundle bundle) {
+        if (assessmentDTO.isReferred()) {
+            String uuidServiceRequest = fhirUtils.getUniqueId();
+            ServiceRequest serviceRequest = new ServiceRequest();
+            serviceRequest.addIdentifier().setSystem(Constants.EXAMPLE_SYSTEM_URL).setValue(assessmentDTO.getReferredReasons());
+            serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
+            serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
+            serviceRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
+            serviceRequest.setAuthoredOn(assessmentDTO.getEndTime());
+            // Add referred organization
+            serviceRequest.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+                    Constants.BACK_SLASH, assessmentDTO.getReferredSiteId())));
+            //Add current organization
+            serviceRequest.setRequester(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+                    Constants.BACK_SLASH, assessmentDTO.getProvenance().getOrganizationId())));
+            serviceRequest.setEncounter(new Reference(assessmentDTO.getId()));
+            fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuidServiceRequest),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
+                    Bundle.HTTPVerb.POST, serviceRequest, bundle, assessmentDTO.getProvenance());
+        }
     }
 
     /**
@@ -88,50 +124,87 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle Object
      */
     public void createIccmAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
+        ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
+        String uuid = fhirUtils.getUniqueId();
+        Observation observationSummary = fhirAssessmentMapper.setObservation(assessmentDTO,
+                Constants.ICCM_SUMMARY_DETAILS, null, Constants.ICCM_SUMMARY_DETAILS, null);
+        //set Summary Details
+        fhirAssessmentMapper.createObservationComponent(iccmDto.getIccmOtherDetails().getIsAbleToGoClinic(),
+                Constants.IS_ABLE_TO_GO_CLINIC, observationSummary.getComponent(), Map.of());
+        fhirAssessmentMapper.createObservationComponent(iccmDto.getIccmOtherDetails().getNotes(),
+                Constants.NOTES, observationSummary.getComponent(), Map.of());
+        fhirAssessmentMapper.createObservationComponent(iccmDto.getIccmOtherDetails().getReferredSite(),
+                Constants.NEAREST_PHU_REFERRED_TO, observationSummary.getComponent(), Map.of());
+        fhirAssessmentMapper.createObservationComponent(iccmDto.getIccmOtherDetails().getNextVisitDate(),
+                Constants.NEXT_VISIT_DATE, observationSummary.getComponent(), Map.of());
+        String summaryUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
+                Constants.FHIR_BASE_URL, uuid);
+        String fullSummaryUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        fhirUtils.setBundle(summaryUrl, fullSummaryUrl, Bundle.HTTPVerb.POST, observationSummary, bundle, assessmentDTO.getProvenance());
 
-        ICCMDTO iccmdto = assessmentDTO.getIccm();
+        if (!Objects.isNull(iccmDto.getIccmOtherDetails().getReferredSiteId())) {
+            // Set Referred Nearest PHU referred To
+            assessmentDTO.setReferredSiteId(iccmDto.getIccmOtherDetails().getReferredSiteId());
+        }
+        createGeneralSignAndNutritionalStatus(assessmentDTO, bundle);
 
-        //createObservation for generalDangerSigns
-        createObservation(assessmentDTO, Constants.VOMITING, iccmdto.getIsVomiting(), Constants.GENERAL_DANGER_SIGNS, bundle);
-        createObservation(assessmentDTO, Constants.BREASTFEED, iccmdto.getIsBreastfeed(), Constants.GENERAL_DANGER_SIGNS, bundle);
-        createObservation(assessmentDTO, Constants.UNUSUAL_SLEEPY, iccmdto.getIsUnusualSleepy(), Constants.GENERAL_DANGER_SIGNS, bundle);
-        createObservation(assessmentDTO, Constants.CONVULSION, iccmdto.getIsConvulsionPastFewDays(), Constants.GENERAL_DANGER_SIGNS, bundle);
-
-        //createObservation for NutritionalStatus
-        createObservation(assessmentDTO, Constants.OEDEMA_OF_BOTH_FEET, iccmdto.getHasOedemaOfBothFeet(), Constants.NUTRITIONAL_STATUS, bundle);
-        createObservation(assessmentDTO, Constants.MUAC_CODE, Constants.NUTRITIONAL_STATUS, iccmdto.getMuacCode(), bundle);
-
-        if (Boolean.TRUE.equals(iccmdto.getHasDiarrhoea())) {
+        if (Boolean.TRUE.equals(iccmDto.getDiarrhoea().getHasDiarrhoea())) {
             createDiarrhoea(assessmentDTO, bundle);
         }
 
-        if (Boolean.TRUE.equals(iccmdto.getHasFever())) {
+        if (Boolean.TRUE.equals(iccmDto.getFever().getHasFever())) {
             createFever(assessmentDTO, bundle);
         }
 
-        if (Boolean.TRUE.equals(iccmdto.getHasCough())) {
+        if (Boolean.TRUE.equals(iccmDto.getCough().getHasCough())) {
             createCough(assessmentDTO, bundle);
         }
     }
 
     /**
+     * create GeneralSigns and nutritional status for Patient
+     * @param assessmentDTO Assessment Details
+     * @param bundle FHIR bundle object
+     */
+    private void createGeneralSignAndNutritionalStatus(AssessmentDTO assessmentDTO, Bundle bundle) {
+        ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
+
+        //createObservation for generalDangerSigns
+        createObservation(assessmentDTO, Constants.VOMITING, iccmDto.getGeneralDangerSigns().getIsVomiting(),
+                Constants.GENERAL_DANGER_SIGNS, bundle);
+        createObservation(assessmentDTO, Constants.BREASTFEED, iccmDto.getGeneralDangerSigns().getIsBreastfeed(),
+                Constants.GENERAL_DANGER_SIGNS, bundle);
+        createObservation(assessmentDTO, Constants.UNUSUAL_SLEEPY, iccmDto.getGeneralDangerSigns().getIsUnusualSleepy(),
+                Constants.GENERAL_DANGER_SIGNS, bundle);
+        createObservation(assessmentDTO, Constants.CONVULSION, iccmDto.getGeneralDangerSigns().getIsConvulsionPastFewDays(),
+                Constants.GENERAL_DANGER_SIGNS, bundle);
+
+        //createObservation for NutritionalStatus
+        createObservation(assessmentDTO, Constants.OEDEMA_OF_BOTH_FEET, iccmDto.getNutritionalStatusDetails().getHasOedemaOfBothFeet(),
+                Constants.NUTRITIONAL_STATUS, bundle);
+        createObservation(assessmentDTO, Constants.MUAC_CODE, Constants.NUTRITIONAL_STATUS,
+                iccmDto.getNutritionalStatusDetails().getMuacCode(),
+                bundle);
+    }
+
+    /**
      * Create New patient in FHIR
      *
-     * @param patientDTO patientDTO Details
+     * @param householdMemberDTO householdMemberDTO Details
      * @param bundle Bundle Object
      * @return String Patient Reference
      */
-    public String createPatient(PatientDTO patientDTO, Bundle bundle, ProvenanceDTO provenanceDTO) {
-        validatePatient(patientDTO);
+    public String createPatient(HouseholdMemberDTO householdMemberDTO, Bundle bundle, ProvenanceDTO provenance) {
+        validatePatient(householdMemberDTO);
         String url = StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.BACK_SLASH);
-        if (!Objects.isNull(patientDTO.getId())) {
-            url = StringUtil.concatString(url, patientDTO.getId());
+        if (!Objects.isNull(householdMemberDTO.getPatientReference())) {
+            url = StringUtil.concatString(url, householdMemberDTO.getPatientReference());
         } else {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             url = StringUtil.concatString(url, Constants.FHIR_BASE_URL, uuid);
-            Patient patient = fhirAssessmentMapper.setPatient(new Patient(), patientDTO);
-            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, bundle, provenanceDTO);
+            Patient patient = fhirAssessmentMapper.setPatient(new Patient(), householdMemberDTO, provenance.getUserId());
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, bundle, provenance);
         }
         return url;
     }
@@ -139,17 +212,18 @@ public class AssessmentServiceImpl implements AssessmentService {
     /**
      * Get Patient and validate and set FHIRId.
      *
-     * @param patientDTO patient Details
+     * @param householdMemberDTO patient Details
      */
-    private void validatePatient(PatientDTO patientDTO) {
+    private void validatePatient(HouseholdMemberDTO householdMemberDTO) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         Bundle bundle =  client.search().forResource(Patient.class)
-                .where(Patient.IDENTIFIER.exactly().systemAndValues(Constants.FHIR_PATIENT_ID_CODE, patientDTO.getPatientId()))
+                .where(Patient.IDENTIFIER.exactly().systemAndValues(Constants.FHIR_PATIENT_ID_CODE, householdMemberDTO.getPatientId()))
                 .returnBundle(Bundle.class).execute();
         if (!bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(entry -> {
                 Patient patient = (Patient) entry.getResource();
-                patientDTO.setId(fhirUtils.getIdFromReference(StringUtil.concatString(Constants.BACK_SLASH, Constants.FHIR_RESOURCE_PATIENT,
+                householdMemberDTO.setPatientReference(fhirUtils.getIdFromReference(
+                        StringUtil.concatString(Constants.BACK_SLASH, Constants.FHIR_RESOURCE_PATIENT,
                                 Constants.FHIR_PATIENT_ID_REGEX), patient.getId()));
             });
         }
@@ -170,7 +244,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid);
             Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO, name, value, identifier, null);
-            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, assessmentDTO.getProvenanceDTO());
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, assessmentDTO.getProvenance());
         }
     }
 
@@ -189,8 +263,8 @@ public class AssessmentServiceImpl implements AssessmentService {
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid);
             Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO, name,
-                    Boolean.TRUE, identifier, valueString);
-            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, assessmentDTO.getProvenanceDTO());
+                    null, identifier, valueString);
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, assessmentDTO.getProvenance());
         }
     }
 
@@ -201,55 +275,62 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle Object
      */
     public void createDiarrhoea(AssessmentDTO assessmentDTO, Bundle bundle) {
-        ICCMDTO iccmdto = assessmentDTO.getIccm();
+        ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
         Map<String, FhirCodeDTO> codes = new HashMap<>();
         String uuidDiarrhoea = fhirUtils.getUniqueId();
         String fullUrlDiarrhoea = StringUtil.concatString(Constants.FHIR_BASE_URL, uuidDiarrhoea);
         String urlDiarrhoea = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION,
                 Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuidDiarrhoea);
-        Observation observationDiarrhoea = new Observation();
-        observationDiarrhoea.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(Constants.DIARRHOEA);
-        observationDiarrhoea.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        Observation observationDiarrhoea = fhirAssessmentMapper.setObservation(assessmentDTO,
+                Constants.DIARRHOEA, Boolean.TRUE,Constants.DIARRHOEA, null);
 
-        if (assessmentDTO.isReferred()) {
-            observationDiarrhoea.setSubject(new Reference(assessmentDTO.getPatient().getFhirUrl()));
-        } else {
-            observationDiarrhoea.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
-                    Constants.BACK_SLASH, assessmentDTO.getPatient().getMemberId())));
-        }
-
-        observationDiarrhoea.setEncounter(new Reference(assessmentDTO.getId()));
-        fhirAssessmentMapper.createObservationComponent(iccmdto.getDiarrhoea().getIsDiarrhoea(),
+        fhirAssessmentMapper.createObservationComponent(iccmDto.getDiarrhoea().getIsBloodyDiarrhoea(),
                 Constants.BLOODY_DIARRHOEA, observationDiarrhoea.getComponent(), codes);
-        fhirAssessmentMapper.setQuantityToObservation(observationDiarrhoea, new Quantity(iccmdto.getDiarrhoea().getNumberOfDaysDiarrhoea()),
+        fhirAssessmentMapper.setQuantityToObservation(observationDiarrhoea, new Quantity(iccmDto.getDiarrhoea().getNumberOfDaysDiarrhoea()),
                 Constants.NO_OF_DAYS_OF_DIARRHOEA, List.of());
         observationDiarrhoea.addBasedOn(new Reference(createMedicationRequest(bundle, Constants.ZINC, assessmentDTO)));
         observationDiarrhoea.addBasedOn(new Reference(createMedicationRequest(bundle, Constants.ORS, assessmentDTO)));
 
-        if (!Objects.isNull(iccmdto.getDiarrhoea().getSigns())) {
-            String uuidSign = fhirUtils.getUniqueId();
-            Observation observation = new Observation();
-            observation.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(Constants.SIGNS);
-            observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-            observation.setEncounter(new Reference(assessmentDTO.getId()));
-
-            iccmdto.getDiarrhoea().getSigns().forEach(sign -> {
-                fhirAssessmentMapper.createObservationComponent(Boolean.TRUE, sign, observation.getComponent(), codes);
-            });
-            fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
-                            Constants.FHIR_BASE_URL, uuidSign),
-                    StringUtil.concatString(Constants.FHIR_BASE_URL, uuidSign),
-                    Bundle.HTTPVerb.POST,
-                    observation,
-                    bundle,
-                    assessmentDTO.getProvenanceDTO());
-            observationDiarrhoea.addBasedOn(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION,
-                    Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuidSign)));
+        if (!Objects.isNull(iccmDto.getDiarrhoea().getSigns())) {
+            String signReference = createSignsObservation(iccmDto.getDiarrhoea().getSigns(), bundle, assessmentDTO.getProvenance(),
+                    assessmentDTO.getId(), codes);
+            observationDiarrhoea.addHasMember(new Reference(signReference));
         }
         fhirUtils.setBundle(urlDiarrhoea, fullUrlDiarrhoea, Bundle.HTTPVerb.POST, observationDiarrhoea, bundle,
-                assessmentDTO.getProvenanceDTO());
+                assessmentDTO.getProvenance());
     }
 
+    /**
+     * Create Observation for Symptoms list
+     *
+     * @param signs List of symptoms
+     * @param bundle Bundle Object
+     * @param provenance created user Details
+     * @param encounterReference encounter Reference
+     * @param codes Codes list
+     * @return Observation Reference
+     */
+    private String createSignsObservation(List<String> signs, Bundle bundle, ProvenanceDTO provenance,
+                                          String encounterReference, Map codes) {
+        String uuidSign = fhirUtils.getUniqueId();
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(Constants.SIGNS);
+        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        observation.setEncounter(new Reference(encounterReference));
+
+        signs.forEach(sign -> {
+            fhirAssessmentMapper.createObservationComponent(Boolean.TRUE, sign, observation.getComponent(), codes);
+        });
+
+        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
+                Constants.FHIR_BASE_URL, uuidSign);
+        fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidSign),
+                Bundle.HTTPVerb.POST,
+                observation,
+                bundle,
+                provenance);
+        return urlSign;
+    }
 
     /**
      * Create Medication Request for the patient
@@ -266,7 +347,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Constants.FHIR_BASE_URL, uuidMedication);
         String fullMedicationUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuidMedication);
         fhirUtils.setBundle(medicationUrl, fullMedicationUrl, Bundle.HTTPVerb.POST, medicationRequest, bundle,
-                assessmentDTO.getProvenanceDTO());
+                assessmentDTO.getProvenance());
         return medicationUrl;
     }
 
@@ -287,7 +368,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Constants.FHIR_BASE_URL, uuid);
         String fullDiagnosticReportUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         fhirUtils.setBundle(diagnosticReportUrl, fullDiagnosticReportUrl, Bundle.HTTPVerb.POST, diagnosticReport, bundle,
-                assessmentDTO.getProvenanceDTO());
+                assessmentDTO.getProvenance());
     }
 
 
@@ -298,41 +379,28 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle Object
      */
     public void createFever(AssessmentDTO assessmentDTO, Bundle bundle) {
-        ICCMDTO iccmdto = assessmentDTO.getIccm();
+        ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
         String uuid = fhirUtils.getUniqueId();
-
-        Observation observationFever = new Observation();
-        observationFever.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(Constants.FEVER);
-        observationFever.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observationFever.setEncounter(new Reference(assessmentDTO.getId()));
-
-        if (assessmentDTO.isReferred()) {
-            observationFever.setSubject(new Reference(assessmentDTO.getPatient().getFhirUrl()));
-        } else {
-            observationFever.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
-                    Constants.BACK_SLASH, assessmentDTO.getPatient().getMemberId())));
-        }
-
-        createDiagnosticReport(bundle, Constants.RDT_TEST, assessmentDTO, iccmdto.getFever().getRdtTest(),
+        Quantity quantityMap = new Quantity();
+        Map<String, FhirCodeDTO> codes = new HashMap<>();
+        Observation observationFever = fhirAssessmentMapper.setObservation(assessmentDTO, Constants.FEVER,
+                Boolean.TRUE, Constants.FEVER, null);
+        createDiagnosticReport(bundle, Constants.RDT_TEST, assessmentDTO, iccmDto.getFever().getRdtTest(),
                 StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL, uuid));
-
-        fhirAssessmentMapper.setQuantityToObservation(observationFever, new Quantity(iccmdto.getFever().getNoOfDaysOfFever()),
+        fhirAssessmentMapper.setQuantityToObservation(observationFever, new Quantity(iccmDto.getFever().getNoOfDaysOfFever()),
                 Constants.NO_OF_DAYS_OF_FEVER, List.of());
         observationFever.addBasedOn(new Reference(createMedicationRequest(bundle, Constants.ACT, assessmentDTO)));
-
-        Quantity quantityMap = new Quantity();
-        quantityMap.setValue(iccmdto.getFever().getTemperature());
+        quantityMap.setValue(iccmDto.getFever().getTemperature());
         quantityMap.setSystem(Constants.TEMPERATURE_SYSTEM);
         quantityMap.setUnit(Constants.TEMPERATURE_UNIT);
         quantityMap.setCode(Constants.TEMPERATURE_CODE);
         fhirAssessmentMapper.setQuantityToObservation(observationFever, quantityMap, Constants.TEMPERATURE, List.of());
-
         String feverUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
         String fullFeverUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
 
         fhirUtils.setBundle(feverUrl, fullFeverUrl, Bundle.HTTPVerb.POST, observationFever, bundle,
-                assessmentDTO.getProvenanceDTO());
+                assessmentDTO.getProvenance());
     }
 
 
@@ -343,34 +411,23 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle Object
      */
     public void createCough(AssessmentDTO assessmentDTO, Bundle bundle) {
-        ICCMDTO iccmdto = assessmentDTO.getIccm();
+        ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
         String uuid = fhirUtils.getUniqueId();
-
-        Observation observationCough = new Observation();
-        observationCough.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(Constants.FEVER);
-        observationCough.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observationCough.setEncounter(new Reference(assessmentDTO.getId()));
-
-        if (assessmentDTO.isReferred()) {
-            observationCough.setSubject(new Reference(assessmentDTO.getPatient().getFhirUrl()));
-        } else {
-            observationCough.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELEATEDPERSON,
-                    Constants.BACK_SLASH, assessmentDTO.getPatient().getMemberId())));
-        }
-
-        fhirAssessmentMapper.setQuantityToObservation(observationCough, new Quantity(iccmdto.getCough().getNoOfDaysOfCough()),
+        Map<String, FhirCodeDTO> codes = new HashMap<>();
+        Observation observationCough = fhirAssessmentMapper.setObservation(assessmentDTO, Constants.COUGH,
+                null, Constants.COUGH, null);
+        fhirAssessmentMapper.setQuantityToObservation(observationCough, new Quantity(iccmDto.getCough().getNoOfDaysOfCough()),
                 Constants.NO_OF_DAYS_OF_COUGH, List.of());
-        fhirAssessmentMapper.setQuantityToObservation(observationCough, new Quantity(iccmdto.getCough().getBreathPerMinute()),
+        fhirAssessmentMapper.setQuantityToObservation(observationCough, new Quantity(iccmDto.getCough().getBreathPerMinute()),
                 Constants.BREATH_PER_MINUTE, List.of());
         observationCough.addBasedOn(new Reference(createMedicationRequest(bundle, Constants.AMOXICILLIN, assessmentDTO)));
-        fhirAssessmentMapper.createObservationComponent(iccmdto.getCough().getChestInDrawing(), Constants.CHEST_DRAWING,
+        fhirAssessmentMapper.createObservationComponent(iccmDto.getCough().getChestInDrawing(), Constants.CHEST_DRAWING,
                 observationCough.getComponent(), Map.of());
-
         String coughUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_ORSERVATION, Constants.BACK_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
         String fullCoughUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
 
-        fhirUtils.setBundle(coughUrl, fullCoughUrl, Bundle.HTTPVerb.POST, observationCough, bundle, assessmentDTO.getProvenanceDTO());
+        fhirUtils.setBundle(coughUrl, fullCoughUrl, Bundle.HTTPVerb.POST, observationCough, bundle, assessmentDTO.getProvenance());
     }
 
     /**
@@ -382,26 +439,21 @@ public class AssessmentServiceImpl implements AssessmentService {
         String uuid = fhirUtils.getUniqueId();
         String patientReference = "";
 
-        if (Objects.isNull(assessmentDTO.getPatient().getId())) {
-            patientReference = createPatient(assessmentDTO.getPatient(), bundle, assessmentDTO.getProvenanceDTO());
-        } else {
-            patientReference = StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.BACK_SLASH,
-                    assessmentDTO.getPatient().getId());
-        }
-
-        assessmentDTO.getPatient().setFhirUrl(patientReference);
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(), assessmentDTO, assessmentDTO.getAssessmentType());
         String encounterReference = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.BACK_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
         fhirUtils.setBundle(encounterReference, StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), Bundle.HTTPVerb.POST,
-                encounter, bundle, assessmentDTO.getProvenanceDTO());
-        createObservation(assessmentDTO, Constants.HAS_COUGH, assessmentDTO.getTb().isHasCough(), assessmentDTO.getAssessmentType(),
+                encounter, bundle, assessmentDTO.getProvenance());
+        createObservation(assessmentDTO, Constants.HAS_COUGH, assessmentDTO.getAssessmentDetails().getTb().isHasCough(),
+                assessmentDTO.getAssessmentType(),
                 bundle);
-        createObservation(assessmentDTO, Constants.COUGH_LASTED_THAN_2_WEEKS, assessmentDTO.getTb().isCoughLastedThan2Weeks(),
+        createObservation(assessmentDTO, Constants.COUGH_LASTED_THAN_2_WEEKS, assessmentDTO.getAssessmentDetails().getTb().isCoughLastedThan2Weeks(),
                 assessmentDTO.getAssessmentType(), bundle);
-        createObservation(assessmentDTO, Constants.HAS_FEVER, assessmentDTO.getTb().isHasFever(), assessmentDTO.getAssessmentType(),
+        createObservation(assessmentDTO, Constants.HAS_FEVER, assessmentDTO.getAssessmentDetails().getTb().isHasFever(),
+                assessmentDTO.getAssessmentType(),
                 bundle);
-        createObservation(assessmentDTO, Constants.WEIGHT_LOSS, assessmentDTO.getTb().isWeightLoss(), assessmentDTO.getAssessmentType(),
+        createObservation(assessmentDTO, Constants.WEIGHT_LOSS, assessmentDTO.getAssessmentDetails().getTb().isWeightLoss(),
+                assessmentDTO.getAssessmentType(),
                 bundle);
         return restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
     }

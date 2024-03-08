@@ -11,8 +11,11 @@ import lombok.Data;
  */
 @Data
 public class FhirCodeDTO {
+
     private String System;
+
     private String code;
+
     private String display;
 
     public FhirCodeDTO(String system, String code, String display) {

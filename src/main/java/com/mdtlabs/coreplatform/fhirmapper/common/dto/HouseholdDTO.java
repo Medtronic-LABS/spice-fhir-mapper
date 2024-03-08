@@ -15,21 +15,37 @@ import lombok.Data;
 public class HouseholdDTO {
 
     private String id;
+
     private Long householdNo;
+
     private String name;
+
     private String villageName;
+
     private String villageId;
+
     private String landmark;
+
     private String headPhoneNumber;
+
     private int noOfPeople;
+
     private boolean ownedHandWashingFacilityWithSoap;
+
     private boolean ownedTreatedBedNet;
+
     private Boolean ownedAnImprovedLatrine;
+
     private Integer bedNetCount;
+
     private List<HouseholdMemberDTO> householdMembers;
+
     private String houseHoldUUID;
-    private ProvenanceDTO provenanceDTO;
+
+    private ProvenanceDTO provenance;
+
     private Double latitude;
+
     private Double longitude;
 
 }

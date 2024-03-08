@@ -12,8 +12,15 @@ import lombok.Data;
 @Data
 public class FeverDTO {
 
+    private Boolean hasFever;
+
     private String act;
+
     private String rdtTest;
+
     private Long noOfDaysOfFever;
+
     private Long temperature;
+
+    private IccmOtherDetails otherDetails;
 }

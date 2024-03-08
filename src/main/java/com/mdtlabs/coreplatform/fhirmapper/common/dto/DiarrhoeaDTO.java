@@ -15,11 +15,16 @@ import java.util.List;
 @Data
 public class DiarrhoeaDTO {
 
-    private Integer id;
-    private Boolean isDiarrhoea;
+    private Boolean hasDiarrhoea;
+
     private Boolean isBloodyDiarrhoea;
+
     private List<String> signs;
+
     private String zincDispensedStatus;
+
     private String orsDispensedStatus;
+
     private Long numberOfDaysDiarrhoea;
+
 }

@@ -93,17 +93,17 @@ public class FhirUtils {
      * Create provenance Document for the resources
      * @param url FHIR Url
      * @param bundle Bundle Object
-     * @param provenanceDTO provenanceDTO Details
+     * @param provenanceDetails provenance Details
      */
-    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDTO) {
+    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails) {
         Provenance provenance = new Provenance();
         String uuid = getUniqueId();
-        provenance.setRecorded(provenanceDTO.getCreatedDataTime());
+        provenance.setRecorded(provenanceDetails.getCreatedDataTime());
         provenance.addTarget(new Reference(url));
         provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                Constants.BACK_SLASH, provenanceDTO.getOrganizationId())));
+                Constants.BACK_SLASH, provenanceDetails.getOrganizationId())));
         provenance.addAgent().setWho(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
-                Constants.BACK_SLASH, provenanceDTO.getUsedId())));
+                Constants.BACK_SLASH, provenanceDetails.getUserId())));
 
         bundle.addEntry().setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid)).setResource(provenance).getRequest()
                 .setMethod(Bundle.HTTPVerb.POST)

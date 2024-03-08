@@ -14,7 +14,7 @@ import lombok.Data;
 @Data
 public class ProvenanceDTO {
 
-    private String usedId;
+    private String userId;
 
     private String organizationId;
 

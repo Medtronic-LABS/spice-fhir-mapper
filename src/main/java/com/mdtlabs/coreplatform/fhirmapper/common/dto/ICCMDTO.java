@@ -14,16 +14,16 @@ import java.util.Date;
 @Data
 public class ICCMDTO {
 
-    private Boolean isUnusualSleepy;
-    private Boolean isConvulsionPastFewDays;
-    private Boolean isVomiting;
-    private Boolean isBreastfeed;
-    private String muacCode;
-    private Boolean hasOedemaOfBothFeet;
-    private Boolean hasCough;
-    private Boolean hasFever;
-    private Boolean hasDiarrhoea;
+    private GeneralDangerSignsDTO generalDangerSigns;
+
+    private NutritionalStatusDTO nutritionalStatusDetails;
+
     private DiarrhoeaDTO diarrhoea;
+
     private FeverDTO fever;
+
     private CoughDTO cough;
+
+    private IccmOtherDetails iccmOtherDetails;
+
 }

@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
+
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
@@ -30,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -43,6 +45,7 @@ public class FhirMapper {
 
     @Autowired
     FhirUtils fhirUtils;
+
     /**
      * This method map householdRequestDTO to FHIR group.
      *
@@ -121,12 +124,18 @@ public class FhirMapper {
             codingRelation.setSystem(Constants.FHIR_CODE_SYSTEM_V3_ROLE_CODE);
             codingRelation.setCode(member.getHouseholdRelationship());
             codeableConceptRelation.addCoding(codingRelation);
+            codeableConceptRelation.setText(member.getHouseholdRelationship());
             if (relatedPerson.getRelationship().isEmpty()) {
                 relatedPerson.addRelationship(codeableConceptRelation);
             } else {
                 relatedPerson.setRelationship(List.of(codeableConceptRelation));
             }
         }
+
+        if (!Objects.isNull(member.getVillage())) {
+            relatedPerson.setAddress(List.of(new Address().setCity(member.getVillage())));
+        }
+
         return relatedPerson;
     }
 
@@ -164,8 +173,8 @@ public class FhirMapper {
     /**
      * This method creates a Device.
      *
-     * @param HouseholdDTO List of household
-     * @param Device       bundle to add entry values
+     * @param householdRequestDTO List of household
+     * @param device       bundle to add entry values
      */
     public Device setDeviceEntity(HouseholdDTO householdRequestDTO, Device device) {
         device.addIdentifier().setSystem(Constants.FHIR_DEVICE_TYPE)
@@ -239,5 +248,36 @@ public class FhirMapper {
             patientList.add(patientDTO);
         });
         return patientList;
+    }
+
+    /**
+     * Map RelatedPerson to household member
+     *
+     * @param bundle FHIR bundle object
+     * @return List of HouseholdMemberDTO
+     */
+    public List<HouseholdMemberDTO> mapRelatedPersonToHouseholdmember(Bundle bundle) {
+        List<HouseholdMemberDTO> householdMemberDTOList = new ArrayList<>();
+        bundle.getEntry().forEach(entry -> {
+                HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+                RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
+                householdMemberDTO.setName((!Objects.isNull(relatedPerson.getName()) && !relatedPerson.getName().isEmpty())
+                        ? relatedPerson.getName().getFirst().getText() : null);
+                householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
+                householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
+                householdMemberDTO.setHouseholdRelationship((!Objects.isNull(relatedPerson.getRelationship())
+                        && !relatedPerson.getRelationship().isEmpty()) ? relatedPerson.getRelationship().getFirst().getText() : null);
+                householdMemberDTO.setPhoneNumber((!Objects.isNull(relatedPerson.getTelecom())
+                        && !relatedPerson.getTelecom().isEmpty()) ? relatedPerson.getTelecom().getFirst().getValue() : null);
+                householdMemberDTO.setPatientId((!Objects.isNull(relatedPerson.getIdentifier())
+                        && !relatedPerson.getIdentifier().isEmpty()) ? relatedPerson.getIdentifier().getFirst().getValue() : null);
+                householdMemberDTO.setId(fhirUtils.getIdFromReference(StringUtil.concatString(Constants.BACK_SLASH,
+                        Constants.FHIR_RESOURCE_RELEATEDPERSON,
+                        Constants.FHIR_PATIENT_ID_REGEX), relatedPerson.getId()));
+                householdMemberDTO.setVillage((!Objects.isNull(relatedPerson.getAddress())
+                            && !relatedPerson.getAddress().isEmpty()) ? relatedPerson.getAddress().getFirst().getCity() : null);
+                householdMemberDTOList.add(householdMemberDTO);
+        });
+        return householdMemberDTOList;
     }
 }

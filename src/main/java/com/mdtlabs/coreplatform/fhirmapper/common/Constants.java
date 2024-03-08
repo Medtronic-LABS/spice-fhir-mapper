@@ -1,5 +1,12 @@
 package com.mdtlabs.coreplatform.fhirmapper.common;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirCodeDTO;
+
 /**
  * <p>
  * To define the common static parameter used all over the application.
@@ -21,6 +28,7 @@ public class Constants {
     public static final String FHIR_RESOURCE_ORGANIZATION = "Organization";
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
     public static final String FHIR_RESOURCE_ORSERVATION = "Observation";
+    public static final String FHIR_RESOURCE_SERVICE_REQUEST = "ServiceRequest";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
     public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
@@ -37,7 +45,9 @@ public class Constants {
     public static final String DIARRHOEA = "Diarrhoea";
     public static final String SIGNS = "Signs";
     public static final String BLOODY_DIARRHOEA = "BloodyDiarrhoea";
+    public static final String IS_ABLE_TO_GO_CLINIC = "isAbleToGoClinic";
     public static final String ICCM = "ICCM";
+    public static final String ICCM_SUMMARY_DETAILS = "ICCM Summary Details";
     public static final String COUGH = "Cough";
     public static final String ATTRIBUTED_TO = "attributed-to";
     public static final String PRIMARILY_ATTRIBUTED_TO = "Patients primarily attributed to";
@@ -77,6 +87,10 @@ public class Constants {
     public static final String TEMPERATURE_UNIT = "°C";
     public static final String TEMPERATURE_SYSTEM = "http://unitsofmeasure.org";
     public static final String TEMPERATURE_CODE = "Cel";
+    public static final String NOTES = "Notes";
+    public static final String NEAREST_PHU_REFERRED_TO = "NearestPHURefferedTo";
+    public static final String NEXT_VISIT_DATE = "NextVisitDate";
+
     public static final String SYSTEM = "system";
     public static final String CODE = "code";
     public static final String VALUE = "value";
@@ -88,6 +102,7 @@ public class Constants {
 	public static final String WEIGHT_LOSS = "weight_loss";
     public static final String FHIR_PATIENT_ID_REGEX = "/(.*?)/_history";
     public static final String TB = "TB";
+    public static final Map<String, List<FhirCodeDTO>> CODES = new HashMap<>();
 
     private Constants() {
 

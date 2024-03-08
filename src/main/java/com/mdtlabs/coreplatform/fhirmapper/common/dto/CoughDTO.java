@@ -12,9 +12,14 @@ import lombok.Data;
 @Data
 public class CoughDTO {
 
+    private Boolean hasCough;
+
     private String amoxicillin;
+
     private Boolean chestInDrawing;
+
     private Long noOfDaysOfCough;
+
     private Long breathPerMinute;
 
 }

@@ -15,18 +15,29 @@ import java.util.Date;
 public class AssessmentDTO {
 
     private String id;
+
     private String householdId;
+
     private String assessmentType;
-    private ICCMDTO iccm;
-    private PatientDTO patient;
+
+    private AssessmentDetailsDTO assessmentDetails;
+
     private String patientId;
-    private String Performer;
+
+    private String patientReference;
+
     private String memberId;
+
     private Date startTime;
+
     private Date endTime;
-    private String tenantId;
+
     private boolean referred;
-    private TbDTO tb;
-    private ProvenanceDTO provenanceDTO;
+
+    private String referredSiteId;
+
+    private String referredReasons;
+
+    private ProvenanceDTO provenance;
 
 }

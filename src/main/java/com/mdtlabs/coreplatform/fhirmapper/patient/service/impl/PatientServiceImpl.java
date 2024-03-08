@@ -84,6 +84,7 @@ public class PatientServiceImpl implements PatientService {
                 .where(Patient.ADDRESS_CITY.matches().value(String.join(", ", request.getVillageNames())))
                 .count(request.getCount())
                 .offset(request.getCount() * request.getPage())
+                .count(request.getPage())
                 .returnBundle(Bundle.class)
                 .execute();
 

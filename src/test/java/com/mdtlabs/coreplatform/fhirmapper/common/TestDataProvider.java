@@ -22,6 +22,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.User;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 
 /**
  * This class used to set testData for unit Testcases
@@ -34,7 +35,7 @@ public class TestDataProvider {
     private static MockedStatic<CommonUtil> commonUtil;
     private static MockedStatic<UserContextHolder> userContextHolder;
     private static MockedStatic<UserSelectedTenantContextHolder> userSelectedTenantContextHolder;
-    private static MockedStatic<UserTenantsContextHolder> userTenantsContext;
+    private static MockedStatic<UserTenantsContextHolder> userTenantsContextHolder;
 
     /**
      * Static Mock data initiate
@@ -43,22 +44,21 @@ public class TestDataProvider {
         commonUtil = mockStatic(CommonUtil.class);
         userSelectedTenantContextHolder = mockStatic(UserSelectedTenantContextHolder.class);
         userContextHolder = mockStatic(UserContextHolder.class);
+        userTenantsContextHolder = mockStatic(UserTenantsContextHolder.class);
     }
-
-    /**
-     * User DTO details
-     *
-     * @return userDTO Object
-     */
+    
+    public static void cleanUp() {
+        commonUtil.close();
+        userSelectedTenantContextHolder.close();
+        userTenantsContextHolder.close();
+        userContextHolder.close();
+    }
+    
     public static UserDTO getUserDTO() {
-        return modelMapper.map(getUser(), UserDTO.class);
+        UserDTO userDTO = modelMapper.map(getUser(), UserDTO.class);
+        return userDTO;
     }
 
-    /**
-     * Set user Object for testData
-     *
-     * @return User Object
-     */
     public static User getUser() {
         User user = new User();
         user.setId(TestConstants.ONE);
@@ -169,7 +169,16 @@ public class TestDataProvider {
         householdMemberDTO.setName(TestConstants.NAME);
         householdMemberDTO.setHouseholdRelationship(TestConstants.NAME);
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        householdMemberDTO.setPatientId("2");
         return householdMemberDTO;
+    }
+
+    public static FhirResponseDTO getFhirResponse(String id, String type, Object obj) {
+        FhirResponseDTO dto = new FhirResponseDTO();
+        dto.setId(id);
+        dto.setResourceType(type);
+        dto.setEntry(List.of(obj));
+        return dto;
     }
 
 }

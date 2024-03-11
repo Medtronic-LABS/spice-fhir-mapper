@@ -6,9 +6,11 @@ import java.util.Objects;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -24,6 +26,7 @@ import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
@@ -38,6 +41,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 @Component
 public class FhirMapper {
 
+    @Autowired
+    FhirUtils fhirUtils;
     /**
      * This method map householdRequestDTO to FHIR group.
      *
@@ -203,19 +208,36 @@ public class FhirMapper {
      * @param bundle Fhir bundle
      * @return Patient object
      */
-    public List<PatientDTO> mapGroupResourceIntoPatients(Bundle bundle) {
+    public List<PatientDTO> mapFhirPatientResourceIntoPatients(Bundle bundle) {
         List<PatientDTO> patientList = new ArrayList<>();
         bundle.getEntry().forEach(entry -> {
             PatientDTO patientDTO = new PatientDTO();
             Patient patient = (Patient) entry.getResource();
-            patientDTO.setName(patient.getName().get(0).getText());
-            patientDTO.setId(patient.getId());
-            patientDTO.setGender(patient.getGender().toString());
-            patientDTO.setPhoneNumber(patient.getTelecom().get(0).getValue());
+            if(patient.getName()!=null) {
+                patientDTO.setName(patient.getName().getFirst().getText());
+            }
+            if(patient.getId()!=null) {
+                patientDTO.setId(fhirUtils.getIdFromReference(
+                        StringUtil.concatString(Constants.BACK_SLASH, Constants.FHIR_RESOURCE_PATIENT,
+                                Constants.FHIR_PATIENT_ID_REGEX), patient.getId()));
+            }
+            if(patient.getGender()!=null) {
+                patientDTO.setGender(patient.getGender().toString());
+            }
+            if(patient.getTelecom()!=null) {
+                patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
+            }
+            if(patient.getBirthDate()!=null) {
+                patientDTO.setBirthDate(patient.getBirthDate());
+            }
+            if(patient.getIdentifier()!=null) {
+                patientDTO.setPatientId(patient.getIdentifier().get(0).getValue());
+            }
+            if(patient.getAddress().getFirst().getCity() !=null) {
+                patientDTO.setVillage(patient.getAddress().getFirst().getCity());
+            }
             patientList.add(patientDTO);
-
         });
         return patientList;
-
     }
 }

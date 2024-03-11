@@ -56,76 +56,6 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private RestApiUtil restApiUtil;
 
-    /**
-     * Get PatientList
-     *
-     * @param patientRequestDTO patientRequestDTO
-     * @return patientDTO Object
-     */
-
-    public SuccessResponse<PatientDTO> getPatientList(PatientRequestDTO patientRequestDTO) {
-        RestTemplate restTemplate = new RestTemplate();
-        String url = fhirServerUrl + Constants.BACK_SLASH + FHIR_RESOURCE_PATIENT;
-
-        if (!Objects.isNull(patientRequestDTO.getSiteId())) {
-            url = url + "?_has:Encounter:subject:service-provider=" + patientRequestDTO.getSiteId();
-        }
-
-        if (!Objects.isNull(patientRequestDTO.getName())) {
-            url = url + "&_name=" + patientRequestDTO.getName();
-        }
-
-        if (!Objects.isNull(patientRequestDTO.getId())) {
-            url = url + "&_id=" + patientRequestDTO.getId();
-        }
-
-        if (!Objects.isNull(patientRequestDTO.getStatus())) {
-            url = url + "&_has:Encounter:subject:status=" + patientRequestDTO.getStatus();
-        }
-
-        if (!Objects.isNull(patientRequestDTO.getPage())) {
-            url = url + "&_count=" + patientRequestDTO.getPage();
-        }
-
-        if (!Objects.isNull(patientRequestDTO.getVillageId())) {
-            url = url + "&identifier=" + patientRequestDTO.getVillageId();
-        }
-
-        if (!Objects.isNull(patientRequestDTO.getOffset())) {
-            url = url + "&_getpagesoffset=" + patientRequestDTO.getOffset();
-        }
-
-        ResponseEntity<String> responseEntity = restTemplate.getForEntity(url, String.class);
-        Map<String, Object> bundleMap = new HashMap<>();
-        List<PatientDTO> patientDTOs = new ArrayList<>();
-        Long totalCount = null;
-
-        try {
-            bundleMap = new ObjectMapper().readValue(responseEntity.getBody(), Map.class);
-            totalCount = Long.parseLong(bundleMap.get("total").toString());
-            List<Map<String, Object>> responseList = (List<Map<String, Object>>) bundleMap.get("entry");
-
-            if (!Objects.isNull(responseList)) {
-
-                for (Map<String, Object> entry : responseList) {
-                    PatientDTO patientDTO = new PatientDTO();
-                    Map<String, Object> resource = (Map<String, Object>) entry.get("resource");
-                    List<Map<String, String>> nameList = (List<Map<String, String>>) resource.get("name");
-                    List<Map<String, Object>> addressList = (List<Map<String, Object>>) resource.get("address");
-                    patientDTO.setGender(Objects.isNull(resource.get("gender")) ? null : resource.get("gender").toString());
-                    patientDTO.setName(!Objects.isNull(nameList) && !Objects.isNull(nameList.get(0)) ? nameList.get(0).get("text") : null);
-                    patientDTO.setVillage(!Objects.isNull(addressList) && !Objects.isNull(addressList.get(0)) ? (String) addressList.get(0).get("city") : null);
-                    patientDTO.setId(Objects.isNull(resource.get("id")) ? null : resource.get("id").toString());
-                    patientDTOs.add(patientDTO);
-                }
-            }
-
-        } catch (JsonProcessingException e) {
-            e.printStackTrace();
-        }
-        return new SuccessResponse<>(SuccessCode.HEALTH_CHECK, patientDTOs, totalCount, HttpStatus.OK);
-    }
-
 
     /**
      * Search Patient
@@ -134,20 +64,10 @@ public class PatientServiceImpl implements PatientService {
      * @return PatientRequest Object
      */
     @Override
-    public PatientRequestDTO searchPatient(PatientRequestDTO patientRequestDTO) {
-        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle groupValue = getPatientByNameAndPhoneNumber(patientRequestDTO);
-        groupValue.getEntry().forEach(entry -> {
-            List<PatientDTO> patient = (List<PatientDTO>) entry.getResource();
-            patient = fhirMapper.mapGroupResourceIntoPatients(bundle);
-        });
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
-        if (Objects.isNull(responseEntity.getBody())) {
-            throw new Validation(1006);
-        }
-        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        return !Objects.isNull(response.get(Constants.FHIR_RESOURCE_RELEATEDPERSON)) ? patientRequestDTO : null;
+    public List<PatientDTO> searchPatient(PatientRequestDTO patientRequestDTO) {
+        Bundle bundle = getPatientByNameAndPhoneNumber(patientRequestDTO);
+        List<PatientDTO> patients = fhirMapper.mapFhirPatientResourceIntoPatients(bundle);
+        return patients;
     }
 
     /**
@@ -159,13 +79,11 @@ public class PatientServiceImpl implements PatientService {
     public Bundle getPatientByNameAndPhoneNumber(@RequestBody PatientRequestDTO request) {
 
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        String nameQuery = request.getName().substring(0, Math.min(request.getName().length(), 3));
-
         return client.search()
                 .forResource(Patient.class)
-                .where(Patient.NAME.matches().value(nameQuery))
-                .and(Patient.TELECOM.hasSystemWithAnyCode(request.getPhoneNumber()))
-                .where(Patient.IDENTIFIER.exactly().systemAndCode(request.getIdSystem(), request.getIdCode()))
+                .where(Patient.ADDRESS_CITY.matches().value(String.join(", ", request.getVillageNames())))
+                .count(request.getCount())
+                .offset(request.getCount() * request.getPage())
                 .returnBundle(Bundle.class)
                 .execute();
 

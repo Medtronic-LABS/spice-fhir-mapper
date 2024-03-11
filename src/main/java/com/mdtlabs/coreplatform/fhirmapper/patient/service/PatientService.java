@@ -4,9 +4,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.message.SuccessResponse;
 
+import java.util.List;
+
 public interface PatientService {
 
-    SuccessResponse<PatientDTO> getPatientList(PatientRequestDTO patientRequestDTO);
 
     /**
      * To get patient details
@@ -14,5 +15,5 @@ public interface PatientService {
      * @param patientRequestDTO A PatientDTO objects.
      * @return The method is returning a PatientRequestDTO object.
      */
-    PatientRequestDTO searchPatient(PatientRequestDTO patientRequestDTO);
+    List<PatientDTO> searchPatient(PatientRequestDTO patientRequestDTO);
 }

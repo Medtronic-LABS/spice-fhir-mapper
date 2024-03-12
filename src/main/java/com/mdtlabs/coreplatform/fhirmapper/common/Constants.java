@@ -48,6 +48,7 @@ public class Constants {
     public static final String IS_ABLE_TO_GO_CLINIC = "isAbleToGoClinic";
     public static final String ICCM = "ICCM";
     public static final String ICCM_SUMMARY_DETAILS = "ICCM Summary Details";
+    public static final String PHONE = "phone";
     public static final String COUGH = "Cough";
     public static final String ATTRIBUTED_TO = "attributed-to";
     public static final String PRIMARILY_ATTRIBUTED_TO = "Patients primarily attributed to";

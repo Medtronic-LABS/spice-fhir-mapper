@@ -34,10 +34,9 @@ public class PatientRequestDTO {
 
     private List<String> villageNames;
 
-    private int offset;
-
     private String idSystem;
 
     private String idCode;
-    
+
+    private String searchText;
 }

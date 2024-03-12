@@ -222,21 +222,27 @@ public class FhirMapper {
         bundle.getEntry().forEach(entry -> {
             PatientDTO patientDTO = new PatientDTO();
             Patient patient = (Patient) entry.getResource();
-            if (!patient.getName().isEmpty()) {
+            if (patient.getName() != null && !patient.getName().isEmpty()) {
                 patientDTO.setName(patient.getName().getFirst().getText());
             }
-            if (!patient.getId().isEmpty()) {
+            if (patient.getId() != null) {
                 patientDTO.setId(fhirUtils.getIdFromReference(
                         StringUtil.concatString(Constants.BACK_SLASH, Constants.FHIR_RESOURCE_PATIENT,
                                 Constants.FHIR_PATIENT_ID_REGEX), patient.getId()));
             }
-            if (!patient.getTelecom().isEmpty()) {
+            if (patient.getGender() != null) {
+                patientDTO.setGender(patient.getGender().toString());
+            }
+            if (patient.getTelecom() != null && !patient.getTelecom().isEmpty()) {
                 patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
             }
-            if (!patient.getIdentifier().isEmpty()) {
-                patientDTO.setPatientId(patient.getIdentifier().get(0).getValue());
+            if (patient.getBirthDate() != null) {
+                patientDTO.setBirthDate(patient.getBirthDate());
             }
-            if (!patient.getAddress().isEmpty() && patient.getAddress().getFirst().isEmpty() && patient.getAddress().getFirst().getCity().isEmpty()) {
+            if (patient.getIdentifier() != null && !patient.getIdentifier().isEmpty()) {
+                patientDTO.setPatientId(patient.getIdentifier().getFirst().getValue());
+            }
+            if (patient.getAddress() != null && !patient.getAddress().isEmpty() && !patient.getAddress().getFirst().getCity().isEmpty()) {
                 patientDTO.setVillage(patient.getAddress().getFirst().getCity());
             }
             patientList.add(patientDTO);
@@ -269,7 +275,7 @@ public class FhirMapper {
                 householdMemberDTO.setPatientId((!Objects.isNull(relatedPerson.getIdentifier())
                         && !relatedPerson.getIdentifier().isEmpty()) ? relatedPerson.getIdentifier().getFirst().getValue() : null);
                 householdMemberDTO.setId(fhirUtils.getIdFromReference(StringUtil.concatString(Constants.BACK_SLASH,
-                        Constants.FHIR_RESOURCE_RELEATEDPERSON,
+                        Constants.FHIR_RESOURCE_RELATED_PERSON,
                         Constants.FHIR_PATIENT_ID_REGEX), relatedPerson.getId()));
                 householdMemberDTO.setVillage((!Objects.isNull(relatedPerson.getAddress())
                             && !relatedPerson.getAddress().isEmpty()) ? relatedPerson.getAddress().getFirst().getCity() : null);

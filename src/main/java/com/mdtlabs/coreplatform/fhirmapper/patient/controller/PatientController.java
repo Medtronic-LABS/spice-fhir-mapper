@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 
-import ca.uhn.fhir.context.FhirContext;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.message.SuccessCode;
@@ -55,4 +54,16 @@ public class PatientController {
         PatientDTO patient = patientService.getPatientDetails(patientDTO);
         return new SuccessResponse<>(SuccessCode.GOT_PATIENT, patient, HttpStatus.OK);
     }
+
+    /**
+     * search a patientRequestDTO form FHIR DB.
+     *
+     * @param patientRequestDTO - patientRequestDTO dto
+     * @return success response of patientDTO Entity
+     */
+    @PostMapping("/search")
+    public SuccessResponse<PatientDTO> searchPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
+        return new SuccessResponse<>(SuccessCode.GOT_PATIENT, patientService.searchPatient(patientRequestDTO), patientService.searchPatient(patientRequestDTO).size(), HttpStatus.OK);
+    }
+
 }

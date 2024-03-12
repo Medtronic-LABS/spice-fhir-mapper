@@ -1,11 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import java.util.List;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.message.SuccessResponse;
 
-import java.util.List;
 
 public interface PatientService {
 
@@ -16,6 +14,14 @@ public interface PatientService {
      * @param patientRequestDTO A PatientDTO objects.
      * @return The method is returning a PatientRequestDTO object.
      */
+    List<PatientDTO> getPatientList(PatientRequestDTO patientRequestDTO);
+
+    /**
+     * To search patient details
+     *
+     * @param patientRequestDTO A PatientRequestDTO objects.
+     * @return The method is returning a List of PatientDTO object.
+    */
     List<PatientDTO> searchPatient(PatientRequestDTO patientRequestDTO);
 
     /**

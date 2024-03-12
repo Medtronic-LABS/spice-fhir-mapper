@@ -39,7 +39,7 @@ public class PatientController {
      */
     @PostMapping("/list")
     public SuccessResponse<PatientDTO> getPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
-        List<PatientDTO> patients = patientService.searchPatient(patientRequestDTO);
+        List<PatientDTO> patients = patientService.getPatientList(patientRequestDTO);
         return new SuccessResponse<>(SuccessCode.GOT_HOUSEHOLD, patients, patients.size(), HttpStatus.OK);
     }
 

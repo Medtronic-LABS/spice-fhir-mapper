@@ -8,6 +8,7 @@ import com.mdtlabs.coreplatform.fhirmapper.message.SuccessResponse;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.parameters.P;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,7 +40,19 @@ public class PatientController {
      */
     @PostMapping("/list")
     public SuccessResponse<PatientDTO> getPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
-        List<PatientDTO> patients =  patientService.searchPatient(patientRequestDTO);
-        return  new SuccessResponse<>(SuccessCode.GOT_HOUSEHOLD, patients, patients.size(), HttpStatus.OK);
+        List<PatientDTO> patients = patientService.searchPatient(patientRequestDTO);
+        return new SuccessResponse<>(SuccessCode.GOT_HOUSEHOLD, patients, patients.size(), HttpStatus.OK);
+    }
+
+    /**
+     * Get a patientDTO form FHIR DB.
+     *
+     * @param patientDTO - patientDTO dto
+     * @return patientDTO Entity
+     */
+    @PostMapping("/patientDetails")
+    public SuccessResponse<PatientDTO> getPatientDetails(@RequestBody PatientDTO patientDTO) {
+        PatientDTO patient = patientService.getPatientDetails(patientDTO);
+        return new SuccessResponse<>(SuccessCode.GOT_PATIENT, patient, HttpStatus.OK);
     }
 }

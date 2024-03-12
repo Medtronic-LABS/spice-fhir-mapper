@@ -36,4 +36,7 @@ public class PatientDTO {
 
     private String fhirUrl;
 
+    private String CHW;
+
+    private String HHId;
 }

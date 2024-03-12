@@ -4,9 +4,7 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -17,6 +15,7 @@ import com.mdtlabs.coreplatform.fhirmapper.message.SuccessResponse;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -89,4 +88,32 @@ public class PatientServiceImpl implements PatientService {
                 .execute();
 
     }
+
+    /**
+     * Get Patient details
+     *
+     * @param patientDTO
+     * @return PatientRequest Object
+     */
+    @Override
+    public PatientDTO getPatientDetails(PatientDTO patientDTO) {
+        Bundle bundle = getPatientDetailsByPatientId(patientDTO);
+        List<PatientDTO> patient = fhirMapper.mapFhirPatientResourceIntoPatients(bundle);
+        return !patient.isEmpty() ? patient.getFirst() : null;
+    }
+
+    /**
+     * Get Patient details by Identifier patientId
+     *
+     * @param patientDTO patientId value
+     * @return Bundle Object
+     */
+    public Bundle getPatientDetailsByPatientId(PatientDTO patientDTO) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return client.search().forResource(Patient.class)
+                .where(Patient.RES_ID.exactly().identifier(patientDTO.getPatientId())).include(Patient.INCLUDE_LINK)
+                .returnBundle(Bundle.class)
+                .execute();
+    }
+
 }

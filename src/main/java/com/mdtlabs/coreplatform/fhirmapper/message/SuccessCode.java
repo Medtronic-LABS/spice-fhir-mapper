@@ -10,7 +10,7 @@ package com.mdtlabs.coreplatform.fhirmapper.message;
  */
 public enum SuccessCode {
     HOUSEHOLD_CREATED(1000), HOUSEHOLD_MEMBER_CREATED(1001),
-	GOT_HOUSEHOLD(1002), HEALTH_CHECK(9000);
+	GOT_HOUSEHOLD(1002), GOT_PATIENT(1003), HEALTH_CHECK(9000);
 
     private int key;
 

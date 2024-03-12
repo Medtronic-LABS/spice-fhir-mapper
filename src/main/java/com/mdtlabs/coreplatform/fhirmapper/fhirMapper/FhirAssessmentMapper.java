@@ -24,11 +24,13 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirCodeDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -174,15 +176,17 @@ public class FhirAssessmentMapper {
      * @param codes FhirCodeDTO
      * @return CodeableConcept Object
      */
-    public CodeableConcept setCodes(List<FhirCodeDTO> codes) {
+    public CodeableConcept setCodes(List<MetaCodeDetails> codes) {
         CodeableConcept codeableConcept = new CodeableConcept();
-        codes.forEach(code -> {
-            Coding coding = new Coding();
-            coding.setSystem(code.getSystem());
-            coding.setCode(code.getCode());
-            coding.setDisplay(code.getDisplay());
-            codeableConcept.addCoding(coding);
-        });
+        if (null != codes) {
+            codes.forEach(code -> {
+                Coding coding = new Coding();
+                coding.setSystem(code.getSystem());
+                coding.setCode(code.getCode());
+                coding.setDisplay(code.getDisplay());
+                codeableConcept.addCoding(coding);
+            });
+        }
         return codeableConcept;
     }
 
@@ -216,7 +220,7 @@ public class FhirAssessmentMapper {
      * @param codes Question Code
      */
     public void createObservationComponent(Boolean value, String question, List<ObservationComponentComponent> components,
-                                           Map<String, FhirCodeDTO> codes) {
+                    Map<String, List<MetaCodeDetails>> codes) {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question, codes);
             observationComponent.getValueCodeableConcept().addCoding()
@@ -235,7 +239,7 @@ public class FhirAssessmentMapper {
      * @param codes Code values
      */
     public void createObservationComponent(Date value, String question, List<ObservationComponentComponent> components,
-                                           Map<String, FhirCodeDTO> codes) {
+                        Map<String, List<MetaCodeDetails>> codes) {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question, codes);
             observationComponent.setValue(new DateTimeType(value));
@@ -251,7 +255,7 @@ public class FhirAssessmentMapper {
      * @param codes Question codes
      */
     public void createObservationComponent(String value, String question, List<ObservationComponentComponent> components,
-                                           Map<String, FhirCodeDTO> codes) {
+                            Map<String, List<MetaCodeDetails>> codes) {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question, codes);
             observationComponent.setValue(new StringType(value));
@@ -265,12 +269,12 @@ public class FhirAssessmentMapper {
      * @param codes Question Code
      * @return FHIR ObservationComponentComponent
      */
-    public ObservationComponentComponent createObservationComponent(String question, Map<String, FhirCodeDTO> codes) {
+    public ObservationComponentComponent createObservationComponent(String question, Map<String, List<MetaCodeDetails>> codes) {
         ObservationComponentComponent observationComponent = new ObservationComponentComponent();
         observationComponent.getCode().setText(question);
-        FhirCodeDTO codeDTO = codes.get(question);
+        List<MetaCodeDetails> codeDTO = codes.get(question);
         if (codeDTO != null) {
-            observationComponent.getCode().addCoding(new Coding("", "", ""));
+            observationComponent.setCode(setCodes(codeDTO));
         }
         return observationComponent;
     }

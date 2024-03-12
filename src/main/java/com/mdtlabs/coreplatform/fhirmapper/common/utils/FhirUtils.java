@@ -12,16 +12,24 @@ import java.util.regex.Pattern;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
+
+import org.checkerframework.checker.units.qual.A;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.MetaCodeDetailsRepository;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 
 /**
  * <p>
@@ -32,6 +40,14 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
  */
 @Component
 public class FhirUtils {
+
+    @Autowired
+    private MetaCodeDetailsRepository metaCodeDetailsRepository;
+
+    @Autowired
+    private RedisTemplate<String, Map<String, List<MetaCodeDetails>>> redisTemplate;
+
+    private Map<String, List<MetaCodeDetails>> codeDetails = new HashMap<>();
 
     /**
      * Get FHIR IDs from FHIR response
@@ -145,4 +161,83 @@ public class FhirUtils {
         return UUID.randomUUID().toString();
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public Map<String, List<MetaCodeDetails>> getFhirCodes() {
+        List<MetaCodeDetails> codes = metaCodeDetailsRepository.findAll();
+        Map<String, List<MetaCodeDetails>> codesMap = new HashMap<>();
+        for (MetaCodeDetails codeDetails : codes) {
+            if (!codesMap.containsKey(codeDetails.getName())) {
+                codesMap.put(codeDetails.getName(), new ArrayList<>());
+            }
+            codesMap.get(codeDetails.getName()).add(codeDetails);
+        }
+        return codesMap;   
+    } 
+
+    /**
+     * Initialze the roles map in redis
+     * 
+     * @return Map<String, List<String>>
+     */
+    private Map<String, List<MetaCodeDetails>> initiateCodesMap() {
+        List<Map<String, List<MetaCodeDetails>>> roleListRedis = new ArrayList<>();
+        try {
+            roleListRedis = redisTemplate.opsForList()
+                    .range(Constants.META_CODE_DETAILS_REDIS_KEY, Constants.ZERO, Constants.ONE);
+
+        } catch (Exception exception) {
+            Logger.logError(exception.getMessage(), exception);
+        }
+        if (!Objects.isNull(roleListRedis)  && roleListRedis.isEmpty()) {
+            roleListRedis = loadRedisData(roleListRedis);
+        }
+        codeDetails = roleListRedis.get(Constants.ZERO);
+        return roleListRedis.get(Constants.ZERO);
+    }
+
+    /**
+     * <p>
+     * Loads organization data into redis.
+     * </p>
+     *
+     * @param organizationListRedis - list of organization
+     * @return List - list of organization
+     */
+    private List<Map<String, List<MetaCodeDetails>>> loadRedisData(List<Map<String, List<MetaCodeDetails>>> roleListRedis) {
+        try {
+            roleListRedis.clear();
+            Map<String, List<MetaCodeDetails>> codes = initiateMap();
+            redisTemplate.opsForList().leftPush(Constants.META_CODE_DETAILS_REDIS_KEY, codes);
+            roleListRedis = redisTemplate.opsForList()
+                    .range(Constants.META_CODE_DETAILS_REDIS_KEY, Constants.ZERO, Constants.ONE);
+        } catch (Exception exception) {
+            Logger.logError(exception.getMessage(), exception);
+        }
+        
+        return roleListRedis;
+    }
+
+    public Map<String, List<MetaCodeDetails>> initiateMap() {
+        List<MetaCodeDetails> codes = metaCodeDetailsRepository.findAll();
+        Map<String, List<MetaCodeDetails>> codesMap = new HashMap<>();
+        for (MetaCodeDetails codeDetails : codes) {
+            if (!codesMap.containsKey(codeDetails.getName())) {
+                codesMap.put(codeDetails.getName(), new ArrayList<>());
+            }
+            codesMap.get(codeDetails.getName()).add(codeDetails);
+        }
+        return codesMap;  
+    }
+
+    /**
+     * Gets a code Details
+     * 
+     * @return Map<String, List<MetaCodeDetails>>
+     */
+    public Map<String, List<MetaCodeDetails>> getCodeDetails() {
+        initiateCodesMap();
+        return codeDetails;
+    }
 }

@@ -40,4 +40,12 @@ public class AssessmentDTO {
 
     private ProvenanceDTO provenance;
 
+    private AncDTO anc; 
+
+    private PncMotherDTO pncMother;
+
+    private PncNeonatalDTO pncNeonatal;
+    
+    private PncChildDTO pncChild;
+
 }

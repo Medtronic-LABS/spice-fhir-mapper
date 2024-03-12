@@ -110,6 +110,7 @@ public class Constants {
     public static final String ORGANIZATION_IDENTIFIER_URL = "http://mdtlabs.com/organization";
     public static final String LOINC_URL = "http://loinc.org";
     public static final String EMPTY_SPACE = " ";
+    public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
 
     private Constants() {
 

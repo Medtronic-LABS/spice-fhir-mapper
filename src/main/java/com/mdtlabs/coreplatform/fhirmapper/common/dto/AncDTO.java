@@ -1,0 +1,45 @@
+package com.mdtlabs.coreplatform.fhirmapper.common.dto;
+
+import java.util.Date;
+import java.util.List;
+
+import lombok.Data;
+
+/**
+ * This DTO class for ANC observation.
+ * 
+ * @author Karthick M created on Mar 11, 2024
+ */
+@Data
+public class AncDTO {
+    
+    private Date lastMenstrualPeriod;
+
+    private Boolean isMalePartnerPresent;
+
+    private Boolean sleepsUnderBednet;
+
+    private Boolean eatsMoreThanBefore;
+
+    private Boolean takesIronFloatTables;
+
+    private Boolean takesFanciderTables;
+
+    private Boolean priorityPregnancy;
+
+    private Boolean miscarriage;
+
+    private Boolean birthPlanMade;
+
+    private String placeOfDelivery;
+
+    private List<String> dangerSigns;
+
+    private String gestationalAge;
+
+    private Boolean eats4GroupIronVitARichFoods;
+
+    private Date NextVisitDate;
+
+    private long visitNo;
+}

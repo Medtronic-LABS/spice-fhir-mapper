@@ -53,6 +53,7 @@ public class Constants {
     public static final String ATTRIBUTED_TO = "attributed-to";
     public static final String PRIMARILY_ATTRIBUTED_TO = "Patients primarily attributed to";
     public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
+    public static final String EXAMPLE_VILLAGE_SYSTEM_URL = "http://example.org/village";
     public static final String CLIENT = "client";
     public static final String RESPONSE = "response";
     public static final String STATUS = "status";

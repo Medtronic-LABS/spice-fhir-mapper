@@ -16,13 +16,13 @@ public class HouseholdDTO {
 
     private String id;
 
+    private String referenceId;
+    
     private Long householdNo;
 
     private String name;
 
-    private String villageName;
-
-    private String villageId;
+    private String village;
 
     private String landmark;
 

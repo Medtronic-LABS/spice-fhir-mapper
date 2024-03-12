@@ -56,13 +56,15 @@ public class FhirMapper {
     public Group setGroup(HouseholdDTO householdRequestDTO, Group group) {
         List<GroupCharacteristicComponent> groupList = new ArrayList<>();
         group.setActive(Boolean.TRUE);
-        group.setName(householdRequestDTO.getVillageName());
+        group.setName(householdRequestDTO.getName());
         group.setType(GroupType.PERSON);
         group.setActual(Boolean.TRUE);
         group.setQuantity(householdRequestDTO.getNoOfPeople());
         if (group.getIdentifier().isEmpty()) {
             group.addIdentifier().setSystem(Constants.EXAMPLE_SYSTEM_URL)
                     .setValue(householdRequestDTO.getHouseholdNo().toString());
+            group.addIdentifier().setSystem(Constants.EXAMPLE_VILLAGE_SYSTEM_URL)
+                    .setValue(householdRequestDTO.getVillage());
         } else {
             group.getIdentifier().get(Constants.ZERO).setValue(householdRequestDTO.getHouseholdNo().toString());
         }
@@ -79,7 +81,7 @@ public class FhirMapper {
     public Location setLocation(Location location, HouseholdDTO householdDTO) {
         location.setName(householdDTO.getName());
         Address address = new Address();
-        address.setCity(householdDTO.getVillageName());
+        address.setCity(householdDTO.getVillage());
         address.setText(householdDTO.getLandmark());
         location.getPosition().setLatitude(householdDTO.getLatitude());
         location.getPosition().setLongitude(householdDTO.getLongitude());

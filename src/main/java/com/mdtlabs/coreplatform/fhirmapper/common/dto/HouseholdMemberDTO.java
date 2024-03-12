@@ -16,6 +16,8 @@ public class HouseholdMemberDTO {
 
     private String id;
 
+    private String referenceId;
+    
     private String name;
 
     private String householdId;

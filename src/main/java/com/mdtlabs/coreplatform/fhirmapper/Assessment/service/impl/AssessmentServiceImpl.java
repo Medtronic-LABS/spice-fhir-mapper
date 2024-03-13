@@ -101,8 +101,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                 encounter, bundle, assessmentDTO.getProvenance());
 
         if (Constants.ICCM.equals(assessmentDTO.getAssessmentType())) {
-            createIccmAssessment(assessmentDTO, bundle);
-        } 
+            if (null != assessmentDTO.getAssessmentDetails().getIccm().getType() && Constants.OTHER_SYMPTOMS.equals(assessmentDTO.getAssessmentDetails().getIccm().getType())) {
+                createOtherSymptoms(assessmentDTO, bundle);
+            } else {
+                createIccmAssessment(assessmentDTO, bundle);
+            }
+        }
         if (!Objects.isNull(assessmentDTO.getAnc())) {
             createANCObservation(assessmentDTO, bundle);
         }
@@ -119,6 +123,52 @@ public class AssessmentServiceImpl implements AssessmentService {
         
         createReferralTicket(assessmentDTO, bundle);
         return restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+    }
+
+    /**
+     * Create Observation For Other symptoms
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle Object
+     */
+    private void createOtherSymptoms(AssessmentDTO assessmentDTO, Bundle bundle) {
+        if (Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getIccm().getFever().getHasFever())) {
+            createFever(assessmentDTO, bundle);
+        }
+        //createObservation for otherSymptoms
+        ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
+        Map<String, List<MetaCodeDetails>> codes = fhirUtils.getFhirCodes();
+        if (!Objects.isNull(iccmDto.getSymptoms())) {
+            createSymptomsObservation(iccmDto.getSymptoms(), bundle, assessmentDTO.getProvenance(),
+                    assessmentDTO.getId(), codes);
+        }
+    }
+
+    /**
+     * Create Observation for Symptoms list
+     *
+     * @param symptoms List of symptoms
+     * @param bundle Bundle Object
+     * @param provenance created user Details
+     * @param encounterReference encounter Reference
+     * @param codes Codes list
+     */
+    private void createSymptomsObservation(List<String> symptoms, Bundle bundle, ProvenanceDTO provenance, String encounterReference, Map<String, List<MetaCodeDetails>> codes) {
+            String uuidSymptom = fhirUtils.getUniqueId();
+            Observation observation = new Observation();
+            observation.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(Constants.SYMPTOMS);
+            observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+            observation.setEncounter(new Reference(encounterReference));
+
+            symptoms.forEach(symptom -> fhirAssessmentMapper.createObservationComponent(Boolean.TRUE, symptom, observation.getComponent(), codes));
+
+            String urlSymptom = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.BACK_SLASH,
+                    Constants.FHIR_BASE_URL, uuidSymptom);
+            fhirUtils.setBundle(urlSymptom, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidSymptom),
+                    Bundle.HTTPVerb.POST,
+                    observation,
+                    bundle,
+                    provenance);
     }
 
     /**

@@ -4,7 +4,6 @@ import lombok.Data;
 
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -15,8 +14,6 @@ import java.util.Map;
  */
 @Data
 public class ICCMDTO {
-
-    private Map<String, List<String>> symptoms;
 
     private String type;
 
@@ -31,5 +28,7 @@ public class ICCMDTO {
     private CoughDTO cough;
 
     private IccmOtherDetails iccmOtherDetails;
+
+    private List<String> symptoms;
 
 }

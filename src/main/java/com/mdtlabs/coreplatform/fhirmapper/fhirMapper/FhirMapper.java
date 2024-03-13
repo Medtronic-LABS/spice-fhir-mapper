@@ -54,7 +54,6 @@ public class FhirMapper {
      * @return Group FHIR group object
      */
     public Group setGroup(HouseholdDTO householdRequestDTO, Group group) {
-        List<GroupCharacteristicComponent> groupList = new ArrayList<>();
         group.setActive(Boolean.TRUE);
         group.setName(householdRequestDTO.getName());
         group.setType(GroupType.PERSON);
@@ -97,12 +96,22 @@ public class FhirMapper {
      * @return RelatedPerson FHIR group object
      */
     public RelatedPerson setRelatedPerson(HouseholdMemberDTO member, RelatedPerson relatedPerson) {
-        HumanName name = new HumanName();
-        name.setText(member.getName());
-        relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(member.getGender()));
-        relatedPerson.setName(List.of(name));
+
+        if (!Objects.isNull(member.getName())) {
+            HumanName name = new HumanName();
+            name.setText(member.getName());
+            relatedPerson.setName(List.of(name));
+        }
+
+        if (!Objects.isNull(member.getPatientReference())) {
+            relatedPerson.setPatient(new Reference(member.getPatientReference()));
+        }
+
+        relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(
+                !Objects.isNull(member.getGender()) ? member.getGender() : relatedPerson.getGender().toString().toLowerCase()));
         relatedPerson.setActive(true);
-        relatedPerson.setBirthDate(member.getDateOfBirth());
+        relatedPerson.setBirthDate(!Objects.isNull(member.getDateOfBirth())
+                ? member.getDateOfBirth() : relatedPerson.getBirthDate());
 
         if (relatedPerson.getTelecom().isEmpty()) {
             //Add mobileNumber
@@ -116,7 +125,7 @@ public class FhirMapper {
             relatedPerson.addIdentifier().setSystem(Constants.EXAMPLE_SYSTEM_URL)
                     .setValue(member.getPatientId());
         } else {
-            relatedPerson.getIdentifier().get(Constants.ZERO).setValue(member.getPatientId());
+            relatedPerson.getIdentifier().getFirst().setValue(member.getPatientId());
         }
 
         if (!Objects.isNull(member.getHouseholdRelationship())) {
@@ -148,28 +157,28 @@ public class FhirMapper {
      * @param url    Related Person Reference
      */
     public void setGroupCharacteristicComponent(List<GroupCharacteristicComponent> groupList, String url, HouseholdMemberDTO member) {
-        List<GroupCharacteristicComponent> memberList = new ArrayList<>();
+        List<String> idList = new ArrayList<>();
         groupList.forEach(group -> {
-            if (!Objects.isNull(member.getPatientId()) && !member.getPatientId().equals(group.getCode().getText())) {
-                GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
-
-                CodeableConcept codeableConcept = new CodeableConcept();
-                Coding coding = new Coding();
-                coding.setSystem(Constants.EXAMPLE_SYSTEM_URL);
-                coding.setCode(Constants.ATTRIBUTED_TO);
-                codeableConcept.setText(member.getPatientId());
-                codeableConcept.addCoding(coding);
-                groupCharacteristicComponent.setCode(codeableConcept);
-
-                Reference reference = new Reference();
-                reference.setReference(url);
-
-                // set relatedPerson reference to group
-                groupCharacteristicComponent.setValue(reference);
-                memberList.add(groupCharacteristicComponent);
-            }
+            idList.add(group.getCode().getText());
         });
-        groupList.addAll(memberList);
+
+        if (!Objects.isNull(member.getPatientId()) && !idList.contains(member.getPatientId())) {
+            GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
+            CodeableConcept codeableConcept = new CodeableConcept();
+            Coding coding = new Coding();
+            coding.setSystem(Constants.EXAMPLE_SYSTEM_URL);
+            coding.setCode(Constants.ATTRIBUTED_TO);
+            codeableConcept.setText(member.getPatientId());
+            codeableConcept.addCoding(coding);
+            groupCharacteristicComponent.setCode(codeableConcept);
+
+            Reference reference = new Reference();
+            reference.setReference(url);
+
+            // set relatedPerson reference to group
+            groupCharacteristicComponent.setValue(reference);
+            groupList.add(groupCharacteristicComponent);
+        }
     }
 
     /**

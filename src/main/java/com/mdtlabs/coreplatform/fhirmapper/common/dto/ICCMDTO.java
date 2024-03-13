@@ -3,6 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 import lombok.Data;
 
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -13,6 +15,10 @@ import java.util.Date;
  */
 @Data
 public class ICCMDTO {
+
+    private Map<String, List<String>> symptoms;
+
+    private String type;
 
     private GeneralDangerSignsDTO generalDangerSigns;
 

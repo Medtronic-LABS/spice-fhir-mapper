@@ -1,7 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -21,6 +20,10 @@ public class Constants {
     public static final String BACK_SLASH = "/";
     public static final int ZERO = 0;
     public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
+    public static final String ID = "Id";
+    public static final String DATE = "Date";
+    public static final String ACTIVE = "active";
+    public static final String FHIR_RESOURCE_RELEATEDPERSON = "RelatedPerson";
     public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
     public static final String FHIR_RESOURCE_GROUP = "Group";
     public static final String FHIR_RESOURCE_DEVICE = "Device";
@@ -33,6 +36,7 @@ public class Constants {
     public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
     public static final String FHIR_DEVICE_TYPE = "phone";
+    public static final String PHONE_FHIR = "PHONE";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_CODE_SYSTEM_V3_ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
     public static final String FHIR_PATIENT_ID_CODE = "mdtlabs.com/national-id";

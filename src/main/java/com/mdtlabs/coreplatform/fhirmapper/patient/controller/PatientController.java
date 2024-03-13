@@ -62,8 +62,8 @@ public class PatientController {
      * @return success response of patientDTO Entity
      */
     @PostMapping("/search")
-    public SuccessResponse<PatientDTO> searchPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
-        return new SuccessResponse<>(SuccessCode.GOT_PATIENT, patientService.searchPatient(patientRequestDTO), patientService.searchPatient(patientRequestDTO).size(), HttpStatus.OK);
+    public List<PatientDTO> searchPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
+        return patientService.searchPatient(patientRequestDTO);
     }
 
 }

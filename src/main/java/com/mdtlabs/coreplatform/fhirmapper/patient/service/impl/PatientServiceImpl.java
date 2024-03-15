@@ -11,7 +11,6 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
-import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -69,8 +68,8 @@ public class PatientServiceImpl implements PatientService {
         return client.search()
                 .forResource(Patient.class)
                 .where(Patient.ADDRESS_CITY.matches().value(String.join(", ", request.getVillageNames())))
-                .count(request.getCount())
-                .offset(request.getCount() * request.getPage())
+                .count(request.getLimit())
+                .offset(request.getSkip())
                 .returnBundle(Bundle.class)
                 .execute();
     }
@@ -126,7 +125,6 @@ public class PatientServiceImpl implements PatientService {
 
         return filteredPatient;
     }
-
 
     /**
      * Merge a bundle

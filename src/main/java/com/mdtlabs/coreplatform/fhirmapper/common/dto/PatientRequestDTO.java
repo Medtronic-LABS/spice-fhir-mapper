@@ -34,9 +34,14 @@ public class PatientRequestDTO {
 
     private List<String> villageNames;
 
+    private int skip;
+
+    private int limit;
+
     private String idSystem;
 
     private String idCode;
 
     private String searchText;
+
 }

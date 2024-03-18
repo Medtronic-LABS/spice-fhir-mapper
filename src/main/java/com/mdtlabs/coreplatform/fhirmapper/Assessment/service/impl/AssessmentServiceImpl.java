@@ -779,7 +779,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId) {
         List<ReferralTicketDTO> referralTicketDTOS = new ArrayList<>();
-        Bundle bundle = getServiceRequestByPatientId(patientId, serviceRequestId);
+        Bundle bundle = getServiceRequestByPatientId(patientId, serviceRequestId, Boolean.TRUE);
         Map<String, Resource> resourceMap = new HashMap<>();
         List<Map<String, Object>> referredDates = new ArrayList<>();
 
@@ -807,31 +807,13 @@ public class AssessmentServiceImpl implements AssessmentService {
                 referredDates.add(referredDate);
 
                 if (referralTicketDTOS.isEmpty()) {
-                    referralTicketDTO.setId(id);
-                    referralTicketDTO.setReferredReason(serviceRequest.getPatientInstruction());
-                    referralTicketDTO.setReferreddate(serviceRequest.getAuthoredOn());
-                    referralTicketDTO.setPatientStatus(serviceRequest.getIdentifier().getFirst().getValue());
-                    //set Referred Site Name
-                    Organization organization = (Organization) resourceMap.get(serviceRequest.getRequester().getReference());
-                    referralTicketDTO.setReferredTo(organization.getName());
-                    serviceRequest.getPerformer().forEach(resource -> {
-                        if (Constants.FHIR_RESOURCE_PRACTITIONER.equals(String.valueOf(resourceMap.get(
-                                resource.getReference()).getResourceType()))) {
-                            Practitioner practitioner = (Practitioner) resourceMap.get(resource.getReference());
-                            referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getFamily());
-                            practitioner.getTelecom().forEach(teleCom -> {
-                                if (Constants.PHONE_FHIR.equals(String.valueOf(teleCom.getSystem()))) {
-                                    referralTicketDTO.setPhoneNumber(teleCom.getValue());
-                                }
-                            });
-                        }
-                    });
+                    referralTicketDTO = fhirAssessmentMapper.setReferralTicket(serviceRequest, referralTicketDTO, resourceMap);
                     referralTicketDTOS.add(referralTicketDTO);
                 }
             }
         }
 
-        if (!Objects.isNull(referralTicketDTOS.getFirst())) {
+        if (!referralTicketDTOS.isEmpty()) {
             referralTicketDTOS.getFirst().setReferredDates(referredDates);
         }
         return referralTicketDTOS;
@@ -843,20 +825,26 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param serviceRequestId Service request Id
      * @return Bundle Object
      */
-    public Bundle getServiceRequestByPatientId(String patientFhirId, String serviceRequestId) {
+    private Bundle getServiceRequestByPatientId(String patientFhirId, String serviceRequestId, Boolean includeResources) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         IQuery<?> query = client.search().forResource(ServiceRequest.class)
-                .include(ServiceRequest.INCLUDE_PERFORMER)
-                .include(ServiceRequest.INCLUDE_ENCOUNTER)
-                .include(ServiceRequest.INCLUDE_SUBJECT)
-                .revInclude(Provenance.INCLUDE_TARGET)
                 .sort().descending(ServiceRequest.RES_ID)
-                .where(ServiceRequest.SUBJECT.hasId(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
-                        Constants.BACK_SLASH, patientFhirId)))
                 .where(ServiceRequest.STATUS.exactly().identifier(Constants.ACTIVE));
+
+        if (Boolean.TRUE.equals(includeResources)) {
+            query = query.include(ServiceRequest.INCLUDE_PERFORMER)
+                    .include(ServiceRequest.INCLUDE_ENCOUNTER).include(ServiceRequest.INCLUDE_SUBJECT)
+                    .revInclude(Provenance.INCLUDE_TARGET);
+        }
+
+        if (!Objects.isNull(patientFhirId)) {
+            query = query.where(ServiceRequest.SUBJECT.hasId(
+                    StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.BACK_SLASH, patientFhirId)));
+        }
+
         if (!Objects.isNull(serviceRequestId)) {
-            query = query.where(ServiceRequest.RES_ID.exactly().identifier(StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST,
-                    Constants.BACK_SLASH, serviceRequestId)));
+            query = query.where(ServiceRequest.RES_ID.exactly().identifier(
+                    StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.BACK_SLASH, serviceRequestId)));
         }
 
         return query.returnBundle(Bundle.class).execute();

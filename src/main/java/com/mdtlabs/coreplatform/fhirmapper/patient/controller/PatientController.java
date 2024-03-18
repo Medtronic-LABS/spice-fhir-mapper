@@ -1,12 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.message.SuccessCode;
 import com.mdtlabs.coreplatform.fhirmapper.message.SuccessResponse;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.parameters.P;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -62,6 +66,26 @@ public class PatientController {
     @PostMapping("/search")
     public List<PatientDTO> searchPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
         return patientService.searchPatient(patientRequestDTO);
+    }
+
+    /**
+     * Get Patient Status by PatientId
+     * @param requestDTO patient Id
+     * @return List of Patient Status
+     */
+    @PostMapping("/patient-status-list")
+    public List<Map<String, Object>> getPatientStatus(@RequestBody RequestDTO requestDTO) {
+        return patientService.getPatientStatus(requestDTO.getPatientId(), requestDTO.getAssessmentType());
+    }
+
+    /**
+     * Update Patient Status by PatientId
+     * @param requestDTO patient id and Details
+     * @return FHIR response object
+     */
+    @PostMapping("/update-patient-status")
+    public ResponseEntity<FhirResponseDTO> updatePatientStatus(@RequestBody RequestDTO requestDTO) {
+         return patientService.updateStatusOfServiceRequest(requestDTO);
     }
 
 }

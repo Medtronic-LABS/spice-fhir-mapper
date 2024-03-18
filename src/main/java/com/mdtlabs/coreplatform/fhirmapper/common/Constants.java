@@ -61,6 +61,8 @@ public class Constants {
     public static final String CLIENT = "client";
     public static final String RESPONSE = "response";
     public static final String STATUS = "status";
+    public static final String ASSESSMENT_TYPE = "assessmentType";
+    public static final String IS_EDITABLE = "is_editable";
     public static final String LOCATION = "location";
     public static final String AUTHORIZATION = "Authorization";
     public static final String BREASTFEED = "Breastfeed";

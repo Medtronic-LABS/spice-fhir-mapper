@@ -18,10 +18,14 @@ import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -32,6 +36,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirCodeDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
@@ -335,6 +340,41 @@ public class FhirAssessmentMapper {
                 : DiagnosticReport.DiagnosticReportStatus.FINAL);
         diagnosticReport.addResult(new Reference(reference));
         return diagnosticReport;
+    }
+
+    /**
+     * Set Service request to ReferralTicketDTO
+     *
+     * @param serviceRequest FHIR serviceRequest object
+     * @param referralTicketDTO ticket dto
+     * @param resourceMap other supporting resources
+     * @return ReferralTicketDTO Ticket Details
+     */
+    public ReferralTicketDTO setReferralTicket(ServiceRequest serviceRequest, ReferralTicketDTO referralTicketDTO,
+                                              Map<String, Resource> resourceMap) {
+        String id = fhirUtils.getIdFromReference(StringUtil.concatString(Constants.BACK_SLASH,
+                Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FHIR_PATIENT_ID_REGEX), serviceRequest.getId());
+        referralTicketDTO.setId(id);
+        referralTicketDTO.setReferredReason(serviceRequest.getPatientInstruction());
+        referralTicketDTO.setReferreddate(serviceRequest.getAuthoredOn());
+        referralTicketDTO.setPatientStatus(!serviceRequest.getIdentifier().isEmpty()
+                ? serviceRequest.getIdentifier().getFirst().getValue() : null);
+        //set Referred Site Name
+        Organization organization = (Organization) resourceMap.get(serviceRequest.getRequester().getReference());
+        referralTicketDTO.setReferredTo(organization.getName());
+        serviceRequest.getPerformer().forEach(resource -> {
+            if (Constants.FHIR_RESOURCE_PRACTITIONER.equals(
+                    String.valueOf(resourceMap.get(resource.getReference()).getResourceType()))) {
+                Practitioner practitioner = (Practitioner) resourceMap.get(resource.getReference());
+                referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getFamily());
+                practitioner.getTelecom().forEach(teleCom -> {
+                    if (Constants.PHONE_FHIR.equals(String.valueOf(teleCom.getSystem()))) {
+                        referralTicketDTO.setPhoneNumber(teleCom.getValue());
+                    }
+                });
+            }
+        });
+        return referralTicketDTO;
     }
 
 }

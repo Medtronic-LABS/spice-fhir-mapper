@@ -45,4 +45,4 @@ public interface AssessmentService {
      */
      public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId);
 
-    }
+}

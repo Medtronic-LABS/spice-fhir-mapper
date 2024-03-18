@@ -38,9 +38,8 @@ public class PatientController {
      * @return patientRequestDTO Entity
      */
     @PostMapping("/list")
-    public SuccessResponse<PatientDTO> getPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
-        List<PatientDTO> patients = patientService.getPatientList(patientRequestDTO);
-        return new SuccessResponse<>(SuccessCode.GOT_PATIENT, patients, patients.size(), HttpStatus.OK);
+    public List<PatientDTO> getPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
+        return patientService.getPatientList(patientRequestDTO);
     }
 
     /**
@@ -50,9 +49,8 @@ public class PatientController {
      * @return patientDTO Entity
      */
     @PostMapping("/patientDetails")
-    public SuccessResponse<PatientDTO> getPatientDetails(@RequestBody PatientDTO patientDTO) {
-        PatientDTO patient = patientService.getPatientDetails(patientDTO);
-        return new SuccessResponse<>(SuccessCode.GOT_PATIENT, patient, HttpStatus.OK);
+    public PatientDTO getPatientDetails(@RequestBody PatientDTO patientDTO) {
+        return patientService.getPatientDetails(patientDTO);
     }
 
     /**

@@ -5,8 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Device;
@@ -72,7 +70,7 @@ public class HouseholdServiceImpl implements HouseholdService {
             }
             fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), url, member);
         }
-        fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP, Constants.BACK_SLASH,
+        fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, Constants.FHIR_RESOURCE_GROUP, uuid), StringUtil.concatString(Constants.FHIR_BASE_URL,
                 Constants.FHIR_RESOURCE_GROUP, uuid), Bundle.HTTPVerb.POST, group, bundle, householdDTO.getProvenance());
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
@@ -93,8 +91,8 @@ public class HouseholdServiceImpl implements HouseholdService {
         String url = null;
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             RelatedPerson relatedPerson  = (RelatedPerson) entry.getResource();
-            url = StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON, Constants.BACK_SLASH,
-                    fhirUtils.getIdFromReference(StringUtil.concatString(Constants.BACK_SLASH,
+            url = StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON, Constants.FORWARD_SLASH,
+                    fhirUtils.getIdFromReference(StringUtil.concatString(Constants.FORWARD_SLASH,
                             Constants.FHIR_RESOURCE_RELATED_PERSON,
                             Constants.FHIR_PATIENT_ID_REGEX), relatedPerson.getId()));
         }
@@ -117,7 +115,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         memberBundle.getEntry().forEach(entry -> {
             Group groupRes = (Group) entry.getResource();
             groupRes.getCharacteristic().forEach(charV -> {
-                String[] parts = charV.getValueReference().getReference().split(Constants.BACK_SLASH);
+                String[] parts = charV.getValueReference().getReference().split(Constants.FORWARD_SLASH);
                 memberIds.put(charV.getCode().getText(), parts[1]);
             });
         });
@@ -137,7 +135,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                 Group group = (Group) entry.getResource();
                 String memberUrl = postBundleHouseholdMember(householdMemberDTO, bundle);
                 fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, householdMemberDTO);
-                fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP, Constants.BACK_SLASH,
+                fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP, Constants.FORWARD_SLASH,
                                 householdMemberDTO.getHouseholdId()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getHouseholdId()),
                         Bundle.HTTPVerb.PUT, group, bundle, householdMemberDTO.getProvenance());
@@ -164,7 +162,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     private String postBundleHouseholdMember(HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
         String uuid = fhirUtils.getUniqueId();
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON, Constants.BACK_SLASH,
+        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, householdMemberDTO.getHouseholdRelationship(), uuid);
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getHouseholdRelationship(), uuid);
         RelatedPerson relatedPerson = fhirMapper.setRelatedPerson(householdMemberDTO, new RelatedPerson());
@@ -182,7 +180,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     private String postBundleDevice(String uuid, HouseholdDTO householdDTO, Bundle bundle) {
         uuid = fhirUtils.getUniqueId();
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_DEVICE, Constants.BACK_SLASH,
+        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_DEVICE, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, Constants.FHIR_RESOURCE_DEVICE, uuid);
         Device device = fhirMapper.setDeviceEntity(householdDTO, new Device());
         fhirUtils.setBundle(url, StringUtil.concatString(Constants.FHIR_BASE_URL, Constants.FHIR_RESOURCE_DEVICE, uuid),
@@ -200,7 +198,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return Location Reference
      */
     private String postBundleLocation(String uuid, HouseholdDTO householdDTO, Bundle bundle) {
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_LOCATION, Constants.BACK_SLASH, Constants.FHIR_BASE_URL,
+        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_LOCATION, Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL,
                 Constants.FHIR_RESOURCE_LOCATION, uuid);
         Location location = fhirMapper.setLocation(new Location(), householdDTO);
         fhirUtils.setBundle(url, StringUtil.concatString(Constants.FHIR_BASE_URL, Constants.FHIR_RESOURCE_LOCATION,
@@ -215,7 +213,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         groupValue.getEntry().forEach(entry -> {
             Group group = (Group) entry.getResource();
             group = fhirMapper.setGroup(householdDTO, group);
-            fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP, Constants.BACK_SLASH,
+            fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP, Constants.FORWARD_SLASH,
                     householdDTO.getId()), StringUtil.concatString(Constants.FHIR_BASE_URL,
                     householdDTO.getId()), Bundle.HTTPVerb.PUT, group, bundle, householdDTO.getProvenance());
         });
@@ -236,7 +234,7 @@ public class HouseholdServiceImpl implements HouseholdService {
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
             fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson);
             String url = StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
-                    Constants.BACK_SLASH, householdMemberDTO.getId());
+                    Constants.FORWARD_SLASH, householdMemberDTO.getId());
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, relatedPerson, bundle, householdMemberDTO.getProvenance());
         });

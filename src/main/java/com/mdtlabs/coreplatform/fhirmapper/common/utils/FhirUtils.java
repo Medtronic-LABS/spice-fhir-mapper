@@ -13,7 +13,6 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 
-import org.checkerframework.checker.units.qual.A;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
@@ -23,7 +22,6 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -62,8 +60,9 @@ public class FhirUtils {
             if (!Objects.isNull(fhirRes.get(Constants.RESPONSE))) {
                 Map<String, Object> res = (Map<String, Object>) fhirRes.get(Constants.RESPONSE);
                 if (!Objects.isNull(res.get(Constants.STATUS))) {
-                    String locationString = !Objects.isNull(res.get(Constants.LOCATION)) ? res.get(Constants.LOCATION).toString() : "";
-                    String[] parts = locationString.split(Constants.BACK_SLASH);
+                    String locationString = !Objects.isNull(res.get(Constants.LOCATION)) ? res.get(Constants.LOCATION)
+                            .toString() : "";
+                    String[] parts = locationString.split(Constants.FORWARD_SLASH);
                     if (Objects.isNull(fhirIds.get(parts[0]))) {
                         fhirIds.put(parts[0], new ArrayList<>());
                     }
@@ -100,7 +99,12 @@ public class FhirUtils {
      * @param resource resource object
      * @param bundle   Bundle Object
      */
-    public void setBundle(String url, String fullUrl, Bundle.HTTPVerb verb, Resource resource, Bundle bundle, ProvenanceDTO provenance) {
+    public void setBundle(String url,
+                          String fullUrl,
+                          Bundle.HTTPVerb verb,
+                          Resource resource,
+                          Bundle bundle,
+                          ProvenanceDTO provenance) {
         setCreatedBy(url, bundle, provenance);
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
     }
@@ -120,8 +124,9 @@ public class FhirUtils {
 
     /**
      * Create provenance Document for the resources
-     * @param url FHIR Url
-     * @param bundle Bundle Object
+     *
+     * @param url               FHIR Url
+     * @param bundle            Bundle Object
      * @param provenanceDetails provenance Details
      */
     public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails) {
@@ -130,26 +135,30 @@ public class FhirUtils {
         provenance.setRecorded(provenanceDetails.getCreatedDataTime());
         provenance.addTarget(new Reference(url));
         provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                Constants.BACK_SLASH, provenanceDetails.getOrganizationId())));
+                Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId())));
         provenance.addAgent().setWho(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
-                Constants.BACK_SLASH, provenanceDetails.getUserId())));
+                Constants.FORWARD_SLASH, provenanceDetails.getUserId())));
 
-        bundle.addEntry().setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid)).setResource(provenance).getRequest()
+        bundle.addEntry()
+                .setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid))
+                .setResource(provenance)
+                .getRequest()
                 .setMethod(Bundle.HTTPVerb.POST)
-                .setUrl(StringUtil.concatString(Constants.FHIR_RESOURCE_PROVENANCE, Constants.BACK_SLASH,
+                .setUrl(StringUtil.concatString(Constants.FHIR_RESOURCE_PROVENANCE, Constants.FORWARD_SLASH,
                         Constants.FHIR_BASE_URL, uuid));
     }
 
     /**
      * Get id value form Reference URL
+     *
      * @param regex Url Regex with Resources
-     * @param url Reference URL
+     * @param url   Reference URL
      * @return Id value
      */
     public String getIdFromReference(String regex, String url) {
         Pattern pattern = Pattern.compile(regex);
         Matcher matcher = pattern.matcher(url);
-        return (matcher.find()) ? matcher.group(Constants.ONE): null;
+        return (matcher.find()) ? matcher.group(Constants.ONE) : null;
     }
 
     /**
@@ -173,13 +182,13 @@ public class FhirUtils {
             }
             codesMap.get(codeDetails.getName()).add(codeDetails);
         }
-        return codesMap;   
-    } 
+        return codesMap;
+    }
 
     /**
      * Initialze the roles map in redis
-     * 
-     * @return Map<String, List<String>>
+     *
+     * @return Map<String, List < String>>
      */
     private Map<String, List<MetaCodeDetails>> initiateCodesMap() {
         List<Map<String, List<MetaCodeDetails>>> roleListRedis = new ArrayList<>();
@@ -190,7 +199,7 @@ public class FhirUtils {
         } catch (Exception exception) {
             Logger.logError(exception.getMessage(), exception);
         }
-        if (!Objects.isNull(roleListRedis)  && roleListRedis.isEmpty()) {
+        if (!Objects.isNull(roleListRedis) && roleListRedis.isEmpty()) {
             roleListRedis = loadRedisData(roleListRedis);
         }
         codeDetails = roleListRedis.get(Constants.ZERO);
@@ -215,7 +224,7 @@ public class FhirUtils {
         } catch (Exception exception) {
             Logger.logError(exception.getMessage(), exception);
         }
-        
+
         return roleListRedis;
     }
 
@@ -228,13 +237,13 @@ public class FhirUtils {
             }
             codesMap.get(codeDetails.getName()).add(codeDetails);
         }
-        return codesMap;  
+        return codesMap;
     }
 
     /**
      * Gets a code Details
-     * 
-     * @return Map<String, List<MetaCodeDetails>>
+     *
+     * @return Map<String, List < MetaCodeDetails>>
      */
     public Map<String, List<MetaCodeDetails>> getCodeDetails() {
         initiateCodesMap();

@@ -17,13 +17,12 @@ public class Constants {
 
     // Fhir
     public static final String FHIR_BASE_URL = "urn:uuid:";
-    public static final String BACK_SLASH = "/";
+    public static final String FORWARD_SLASH = "/";
     public static final int ZERO = 0;
     public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
     public static final String ID = "Id";
     public static final String DATE = "Date";
     public static final String ACTIVE = "active";
-    public static final String FHIR_RESOURCE_RELEATEDPERSON = "RelatedPerson";
     public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
     public static final String FHIR_RESOURCE_GROUP = "Group";
     public static final String FHIR_RESOURCE_DEVICE = "Device";
@@ -33,6 +32,7 @@ public class Constants {
     public static final String FHIR_RESOURCE_SERVICE_REQUEST = "ServiceRequest";
     public static final String FHIR_RESOURCE_OBSERVATION = "Observation";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
+    public static final String FHIR_RESOURCE_MEDICATION_DISPENSE = "MedicationDispense";
     public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
     public static final String FHIR_DEVICE_TYPE = "phone";
@@ -51,7 +51,7 @@ public class Constants {
     public static final String BLOODY_DIARRHOEA = "BloodyDiarrhoea";
     public static final String IS_ABLE_TO_GO_CLINIC = "isAbleToGoClinic";
     public static final String ICCM = "ICCM";
-    public static final String ICCM_SUMMARY_DETAILS = "ICCM Summary Details";
+    public static final String SUMMARY = "Summary";
     public static final String PHONE = "phone";
     public static final String COUGH = "Cough";
     public static final String ATTRIBUTED_TO = "attributed-to";
@@ -69,7 +69,7 @@ public class Constants {
     public static final String UNUSUAL_SLEEPY = "UnusualSleepy";
     public static final String CONVULSION = "ConvulsionPastFewDays";
     public static final String OEDEMA_OF_BOTH_FEET = "OedemaOfBothFeet";
-    public static final String NO_OF_DAYS_OF_DIARRHOEA = "NoOfDaysOfDiarrrhoea";
+    public static final String NO_OF_DAYS_OF_DIARRHOEA = "NoOfDaysOfDiarrhoea";
     public static final String NO_OF_DAYS_OF_FEVER = "NoOfDaysOfFever";
     public static final String NO_OF_DAYS_OF_COUGH = "NoOfDaysOfCough";
     public static final String RDT_TEST = "RDT_Test";
@@ -119,6 +119,12 @@ public class Constants {
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
     public static final String OTHER_SYMPTOMS="Other Symptoms";
     public static final String SYMPTOMS="Symptoms";
+    public static final String COMPLETED = "COMPLETED";
+    public static final String UNKNOWN = "UNKNOWN";
+    public static final String ANC = "ANC";
+    public static final String PNC = "PNC";
+    public static final String CHILDHOOD_VISIT = "CHILDHOOD-VISIT";
+
 
     private Constants() {
 

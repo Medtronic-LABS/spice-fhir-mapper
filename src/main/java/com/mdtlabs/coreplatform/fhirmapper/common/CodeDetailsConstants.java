@@ -13,10 +13,10 @@ public class CodeDetailsConstants {
 
     public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
     public static final String IS_MALE_PARTNER_PRESENT = "isMalePartnerPresent";
-    public static final String SLEEPS_UNDER_BEDNET = "sleepsUnderBednet";
+    public static final String SLEEPS_UNDER_BED_NET = "sleepsUnderBedNet";
     public static final String EATS_MORE_THAN_BEFORE = "eatsMoreThanBefore";
-    public static final String TAKES_IRON_FLOAT_TABLES = "takesIronFloatTables";
-    public static final String TAKES_FANCIDER_TABLES = "takesFanciderTables";
+    public static final String TAKES_IRON_FLOAT_TABLETS = "takesIronFloatTablets";
+    public static final String TAKES_FANCIDAR_TABLETS = "takesFancidarTablets";
     public static final String PRIORITY_PREGNANCY = "priorityPregnancy";
     public static final String MISCARRIAGE = "miscarriage";
     public static final String PLACE_OF_DELIVERY = "placeOfDelivery";
@@ -33,7 +33,6 @@ public class CodeDetailsConstants {
     public static final String FED_FROM_4FOOD_GROUPS = "fedFrom4FoodGroups";
     public static final String MOTHER_OR_PARTNER_USING_FAMILY_PLANNING = "MotherOrPartnerUsingFamilyPlanning";
     public static final String TAKING_MINIMUM_MEALS_PER_DAY = "takingMinimumMealsPerDay";
-
     public static final String ANC = "ANC";
     public static final String PNC = "PNC-Mother";
     public static final String PNC_MOTHER = "PNC-Mother";

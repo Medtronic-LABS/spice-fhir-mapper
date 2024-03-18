@@ -27,8 +27,6 @@ public class ICCMDTO {
 
     private CoughDTO cough;
 
-    private IccmOtherDetails iccmOtherDetails;
-
     private List<String> symptoms;
 
 }

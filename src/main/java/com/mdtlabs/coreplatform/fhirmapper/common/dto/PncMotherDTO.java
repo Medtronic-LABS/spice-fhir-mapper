@@ -18,7 +18,7 @@ public class PncMotherDTO {
 
     private Boolean exclusivelyBreastfeeding;
 
-    private Boolean sleepsUnderBednet;
+    private Boolean sleepsUnderBedNet;
 
     private Boolean chlorhexidine;
 

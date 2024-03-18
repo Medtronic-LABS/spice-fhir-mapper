@@ -12,8 +12,16 @@ import lombok.Data;
 @Data
 public class AssessmentDetailsDTO {
 
-    ICCMDTO iccm;
+    private ICCMDTO iccm;
 
-    TbDTO tb;
+    private TbDTO tb;
+
+    private AncDTO anc;
+
+    private PncMotherDTO pncMother;
+
+    private PncNeonatalDTO pncNeonatal;
+
+    private PncChildDTO pncChild;
 
 }

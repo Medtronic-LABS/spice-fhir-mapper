@@ -78,7 +78,9 @@ public class UserServiceImpl implements UserService {
 
         String fullUrl = Constants.FHIR_BASE_URL.concat(uuid);
         String url =
-                Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.BACK_SLASH).concat(Constants.FHIR_BASE_URL).concat(uuid);
+                Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.FORWARD_SLASH)
+                        .concat(Constants.FHIR_BASE_URL)
+                        .concat(uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, practitioner, bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
@@ -114,7 +116,9 @@ public class UserServiceImpl implements UserService {
 
         String fullUrl = Constants.FHIR_BASE_URL.concat(uuid);
         String url =
-                Constants.FHIR_RESOURCE_ORGANIZATION.concat(Constants.BACK_SLASH).concat(Constants.FHIR_BASE_URL).concat(uuid);
+                Constants.FHIR_RESOURCE_ORGANIZATION.concat(Constants.FORWARD_SLASH)
+                        .concat(Constants.FHIR_BASE_URL)
+                        .concat(uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, organization, bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));

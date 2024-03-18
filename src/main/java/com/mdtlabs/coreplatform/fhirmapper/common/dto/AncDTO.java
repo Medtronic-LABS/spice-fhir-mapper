@@ -17,13 +17,13 @@ public class AncDTO {
 
     private Boolean isMalePartnerPresent;
 
-    private Boolean sleepsUnderBednet;
+    private Boolean sleepsUnderBedNet;
 
     private Boolean eatsMoreThanBefore;
 
-    private Boolean takesIronFloatTables;
+    private Boolean takesIronFloatTablets;
 
-    private Boolean takesFanciderTables;
+    private Boolean takesFancidarTablets;
 
     private Boolean priorityPregnancy;
 
@@ -39,7 +39,8 @@ public class AncDTO {
 
     private Boolean eats4GroupIronVitARichFoods;
 
-    private Date NextVisitDate;
+    private Date nextVisitDate;
 
     private long visitNo;
+
 }

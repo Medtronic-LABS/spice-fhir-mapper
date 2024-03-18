@@ -46,18 +46,12 @@ public class AssessmentDTO {
 
     private ProvenanceDTO provenance;
 
-    private AncDTO anc; 
-
-    private PncMotherDTO pncMother;
-
-    private PncNeonatalDTO pncNeonatal;
-    
-    private PncChildDTO pncChild;
-
     private Double latitude;
 
     private Double longitude;
 
     private Map<String, List<MetaCodeDetails>> codes;
+
+    private SummaryDTO summary;
 
 }

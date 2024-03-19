@@ -20,7 +20,7 @@ public interface PatientService {
      * @param patientRequestDTO A PatientDTO objects.
      * @return The method is returning a PatientRequestDTO object.
      */
-    List<PatientDTO> getPatientList(PatientRequestDTO patientRequestDTO);
+    Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO);
 
     /**
      * To search patient details

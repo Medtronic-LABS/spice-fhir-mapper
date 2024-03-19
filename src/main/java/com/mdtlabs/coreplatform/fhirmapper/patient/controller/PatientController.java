@@ -42,7 +42,7 @@ public class PatientController {
      * @return patientRequestDTO Entity
      */
     @PostMapping("/list")
-    public List<PatientDTO> getPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
+    public Map<String, Object> getPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
         return patientService.getPatientList(patientRequestDTO);
     }
 

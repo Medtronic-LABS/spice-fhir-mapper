@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
+import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
@@ -70,34 +72,35 @@ public class PatientServiceImpl implements PatientService {
      * @return PatientRequest Object
      */
     @Override
-    public List<PatientDTO> getPatientList(PatientRequestDTO patientRequestDTO) {
-        Bundle bundle = getPatientListByVillageName(patientRequestDTO);
-        List<PatientDTO> patients = fhirMapper.mapFhirPatientResourceIntoPatients(bundle);
-        return patients;
+    public Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO) {
+        String url = String.format(Constants.PATIENT_LIST_PARAMS, String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
+                Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
+        String urlForTotalCount = String.format(Constants.PATIENT_LIST_PARAMS_TOTAL_COUNT,
+                String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
+                Constants.ACTIVE, Constants.ZERO);
+        Map<String, Object> responseMap = new HashMap<>();
+        Bundle bundle = getPatientListByUrl(url);
+        Bundle bundleForTotalCount = getPatientListByUrl(urlForTotalCount);
+        responseMap.put(Constants.TOTAL_COUNT, bundleForTotalCount.getTotal());
+        responseMap.put(Constants.PATIENT_LIST, fhirMapper.mapFhirPatientResourceIntoPatients(bundle));
+        return responseMap;
     }
 
     /**
-     * Get Patient by VillageName
+     * Get Patient by URL params
      *
-     * @param request patientRequestDTO
+     * @param url url details
      * @return Bundle
      */
-    private Bundle getPatientListByVillageName(PatientRequestDTO request) {
-
+    private Bundle getPatientListByUrl(String url) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search()
-                .forResource(Patient.class)
-                .where(Patient.ADDRESS_CITY.matches().value(String.join(", ", request.getVillageNames())))
-                .count(request.getLimit())
-                .offset(request.getSkip())
-                .returnBundle(Bundle.class)
-                .execute();
+        return client.search().byUrl(url).returnBundle(Bundle.class).execute();
     }
 
     /**
      * Get Patient details
      *
-     * @param patientDTO
+     * @param patientDTO patient Details
      * @return PatientRequest Object
      */
     @Override
@@ -130,10 +133,24 @@ public class PatientServiceImpl implements PatientService {
     public List<PatientDTO> searchPatient(PatientRequestDTO patientRequestDTO) {
         Bundle groupValue = new Bundle();
         if (CommonUtil.isAllAlphabetic(patientRequestDTO.getSearchText())) {
-            getMergedBundle(getPatientByName(patientRequestDTO), groupValue);
+            String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, patientRequestDTO.getSearchText());
+            String url = String.format(Constants.PATIENT_LIST_PARAMS, String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
+                    Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
+            url = StringUtil.concatString(url, nameUrl);
+            getMergedBundle(getPatientListByUrl(url), groupValue);
         } else if (CommonUtil.isAllNumeric(patientRequestDTO.getSearchText())) {
-            getMergedBundle(getPatientById(patientRequestDTO), groupValue);
-            getMergedBundle(getPatientByPhoneNumber(patientRequestDTO), groupValue);
+            String patientIdUrl = StringUtil.concatString(Constants.FHIR_PATIENT_ID_CODE, Constants.VERTICAL_BAR,
+                    patientRequestDTO.getSearchText());
+            String patientIdParam = StringUtil.concatString(String.format(Constants.PATIENT_LIST_PARAMS,
+                    String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
+                    Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
+                    String.format(Constants.PATIENT_PARAMS_PATIENT_ID, patientIdUrl));
+            String telecomParam = StringUtil.concatString(String.format(Constants.PATIENT_LIST_PARAMS,
+                            String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
+                            Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
+                    String.format(Constants.PATIENT_PARAMS_TELECOM, patientRequestDTO.getSearchText()));
+            getMergedBundle(getPatientListByUrl(patientIdParam), groupValue);
+            getMergedBundle(getPatientListByUrl(telecomParam), groupValue);
         }
         List<PatientDTO> patient = fhirMapper.mapFhirPatientResourceIntoPatients(groupValue);
         List<PatientDTO> filteredPatient = new ArrayList<>();
@@ -142,7 +159,6 @@ public class PatientServiceImpl implements PatientService {
                 filteredPatient.add(myPatient);
             }
         });
-
         return filteredPatient;
     }
 
@@ -154,61 +170,6 @@ public class PatientServiceImpl implements PatientService {
      */
     public void getMergedBundle(Bundle bundleValue, Bundle mergedBundle) {
         bundleValue.getEntry().forEach(mergedBundle::addEntry);
-    }
-
-    /**
-     * Get Patient by phoneNumber
-     *
-     * @param request patientRequestDTO
-     * @return Bundle
-     */
-    private Bundle getPatientByPhoneNumber(PatientRequestDTO request) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-
-        return client.search()
-                .forResource(Patient.class)
-                .where(Patient.TELECOM.exactly().systemAndValues(Constants.PHONE, request.getSearchText()))
-                .returnBundle(Bundle.class)
-                .sort().ascending(Patient.RES_ID)
-                .offset(request.getCount() * request.getPage())
-                .count(request.getCount())
-                .execute();
-    }
-
-    /**
-     * Get Patient by Identifier
-     *
-     * @param request patientRequestDTO
-     * @return Bundle
-     */
-    private Bundle getPatientById(PatientRequestDTO request) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search()
-                .forResource(Patient.class)
-                .where(Patient.IDENTIFIER.exactly().systemAndValues(request.getIdSystem(), request.getSearchText()))
-                .returnBundle(Bundle.class)
-                .sort().ascending(Patient.RES_ID)
-                .offset(request.getCount() * request.getPage())
-                .count(request.getCount())
-                .execute();
-    }
-
-    /**
-     * Get Patient by name
-     *
-     * @param request patient
-     * @return Bundle Object
-     */
-    public Bundle getPatientByName(@RequestBody PatientRequestDTO request) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search()
-                .forResource(Patient.class)
-                .where(Patient.NAME.matches().value(request.getSearchText()))
-                .returnBundle(Bundle.class)
-                .sort().ascending(Patient.RES_ID)
-                .offset(request.getCount() * request.getPage())
-                .count(request.getCount())
-                .execute();
     }
 
     /**

@@ -18,6 +18,8 @@ public class Constants {
     // Fhir
     public static final String FHIR_BASE_URL = "urn:uuid:";
     public static final String FORWARD_SLASH = "/";
+    public static final String COMMA = ",";
+    public static final String VERTICAL_BAR = "|";
     public static final int ZERO = 0;
     public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
     public static final String ID = "Id";
@@ -63,6 +65,9 @@ public class Constants {
     public static final String STATUS = "status";
     public static final String ASSESSMENT_TYPE = "assessmentType";
     public static final String IS_EDITABLE = "is_editable";
+    public static final String QUESTION_MARK = "?";
+    public static final String AND = "&";
+    public static final String EQUAL_TO = "=";
     public static final String LOCATION = "location";
     public static final String AUTHORIZATION = "Authorization";
     public static final String BREASTFEED = "Breastfeed";
@@ -98,11 +103,9 @@ public class Constants {
     public static final String NOTES = "Notes";
     public static final String NEAREST_PHU_REFERRED_TO = "NearestPHURefferedTo";
     public static final String NEXT_VISIT_DATE = "NextVisitDate";
-
     public static final String SYSTEM = "system";
     public static final String CODE = "code";
     public static final String VALUE = "value";
-
     public static final String HAS_COUGH = "has_cough";
     public static final String COUGH_LASTED_THAN_2_WEEKS = "cough_lasted_than_2_weeks";
     public static final String DRENCHING_SWEATS = "drenching_sweats";
@@ -117,6 +120,8 @@ public class Constants {
     public static final String LOINC_URL = "http://loinc.org";
     public static final String EMPTY_SPACE = " ";
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
+    public static final String PATIENT_LIST = "patientList";
+    public static final String TOTAL_COUNT = "totalCount";
     public static final String OTHER_SYMPTOMS="Other Symptoms";
     public static final String SYMPTOMS="Symptoms";
     public static final String COMPLETED = "COMPLETED";
@@ -125,6 +130,12 @@ public class Constants {
     public static final String PNC = "PNC";
     public static final String CHILDHOOD_VISIT = "CHILDHOOD-VISIT";
 
+    //Query Params
+    public static final String PATIENT_LIST_PARAMS = "Patient?address-city=%s&_has:ServiceRequest:subject:status=%s&_count=%s&_getpagesoffset=%s";
+    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT= "Patient?address-city=%s&_has:ServiceRequest:subject:status=%s&_count=%s";
+    public static final String PATIENT_PARAMS_NAME = "&name=%s";
+    public static final String PATIENT_PARAMS_TELECOM = "&phone=%s";
+    public static final String PATIENT_PARAMS_PATIENT_ID = "&identifier=%s";
 
     private Constants() {
 

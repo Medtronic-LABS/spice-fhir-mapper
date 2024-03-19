@@ -6,12 +6,14 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
+
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -23,7 +25,6 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Patient;
-import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,6 +74,9 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO) {
+        if (Objects.isNull(patientRequestDTO.getVillageNames())) {
+            throw new DataNotAcceptableException(1010);
+        }
         String url = String.format(Constants.PATIENT_LIST_PARAMS, String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
                 Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
         String urlForTotalCount = String.format(Constants.PATIENT_LIST_PARAMS_TOTAL_COUNT,
@@ -105,6 +109,9 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public PatientDTO getPatientDetails(PatientDTO patientDTO) {
+        if (Objects.isNull(patientDTO.getId())) {
+            throw new DataNotAcceptableException(1009);
+        }
         Bundle bundle = getPatientDetailsByPatientId(patientDTO);
         List<PatientDTO> patient = fhirMapper.mapFhirPatientResourceIntoPatients(bundle);
         return !patient.isEmpty() ? patient.getFirst() : null;
@@ -119,7 +126,7 @@ public class PatientServiceImpl implements PatientService {
     public Bundle getPatientDetailsByPatientId(PatientDTO patientDTO) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.search().forResource(Patient.class)
-                .where(Patient.RES_ID.exactly().identifier(patientDTO.getPatientId())).include(Patient.INCLUDE_LINK)
+                .where(Patient.RES_ID.exactly().identifier(patientDTO.getId()))
                 .returnBundle(Bundle.class)
                 .execute();
     }

@@ -13,6 +13,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -237,36 +238,32 @@ public class FhirMapper {
         bundle.getEntry().forEach(entry -> {
             PatientDTO patientDTO = new PatientDTO();
             Patient patient = (Patient) entry.getResource();
-            if (patient.getName() != null && !patient.getName().isEmpty()) {
+            if (null != patient.getName() && null != patient.getName().getFirst() && null != patient.getName().getFirst().getText()) {
                 patientDTO.setName(patient.getName().getFirst().getText());
             }
-            if (patient.getId() != null) {
+            if (!StringUtils.isBlank(patient.getId())) {
                 patientDTO.setId(fhirUtils.getIdFromReference(
                         StringUtil.concatString(Constants.FORWARD_SLASH, Constants.FHIR_RESOURCE_PATIENT,
                                 Constants.FHIR_PATIENT_ID_REGEX), patient.getId()));
             }
-            if (patient.getGender() != null) {
+            if (null != patient.getGender()) {
                 patientDTO.setGender(patient.getGender().toString());
             }
-            if (patient.getTelecom() != null && !patient.getTelecom().isEmpty()) {
+            if (null != patient.getTelecom() && null != patient.getTelecom().getFirst()) {
                 patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
             }
-            if (patient.getBirthDate() != null) {
+            if (null != patient.getBirthDate()) {
                 patientDTO.setBirthDate(patient.getBirthDate());
             }
-            if (patient.getIdentifier() != null && !patient.getIdentifier().isEmpty()) {
+            if (null != patient.getIdentifier() && null != patient.getIdentifier().getFirst()) {
                 patientDTO.setPatientId(patient.getIdentifier().getFirst().getValue());
             }
-            if (patient.getAddress() != null && !patient.getAddress().isEmpty() && !patient.getAddress()
-                    .getFirst()
-                    .getCity()
-                    .isEmpty()) {
+            if (null != patient.getAddress() && null != patient.getAddress().getFirst() && null != patient.getAddress().getFirst().getCity()) {
                 patientDTO.setVillage(patient.getAddress().getFirst().getCity());
             }
             patientList.add(patientDTO);
         });
         return patientList;
-
     }
 
     /**

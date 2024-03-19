@@ -38,5 +38,5 @@ public class PatientDTO {
 
     private String CHW;
 
-    private String HHId;
+    private String houseHoldId;
 }

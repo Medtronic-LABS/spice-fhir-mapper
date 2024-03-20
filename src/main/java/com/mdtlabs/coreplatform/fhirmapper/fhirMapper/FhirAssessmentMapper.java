@@ -386,8 +386,7 @@ public class FhirAssessmentMapper {
      */
     public ReferralTicketDTO setReferralTicket(ServiceRequest serviceRequest, ReferralTicketDTO referralTicketDTO,
                                               Map<String, Resource> resourceMap) {
-        String id = fhirUtils.getIdFromReference(StringUtil.concatString(Constants.FORWARD_SLASH,
-                Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FHIR_PATIENT_ID_REGEX), serviceRequest.getId());
+        String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
         referralTicketDTO.setId(id);
         referralTicketDTO.setReferredReason(serviceRequest.getPatientInstruction());
         referralTicketDTO.setReferreddate(serviceRequest.getAuthoredOn());

@@ -149,16 +149,25 @@ public class FhirUtils {
     }
 
     /**
-     * Get id value form Reference URL
+     * Get id value form history URL
      *
-     * @param regex Url Regex with Resources
-     * @param url   Reference URL
+     * @param url Reference History URL
      * @return Id value
      */
-    public String getIdFromReference(String regex, String url) {
-        Pattern pattern = Pattern.compile(regex);
-        Matcher matcher = pattern.matcher(url);
-        return (matcher.find()) ? matcher.group(Constants.ONE) : null;
+    public String getIdFromHistoryUrl(String url) {
+        String[] paths = url.split(Constants.FHIR_HISTORY_ID_REGEX)[Constants.ZERO].split(Constants.FORWARD_SLASH);
+        return paths[paths.length - Constants.ONE];
+    }
+
+    /**
+     * Get id value form Reference
+     *
+     * @param reference Reference
+     * @return Id value
+     */
+    public String getIdFromReference(String reference) {
+        String[] referencePaths = reference.split(Constants.FORWARD_SLASH);
+        return referencePaths[referencePaths.length - Constants.ONE];
     }
 
     /**

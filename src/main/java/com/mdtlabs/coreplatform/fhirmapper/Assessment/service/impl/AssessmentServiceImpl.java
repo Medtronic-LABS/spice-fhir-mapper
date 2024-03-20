@@ -353,9 +353,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(entry -> {
                 Patient patient = (Patient) entry.getResource();
-                householdMemberDTO.setPatientReference(fhirUtils.getIdFromReference(
-                        StringUtil.concatString(Constants.FORWARD_SLASH, Constants.FHIR_RESOURCE_PATIENT,
-                                Constants.FHIR_PATIENT_ID_REGEX), patient.getId()));
+                householdMemberDTO.setPatientReference(fhirUtils.getIdFromHistoryUrl(patient.getId()));
             });
         }
     }
@@ -1034,8 +1032,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
             resourceMap.put(StringUtil.concatString(resourceType, Constants.FORWARD_SLASH,
-                            fhirUtils.getIdFromReference(StringUtil.concatString(Constants.FORWARD_SLASH,
-                                    resourceType, Constants.FHIR_PATIENT_ID_REGEX), entry.getResource().getId())),
+                            fhirUtils.getIdFromHistoryUrl(entry.getResource().getId())),
                     entry.getResource());
         });
 
@@ -1044,9 +1041,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
             if (Constants.FHIR_RESOURCE_SERVICE_REQUEST.equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
-                String id = fhirUtils.getIdFromReference(StringUtil.concatString(Constants.FORWARD_SLASH,
-                                Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FHIR_PATIENT_ID_REGEX),
-                        serviceRequest.getId());
+                String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
                 Map<String, Object> referredDate = new HashMap<>();
                 referredDate.put(Constants.ID, id);
                 referredDate.put(Constants.DATE, serviceRequest.getAuthoredOn());

@@ -59,6 +59,7 @@ public class Constants {
     public static final String ATTRIBUTED_TO = "attributed-to";
     public static final String PRIMARILY_ATTRIBUTED_TO = "Patients primarily attributed to";
     public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
+    public static final String EXAMPLE_HOUSEHOLD_NO_SYSTEM_URL = "http://example.org/household/number";
     public static final String EXAMPLE_VILLAGE_SYSTEM_URL = "http://example.org/village";
     public static final String CLIENT = "client";
     public static final String RESPONSE = "response";
@@ -111,7 +112,7 @@ public class Constants {
     public static final String DRENCHING_SWEATS = "drenching_sweats";
     public static final String HAS_FEVER = "has_fever";
     public static final String WEIGHT_LOSS = "weight_loss";
-    public static final String FHIR_PATIENT_ID_REGEX = "/(.*?)/_history";
+    public static final String FHIR_HISTORY_ID_REGEX = "/_history";
     public static final String TB = "TB";
     public static final Map<String, List<FhirCodeDTO>> CODES = new HashMap<>();
     public static final String USER_IDENTIFIER_URL = "http://mdtlabs.com/user";

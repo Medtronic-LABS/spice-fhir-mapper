@@ -2,6 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * <p>
  * This is a DTO class for Request entity.
@@ -11,7 +13,7 @@ import lombok.Data;
 @Data
 public class RequestDTO {
 
-    private String villageName;
+    private List<String> villages;
 
     private String patientStatus;
 
@@ -20,6 +22,10 @@ public class RequestDTO {
     private String patientId;
 
     private String ticketId;
+
+    private int skip;
+
+    private int limit;
 
     private ProvenanceDTO provenance;
 

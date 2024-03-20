@@ -195,8 +195,7 @@ public class PatientServiceImpl implements PatientService {
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
             resourceMap.put(StringUtil.concatString(resourceType, Constants.FORWARD_SLASH,
-                    fhirUtils.getIdFromReference(StringUtil.concatString(Constants.FORWARD_SLASH, resourceType,
-                            Constants.FHIR_PATIENT_ID_REGEX), entry.getResource().getId())), entry.getResource());
+                    fhirUtils.getIdFromHistoryUrl(entry.getResource().getId())), entry.getResource());
         });
 
         List<Map<String, Object>> patientStatusList = new ArrayList<>();
@@ -205,8 +204,7 @@ public class PatientServiceImpl implements PatientService {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
                 Map<String, Object> map = new HashMap<>();
 
-                map.put(Constants.ID, fhirUtils.getIdFromReference(StringUtil.concatString(Constants.FORWARD_SLASH,
-                        Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FHIR_PATIENT_ID_REGEX), serviceRequest.getId()));
+                map.put(Constants.ID, fhirUtils.getIdFromHistoryUrl(serviceRequest.getId()));
                 map.put(Constants.STATUS, serviceRequest.getIdentifier().getFirst().getValue());
 
                 //set Referred Site Name
@@ -233,9 +231,7 @@ public class PatientServiceImpl implements PatientService {
         responseBundle.getEntry().forEach(entry -> {
             if (Constants.FHIR_RESOURCE_SERVICE_REQUEST.equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
-                String id = fhirUtils.getIdFromReference(
-                        StringUtil.concatString(Constants.FORWARD_SLASH, Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FHIR_PATIENT_ID_REGEX),
-                        serviceRequest.getId());
+                String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
                 serviceRequest.setIdentifier(List.of(new Identifier().setSystem(Constants.EXAMPLE_SYSTEM_URL)
                         .setValue(requestDTO.getPatientStatus())));
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, id),

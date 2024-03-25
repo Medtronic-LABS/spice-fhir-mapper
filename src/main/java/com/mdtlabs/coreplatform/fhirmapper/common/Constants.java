@@ -130,6 +130,9 @@ public class Constants {
     public static final String ANC = "ANC";
     public static final String PNC = "PNC";
     public static final String CHILDHOOD_VISIT = "CHILDHOOD-VISIT";
+    public static final String PERSONAL = "personal";
+    public static final String FAMILY_MEMBER = "family member";
+    public static final String FRIEND = "friend";
 
     //Query Params
     public static final String PATIENT_LIST_PARAMS = "Patient?address-city=%s&_has:ServiceRequest:subject:status=%s&_count=%s&_getpagesoffset=%s";

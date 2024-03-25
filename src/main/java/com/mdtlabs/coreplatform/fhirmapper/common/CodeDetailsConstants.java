@@ -11,6 +11,10 @@ public class CodeDetailsConstants {
 
     }
 
+    public static final String OWNED_HAND_WASHING_FACILITY_WITH_SOAP = "ownedHandWashingFacilityWithSoap";
+    public static final String OWNED_TREATED_BED_NET = "ownedTreatedBedNet";
+    public static final String OWNED_AN_IMPROVED_LATRINE = "ownedAnImprovedLatrine";
+    public static final String BED_NET_COUNT = "bedNetCount";
     public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
     public static final String IS_MALE_PARTNER_PRESENT = "isMalePartnerPresent";
     public static final String SLEEPS_UNDER_BED_NET = "sleepsUnderBedNet";

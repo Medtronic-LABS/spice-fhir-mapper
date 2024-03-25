@@ -172,7 +172,7 @@ public class TestDataProvider {
         HouseholdMemberDTO householdMemberDTO= new HouseholdMemberDTO();
         householdMemberDTO.setGender(TestConstants.GENDER);
         householdMemberDTO.setName(TestConstants.NAME);
-        householdMemberDTO.setHouseholdRelationship(TestConstants.NAME);
+        householdMemberDTO.setHouseholdHeadRelationship(TestConstants.NAME);
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
         householdMemberDTO.setPatientId("2");
         return householdMemberDTO;

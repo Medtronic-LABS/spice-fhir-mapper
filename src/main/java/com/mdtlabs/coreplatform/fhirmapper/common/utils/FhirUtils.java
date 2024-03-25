@@ -6,14 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
-
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
@@ -22,12 +22,12 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.MetaCodeDetailsRepository;
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 
 /**
  * <p>
@@ -258,4 +258,46 @@ public class FhirUtils {
         initiateCodesMap();
         return codeDetails;
     }
+
+
+    /**
+     * Creates a `CodeableConcept` object with `Coding` objects based on a key and
+     * its corresponding list of `MetaCodeDetails`.
+     *
+     * @param key The `key` parameter in the `setCodes` method is used to retrieve a list of
+     *            `MetaCodeDetails` based on the provided key. This list of `MetaCodeDetails` contains information
+     *            such as system, code, and display values. The method then creates a `CodeableConcept`
+     * @return A CodeableConcept object
+     */
+    public CodeableConcept setCodes(String key) {
+        List<MetaCodeDetails> codes = getCodeDetails().get(key);
+        CodeableConcept codeableConcept = new CodeableConcept();
+        if (!Objects.isNull(codes)) {
+            codes.forEach(code -> {
+                Coding coding = new Coding();
+                coding.setSystem(code.getSystem());
+                coding.setCode(code.getCode());
+                coding.setDisplay(code.getDisplay());
+                codeableConcept.addCoding(coding);
+            });
+        }
+        codeableConcept.setText(key);
+        return codeableConcept;
+    }
+
+    /**
+     * Converts FHIR Bundle object to JSON format using a FHIR parser, and returns
+     * the JSON string.
+     *
+     * @param bundle An object representing a FHIR Bundle. In the FHIR (Fast Healthcare Interoperability Resources) standard, a Bundle is a
+     *               container for a collection of resources, such as patient records, observations, or other
+     *               healthcare-related data.
+     * @return String Encoded Resource
+     */
+    public String toString(Bundle bundle) {
+        FhirContext fhirContext = FhirContext.forR4();
+        IParser parser = fhirContext.newJsonParser();
+        return parser.encodeResourceToString(bundle);
+    }
+
 }

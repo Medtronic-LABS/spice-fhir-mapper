@@ -1,16 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-
-import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.parser.IParser;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
@@ -26,12 +20,18 @@ import org.hl7.fhir.r4.model.Group.GroupType;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -49,31 +49,95 @@ public class FhirMapper {
     /**
      * This method map householdRequestDTO to FHIR group.
      *
-     * @param householdRequestDTO households Details
+     * @param householdDTO households Details
      * @param group               FHIR group object
      * @return Group FHIR group object
      */
-    public Group setGroup(HouseholdDTO householdRequestDTO, Group group) {
+    public Group setGroup(HouseholdDTO householdDTO, Group group) {
         group.setActive(Boolean.TRUE);
-        group.setName(householdRequestDTO.getName());
+        group.setName(householdDTO.getName());
         group.setType(GroupType.PERSON);
         group.setActual(Boolean.TRUE);
-        group.setQuantity(householdRequestDTO.getNoOfPeople());
+        group.setQuantity(householdDTO.getNoOfPeople());
         if (group.getIdentifier().isEmpty()) {
             group.addIdentifier().setSystem(Constants.EXAMPLE_HOUSEHOLD_NO_SYSTEM_URL)
-                    .setValue(householdRequestDTO.getHouseholdNo().toString());
+                    .setValue(householdDTO.getHouseholdNo().toString());
             group.addIdentifier().setSystem(Constants.EXAMPLE_VILLAGE_SYSTEM_URL)
-                    .setValue(householdRequestDTO.getVillage());
+                    .setValue(householdDTO.getVillage());
+            setGroupCharacteristicComponent(householdDTO, group);
         } else {
-            group.getIdentifier().stream().forEach(identifier -> {
+            group.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(Constants.EXAMPLE_HOUSEHOLD_NO_SYSTEM_URL)) {
-                    identifier.setValue(householdRequestDTO.getHouseholdNo().toString());
+                    identifier.setValue(householdDTO.getHouseholdNo().toString());
+                }
+            });
+            group.getCharacteristic().forEach(characteristicComponent -> {
+                if (characteristicComponent.getValue() instanceof CodeableConcept || characteristicComponent.getValue() instanceof Quantity) {
+                    if (characteristicComponent.getCode().getText()
+                            .equals(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
+                        characteristicComponent.getValueCodeableConcept()
+                                .setCoding(List.of(getCoding(householdDTO.isOwnedHandWashingFacilityWithSoap())));
+                    } else if (characteristicComponent.getCode().getText()
+                            .equals(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE)) {
+                        characteristicComponent.getValueCodeableConcept()
+                                .setCoding(List.of(getCoding(householdDTO.isOwnedAnImprovedLatrine())));
+                    } else if (characteristicComponent.getCode().getText()
+                            .equals(CodeDetailsConstants.OWNED_TREATED_BED_NET)) {
+                        characteristicComponent.getValueCodeableConcept()
+                                .setCoding(List.of(getCoding(householdDTO.isOwnedTreatedBedNet())));
+                    } else if (characteristicComponent.getCode().getText()
+                            .equals(CodeDetailsConstants.BED_NET_COUNT)) {
+                        characteristicComponent.getValueQuantity().setValue(householdDTO.getBedNetCount());
+                    }
                 }
             });
         }
         return group;
     }
 
+    /**
+     * Returns a new instance of the Coding class with the system URL set to
+     * `EXAMPLE_SYSTEM_URL`, the code and display values set based on the `value` parameter
+     * (either `YES_CODE` and `YES` if `value` is true, or `NO_CODE` and
+     * `NO` if `value` is false).
+     *
+     * @param value The `value` parameter is a boolean value that determines which code and display value
+     *              to use when creating a new `Coding` object. If `value` is `true`, the code and display value will be
+     *              set to YES_CODE and YES respectively. If `value` is `false`,
+     * @return `Coding` Object
+     */
+    private Coding getCoding(boolean value) {
+        return new Coding(Constants.EXAMPLE_SYSTEM_URL,
+                value ? Constants.YES_CODE : Constants.NO_CODE,
+                value ? Constants.YES : Constants.NO);
+    }
+
+    /**
+     * Sets group characteristics based on householdDTO values.
+     *
+     * @param householdDTO The `householdDTO` parameter is an object of type `HouseholdDTO`, which contains
+     *                     information about a household. It has properties such as `ownedHandWashingFacilityWithSoap`,
+     *                     `ownedAnImprovedLatrine`, `ownedTreatedBedNet`, and `bedNetCount`.
+     * @param group        The `group` parameter is an object of type `Group`, which likely represents a group of
+     *                     entities or objects with certain characteristics. In the `setGroupCharacteristicComponent` method,
+     *                     we are adding characteristic components to this group based on the values retrieved from the
+     *                     `householdDTO` object.
+     */
+    private void setGroupCharacteristicComponent(HouseholdDTO householdDTO, Group group) {
+        group.getCharacteristic()
+                .add(getGroupCharacteristicComponent(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP,
+                        householdDTO.isOwnedHandWashingFacilityWithSoap()));
+        group.getCharacteristic()
+                .add(getGroupCharacteristicComponent(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE,
+                        householdDTO.isOwnedAnImprovedLatrine()));
+        group.getCharacteristic()
+                .add(getGroupCharacteristicComponent(CodeDetailsConstants.OWNED_TREATED_BED_NET,
+                        householdDTO.isOwnedTreatedBedNet()));
+        group.getCharacteristic()
+                .add(getGroupCharacteristicComponent(CodeDetailsConstants.BED_NET_COUNT,
+                        householdDTO.getBedNetCount()));
+    }
+    
     /**
      * Set Location Object using household location and village
      *
@@ -124,7 +188,12 @@ public class FhirMapper {
             ContactPoint contactPoint = new ContactPoint();
             contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
             contactPoint.setValue(member.getPhoneNumber());
+            //Add Phone number Category
+            contactPoint.setUse(getContactPointUse(member.getPhoneNumberCategory().toLowerCase()));
             relatedPerson.addTelecom(contactPoint);
+        } else {
+            relatedPerson.getTelecom().getFirst().setValue(member.getPhoneNumber());
+            relatedPerson.getTelecom().getFirst().setUse(getContactPointUse(member.getPhoneNumberCategory().toLowerCase()));
         }
 
         if (relatedPerson.getIdentifier().isEmpty()) {
@@ -132,14 +201,14 @@ public class FhirMapper {
                     .setValue(member.getPatientId());
         }
 
-        if (!Objects.isNull(member.getHouseholdRelationship())) {
+        if (!Objects.isNull(member.getHouseholdHeadRelationship())) {
             // Set Codable Concept For Relationship
             CodeableConcept codeableConceptRelation = new CodeableConcept();
             Coding codingRelation = new Coding();
             codingRelation.setSystem(Constants.FHIR_CODE_SYSTEM_V3_ROLE_CODE);
-            codingRelation.setCode(member.getHouseholdRelationship());
+            codingRelation.setCode(member.getHouseholdHeadRelationship());
             codeableConceptRelation.addCoding(codingRelation);
-            codeableConceptRelation.setText(member.getHouseholdRelationship());
+            codeableConceptRelation.setText(member.getHouseholdHeadRelationship());
             if (relatedPerson.getRelationship().isEmpty()) {
                 relatedPerson.addRelationship(codeableConceptRelation);
             } else {
@@ -152,6 +221,39 @@ public class FhirMapper {
         }
 
         return relatedPerson;
+    }
+
+    /**
+     * Maps a given phone number category to a corresponding
+     * ContactPointUse enum value.
+     *
+     * @param phoneNumberCategory The `phoneNumberCategory` parameter is a string that represents the
+     *                            category of a phone number. It can have values like "PERSONAL", "FAMILY_MEMBER", or "FRIEND".
+     * @return Returns the ContactPointUse enum value associated with the given phoneNumberCategory.
+     */
+    private ContactPoint.ContactPointUse getContactPointUse(String phoneNumberCategory) {
+        Map<String, ContactPoint.ContactPointUse> map = new HashMap<>();
+        map.put(Constants.PERSONAL, ContactPoint.ContactPointUse.MOBILE);
+        map.put(Constants.FAMILY_MEMBER, ContactPoint.ContactPointUse.HOME);
+        map.put(Constants.FRIEND, ContactPoint.ContactPointUse.TEMP);
+        return map.get(phoneNumberCategory);
+    }
+
+    /**
+     * Maps a ContactPointUse enum to corresponding category strings using a HashMap.
+     *
+     * @param contactPointUse ContactPoint.ContactPointUse is an enum representing the possible uses of a
+     *                        contact point, such as MOBILE, HOME, or TEMP. The method getPhoneNumberCategory takes a
+     *                        ContactPoint.ContactPointUse as input and returns a category based on the mapping defined in the
+     *                        method.
+     * @return Returns the category associated with the given ContactPointUse enum value.
+     */
+    private String getPhoneNumberCategory(ContactPoint.ContactPointUse contactPointUse) {
+        Map<ContactPoint.ContactPointUse, String> map = new HashMap<>();
+        map.put(ContactPoint.ContactPointUse.MOBILE, Constants.PERSONAL);
+        map.put(ContactPoint.ContactPointUse.HOME, Constants.FAMILY_MEMBER);
+        map.put(ContactPoint.ContactPointUse.TEMP, Constants.FRIEND);
+        return map.get(contactPointUse);
     }
 
     /**
@@ -188,6 +290,40 @@ public class FhirMapper {
     }
 
     /**
+     * Creates and returns a GroupCharacteristicComponent object with a specified key and boolean value.
+     *
+     * @param key   Passed as a String and is used to retrieve the corresponding code using the `fhirUtils.setCodes`
+     *              method.
+     * @param value Boolean value that determines whether to set the coding to `YES_CODE` and `YES` if
+     *              `value` is `true`, or to `NO_CODE` and `NO` if `value` is false
+     * @return An instance of the GroupCharacteristicComponent class is being returned.
+     */
+    public GroupCharacteristicComponent getGroupCharacteristicComponent(String key, Boolean value) {
+        GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
+        groupCharacteristicComponent.setCode(fhirUtils.setCodes(key));
+        groupCharacteristicComponent.getValueCodeableConcept()
+                .addCoding(new Coding(Constants.EXAMPLE_SYSTEM_URL,
+                        value ? Constants.YES_CODE : Constants.NO_CODE,
+                        value ? Constants.YES : Constants.NO));
+        return groupCharacteristicComponent;
+    }
+
+    /**
+     * Creates and returns a `GroupCharacteristicComponent` object with a code set using a key and a value set as a Quantity.
+     *
+     * @param key   A string value that is passed to the `fhirUtils.setCodes` method to retrieve the appropriate code
+     *             for the component.
+     * @param value An Integer value that represents the value to be set in the `GroupCharacteristicComponent` object.
+     * @return An instance of the GroupCharacteristicComponent class is being returned.
+     */
+    public GroupCharacteristicComponent getGroupCharacteristicComponent(String key, Integer value) {
+        GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
+        groupCharacteristicComponent.setCode(fhirUtils.setCodes(key));
+        groupCharacteristicComponent.setValue(new Quantity(value));
+        return groupCharacteristicComponent;
+    }
+
+    /**
      * This method creates a Device.
      *
      * @param householdRequestDTO List of household
@@ -217,9 +353,6 @@ public class FhirMapper {
     public HouseholdDTO mapGroupResourceIntoHouseHold(Bundle bundle) {
         HouseholdDTO householdDTO = new HouseholdDTO();
         List<HouseholdMemberDTO> HouseholdMemberDTOList = new ArrayList<>();
-        FhirContext fhirContext = FhirContext.forR4();
-        IParser parser = fhirContext.newJsonParser();
-        String bundleDto = parser.encodeResourceToString(bundle);
         bundle.getEntry().forEach(entry -> {
             Group group = (Group) entry.getResource();
             householdDTO.setName(group.getName());
@@ -251,9 +384,7 @@ public class FhirMapper {
                 patientDTO.setName(patient.getName().getFirst().getText());
             }
             if (!StringUtils.isBlank(patient.getId())) {
-                patientDTO.setId(fhirUtils.getIdFromReference(
-                        StringUtil.concatString(Constants.FORWARD_SLASH, Constants.FHIR_RESOURCE_PATIENT,
-                                Constants.FHIR_PATIENT_ID_REGEX), patient.getId()));
+                patient.setId(fhirUtils.getIdFromHistoryUrl(patient.getId()));
             }
             if (null != patient.getGender()) {
                 patientDTO.setGender(patient.getGender().toString());
@@ -287,7 +418,8 @@ public class FhirMapper {
                 ? relatedPerson.getName().getFirst().getText() : null);
         householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
         householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
-        householdMemberDTO.setHouseholdRelationship((!Objects.isNull(relatedPerson.getRelationship())
+        householdMemberDTO.setPhoneNumberCategory(getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()));
+        householdMemberDTO.setHouseholdHeadRelationship((!Objects.isNull(relatedPerson.getRelationship())
                 && !relatedPerson.getRelationship().isEmpty()) ? relatedPerson.getRelationship().getFirst().getText() : null);
         householdMemberDTO.setPhoneNumber((!Objects.isNull(relatedPerson.getTelecom())
                 && !relatedPerson.getTelecom().isEmpty()) ? relatedPerson.getTelecom().getFirst().getValue() : null);
@@ -316,7 +448,7 @@ public class FhirMapper {
                 householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
             }
             householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
-            householdMemberDTO.setHouseholdRelationship((!Objects.isNull(relatedPerson.getRelationship())
+            householdMemberDTO.setHouseholdHeadRelationship((!Objects.isNull(relatedPerson.getRelationship())
                     && !relatedPerson.getRelationship().isEmpty()) ? relatedPerson.getRelationship().getFirst().getText() : null);
             householdMemberDTO.setPhoneNumber((!Objects.isNull(relatedPerson.getTelecom())
                     && !relatedPerson.getTelecom().isEmpty()) ? relatedPerson.getTelecom().getFirst().getValue() : null);

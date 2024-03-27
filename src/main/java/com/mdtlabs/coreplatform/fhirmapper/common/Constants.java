@@ -22,8 +22,8 @@ public class Constants {
     public static final String VERTICAL_BAR = "|";
     public static final int ZERO = 0;
     public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
-    public static final String ID = "Id";
-    public static final String DATE = "Date";
+    public static final String ID = "id";
+    public static final String DATE = "date";
     public static final String ACTIVE = "active";
     public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
     public static final String FHIR_RESOURCE_GROUP = "Group";

@@ -364,8 +364,8 @@ public class FhirAssessmentMapper {
                                                 String reference) {
         DiagnosticReport diagnosticReport = new DiagnosticReport();
         diagnosticReport.setEncounter(new Reference(assessmentDTO.getId()));
-        diagnosticReport.getCode().setText(name);
         diagnosticReport.setCode(setCodes(assessmentDTO.getCodes().get(name)));
+        diagnosticReport.getCode().setText(name);
         diagnosticReport.setConclusion(result);
         if (assessmentDTO.isReferred()) {
             diagnosticReport.setSubject(new Reference(assessmentDTO.getPatientReference()));
@@ -389,7 +389,7 @@ public class FhirAssessmentMapper {
         String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
         referralTicketDTO.setId(id);
         referralTicketDTO.setReferredReason(serviceRequest.getPatientInstruction());
-        referralTicketDTO.setReferreddate(serviceRequest.getAuthoredOn());
+        referralTicketDTO.setReferredDate(serviceRequest.getAuthoredOn());
         referralTicketDTO.setPatientStatus(!serviceRequest.getIdentifier().isEmpty()
                 ? serviceRequest.getIdentifier().getFirst().getValue() : null);
         //set Referred Site Name

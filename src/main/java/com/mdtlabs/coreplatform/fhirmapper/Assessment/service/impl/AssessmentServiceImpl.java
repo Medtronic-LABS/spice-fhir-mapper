@@ -78,7 +78,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private String fhirServerUrl;
 
     @Override
-    public ResponseEntity<FhirResponseDTO> createAssessment(AssessmentDTO assessmentDTO) {
+    public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String uuid = fhirUtils.getUniqueId();
         assessmentDTO.setCodes(fhirUtils.getCodeDetails());
@@ -130,7 +130,13 @@ public class AssessmentServiceImpl implements AssessmentService {
             createSummary(assessmentDTO, bundle);
         }
         createReferralTicket(assessmentDTO, bundle);
-        return restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        assessmentDTO.setId(response.get(Constants.FHIR_RESOURCE_ENCOUNTER).get(Constants.ZERO));
+        return assessmentDTO;
     }
 
     /**

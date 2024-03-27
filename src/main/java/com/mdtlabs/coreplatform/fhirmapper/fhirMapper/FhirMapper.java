@@ -384,7 +384,7 @@ public class FhirMapper {
                 patientDTO.setName(patient.getName().getFirst().getText());
             }
             if (!StringUtils.isBlank(patient.getId())) {
-                patient.setId(fhirUtils.getIdFromHistoryUrl(patient.getId()));
+                patientDTO.setId(fhirUtils.getIdFromHistoryUrl(patient.getId()));
             }
             if (null != patient.getGender()) {
                 patientDTO.setGender(patient.getGender().toString());

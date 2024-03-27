@@ -25,7 +25,7 @@ public interface AssessmentService {
      * @param assessmentDTO assessment Details
      * @return AssessmentResponse
      */
-    public ResponseEntity<FhirResponseDTO> createAssessment(@RequestBody AssessmentDTO assessmentDTO);
+    public AssessmentDTO createAssessment(@RequestBody AssessmentDTO assessmentDTO);
 
     /**
      * <p>

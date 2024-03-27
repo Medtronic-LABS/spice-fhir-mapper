@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
@@ -40,7 +39,7 @@ public class AssessmentController {
      * @return AssessmentResponse
      */
     @PostMapping("/create")
-    public ResponseEntity<FhirResponseDTO> createAssessment(@RequestBody AssessmentDTO assessmentDTO) {
+    public AssessmentDTO createAssessment(@RequestBody AssessmentDTO assessmentDTO) {
         return assessmentService.createAssessment(assessmentDTO);
     }
     

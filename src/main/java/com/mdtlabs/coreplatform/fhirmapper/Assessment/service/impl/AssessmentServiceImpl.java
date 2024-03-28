@@ -97,8 +97,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Constants.FHIR_BASE_URL,
                 uuid));
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
-                assessmentDTO,
+                assessmentDTO.getEncounter(),
                 assessmentDTO.getAssessmentType());
+        updatePreviousEncounters(assessmentDTO, bundle);
         fhirUtils.setBundle(assessmentDTO.getId(),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
                 Bundle.HTTPVerb.POST,
@@ -107,8 +108,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                 assessmentDTO.getProvenance());
 
         if (Constants.ICCM.equals(assessmentDTO.getAssessmentType())) {
-            createIccmAssessment(assessmentDTO, bundle);
-            createSummary(assessmentDTO, bundle);
+            if (null != assessmentDTO.getAssessmentDetails().getIccm().getType() && Constants.OTHER_SYMPTOMS.equals(assessmentDTO.getAssessmentDetails().getIccm().getType())) {
+                createOtherSymptoms(assessmentDTO, bundle);
+            } else {
+                createIccmAssessment(assessmentDTO, bundle);
+                createSummary(assessmentDTO, bundle);
+            }
         }
         if (Constants.ANC.equals(assessmentDTO.getAssessmentType())
                 && !Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc())) {
@@ -137,6 +142,37 @@ public class AssessmentServiceImpl implements AssessmentService {
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         assessmentDTO.setId(response.get(Constants.FHIR_RESOURCE_ENCOUNTER).get(Constants.ZERO));
         return assessmentDTO;
+    }
+
+    /**
+     * update Previous encounter details
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle Bundle Object
+     */
+    private void updatePreviousEncounters(AssessmentDTO assessmentDTO, Bundle bundle) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle bundleEncounter = client.search().forResource(Encounter.class)
+               // .sort().descending(Encounter.RES_ID)
+                .where(Encounter.IDENTIFIER.exactly().systemAndValues(Constants.FHIR_ENCOUNTER_TYPE, assessmentDTO.getAssessmentType()))
+                .returnBundle(Bundle.class).execute();
+        bundleEncounter.getEntry().forEach(entry -> {
+            Encounter encounter = (Encounter) entry.getResource();
+            //set status History
+            Encounter.StatusHistoryComponent statusHistoryComponent = new Encounter.StatusHistoryComponent();
+            statusHistoryComponent.setStatus(Encounter.EncounterStatus.FINISHED);
+            encounter.setStatusHistory(List.of(statusHistoryComponent));
+            String id = fhirUtils.getIdFromHistoryUrl(encounter.getId());
+            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+                    Constants.FORWARD_SLASH, id);
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
+            fhirUtils.setBundle(url,
+                    fullUrl,
+                    Bundle.HTTPVerb.PUT,
+                    encounter,
+                    bundle,
+                    assessmentDTO.getProvenance());
+        });
     }
 
     /**
@@ -205,7 +241,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 .setSystem(Constants.EXAMPLE_SYSTEM_URL)
                 .setValue(assessmentDTO.getPatientStatus());
         serviceRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
-        serviceRequest.setAuthoredOn(assessmentDTO.getEndTime());
+        serviceRequest.setAuthoredOn(assessmentDTO.getProvenance().getCreatedDataTime());
         serviceRequest.setPatientInstruction(assessmentDTO.getReferredReasons());
         serviceRequest.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
                 Constants.FORWARD_SLASH, assessmentDTO.getProvenance().getUserId())));
@@ -265,7 +301,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createSummary(AssessmentDTO assessmentDTO, Bundle bundle) {
         String uuid = fhirUtils.getUniqueId();
-        Observation observationSummary = fhirAssessmentMapper.setObservation(assessmentDTO,
+        Observation observationSummary = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.SUMMARY, null, assessmentDTO.getCodes());
         fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNotes(),
                 Constants.NOTES, observationSummary.getComponent(), Map.of());
@@ -385,7 +421,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     Constants.FORWARD_SLASH,
                     Constants.FHIR_BASE_URL,
                     uuid);
-            Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO,
+            Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                     name,
                     identifier,
                     assessmentDTO.getCodes());
@@ -415,7 +451,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     Constants.FORWARD_SLASH,
                     Constants.FHIR_BASE_URL,
                     uuid);
-            Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO,
+            Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                     name,
                     identifier,
                     assessmentDTO.getCodes());
@@ -436,7 +472,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         String fullUrlDiarrhoea = StringUtil.concatString(Constants.FHIR_BASE_URL, uuidDiarrhoea);
         String urlDiarrhoea = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
                 Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuidDiarrhoea);
-        Observation observationDiarrhoea = fhirAssessmentMapper.setObservation(assessmentDTO,
+
+        Observation observationDiarrhoea = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.DIARRHOEA, Constants.DIARRHOEA, assessmentDTO.getCodes());
 
         fhirAssessmentMapper.createObservationComponent(iccmDto.getDiarrhoea().getIsBloodyDiarrhoea(),
@@ -588,7 +625,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         String uuid = fhirUtils.getUniqueId();
         Quantity quantityMap = new Quantity();
         Map<String, FhirCodeDTO> codes = new HashMap<>();
-        Observation observationFever = fhirAssessmentMapper.setObservation(assessmentDTO, Constants.FEVER,
+        Observation observationFever = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
                 Constants.FEVER, assessmentDTO.getCodes());
         createDiagnosticReport(bundle, Constants.RDT_TEST, assessmentDTO, iccmDto.getFever().getRdtTest(),
                 StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
@@ -632,7 +669,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
         String uuid = fhirUtils.getUniqueId();
         Map<String, FhirCodeDTO> codes = new HashMap<>();
-        Observation observationCough = fhirAssessmentMapper.setObservation(assessmentDTO,
+        Observation observationCough = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.COUGH,
                 Constants.COUGH,
                 assessmentDTO.getCodes());
@@ -673,7 +710,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         String patientReference = "";
 
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
-                assessmentDTO,
+                assessmentDTO.getEncounter(),
                 assessmentDTO.getAssessmentType());
         String encounterReference = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
@@ -704,7 +741,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
 
     /**
-     * Adds a observation to the bundle.
+     * Adds  observation to the bundle.
      *
      * @param observation
      * @param bundle
@@ -723,37 +760,6 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Creates a observation for RMNCH.
-     *
-     * @param observationName
-     * @param coding
-     * @return Observation
-     */
-    private Observation createObservationForRMNCH(String observationName, List<MetaCodeDetails> coding) {
-        Observation observation = new Observation();
-        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(observationName);
-        CodeableConcept codeableConcept = fhirAssessmentMapper.setCodes(coding);
-        codeableConcept.setText(observationName);
-        observation.setCode(codeableConcept);
-        return observation;
-    }
-
-    /**
-     * Adds a patient referance to observation
-     *
-     * @param assessment
-     * @param observation
-     */
-    private void addPatientReference(AssessmentDTO assessment, Observation observation) {
-        if (assessment.isReferred()) {
-            observation.setSubject(new Reference(assessment.getPatientReference()));
-        }
-        observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
-                Constants.FORWARD_SLASH, assessment.getMemberId())));
-    }
-
-    /**
      * Creates a ANC observation.
      *
      * @param assessment
@@ -761,10 +767,8 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createANCObservation(AssessmentDTO assessment, Bundle bundle) {
         AncDTO anc = assessment.getAssessmentDetails().getAnc();
-        Observation ancObservation = createObservationForRMNCH(CodeDetailsConstants.ANC,
-                assessment.getCodes().get(CodeDetailsConstants.ANC));
-        addPatientReference(assessment, ancObservation);
-        ancObservation.setEncounter(new Reference(assessment.getId()));
+        Observation ancObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                CodeDetailsConstants.ANC, CodeDetailsConstants.ANC, assessment.getCodes());
         ancObservation.setComponent(createComponentsForAnc(anc, assessment.getCodes()));
         String refUrl = addObservationToBundle(ancObservation, bundle, assessment.getProvenance());
         String fancidarTabletStatus = anc.getTakesFancidarTablets() ? Constants.COMPLETED : Constants.UNKNOWN;
@@ -773,8 +777,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 assessment,
                 fancidarTabletStatus)));
         if (!Objects.isNull(anc.getDangerSigns()) && !anc.getDangerSigns().isEmpty()) {
-            Observation signs = createObservationForRMNCH(CodeDetailsConstants.ANC,
-                    assessment.getCodes().get(CodeDetailsConstants.ANC));
+            Observation signs = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                    CodeDetailsConstants.ANC, CodeDetailsConstants.ANC, assessment.getCodes());;
             signs.addHasMember(new Reference(refUrl));
             createDangerSigns(anc.getDangerSigns(), assessment.getId(), assessment.getCodes(), signs);
             addObservationToBundle(signs, bundle, assessment.getProvenance());
@@ -863,15 +867,13 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createPNCMotherObservation(AssessmentDTO assessment, Bundle bundle) {
         PncMotherDTO pnc = assessment.getAssessmentDetails().getPncMother();
-        Observation pncObservation = createObservationForRMNCH(CodeDetailsConstants.PNC_MOTHER,
-                assessment.getCodes().get(CodeDetailsConstants.PNC));
-        addPatientReference(assessment, pncObservation);
-
+        Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                CodeDetailsConstants.PNC, CodeDetailsConstants.PNC, assessment.getCodes());
         pncObservation.setComponent(createComponentsForPncMother(pnc, assessment.getCodes()));
         String refUrl = addObservationToBundle(pncObservation, bundle, assessment.getProvenance());
         if (!Objects.isNull(pnc.getDangerSigns()) && !pnc.getDangerSigns().isEmpty()) {
-            Observation signs = createObservationForRMNCH(CodeDetailsConstants.PNC_MOTHER,
-                    assessment.getCodes().get(CodeDetailsConstants.PNC));
+            Observation signs = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                    CodeDetailsConstants.PNC, CodeDetailsConstants.PNC, assessment.getCodes());
             createDangerSigns(pnc.getDangerSigns(), assessment.getId(), assessment.getCodes(), signs);
             signs.addHasMember(new Reference(refUrl));
             addObservationToBundle(signs, bundle, assessment.getProvenance());
@@ -887,15 +889,13 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createPNCNeonatalObservation(AssessmentDTO assessment, Bundle bundle) {
         PncNeonatalDTO pnc = assessment.getAssessmentDetails().getPncNeonatal();
-        Observation pncObservation = createObservationForRMNCH(CodeDetailsConstants.PNC_NEONATAL,
-                assessment.getCodes().get(CodeDetailsConstants.PNC));
-        addPatientReference(assessment, pncObservation);
-
+        Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                CodeDetailsConstants.PNC_NEONATAL, CodeDetailsConstants.PNC_NEONATAL, assessment.getCodes());
         pncObservation.setComponent(createComponentsForPncNeonatal(pnc, assessment.getCodes()));
         String refUrl = addObservationToBundle(pncObservation, bundle, assessment.getProvenance());
         if (!Objects.isNull(pnc.getDangerSigns()) && !pnc.getDangerSigns().isEmpty()) {
-            Observation signs = createObservationForRMNCH(CodeDetailsConstants.PNC_NEONATAL,
-                    assessment.getCodes().get(CodeDetailsConstants.PNC));
+            Observation signs = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                    CodeDetailsConstants.PNC_NEONATAL, CodeDetailsConstants.PNC_NEONATAL, assessment.getCodes());
             createDangerSigns(pnc.getDangerSigns(), assessment.getId(), assessment.getCodes(), signs);
             signs.addHasMember(new Reference(refUrl));
             addObservationToBundle(signs, bundle, assessment.getProvenance());
@@ -910,15 +910,13 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createPNCChildObservation(AssessmentDTO assessment, Bundle bundle) {
         PncChildDTO pnc = assessment.getAssessmentDetails().getPncChild();
-        Observation pncObservation = createObservationForRMNCH(CodeDetailsConstants.PNC_CHILD,
-                assessment.getCodes().get(CodeDetailsConstants.PNC));
-        addPatientReference(assessment, pncObservation);
-
+        Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                CodeDetailsConstants.PNC_CHILD, CodeDetailsConstants.PNC_CHILD, assessment.getCodes());
         pncObservation.setComponent(createComponentsForPncChild(pnc, assessment.getCodes()));
         String refUrl = addObservationToBundle(pncObservation, bundle, assessment.getProvenance());
         if (!Objects.isNull(pnc.getDangerSigns()) && !pnc.getDangerSigns().isEmpty()) {
-            Observation signs = createObservationForRMNCH(CodeDetailsConstants.PNC_CHILD,
-                    assessment.getCodes().get(CodeDetailsConstants.PNC));
+            Observation signs = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                    CodeDetailsConstants.PNC_CHILD, CodeDetailsConstants.PNC_CHILD, assessment.getCodes());
             createDangerSigns(pnc.getDangerSigns(), assessment.getId(), assessment.getCodes(), signs);
             signs.addHasMember(new Reference(refUrl));
             addObservationToBundle(signs, bundle, assessment.getProvenance());

@@ -35,6 +35,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetail
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -88,45 +89,53 @@ public class FhirAssessmentMapper {
      * Set Encounter using AssessmentDTO
      *
      * @param encounter      FHIR Encounter object
-     * @param assessmentDTO  AssessmentDetails
-     * @param assessmentType Assessment Type
+     * @param encounterDetails  encounterDetails
+     * @param type type of the encounter
      * @return Encounter Object
      */
-    public Encounter setEncounter(Encounter encounter, AssessmentDTO assessmentDTO, String assessmentType) {
+    public Encounter setEncounter(Encounter encounter, EncounterDetailsDTO encounterDetails, String type) {
         Period period = new Period();
-        period.setStart(assessmentDTO.getStartTime());
-        period.setEnd(assessmentDTO.getEndTime());
-        encounter.addIdentifier().setSystem(Constants.FHIR_ENCOUNTER_TYPE_DIARRHOEA).setValue(assessmentType);
+        period.setStart(encounterDetails.getStartTime());
+        period.setEnd(encounterDetails.getEndTime());
+        encounter.addIdentifier().setSystem(Constants.FHIR_ENCOUNTER_TYPE).setValue(type);
+
+        if (!Objects.isNull(encounterDetails.getVisitCount())) {
+            encounter.addIdentifier().setSystem(Constants.FHIR_VISIT_NUMBER).setValue(encounterDetails.getVisitCount());
+        }
+        //set status History
+        Encounter.StatusHistoryComponent statusHistoryComponent = new Encounter.StatusHistoryComponent();
+        statusHistoryComponent.setStatus(Encounter.EncounterStatus.INPROGRESS);
+        encounter.addStatusHistory(statusHistoryComponent);
         encounter.setPeriod(period);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                Constants.FORWARD_SLASH, assessmentDTO.getProvenance().getOrganizationId())));
-        if (assessmentDTO.isReferred()) {
+                Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
+        if (encounterDetails.isReferred()) {
             encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-            encounter.setSubject(new Reference(assessmentDTO.getPatientReference()));
+            encounter.setSubject(new Reference(encounterDetails.getPatientReference()));
         } else {
             encounter.setStatus(Encounter.EncounterStatus.FINISHED);
             Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
             encounterParticipantPerson.setIndividual(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
-                    Constants.FORWARD_SLASH, assessmentDTO.getMemberId())));
+                    Constants.FORWARD_SLASH, encounterDetails.getMemberId())));
             encounter.addParticipant(encounterParticipantPerson);
             encounter.setSubject(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP,
                     Constants.FORWARD_SLASH,
-                    assessmentDTO.getHouseholdId())));
+                    encounterDetails.getHouseholdId())));
         }
 
         //Add assessment Location
-        if (!Objects.isNull(assessmentDTO.getLatitude()) && !Objects.isNull(assessmentDTO.getLongitude())) {
+        if (!Objects.isNull(encounterDetails.getLatitude()) && !Objects.isNull(encounterDetails.getLongitude())) {
             Encounter.EncounterLocationComponent component = new Encounter.EncounterLocationComponent();
             Location location = new Location();
-            location.getPosition().setLatitude(assessmentDTO.getLatitude());
-            location.getPosition().setLongitude(assessmentDTO.getLongitude());
+            location.getPosition().setLatitude(encounterDetails.getLatitude());
+            location.getPosition().setLongitude(encounterDetails.getLongitude());
             component.setLocation(new Reference(location));
             encounter.addLocation(component);
         }
 
         Encounter.EncounterParticipantComponent encounterParticipantComponent = new Encounter.EncounterParticipantComponent();
         encounterParticipantComponent.setIndividual(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
-                Constants.FORWARD_SLASH, assessmentDTO.getProvenance().getUserId())));
+                Constants.FORWARD_SLASH, encounterDetails.getProvenance().getUserId())));
         encounter.addParticipant(encounterParticipantComponent);
         return encounter;
     }
@@ -134,27 +143,27 @@ public class FhirAssessmentMapper {
     /**
      * Set Observation Resource using Reference values
      *
-     * @param assessmentDTO Assessment
+     * @param encounterDetailsDTO encounterDetails
      * @param name          Question Name
      * @param identifier    unique value
      * @param codes         Map value
      * @return Observation Object
      */
-    public Observation setObservation(AssessmentDTO assessmentDTO, String name,
+    public Observation setObservation(EncounterDetailsDTO encounterDetailsDTO, String name,
                                       String identifier, Map<String, List<MetaCodeDetails>> codes) {
         Observation observation = new Observation();
-
         if (!Objects.isNull(identifier)) {
             observation.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(identifier);
         }
-        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.setEncounter(new Reference(assessmentDTO.getId()));
 
-        if (assessmentDTO.isReferred()) {
-            observation.setSubject(new Reference(assessmentDTO.getPatientReference()));
+        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
+        observation.getEffectiveDateTimeType().setValue(encounterDetailsDTO.getProvenance().getCreatedDataTime());
+        if (encounterDetailsDTO.isReferred()) {
+            observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
         }
         observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
-                Constants.FORWARD_SLASH, assessmentDTO.getMemberId())));
+                Constants.FORWARD_SLASH, encounterDetailsDTO.getMemberId())));
         observation.getCode().setText(name);
         List<MetaCodeDetails> codeDTO = codes.get(name);
         if (codeDTO != null) {

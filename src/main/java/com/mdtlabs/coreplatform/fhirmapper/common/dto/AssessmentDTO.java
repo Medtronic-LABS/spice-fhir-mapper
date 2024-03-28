@@ -44,6 +44,8 @@ public class AssessmentDTO {
 
     private String referredReasons;
 
+    private String visitCount;
+
     private ProvenanceDTO provenance;
 
     private Double latitude;
@@ -53,5 +55,21 @@ public class AssessmentDTO {
     private Map<String, List<MetaCodeDetails>> codes;
 
     private SummaryDTO summary;
+
+    public EncounterDetailsDTO getEncounter() {
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+        encounterDetailsDTO.setId(this.id);
+        encounterDetailsDTO.setLatitude(this.latitude);
+        encounterDetailsDTO.setLatitude(this.longitude);
+        encounterDetailsDTO.setHouseholdId(this.householdId);
+        encounterDetailsDTO.setEndTime(this.endTime);
+        encounterDetailsDTO.setStartTime(this.startTime);
+        encounterDetailsDTO.setProvenance(this.provenance);
+        encounterDetailsDTO.setReferred(this.referred);
+        encounterDetailsDTO.setPatientReference(this.patientReference);
+        encounterDetailsDTO.setVisitCount(this.visitCount);
+        encounterDetailsDTO.setMemberId(this.memberId);
+        return encounterDetailsDTO;
+    }
 
 }

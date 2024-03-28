@@ -43,10 +43,9 @@ public class Constants {
     public static final String FHIR_CODE_SYSTEM_V3_ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
     public static final String FHIR_PATIENT_ID_CODE = "mdtlabs.com/national-id";
     public static final String FHIR_OBSERVATION_ID_CODE = "mdtlabs.com/observation-type";
+    public static final String FHIR_VISIT_NUMBER = "mdtlabs.com/visit-count";
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
-    public static final String FHIR_ENCOUNTER_TYPE_DIARRHOEA = "mdtlabs.com/Diarrhoea";
-    public static final String FHIR_ENCOUNTER_TYPE_FEVER = "mdtlabs.com/fever";
-    public static final String FHIR_ENCOUNTER_TYPE_COUGH = "mdtlabs.com/cough";
+    public static final String FHIR_ENCOUNTER_TYPE = "mdtlabs.com/EncounterType";
     public static final String FEVER = "Fever";
     public static final String DIARRHOEA = "Diarrhoea";
     public static final String SIGNS = "Signs";

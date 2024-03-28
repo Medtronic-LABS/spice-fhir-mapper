@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.mockito.MockedStatic;
@@ -24,9 +25,20 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Role;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.User;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
 
 /**
  * This class used to set testData for unit Testcases
@@ -161,6 +173,112 @@ public class TestDataProvider {
         householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
         householdDTO.setHouseholdMembers(List.of(getHouseHoldMember()));
         return householdDTO;
+    }
+
+    /**
+     * Set Assessment Object For Test Data
+     *
+     * @return AssessmentDTO Object
+     */
+    public static AssessmentDTO getAssessmentDTO() {
+        AssessmentDTO assessmentDTO = new AssessmentDTO();
+        assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
+        assessmentDTO.setReferredSiteId(TestConstants.ONE.toString());
+        assessmentDTO.setCodes(Map.of());
+        assessmentDTO.setReferred(Boolean.TRUE);
+        assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
+        assessmentDTO.setProvenance(getProvenance());
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        ICCMDTO iccmdto = new ICCMDTO();
+        iccmdto.setFever(getFeverDTO());
+        iccmdto.setCough(getCoughDTO());
+        iccmdto.setDiarrhoea(getDiarrhoeaDTO());
+        iccmdto.setGeneralDangerSigns(new GeneralDangerSignsDTO());
+        iccmdto.setNutritionalStatusDetails(new NutritionalStatusDTO());
+        assessmentDTO.setSummary(new SummaryDTO());
+        assessmentDetailsDTO.setIccm(iccmdto);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        return assessmentDTO;
+    }
+
+    /**
+     * Set Assessment Object For Test Data
+     *
+     * @return AssessmentDTO Object
+     */
+    public static AssessmentDTO getAssessmentDTOAnc() {
+        AssessmentDTO assessmentDTO = new AssessmentDTO();
+        assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
+        assessmentDTO.setReferredSiteId(TestConstants.ONE.toString());
+        assessmentDTO.setCodes(Map.of());
+        assessmentDTO.setReferred(Boolean.TRUE);
+        assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
+        assessmentDTO.setProvenance(getProvenance());
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        AncDTO ancDTO = new AncDTO();
+        ancDTO.setBirthPlanMade(Boolean.TRUE);
+        ancDTO.setDangerSigns(List.of(TestConstants.COUNTRY));
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        return assessmentDTO;
+    }
+
+    /**
+     * Set Provenance Object For Test Data
+     *
+     * @return ProvenanceDTO Object
+     */
+    public static ProvenanceDTO getProvenance() {
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+        provenanceDTO.setCreatedDataTime(new Date());
+        provenanceDTO.setUserId(TestConstants.TWO_STR);
+        provenanceDTO.setOrganizationId(TestConstants.TWO_STR);
+        return provenanceDTO;
+    }
+
+    /**
+     * Set Fever Object For Test Data
+     *
+     * @return FeverDTO Object
+     */
+    public static FeverDTO getFeverDTO() {
+        FeverDTO feverDTO = new FeverDTO();
+        feverDTO.setHasFever(Boolean.TRUE);
+        feverDTO.setTemperature(TestConstants.ONE);
+        feverDTO.setNoOfDaysOfFever(TestConstants.ONE);
+        feverDTO.setRdtTest(com.mdtlabs.coreplatform.fhirmapper.common.Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT);
+        feverDTO.setAct(com.mdtlabs.coreplatform.fhirmapper.common.Constants.DISPENSED);
+        return feverDTO;
+    }
+
+    /**
+     * Set Cough Object For Test Data
+     *
+     * @return CoughDTO Object
+     */
+    public static CoughDTO getCoughDTO() {
+        CoughDTO coughDTO = new CoughDTO();
+        coughDTO.setHasCough(Boolean.TRUE);
+        coughDTO.setChestInDrawing(Boolean.TRUE);
+        coughDTO.setNoOfDaysOfCough(TestConstants.ONE);
+        coughDTO.setAmoxicillin(com.mdtlabs.coreplatform.fhirmapper.common.Constants.DISPENSED);
+        coughDTO.setBreathPerMinute(TestConstants.ONE);
+        return coughDTO;
+    }
+
+    /**
+     * Set Diarrhoea Object For Test Data
+     *
+     * @return Diarrhoea Object
+     */
+    public static DiarrhoeaDTO getDiarrhoeaDTO() {
+        DiarrhoeaDTO diarrhoeaDTO = new DiarrhoeaDTO();
+        diarrhoeaDTO.setHasDiarrhoea(Boolean.TRUE);
+        diarrhoeaDTO.setIsBloodyDiarrhoea(Boolean.TRUE);
+        diarrhoeaDTO.setZincDispensedStatus(com.mdtlabs.coreplatform.fhirmapper.common.Constants.DISPENSED);
+        diarrhoeaDTO.setNumberOfDaysDiarrhoea(TestConstants.ONE);
+        diarrhoeaDTO.setSigns(List.of(TestConstants.COUNTRY));
+        diarrhoeaDTO.setOrsDispensedStatus(com.mdtlabs.coreplatform.fhirmapper.common.Constants.DISPENSED);
+        return diarrhoeaDTO;
     }
 
     /**

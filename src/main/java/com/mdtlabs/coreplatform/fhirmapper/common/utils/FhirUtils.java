@@ -105,7 +105,7 @@ public class FhirUtils {
                           Resource resource,
                           Bundle bundle,
                           ProvenanceDTO provenance) {
-        setCreatedBy(url, bundle, provenance);
+        setCreatedBy(url, bundle, provenance, verb);
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
     }
 
@@ -129,16 +129,23 @@ public class FhirUtils {
      * @param bundle            Bundle Object
      * @param provenanceDetails provenance Details
      */
-    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails) {
+    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails, Bundle.HTTPVerb verb) {
         Provenance provenance = new Provenance();
         String uuid = getUniqueId();
+        Map<String, List<MetaCodeDetails>> codes = getCodeDetails();
+        List<Coding> coding = new ArrayList<>();
+        if (!Objects.isNull(codes.get(verb.toString()))) {
+            codes.get(verb.toString()).forEach(code -> {
+                coding.add(new Coding()
+                        .setCode(code.getCode()).setDisplay(code.getDisplay()).setSystem(code.getSystem()));
+            });
+        }
         provenance.setRecorded(provenanceDetails.getCreatedDataTime());
         provenance.addTarget(new Reference(url));
         provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId())));
-        provenance.addAgent().setWho(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
-                Constants.FORWARD_SLASH, provenanceDetails.getUserId())));
-
+                Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId())))
+                .setWho(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
+                Constants.FORWARD_SLASH, provenanceDetails.getUserId()))).setRole(List.of(new CodeableConcept().setCoding(coding)));
         bundle.addEntry()
                 .setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid))
                 .setResource(provenance)

@@ -26,6 +26,8 @@ public class PatientDTO {
 
     private String village;
 
+    private String villageId;
+
     private String phoneNumber;
 
     private Long age;

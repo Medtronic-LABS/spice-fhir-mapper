@@ -66,6 +66,8 @@ public class FhirAssessmentMapper {
         patient.setActive(true);
         patient.setBirthDate(householdMemberDTO.getDateOfBirth());
         patient.addIdentifier().setSystem(Constants.FHIR_PATIENT_ID_CODE).setValue(householdMemberDTO.getPatientId());
+        patient.addIdentifier().setSystem(Constants.EXAMPLE_VILLAGE_SYSTEM_URL)
+                .setValue(householdMemberDTO.getVillageId());
         ContactPoint contactPoint = new ContactPoint();
         contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
         contactPoint.setValue(householdMemberDTO.getPhoneNumber());

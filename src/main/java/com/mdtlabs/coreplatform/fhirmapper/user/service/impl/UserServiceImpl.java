@@ -63,7 +63,13 @@ public class UserServiceImpl implements UserService {
         practitioner.addName(name);
 
         if (null != userDTO.getGender()) {
-            practitioner.setGender(Enumerations.AdministrativeGender.fromCode(userDTO.getGender().toLowerCase()));
+            if(userDTO.getGender().equalsIgnoreCase(Constants.MALE)) {
+                practitioner.setGender(Enumerations.AdministrativeGender.MALE);
+            } else if (userDTO.getGender().equalsIgnoreCase(Constants.FEMALE)) {
+                practitioner.setGender(Enumerations.AdministrativeGender.FEMALE);
+            } else if (userDTO.getGender().equalsIgnoreCase(Constants.NON_BINARY)) {
+                practitioner.setGender(Enumerations.AdministrativeGender.OTHER);
+            }
         }
 
         ContactPoint phone = new ContactPoint();

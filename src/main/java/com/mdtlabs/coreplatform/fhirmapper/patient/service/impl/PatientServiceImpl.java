@@ -1,7 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
-import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
@@ -31,7 +29,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -86,7 +83,7 @@ public class PatientServiceImpl implements PatientService {
         Bundle bundle = getPatientListByUrl(url);
         Bundle bundleForTotalCount = getPatientListByUrl(urlForTotalCount);
         responseMap.put(Constants.TOTAL_COUNT, bundleForTotalCount.getTotal());
-        responseMap.put(Constants.PATIENT_LIST, fhirMapper.mapFhirPatientResourceIntoPatients(bundle));
+        responseMap.put(Constants.PATIENT_LIST, fhirMapper.toPatients(bundle));
         return responseMap;
     }
 
@@ -113,7 +110,7 @@ public class PatientServiceImpl implements PatientService {
             throw new DataNotAcceptableException(1009);
         }
         Bundle bundle = getPatientDetailsByPatientId(patientDTO);
-        List<PatientDTO> patient = fhirMapper.mapFhirPatientResourceIntoPatients(bundle);
+        List<PatientDTO> patient = fhirMapper.toPatients(bundle);
         return !patient.isEmpty() ? patient.getFirst() : null;
     }
 
@@ -159,7 +156,7 @@ public class PatientServiceImpl implements PatientService {
             getMergedBundle(getPatientListByUrl(patientIdParam), groupValue);
             getMergedBundle(getPatientListByUrl(telecomParam), groupValue);
         }
-        List<PatientDTO> patient = fhirMapper.mapFhirPatientResourceIntoPatients(groupValue);
+        List<PatientDTO> patient = fhirMapper.toPatients(groupValue);
         List<PatientDTO> filteredPatient = new ArrayList<>();
         patient.forEach(myPatient -> {
             if (!filteredPatient.contains(myPatient)) {

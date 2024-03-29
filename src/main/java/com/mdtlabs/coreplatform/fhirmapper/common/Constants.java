@@ -132,6 +132,9 @@ public class Constants {
     public static final String PERSONAL = "personal";
     public static final String FAMILY_MEMBER = "family member";
     public static final String FRIEND = "friend";
+    public static final String MALE = "male";
+    public static final String FEMALE = "female";
+    public static final String NON_BINARY = "non-binary";
 
     //Query Params
     public static final String PATIENT_LIST_PARAMS = "Patient?address-city=%s&_has:ServiceRequest:subject:status=%s&_count=%s&_getpagesoffset=%s";

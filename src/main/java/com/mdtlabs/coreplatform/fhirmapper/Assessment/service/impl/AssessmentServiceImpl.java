@@ -253,7 +253,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
             // Add referred organization
             serviceRequest.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                    Constants.FORWARD_SLASH, assessmentDTO.getReferredSiteId())));
+                    Constants.FORWARD_SLASH, assessmentDTO.getSummary().getReferredSiteId())));
             //Add current organization
             serviceRequest.setRequester(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
                     Constants.FORWARD_SLASH, assessmentDTO.getProvenance().getOrganizationId())));

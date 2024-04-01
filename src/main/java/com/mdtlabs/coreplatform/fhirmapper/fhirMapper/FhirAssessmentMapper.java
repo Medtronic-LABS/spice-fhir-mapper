@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -545,5 +546,4 @@ public class FhirAssessmentMapper {
         });
         return referralTicketDTO;
     }
-
 }

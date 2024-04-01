@@ -38,6 +38,7 @@ public class Constants {
     public static final String FHIR_RESOURCE_MEDICATION_DISPENSE = "MedicationDispense";
     public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
+    public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
     public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String PHONE_FHIR = "PHONE";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
@@ -134,6 +135,7 @@ public class Constants {
     public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
     public static final String VISIT_TYPE = "visitType";
     public static final String VISIT_COUNT = "visitCount";
+    public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "pregnancyAncMedicalReview";
 
 
 

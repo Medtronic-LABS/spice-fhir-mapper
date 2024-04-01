@@ -4,12 +4,14 @@ import java.util.Date;
 
 import lombok.Data;
 
+import java.util.Date;
+
 /**
  * <p>
- * This is a DTO class for PregnancyDetails Entity.
+ * This is a DTO class for Pregnancy Details.
  * </p>
  *
- * @author Nandhakumar karthikeyan Created on Apr 01, 2024.
+ * @author Nanthinee sugumar Created on Mar 27, 2024.
  */
 @Data
 public class PregnancyDetailsDTO {
@@ -32,4 +34,25 @@ public class PregnancyDetailsDTO {
 
     private String patientStatus;
 
+    private Double height;
+
+    private Double weight;
+
+    private Double bloodPressure;
+
+    private Integer pulse;
+
+    private Date estimatedDeliveryDate;
+
+    private String gestationalAge;
+
+    private Integer noOfFetus;
+
+    private Integer gravida;
+
+    private Integer parity;
+
+    private String patientBloodGroup;
+
+    private Double bmi;
 }

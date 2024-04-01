@@ -1,0 +1,22 @@
+package com.mdtlabs.coreplatform.fhirmapper.common.dto;
+
+import lombok.Data;
+
+/**
+ * <p>
+ * This is a DTO class for Observation Details.
+ * </p>
+ *
+ * @author Nanthinee sugumar Created on Mar 27, 2024.
+ */
+@Data
+public class ObservationDTO {
+
+    String encounterReference;
+
+    String patientReference;
+
+    String value;
+
+    String type;
+}

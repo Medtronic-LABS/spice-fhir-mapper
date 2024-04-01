@@ -493,8 +493,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         observationDiarrhoea.addPartOf(new Reference(createMedicationDispense(bundle, Constants.ORS, assessmentDTO,
                 orsStatus)));
 
-        if (!Objects.isNull(iccmDto.getDiarrhoea().getSigns())) {
-            String signReference = createSignsObservation(iccmDto.getDiarrhoea().getSigns(),
+        if (!Objects.isNull(iccmDto.getDiarrhoea().getDiarrhoeaSigns())) {
+            String signReference = createSignsObservation(iccmDto.getDiarrhoea().getDiarrhoeaSigns(),
                     bundle,
                     assessmentDTO.getProvenance(),
                     assessmentDTO.getId(),

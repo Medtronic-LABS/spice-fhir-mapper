@@ -276,7 +276,7 @@ public class TestDataProvider {
         diarrhoeaDTO.setIsBloodyDiarrhoea(Boolean.TRUE);
         diarrhoeaDTO.setZincDispensedStatus(com.mdtlabs.coreplatform.fhirmapper.common.Constants.DISPENSED);
         diarrhoeaDTO.setNumberOfDaysDiarrhoea(TestConstants.ONE);
-        diarrhoeaDTO.setSigns(List.of(TestConstants.COUNTRY));
+        diarrhoeaDTO.setDiarrhoeaSigns(List.of(TestConstants.COUNTRY));
         diarrhoeaDTO.setOrsDispensedStatus(com.mdtlabs.coreplatform.fhirmapper.common.Constants.DISPENSED);
         return diarrhoeaDTO;
     }

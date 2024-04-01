@@ -133,9 +133,11 @@ public class FhirMapper {
         group.getCharacteristic()
                 .add(getGroupCharacteristicComponent(CodeDetailsConstants.OWNED_TREATED_BED_NET,
                         householdDTO.isOwnedTreatedBedNet()));
-        group.getCharacteristic()
-                .add(getGroupCharacteristicComponent(CodeDetailsConstants.BED_NET_COUNT,
-                        householdDTO.getBedNetCount()));
+        if (Objects.nonNull(householdDTO.getBedNetCount())) {
+            group.getCharacteristic()
+                    .add(getGroupCharacteristicComponent(CodeDetailsConstants.BED_NET_COUNT,
+                            householdDTO.getBedNetCount()));
+        }
     }
     
     /**

@@ -159,7 +159,7 @@ public class AssessmentServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
         IQuery<IBaseBundle> resource = mockClient.forResource(Encounter.class);
-        assessmentDTO.getAssessmentDetails().getIccm().getDiarrhoea().setSigns(null);
+        assessmentDTO.getAssessmentDetails().getIccm().getDiarrhoea().setDiarrhoeaSigns(null);
         assessmentDTO.getAssessmentDetails().getIccm().getDiarrhoea().setOrsDispensedStatus(TestConstants.COUNTRY);
         assessmentDTO.getAssessmentDetails().getIccm().getFever().setAct(TestConstants.COUNTRY);
         assessmentDTO.getAssessmentDetails().getIccm().getFever().setRdtTest(TestConstants.COUNTRY);

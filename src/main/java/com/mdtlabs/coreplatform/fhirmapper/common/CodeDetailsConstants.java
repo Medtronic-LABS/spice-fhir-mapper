@@ -38,6 +38,7 @@ public class CodeDetailsConstants {
     public static final String MOTHER_OR_PARTNER_USING_FAMILY_PLANNING = "MotherOrPartnerUsingFamilyPlanning";
     public static final String TAKING_MINIMUM_MEALS_PER_DAY = "takingMinimumMealsPerDay";
     public static final String ANC = "ANC";
+    public static final String ANC_SIGNS = "ANCSigns";
     public static final String PNC = "PNC-Mother";
     public static final String PNC_MOTHER = "PNC-Mother";
     public static final String PNC_NEONATAL = "PNC-Neonatal";

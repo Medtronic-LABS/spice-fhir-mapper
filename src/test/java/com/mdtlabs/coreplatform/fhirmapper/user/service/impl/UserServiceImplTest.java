@@ -92,6 +92,9 @@ class UserServiceImplTest {
                 List.of(TestConstants.ONE_TWO_THREE, TestConstants.TWO_THREE_FOUR)));
         UserRequestDTO response = userService.createUser(userDTO);
         Assertions.assertNotNull(response);
+        userDTO.setGender(null);
+        UserRequestDTO responseForGender = userService.createUser(userDTO);
+        Assertions.assertNotNull(responseForGender);
         Assertions.assertEquals(TestConstants.ONE_TWO_THREE, response.getFhirId());
         TestDataProvider.cleanUp();
     }

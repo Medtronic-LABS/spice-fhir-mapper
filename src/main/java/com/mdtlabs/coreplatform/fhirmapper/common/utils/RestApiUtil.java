@@ -36,7 +36,6 @@ public class RestApiUtil {
      *
      * @param url           API URL
      * @param requestEntity Request Details
-     * @param resposneType  Response Type
      * @return ResponseEntity
      */
     public ResponseEntity<FhirResponseDTO> postBatchRequest(String url, HttpEntity requestEntity) {

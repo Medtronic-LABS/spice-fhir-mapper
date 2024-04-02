@@ -2,15 +2,13 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.message.SuccessCode;
-import com.mdtlabs.coreplatform.fhirmapper.message.SuccessResponse;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.parameters.P;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -49,12 +47,12 @@ public class PatientController {
     /**
      * Get a patientDTO form FHIR DB.
      *
-     * @param patientDTO - patientDTO dto
+     * @param requestDTO - patientDTO dto
      * @return patientDTO Entity
      */
     @PostMapping("/patientDetails")
-    public PatientDTO getPatientDetails(@RequestBody PatientDTO patientDTO) {
-        return patientService.getPatientDetails(patientDTO);
+    public PatientDetailsDTO getPatientDetails(@RequestBody RequestDTO requestDTO) {
+        return patientService.getPatientDetails(requestDTO);
     }
 
     /**

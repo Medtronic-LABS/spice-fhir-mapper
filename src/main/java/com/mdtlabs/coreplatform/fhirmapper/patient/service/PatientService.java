@@ -3,11 +3,15 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 import java.util.List;
 import java.util.Map;
 
+import org.hl7.fhir.r4.model.Bundle;
 import org.springframework.http.ResponseEntity;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 
@@ -33,10 +37,10 @@ public interface PatientService {
     /**
      * To get patient details
      *
-     * @param patientDTO A PatientDTO objects.
+     * @param requestDTO A PatientDTO objects.
      * @return The method is returning a PatientDTO object.
      */
-    PatientDTO getPatientDetails(PatientDTO patientDTO);
+    PatientDetailsDTO getPatientDetails(RequestDTO requestDTO);
 
     /**
      * Get Patient status by PatientId
@@ -51,5 +55,15 @@ public interface PatientService {
      * @return FHIR response object
      */
     public ResponseEntity<FhirResponseDTO> updateStatusOfServiceRequest(RequestDTO requestDTO);
+
+    /**
+     * Create new Patient FHIR
+     *
+     * @param patientId member Details
+     * @param bundle Bundle Object
+     *
+     * @return Patient reference
+     */
+    public Map<String, String> createPatient(String patientId, Bundle bundle, ProvenanceDTO provenanceDTO);
 
 }

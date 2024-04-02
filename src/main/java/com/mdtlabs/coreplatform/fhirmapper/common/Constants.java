@@ -23,6 +23,7 @@ public class Constants {
     public static final int ZERO = 0;
     public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
     public static final String ID = "id";
+    public static final String MEMBER_ID = "memberId";
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
     public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
@@ -41,25 +42,22 @@ public class Constants {
     public static final String PHONE_FHIR = "PHONE";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_CODE_SYSTEM_V3_ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
-    public static final String FHIR_PATIENT_ID_CODE = "mdtlabs.com/national-id";
-    public static final String FHIR_OBSERVATION_ID_CODE = "mdtlabs.com/observation-type";
-    public static final String FHIR_VISIT_NUMBER = "mdtlabs.com/visit-count";
-    public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
-    public static final String FHIR_ENCOUNTER_TYPE = "mdtlabs.com/EncounterType";
+    public static final String GENERAL_OBSERVATION = "patientInformation";
     public static final String FEVER = "Fever";
     public static final String DIARRHOEA = "Diarrhoea";
     public static final String SIGNS = "Signs";
     public static final String BLOODY_DIARRHOEA = "BloodyDiarrhoea";
     public static final String IS_ABLE_TO_GO_CLINIC = "isAbleToGoClinic";
     public static final String ICCM = "ICCM";
+    public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
+    public static final String PRESENTING_COMPLAINTS = "PresentingComplaints";
+    public static final String SYSTEMIC_EXAMINATIONS = "SystemicExaminations";
+    public static final String CLINICAL_NOTES = "ClinicalNotes";
     public static final String SUMMARY = "Summary";
     public static final String PHONE = "phone";
     public static final String COUGH = "Cough";
     public static final String ATTRIBUTED_TO = "attributed-to";
     public static final String PRIMARILY_ATTRIBUTED_TO = "Patients primarily attributed to";
-    public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
-    public static final String EXAMPLE_HOUSEHOLD_NO_SYSTEM_URL = "http://example.org/household/number";
-    public static final String EXAMPLE_VILLAGE_SYSTEM_URL = "http://example.org/village";
     public static final String CLIENT = "client";
     public static final String RESPONSE = "response";
     public static final String STATUS = "status";
@@ -114,9 +112,7 @@ public class Constants {
     public static final String FHIR_HISTORY_ID_REGEX = "/_history";
     public static final String TB = "TB";
     public static final Map<String, List<FhirCodeDTO>> CODES = new HashMap<>();
-    public static final String USER_IDENTIFIER_URL = "http://mdtlabs.com/user";
     public static final String CLINIC = "Clinic";
-    public static final String ORGANIZATION_IDENTIFIER_URL = "http://mdtlabs.com/organization";
     public static final String LOINC_URL = "http://loinc.org";
     public static final String EMPTY_SPACE = " ";
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
@@ -135,14 +131,21 @@ public class Constants {
     public static final String MALE = "male";
     public static final String FEMALE = "female";
     public static final String NON_BINARY = "non-binary";
+    public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
+    public static final String VISIT_TYPE = "visitType";
+    public static final String VISIT_COUNT = "visitCount";
+
+
 
     //Query Params
-    public static final String PATIENT_LIST_PARAMS = "Patient?address-city=%s&_has:ServiceRequest:subject:status=%s&_count=%s&_getpagesoffset=%s";
-    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT= "Patient?address-city=%s&_has:ServiceRequest:subject:status=%s&_count=%s";
+    public static final String PATIENT_LIST_PARAMS = "Patient?identifier=%s|%s&_has:ServiceRequest:subject:status=%s&_count=%s&_getpagesoffset=%s";
+    public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_count=%s&_getpagesoffset=%s";
+    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT= "Patient?identifier=%s|%s&_has:ServiceRequest:subject:status=%s&_count=%s";
     public static final String PATIENT_PARAMS_NAME = "&name=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone=%s";
     public static final String PATIENT_PARAMS_PATIENT_ID = "&identifier=%s";
-
+    public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
+    public static final String GET_PATIENT_WITH_OBSERVATION_PARAMS = "Observation?identifier=%s|%s&subject:_id=%s";
     private Constants() {
 
     }

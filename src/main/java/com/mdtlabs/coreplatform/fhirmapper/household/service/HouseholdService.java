@@ -76,4 +76,13 @@ public interface HouseholdService {
      */
     List<HouseholdDTO> getHouseholdList(RequestDTO request);
 
+    /**
+     * get Household Details ny PatientId
+     *
+     * @param patientId patient Id
+     * @param includes List of include resources
+     * @return Household Object
+     */
+    HouseholdDTO getHouseholdByMemberPatientId(String patientId, List<String> includes);
+
 }

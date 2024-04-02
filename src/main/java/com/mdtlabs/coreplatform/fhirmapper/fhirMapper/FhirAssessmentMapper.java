@@ -5,8 +5,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import ca.uhn.fhir.rest.client.api.IGenericClient;
 import org.hl7.fhir.r4.model.Address;
-import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
@@ -28,15 +29,21 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.Type;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
@@ -53,6 +60,9 @@ public class FhirAssessmentMapper {
     @Autowired
     private FhirUtils fhirUtils;
 
+    @Value("${app.fhir-server-url}")
+    private String fhirServerUrl;
+
     /**
      * Map FHIR Patient from SPICE PatientDTO
      *
@@ -65,8 +75,8 @@ public class FhirAssessmentMapper {
         address.setCity(householdMemberDTO.getVillage());
         patient.setActive(true);
         patient.setBirthDate(householdMemberDTO.getDateOfBirth());
-        patient.addIdentifier().setSystem(Constants.FHIR_PATIENT_ID_CODE).setValue(householdMemberDTO.getPatientId());
-        patient.addIdentifier().setSystem(Constants.EXAMPLE_VILLAGE_SYSTEM_URL)
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue(householdMemberDTO.getPatientId());
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(householdMemberDTO.getVillageId());
         ContactPoint contactPoint = new ContactPoint();
         contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
@@ -88,6 +98,164 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Create FHIR Encounter for Assessment
+     * @param encounterDetailsDTO AssessmentDetails
+     * @param bundle Bundle Object
+     */
+    public String createEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String identifier) {
+        String uuid = fhirUtils.getUniqueId();
+        String id = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+                Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL,
+                uuid);
+        Encounter encounter = setEncounter(new Encounter(),
+                encounterDetailsDTO,
+                identifier);
+        updatePreviousEncounters(identifier, bundle, encounterDetailsDTO.getProvenance());
+        fhirUtils.setBundle(id,
+                StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
+                Bundle.HTTPVerb.POST,
+                encounter,
+                bundle,
+                encounterDetailsDTO.getProvenance());
+        return id;
+    }
+
+    /**
+     * Create Observation for yes or no questions
+     *
+     * @param encounterDetailsDTO Assessment Details
+     * @param name          QuestionName
+     * @param value         answer value
+     * @param identifier    observation unique value
+     * @param bundle        Bundle Object
+     */
+    public void createObservation(EncounterDetailsDTO encounterDetailsDTO,
+                                  String name,
+                                  Boolean value,
+                                  String identifier,
+                                  Bundle bundle) {
+        if (!Objects.isNull(value)) {
+            String uuid = fhirUtils.getUniqueId();
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
+                    Constants.FORWARD_SLASH,
+                    Constants.FHIR_BASE_URL,
+                    uuid);
+            Observation observation = setObservation(encounterDetailsDTO,
+                    name,
+                    identifier);
+            setValuesToObservation(observation, null, value, null);
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, encounterDetailsDTO.getProvenance());
+        }
+    }
+
+    /**
+     * Create Observation for String answer questions
+     *
+     * @param encounterDetailsDTO Assessment Details
+     * @param name          QuestionName
+     * @param identifier    unique value
+     * @param valueString   answer value
+     * @param bundle        Bundle Object with observation
+     */
+    public void createObservation(EncounterDetailsDTO encounterDetailsDTO,
+                                   String name,
+                                   String identifier,
+                                   String valueString,
+                                   Bundle bundle) {
+        if (!Objects.isNull(valueString)) {
+            String uuid = fhirUtils.getUniqueId();
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
+                    Constants.FORWARD_SLASH,
+                    Constants.FHIR_BASE_URL,
+                    uuid);
+            Observation observation = setObservation(encounterDetailsDTO,
+                    name,
+                    identifier);
+            setValuesToObservation(observation, valueString, null, null);
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, encounterDetailsDTO.getProvenance());
+        }
+    }
+
+    /**
+     * Adds  observation to the bundle.
+     *
+     * @param observation FHIR observation
+     * @param bundle Bundle Object
+     * @param provenanceDTO provenance Details
+     * @return String
+     */
+    public String addObservationToBundle(Observation observation, Bundle bundle, ProvenanceDTO provenanceDTO) {
+        String uuid = fhirUtils.getUniqueId();
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
+                Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL,
+                uuid);
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, provenanceDTO);
+        return url;
+    }
+
+
+    /**
+     * Set patientBasic details using Observation
+     *
+     * @param values Observation map
+     * @return PregnancyDetailsDTO patientDetails
+     */
+    public PregnancyDetailsDTO setPatientBasicDetails(Map<String, Observation> values) {
+        PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+        pregnancyDetailsDTO.setLastMenstrualPeriod(!Objects.isNull(values.get(Constants.LAST_MENSTRUAL_PERIOD)) ? values.get(Constants.LAST_MENSTRUAL_PERIOD)
+                .getValueDateTimeType().getValue() : null);
+        pregnancyDetailsDTO.setAncVisitAssessment(!Objects.isNull(values.get(Constants.ANC)) ?
+                values.get(Constants.ANC).getValueIntegerType().getValue() : Constants.ZERO);
+        pregnancyDetailsDTO.setPncVisitAssessment(!Objects.isNull(values.get(Constants.PNC)) ?
+                values.get(Constants.PNC).getValueIntegerType().getValue() : Constants.ZERO);
+        pregnancyDetailsDTO.setChildHoodVisitAssessment(!Objects.isNull(values.get(Constants.CHILDHOOD_VISIT)) ?
+                values.get(Constants.CHILDHOOD_VISIT).getValueIntegerType().getValue() : Constants.ZERO);
+        pregnancyDetailsDTO.setAncVisitAssessment(!Objects.isNull(values.get(Constants.ANC)) ?
+                values.get(Constants.ANC).getValueIntegerType().getValue() : Constants.ZERO);
+        pregnancyDetailsDTO.setPncVisitAssessment(!Objects.isNull(values.get(Constants.PNC)) ?
+                values.get(Constants.PNC).getValueIntegerType().getValue() : Constants.ZERO);
+        pregnancyDetailsDTO.setChildHoodVisitAssessment(!Objects.isNull(values.get(Constants.CHILDHOOD_VISIT)) ?
+                values.get(Constants.CHILDHOOD_VISIT).getValueIntegerType().getValue() : Constants.ZERO);
+        return pregnancyDetailsDTO;
+
+    }
+
+    /**
+     * update Previous encounter details
+     *
+     * @param identifier Assessment Details
+     * @param bundle Bundle Object
+     */
+    private void updatePreviousEncounters(String identifier, Bundle bundle, ProvenanceDTO provenanceDTO) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle bundleEncounter = client.search().forResource(Encounter.class)
+                .where(Encounter.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, identifier))
+                .returnBundle(Bundle.class).execute();
+        bundleEncounter.getEntry().forEach(entry -> {
+            Encounter encounter = (Encounter) entry.getResource();
+            //set status History
+            Encounter.StatusHistoryComponent statusHistoryComponent = new Encounter.StatusHistoryComponent();
+            statusHistoryComponent.setStatus(Encounter.EncounterStatus.FINISHED);
+            encounter.setStatusHistory(List.of(statusHistoryComponent));
+            String id = fhirUtils.getIdFromHistoryUrl(encounter.getId());
+            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+                    Constants.FORWARD_SLASH, id);
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
+            fhirUtils.setBundle(url,
+                    fullUrl,
+                    Bundle.HTTPVerb.PUT,
+                    encounter,
+                    bundle,
+                    provenanceDTO);
+        });
+    }
+
+    /**
      * Set Encounter using AssessmentDTO
      *
      * @param encounter      FHIR Encounter object
@@ -99,10 +267,9 @@ public class FhirAssessmentMapper {
         Period period = new Period();
         period.setStart(encounterDetails.getStartTime());
         period.setEnd(encounterDetails.getEndTime());
-        encounter.addIdentifier().setSystem(Constants.FHIR_ENCOUNTER_TYPE).setValue(type);
-
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(type);
         if (!Objects.isNull(encounterDetails.getVisitCount())) {
-            encounter.addIdentifier().setSystem(Constants.FHIR_VISIT_NUMBER).setValue(encounterDetails.getVisitCount());
+            encounter.addIdentifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL).setValue(encounterDetails.getVisitCount());
         }
         //set status History
         Encounter.StatusHistoryComponent statusHistoryComponent = new Encounter.StatusHistoryComponent();
@@ -148,14 +315,13 @@ public class FhirAssessmentMapper {
      * @param encounterDetailsDTO encounterDetails
      * @param name          Question Name
      * @param identifier    unique value
-     * @param codes         Map value
      * @return Observation Object
      */
     public Observation setObservation(EncounterDetailsDTO encounterDetailsDTO, String name,
-                                      String identifier, Map<String, List<MetaCodeDetails>> codes) {
+                                      String identifier) {
         Observation observation = new Observation();
         if (!Objects.isNull(identifier)) {
-            observation.addIdentifier().setSystem(Constants.FHIR_OBSERVATION_ID_CODE).setValue(identifier);
+            observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
         }
 
         observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
@@ -166,11 +332,7 @@ public class FhirAssessmentMapper {
         }
         observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
                 Constants.FORWARD_SLASH, encounterDetailsDTO.getMemberId())));
-        observation.getCode().setText(name);
-        List<MetaCodeDetails> codeDTO = codes.get(name);
-        if (codeDTO != null) {
-            observation.setCode(setCodes(codeDTO));
-        }
+        observation.setCode(fhirUtils.setCodes(name));
         return observation;
     }
 
@@ -185,7 +347,7 @@ public class FhirAssessmentMapper {
     public void setValuesToObservation(Observation observation, String valueString, Boolean answer, Date date) {
         if (!Objects.isNull(answer)) {
             observation.getValueCodeableConcept().addCoding()
-                    .setSystem(Constants.FHIR_YES_NO_CODE)
+                    .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
                     .setCode((answer ? Constants.YES_CODE : Constants.NO_CODE))
                     .setDisplay(answer ? Constants.YES : Constants.NO);
         } else if (!Objects.isNull(valueString)) {
@@ -204,37 +366,14 @@ public class FhirAssessmentMapper {
      * @param question    single quantity value
      */
     public void setQuantityToObservation(Observation observation, Quantity quantity,
-                                         String question, Map<String, List<MetaCodeDetails>> codes) {
+                                         String question) {
         Observation.ObservationComponentComponent assessmentComponent = new Observation.ObservationComponentComponent();
         if (!Objects.isNull(quantity)) {
             assessmentComponent.setValue(quantity);
         }
         assessmentComponent.getCode().setText(question);
-        List<MetaCodeDetails> codeDTO = codes.get(question);
-        if (!Objects.isNull(codeDTO)) {
-            observation.setCode(setCodes(codeDTO));
-        }
+        assessmentComponent.setCode(fhirUtils.setCodes(question));
         observation.addComponent(assessmentComponent);
-    }
-
-    /**
-     * Set codes to the Observation
-     *
-     * @param codes FhirCodeDTO
-     * @return CodeableConcept Object
-     */
-    public CodeableConcept setCodes(List<MetaCodeDetails> codes) {
-        CodeableConcept codeableConcept = new CodeableConcept();
-        if (!Objects.isNull(codes)) {
-            codes.forEach(code -> {
-                Coding coding = new Coding();
-                coding.setSystem(code.getSystem());
-                coding.setCode(code.getCode());
-                coding.setDisplay(code.getDisplay());
-                codeableConcept.addCoding(coding);
-            });
-        }
-        return codeableConcept;
     }
 
     /**
@@ -290,16 +429,14 @@ public class FhirAssessmentMapper {
      * @param value      Boolean value
      * @param question   Quest value
      * @param components Observation Component
-     * @param codes      Question Code
      */
     public void createObservationComponent(Boolean value,
                                            String question,
-                                           List<ObservationComponentComponent> components,
-                                           Map<String, List<MetaCodeDetails>> codes) {
+                                           List<ObservationComponentComponent> components) {
         if (!Objects.isNull(value)) {
-            ObservationComponentComponent observationComponent = createObservationComponent(question, codes);
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
             observationComponent.getValueCodeableConcept().addCoding()
-                    .setSystem(Constants.FHIR_YES_NO_CODE)
+                    .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
                     .setCode((value ? Constants.YES_CODE : Constants.NO_CODE))
                     .setDisplay(value ? Constants.YES : Constants.NO);
             components.add(observationComponent);
@@ -312,12 +449,10 @@ public class FhirAssessmentMapper {
      * @param value      Date value
      * @param question   Question Value
      * @param components Observation Component
-     * @param codes      Code values
      */
-    public void createObservationComponent(Date value, String question, List<ObservationComponentComponent> components,
-                                           Map<String, List<MetaCodeDetails>> codes) {
+    public void createObservationComponent(Date value, String question, List<ObservationComponentComponent> components) {
         if (!Objects.isNull(value)) {
-            ObservationComponentComponent observationComponent = createObservationComponent(question, codes);
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
             observationComponent.setValue(new DateTimeType(value));
             components.add(observationComponent);
         }
@@ -329,14 +464,12 @@ public class FhirAssessmentMapper {
      * @param value      String value
      * @param question   Question value
      * @param components Observation Component
-     * @param codes      Question codes
      */
     public void createObservationComponent(String value,
                                            String question,
-                                           List<ObservationComponentComponent> components,
-                                           Map<String, List<MetaCodeDetails>> codes) {
+                                           List<ObservationComponentComponent> components) {
         if (!Objects.isNull(value)) {
-            ObservationComponentComponent observationComponent = createObservationComponent(question, codes);
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
             observationComponent.setValue(new StringType(value));
             components.add(observationComponent);
         }
@@ -346,17 +479,11 @@ public class FhirAssessmentMapper {
      * Create Observation Component
      *
      * @param question Question value
-     * @param codes    Question Code
      * @return FHIR ObservationComponentComponent
      */
-    public ObservationComponentComponent createObservationComponent(String question,
-                                                                    Map<String, List<MetaCodeDetails>> codes) {
+    public ObservationComponentComponent createObservationComponent(String question) {
         ObservationComponentComponent observationComponent = new ObservationComponentComponent();
-        observationComponent.getCode().setText(question);
-        List<MetaCodeDetails> codeDTO = codes.get(question);
-        if (!Objects.isNull(codeDTO)) {
-            observationComponent.setCode(setCodes(codeDTO));
-        }
+        observationComponent.setCode(fhirUtils.setCodes(question));
         return observationComponent;
     }
 
@@ -375,8 +502,7 @@ public class FhirAssessmentMapper {
                                                 String reference) {
         DiagnosticReport diagnosticReport = new DiagnosticReport();
         diagnosticReport.setEncounter(new Reference(assessmentDTO.getId()));
-        diagnosticReport.setCode(setCodes(assessmentDTO.getCodes().get(name)));
-        diagnosticReport.getCode().setText(name);
+        diagnosticReport.setCode(fhirUtils.setCodes(name));
         diagnosticReport.setConclusion(result);
         if (assessmentDTO.isReferred()) {
             diagnosticReport.setSubject(new Reference(assessmentDTO.getPatientReference()));

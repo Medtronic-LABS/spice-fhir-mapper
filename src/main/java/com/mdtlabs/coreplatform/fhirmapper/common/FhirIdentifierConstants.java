@@ -1,0 +1,24 @@
+package com.mdtlabs.coreplatform.fhirmapper.common;
+
+/**
+ * <p>
+ * To define the common static parameter used all over the application.
+ * </p>
+ *
+ * @author Nandhakumar Karthikeyan created on Feb 05, 2024
+ */
+public class FhirIdentifierConstants {
+
+    public static final String PATIENT_ID_SYSTEM_URL = "http://mdtlabs.com/patient-id";
+    public static final String VILLAGE_SYSTEM_URL = "http://mdtlabs.com/village";
+    public static final String OBSERVATION_TYPE_SYSTEM_URL = "http://mdtlabs.com/observation-type";
+    public static final String VISIT_NUMBER_SYSTEM_URL = "http://mdtlabs.com/visit-count";
+    public static final String ENCOUNTER_TYPE_SYSTEM_URL = "http://mdtlabs.com/EncounterType";
+    public static final String RELATIONSHIP_SYSTEM_URL = "http://mdtlabs.com/relationship-system";
+    public static final String PATIENT_STATUS_SYSTEM_URL = "http://mdtlabs.com/PatientStatus";
+    public static final String HOUSEHOLD_NO_SYSTEM_URL = "http://mdtlabs.com/household/number";
+    public static final String USER_SYSTEM_URL = "http://mdtlabs.com/user";
+    public static final String ORGANIZATION_SYSTEM_URL = "http://mdtlabs.com/organization";
+    public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
+
+}

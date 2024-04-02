@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.controller;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +16,7 @@ import static org.mockito.Mockito.when;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 
 /**
@@ -25,7 +28,6 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
  * @author Nandhakumar
  * @since Feb 8, 2023
  */
-
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 public class HouseholdControllerTest {
@@ -88,6 +90,18 @@ public class HouseholdControllerTest {
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
         when(householdService.updateHouseholdMember(householdMemberDTO)).thenReturn(householdMemberDTO);
         HouseholdMemberDTO response = householdController.updateHouseholdMember(householdMemberDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    /**
+     * update get household Unit Test case
+     */
+    @Test
+    void getHouseholdList() {
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        RequestDTO requestDTO = new RequestDTO();
+        when(householdService.getHouseholdList(requestDTO)).thenReturn(List.of());
+        List<HouseholdDTO> response = householdController.getHouseholdList(requestDTO);
         Assertions.assertNotNull(response);
     }
 

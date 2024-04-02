@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.controller;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,10 +17,11 @@ import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.controller.AssessmentController;
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
  * <p>
@@ -50,4 +53,23 @@ public class AssessmentControllerTest {
         Assertions.assertNotNull(responsevalue);
     }
 
+    @Test
+    void createTB() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        when(assessmentService.createTB(assessmentDTO)).thenReturn(new ResponseEntity<>(HttpStatus.OK));
+        ResponseEntity responsevalue = assessmentController.createTB(assessmentDTO);
+        Assertions.assertNotNull(responsevalue);
+    }
+
+    @Test
+    void getReferralTicket() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
+        requestDTO.setTicketId(TestConstants.TWO_THREE_FOUR);
+        when(assessmentService.getReferralTicketes(TestConstants.ONE_TWO_THREE_FOUR,
+                TestConstants.TWO_THREE_FOUR)).thenReturn(List.of(new ReferralTicketDTO()));
+        List<ReferralTicketDTO> responsevalue = assessmentController.getReferralTicket(requestDTO);
+        Assertions.assertNotNull(responsevalue);
+        Assertions.assertEquals(TestConstants.ONE, responsevalue.size());
+    }
 }

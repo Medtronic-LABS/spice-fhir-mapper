@@ -122,7 +122,7 @@ public class HouseholdServiceImplTest {
         when(mockClient.forResource(any(Class.class))).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        when(fhirMapper.toHousehold(bundle)).thenReturn(householdDto);
+        when(fhirMapper.toHousehold(new Group(), new HouseholdDTO())).thenReturn(householdDto);
         HouseholdDTO response = householdService.getHousehold(TestConstants.ONE_STR);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();

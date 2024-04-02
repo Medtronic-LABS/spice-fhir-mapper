@@ -13,11 +13,15 @@ import java.util.List;
 @Data
 public class RequestDTO {
 
+    private String id;
+
     private List<String> villages;
 
     private String patientStatus;
 
     private String assessmentType;
+
+    private String visitType;
 
     private String patientId;
 

@@ -6,23 +6,31 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 
-import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
-
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 import ca.uhn.fhir.rest.gclient.IQuery;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,14 +62,16 @@ public class PatientServiceImpl implements PatientService {
     private FhirMapper fhirMapper;
 
     @Autowired
+    private FhirAssessmentMapper fhirAssessmentMapper;
+
+    @Autowired
     private FhirUtils fhirUtils;
 
     @Autowired
     private RestApiUtil restApiUtil;
 
     @Autowired
-    private AssessmentService assessmentService;
-
+    private HouseholdService householdService;
 
     /**
      * Search Patient
@@ -71,19 +81,22 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO) {
-        if (Objects.isNull(patientRequestDTO.getVillageNames())) {
-            throw new DataNotAcceptableException(1010);
-        }
-        String url = String.format(Constants.PATIENT_LIST_PARAMS, String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
-                Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
-        String urlForTotalCount = String.format(Constants.PATIENT_LIST_PARAMS_TOTAL_COUNT,
-                String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
-                Constants.ACTIVE, Constants.ZERO);
+        String url = String.format(Constants.PATIENT_LIST_PARAMS, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                String.join(Constants.COMMA, patientRequestDTO.getVillageIds()), Constants.ACTIVE,
+                patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
+        String urlForTotalCount = String.format(Constants.PATIENT_LIST_PARAMS_TOTAL_COUNT, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                String.join(Constants.COMMA, patientRequestDTO.getVillageIds()), Constants.ACTIVE, Constants.ZERO);
         Map<String, Object> responseMap = new HashMap<>();
         Bundle bundle = getPatientListByUrl(url);
         Bundle bundleForTotalCount = getPatientListByUrl(urlForTotalCount);
         responseMap.put(Constants.TOTAL_COUNT, bundleForTotalCount.getTotal());
-        responseMap.put(Constants.PATIENT_LIST, fhirMapper.toPatients(bundle));
+        List<PatientDTO> patientList = new ArrayList<>();
+        bundle.getEntry().forEach(entry -> {
+            PatientDTO patientDTO = new PatientDTO();
+            Patient patient = (Patient) entry.getResource();
+            patientList.add(fhirMapper.toPatients(patient, patientDTO));
+        });
+        responseMap.put(Constants.PATIENT_LIST, patientList);
         return responseMap;
     }
 
@@ -101,29 +114,88 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Get Patient details
      *
-     * @param patientDTO patient Details
+     * @param requestDTO patient Details
      * @return PatientRequest Object
      */
     @Override
-    public PatientDTO getPatientDetails(PatientDTO patientDTO) {
-        if (Objects.isNull(patientDTO.getId())) {
+    public PatientDetailsDTO getPatientDetails(RequestDTO requestDTO) {
+        if (Objects.isNull(requestDTO.getId())) {
             throw new DataNotAcceptableException(1009);
         }
-        Bundle bundle = getPatientDetailsByPatientId(patientDTO);
-        List<PatientDTO> patient = fhirMapper.toPatients(bundle);
-        return !patient.isEmpty() ? patient.getFirst() : null;
+
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
+        Bundle bundle = getPatientDetailsByPatientId(requestDTO.getPatientId());
+        HouseholdDTO householdDTO;
+        if (Constants.ZERO == bundle.getTotal()) {
+            householdDTO = householdService.getHouseholdByMemberPatientId(requestDTO.getPatientId(),
+                    List.of(Constants.FHIR_RESOURCE_LOCATION, Constants.FHIR_RESOURCE_RELATED_PERSON));
+            if (!Objects.isNull(householdDTO)
+                    && !Objects.isNull(householdDTO.getHouseholdMembers())
+                    && householdDTO.getHouseholdMembers().isEmpty()) {
+                throw new Validation(1007);
+            }
+            HouseholdMemberDTO householdMemberDTO = householdDTO.getHouseholdMembers().getFirst();
+            //Set patient Details
+            patientDetailsDTO.setPatientId(householdMemberDTO.getPatientId());
+            patientDetailsDTO.setName(householdMemberDTO.getName());
+            patientDetailsDTO.setBirthDate(householdMemberDTO.getDateOfBirth());
+            patientDetailsDTO.setPhoneNumber(householdMemberDTO.getPhoneNumber());
+            patientDetailsDTO.setGender(householdMemberDTO.getGender());
+            patientDetailsDTO.setMemberId(householdMemberDTO.getId());
+        } else {
+            PatientDTO patientDTO = new PatientDTO();
+            householdDTO = householdService.getHouseholdByMemberPatientId(requestDTO.getPatientId(),
+                    List.of(Constants.FHIR_RESOURCE_LOCATION));
+            bundle.getEntry().forEach(entry -> {
+                Patient patient = (Patient) entry.getResource();
+                fhirMapper.toPatients(patient, patientDTO);
+            });
+
+            //Set patient Details
+            patientDetailsDTO.setPatientId(patientDTO.getPatientId());
+            patientDetailsDTO.setName(patientDTO.getName());
+            patientDetailsDTO.setBirthDate(patientDTO.getBirthDate());
+            patientDetailsDTO.setPhoneNumber(patientDTO.getPhoneNumber());
+            patientDetailsDTO.setGender(patientDTO.getGender());
+            if (patientDetailsDTO.getGender().equals(Constants.FEMALE.toUpperCase())) {
+                patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDTO.getId()));
+            }
+        }
+        patientDetailsDTO.setHouseHoldId(householdDTO.getHouseholdNo());
+        patientDetailsDTO.setVillage(householdDTO.getVillage());
+        patientDetailsDTO.setLandmark(householdDTO.getLandmark());
+        return patientDetailsDTO;
+    }
+
+    /**
+     * get PatientPregnancyDetails
+     *
+     * @param id patient Id
+     * @return PregnancyDetailsDTO
+     */
+    public PregnancyDetailsDTO getPatientPregnancyDetails(String id) {
+        String url = String.format(Constants.GET_PATIENT_WITH_OBSERVATION_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.GENERAL_OBSERVATION, id);
+        Bundle bundleObservation = getPatientListByUrl(url);
+        Map<String, Observation> clinicalInfo = new HashMap<>();
+        bundleObservation.getEntry().forEach(entry -> {
+            Observation observation = (Observation) entry.getResource();
+            clinicalInfo.put(observation.getCode().getText(), observation);
+        });
+        return fhirAssessmentMapper.setPatientBasicDetails(clinicalInfo);
     }
 
     /**
      * Get Patient details by Identifier patientId
      *
-     * @param patientDTO patientId value
+     * @param id patientId value
      * @return Bundle Object
      */
-    public Bundle getPatientDetailsByPatientId(PatientDTO patientDTO) {
+    public Bundle getPatientDetailsByPatientId(String id) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.search().forResource(Patient.class)
-                .where(Patient.RES_ID.exactly().identifier(patientDTO.getId()))
+                .where(Patient.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, id))
                 .returnBundle(Bundle.class)
                 .execute();
     }
@@ -138,25 +210,34 @@ public class PatientServiceImpl implements PatientService {
         Bundle groupValue = new Bundle();
         if (CommonUtil.isAllAlphabetic(patientRequestDTO.getSearchText())) {
             String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, patientRequestDTO.getSearchText());
-            String url = String.format(Constants.PATIENT_LIST_PARAMS, String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
-                    Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
+            String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                    String.join(Constants.COMMA, patientRequestDTO.getVillageIds()),
+                    patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
             url = StringUtil.concatString(url, nameUrl);
             getMergedBundle(getPatientListByUrl(url), groupValue);
         } else if (CommonUtil.isAllNumeric(patientRequestDTO.getSearchText())) {
-            String patientIdUrl = StringUtil.concatString(Constants.FHIR_PATIENT_ID_CODE, Constants.VERTICAL_BAR,
+            String patientIdUrl = StringUtil.concatString(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, Constants.VERTICAL_BAR,
                     patientRequestDTO.getSearchText());
-            String patientIdParam = StringUtil.concatString(String.format(Constants.PATIENT_LIST_PARAMS,
-                    String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
-                    Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
+            String patientIdParam = StringUtil.concatString(String.format(Constants.RELATED_PERSON_LIST_PARAMS,
+                            FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                            String.join(Constants.COMMA, patientRequestDTO.getVillageIds()),
+                            patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
                     String.format(Constants.PATIENT_PARAMS_PATIENT_ID, patientIdUrl));
-            String telecomParam = StringUtil.concatString(String.format(Constants.PATIENT_LIST_PARAMS,
-                            String.join(Constants.COMMA, patientRequestDTO.getVillageNames()),
-                            Constants.ACTIVE, patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
+            String telecomParam = StringUtil.concatString(String.format(Constants.RELATED_PERSON_LIST_PARAMS,
+                            FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                            String.join(Constants.COMMA, patientRequestDTO.getVillageIds()),
+                            patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
                     String.format(Constants.PATIENT_PARAMS_TELECOM, patientRequestDTO.getSearchText()));
             getMergedBundle(getPatientListByUrl(patientIdParam), groupValue);
             getMergedBundle(getPatientListByUrl(telecomParam), groupValue);
         }
-        List<PatientDTO> patient = fhirMapper.toPatients(groupValue);
+        List<PatientDTO> patient = new ArrayList<>();
+        groupValue.getEntry().forEach(entry -> {
+            PatientDTO patientDTO = new PatientDTO();
+            RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
+            fhirMapper.relatedPersontoPatients(relatedPerson, patientDTO);
+            patient.add(patientDTO);
+        });
         List<PatientDTO> filteredPatient = new ArrayList<>();
         patient.forEach(myPatient -> {
             if (!filteredPatient.contains(myPatient)) {
@@ -229,7 +310,7 @@ public class PatientServiceImpl implements PatientService {
             if (Constants.FHIR_RESOURCE_SERVICE_REQUEST.equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
                 String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
-                serviceRequest.setIdentifier(List.of(new Identifier().setSystem(Constants.EXAMPLE_SYSTEM_URL)
+                serviceRequest.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                         .setValue(requestDTO.getPatientStatus())));
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, id),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, id),
@@ -259,6 +340,53 @@ public class PatientServiceImpl implements PatientService {
         }
 
         return query.returnBundle(Bundle.class).execute();
+    }
+
+    /**
+     * Create New patient in FHIR
+     *
+     * @param patientId  patientId Details
+     * @param bundle     Bundle Object
+     * @return String Patient Reference
+     */
+    public Map<String, String>  createPatient(String patientId, Bundle bundle, ProvenanceDTO provenance) {
+        Map<String, String> patientDetail = new HashMap<>();
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(patientId);
+        patientDetail.put(Constants.MEMBER_ID, householdMemberDTO.getId());
+        validatePatient(householdMemberDTO);
+        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH);
+        if (!Objects.isNull(householdMemberDTO.getPatientReference())) {
+            url = StringUtil.concatString(url, householdMemberDTO.getPatientReference());
+        } else {
+            String uuid = fhirUtils.getUniqueId();
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+            url = StringUtil.concatString(url, Constants.FHIR_BASE_URL, uuid);
+            Patient patient = fhirAssessmentMapper.setPatient(new Patient(),
+                    householdMemberDTO,
+                    provenance.getUserId());
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, bundle, provenance);
+        }
+        patientDetail.put(Constants.FHIR_RESOURCE_PATIENT, url);
+        return patientDetail;
+    }
+
+    /**
+     * Get Patient and validate and set FHIRId.
+     *
+     * @param householdMemberDTO patient Details
+     */
+    private void validatePatient(HouseholdMemberDTO householdMemberDTO) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle bundle = client.search().forResource(Patient.class)
+                .where(Patient.IDENTIFIER.exactly()
+                        .systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId()))
+                .returnBundle(Bundle.class).execute();
+        if (!bundle.getEntry().isEmpty()) {
+            bundle.getEntry().forEach(entry -> {
+                Patient patient = (Patient) entry.getResource();
+                householdMemberDTO.setPatientReference(fhirUtils.getIdFromHistoryUrl(patient.getId()));
+            });
+        }
     }
     
 }

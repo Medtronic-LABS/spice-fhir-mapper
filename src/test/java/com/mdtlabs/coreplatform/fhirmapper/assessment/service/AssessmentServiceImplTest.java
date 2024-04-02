@@ -102,13 +102,13 @@ public class AssessmentServiceImplTest {
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.DIARRHOEA, Constants.DIARRHOEA, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.DIARRHOEA, Constants.DIARRHOEA)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
-                Constants.FEVER, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.FEVER)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH,
-                Constants.COUGH, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.COUGH)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.SUMMARY, null, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.SUMMARY, null)).thenReturn(new Observation());
         when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
@@ -121,13 +121,13 @@ public class AssessmentServiceImplTest {
         //referred false
         assessmentDTO.setReferred(Boolean.FALSE);
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.DIARRHOEA, Constants.DIARRHOEA, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.DIARRHOEA, Constants.DIARRHOEA)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
-                Constants.FEVER, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.FEVER)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH,
-                Constants.COUGH, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.COUGH)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.SUMMARY, null, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.SUMMARY, null)).thenReturn(new Observation());
 
         AssessmentDTO responseTwo = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseTwo);
@@ -184,13 +184,13 @@ public class AssessmentServiceImplTest {
         when(resourcePatient.where(any(ICriterion.class))).thenReturn(resourcePatient);
         when(resourcePatient.returnBundle(any(Class.class)).execute()).thenReturn(bundlePatient);
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.DIARRHOEA, Constants.DIARRHOEA, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.DIARRHOEA, Constants.DIARRHOEA)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
-                Constants.FEVER, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.FEVER)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH,
-                Constants.COUGH, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.COUGH)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.SUMMARY, null, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.SUMMARY, null)).thenReturn(new Observation());
         when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
@@ -206,7 +206,7 @@ public class AssessmentServiceImplTest {
         assessmentDTO.getAssessmentDetails().getIccm().getCough().setHasCough(Boolean.FALSE);
         assessmentDTO.getAssessmentDetails().getIccm().getDiarrhoea().setHasDiarrhoea(Boolean.FALSE);
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.SUMMARY, null, assessmentDTO.getCodes())).thenReturn(new Observation());
+                Constants.SUMMARY, null)).thenReturn(new Observation());
 
         AssessmentDTO responseTwo = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseTwo);

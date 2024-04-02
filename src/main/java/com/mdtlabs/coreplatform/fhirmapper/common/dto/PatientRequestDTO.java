@@ -32,7 +32,7 @@ public class PatientRequestDTO {
 
     private int count;
 
-    private List<String> villageNames;
+    private List<String> villageIds;
 
     private int skip;
 

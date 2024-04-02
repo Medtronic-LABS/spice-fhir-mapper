@@ -227,7 +227,7 @@ public class FhirUtils {
      * Loads organization data into redis.
      * </p>
      *
-     * @param organizationListRedis - list of organization
+     * @param roleListRedis - list of organization
      * @return List - list of organization
      */
     private List<Map<String, List<MetaCodeDetails>>> loadRedisData(List<Map<String, List<MetaCodeDetails>>> roleListRedis) {

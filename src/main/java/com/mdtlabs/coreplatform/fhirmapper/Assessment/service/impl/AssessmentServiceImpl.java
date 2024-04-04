@@ -402,8 +402,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private String createMedicationDispense(Bundle bundle, String name, AssessmentDTO assessmentDTO, String status) {
         String uuidMedication = fhirUtils.getUniqueId();
-        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO, name,
-                List.of(), status);
+        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO, name, status);
         String medicationUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_DISPENSE,
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuidMedication);
@@ -802,6 +801,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(pnc.getTakingMinimumMealsPerDay(),
                 CodeDetailsConstants.TAKING_MINIMUM_MEALS_PER_DAY,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getSleepsUnderBedNet(),
+                CodeDetailsConstants.SLEEPS_UNDER_BED_NET,
                 componentComponents);
         return componentComponents;
     }

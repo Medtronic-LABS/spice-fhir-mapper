@@ -39,4 +39,17 @@ public class TestConstants {
     public static final String DISTRICT = "Bommali";
     public static final String PATIENT_REFERENCE = "Patient/urn:uuid:null";
     public static final String ENCOUNTER_REFERENCE = "Encounter/urn:uuid:null";
+    public static final String PATIENT_ID = "patientId";
+    public static final String VILLAGE_ID = "villageId";
+    public static final String HOUSEHOLD_HEAD_RELATIONSHIP = "head";
+    public static final String VILLAGE = "village";
+    public static final String LANDMARK = "Landmark";
+    public static final String CITY = "city";
+    public static final String PHONE_NUMBER_CATEGORY = "Personal";
+    public static final String YES_CODE = "Y";
+    public static final String NO_CODE = "N";
+    public static final String YES = "YES";
+    public static final String NO = "NO";
+    public static final String BLANK_STRING = "";
+    public static final String TEXT = "Text";
 }

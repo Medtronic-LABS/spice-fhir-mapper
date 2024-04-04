@@ -344,7 +344,7 @@ public class FhirMapper {
             device.addIdentifier().setSystem(Constants.FHIR_DEVICE_TYPE)
                     .setValue(householdRequestDTO.getHeadPhoneNumber());
         } else {
-            device.getIdentifier().stream().forEach(identifier -> {
+            device.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(Constants.FHIR_DEVICE_TYPE)) {
                     identifier.setValue(householdRequestDTO.getHeadPhoneNumber());
                 }
@@ -380,7 +380,7 @@ public class FhirMapper {
      * @param patientDTO details
      * @return Patient object
      */
-    public PatientDTO toPatients(Patient patient, PatientDTO patientDTO) {
+    public PatientDTO toPatient(Patient patient, PatientDTO patientDTO) {
         if (null != patient.getName() && null != patient.getName().getFirst()
                 && null != patient.getName().getFirst().getText()) {
             patientDTO.setName(patient.getName().getFirst().getText());
@@ -422,7 +422,7 @@ public class FhirMapper {
      * @param patientDTO    details object
      * @return Patient object
      */
-    public PatientDTO relatedPersontoPatients(RelatedPerson relatedPerson, PatientDTO patientDTO) {
+    public PatientDTO relatedPersonToPatient(RelatedPerson relatedPerson, PatientDTO patientDTO) {
         if (null != relatedPerson.getName() && null != relatedPerson.getName().getFirst()
                 && null != relatedPerson.getName().getFirst().getText()) {
             patientDTO.setName(relatedPerson.getName().getFirst().getText());
@@ -512,4 +512,72 @@ public class FhirMapper {
         return householdMemberDTOList;
     }
 
+
+    /**
+     * Map HouseholdHead Phonenumber from Device(FHIR) resource
+     *
+     * @param householdDTO - HouseholdDTO
+     * @param device - Device FHIR Resource
+     */
+    public void mapHousehold(HouseholdDTO householdDTO, Device device) {
+        device.getIdentifier().forEach(identifier -> {
+            if (identifier.getSystem().equals(Constants.FHIR_DEVICE_TYPE)) {
+                householdDTO.setHeadPhoneNumber(identifier.getValue());
+            }
+        });
+    }
+
+    /**
+     * Map Household's Village, Landmark, Latitude, Longitude from Location(FHIR) resource
+     *
+     * @param householdDTO - HouseholdDTO
+     * @param location - Location FHIR Resource
+     */
+    public void mapHousehold(HouseholdDTO householdDTO, Location location) {
+        householdDTO.setVillage(location.getAddress().getCity());
+        householdDTO.setLandmark(location.getAddress().getText());
+        householdDTO.setLatitude(location.getPosition().getLatitude().doubleValue());
+        householdDTO.setLongitude(location.getPosition().getLongitude().doubleValue());
+    }
+
+    /**
+     * Map Household's Name, No., VillageId and some yes/no questions
+     * from Group(FHIR) resource
+     *
+     * @param householdDTO - HouseholdDTO
+     * @param group - Group FHIR Resource
+     */
+    public void mapHousehold(HouseholdDTO householdDTO, Group group) {
+        String householdId = fhirUtils.getIdFromHistoryUrl(group.getId());
+        householdDTO.setId(householdId);
+        householdDTO.setName(group.getName());
+        householdDTO.setNoOfPeople(group.getQuantity());
+        group.getIdentifier().forEach(identifier -> {
+            if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)) {
+                householdDTO.setHouseholdNo(Long.valueOf(identifier.getValue()));
+            }
+            if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                householdDTO.setVillageId(identifier.getValue());
+            }
+        });
+        group.getCharacteristic().forEach(characteristicComponent -> {
+            if (characteristicComponent.getValue() instanceof CodeableConcept || characteristicComponent.getValue() instanceof Quantity) {
+                if (characteristicComponent.getCode().getText()
+                        .equals(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
+                    householdDTO.setOwnedHandWashingFacilityWithSoap(characteristicComponent.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
+                } else if (characteristicComponent.getCode().getText()
+                        .equals(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE)) {
+                    householdDTO.setOwnedAnImprovedLatrine(characteristicComponent.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
+                } else if (characteristicComponent.getCode().getText()
+                        .equals(CodeDetailsConstants.OWNED_TREATED_BED_NET)) {
+                    householdDTO.setOwnedTreatedBedNet(characteristicComponent.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
+                } else if (characteristicComponent.getCode().getText().equals(CodeDetailsConstants.BED_NET_COUNT)) {
+                    householdDTO.setBedNetCount(characteristicComponent.getValueQuantity().getValue().intValue());
+                }
+            }
+        });
+    }
 }

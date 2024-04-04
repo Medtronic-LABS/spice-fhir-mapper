@@ -384,11 +384,10 @@ public class FhirAssessmentMapper {
      * @param coding         Coding name
      * @return FHIR MedicationRequest Object
      */
-    public MedicationDispense setMedicationDispense(AssessmentDTO assessmentDTO, String medicationName,
-                                                    List<Coding> coding, String status) {
+    public MedicationDispense setMedicationDispense(AssessmentDTO assessmentDTO, String medicationName, String status) {
         MedicationDispense medicationDispense = new MedicationDispense();
         medicationDispense.getMedicationCodeableConcept().setText(medicationName);
-        medicationDispense.getMedicationCodeableConcept().setCoding(coding);
+        medicationDispense.getMedicationCodeableConcept().setCoding(fhirUtils.setCodes(medicationName).getCoding());
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.valueOf(status));
         if (assessmentDTO.isReferred()) {
             medicationDispense.setSubject(new Reference(assessmentDTO.getPatientReference()));

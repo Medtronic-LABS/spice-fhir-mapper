@@ -233,7 +233,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         groupValue.getEntry().forEach(entry -> {
             Group group = (Group) entry.getResource();
             group = fhirMapper.setGroup(householdDTO, group);
-            group.getCharacteristic().stream().forEach(characteristicComponent -> {
+            group.getCharacteristic().forEach(characteristicComponent -> {
                 if (characteristicComponent.getValue() instanceof Reference) {
                     String valueReference = characteristicComponent.getValueReference().getReference();
                     if (valueReference.startsWith(Constants.FHIR_RESOURCE_LOCATION)) {
@@ -460,39 +460,11 @@ public class HouseholdServiceImpl implements HouseholdService {
         groupBundle.getEntry().forEach(entry -> {
             HouseholdDTO householdDTO = new HouseholdDTO();
             Group group = (Group) entry.getResource();
-            String householdId = fhirUtils.getIdFromHistoryUrl(group.getId());
-            householdDTO.setId(householdId);
-            householdDTO.setName(group.getName());
-            householdDTO.setNoOfPeople(group.getQuantity());
-            group.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)) {
-                    householdDTO.setHouseholdNo(Long.valueOf(identifier.getValue()));
-                }
-                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                    householdDTO.setVillageId(identifier.getValue());
-                }
-            });
+            fhirMapper.mapHousehold(householdDTO, group);
             List<String> memberIds = new ArrayList<>();
             List<String> memberLocationIds = new ArrayList<>();
             List<String> deviceIds = new ArrayList<>();
             group.getCharacteristic().forEach(characteristicComponent -> {
-                if (characteristicComponent.getValue() instanceof CodeableConcept || characteristicComponent.getValue() instanceof Quantity) {
-                    if (characteristicComponent.getCode().getText()
-                            .equals(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
-                        householdDTO.setOwnedHandWashingFacilityWithSoap(characteristicComponent.getValueCodeableConcept()
-                                .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                    } else if (characteristicComponent.getCode().getText()
-                            .equals(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE)) {
-                        householdDTO.setOwnedAnImprovedLatrine(characteristicComponent.getValueCodeableConcept()
-                                .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                    } else if (characteristicComponent.getCode().getText()
-                            .equals(CodeDetailsConstants.OWNED_TREATED_BED_NET)) {
-                        householdDTO.setOwnedTreatedBedNet(characteristicComponent.getValueCodeableConcept()
-                                .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                    } else if (characteristicComponent.getCode().getText().equals(CodeDetailsConstants.BED_NET_COUNT)) {
-                        householdDTO.setBedNetCount(characteristicComponent.getValueQuantity().getValue().intValue());
-                    }
-                }
                 if (characteristicComponent.getValue() instanceof Reference) {
                     String valueReference = characteristicComponent.getValueReference().getReference();
                     if (valueReference.startsWith(Constants.FHIR_RESOURCE_RELATED_PERSON)) {
@@ -560,16 +532,13 @@ public class HouseholdServiceImpl implements HouseholdService {
         if (!Objects.isNull(locations)) {
             List<String> locationIds = locations.values().stream().toList();
             Bundle locationBundle = getLocationByIds(locationIds);
-            locationBundle.getEntry().forEach(entry -> {
+            locationBundle.getEntry().stream().forEach(entry -> {
                 Location location = (Location) entry.getResource();
                 locationMap.put(fhirUtils.getIdFromHistoryUrl(location.getId()), location);
             });
-            householdList.forEach(householdDTO -> {
+            householdList.stream().forEach(householdDTO -> {
                 Location location = locationMap.get(locations.get(householdDTO.getId()));
-                householdDTO.setVillage(location.getAddress().getCity());
-                householdDTO.setLandmark(location.getAddress().getText());
-                householdDTO.setLatitude(location.getPosition().getLatitude().doubleValue());
-                householdDTO.setLongitude(location.getPosition().getLongitude().doubleValue());
+                fhirMapper.mapHousehold(householdDTO, location);
             });
         }
     }
@@ -591,11 +560,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         });
         householdList.forEach(householdDTO -> {
             Device device = deviceMap.get(devices.get(householdDTO.getId()));
-            device.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(Constants.FHIR_DEVICE_TYPE)) {
-                    householdDTO.setHeadPhoneNumber(identifier.getValue());
-                }
-            });
+            fhirMapper.mapHousehold(householdDTO, device);
         });
     }
 

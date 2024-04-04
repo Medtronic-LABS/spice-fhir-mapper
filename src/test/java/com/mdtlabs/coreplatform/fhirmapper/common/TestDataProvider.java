@@ -4,8 +4,23 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
+import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Group;
+import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.mockito.MockedStatic;
 import org.modelmapper.ModelMapper;
 
@@ -31,12 +46,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
 
@@ -88,7 +104,7 @@ public class TestDataProvider {
         user.setCountryCode(TestConstants.NAME);
         user.getRoles().add(getRole());
         user.setOrganizations(getSetOrganizations());
-        user.getSuiteAccess().add("Admin");
+        user.getSuiteAccess().add(TestConstants.ADMIN);
         user.setTimezone(getTimezone());
         return user;
     }
@@ -103,7 +119,7 @@ public class TestDataProvider {
         role.setId(TestConstants.ONE);
         role.setName(Constants.ROLE_SUPER_ADMIN);
         role.setLevel(1000l);
-        role.setSuiteAccessName("Admin");
+        role.setSuiteAccessName(TestConstants.ADMIN);
         return role;
     }
 
@@ -155,8 +171,8 @@ public class TestDataProvider {
         userDTO.setId(TestConstants.ONE);
         userDTO.setIsSuperUser(Boolean.FALSE);
         userDTO.setTenantId(TestConstants.ONE);
-        commonUtil.when(CommonUtil::getAuthToken).thenReturn("BearerTest");
-        commonUtil.when(CommonUtil::getClient).thenReturn("admin");
+        commonUtil.when(CommonUtil::getAuthToken).thenReturn(TestConstants.BEARER_TEST);
+        commonUtil.when(CommonUtil::getClient).thenReturn(TestConstants.ADMIN);
         userSelectedTenantContextHolder.when(UserSelectedTenantContextHolder::get).thenReturn(1L);
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
     }
@@ -171,6 +187,15 @@ public class TestDataProvider {
         householdDTO.setHouseholdNo(TestConstants.FIVE);
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
+        householdDTO.setVillage(TestConstants.VILLAGE);
+        householdDTO.setLandmark(TestConstants.LANDMARK);
+        householdDTO.setNoOfPeople(TestConstants.TEN);
+        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
+        householdDTO.setOwnedTreatedBedNet(true);
+        householdDTO.setOwnedAnImprovedLatrine(false);
+        householdDTO.setBedNetCount(TestConstants.TEN);
+        householdDTO.setLatitude(13.347876786892543);
+        householdDTO.setLongitude(17.803379331688296);
         householdDTO.setHouseholdMembers(List.of(getHouseHoldMember()));
         return householdDTO;
     }
@@ -292,7 +317,11 @@ public class TestDataProvider {
         householdMemberDTO.setName(TestConstants.NAME);
         householdMemberDTO.setHouseholdHeadRelationship(TestConstants.NAME);
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
-        householdMemberDTO.setPatientId("2");
+        householdMemberDTO.setPatientId(TestConstants.PATIENT_ID);
+        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
+        householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        householdMemberDTO.setVillage(TestConstants.VILLAGE);
+        householdMemberDTO.setVillageId(TestConstants.VILLAGE_ID);
         return householdMemberDTO;
     }
 
@@ -332,5 +361,128 @@ public class TestDataProvider {
         healthFacilityRequestDTO.setAddress(TestConstants.ADDRESS);
         healthFacilityRequestDTO.setUsers(List.of(getUserRequestDTO(), getUserRequestDTO()));
         return healthFacilityRequestDTO;
+    }
+
+    public static Group getGroup() {
+        Group group = new Group();
+        group.setActive(Boolean.TRUE);
+        group.setName(getHouseholdData().getName());
+        group.setType(Group.GroupType.PERSON);
+        group.setActual(Boolean.TRUE);
+        group.setQuantity(getHouseholdData().getNoOfPeople());
+        group.addIdentifier()
+                .setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
+                .setValue(getHouseholdData().getHouseholdNo().toString());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(getHouseholdData().getVillageId());
+
+        Coding coding = new Coding(TestConstants.URL, TestConstants.YES_CODE, TestConstants.YES);
+        Group.GroupCharacteristicComponent groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.setText(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
+        groupCharacteristicComponent.setCode(codeableConcept);
+        groupCharacteristicComponent.getValueCodeableConcept().addCoding(coding);
+        group.getCharacteristic().add(groupCharacteristicComponent);
+
+        groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
+        codeableConcept = new CodeableConcept();
+        codeableConcept.setText(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE);
+        groupCharacteristicComponent.setCode(codeableConcept);
+        groupCharacteristicComponent.getValueCodeableConcept().addCoding(coding);
+        group.getCharacteristic().add(groupCharacteristicComponent);
+
+        groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
+        codeableConcept = new CodeableConcept();
+        codeableConcept.setText(CodeDetailsConstants.OWNED_TREATED_BED_NET);
+        groupCharacteristicComponent.setCode(codeableConcept);
+        groupCharacteristicComponent.getValueCodeableConcept().addCoding(coding);
+        group.getCharacteristic().add(groupCharacteristicComponent);
+
+        groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
+        codeableConcept = new CodeableConcept();
+        codeableConcept.setText(CodeDetailsConstants.BED_NET_COUNT);
+        groupCharacteristicComponent.setCode(codeableConcept);
+        groupCharacteristicComponent.setValue(new Quantity(TestConstants.TEN));
+        group.getCharacteristic().add(groupCharacteristicComponent);
+        return group;
+    }
+
+    public static Patient getPatient() {
+        Patient patient = new Patient();
+        HumanName humanName = new HumanName();
+        humanName.setText(TestConstants.NAME);
+        patient.getName().add(humanName);
+        patient.setId(TestConstants.TWO_STR);
+        patient.setGender(Enumerations.AdministrativeGender.MALE);
+        ContactPoint contactPoint = new ContactPoint();
+        contactPoint.setValue(TestConstants.PHONE_NUMBER);
+        patient.getTelecom().add(contactPoint);
+        patient.setBirthDate(new Date());
+        Identifier patientId = new Identifier();
+        patientId.setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL);
+        patientId.setValue(TestConstants.PATIENT_ID);
+        patient.addIdentifier(patientId);
+        Identifier villageId = new Identifier();
+        villageId.setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL);
+        villageId.setValue(TestConstants.VILLAGE_ID);
+        patient.addIdentifier(villageId);
+        Address address = new Address();
+        address.setCity(TestConstants.VILLAGE);
+        patient.getAddress().add(address);
+        return patient;
+    }
+
+
+    public static RelatedPerson getRelatedPerson() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId(TestConstants.UNIQUE_ID);
+        HumanName name = new HumanName();
+        name.setText(TestConstants.NAME);
+        relatedPerson.setName(List.of(name));
+        relatedPerson.setPatient(new Reference(TestConstants.PATIENT_REFERENCE));
+        relatedPerson.setGender(Enumerations.AdministrativeGender.MALE);
+        relatedPerson.setActive(true);
+        relatedPerson.setBirthDate(new Date());
+        ContactPoint contactPoint = new ContactPoint();
+        contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
+        contactPoint.setValue(TestConstants.PHONE_NUMBER);
+        contactPoint.setUse(ContactPoint.ContactPointUse.HOME);
+        relatedPerson.addTelecom(contactPoint);
+        relatedPerson.addIdentifier()
+                .setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
+                .setValue(TestConstants.PATIENT_ID);
+        relatedPerson.addIdentifier()
+                .setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(TestConstants.VILLAGE_ID);
+        CodeableConcept codeableConceptRelation = new CodeableConcept();
+        Coding codingRelation = new Coding();
+        codingRelation.setSystem(FhirIdentifierConstants.RELATIONSHIP_SYSTEM_URL);
+        codingRelation.setCode(TestConstants.HOUSEHOLD_HEAD_RELATIONSHIP);
+        codeableConceptRelation.addCoding(codingRelation);
+        codeableConceptRelation.setText(TestConstants.HOUSEHOLD_HEAD_RELATIONSHIP);
+        relatedPerson.setRelationship(List.of(codeableConceptRelation));
+        relatedPerson.setAddress(List.of(new Address().setCity(TestConstants.VILLAGE)));
+        return relatedPerson;
+    }
+
+    public  static Device getDevice() {
+        Device device = new Device();
+        device.addIdentifier()
+                .setSystem(com.mdtlabs.coreplatform.fhirmapper.common.Constants.FHIR_DEVICE_TYPE)
+                .setValue(TestConstants.PHONE_NUMBER);
+        return device;
+    }
+
+    public  static Location getLocation() {
+        Location location = new Location();
+        Address address = new Address();
+        address.setCity(TestConstants.CITY);
+        address.setText(TestConstants.LANDMARK);
+        Location.LocationPositionComponent positionComponent = new Location.LocationPositionComponent();
+        positionComponent.setLatitude(12.09);
+        positionComponent.setLongitude(12.09);
+        location.setAddress(address);
+        location.setPosition(positionComponent);
+        return  location;
     }
 }

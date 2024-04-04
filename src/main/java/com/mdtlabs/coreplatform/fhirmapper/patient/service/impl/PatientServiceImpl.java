@@ -94,7 +94,7 @@ public class PatientServiceImpl implements PatientService {
         bundle.getEntry().forEach(entry -> {
             PatientDTO patientDTO = new PatientDTO();
             Patient patient = (Patient) entry.getResource();
-            patientList.add(fhirMapper.toPatients(patient, patientDTO));
+            patientList.add(fhirMapper.toPatient(patient, patientDTO));
         });
         responseMap.put(Constants.PATIENT_LIST, patientList);
         return responseMap;
@@ -119,10 +119,6 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public PatientDetailsDTO getPatientDetails(RequestDTO requestDTO) {
-        if (Objects.isNull(requestDTO.getId())) {
-            throw new DataNotAcceptableException(1009);
-        }
-
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         Bundle bundle = getPatientDetailsByPatientId(requestDTO.getPatientId());
         HouseholdDTO householdDTO;
@@ -148,7 +144,7 @@ public class PatientServiceImpl implements PatientService {
                     List.of(Constants.FHIR_RESOURCE_LOCATION));
             bundle.getEntry().forEach(entry -> {
                 Patient patient = (Patient) entry.getResource();
-                fhirMapper.toPatients(patient, patientDTO);
+                fhirMapper.toPatient(patient, patientDTO);
             });
 
             //Set patient Details
@@ -235,7 +231,7 @@ public class PatientServiceImpl implements PatientService {
         groupValue.getEntry().forEach(entry -> {
             PatientDTO patientDTO = new PatientDTO();
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
-            fhirMapper.relatedPersontoPatients(relatedPerson, patientDTO);
+            fhirMapper.relatedPersonToPatient(relatedPerson, patientDTO);
             patient.add(patientDTO);
         });
         List<PatientDTO> filteredPatient = new ArrayList<>();

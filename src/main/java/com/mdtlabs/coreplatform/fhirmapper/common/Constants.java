@@ -47,7 +47,7 @@ public class Constants {
     public static final String DIARRHOEA = "Diarrhoea";
     public static final String SIGNS = "Signs";
     public static final String BLOODY_DIARRHOEA = "BloodyDiarrhoea";
-    public static final String IS_ABLE_TO_GO_CLINIC = "isAbleToGoClinic";
+    public static final String IS_TAKEN_TO_CLINIC = "isTakenToClinic";
     public static final String ICCM = "ICCM";
     public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
     public static final String PRESENTING_COMPLAINTS = "PresentingComplaints";
@@ -118,7 +118,7 @@ public class Constants {
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
     public static final String PATIENT_LIST = "patientList";
     public static final String TOTAL_COUNT = "totalCount";
-    public static final String OTHER_SYMPTOMS="Other Symptoms";
+    public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
     public static final String SYMPTOMS="Symptoms";
     public static final String COMPLETED = "COMPLETED";
     public static final String UNKNOWN = "UNKNOWN";

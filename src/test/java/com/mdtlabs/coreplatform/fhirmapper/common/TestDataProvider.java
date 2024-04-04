@@ -243,7 +243,7 @@ public class TestDataProvider {
     public static FeverDTO getFeverDTO() {
         FeverDTO feverDTO = new FeverDTO();
         feverDTO.setHasFever(Boolean.TRUE);
-        feverDTO.setTemperature(TestConstants.ONE);
+        feverDTO.setTemperature(Double.valueOf(TestConstants.ONE));
         feverDTO.setNoOfDaysOfFever(TestConstants.ONE);
         feverDTO.setRdtTest(com.mdtlabs.coreplatform.fhirmapper.common.Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT);
         feverDTO.setAct(com.mdtlabs.coreplatform.fhirmapper.common.Constants.DISPENSED);

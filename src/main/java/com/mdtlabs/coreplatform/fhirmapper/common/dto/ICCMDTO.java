@@ -15,8 +15,6 @@ import java.util.List;
 @Data
 public class ICCMDTO {
 
-    private String type;
-
     private GeneralDangerSignsDTO generalDangerSigns;
 
     private NutritionalStatusDTO nutritionalStatusDetails;
@@ -26,7 +24,5 @@ public class ICCMDTO {
     private FeverDTO fever;
 
     private CoughDTO cough;
-
-    private List<String> symptoms;
 
 }

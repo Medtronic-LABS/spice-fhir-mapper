@@ -8,6 +8,8 @@ import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -106,14 +108,14 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle Bundle Object
      */
     private void createAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
-        if (Constants.ICCM.equals(assessmentDTO.getAssessmentType())) {
-            if (null != assessmentDTO.getAssessmentDetails().getIccm().getType()
-                    && Constants.OTHER_SYMPTOMS.equals(assessmentDTO.getAssessmentDetails().getIccm().getType())) {
-                createOtherSymptoms(assessmentDTO, bundle);
-            } else {
-                createIccmAssessment(assessmentDTO, bundle);
-                createSummary(assessmentDTO, bundle);
-            }
+        if (Constants.ICCM.equals(assessmentDTO.getAssessmentType())
+                && !Objects.isNull(assessmentDTO.getAssessmentDetails().getIccm())) {
+            createIccmAssessment(assessmentDTO, bundle);
+            createSummary(assessmentDTO, bundle);
+        } else if (Constants.OTHER_SYMPTOMS.equals(assessmentDTO.getAssessmentType())
+                && !Objects.isNull(assessmentDTO.getAssessmentDetails().getOtherSymptoms())) {
+            createOtherSymptoms(assessmentDTO, bundle);
+            createSummary(assessmentDTO, bundle);
         } else if (Constants.ANC.equals(assessmentDTO.getAssessmentType())
                 && !Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc())) {
             createANCObservation(assessmentDTO, bundle);
@@ -140,14 +142,13 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle Object
      */
     private void createOtherSymptoms(AssessmentDTO assessmentDTO, Bundle bundle) {
-        if (Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getIccm().getFever().getHasFever())) {
-            createFever(assessmentDTO, bundle);
+        OtherSymptomsDTO otherSymptomsDTO = assessmentDTO.getAssessmentDetails().getOtherSymptoms();
+        if (Boolean.TRUE.equals(otherSymptomsDTO.getFever().getHasFever())) {
+            createFever(assessmentDTO, otherSymptomsDTO.getFever(), bundle);
         }
         //createObservation for otherSymptoms
-        ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
-        Map<String, List<MetaCodeDetails>> codes = fhirUtils.getFhirCodes();
-        if (!Objects.isNull(iccmDto.getSymptoms())) {
-            createSignsObservation(iccmDto.getSymptoms(),
+        if (!Objects.isNull(otherSymptomsDTO.getSymptoms())) {
+            createSignsObservation(otherSymptomsDTO.getSymptoms(),
                     bundle,
                     assessmentDTO.getProvenance(),
                     assessmentDTO.getId(),
@@ -211,7 +212,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
 
         if (Boolean.TRUE.equals(iccmDto.getFever().getHasFever())) {
-            createFever(assessmentDTO, bundle);
+            createFever(assessmentDTO, iccmDto.getFever(), bundle);
         }
 
         if (Boolean.TRUE.equals(iccmDto.getCough().getHasCough())) {
@@ -220,7 +221,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Create Summary with fields such as  Notes, isAbleToGoClinic etc., for Assessment
+     * Create Summary with fields such as  Notes, isTakenToClinic etc., for Assessment
      *
      * @param assessmentDTO AssessmentDTO object
      * @param bundle        Bundle object
@@ -232,8 +233,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNotes(),
                 Constants.NOTES, observationSummary.getComponent());
         //set Summary Details
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getIsAbleToGoClinic(),
-                Constants.IS_ABLE_TO_GO_CLINIC, observationSummary.getComponent());
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getIsTakenToClinic(),
+                Constants.IS_TAKEN_TO_CLINIC, observationSummary.getComponent());
         fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getReferredSite(),
                 Constants.NEAREST_PHU_REFERRED_TO, observationSummary.getComponent());
         fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNextVisitDate(),
@@ -305,21 +306,26 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         fhirAssessmentMapper.createObservationComponent(iccmDto.getDiarrhoea().getIsBloodyDiarrhoea(),
                 Constants.BLOODY_DIARRHOEA, observationDiarrhoea.getComponent());
-        fhirAssessmentMapper.setQuantityToObservation(observationDiarrhoea,
-                new Quantity(iccmDto.getDiarrhoea().getNumberOfDaysDiarrhoea()),
-                Constants.NO_OF_DAYS_OF_DIARRHOEA
-        );
-        String orsStatus = iccmDto.getDiarrhoea()
-                .getOrsDispensedStatus()
-                .equalsIgnoreCase(Constants.DISPENSED) ? Constants.COMPLETED : Constants.UNKNOWN;
-        String zincStatus = iccmDto.getDiarrhoea()
-                .getZincDispensedStatus()
-                .equalsIgnoreCase(Constants.DISPENSED) ? Constants.COMPLETED : Constants.UNKNOWN;
-        observationDiarrhoea.addPartOf(new Reference(createMedicationDispense(bundle, Constants.ZINC, assessmentDTO,
-                zincStatus)));
-        observationDiarrhoea.addPartOf(new Reference(createMedicationDispense(bundle, Constants.ORS, assessmentDTO,
-                orsStatus)));
-
+        if (Objects.nonNull(iccmDto.getDiarrhoea().getNumberOfDaysDiarrhoea())) {
+            fhirAssessmentMapper.setQuantityToObservation(observationDiarrhoea,
+                    new Quantity(iccmDto.getDiarrhoea().getNumberOfDaysDiarrhoea()),
+                    Constants.NO_OF_DAYS_OF_DIARRHOEA
+            );
+        }
+        if (Objects.nonNull(iccmDto.getDiarrhoea().getOrsDispensedStatus())) {
+            String orsStatus = iccmDto.getDiarrhoea()
+                    .getOrsDispensedStatus()
+                    .equalsIgnoreCase(Constants.DISPENSED) ? Constants.COMPLETED : Constants.UNKNOWN;
+            observationDiarrhoea.addPartOf(new Reference(createMedicationDispense(bundle, Constants.ORS, assessmentDTO,
+                    orsStatus)));
+        }
+        if (Objects.nonNull(iccmDto.getDiarrhoea().getZincDispensedStatus())) {
+            String zincStatus = iccmDto.getDiarrhoea()
+                    .getZincDispensedStatus()
+                    .equalsIgnoreCase(Constants.DISPENSED) ? Constants.COMPLETED : Constants.UNKNOWN;
+            observationDiarrhoea.addPartOf(new Reference(createMedicationDispense(bundle, Constants.ZINC, assessmentDTO,
+                    zincStatus)));
+        }
         if (!Objects.isNull(iccmDto.getDiarrhoea().getDiarrhoeaSigns())) {
             String signReference = createSignsObservation(iccmDto.getDiarrhoea().getDiarrhoeaSigns(),
                     bundle,
@@ -444,37 +450,43 @@ public class AssessmentServiceImpl implements AssessmentService {
      * Create Observation For Fever
      *
      * @param assessmentDTO Assessment Details
+     * @param feverDTO      Fever Details
      * @param bundle        Bundle Object
      */
-    public void createFever(AssessmentDTO assessmentDTO, Bundle bundle) {
-        ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
+    public void createFever(AssessmentDTO assessmentDTO, FeverDTO feverDTO, Bundle bundle) {
         String uuid = fhirUtils.getUniqueId();
-        Quantity quantityMap = new Quantity();
         Observation observationFever = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
                 Constants.FEVER);
-        createDiagnosticReport(bundle, Constants.RDT_TEST, assessmentDTO, iccmDto.getFever().getRdtTest(),
+        createDiagnosticReport(bundle, Constants.RDT_TEST, assessmentDTO, feverDTO.getRdtTest(),
                 StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
                         Constants.FORWARD_SLASH,
                         Constants.FHIR_BASE_URL,
                         uuid));
-        fhirAssessmentMapper.setQuantityToObservation(observationFever,
-                new Quantity(iccmDto.getFever().getNoOfDaysOfFever()),
-                Constants.NO_OF_DAYS_OF_FEVER
-        );
-        String actStatus = iccmDto.getFever().getAct().equalsIgnoreCase(Constants.DISPENSED) ?
-                Constants.COMPLETED : Constants.UNKNOWN;
-        observationFever.addPartOf(new Reference(createMedicationDispense(bundle,
-                Constants.ACT,
-                assessmentDTO,
-                actStatus)));
-        quantityMap.setValue(iccmDto.getFever().getTemperature());
-        quantityMap.setSystem(Constants.TEMPERATURE_SYSTEM);
-        quantityMap.setUnit(Constants.TEMPERATURE_UNIT);
-        quantityMap.setCode(Constants.TEMPERATURE_CODE);
-        fhirAssessmentMapper.setQuantityToObservation(observationFever,
-                quantityMap,
-                Constants.TEMPERATURE
-        );
+        if (Objects.nonNull(feverDTO.getNoOfDaysOfFever())) {
+            fhirAssessmentMapper.setQuantityToObservation(observationFever,
+                    new Quantity(feverDTO.getNoOfDaysOfFever()),
+                    Constants.NO_OF_DAYS_OF_FEVER
+            );
+        }
+        if (Objects.nonNull(feverDTO.getAct())) {
+            String actStatus = feverDTO.getAct().equalsIgnoreCase(Constants.DISPENSED) ?
+                    Constants.COMPLETED : Constants.UNKNOWN;
+            observationFever.addPartOf(new Reference(createMedicationDispense(bundle,
+                    Constants.ACT,
+                    assessmentDTO,
+                    actStatus)));
+        }
+        if (Objects.nonNull(feverDTO.getTemperature())) {
+            Quantity quantityMap = new Quantity();
+            quantityMap.setValue(feverDTO.getTemperature());
+            quantityMap.setSystem(Constants.TEMPERATURE_SYSTEM);
+            quantityMap.setUnit(Constants.TEMPERATURE_UNIT);
+            quantityMap.setCode(Constants.TEMPERATURE_CODE);
+            fhirAssessmentMapper.setQuantityToObservation(observationFever,
+                    quantityMap,
+                    Constants.TEMPERATURE
+            );
+        }
         String feverUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
         String fullFeverUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
@@ -496,19 +508,25 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation observationCough = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.COUGH,
                 Constants.COUGH);
-        fhirAssessmentMapper.setQuantityToObservation(observationCough,
-                new Quantity(iccmDto.getCough().getNoOfDaysOfCough()),
-                Constants.NO_OF_DAYS_OF_COUGH
-        );
-        fhirAssessmentMapper.setQuantityToObservation(observationCough,
-                new Quantity(iccmDto.getCough().getBreathPerMinute()),
-                Constants.BREATH_PER_MINUTE
-        );
-        String amoxicillinStatus = iccmDto.getCough()
-                .getAmoxicillin()
-                .equalsIgnoreCase(Constants.DISPENSED) ? Constants.COMPLETED : Constants.UNKNOWN;
-        observationCough.addPartOf(new Reference(createMedicationDispense(bundle, Constants.AMOXICILLIN,
-                assessmentDTO, amoxicillinStatus)));
+        if (Objects.nonNull(iccmDto.getCough().getNoOfDaysOfCough())) {
+            fhirAssessmentMapper.setQuantityToObservation(observationCough,
+                    new Quantity(iccmDto.getCough().getNoOfDaysOfCough()),
+                    Constants.NO_OF_DAYS_OF_COUGH
+            );
+        }
+        if (Objects.nonNull(iccmDto.getCough().getBreathPerMinute())) {
+            fhirAssessmentMapper.setQuantityToObservation(observationCough,
+                    new Quantity(iccmDto.getCough().getBreathPerMinute()),
+                    Constants.BREATH_PER_MINUTE
+            );
+        }
+        if (Objects.nonNull(iccmDto.getCough().getAmoxicillin())) {
+            String amoxicillinStatus = iccmDto.getCough()
+                    .getAmoxicillin()
+                    .equalsIgnoreCase(Constants.DISPENSED) ? Constants.COMPLETED : Constants.UNKNOWN;
+            observationCough.addPartOf(new Reference(createMedicationDispense(bundle, Constants.AMOXICILLIN,
+                    assessmentDTO, amoxicillinStatus)));
+        }
         fhirAssessmentMapper.createObservationComponent(iccmDto.getCough().getChestInDrawing(), Constants.CHEST_DRAWING,
                 observationCough.getComponent());
         String coughUrl = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,

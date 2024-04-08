@@ -22,6 +22,7 @@ public class Constants {
     public static final String VERTICAL_BAR = "|";
     public static final int ZERO = 0;
     public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
+    public static final String CREATED = "Created";
     public static final String ID = "id";
     public static final String MEMBER_ID = "memberId";
     public static final String DATE = "date";
@@ -127,6 +128,8 @@ public class Constants {
     public static final String PNC = "PNC";
     public static final String CHILDHOOD_VISIT = "CHILDHOOD-VISIT";
     public static final String PERSONAL = "personal";
+    public static final String MEDICAL_REVIEW = "medicalReview";
+    public static final String ASSESSMENT = "assessment";
     public static final String FAMILY_MEMBER = "family member";
     public static final String FRIEND = "friend";
     public static final String MALE = "male";

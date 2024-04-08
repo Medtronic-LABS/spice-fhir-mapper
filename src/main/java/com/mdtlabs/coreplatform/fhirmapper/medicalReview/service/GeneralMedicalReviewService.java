@@ -1,0 +1,30 @@
+package com.mdtlabs.coreplatform.fhirmapper.medicalReview.service;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+
+/**
+ * <p>
+ * This class is a service class to perform operation on GeneralMedicalReview
+ * operations.
+ * </p>
+ *
+ * @author Nandhakumar Karthikeyan created on Mar 20, 2024
+ */
+public interface GeneralMedicalReviewService {
+
+    /**
+     * Create General Medical Review
+     * @param generalMedicalReviewDTO Medical Review Details
+     * @return GeneralMedicalReviewDTO
+     */
+    GeneralMedicalReviewDTO createGeneralMedicalReview(GeneralMedicalReviewDTO generalMedicalReviewDTO);
+
+    /**
+     * Get Medical Review Summary
+     * @param id EncounterId
+     * @return Summary Details
+     */
+    GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id);
+
+}

@@ -12,6 +12,7 @@ public class TestConstants {
     public static final int TEN = 10;
     public static final Long ZERO = 0L;
     public static final Long ONE = 1L;
+    public static final Double ONE_DOUBLE = 1.1;
     public static final Long TWO = 2L;
     public static final Long FIVE = 5L;
     public static final String USER_NAME = "ghana_physicianprescriber@spice.mdt";
@@ -21,6 +22,9 @@ public class TestConstants {
     public static final String GENDER = "male";
     public static final String FHIR_SERVER_URL = "fhirServerUrl";
     public static final String URL = "url";
+    public static final String ACTIVE_UPPER = "ACTIVE";
+    public static final String COMPLETED_UPPER = "COMPLETED";
+    public static final String NOT_APPLICABLE = "N/A";
     public static final String ONE_STR = "1";
     public static final String TWO_STR = "2";
     public static final String UNIQUE_ID = "abcd-efgh-ijkl-mnop";

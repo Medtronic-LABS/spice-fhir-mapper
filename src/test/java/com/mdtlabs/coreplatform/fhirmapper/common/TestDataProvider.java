@@ -212,6 +212,8 @@ public class TestDataProvider {
         assessmentDTO.setCodes(Map.of());
         assessmentDTO.setReferred(Boolean.TRUE);
         assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
+        assessmentDTO.setLatitude(TestConstants.ONE_DOUBLE);
+        assessmentDTO.setLongitude(TestConstants.ONE_DOUBLE);
         assessmentDTO.setProvenance(getProvenance());
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         ICCMDTO iccmdto = new ICCMDTO();

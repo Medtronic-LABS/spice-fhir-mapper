@@ -59,7 +59,7 @@ public class FhirUtils {
             Map<String, Object> fhirRes = (Map<String, Object>) entry;
             if (!Objects.isNull(fhirRes.get(Constants.RESPONSE))) {
                 Map<String, Object> res = (Map<String, Object>) fhirRes.get(Constants.RESPONSE);
-                if (!Objects.isNull(res.get(Constants.STATUS))) {
+                if (!Objects.isNull(res.get(Constants.STATUS)) && res.get(Constants.STATUS).toString().contains(Constants.CREATED)) {
                     String locationString = !Objects.isNull(res.get(Constants.LOCATION)) ? res.get(Constants.LOCATION)
                             .toString() : "";
                     String[] parts = locationString.split(Constants.FORWARD_SLASH);

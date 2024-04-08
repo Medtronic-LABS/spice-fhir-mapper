@@ -21,6 +21,8 @@ public class DiarrhoeaDTO {
 
     private List<String> diarrhoeaSigns;
 
+    private String otherSigns;
+
     private String zincDispensedStatus;
 
     private String orsDispensedStatus;

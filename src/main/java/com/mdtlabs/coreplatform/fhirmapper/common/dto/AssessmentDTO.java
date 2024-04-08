@@ -60,7 +60,7 @@ public class AssessmentDTO {
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
         encounterDetailsDTO.setId(this.id);
         encounterDetailsDTO.setLatitude(this.latitude);
-        encounterDetailsDTO.setLatitude(this.longitude);
+        encounterDetailsDTO.setLongitude(this.longitude);
         encounterDetailsDTO.setHouseholdId(this.householdId);
         encounterDetailsDTO.setEndTime(this.endTime);
         encounterDetailsDTO.setStartTime(this.startTime);

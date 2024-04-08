@@ -147,12 +147,13 @@ public class AssessmentServiceImpl implements AssessmentService {
             createFever(assessmentDTO, otherSymptomsDTO.getFever(), bundle);
         }
         //createObservation for otherSymptoms
-        if (!Objects.isNull(otherSymptomsDTO.getSymptoms())) {
-            createSignsObservation(otherSymptomsDTO.getSymptoms(),
-                    bundle,
-                    assessmentDTO.getProvenance(),
-                    assessmentDTO.getId(),
-                    assessmentDTO.getPatientReference());
+        if (!Objects.isNull(otherSymptomsDTO.getSignsAndSymptoms())) {
+            Observation observation = fhirAssessmentMapper.createSignsObservation(otherSymptomsDTO.getSignsAndSymptoms().getSymptoms(),
+                    assessmentDTO.getPatientReference(), assessmentDTO.getId(), Constants.SIGNS,
+                    otherSymptomsDTO.getSignsAndSymptoms().getOtherConcerningSymptoms());
+            if (!Objects.isNull(observation)) {
+                fhirAssessmentMapper.addObservationToBundle(observation, bundle, assessmentDTO.getProvenance());
+            }
         }
     }
 
@@ -327,46 +328,17 @@ public class AssessmentServiceImpl implements AssessmentService {
                     zincStatus)));
         }
         if (!Objects.isNull(iccmDto.getDiarrhoea().getDiarrhoeaSigns())) {
-            String signReference = createSignsObservation(iccmDto.getDiarrhoea().getDiarrhoeaSigns(),
-                    bundle,
-                    assessmentDTO.getProvenance(),
-                    assessmentDTO.getId(),
-                    assessmentDTO.getPatientReference());
-            observationDiarrhoea.addHasMember(new Reference(signReference));
+            Observation observation = fhirAssessmentMapper.createSignsObservation(iccmDto.getDiarrhoea().getDiarrhoeaSigns(),
+                    assessmentDTO.getPatientReference(), assessmentDTO.getId(), Constants.SIGNS,
+                    iccmDto.getDiarrhoea().getOtherSigns());
+            if (!Objects.isNull(observation)) {
+                String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                        assessmentDTO.getProvenance());
+                observationDiarrhoea.addHasMember(new Reference(signReference));
+            }
         }
         fhirUtils.setBundle(urlDiarrhoea, fullUrlDiarrhoea, Bundle.HTTPVerb.POST, observationDiarrhoea, bundle,
                 assessmentDTO.getProvenance());
-    }
-
-    /**
-     * Create Observation for Symptoms list
-     *
-     * @param signs              List of symptoms
-     * @param bundle             Bundle Object
-     * @param provenance         created user Details
-     * @param encounterReference encounter Reference
-     * @return Observation Reference
-     */
-    private String createSignsObservation(List<String> signs, Bundle bundle, ProvenanceDTO provenance,
-                                          String encounterReference, String patientReference) {
-        String uuidSign = fhirUtils.getUniqueId();
-        Observation observation = new Observation();
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(Constants.SIGNS);
-        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.setEncounter(new Reference(encounterReference));
-        observation.setSubject(new Reference(patientReference));
-        signs.forEach(sign -> {
-            fhirAssessmentMapper.createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
-        });
-
-        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
-                Constants.FHIR_BASE_URL, uuidSign);
-        fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidSign),
-                Bundle.HTTPVerb.POST,
-                observation,
-                bundle,
-                provenance);
-        return urlSign;
     }
 
     /**

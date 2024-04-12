@@ -9,6 +9,7 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
@@ -21,7 +22,6 @@ import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
@@ -31,7 +31,7 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
-import org.hl7.fhir.r4.model.Type;
+import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -43,7 +43,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
@@ -383,6 +382,7 @@ public class FhirAssessmentMapper {
      *
      * @param assessmentDTO  Assessment Details
      * @param medicationName Medication Name
+     * @param status         Coding name
      * @return FHIR MedicationRequest Object
      */
     public MedicationDispense setMedicationDispense(AssessmentDTO assessmentDTO, String medicationName, String status) {
@@ -627,4 +627,22 @@ public class FhirAssessmentMapper {
         return id;
     }
 
+    /**
+     * Saves observations with a list of string values.
+     * This method constructs observation resources for each string value in the list
+     * and sets them as components of the main observation.
+     *
+     * @param values The list of string values to be saved as observations.
+     */
+    public void saveObservationWithList(List<String> values) {
+        Observation observation = new Observation();
+        observation.setStatus(Observation.ObservationStatus.FINAL);
+        // Add components for each string value
+        for (String value : values) {
+            Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+            component.setCode(new CodeableConcept().setText("Value"));
+            component.setValue(new StringType(value));
+            observation.addComponent(component);
+        }
+    }
 }

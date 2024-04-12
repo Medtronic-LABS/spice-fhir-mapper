@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalReview.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -45,5 +46,16 @@ public interface MedicalReviewPregnancyANCService {
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
     public ResponseEntity<FhirResponseDTO> addPatientReference(@RequestBody MedicalReviewDTO medicalReviewDTO);
+
+    /**
+     * Retrieves pregnancy summary details for a medical review based on the given identifier.
+     * <p>
+     * This method fetches and returns pregnancy summary details related to a specific medical review.
+     * It takes an identifier as input to locate the desired medical review.
+     *
+     * @param id The unique identifier of the medical review.
+     * @return MedicalReviewPregnancySummaryDetailsDTO containing pregnancy summary details.
+     */
+    public MedicalReviewPregnancySummaryDetailsDTO getMedicalReviewDetails(String id);
 
 }

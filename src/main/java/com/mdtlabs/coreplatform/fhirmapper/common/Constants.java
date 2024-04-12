@@ -53,6 +53,9 @@ public class Constants {
     public static final String ICCM = "ICCM";
     public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
     public static final String PRESENTING_COMPLAINTS = "PresentingComplaints";
+    public static final String OBSTETRICS_EXAMINATION = "ObstetricsExamination";
+    public static final String FUNDAL_HEIGHT = "FundalHeight";
+    public static final String FETAL_HEART_RATE = "FetalHeartRate";
     public static final String SYSTEMIC_EXAMINATIONS = "SystemicExaminations";
     public static final String CLINICAL_NOTES = "ClinicalNotes";
     public static final String SUMMARY = "Summary";

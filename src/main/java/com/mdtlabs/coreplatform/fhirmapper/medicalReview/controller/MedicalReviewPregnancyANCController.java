@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalReview.controller;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalReview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewDTO;
@@ -55,7 +56,6 @@ public class MedicalReviewPregnancyANCController {
         return medicalReviewService.createValueObservation(observationDTO);
     }
 
-
     /**
      * Endpoint for saving medical review data.
      * This method handles HTTP POST requests to save medical review data.
@@ -80,5 +80,16 @@ public class MedicalReviewPregnancyANCController {
     @PostMapping("/patient-status")
     public ResponseEntity<FhirResponseDTO> getPatientStatus(@RequestBody MedicalReviewDTO medicalReviewDTO) {
         return medicalReviewService.addPatientReference(medicalReviewDTO);
+    }
+
+    /**
+     * POST endpoint to retrieve pregnancy summary details for antenatal care.
+     *
+     * @param id The unique identifier for the medical review.
+     * @return MedicalReviewPregnancySummaryDetailsDTO containing pregnancy summary details.
+     */
+    @PostMapping("/pregnancy-anc-summary")
+    public MedicalReviewPregnancySummaryDetailsDTO getMedicalReviewDetails(String id) {
+        return medicalReviewService.getMedicalReviewDetails(id);
     }
 }

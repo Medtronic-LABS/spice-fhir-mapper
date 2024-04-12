@@ -209,6 +209,10 @@ public class FhirMapper {
                     .setValue(member.getPatientId());
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                     .setValue(member.getVillageId());
+            if (Objects.nonNull(member.getHouseholdId())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
+                        .setValue(member.getHouseholdId());
+            }
         }
 
         if (!Objects.isNull(member.getHouseholdHeadRelationship())) {
@@ -477,10 +481,6 @@ public class FhirMapper {
                 .getText() : null);
         householdMemberDTO.setPhoneNumber((!Objects.isNull(relatedPerson.getTelecom())
                 && !relatedPerson.getTelecom().isEmpty()) ? relatedPerson.getTelecom().getFirst().getValue() : null);
-        householdMemberDTO.setPatientId((!Objects.isNull(relatedPerson.getIdentifier())
-                && !relatedPerson.getIdentifier().isEmpty()) ? relatedPerson.getIdentifier()
-                .getFirst()
-                .getValue() : null);
         householdMemberDTO.setId(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
         householdMemberDTO.setVillage((!Objects.isNull(relatedPerson.getAddress())
                 && !relatedPerson.getAddress().isEmpty()) ? relatedPerson.getAddress().getFirst().getCity() : null);
@@ -488,9 +488,10 @@ public class FhirMapper {
             relatedPerson.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
                     householdMemberDTO.setPatientId(identifier.getValue());
-                }
-                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                     householdMemberDTO.setVillageId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
+                    householdMemberDTO.setHouseholdId(identifier.getValue());
                 }
             });
         }

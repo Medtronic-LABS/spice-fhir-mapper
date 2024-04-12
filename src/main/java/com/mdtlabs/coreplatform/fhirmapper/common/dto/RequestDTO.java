@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import lombok.Data;
 
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -32,5 +33,9 @@ public class RequestDTO {
     private int limit;
 
     private ProvenanceDTO provenance;
+
+    private Date lastSyncedTime;
+
+    private String lastSyncedUserId;
 
 }

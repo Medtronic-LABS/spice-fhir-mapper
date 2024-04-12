@@ -99,4 +99,15 @@ public class HouseholdController {
         return householdService.getHouseholdList(request);
     }
 
+    /**
+     * Retrieve household member list.
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdMemberDTO List
+     */
+    @PostMapping("/member/list")
+    public List<HouseholdMemberDTO> getHouseholdMemberList(@RequestBody RequestDTO request) {
+        return householdService.getHouseholdMemberList(request);
+    }
+
 }

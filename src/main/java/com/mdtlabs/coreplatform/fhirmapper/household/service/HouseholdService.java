@@ -77,6 +77,14 @@ public interface HouseholdService {
     List<HouseholdDTO> getHouseholdList(RequestDTO request);
 
     /**
+     * Retrieve household member list.
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdMemberDTO List
+     */
+    List<HouseholdMemberDTO> getHouseholdMemberList(RequestDTO request);
+
+    /**
      * get Household Details ny PatientId
      *
      * @param patientId patient Id

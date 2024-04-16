@@ -10,6 +10,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common;
 public class FhirIdentifierConstants {
 
     public static final String PATIENT_ID_SYSTEM_URL = "http://mdtlabs.com/patient-id";
+    public static final String MOTHER_PATIENT_ID_SYSTEM_URL = "http://mdtlabs.com/mother-patient-id";
     public static final String VILLAGE_SYSTEM_URL = "http://mdtlabs.com/village";
     public static final String OBSERVATION_TYPE_SYSTEM_URL = "http://mdtlabs.com/observation-type";
     public static final String VISIT_NUMBER_SYSTEM_URL = "http://mdtlabs.com/visit-count";

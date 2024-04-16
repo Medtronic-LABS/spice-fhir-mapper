@@ -213,6 +213,10 @@ public class FhirMapper {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
                         .setValue(member.getHouseholdId());
             }
+            if(member.getIsChild() && !Objects.isNull(member.getMotherPatientId())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)
+                        .setValue(member.getMotherPatientId());
+            }
         }
 
         if (!Objects.isNull(member.getHouseholdHeadRelationship())) {
@@ -405,9 +409,10 @@ public class FhirMapper {
             patient.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
                     patientDTO.setPatientId(identifier.getValue());
-                }
-                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                     patientDTO.setVillageId(identifier.getValue());
+                } else if(identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
+                    patientDTO.setMotherPatientId(identifier.getValue());
                 }
             });
         }
@@ -447,9 +452,12 @@ public class FhirMapper {
             relatedPerson.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
                     patientDTO.setPatientId(identifier.getValue());
-                }
-                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                     patientDTO.setVillageId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
+                    patientDTO.setHouseholdId(identifier.getValue());
+                } else if(identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
+                    patientDTO.setMotherPatientId(identifier.getValue());
                 }
             });
         }
@@ -492,6 +500,8 @@ public class FhirMapper {
                     householdMemberDTO.setVillageId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
                     householdMemberDTO.setHouseholdId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
+                    householdMemberDTO.setMotherPatientId(identifier.getValue());
                 }
             });
         }

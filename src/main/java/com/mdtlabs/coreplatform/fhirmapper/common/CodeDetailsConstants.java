@@ -26,6 +26,8 @@ public class CodeDetailsConstants {
     public static final String PLACE_OF_DELIVERY = "placeOfDelivery";
     public static final String EATS_4GROUP_IRON_VITA_RICH_FOODS = "eats4GroupIronVitARichFoods";
     public static final String GESTATIONAL_AGE = "gestationalAge";
+    public static final String NO_OF_NEONATES = "noOfNeonates";
+    public static final String DATE_OF_DELIVERY = "dateOfDelivery";
     public static final String CHLORHEXIDINE = "chlorhexidine";
     public static final String FATHER_PRESENT = "fatherPresent";
     public static final String EXCLUSIVELY_BREASTFEEDING = "exclusivelyBreastfeeding";

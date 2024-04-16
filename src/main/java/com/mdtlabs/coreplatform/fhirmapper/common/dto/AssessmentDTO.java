@@ -1,12 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import lombok.Data;
-
 import java.util.Date;
-import java.util.List;
-import java.util.Map;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
+import lombok.Data;
 
 /**
  * <p>
@@ -40,8 +36,6 @@ public class AssessmentDTO {
 
     private boolean referred;
 
-    private String referredSiteId;
-
     private String referredReasons;
 
     private String visitCount;
@@ -51,8 +45,6 @@ public class AssessmentDTO {
     private Double latitude;
 
     private Double longitude;
-
-    private Map<String, List<MetaCodeDetails>> codes;
 
     private SummaryDTO summary;
 

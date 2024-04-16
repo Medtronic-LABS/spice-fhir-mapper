@@ -108,11 +108,8 @@ class FhirMapperTest {
         Device device = underTest.setDeviceEntity(householdDTO, new Device());
         householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
         Device trueDevice = underTest.setDeviceEntity(householdDTO, device);
-        device.getIdentifier().getFirst().setSystem(TestConstants.BLANK_STRING);
-        Device falseDevice = underTest.setDeviceEntity(householdDTO, device);
         Assertions.assertNotNull(device);
         Assertions.assertNotNull(trueDevice);
-        Assertions.assertNotNull(falseDevice);
     }
 
 

@@ -208,8 +208,6 @@ public class TestDataProvider {
     public static AssessmentDTO getAssessmentDTO() {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
         assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
-        assessmentDTO.setReferredSiteId(TestConstants.ONE.toString());
-        assessmentDTO.setCodes(Map.of());
         assessmentDTO.setReferred(Boolean.TRUE);
         assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
         assessmentDTO.setLatitude(TestConstants.ONE_DOUBLE);
@@ -236,15 +234,13 @@ public class TestDataProvider {
     public static AssessmentDTO getAssessmentDTOAnc() {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
         assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
-        assessmentDTO.setReferredSiteId(TestConstants.ONE.toString());
-        assessmentDTO.setCodes(Map.of());
         assessmentDTO.setReferred(Boolean.TRUE);
         assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
         assessmentDTO.setProvenance(getProvenance());
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         AncDTO ancDTO = new AncDTO();
         ancDTO.setBirthPlanMade(Boolean.TRUE);
-        ancDTO.setDangerSigns(List.of(TestConstants.COUNTRY));
+        ancDTO.setAncSigns(List.of(TestConstants.COUNTRY));
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
         return assessmentDTO;
     }

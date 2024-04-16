@@ -131,7 +131,7 @@ public class Constants {
     public static final String UNKNOWN = "UNKNOWN";
     public static final String ANC = "ANC";
     public static final String PNC = "PNC";
-    public static final String CHILDHOOD_VISIT = "CHILDHOOD-VISIT";
+    public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
     public static final String PERSONAL = "personal";
     public static final String MEDICAL_REVIEW = "medicalReview";
     public static final String ASSESSMENT = "assessment";

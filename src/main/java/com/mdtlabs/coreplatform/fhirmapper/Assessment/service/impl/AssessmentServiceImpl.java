@@ -8,8 +8,7 @@ import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -30,7 +29,6 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
@@ -38,12 +36,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -79,7 +78,6 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        assessmentDTO.setCodes(fhirUtils.getCodeDetails());
 
         //Create Patient
         if (assessmentDTO.isReferred() && (Objects.isNull(assessmentDTO.getPatientReference()) || Objects.isNull(
@@ -108,30 +106,40 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle Bundle Object
      */
     private void createAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
-        if (Constants.ICCM.equals(assessmentDTO.getAssessmentType())
-                && !Objects.isNull(assessmentDTO.getAssessmentDetails().getIccm())) {
-            createIccmAssessment(assessmentDTO, bundle);
-            createSummary(assessmentDTO, bundle);
-        } else if (Constants.OTHER_SYMPTOMS.equals(assessmentDTO.getAssessmentType())
-                && !Objects.isNull(assessmentDTO.getAssessmentDetails().getOtherSymptoms())) {
-            createOtherSymptoms(assessmentDTO, bundle);
-            createSummary(assessmentDTO, bundle);
-        } else if (Constants.ANC.equals(assessmentDTO.getAssessmentType())
-                && !Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc())) {
-            createANCObservation(assessmentDTO, bundle);
-            createSummary(assessmentDTO, bundle);
-        } else if (Constants.PNC.equals(assessmentDTO.getAssessmentType())) {
-            if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getPncMother())) {
-                createPNCMotherObservation(assessmentDTO, bundle);
-            }
-            if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getPncNeonatal())) {
-                createPNCNeonatalObservation(assessmentDTO, bundle);
-            }
-            createSummary(assessmentDTO, bundle);
-        } else if (Constants.CHILDHOOD_VISIT.equals(assessmentDTO.getAssessmentType())
-                && !Objects.isNull(assessmentDTO.getAssessmentDetails().getPncChild())) {
-            createPNCChildObservation(assessmentDTO, bundle);
-            createSummary(assessmentDTO, bundle);
+        switch (assessmentDTO.getAssessmentType()) {
+            case Constants.ICCM:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getIccm())) {
+                    createIccmAssessment(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                }
+                break;
+            case Constants.OTHER_SYMPTOMS:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getOtherSymptoms())) {
+                    createOtherSymptoms(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                }
+                break;
+            case Constants.ANC:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc())) {
+                    createANCObservation(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                }
+                break;
+            case Constants.PNC:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother())) {
+                    createPNCMotherObservation(assessmentDTO, bundle);
+                }
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncNeonatal())) {
+                    createPNCNeonatalObservation(assessmentDTO, bundle);
+                }
+                createSummary(assessmentDTO, bundle);
+                break;
+            case Constants.CHILDHOOD_VISIT:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild())) {
+                    createPNCChildObservation(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                }
+                break;
         }
     }
 
@@ -176,7 +184,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Constants.FORWARD_SLASH, assessmentDTO.getProvenance().getUserId())));
         serviceRequest.setEncounter(new Reference(assessmentDTO.getId()));
         serviceRequest.setOccurrence(new DateTimeType(assessmentDTO.getSummary().getNextVisitDate()));
-
+        serviceRequest.setNote(
+                List.of(new Annotation().setText(assessmentDTO.getSummary().getNotes())));
         if (assessmentDTO.isReferred()) {
             serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
             serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
@@ -568,12 +577,16 @@ public class AssessmentServiceImpl implements AssessmentService {
                 CodeDetailsConstants.TAKES_FANCIDAR_TABLETS,
                 assessment,
                 fancidarTabletStatus)));
-        if (!Objects.isNull(anc.getDangerSigns()) && !anc.getDangerSigns().isEmpty()) {
-            Observation signs = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.ANC_SIGNS, CodeDetailsConstants.ANC_SIGNS);;
-            signs.addHasMember(new Reference(refUrl));
-            createDangerSigns(anc.getDangerSigns(), assessment.getId(), signs);
-            fhirAssessmentMapper.addObservationToBundle(signs, bundle, assessment.getProvenance());
+        if (!Objects.isNull(anc.getAncSigns()) && !anc.getAncSigns().isEmpty()) {
+            Observation observation =
+                    fhirAssessmentMapper.createSignsObservation(anc.getAncSigns(),
+                    assessment.getPatientReference(), assessment.getId(), Constants.SIGNS,
+                    anc.getOtherSigns());
+            if (!Objects.isNull(observation)) {
+                String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                        assessment.getProvenance());
+                ancObservation.addHasMember(new Reference(signReference));
+            }
         }
     }
 
@@ -649,12 +662,16 @@ public class AssessmentServiceImpl implements AssessmentService {
                 CodeDetailsConstants.PNC, CodeDetailsConstants.PNC);
         pncObservation.setComponent(createComponentsForPncMother(pnc));
         String refUrl = fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle, assessment.getProvenance());
-        if (!Objects.isNull(pnc.getDangerSigns()) && !pnc.getDangerSigns().isEmpty()) {
-            Observation signs = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.PNC, CodeDetailsConstants.PNC);
-            createDangerSigns(pnc.getDangerSigns(), assessment.getId(), signs);
-            signs.addHasMember(new Reference(refUrl));
-            fhirAssessmentMapper.addObservationToBundle(signs, bundle, assessment.getProvenance());
+        if (!Objects.isNull(pnc.getPncMotherSigns()) && !pnc.getPncMotherSigns().isEmpty()) {
+            Observation observation =
+                    fhirAssessmentMapper.createSignsObservation(pnc.getPncMotherSigns(),
+                            assessment.getPatientReference(), assessment.getId(), Constants.SIGNS,
+                            pnc.getOtherSigns());
+            if (!Objects.isNull(observation)) {
+                String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                        assessment.getProvenance());
+                pncObservation.addHasMember(new Reference(signReference));
+            }
         }
 
     }
@@ -671,12 +688,16 @@ public class AssessmentServiceImpl implements AssessmentService {
                 CodeDetailsConstants.PNC_NEONATAL, CodeDetailsConstants.PNC_NEONATAL);
         pncObservation.setComponent(createComponentsForPncNeonatal(pnc));
         String refUrl = fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle, assessment.getProvenance());
-        if (!Objects.isNull(pnc.getDangerSigns()) && !pnc.getDangerSigns().isEmpty()) {
-            Observation signs = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.PNC_NEONATAL, CodeDetailsConstants.PNC_NEONATAL);
-            createDangerSigns(pnc.getDangerSigns(), assessment.getId(), signs);
-            signs.addHasMember(new Reference(refUrl));
-            fhirAssessmentMapper.addObservationToBundle(signs, bundle, assessment.getProvenance());
+        if (!Objects.isNull(pnc.getPncNeonatalSigns()) && !pnc.getPncNeonatalSigns().isEmpty()) {
+            Observation observation =
+                    fhirAssessmentMapper.createSignsObservation(pnc.getPncNeonatalSigns(),
+                            assessment.getPatientReference(), assessment.getId(), Constants.SIGNS,
+                            pnc.getOtherSigns());
+            if (!Objects.isNull(observation)) {
+                String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                        assessment.getProvenance());
+                pncObservation.addHasMember(new Reference(signReference));
+            }
         }
     }
 
@@ -692,12 +713,16 @@ public class AssessmentServiceImpl implements AssessmentService {
                 CodeDetailsConstants.PNC_CHILD, CodeDetailsConstants.PNC_CHILD);
         pncObservation.setComponent(createComponentsForPncChild(pnc));
         String refUrl = fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle, assessment.getProvenance());
-        if (!Objects.isNull(pnc.getDangerSigns()) && !pnc.getDangerSigns().isEmpty()) {
-            Observation signs = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.PNC_CHILD, CodeDetailsConstants.PNC_CHILD);
-            createDangerSigns(pnc.getDangerSigns(), assessment.getId(), signs);
-            signs.addHasMember(new Reference(refUrl));
-            fhirAssessmentMapper.addObservationToBundle(signs, bundle, assessment.getProvenance());
+        if (!Objects.isNull(pnc.getPncChildSigns()) && !pnc.getPncChildSigns().isEmpty()) {
+            Observation observation =
+                    fhirAssessmentMapper.createSignsObservation(pnc.getPncChildSigns(),
+                            assessment.getPatientReference(), assessment.getId(), Constants.SIGNS,
+                            pnc.getOtherSigns());
+            if (!Objects.isNull(observation)) {
+                String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                        assessment.getProvenance());
+                pncObservation.addHasMember(new Reference(signReference));
+            }
         }
     }
 
@@ -710,6 +735,12 @@ public class AssessmentServiceImpl implements AssessmentService {
     private List<ObservationComponentComponent> createComponentsForPncMother(PncMotherDTO pnc) {
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
 
+        fhirAssessmentMapper.createObservationComponent(pnc.getDateOfDelivery(),
+                CodeDetailsConstants.DATE_OF_DELIVERY,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getNoOfNeonates(),
+                CodeDetailsConstants.NO_OF_NEONATES,
+                componentComponents);
         fhirAssessmentMapper.createObservationComponent(pnc.getChlorhexidine(),
                 CodeDetailsConstants.CHLORHEXIDINE,
                 componentComponents);

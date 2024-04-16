@@ -38,7 +38,9 @@ public class PatientDTO {
 
     private String fhirUrl;
 
+    private String motherPatientId;
+
     private String CHW;
 
-    private String houseHoldId;
+    private String householdId;
 }

@@ -21,6 +21,8 @@ public class Constants {
     public static final String COMMA = ",";
     public static final String VERTICAL_BAR = "|";
     public static final int ZERO = 0;
+    public static final int THREE = 3;
+    public static final int FOUR = 4;
     public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
     public static final String CREATED = "Created";
     public static final String ID = "id";
@@ -142,8 +144,7 @@ public class Constants {
     public static final String VISIT_TYPE = "visitType";
     public static final String VISIT_COUNT = "visitCount";
     public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "pregnancyAncMedicalReview";
-
-
+    public static final int MAX_LIMIT = 99999;
 
     //Query Params
     public static final String PATIENT_LIST_PARAMS = "Patient?identifier=%s|%s&_has:ServiceRequest:subject:status=%s&_count=%s&_getpagesoffset=%s";

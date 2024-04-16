@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.controller;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
@@ -108,6 +110,28 @@ public class HouseholdController {
     @PostMapping("/member/list")
     public List<HouseholdMemberDTO> getHouseholdMemberList(@RequestBody RequestDTO request) {
         return householdService.getHouseholdMemberList(request);
+    }
+
+    /**
+     * Get Household sequence by village
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdSequenceDTO
+     */
+    @PostMapping("/sequence")
+    public HouseholdSequenceDTO getHouseholdSequenceByVillage(@RequestBody RequestDTO request) {
+        return householdService.getHouseholdSequenceByVillage(request);
+    }
+
+    /**
+     * Get Household member sequence by village
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdMemberSequenceDTO list
+     */
+    @PostMapping("/member/sequence")
+    public List<HouseholdMemberSequenceDTO> getHouseholdMemberSequenceByVillage(@RequestBody RequestDTO request) {
+        return householdService.getHouseholdMemberSequenceByVillage(request);
     }
 
 }

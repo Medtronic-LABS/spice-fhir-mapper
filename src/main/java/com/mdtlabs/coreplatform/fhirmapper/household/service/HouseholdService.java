@@ -4,6 +4,8 @@ import java.util.List;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 
@@ -83,6 +85,22 @@ public interface HouseholdService {
      * @return HouseholdMemberDTO List
      */
     List<HouseholdMemberDTO> getHouseholdMemberList(RequestDTO request);
+
+    /**
+     * Get Household sequence by village
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdSequenceDTO
+     */
+    HouseholdSequenceDTO getHouseholdSequenceByVillage(RequestDTO request);
+
+    /**
+     * Get Household member sequence by village
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdMemberSequenceDTO List
+     */
+    List<HouseholdMemberSequenceDTO> getHouseholdMemberSequenceByVillage(RequestDTO request);
 
     /**
      * get Household Details ny PatientId

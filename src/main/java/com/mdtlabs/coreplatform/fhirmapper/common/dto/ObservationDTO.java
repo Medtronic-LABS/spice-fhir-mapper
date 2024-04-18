@@ -12,11 +12,18 @@ import lombok.Data;
 @Data
 public class ObservationDTO {
 
-    String encounterReference;
+    private String encounterReference;
 
-    String patientReference;
+    private String patientReference;
 
-    String value;
+    private Double weight;
 
-    String type;
+    private String type;
+
+    private Double systolic;
+
+    private Double diastolic;
+
 }
+
+

@@ -5,6 +5,7 @@ import java.util.Date;
 import lombok.Data;
 
 import java.util.Date;
+import java.util.List;
 
 /**
  * <p>
@@ -36,21 +37,17 @@ public class PregnancyDetailsDTO {
 
     private Double height;
 
-    private Double weight;
-
-    private Double bloodPressure;
-
-    private Integer pulse;
+    private Double pulse;
 
     private Date estimatedDeliveryDate;
 
     private String gestationalAge;
 
-    private Integer noOfFetus;
+    private String noOfFetus;
 
-    private Integer gravida;
+    private String gravida;
 
-    private Integer parity;
+    private String parity;
 
     private String patientBloodGroup;
 

@@ -25,7 +25,7 @@ public interface MedicalReviewPregnancyANCService {
      * @param observationDTO The observation DTO containing details of the observation to be created.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
-    public ResponseEntity<FhirResponseDTO> createValueObservation(@RequestBody ObservationDTO observationDTO);
+    ResponseEntity<FhirResponseDTO> createValueObservation(@RequestBody ObservationDTO observationDTO);
 
     /**
      * Sets medical observations based on medical review data.
@@ -35,17 +35,7 @@ public interface MedicalReviewPregnancyANCService {
      * @param medicalReviewDTO The medical review DTO containing the data for setting observations.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
-    public MedicalReviewDTO createMedicalReview(@RequestBody MedicalReviewDTO medicalReviewDTO);
-
-    /**
-     * Adds patient reference to the observation based on medical review data.
-     * This method constructs an observation resource and adds patient reference if the patient is referred,
-     * and adds performer reference for the related person.
-     *
-     * @param medicalReviewDTO The medical review DTO containing the data for adding patient reference.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
-     */
-    public ResponseEntity<FhirResponseDTO> addPatientReference(@RequestBody MedicalReviewDTO medicalReviewDTO);
+    MedicalReviewDTO createMedicalReview(@RequestBody MedicalReviewDTO medicalReviewDTO);
 
     /**
      * Retrieves pregnancy summary details for a medical review based on the given identifier.
@@ -56,6 +46,6 @@ public interface MedicalReviewPregnancyANCService {
      * @param id The unique identifier of the medical review.
      * @return MedicalReviewPregnancySummaryDetailsDTO containing pregnancy summary details.
      */
-    public MedicalReviewPregnancySummaryDetailsDTO getMedicalReviewDetails(String id);
+    MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(String id);
 
 }

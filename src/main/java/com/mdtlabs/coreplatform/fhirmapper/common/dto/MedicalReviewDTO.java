@@ -1,15 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
-import lombok.Data;
-
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
+
+import lombok.Data;
 
 /**
  * <p>
- * This is a DTO class for Medical review Details.
+ * This is a DTO class for GeneralMedical Details.
  * </p>
  *
  * @author Nanthinee sugumar Created on Mar 27, 2024.
@@ -17,37 +15,29 @@ import java.util.Map;
 @Data
 public class MedicalReviewDTO {
 
-    List<String> pregnancyDetailsDTO;
+    private String id;
 
-    List<String> presentingComplaints;
+    private List<String> presentingComplaints;
 
     private String presentingComplaintsNotes;
 
-    List<String> obstetricExamination;
-
-    private Double fundalHeight;
-
-    private Double fetalHeartRate;
+    private List<String> obstetricExaminations;
 
     private String obstetricExaminationNotes;
 
     private String clinicalNotes;
 
-    private Map<String, List<MetaCodeDetails>> codes;
+    private String patientReference;
+
+    private String patientId;
 
     private boolean referred;
 
-    private String id;
-
     private String memberId;
 
-    private String patientReference;
+    private Date startTime;
 
-    private String encounterReference;
-
-    private String encounter;
-
-    List<PregnancyDetailsDTO> pregnancyDetailsDTOList;
+    private Date endTime;
 
     private ProvenanceDTO provenance;
 
@@ -55,29 +45,27 @@ public class MedicalReviewDTO {
 
     private Double longitude;
 
-    private String householdId;
+    private Double fundalHeight;
 
-    private String visitCount;
+    private Double fetalHeartRate;
 
-    private Date endTime;
+    private PregnancyDetailsDTO pregnancyDetails;
 
-    private Date startTime;
+    private SummaryDTO summary;
 
-    private String patientId;
+    private List<String> pregnancyHistory;
 
     public EncounterDetailsDTO getEncounter() {
-        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+        EncounterDetailsDTO  encounterDetailsDTO = new EncounterDetailsDTO();
         encounterDetailsDTO.setId(this.id);
         encounterDetailsDTO.setLatitude(this.latitude);
-        encounterDetailsDTO.setLatitude(this.longitude);
-        encounterDetailsDTO.setHouseholdId(this.householdId);
+        encounterDetailsDTO.setLongitude(this.longitude);
         encounterDetailsDTO.setEndTime(this.endTime);
         encounterDetailsDTO.setStartTime(this.startTime);
         encounterDetailsDTO.setProvenance(this.provenance);
         encounterDetailsDTO.setReferred(this.referred);
-        encounterDetailsDTO.setPatientReference(this.patientReference);
-        encounterDetailsDTO.setVisitCount(this.visitCount);
         encounterDetailsDTO.setMemberId(this.memberId);
+        encounterDetailsDTO.setPatientReference(this.patientReference);
         return encounterDetailsDTO;
     }
 }

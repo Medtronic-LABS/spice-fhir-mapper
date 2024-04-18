@@ -6,6 +6,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -24,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 
 @RestController
-@RequestMapping(value = "/pregnancy-anc")
+@RequestMapping(value = "/medical-review")
 @Validated
 public class MedicalReviewPregnancyANCController {
 
@@ -39,21 +40,8 @@ public class MedicalReviewPregnancyANCController {
      * @param observationDTO The observation DTO containing weight data to be saved.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
-    @PostMapping("/save-weight")
-    public ResponseEntity<FhirResponseDTO> saveWeight(@RequestBody ObservationDTO observationDTO) {
-        return medicalReviewService.createValueObservation(observationDTO);
-    }
-
-    /**
-     * Endpoint for saving blood pressure observations.
-     * This method handles HTTP POST requests to save blood pressure observations.
-     * It receives an observation DTO containing blood pressure data in the request body.
-     *
-     * @param observationDTO The observation DTO containing blood pressure data to be saved.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
-     */
-    @PostMapping("/save-bp")
-    public ResponseEntity<FhirResponseDTO> saveBP(@RequestBody ObservationDTO observationDTO) {
+    @PostMapping("/anc-pregnancy/create-weight-bp")
+    public ResponseEntity<FhirResponseDTO> createWeightAndBp(@RequestBody ObservationDTO observationDTO) {
         return medicalReviewService.createValueObservation(observationDTO);
     }
 
@@ -62,35 +50,22 @@ public class MedicalReviewPregnancyANCController {
      * This method handles HTTP POST requests to save medical review data.
      * It receives a medical review DTO containing the medical review data in the request body.
      *
-     * @param medicalReviewDTO The medical review DTO containing the medical review data to be saved.
+     * @param requestDTO The medical review DTO containing the medical review data to be saved.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
-    @PostMapping("/save-medicalreview")
-    public MedicalReviewDTO saveMedicalReview(@RequestBody MedicalReviewDTO medicalReviewDTO) {
-        return medicalReviewService.createMedicalReview(medicalReviewDTO);
-    }
-
-    /**
-     * Endpoint for getting patient status based on medical review data.
-     * This method handles HTTP POST requests to get patient status based on medical review data.
-     * It receives a medical review DTO containing the data in the request body.
-     *
-     * @param medicalReviewDTO The medical review DTO containing the data to determine patient status.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
-     */
-    @PostMapping("/patient-status")
-    public ResponseEntity<FhirResponseDTO> getPatientStatus(@RequestBody MedicalReviewDTO medicalReviewDTO) {
-        return medicalReviewService.addPatientReference(medicalReviewDTO);
+    @PostMapping("/anc-pregnancy/create")
+    public MedicalReviewDTO createGeneralMedicalReview(@RequestBody MedicalReviewDTO requestDTO) {
+        return medicalReviewService.createMedicalReview(requestDTO);
     }
 
     /**
      * POST endpoint to retrieve pregnancy summary details for antenatal care.
      *
-     * @param id The unique identifier for the medical review.
+     * @param requestDTO The unique identifier for the medical review.
      * @return MedicalReviewPregnancySummaryDetailsDTO containing pregnancy summary details.
      */
-    @PostMapping("/pregnancy-anc-summary")
-    public MedicalReviewPregnancySummaryDetailsDTO getMedicalReviewDetails(String id) {
-        return medicalReviewService.getMedicalReviewDetails(id);
+    @PostMapping("/anc-pregnancy/details")
+    public MedicalReviewPregnancySummaryDetailsDTO getMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
+        return medicalReviewService.getPregnancyMedicalReviewDetails(requestDTO.getId());
     }
 }

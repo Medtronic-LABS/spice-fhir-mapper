@@ -57,11 +57,18 @@ public class Constants {
     public static final String ICCM = "ICCM";
     public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
     public static final String PRESENTING_COMPLAINTS = "PresentingComplaints";
-    public static final String OBSTETRICS_EXAMINATION = "ObstetricsExamination";
+    public static final String OBSTETRIC_EXAMINATION = "ObstetricExaminations";
+    public static final String PREGNANCY_HISTORY = "PregnancyHistory";
     public static final String FUNDAL_HEIGHT = "FundalHeight";
+    public static final String WEIGHT = "Weight";
+    public static final String SYSTOLIC = "Systolic";
+    public static final String DIASTOLIC = "Diastolic";
+
+    public static final String BP = "Bp";
     public static final String FETAL_HEART_RATE = "FetalHeartRate";
     public static final String SYSTEMIC_EXAMINATIONS = "SystemicExaminations";
     public static final String CLINICAL_NOTES = "ClinicalNotes";
+    public static final String BMI = "bmi";
     public static final String SUMMARY = "Summary";
     public static final String PHONE = "phone";
     public static final String COUGH = "Cough";

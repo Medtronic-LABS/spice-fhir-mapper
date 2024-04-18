@@ -52,4 +52,52 @@ public class UserController {
     public HealthFacilityRequestDTO createOrganization(@RequestBody HealthFacilityRequestDTO healthFacilityRequestDTO) {
         return userService.createOrganization(healthFacilityRequestDTO);
     }
+
+    /**
+     * Update a user in FHIR system.
+     * It takes a UserRequestDTO object as input, which contains the updated details of the user.
+     * The method then calls the updateUser method of the UserService class, passing the UserRequestDTO object as an argument.
+     * The UserService class handles the logic for updating the user in the database.
+     *
+     * @param userRequestDTO The UserRequestDTO object containing the updated details of the user.
+     * @return The updated UserRequestDTO object.
+     */
+    @PostMapping("/user/update")
+    public UserRequestDTO updateUser(@RequestBody UserRequestDTO userRequestDTO) {
+        return userService.updateUser(userRequestDTO);
+    }
+
+    /**
+     * Update an organization in FHIR system.
+     * It takes a HealthFacilityRequestDTO object as input, which contains the updated details of the organization.
+     * The method then calls the updateOrganization method of the UserService class, passing the HealthFacilityRequestDTO object as an argument.
+     * The UserService class handles the logic for updating the organization in the database.
+     *
+     * @param healthFacilityRequestDTO The HealthFacilityRequestDTO object containing the updated details of the organization.
+     * @return The updated HealthFacilityRequestDTO object.
+     */
+    @PostMapping("/organization/update")
+    public HealthFacilityRequestDTO updateOrganization(@RequestBody HealthFacilityRequestDTO healthFacilityRequestDTO) {
+        return userService.updateOrganization(healthFacilityRequestDTO);
+    }
+
+    /**
+     * Deactivate a user in the FHIR server.
+     *
+     * @param userId The ID of the user to be deactivated.
+     */
+    @PostMapping("/user/delete")
+    public void deleteUser(@RequestBody String userId) {
+        userService.deleteUser(userId);
+    }
+
+    /**
+     * Deactivate an organization in the FHIR server.
+     *
+     * @param organizationId The ID of the organization to be deactivated.
+     */
+    @PostMapping("/organization/delete")
+    public void deleteOrganization(@RequestBody String organizationId) {
+        userService.deleteOrganization(organizationId);
+    }
 }

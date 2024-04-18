@@ -27,6 +27,16 @@ public interface UserService {
     UserRequestDTO createUser(UserRequestDTO userRequestDTO);
 
     /**
+     * Update a Practitioner object in a FHIR server.
+     * It retrieves the Practitioner object by its ID, maps the details from a UserRequestDTO object to the Practitioner object,
+     * and sends a PUT request to the FHIR server to update the Practitioner.
+     *
+     * @param userRequestDTO The UserRequestDTO object containing the details to be updated.
+     * @return The UserRequestDTO object after the update.
+     */
+    UserRequestDTO updateUser(UserRequestDTO userRequestDTO);
+
+    /**
      * Creates a new health facility organization in a FHIR server based
      * on the provided data.
      *
@@ -37,4 +47,28 @@ public interface UserService {
      * @return `HealthFacilityRequestDTO`
      */
     HealthFacilityRequestDTO createOrganization(HealthFacilityRequestDTO healthFacilityRequestDTO);
+
+    /**
+     * Update an Organization object in a FHIR server.
+     * It retrieves the Organization object by its ID, maps the details from a HealthFacilityRequestDTO object to the Organization object,
+     * and sends a PUT request to the FHIR server to update the Organization.
+     *
+     * @param healthFacilityRequestDTO The HealthFacilityRequestDTO object containing the details to be updated.
+     * @return The HealthFacilityRequestDTO object after the update.
+     */
+    HealthFacilityRequestDTO updateOrganization(HealthFacilityRequestDTO healthFacilityRequestDTO);
+
+    /**
+     * Deactivate a user in the FHIR server.
+     *
+     * @param userId The ID of the user to be deactivated.
+     */
+    void deleteUser(String userId);
+
+    /**
+     * Deactivate an organization in the FHIR server.
+     *
+     * @param organizationId The ID of the organization to be deactivated.
+     */
+    void deleteOrganization(String organizationId);
 }

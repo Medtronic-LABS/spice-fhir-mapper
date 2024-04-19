@@ -37,12 +37,4 @@ public interface AssessmentService {
      */
      public ResponseEntity<FhirResponseDTO> createTB(AssessmentDTO assessmentDto);
 
-    /**
-     * Get Patient Referral Ticket by PatientId
-     * @param patientId patient Id
-     * @param serviceRequestId service Request Id
-     * @return List of Tickets
-     */
-     public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId);
-
 }

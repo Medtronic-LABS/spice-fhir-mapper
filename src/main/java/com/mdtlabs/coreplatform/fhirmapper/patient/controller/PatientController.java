@@ -4,6 +4,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
@@ -73,7 +75,7 @@ public class PatientController {
      */
     @PostMapping("/patient-status-list")
     public List<Map<String, Object>> getPatientStatus(@RequestBody RequestDTO requestDTO) {
-        return patientService.getPatientStatus(requestDTO.getPatientId(), requestDTO.getAssessmentType());
+        return patientService.getPatientStatus(requestDTO.getPatientId(), requestDTO.getType());
     }
 
     /**
@@ -84,6 +86,28 @@ public class PatientController {
     @PostMapping("/update-patient-status")
     public ResponseEntity<FhirResponseDTO> updatePatientStatus(@RequestBody RequestDTO requestDTO) {
          return patientService.updateStatusOfServiceRequest(requestDTO);
+    }
+
+    /**
+     * Create Patient Referral Ticket by PatientId
+     *
+     * @param referralTicketDTO patient Id
+     * @return List of Tickets
+     */
+    @PostMapping("/referral-tickets/create")
+    public ReferralDetailsDTO createReferralTicket(@RequestBody ReferralDetailsDTO referralTicketDTO) {
+        return patientService.createReferralTicket(referralTicketDTO);
+    }
+
+    /**
+     * Get Patient Referral Ticket by PatientId
+     * @param requestDTO patient Id
+     * @return List of Tickets
+     */
+    @PostMapping("/referral-tickets")
+    public List<ReferralTicketDTO> getReferralTicket(@RequestBody RequestDTO requestDTO) {
+        return patientService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getTicketId(),
+                requestDTO.getType(), requestDTO.getAssessmentType());
     }
 
 }

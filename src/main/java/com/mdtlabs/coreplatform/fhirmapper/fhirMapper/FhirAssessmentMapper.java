@@ -113,7 +113,8 @@ public class FhirAssessmentMapper {
         Encounter encounter = setEncounter(new Encounter(),
                 encounterDetailsDTO,
                 identifier);
-        updatePreviousEncounters(identifier, bundle, encounterDetailsDTO.getProvenance());
+        updatePreviousEncounters(List.of(identifier), bundle, encounterDetailsDTO.getProvenance(), Boolean.TRUE,
+                encounterDetailsDTO.getPatientReference());
         fhirUtils.setBundle(id,
                 StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
                 Bundle.HTTPVerb.POST,
@@ -233,18 +234,26 @@ public class FhirAssessmentMapper {
      * @param identifier Assessment Details
      * @param bundle Bundle Object
      */
-    private void updatePreviousEncounters(String identifier, Bundle bundle, ProvenanceDTO provenanceDTO) {
+    public void updatePreviousEncounters(List<String> identifier, Bundle bundle, ProvenanceDTO provenanceDTO,
+                                          boolean isUpdateHistory, String patientReference) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         Bundle bundleEncounter = client.search().forResource(Encounter.class)
                 .where(Encounter.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, identifier))
+                .where(Encounter.STATUS.exactly().identifier(Constants.IN_PROGRESS))
+                .where(Encounter.SUBJECT.hasId(patientReference))
                 .returnBundle(Bundle.class).execute();
         bundleEncounter.getEntry().forEach(entry -> {
             Encounter encounter = (Encounter) entry.getResource();
-            //set status History
-            Encounter.StatusHistoryComponent statusHistoryComponent = new Encounter.StatusHistoryComponent();
-            statusHistoryComponent.setStatus(Encounter.EncounterStatus.FINISHED);
-            encounter.setStatusHistory(List.of(statusHistoryComponent));
+            if (isUpdateHistory) {
+                //set status History
+                Encounter.StatusHistoryComponent statusHistoryComponent = new Encounter.StatusHistoryComponent();
+                statusHistoryComponent.setStatus(Encounter.EncounterStatus.FINISHED);
+                encounter.setStatusHistory(List.of(statusHistoryComponent));
+            } else {
+                encounter.setStatus(Encounter.EncounterStatus.FINISHED);
+            }
             String id = fhirUtils.getIdFromHistoryUrl(encounter.getId());
+
             String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
                     Constants.FORWARD_SLASH, id);
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
@@ -529,6 +538,11 @@ public class FhirAssessmentMapper {
         referralTicketDTO.setReferredDate(serviceRequest.getAuthoredOn());
         referralTicketDTO.setPatientStatus(!serviceRequest.getIdentifier().isEmpty()
                 ? serviceRequest.getIdentifier().getFirst().getValue() : null);
+        serviceRequest.getIdentifier().forEach(identifier -> {
+            if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                referralTicketDTO.setPatientStatus(identifier.getValue());
+            }
+        });
         //set Referred Site Name
         Organization organization = (Organization) resourceMap.get(serviceRequest.getRequester().getReference());
         referralTicketDTO.setReferredTo(organization.getName());
@@ -582,49 +596,45 @@ public class FhirAssessmentMapper {
      * create Referral Ticket for a patient
      *
      * @param referralDetailsDTO Ticket Details
-     * @param serviceType PatientId
-     * @param bundle Bundle Object
-     * @param patientStatus status of the patient
-     * @param nextVisitDate next Date
+     * @param serviceType ServiceType
      * @return ServiceRequest Object
      */
-    public String createReferralTicket(ReferralDetailsDTO referralDetailsDTO,
-                                                String patientStatus, Date nextVisitDate, String serviceType, Bundle bundle) {
-        String uuidServiceRequest = fhirUtils.getUniqueId();
-        String id = StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST,
-                Constants.FORWARD_SLASH,
-                Constants.FHIR_BASE_URL,
-                uuidServiceRequest);
+    public ServiceRequest createReferralTicket(ReferralDetailsDTO referralDetailsDTO,
+                                                String serviceType) {
         ServiceRequest serviceRequest = new ServiceRequest();
         serviceRequest.addIdentifier()
                 .setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                .setValue(patientStatus);
+                .setValue(referralDetailsDTO.getPatientStatus());
+        serviceRequest.addIdentifier()
+                .setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL)
+                .setValue(Objects.isNull(referralDetailsDTO.getCurrentPatientStatus()) ?
+                        referralDetailsDTO.getPatientStatus() : referralDetailsDTO.getCurrentPatientStatus());
         serviceRequest.setSubject(new Reference(referralDetailsDTO.getPatient()));
-        serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(serviceType));
         serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getCreatedDataTime());
         serviceRequest.setPatientInstruction(referralDetailsDTO.getReferredReason());
-        serviceRequest.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
-                Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getUserId())));
-        serviceRequest.setEncounter(new Reference(referralDetailsDTO.getId()));
-        serviceRequest.setOccurrence(new DateTimeType(nextVisitDate));
-
+        serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));
+        serviceRequest.setOccurrence(new DateTimeType(referralDetailsDTO.getNextVisitDate()));
+        //Add current organization
+        serviceRequest.setRequester(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+                Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
         if (referralDetailsDTO.isReferred()) {
             serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
             serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
             // Add referred organization
             serviceRequest.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
                     Constants.FORWARD_SLASH, referralDetailsDTO.getReferredSiteId())));
-            //Add current organization
-            serviceRequest.setRequester(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                    Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
+            serviceRequest.addPerformer(new Reference(
+                    StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER, Constants.FORWARD_SLASH,
+                            !Objects.isNull(referralDetailsDTO.getReferredClinicianId()) ?
+                                    referralDetailsDTO.getReferredClinicianId() :
+                                    referralDetailsDTO.getProvenance().getUserId())));
+            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW));
         } else {
             serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.UNKNOWN);
             serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.OPTION);
+            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(serviceType));
         }
-        fhirUtils.setBundle(id,
-                StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
-                Bundle.HTTPVerb.POST, serviceRequest, bundle, referralDetailsDTO.getProvenance());
-        return id;
+        return serviceRequest;
     }
 
     /**

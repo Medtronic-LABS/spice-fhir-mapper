@@ -12,6 +12,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 
@@ -65,5 +67,23 @@ public interface PatientService {
      * @return Patient reference
      */
     public Map<String, String> createPatient(String patientId, Bundle bundle, ProvenanceDTO provenanceDTO);
+
+    /**
+     * Get Patient Referral Ticket by PatientId
+     * @param patientId patient Id
+     * @param serviceRequestId service Request Id
+     * @param type type of the Ticket
+     * @return List of Tickets
+     */
+    public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId, String type,
+                                                       List<String> assessmentType);
+
+    /**
+     * Create Patient Referral Ticket by PatientId
+     *
+     * @param referralTicketDTO patient Id
+     * @return List of Tickets
+     */
+    public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO);
 
 }

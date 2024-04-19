@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalReview.service.impl;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -8,8 +9,13 @@ import java.util.stream.Collectors;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.ClinicalImpression;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Money;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.PaymentNotice;
 import org.hl7.fhir.r4.model.Reference;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +31,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -65,7 +74,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     public GeneralMedicalReviewDTO createGeneralMedicalReview(GeneralMedicalReviewDTO generalMedicalReviewDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //Create Patient
-        if (Objects.isNull(generalMedicalReviewDTO.getPatientReference())) {
+        if (Objects.isNull(generalMedicalReviewDTO.getPatientReference()) || Objects.isNull(generalMedicalReviewDTO.getMemberId())) {
             Map<String, String> patientRefDetails = patientService.createPatient(generalMedicalReviewDTO.getPatientId(),
                     bundle, generalMedicalReviewDTO.getProvenance());
             generalMedicalReviewDTO.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
@@ -145,21 +154,33 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         generalMedicalReviewDTO.setId(id);
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
+            if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(resourceType)) {
+                Encounter encounter = (Encounter) entry.getResource();
+                encounter.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
+                        generalMedicalReviewDTO.setPatientStatus(identifier.getValue());
+                    }
+                });
+            }
             if (Constants.FHIR_RESOURCE_OBSERVATION.equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
                 observation.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
 
                         if (Constants.PRESENTING_COMPLAINTS.equals(identifier.getValue())) {
-                            generalMedicalReviewDTO.setPresentingComplaints(getSignsFromObservation(observation, Map.of()));
+                            generalMedicalReviewDTO.setPresentingComplaints(
+                                    getSignsFromObservation(observation, Map.of()));
                             generalMedicalReviewDTO.setPresentingComplaintsNotes(
-                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() : null);
+                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
+                                            null);
                         }
 
                         if (Constants.SYSTEMIC_EXAMINATIONS.equals(identifier.getValue())) {
-                            generalMedicalReviewDTO.setSystemicExaminations(getSignsFromObservation(observation, Map.of()));
+                            generalMedicalReviewDTO.setSystemicExaminations(
+                                    getSignsFromObservation(observation, Map.of()));
                             generalMedicalReviewDTO.setSystemicExaminationsNotes(
-                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() : null);
+                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
+                                            null);
                         }
 
                         if (Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW.equals(identifier.getValue())) {
@@ -212,15 +233,98 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      */
     public GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Observation observation = fhirAssessmentMapper.setObservation(summaryDTO.getEncounter(),
-                Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW,  Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
-        String observationRef = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
-                summaryDTO.getProvenance());
-        if (!Objects.isNull(summaryDTO.getReferralDetails())) {
-            fhirAssessmentMapper.createReferralTicket(summaryDTO.getReferralDetails(),
-                    summaryDTO.getPatientStatus(), summaryDTO.getNextVisitDate(), Constants.MEDICAL_REVIEW, bundle);
+        //setMedical Supplies
+        if (!Objects.isNull(summaryDTO.getMedicalSupplies())) {
+            Observation observation = fhirAssessmentMapper.createSignsObservation(summaryDTO.getMedicalSupplies(),
+                    StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH,
+                            summaryDTO.getPatientReference()),
+                    StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH,
+                            summaryDTO.getId()), Constants.MEDICAL_SUPPLIES, null);
+            fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
         }
+        //set Payment Notice
+        createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
+
+        if (!Objects.isNull(summaryDTO.getPatientStatus())) {
+            updateEncounterStatusDetails(summaryDTO.getId(), summaryDTO.getProvenance(),
+                    summaryDTO.getPatientStatus(), bundle);
+            //update Existing Ticket Status
+            RequestDTO requestDTO = new RequestDTO();
+            requestDTO.setPatientStatus(summaryDTO.getPatientStatus());
+            requestDTO.setPatientId(summaryDTO.getPatientReference());
+            requestDTO.setType(Constants.MEDICAL_REVIEW);
+            requestDTO.setAssessmentType(summaryDTO.getAssessmentType());
+            requestDTO.setProvenance(summaryDTO.getProvenance());
+            patientService.updateStatusOfServiceRequest(requestDTO);
+        }
+
+        if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
+            ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
+            referralDetailsDTO.setPatientStatus(summaryDTO.getPatientStatus());
+            referralDetailsDTO.setProvenance(summaryDTO.getProvenance());
+            referralDetailsDTO.setPatient(summaryDTO.getPatientReference());
+            referralDetailsDTO.setReferred(Boolean.FALSE);
+            referralDetailsDTO.setNextVisitDate(summaryDTO.getNextVisitDate());
+            referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
+            //update Existing Ticket Status
+            patientService.createReferralTicket(referralDetailsDTO);
+        }
+
+        restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
         return summaryDTO;
+    }
+
+    /**
+     * update Encounter status based
+     *
+     * @param id            EncounterId
+     * @param provenanceDTO Providence Details
+     * @param status        patient Status
+     */
+    private void updateEncounterStatusDetails(String id, ProvenanceDTO provenanceDTO, String status,
+                                              Bundle updateBundle) {
+        Bundle bundle = getEncounterDetails(id, Boolean.FALSE);
+        bundle.getEntry().forEach(entry -> {
+            if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(entry.getResource().getResourceType().toString())) {
+                Encounter encounter = (Encounter) entry.getResource();
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(status);
+                String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, id);
+                String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
+                fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, encounter, updateBundle, provenanceDTO);
+            }
+        });
+    }
+
+    /**
+     * Create Payment Notice For the cost
+     * @param summaryDTO Summary Details
+     * @param observationRef reference
+     * @param bundle Bundle Object
+     */
+    private void createPaymentNotice(GeneralMedicalReviewSummaryDTO summaryDTO, String observationRef, Bundle bundle) {
+        if (!Objects.isNull(summaryDTO.getCost())) {
+            //set Payment Notice
+            String uuid = fhirUtils.getUniqueId();
+            String id = StringUtil.concatString(Constants.FHIR_RESOURCE_PAYMENT_NOTICE,
+                    Constants.FORWARD_SLASH,
+                    Constants.FHIR_BASE_URL,
+                    uuid);
+            PaymentNotice paymentNotice = new PaymentNotice();
+            paymentNotice.setCreated(new Date());
+            paymentNotice.setAmount(new Money().setValue(Constants.ZERO));
+            paymentNotice.setStatus(PaymentNotice.PaymentNoticeStatus.ACTIVE);
+            paymentNotice.setPaymentStatus(new CodeableConcept().setText(summaryDTO.getCost()));
+            paymentNotice.setRequest(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+                    Constants.FORWARD_SLASH,
+                    observationRef)));
+            fhirUtils.setBundle(id,
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
+                    Bundle.HTTPVerb.POST,
+                    paymentNotice,
+                    bundle,
+                    summaryDTO.getProvenance());
+        }
     }
 
 }

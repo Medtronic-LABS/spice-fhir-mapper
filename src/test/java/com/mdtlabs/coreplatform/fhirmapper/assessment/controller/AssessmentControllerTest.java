@@ -60,16 +60,5 @@ public class AssessmentControllerTest {
         ResponseEntity responsevalue = assessmentController.createTB(assessmentDTO);
         Assertions.assertNotNull(responsevalue);
     }
-
-    @Test
-    void getReferralTicket() {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
-        requestDTO.setTicketId(TestConstants.TWO_THREE_FOUR);
-        when(assessmentService.getReferralTicketes(TestConstants.ONE_TWO_THREE_FOUR,
-                TestConstants.TWO_THREE_FOUR)).thenReturn(List.of(new ReferralTicketDTO()));
-        List<ReferralTicketDTO> responsevalue = assessmentController.getReferralTicket(requestDTO);
-        Assertions.assertNotNull(responsevalue);
-        Assertions.assertEquals(TestConstants.ONE, responsevalue.size());
-    }
+    
 }

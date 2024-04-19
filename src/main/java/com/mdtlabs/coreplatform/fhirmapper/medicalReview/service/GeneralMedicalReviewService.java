@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalReview.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 
 /**
@@ -26,5 +27,12 @@ public interface GeneralMedicalReviewService {
      * @return Summary Details
      */
     GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id);
+
+    /**
+     * Create General Medical Review summary
+     * @param summaryDTO Medical Review Details
+     * @return GeneralMedicalReviewDTO
+     */
+    GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO);
 
 }

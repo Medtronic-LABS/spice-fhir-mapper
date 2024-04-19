@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
+import java.util.List;
 
 import lombok.Data;
 
@@ -16,7 +17,7 @@ public class GeneralMedicalReviewSummaryDTO {
 
     private String id;
 
-    private String medicalSupplies;
+    private List<String> medicalSupplies;
 
     private String memberId;
 
@@ -27,6 +28,8 @@ public class GeneralMedicalReviewSummaryDTO {
     private String patientStatus;
 
     private String patientReference;
+
+    private List<String> assessmentType;
 
     private ReferralDetailsDTO referralDetails;
 

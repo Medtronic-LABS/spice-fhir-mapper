@@ -1,6 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.Date;
+
 import lombok.Data;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 
 /**
  * <p>
@@ -12,13 +16,13 @@ import lombok.Data;
 @Data
 public class ReferralDetailsDTO {
 
-    private String id;
+    private String encounterId;
 
-    private String referredSite;
+    private String type;
+
+    private Date nextVisitDate;
 
     private String referredReason;
-
-    private String referredClinician;
 
     private String referredSiteId;
 
@@ -29,5 +33,16 @@ public class ReferralDetailsDTO {
     private boolean referred;
 
     private ProvenanceDTO provenance;
+
+    private String patientStatus;
+
+    private String currentPatientStatus;
+
+    public String getPatient() {
+        if (!this.patient.contains(Constants.FHIR_RESOURCE_PATIENT)) {
+            this.patient = Constants.FHIR_RESOURCE_PATIENT + Constants.FORWARD_SLASH + this.patient;
+        }
+        return this.patient;
+    }
 
 }

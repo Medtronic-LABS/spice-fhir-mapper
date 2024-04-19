@@ -56,14 +56,4 @@ public class AssessmentController {
 		return assessmentService.createTB(assessmentDTO);
 	}
 
-	/**
-	 * Get Patient Referral Ticket by PatientId
-	 * @param requestDTO patient Id
-	 * @return List of Tickets
-	 */
-	@PostMapping("/referral-tickets")
-	public List<ReferralTicketDTO> getReferralTicket(@RequestBody RequestDTO requestDTO) {
-		 return assessmentService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getTicketId());
-	}
-
 }

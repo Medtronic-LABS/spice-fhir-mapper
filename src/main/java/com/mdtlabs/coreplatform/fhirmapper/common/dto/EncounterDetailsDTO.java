@@ -4,6 +4,8 @@ import java.util.Date;
 
 import lombok.Data;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+
 /**
  * <p>
  * This is a DTO class for Encounter Details entity.
@@ -35,5 +37,19 @@ public class EncounterDetailsDTO {
     private Double longitude;
 
     private String visitCount;
+
+    public String getPatientReference() {
+        if (!this.patientReference.contains(Constants.FHIR_RESOURCE_PATIENT)) {
+            this.patientReference = Constants.FHIR_RESOURCE_PATIENT + Constants.FORWARD_SLASH + this.patientReference;
+        }
+        return this.patientReference;
+    }
+
+    public String getId() {
+        if (!this.id.contains(Constants.FHIR_RESOURCE_ENCOUNTER)) {
+            this.id = Constants.FHIR_RESOURCE_ENCOUNTER + Constants.FORWARD_SLASH + this.id;
+        }
+        return this.id;
+    }
 
 }

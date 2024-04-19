@@ -1,8 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalReview.controller;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.medicalReview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalReview.service.impl.GeneralMedicalReviewServiceImpl;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MedicalReviewController {
 
     @Autowired
-    private GeneralMedicalReviewServiceImpl generalMedicalReviewService;
+    private GeneralMedicalReviewService generalMedicalReviewService;
 
 
     /**
@@ -48,6 +50,17 @@ public class MedicalReviewController {
     @PostMapping("/iccm-general/details")
     public GeneralMedicalReviewSummaryDetailsDTO getMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
         return generalMedicalReviewService.getGeneralMedicalReviewDetails(requestDTO.getId());
+    }
+
+    /**
+     * Get medical Review Details
+     *
+     * @param requestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/summary-create")
+    public GeneralMedicalReviewSummaryDTO createSummaryDetails(@RequestBody GeneralMedicalReviewSummaryDTO requestDTO) {
+        return generalMedicalReviewService.saveSummaryDetails(requestDTO);
     }
 
 }

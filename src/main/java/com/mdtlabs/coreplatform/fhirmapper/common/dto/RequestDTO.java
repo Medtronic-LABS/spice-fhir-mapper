@@ -22,7 +22,7 @@ public class RequestDTO {
 
     private String patientStatus;
 
-    private String assessmentType;
+    private List<String> assessmentType;
 
     private String visitType;
 
@@ -39,5 +39,7 @@ public class RequestDTO {
     private Date lastSyncedTime;
 
     private String lastSyncedUserId;
+
+    private String type;
 
 }

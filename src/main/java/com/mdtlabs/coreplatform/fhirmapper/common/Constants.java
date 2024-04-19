@@ -35,6 +35,7 @@ public class Constants {
     public static final String FHIR_RESOURCE_LOCATION = "Location";
     public static final String FHIR_RESOURCE_ORGANIZATION = "Organization";
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
+    public static final String FHIR_RESOURCE_PAYMENT_NOTICE = "PaymentNotice";
     public static final String FHIR_RESOURCE_SERVICE_REQUEST = "ServiceRequest";
     public static final String FHIR_RESOURCE_OBSERVATION = "Observation";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
@@ -67,6 +68,7 @@ public class Constants {
     public static final String PRIMARILY_ATTRIBUTED_TO = "Patients primarily attributed to";
     public static final String CLIENT = "client";
     public static final String RESPONSE = "response";
+    public static final String RECOVERED = "recovered";
     public static final String STATUS = "status";
     public static final String ASSESSMENT_TYPE = "assessmentType";
     public static final String IS_EDITABLE = "is_editable";
@@ -112,6 +114,7 @@ public class Constants {
     public static final String CODE = "code";
     public static final String VALUE = "value";
     public static final String HAS_COUGH = "has_cough";
+    public static final String IN_PROGRESS = "in-progress";
     public static final String COUGH_LASTED_THAN_2_WEEKS = "cough_lasted_than_2_weeks";
     public static final String DRENCHING_SWEATS = "drenching_sweats";
     public static final String HAS_FEVER = "has_fever";
@@ -134,6 +137,7 @@ public class Constants {
     public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
     public static final String PERSONAL = "personal";
     public static final String MEDICAL_REVIEW = "medicalReview";
+    public static final String MEDICAL_SUPPLIES = "medicalSupplies";
     public static final String ASSESSMENT = "assessment";
     public static final String FAMILY_MEMBER = "family member";
     public static final String FRIEND = "friend";

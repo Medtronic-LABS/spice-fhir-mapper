@@ -1,13 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.Assessment.service.impl;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.IQuery;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DateTimeType;
@@ -17,17 +14,14 @@ import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
-import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
-import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
@@ -43,7 +37,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -172,40 +166,34 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        FHIR bundle Object
      */
     private void createReferralTicket(AssessmentDTO assessmentDTO, Bundle bundle) {
+        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
+                assessmentDTO);
         String uuidServiceRequest = fhirUtils.getUniqueId();
-        ServiceRequest serviceRequest = new ServiceRequest();
-        serviceRequest.addIdentifier()
-                .setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                .setValue(assessmentDTO.getPatientStatus());
-        serviceRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
-        serviceRequest.setAuthoredOn(assessmentDTO.getProvenance().getCreatedDataTime());
-        serviceRequest.setPatientInstruction(assessmentDTO.getReferredReasons());
-        serviceRequest.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
-                Constants.FORWARD_SLASH, assessmentDTO.getProvenance().getUserId())));
-        serviceRequest.setEncounter(new Reference(assessmentDTO.getId()));
-        serviceRequest.setOccurrence(new DateTimeType(assessmentDTO.getSummary().getNextVisitDate()));
-        serviceRequest.setNote(
-                List.of(new Annotation().setText(assessmentDTO.getSummary().getNotes())));
-        if (assessmentDTO.isReferred()) {
-            serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
-            serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
-            // Add referred organization
-            serviceRequest.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                    Constants.FORWARD_SLASH, assessmentDTO.getSummary().getReferredSiteId())));
-            //Add current organization
-            serviceRequest.setRequester(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
-                    Constants.FORWARD_SLASH, assessmentDTO.getProvenance().getOrganizationId())));
-        } else {
-            serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.UNKNOWN);
-            serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.OPTION);
-        }
-
+        ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralDetailsDTO, Constants.ASSESSMENT);
         fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST,
                         Constants.FORWARD_SLASH,
                         Constants.FHIR_BASE_URL,
                         uuidServiceRequest),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
                 Bundle.HTTPVerb.POST, serviceRequest, bundle, assessmentDTO.getProvenance());
+    }
+
+    /**
+     * Set ReferralTicket Details
+     * @param assessmentDTO Assessment Details
+     * @return ReferralDetailsDTO
+     */
+    private ReferralDetailsDTO getReferralDetailsDTO(AssessmentDTO assessmentDTO) {
+        ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
+        referralDetailsDTO.setPatientStatus(assessmentDTO.getPatientStatus());
+        referralDetailsDTO.setProvenance(assessmentDTO.getProvenance());
+        referralDetailsDTO.setReferredReason(assessmentDTO.getReferredReasons());
+        referralDetailsDTO.setPatient(assessmentDTO.getPatientReference());
+        referralDetailsDTO.setReferred(assessmentDTO.isReferred());
+        referralDetailsDTO.setReferredSiteId(assessmentDTO.getSummary().getReferredSiteId());
+        referralDetailsDTO.setCurrentPatientStatus(assessmentDTO.getPatientStatus());
+        referralDetailsDTO.setNextVisitDate(assessmentDTO.getSummary().getNextVisitDate());
+        return referralDetailsDTO;
     }
 
     /**
@@ -809,85 +797,6 @@ public class AssessmentServiceImpl implements AssessmentService {
                 CodeDetailsConstants.SLEEPS_UNDER_BED_NET,
                 componentComponents);
         return componentComponents;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId) {
-        List<ReferralTicketDTO> referralTicketDTOS = new ArrayList<>();
-        Bundle bundle = getServiceRequestByPatientId(patientId, serviceRequestId, Boolean.TRUE);
-        Map<String, Resource> resourceMap = new HashMap<>();
-        List<Map<String, Object>> referredDates = new ArrayList<>();
-
-        if (bundle.getEntry().isEmpty()) {
-            throw new Validation(1008);
-        }
-        //Create Resource Map
-        bundle.getEntry().forEach(entry -> {
-            String resourceType = String.valueOf(entry.getResource().getResourceType());
-            resourceMap.put(StringUtil.concatString(resourceType, Constants.FORWARD_SLASH,
-                            fhirUtils.getIdFromHistoryUrl(entry.getResource().getId())),
-                    entry.getResource());
-        });
-
-        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-            ReferralTicketDTO referralTicketDTO = new ReferralTicketDTO();
-
-            if (Constants.FHIR_RESOURCE_SERVICE_REQUEST.equals(String.valueOf(entry.getResource().getResourceType()))) {
-                ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
-                String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
-                Map<String, Object> referredDate = new HashMap<>();
-                referredDate.put(Constants.ID, id);
-                referredDate.put(Constants.DATE, serviceRequest.getAuthoredOn());
-                referredDates.add(referredDate);
-
-                if (referralTicketDTOS.isEmpty()) {
-                    referralTicketDTO = fhirAssessmentMapper.setReferralTicket(serviceRequest, referralTicketDTO, resourceMap);
-                    referralTicketDTOS.add(referralTicketDTO);
-                }
-            }
-        }
-
-        if (!referralTicketDTOS.isEmpty()) {
-            referralTicketDTOS.getFirst().setReferredDates(referredDates);
-        }
-        return referralTicketDTOS;
-    }
-
-    /**
-     * Return ServiceRequest Based on patientId and req Id
-     *
-     * @param patientFhirId    patient FHIR id
-     * @param serviceRequestId Service request Id
-     * @return Bundle Object
-     */
-    private Bundle getServiceRequestByPatientId(String patientFhirId, String serviceRequestId, Boolean includeResources) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        IQuery<?> query = client.search().forResource(ServiceRequest.class)
-                .sort().descending(ServiceRequest.RES_ID)
-                .where(ServiceRequest.SUBJECT.hasId(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
-                        Constants.FORWARD_SLASH, patientFhirId)))
-                .where(ServiceRequest.STATUS.exactly().identifier(Constants.ACTIVE));
-
-        if (Boolean.TRUE.equals(includeResources)) {
-            query = query.include(ServiceRequest.INCLUDE_PERFORMER)
-                    .include(ServiceRequest.INCLUDE_ENCOUNTER).include(ServiceRequest.INCLUDE_SUBJECT)
-                    .revInclude(Provenance.INCLUDE_TARGET);
-        }
-
-        if (!Objects.isNull(patientFhirId)) {
-            query = query.where(ServiceRequest.SUBJECT.hasId(
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, patientFhirId)));
-        }
-
-        if (!Objects.isNull(serviceRequestId)) {
-            query = query.where(ServiceRequest.RES_ID.exactly().identifier(
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, serviceRequestId)));
-        }
-
-        return query.returnBundle(Bundle.class).execute();
     }
 
 }

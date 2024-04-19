@@ -69,7 +69,7 @@ class PatientControllerTest {
     void getPatientStatus() {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
-        requestDTO.setAssessmentType(TestConstants.ACTIVE_UPPER);
+        requestDTO.setAssessmentType(List.of(TestConstants.ACTIVE_UPPER));
         when(patientService.getPatientStatus(TestConstants.ONE_TWO_THREE_FOUR, TestConstants.ACTIVE_UPPER)).thenReturn(List.of());
         List<Map<String, Object>> patientDetailsDTO = patientController.getPatientStatus(requestDTO);
         assertNotNull(patientDetailsDTO);
@@ -79,7 +79,7 @@ class PatientControllerTest {
     void updatePatientStatus() {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
-        requestDTO.setAssessmentType(TestConstants.ACTIVE_UPPER);
+        requestDTO.setAssessmentType(List.of(TestConstants.ACTIVE_UPPER));
         when(patientService.updateStatusOfServiceRequest(requestDTO)).thenReturn(new ResponseEntity<>(HttpStatus.OK));
         ResponseEntity patientDetailsDTO = patientController.updatePatientStatus(requestDTO);
         assertNotNull(patientDetailsDTO);

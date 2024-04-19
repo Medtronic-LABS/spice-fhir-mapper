@@ -24,5 +24,9 @@ public class FhirIdentifierConstants {
     public static final String USER_SYSTEM_URL = "http://mdtlabs.com/user";
     public static final String ORGANIZATION_SYSTEM_URL = "http://mdtlabs.com/organization";
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
+    public static final String CONDITION_SYSTEM_URL = "http://mdtlabs.com/condition";
+    public static final String CONDITION_DIEASEID_URL = "http://mdtlabs.com/diesaseid";
+
+
 
 }

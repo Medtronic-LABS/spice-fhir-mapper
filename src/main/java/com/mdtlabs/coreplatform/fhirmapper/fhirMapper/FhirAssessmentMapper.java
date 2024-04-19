@@ -448,6 +448,7 @@ public class FhirAssessmentMapper {
                     .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
                     .setCode((value ? Constants.YES_CODE : Constants.NO_CODE))
                     .setDisplay(value ? Constants.YES : Constants.NO);
+            observationComponent.getValueCodeableConcept().setText(value ? "Yes" : "No");
             components.add(observationComponent);
         }
     }
@@ -479,7 +480,7 @@ public class FhirAssessmentMapper {
                                            List<ObservationComponentComponent> components) {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question);
-            observationComponent.setValue(new StringType(value));
+            observationComponent.setValue(fhirUtils.createCodeableConcept(value));
             components.add(observationComponent);
         }
     }
@@ -653,6 +654,24 @@ public class FhirAssessmentMapper {
             component.setCode(new CodeableConcept().setText("Value"));
             component.setValue(new StringType(value));
             observation.addComponent(component);
+        }
+    }
+
+    /* 
+     * Create Observation Component String and add.
+     *
+     * @param value      String value
+     * @param question   Question value
+     * @param components Observation Component
+     */
+    public void createObservationComponent(Long value, String unit, 
+                                           String question,
+                                           List<ObservationComponentComponent> components) {
+        if (!Objects.isNull(value)) {
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
+            Quantity quantity = new Quantity(null, value, "http://unitsofmeasure.org", null, unit);
+            observationComponent.setValue(quantity);
+            components.add(observationComponent);
         }
     }
 }

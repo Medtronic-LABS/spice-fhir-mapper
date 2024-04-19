@@ -38,6 +38,7 @@ public class Constants {
     public static final String FHIR_RESOURCE_PAYMENT_NOTICE = "PaymentNotice";
     public static final String FHIR_RESOURCE_SERVICE_REQUEST = "ServiceRequest";
     public static final String FHIR_RESOURCE_OBSERVATION = "Observation";
+    public static final String FHIR_RESOURCE_CONDITION = "Condition";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
     public static final String FHIR_RESOURCE_MEDICATION_DISPENSE = "MedicationDispense";
     public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
@@ -162,6 +163,21 @@ public class Constants {
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";
     public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:recorded=ge%s";
+    public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
+    public static final String UNDER_TWO_MONTHS = "under2months";
+    public static final String TITLE = "title";
+    public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY =  "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=100";
+
+    public static final String ICCM_UNDER_2M = "iccm-under-2M";
+    public static final String ICCM_ABOBE_2M_5Y = "iccm-2M-5Y";
+    public static final String KEY_ENCOUNTER_ID = "iccm-2M-5Y";
+    public static final String KEY_PATIENT_REFERENCE = "iccm-2M-5Y";
+
+    public static final String CONDITION_CLINCAL_STATUS_SYSTEM = "http://terminology.hl7.org/CodeSystem/condition-clinical";
+    public static final String CLINCAL_STATUS_CODE_ACTIVE = "active";
+    public static final String CLINCAL_STATUS_DISPLAY_ACTIVE = "Active";
+    public static final String CLINCAL_STATUS_CODE_INACTIVE = "inactive";
+    public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
     private Constants() {
 
     }

@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirmapper.medicalReview.service.impl;
+package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.Date;
 import java.util.List;
@@ -37,7 +37,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
-import com.mdtlabs.coreplatform.fhirmapper.medicalReview.service.GeneralMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 /**

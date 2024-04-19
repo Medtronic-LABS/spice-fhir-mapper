@@ -1,5 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.common;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 /**
  * This is constants class for code keys.
  * 
@@ -20,7 +24,7 @@ public class CodeDetailsConstants {
     public static final String SLEEPS_UNDER_BED_NET = "sleepsUnderBedNet";
     public static final String EATS_MORE_THAN_BEFORE = "eatsMoreThanBefore";
     public static final String TAKES_IRON_FLOAT_TABLETS = "takesIronFloatTablets";
-    public static final String TAKES_FANCIDAR_TABLETS = "takesFancidarTablets";
+    public static final String TAKES_FANCIDAR_TABLETS = "takesFanciderTablets";
     public static final String PRIORITY_PREGNANCY = "priorityPregnancy";
     public static final String MISCARRIAGE = "miscarriage";
     public static final String PLACE_OF_DELIVERY = "placeOfDelivery";
@@ -39,10 +43,162 @@ public class CodeDetailsConstants {
     public static final String FED_FROM_4FOOD_GROUPS = "fedFrom4FoodGroups";
     public static final String MOTHER_OR_PARTNER_USING_FAMILY_PLANNING = "MotherOrPartnerUsingFamilyPlanning";
     public static final String TAKING_MINIMUM_MEALS_PER_DAY = "takingMinimumMealsPerDay";
+
     public static final String ANC = "ANC";
     public static final String ANC_SIGNS = "ANCSigns";
     public static final String PNC = "PNC-Mother";
     public static final String PNC_MOTHER = "PNC-Mother";
     public static final String PNC_NEONATAL = "PNC-Neonatal";
     public static final String PNC_CHILD = "PNC-Child";
+
+    public static final String YELLOW_SKIN_LESS_TNAN24 = "yellowSkinLessThan24hrs";
+    public static final String YELLOW_PALMS_AND_SOLES = "yellowPalmsAndSoles";
+    public static final String JAUNDICE_APPEARING = "jaundiceAppearing";
+    public static final String NO_JAUNDICE = "noJaundice";
+    public static final String SOLES_NOT_YELLOW = "solesNotYellow";
+
+    public static final String STOPED_FEEDING = "stoppedFeeding";
+    public static final String CONVULSIONS = "convulsions";
+    public static final String SEVERE_CHEST_INDRAWING = "severeChestIndrawing";
+    public static final String MOVEMENT_ON_STIMULATION = "movementOnStimulation";
+    public static final String LOW_BODY_TEMPERATURE = "lowBodyTemperature";
+    public static final String UNBILICUS_RED_OR_DRAINING_PUS = "umbilicusRedOrDrainingPus";
+    public static final String SKIN_PUSTULES = "skinPustules";
+
+    public static final String TIME_PERIOD = "timePeriod";
+    public static final String BLOOD_IN_STOOL = "bloodInStool";
+    public static final String NO_MOVEMENT_ON_STIMILATION = "noMovementOnStimulation";
+    public static final String RESTLESS_OR_IRRITABLE = "restlessOrIrritable";
+    public static final String SUNKEN_EYES = "sunkenEyes";
+    public static final String SKIN_PINCH = "skinPinch";
+
+    public static final String POSITIVE_VIROLOGICAL_TEST_INFANT = "hasPositiveVirologicalTestForInfant";
+    public static final String MOTHER_POSITIVE_CHILD_NEGATIVE = "isMotherPostiveAndChildNegative";
+    public static final String POSITIVE_ANTIBODY_FOR_INFANT = "hasPositiveAntibodyTestForInfant";
+    public static final String MOTHER_POSITIVE_AND_INFANT_NOT_TESTED = "isMotherPostiveAndInfantNotTested";
+    public static final String NEGATIVE_MOTHER_AND_CHILD = "hasNegativeForMotherAndChild";
+
+    public static final String ANY_BREAST_FEEDING_DIFFICULTY = "anyBreastfeedingDifficulty";
+    public static final String LESS_THNA_8_BREASTFEED_IN_24HRS = "lessThan8BreastfeedIn24hrs";
+    public static final String SWITCHING_BREAST_FREQUENTLY = "switchingBreastFrequently";
+    public static final String NOT_INCREASING_BF_IN_ILLNESS = "notIncreasingBFInIllness";
+    public static final String RECEIVES_OTHER_FOOD_OR_DRINKS = "receivesOtherFoodsOrDrinks";
+    public static final String MOUTH_ULCER_OR_THRUSH = "mouthUlcersOrThrush";
+    public static final String UNDER_WEIGHT = "underweight";
+    public static final String POSITIONING = "positioning";
+    public static final String ATTACHMENT = "attachment";
+    public static final String SUCKLING = "suckling";
+    public static final String NO_FEEDING_PROBLEM = "noFeedingProblem";
+
+    public static final String INAPPROPRIATE_REPLACEMENT_FEEDS = "inappropriateReplacementFeeds";
+    public static final String INSUFFICENT_REPLACEMENT_FEEDS = "insufficientReplacementFeeds";
+    public static final String INCORRECTLY_PREPARED_MILK = "incorrectlyPreparedMilk";
+    public static final String USE_OF_FEEDING_BOTTLE = "useOfFeedingBottle";
+    public static final String FEED_FROM_HIV_POSITIVE_MOTHER = "feedFormHIVPositiveMother";
+    public static final String BOTTLE_FEEDING = "bottleFeeding";
+    public static final String LOW_WEIGHT_FOR_AGE = "lowWeightForAge";
+    public static final String THRUSH = "thrush";
+    public static final String IMMUNISATION_STATUS = "immunisationStatus";
+    public static final String RESPIRATION_RATE = "respirationRate";
+    public static final String VIT_A_FOR_MOTHER = "vitAForMother";
+    public static final String ALBENDAZOLE = "albendazole";
+
+    public static final String OBSERVATION_JAUNDICE = "jaundice";
+    public static final String OBSERVATION_VERY_RARE_DISEASE = "verySevereDisease";
+    public static final String OBSERVATION_DIARRHOEA = "diarrhoea";
+    public static final String OBSERVATION_BREAST_FEEDING_PROBLEM = "breastfeedingProblem";
+    public static final String OBSERVATION_NON_BREAST_FEEDING_PROBLEM = "nonBreastfeedingProblem";
+    public static final String OBSERVATION_HIV_INFECTION = "hivInfection";
+    public static final String OBSERVATION_PRESENTING_COMPLAINTS = "presentingcomplaints";
+    public static final String OBSERVATION_CLINICAL_NOTES = "clinicalNotes";
+    public static final String OBSERVATION_SYSTEMIC_EXAMINATION = "systemicExamination";
+    public static final String OBSERVATION_HEIGHT = "systemicExamination";
+    public static final String OBSERVATION_WEIGHT = "systemicExamination";
+    public static final String OBSERVATION_TEMPERATURE = "temperature";
+    public static final String OBSERVATION_CLINICAL_SUMMARY = "clinicalSummaryAndSigns";
+
+    public static final String OBSERVATION_COUGH = "cough";
+    public static final String OBSERVATION_FEVER = "fever";
+    public static final String OBSERVATION_ANAEMIA = "anaemia";
+    public static final String OBSERVATION_EAR_PROBLEM = "earProblem";
+    public static final String OBSERVATION_GENERAL_DANGER_SIGNS = "generalDangerSigns";
+    public static final String OBSERVATION_FEVER_SIGNS = "feverSigns";
+    public static final String OBSERVATION_DIARRHOEA_SIGNS = "diarrhoeaSigns";
+    public static final String OBSERVATION_ANAEMIA_SIGNS = "anaemiaSigns";
+
+    public static final String UNABLE_TO_DRINK_OR_BREASTFEED = "unableToDringOrBreastfeed";
+    public static final String VOMITING_EVERYTHING = "vomitingEverything";
+    public static final String HISTORY_OF_CONVULSION = "historyOfConvulsion";
+    public static final String CONVULSING_NOW = "convulsingNow";
+    public static final String LETHARGIC_OR_UNCONSCIOUS = "lethargicOrUnconscious";
+
+    public static final String COUGH_OR_DIFFICULT_BREATHING = "coughOrDifficultBreathing";
+    public static final String NUMBER_OF_DAYS_OF_COUGH = "numberOfDaysOfCough";
+    public static final String CHEST_INDRAWING = "chestIndrawing";
+    public static final String STRIDOR = "stridor";
+
+    public static final String HAS_FEVER = "hasFever";
+    public static final String NO_OF_DAYS = "noOfDays";
+    public static final String IS_MOTHER_HAS_FEVER = "isMotherHasFever";
+    public static final String MICROSCOPY_RESULT = "microscopyResult";
+
+    public static final String HAS_EAR_PAIN = "hasEarPain";
+    public static final String EAR_DISCHARGE = "earDischarge";
+
+    public static final String APPETITE_TEST = "appetiteTest";
+    public static final String EXAMINATION = "examination";
+
+    public static final List<String> UNDER_2_MONTHS_EXAMNIANTION = List.of(OBSERVATION_JAUNDICE, OBSERVATION_VERY_RARE_DISEASE, OBSERVATION_DIARRHOEA, 
+                OBSERVATION_BREAST_FEEDING_PROBLEM, OBSERVATION_NON_BREAST_FEEDING_PROBLEM, OBSERVATION_HIV_INFECTION);
+    public static final List<String> UNDER_5_YEARS_EXAMNIANTION = List.of(OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_COUGH, OBSERVATION_DIARRHOEA, 
+                OBSERVATION_FEVER, OBSERVATION_EAR_PROBLEM, OBSERVATION_ANAEMIA); // hiv rdt
+
+    public static final List<String> UNDER_5_SIGNS = List.of(OBSERVATION_ANAEMIA_SIGNS, OBSERVATION_FEVER_SIGNS, OBSERVATION_DIARRHOEA_SIGNS);
+
+    public static Map<String, Map<String, String>> QUESTIONS_MAP = new HashMap<>();
+
+    public static final Map<String, String> JAUNDICE = Map.of(YELLOW_SKIN_LESS_TNAN24, "Yellow skin or face less than 24 hrs", YELLOW_PALMS_AND_SOLES, "Yellow palms and soles at any age", 
+        JAUNDICE_APPEARING, "Jaundice appearing after 24 hrs of age and palms ", NO_JAUNDICE, "No jaundice", SOLES_NOT_YELLOW, "Soles not yellow");
+    
+    public static final Map<String, String> VERY_RARE_DISEASE = Map.of(STOPED_FEEDING, "Stopped feeding well or not feeding at all", CONVULSIONS, "Convulsions", 
+        SEVERE_CHEST_INDRAWING, "Severe chest indrawing", MOVEMENT_ON_STIMULATION, "Move only when stimulated or no movement when stimulated.", 
+        LOW_BODY_TEMPERATURE, "Low body temperature (less than 35.5*C)", UNBILICUS_RED_OR_DRAINING_PUS, "Umbilicus red or draining pus? ", SKIN_PUSTULES, "Skin pustules?");
+
+    public static Map<String, String> DIARRHOEA = Map.of(TIME_PERIOD, "How long?", BLOOD_IN_STOOL, "Blood in the stool", 
+        MOVEMENT_ON_STIMULATION , "Moves only when stimulated", NO_MOVEMENT_ON_STIMILATION, "No Movement when stimulated", 
+        RESTLESS_OR_IRRITABLE, "Restless/Irritable", SUNKEN_EYES, "Sunken eyes", SKIN_PINCH, "Skin Pinch");
+    
+    
+    public static Map<String, String> BREAST_FEEDING_PROBLEM = new HashMap<>();
+    public static Map<String, String> NON_BREAST_FEEDING_PROBLEM = new HashMap<>();
+
+    static {
+        BREAST_FEEDING_PROBLEM.put(ANY_BREAST_FEEDING_DIFFICULTY, "Any Breastfeeding difficulty");
+        BREAST_FEEDING_PROBLEM.put(LESS_THNA_8_BREASTFEED_IN_24HRS, "<8 breastfeeds in 24hrs");
+        BREAST_FEEDING_PROBLEM.put(SWITCHING_BREAST_FREQUENTLY, "Switching breast frequently");
+        BREAST_FEEDING_PROBLEM.put(NOT_INCREASING_BF_IN_ILLNESS, "Not increasing BF during illness");
+        BREAST_FEEDING_PROBLEM.put(RECEIVES_OTHER_FOOD_OR_DRINKS, "Receives other foods/drinks");
+        BREAST_FEEDING_PROBLEM.put(MOUTH_ULCER_OR_THRUSH, "Mouth ulcers/thrush");
+        BREAST_FEEDING_PROBLEM.put(UNDER_WEIGHT, "Underweight");
+        BREAST_FEEDING_PROBLEM.put(POSITIONING, "Positioning");
+        BREAST_FEEDING_PROBLEM.put(ATTACHMENT, "Attachment");
+        BREAST_FEEDING_PROBLEM.put(SUCKLING, "Suckling");
+        BREAST_FEEDING_PROBLEM.put(NO_FEEDING_PROBLEM, "No Feeding Problem");
+
+        NON_BREAST_FEEDING_PROBLEM.put(INAPPROPRIATE_REPLACEMENT_FEEDS, "Giving inappropriate replacement feeds");
+        NON_BREAST_FEEDING_PROBLEM.put(INSUFFICENT_REPLACEMENT_FEEDS, "Giving insufficient replacement feeds");
+        NON_BREAST_FEEDING_PROBLEM.put(INCORRECTLY_PREPARED_MILK, "Milk incorrectly or unhygienically prepared");
+        NON_BREAST_FEEDING_PROBLEM.put(USE_OF_FEEDING_BOTTLE, "Using a feeding bottle");
+        NON_BREAST_FEEDING_PROBLEM.put(FEED_FROM_HIV_POSITIVE_MOTHER, "HIV positive mother mixing breast milk and other feeds ");
+        NON_BREAST_FEEDING_PROBLEM.put(BOTTLE_FEEDING, "Bottle feeding ");
+        NON_BREAST_FEEDING_PROBLEM.put(LOW_WEIGHT_FOR_AGE, "Low weight for age ");
+        NON_BREAST_FEEDING_PROBLEM.put(THRUSH, "Thrush");
+
+        QUESTIONS_MAP.put(OBSERVATION_JAUNDICE, JAUNDICE);
+        QUESTIONS_MAP.put(OBSERVATION_VERY_RARE_DISEASE, VERY_RARE_DISEASE);
+        QUESTIONS_MAP.put(OBSERVATION_DIARRHOEA, DIARRHOEA);
+        QUESTIONS_MAP.put(OBSERVATION_BREAST_FEEDING_PROBLEM, BREAST_FEEDING_PROBLEM);
+        QUESTIONS_MAP.put(OBSERVATION_NON_BREAST_FEEDING_PROBLEM, NON_BREAST_FEEDING_PROBLEM);
+
+    }
 }

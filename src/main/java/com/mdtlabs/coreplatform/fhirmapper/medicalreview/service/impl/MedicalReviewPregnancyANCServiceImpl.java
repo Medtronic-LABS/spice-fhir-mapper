@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirmapper.medicalReview.service.impl;
+package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.List;
 import java.util.Map;
@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.medicalReview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewDTO;
@@ -25,6 +24,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
+
 import org.springframework.stereotype.Service;
 
 import static org.hl7.fhir.instance.model.api.IAnyResource.RES_ID;

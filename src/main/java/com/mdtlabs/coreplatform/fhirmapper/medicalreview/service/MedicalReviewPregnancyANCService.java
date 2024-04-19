@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirmapper.medicalReview.service;
+package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewDTO;

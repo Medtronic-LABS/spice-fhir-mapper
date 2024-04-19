@@ -7,10 +7,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.parser.IParser;
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -18,6 +14,7 @@ import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +25,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.MetaCodeDetailsRepository;
+
+import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.parser.IParser;
+import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 
 /**
  * <p>
@@ -43,9 +45,12 @@ public class FhirUtils {
     private MetaCodeDetailsRepository metaCodeDetailsRepository;
 
     @Autowired
-    private RedisTemplate<String, Map<String, List<MetaCodeDetails>>> redisTemplate;
+    private RedisTemplate<String, Map<String, MetaCodeDetails>> redisTemplate;
 
-    private Map<String, List<MetaCodeDetails>> codeDetails = new HashMap<>();
+    private Map<String, MetaCodeDetails> codeDetails = new HashMap<>();
+
+    @Value("${app.fhir-server-url}")
+    private String fhirServerUrl;
 
     /**
      * Get FHIR IDs from FHIR response
@@ -132,10 +137,10 @@ public class FhirUtils {
     public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails, Bundle.HTTPVerb verb) {
         Provenance provenance = new Provenance();
         String uuid = getUniqueId();
-        Map<String, List<MetaCodeDetails>> codes = getCodeDetails();
+        Map<String, MetaCodeDetails> codes = getCodeDetails();
         List<Coding> coding = new ArrayList<>();
         if (!Objects.isNull(codes.get(verb.toString()))) {
-            codes.get(verb.toString()).forEach(code -> {
+            codes.get(verb.toString()).getCodes().forEach(code -> {
                 coding.add(new Coding()
                         .setCode(code.getCode()).setDisplay(code.getDisplay()).setSystem(code.getSystem()));
             });
@@ -206,8 +211,8 @@ public class FhirUtils {
      *
      * @return Map<String, List < String>>
      */
-    private Map<String, List<MetaCodeDetails>> initiateCodesMap() {
-        List<Map<String, List<MetaCodeDetails>>> roleListRedis = new ArrayList<>();
+    public Map<String, MetaCodeDetails> initiateCodesMap() {
+        List<Map<String, MetaCodeDetails>> roleListRedis = new ArrayList<>();
         try {
             roleListRedis = redisTemplate.opsForList()
                     .range(Constants.META_CODE_DETAILS_REDIS_KEY, Constants.ZERO, Constants.ONE);
@@ -230,10 +235,10 @@ public class FhirUtils {
      * @param roleListRedis - list of organization
      * @return List - list of organization
      */
-    private List<Map<String, List<MetaCodeDetails>>> loadRedisData(List<Map<String, List<MetaCodeDetails>>> roleListRedis) {
+    private List<Map<String, MetaCodeDetails>> loadRedisData(List<Map<String, MetaCodeDetails>> roleListRedis) {
         try {
             roleListRedis.clear();
-            Map<String, List<MetaCodeDetails>> codes = initiateMap();
+            Map<String, MetaCodeDetails> codes = initiateMap();
             redisTemplate.opsForList().leftPush(Constants.META_CODE_DETAILS_REDIS_KEY, codes);
             roleListRedis = redisTemplate.opsForList()
                     .range(Constants.META_CODE_DETAILS_REDIS_KEY, Constants.ZERO, Constants.ONE);
@@ -244,14 +249,11 @@ public class FhirUtils {
         return roleListRedis;
     }
 
-    public Map<String, List<MetaCodeDetails>> initiateMap() {
+    public Map<String, MetaCodeDetails> initiateMap() {
         List<MetaCodeDetails> codes = metaCodeDetailsRepository.findAll();
-        Map<String, List<MetaCodeDetails>> codesMap = new HashMap<>();
+        Map<String, MetaCodeDetails> codesMap = new HashMap<>();
         for (MetaCodeDetails codeDetails : codes) {
-            if (!codesMap.containsKey(codeDetails.getName())) {
-                codesMap.put(codeDetails.getName(), new ArrayList<>());
-            }
-            codesMap.get(codeDetails.getName()).add(codeDetails);
+            codesMap.put(codeDetails.getName(), codeDetails);
         }
         return codesMap;
     }
@@ -261,9 +263,13 @@ public class FhirUtils {
      *
      * @return Map<String, List < MetaCodeDetails>>
      */
-    public Map<String, List<MetaCodeDetails>> getCodeDetails() {
-        initiateCodesMap();
+    public Map<String, MetaCodeDetails> getCodeDetails() {
+        // initiateCodesMap();
         return codeDetails;
+    }
+
+    public String getFhirBaseUrl() {
+        return fhirServerUrl;
     }
 
 
@@ -277,10 +283,10 @@ public class FhirUtils {
      * @return A CodeableConcept object
      */
     public CodeableConcept setCodes(String key) {
-        List<MetaCodeDetails> codes = getCodeDetails().get(key);
+        MetaCodeDetails codeDetails = getCodeDetails().get(key);
         CodeableConcept codeableConcept = new CodeableConcept();
-        if (!Objects.isNull(codes)) {
-            codes.forEach(code -> {
+        if (!Objects.isNull(codeDetails) && !Objects.isNull(codeDetails.getCodes())) {
+            codeDetails.getCodes().forEach(code -> {
                 Coding coding = new Coding();
                 coding.setSystem(code.getSystem());
                 coding.setCode(code.getCode());
@@ -307,4 +313,10 @@ public class FhirUtils {
         return parser.encodeResourceToString(bundle);
     }
 
-}
+
+    public CodeableConcept createCodeableConcept(String mapName) {
+        CodeableConcept codeableConcept = setCodes(mapName);
+        codeableConcept.setText(mapName);
+        return codeableConcept;
+    }
+ }

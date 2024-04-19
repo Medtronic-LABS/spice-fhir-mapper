@@ -72,7 +72,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-
+        fhirUtils.initiateCodesMap();
         //Create Patient
         if (assessmentDTO.isReferred() && (Objects.isNull(assessmentDTO.getPatientReference()) || Objects.isNull(
                 assessmentDTO.getMemberId()))) {

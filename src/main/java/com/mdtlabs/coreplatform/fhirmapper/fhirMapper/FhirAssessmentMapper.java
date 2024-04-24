@@ -8,6 +8,32 @@ import java.util.Objects;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.Dosage;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationDispense;
+import org.hl7.fhir.r4.model.MedicationRequest;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Practitioner;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +47,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
@@ -694,6 +721,33 @@ public class FhirAssessmentMapper {
             observationComponent.setValue(quantity);
             components.add(observationComponent);
         }
+    }
+
+    /**
+     * Assessment to setMedicationRequest
+     *
+     * @param prescriptionRequest  Assessment Details
+     * @return FHIR MedicationRequest Object
+     */
+    public MedicationRequest mapMedicationRequest(PrescriptionDTO prescriptionRequest, MedicationRequest medicationRequest) {
+        medicationRequest.addIdentifier()
+                .setSystem(Constants.EXAMPLE_SYSTEM_URL)
+                .setValue(prescriptionRequest.getType());
+        medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.ACTIVE);
+        medicationRequest.setAuthoredOn(prescriptionRequest.getPrescribedSince());
+        medicationRequest.getMedicationReference().setDisplay(prescriptionRequest.getMedicationName());
+        Dosage dosage = new Dosage();
+        Dosage.DosageDoseAndRateComponent doseAndRateComponent = new Dosage.DosageDoseAndRateComponent();
+        doseAndRateComponent.getDoseQuantity().setValue(prescriptionRequest.getDosage());
+        doseAndRateComponent.getDoseQuantity().setUnit(prescriptionRequest.getUnit());
+        doseAndRateComponent.getDoseQuantity().setCode(prescriptionRequest.getForm());
+        dosage.addDoseAndRate(doseAndRateComponent);
+        dosage.getTiming().getRepeat().setFrequency(prescriptionRequest.getFrequency());
+        dosage.getTiming().getRepeat().setPeriod(prescriptionRequest.getPrescribedDays());
+        dosage.setText(prescriptionRequest.getInstructionToTake());
+        medicationRequest.addDosageInstruction(dosage);
+        medicationRequest.getDispenseRequest().getValidityPeriod().setStart(prescriptionRequest.getPrescribedSince());
+        return medicationRequest;
     }
 }
 

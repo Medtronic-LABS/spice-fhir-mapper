@@ -139,6 +139,7 @@ public class Constants {
     public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
     public static final String SYMPTOMS="Symptoms";
     public static final String COMPLETED = "COMPLETED";
+    public static final String COMPLETED_SMALLER_CASE = "completed";
     public static final String UNKNOWN = "UNKNOWN";
     public static final String ANC = "ANC";
     public static final String PNC = "PNC";
@@ -185,6 +186,8 @@ public class Constants {
     public static final String CLINCAL_STATUS_DISPLAY_ACTIVE = "Active";
     public static final String CLINCAL_STATUS_CODE_INACTIVE = "inactive";
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
+    public static final String LATEST_PRESCRIBED_DATE ="Latest Prescribed date";
+    public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
     private Constants() {
 
     }

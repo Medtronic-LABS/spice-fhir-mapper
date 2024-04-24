@@ -42,4 +42,8 @@ public class RequestDTO {
 
     private String type;
 
+    private Boolean isHistory;
+
+    String patientReference;
+
 }

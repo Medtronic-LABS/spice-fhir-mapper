@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
@@ -19,6 +20,7 @@ import org.hl7.fhir.r4.model.Group.GroupCharacteristicComponent;
 import org.hl7.fhir.r4.model.Group.GroupType;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
@@ -32,6 +34,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
@@ -590,5 +593,26 @@ public class FhirMapper {
                 }
             }
         });
+    }
+
+
+    /**
+     * This method maps the medicationRequest from bundle.
+     *
+     * @param medicationRequest Bundle Object
+     * @return PrescriptionRequestDTO
+     */
+    public @NotNull PrescriptionDTO mapPrescriptionDTO(MedicationRequest medicationRequest) {
+        PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
+        prescriptionDTO.setType(medicationRequest.getIdentifierFirstRep().getValue());
+        prescriptionDTO.setMedicationName(medicationRequest.getMedicationReference().getDisplay());
+        prescriptionDTO.setDosage(medicationRequest.getDosageInstruction().getFirst().getDoseAndRate().getFirst().getDoseQuantity().getValue().longValue());
+        prescriptionDTO.setUnit(medicationRequest.getDosageInstruction().getFirst().getDoseAndRate().getFirst().getDoseQuantity().getUnit());
+        prescriptionDTO.setForm(medicationRequest.getDosageInstructionFirstRep().getDoseAndRateFirstRep().getDoseQuantity().getCode());
+        prescriptionDTO.setFrequency(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getFrequency());
+        prescriptionDTO.setPrescribedDays(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getPeriod().longValue());
+        prescriptionDTO.setInstructionToTake(medicationRequest.getDosageInstructionFirstRep().getText());
+        prescriptionDTO.setPrescribedSince(medicationRequest.getDispenseRequest().getValidityPeriod().getStart());
+        return prescriptionDTO;
     }
 }

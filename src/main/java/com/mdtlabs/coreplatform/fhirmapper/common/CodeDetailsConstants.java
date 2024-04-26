@@ -139,6 +139,7 @@ public class CodeDetailsConstants {
     public static final String OBSERVATION_FEVER_SIGNS = "feverSigns";
     public static final String OBSERVATION_DIARRHOEA_SIGNS = "diarrhoeaSigns";
     public static final String OBSERVATION_ANAEMIA_SIGNS = "anaemiaSigns";
+    public static final String OBSERVATION_HIV_RDT = "hivRDT";
 
     public static final String UNABLE_TO_DRINK_OR_BREASTFEED = "unableToDringOrBreastfeed";
     public static final String VOMITING_EVERYTHING = "vomitingEverything";
@@ -160,12 +161,16 @@ public class CodeDetailsConstants {
     public static final String EAR_DISCHARGE = "earDischarge";
 
     public static final String APPETITE_TEST = "appetiteTest";
+
+    public static final String MOTHER = "mother";
+    public static final String CHILD = "child";
+
     public static final String EXAMINATION = "examination";
 
     public static final List<String> UNDER_2_MONTHS_EXAMNIANTION = List.of(OBSERVATION_JAUNDICE, OBSERVATION_VERY_RARE_DISEASE, OBSERVATION_DIARRHOEA, 
                 OBSERVATION_BREAST_FEEDING_PROBLEM, OBSERVATION_NON_BREAST_FEEDING_PROBLEM, OBSERVATION_HIV_INFECTION);
     public static final List<String> UNDER_5_YEARS_EXAMNIANTION = List.of(OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_COUGH, OBSERVATION_DIARRHOEA, 
-                OBSERVATION_FEVER, OBSERVATION_EAR_PROBLEM, OBSERVATION_ANAEMIA); // hiv rdt
+                OBSERVATION_FEVER, OBSERVATION_EAR_PROBLEM, OBSERVATION_ANAEMIA, OBSERVATION_HIV_RDT);
 
     public static final List<String> UNDER_5_SIGNS = List.of(OBSERVATION_ANAEMIA_SIGNS, OBSERVATION_FEVER_SIGNS, OBSERVATION_DIARRHOEA_SIGNS);
 

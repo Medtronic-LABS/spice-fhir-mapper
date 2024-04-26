@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
@@ -7,9 +8,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -109,5 +113,26 @@ public class PatientController {
         return patientService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getTicketId(),
                 requestDTO.getType(), requestDTO.getAssessmentType());
     }
+    
+    /**
+     * Creates patient Diagnosis.
+     * 
+     * @param diagnosis
+     * @return
+     */
+    @PostMapping("/confirm-diagnosis")
+    public void updatePatientDiagnosis(@RequestBody DiagnosisDTO diagnosis) {
+        patientService.createDiagnosis(diagnosis);
+    }
 
+    /**
+     * Gets patient Diagnosis.
+     * 
+     * @param request
+     * @return
+     */
+    @PostMapping("/diagnosis-details")
+    public List<DiseaseDTO> getPatientDiagnosis(@RequestBody RequestDTO request) {
+        return patientService.getPatientDiagnosis(request);
+    }
 }

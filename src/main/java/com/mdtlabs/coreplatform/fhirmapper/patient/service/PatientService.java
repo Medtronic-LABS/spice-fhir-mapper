@@ -6,6 +6,8 @@ import java.util.Map;
 import org.hl7.fhir.r4.model.Bundle;
 import org.springframework.http.ResponseEntity;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
@@ -85,5 +87,20 @@ public interface PatientService {
      * @return List of Tickets
      */
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO);
+
+    /**
+     * Creates patient diagnosis.
+     * 
+     * @param diagnosis
+     */
+    void createDiagnosis(DiagnosisDTO diagnosis);
+
+    /**
+     * Gets a patient diagnosis.
+     * 
+     * @param request
+     * @return
+     */
+    List<DiseaseDTO> getPatientDiagnosis(RequestDTO request);
 
 }

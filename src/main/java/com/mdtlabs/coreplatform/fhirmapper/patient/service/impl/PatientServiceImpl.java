@@ -1,13 +1,42 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
+import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Bundle.BundleType;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Provenance;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ServiceRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
@@ -26,27 +55,8 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
+import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
-import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.Identifier;
-import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.Patient;
-import org.hl7.fhir.r4.model.Provenance;
-import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.Resource;
-import org.hl7.fhir.r4.model.ServiceRequest;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Service;
-
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 
 /**
  * <p>
@@ -76,6 +86,10 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private HouseholdService householdService;
+
+    @Autowired
+    private RedisTemplate<String, Map<String, List<MetaDataDTO>>> redisTemplate;
+
 
     /**
      * Search Patient
@@ -114,6 +128,7 @@ public class PatientServiceImpl implements PatientService {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.search().byUrl(url).returnBundle(Bundle.class).execute();
     }
+
 
     /**
      * Get Patient details
@@ -518,5 +533,123 @@ public class PatientServiceImpl implements PatientService {
         }
         return dateOfOnSet;
     }
+
+    /*
+     * {@inheritDoc}
+     */
+    public void createDiagnosis(DiagnosisDTO diagnosis) {
+        fhirUtils.initiateCodesMap();
+        if(Objects.isNull(diagnosis.getPatientId())) {
+            throw new SpiceValidation(2002);
+        }
+
+        Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
+
+        String patientId = null; 
+        Map<String, Condition> patientConditions = new HashMap<>();
+        if (Objects.isNull(diagnosis.getPatientReferance()) && !Objects.isNull(diagnosis.getPatientId())) {
+            Map<String, String> patient = createPatient(diagnosis.getPatientId(), bundle, diagnosis.getProvenance());
+            patientId = patient.get(Constants.FHIR_RESOURCE_PATIENT);
+        } else {
+            patientId = diagnosis.getPatientReferance();
+            patientConditions = getPatientConditions(patientId);
+        }
+        List<String> dieasesList = new ArrayList<>();
+        for (DiagnosisDTO.DiseaseDTO diseaseCondition : diagnosis.getDiseases()) { 
+            if (!patientConditions.containsKey(diseaseCondition.getDiseaseCondition())) {
+                Condition condition = new Condition();
+                condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL).setValue("diagnosis");
+                condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DIEASEID_URL).setValue(diseaseCondition.getDiseaseConditionId().toString());
     
+                condition.setCategory(List.of(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCategory())));
+                condition.setCode(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCondition()));
+                CodeableConcept codeableConcept = new CodeableConcept();
+                Coding coding = new Coding(Constants.CONDITION_CLINCAL_STATUS_SYSTEM, Constants.CLINCAL_STATUS_CODE_ACTIVE, Constants.CLINCAL_STATUS_DISPLAY_ACTIVE);
+                codeableConcept.setCoding(List.of(coding));
+                condition.setClinicalStatus(codeableConcept);
+                condition.setRecordedDate(new Date());
+                condition.setSubject(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, patientId)));
+                condition.addCategory(fhirUtils.createCodeableConcept(""));
+                if (!Objects.isNull(diseaseCondition.getNotes())) {
+                    Annotation annotation = new Annotation();
+                    annotation.setText(diseaseCondition.getNotes());
+                    condition.setNote(List.of(annotation));
+                }
+    
+                String uuid = fhirUtils.getUniqueId();
+                String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+                String url = StringUtil.concatString(Constants.FHIR_RESOURCE_CONDITION, Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+                fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, diagnosis.getProvenance());
+            } 
+            dieasesList.add(diseaseCondition.getDiseaseCondition()); 
+        }
+
+        for (Map.Entry<String, Condition> entry : patientConditions.entrySet()) {
+            if (!dieasesList.contains(entry.getKey())) {
+                updateDiagnosisStatus(entry.getValue(), diagnosis, bundle);
+            }  
+        }
+        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
+    }
+   
+    /*
+     * {@inheritDoc}
+     */
+    public List<DiseaseDTO> getPatientDiagnosis(RequestDTO request) {
+        if (Objects.isNull(request.getPatientReference())) {
+            throw new SpiceValidation(2002);
+        }
+        IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(), UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
+        Bundle bundle = client.search().byUrl(String.format(Constants.CONDITION_QUERY, request.getPatientReference())).returnBundle(Bundle.class).execute();
+        List<DiseaseDTO> diseases = new ArrayList<>();
+        if(!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+            bundle.getEntry().forEach(resource -> {
+                DiseaseDTO disease = new DiseaseDTO();
+                Condition condition = (Condition) resource.getResource(); 
+                disease.setDiseaseCategory(condition.getCategory().getFirst().getText());
+                disease.setDiseaseCondition(condition.getCode().getText()); 
+                diseases.add(disease);
+            });
+        }
+       return diseases;
+    }
+
+    /**
+     * Gets patient conditions.
+     * 
+     * @param patientId
+     * @return Map<String, Condition>
+     */
+    private Map<String, Condition> getPatientConditions(String patientId) {
+        IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(), UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
+        Bundle bundle = client.search().byUrl(String.format(Constants.CONDITION_QUERY, patientId)).returnBundle(Bundle.class).execute();
+
+        Map<String, Condition> patientConditions = new HashMap<>();
+        if(!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+            bundle.getEntry().forEach(resource -> {
+                Condition condition = (Condition) resource.getResource(); 
+                patientConditions.put(condition.getCode().getText(), condition);
+            });
+        }
+        return patientConditions;
+    }
+
+    /**
+     * Updates diagnosis status.
+     * 
+     * @param condition
+     * @param diagnosis
+     * @param bundle
+     */
+    private void updateDiagnosisStatus(Condition condition, DiagnosisDTO diagnosis, Bundle bundle) {
+        CodeableConcept codeableConcept = new CodeableConcept();
+        Coding coding = new Coding(Constants.CONDITION_CLINCAL_STATUS_SYSTEM, Constants.CLINCAL_STATUS_CODE_INACTIVE, Constants.CLINCAL_STATUS_DISPLAY_INACTIVE);
+        codeableConcept.setCoding(List.of(coding));
+        condition.setClinicalStatus(codeableConcept);
+
+        String id = fhirUtils.getIdFromHistoryUrl(condition.getId());
+        fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_CONDITION, Constants.FORWARD_SLASH, id),
+                StringUtil.concatString(Constants.FHIR_BASE_URL, id),
+                Bundle.HTTPVerb.PUT, condition, bundle, diagnosis.getProvenance());
+    }
 }

@@ -10,6 +10,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.EarProblemD
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.GeneralDangerSigns;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.HIVInfectionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.HivRdtTestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.JaundiceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.NonBreastfeedingProblemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.VerySevereDiseaseDTO;
@@ -72,6 +73,8 @@ public class UnderFiveIccmDTO {
         private EarProblemDTO earProblem;
 
         private AnaemiaDTO anaemia;
+
+        private HivRdtTestDTO hivRDT;
         
     }
 

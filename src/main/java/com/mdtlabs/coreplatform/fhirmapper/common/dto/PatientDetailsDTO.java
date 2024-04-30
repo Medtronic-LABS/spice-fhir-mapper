@@ -40,6 +40,8 @@ public class PatientDetailsDTO {
 
     private Long houseHoldNumber;
 
+    private String childPatientId;
+
     private PregnancyDetailsDTO pregnancyDetails;
 
 }

@@ -54,6 +54,7 @@ public class GeneralMedicalReviewDTO {
         encounterDetailsDTO.setStartTime(this.startTime);
         encounterDetailsDTO.setProvenance(this.provenance);
         encounterDetailsDTO.setReferred(this.referred);
+        encounterDetailsDTO.setPatientReference(this.patientReference);
         encounterDetailsDTO.setMemberId(this.memberId);
         encounterDetailsDTO.setPatientReference(this.patientReference);
         return encounterDetailsDTO;

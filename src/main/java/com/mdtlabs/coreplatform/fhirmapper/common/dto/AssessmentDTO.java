@@ -38,7 +38,7 @@ public class AssessmentDTO {
 
     private String referredReasons;
 
-    private String visitCount;
+    private Long visitNumber;
 
     private ProvenanceDTO provenance;
 
@@ -59,7 +59,7 @@ public class AssessmentDTO {
         encounterDetailsDTO.setProvenance(this.provenance);
         encounterDetailsDTO.setReferred(this.referred);
         encounterDetailsDTO.setPatientReference(this.patientReference);
-        encounterDetailsDTO.setVisitCount(this.visitCount);
+        encounterDetailsDTO.setVisitNumber(this.visitNumber);
         encounterDetailsDTO.setMemberId(this.memberId);
         return encounterDetailsDTO;
     }

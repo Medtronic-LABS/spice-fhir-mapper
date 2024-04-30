@@ -17,6 +17,8 @@ public class MedicalReviewPregnancySummaryDetailsDTO {
     private List<String> obstetricExaminations;
 
     private String obstetricExaminationNotes;
+    
+    private Long visitNumber;
 
     private String clinicalNotes;
 

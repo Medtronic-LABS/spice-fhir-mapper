@@ -183,6 +183,17 @@ public class FhirUtils {
     }
 
     /**
+     * Get id value form Reference
+     *
+     * @param reference Reference
+     * @return Id value
+     */
+    public String getIdFromResourceUrl(String reference) {
+        String[] referencePaths = reference.split(Constants.FORWARD_SLASH);
+        return referencePaths.length != 0 ? referencePaths[Constants.ONE] :  referencePaths[Constants.ZERO] ;
+    }
+
+    /**
      * Generate Unique Id For FHIR ID
      *
      * @return unique Id

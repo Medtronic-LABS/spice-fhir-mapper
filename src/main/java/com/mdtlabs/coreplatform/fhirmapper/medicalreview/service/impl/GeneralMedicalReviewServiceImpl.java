@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,6 +32,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -84,7 +88,6 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     Constants.FORWARD_SLASH,
                     generalMedicalReviewDTO.getPatientReference()));
         }
-
         String uuid = fhirUtils.getUniqueId();
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
                 generalMedicalReviewDTO.getEncounter(), Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
@@ -141,6 +144,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 && !response.get(Constants.FHIR_RESOURCE_ENCOUNTER).isEmpty()
                 ? response.get(Constants.FHIR_RESOURCE_ENCOUNTER).getFirst()
                 : null);
+        generalMedicalReviewDTO.setPatientReference(fhirUtils.getIdFromResourceUrl(generalMedicalReviewDTO.getPatientReference()));
         return generalMedicalReviewDTO;
     }
 
@@ -186,7 +190,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         if (Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW.equals(identifier.getValue())) {
                             observation.getComponent().forEach(component -> {
                                 if (Constants.CLINICAL_NOTES.equals(component.getCode().getText())) {
-                                    generalMedicalReviewDTO.setClinicalNotes(component.getValueStringType().getValue());
+                                    generalMedicalReviewDTO.setClinicalNotes(component.getValueCodeableConcept().getText());
                                 }
                             });
                         }

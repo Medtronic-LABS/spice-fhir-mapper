@@ -82,7 +82,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
 
         assessmentDTO.setId(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
-                bundle, assessmentDTO.getAssessmentType()));
+                bundle, assessmentDTO.getAssessmentType(), null));
         createAssessment(assessmentDTO, bundle);
         createReferralTicket(assessmentDTO, bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));

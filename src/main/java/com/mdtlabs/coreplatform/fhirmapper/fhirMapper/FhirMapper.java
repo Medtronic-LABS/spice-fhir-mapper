@@ -216,7 +216,7 @@ public class FhirMapper {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
                         .setValue(member.getHouseholdId());
             }
-            if(member.getIsChild() && !Objects.isNull(member.getMotherPatientId())) {
+            if(Boolean.TRUE.equals(member.getIsChild()) && !Objects.isNull(member.getMotherPatientId())) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)
                         .setValue(member.getMotherPatientId());
             }

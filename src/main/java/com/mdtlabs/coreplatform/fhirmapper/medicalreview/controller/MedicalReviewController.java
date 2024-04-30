@@ -1,22 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
-
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
-
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +9,23 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
 
 /**
  * <p>
@@ -42,6 +42,9 @@ public class MedicalReviewController {
 
     @Autowired
     private GeneralMedicalReviewServiceImpl generalMedicalReviewService;
+
+    @Autowired
+    private MedicalReviewPregnancyPNCService medicalPncReviewService;
 
     @Autowired
     IccmMedicalReviewService iccmMedicalReviewService;
@@ -164,6 +167,29 @@ public class MedicalReviewController {
     @PostMapping("/anc-pregnancy/details")
     public MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
         return medicalReviewService.getPregnancyMedicalReviewDetails(requestDTO.getId());
+    }
+
+    /**
+     * Get medical Review Details
+     *
+     * @param requestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/pnc/create")
+    public PncMedicalReviewDTO createPnc(@RequestBody PncMedicalReviewDTO requestDTO) {
+        return medicalPncReviewService.savePncMedicalReview(requestDTO);
+    }
+
+    /**
+     * Get medical Review Details
+     *
+     * @param requestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/pnc/details")
+    public PncMedicalReviewDTO getPncDetails(@RequestBody RequestDTO requestDTO) {
+        return medicalPncReviewService.getPNCMedicalReviewDetails(requestDTO.getId(),
+                requestDTO.getChildId());
     }
 
 }

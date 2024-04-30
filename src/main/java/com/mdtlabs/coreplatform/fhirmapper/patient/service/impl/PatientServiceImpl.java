@@ -2,9 +2,9 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -28,8 +28,6 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 import ca.uhn.fhir.rest.gclient.IQuery;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
@@ -132,7 +130,7 @@ public class PatientServiceImpl implements PatientService {
 
         if (Objects.isNull(householdDTO) || Objects.isNull(householdDTO.getHouseholdMembers()) ||
                 householdDTO.getHouseholdMembers().isEmpty()) {
-            throw new Validation(1007);
+            throw new DataNotFoundException(1007);
         }
         HouseholdMemberDTO householdMemberDTO = householdDTO.getHouseholdMembers().getFirst();
         if (Constants.ZERO == bundle.getTotal()) {
@@ -157,14 +155,16 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
             patientDetailsDTO.setId(patientDTO.getId());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
-            if (patientDetailsDTO.getGender().equals(Constants.FEMALE.toUpperCase())) {
-                patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDTO.getId()));
-            }
         }
         patientDetailsDTO.setHouseHoldId(householdDTO.getId());
         patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
         patientDetailsDTO.setVillage(householdDTO.getVillage());
         patientDetailsDTO.setLandmark(householdDTO.getLandmark());
+        if (patientDetailsDTO.getGender().equalsIgnoreCase(Constants.FEMALE)) {
+            patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId()));
+            HouseholdMemberDTO childValues = householdService.getChildMemberByMotherId(requestDTO.getPatientId());
+            patientDetailsDTO.setChildPatientId(childValues.getPatientId());
+        }
         return patientDetailsDTO;
     }
 
@@ -175,16 +175,46 @@ public class PatientServiceImpl implements PatientService {
      * @return PregnancyDetailsDTO
      */
     public PregnancyDetailsDTO getPatientPregnancyDetails(String id) {
-        String url = String.format(Constants.GET_PATIENT_WITH_OBSERVATION_PARAMS,
-                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
-                Constants.GENERAL_OBSERVATION, id);
-        Bundle bundleObservation = getPatientListByUrl(url);
-        Map<String, Observation> clinicalInfo = new HashMap<>();
-        bundleObservation.getEntry().forEach(entry -> {
-            Observation observation = (Observation) entry.getResource();
-            clinicalInfo.put(observation.getCode().getText(), observation);
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle bundle = client.search().forResource(Encounter.class).where(Encounter.IDENTIFIER.exactly()
+                        .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                                List.of(Constants.ANC_MEDICAL_REVIEW, Constants.PNC_CHILD_MEDICAL_REVIEW,
+                                        Constants.PNC_MOTHER_MEDICAL_REVIEW))).where(Encounter.SUBJECT.hasId(id)).sort()
+                .descending(Encounter.RES_ID).returnBundle(Bundle.class).execute();
+        PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+        bundle.getEntry().forEach(entry -> {
+            Encounter encounter = (Encounter) entry.getResource();
+            encounter.getIdentifier().forEach(identifier -> {
+                if (Objects.isNull(pregnancyDetailsDTO.getAncVisitMedicalReview()) &&
+                        Constants.ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                    pregnancyDetailsDTO.setAncVisitMedicalReview(getVisitNumber(encounter));
+                } else if (Objects.isNull(pregnancyDetailsDTO.getChildHoodVisitMedicalReview()) &&
+                        Constants.PNC_CHILD_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                    pregnancyDetailsDTO.setChildHoodVisitMedicalReview(getVisitNumber(encounter));
+
+                } else if (Objects.isNull(pregnancyDetailsDTO.getPncVisitMedicalReview()) &&
+                        Constants.PNC_MOTHER_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                    pregnancyDetailsDTO.setPncVisitMedicalReview(getVisitNumber(encounter));
+                }
+            });
         });
-        return fhirAssessmentMapper.setPatientBasicDetails(clinicalInfo);
+        return pregnancyDetailsDTO;
+    }
+
+    /**
+     * Get VisitNumber From Encounter
+     * @param encounter Encounter Details
+     * @return VisitNumber
+     */
+    private Long getVisitNumber(Encounter encounter) {
+        Long visitNumber = null;
+        for (Identifier identifier: encounter.getIdentifier()) {
+            if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
+                visitNumber =  Long.parseLong(identifier.getValue());
+                break;
+            }
+        }
+        return visitNumber;
     }
 
     /**
@@ -265,7 +295,7 @@ public class PatientServiceImpl implements PatientService {
     public List<Map<String, Object>> getPatientStatus(String patientId, String type) {
         Bundle bundle = getServiceRequestByPatientId(patientId, null, Boolean.FALSE, type, Boolean.FALSE);
         if (bundle.getEntry().isEmpty()) {
-            throw new Validation(1008);
+            throw new DataNotFoundException(1008);
         }
         List<Map<String, Object>> patientStatusList = new ArrayList<>();
         ServiceRequest serviceRequest = (ServiceRequest) bundle.getEntry().getFirst().getResource();
@@ -374,7 +404,7 @@ public class PatientServiceImpl implements PatientService {
         Map<String, Resource> resourceMap = new HashMap<>();
         List<Map<String, Object>> referredDates = new ArrayList<>();
         if (bundle.getEntry().isEmpty()) {
-            throw new Validation(1008);
+            throw new DataNotFoundException(1008);
         }
         //Create Resource Map
         bundle.getEntry().forEach(entry -> {

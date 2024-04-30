@@ -108,7 +108,8 @@ public class FhirAssessmentMapper {
      * @param encounterDetailsDTO AssessmentDetails
      * @param bundle Bundle Object
      */
-    public String createEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String identifier) {
+    public String createEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String identifier,
+                                  String partOfEncounter) {
         String uuid = fhirUtils.getUniqueId();
         String id = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
                 Constants.FORWARD_SLASH,
@@ -117,6 +118,9 @@ public class FhirAssessmentMapper {
         Encounter encounter = setEncounter(new Encounter(),
                 encounterDetailsDTO,
                 identifier);
+        if (!Objects.isNull(partOfEncounter)) {
+            encounter.setPartOf(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, partOfEncounter)));
+        }
         updatePreviousEncounters(List.of(identifier), bundle, encounterDetailsDTO.getProvenance(), Boolean.TRUE,
                 encounterDetailsDTO.getPatientReference());
         fhirUtils.setBundle(id,
@@ -216,20 +220,7 @@ public class FhirAssessmentMapper {
         PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
         pregnancyDetailsDTO.setLastMenstrualPeriod(!Objects.isNull(values.get(Constants.LAST_MENSTRUAL_PERIOD)) ? values.get(Constants.LAST_MENSTRUAL_PERIOD)
                 .getValueDateTimeType().getValue() : null);
-        pregnancyDetailsDTO.setAncVisitAssessment(!Objects.isNull(values.get(Constants.ANC)) ?
-                values.get(Constants.ANC).getValueIntegerType().getValue() : Constants.ZERO);
-        pregnancyDetailsDTO.setPncVisitAssessment(!Objects.isNull(values.get(Constants.PNC)) ?
-                values.get(Constants.PNC).getValueIntegerType().getValue() : Constants.ZERO);
-        pregnancyDetailsDTO.setChildHoodVisitAssessment(!Objects.isNull(values.get(Constants.CHILDHOOD_VISIT)) ?
-                values.get(Constants.CHILDHOOD_VISIT).getValueIntegerType().getValue() : Constants.ZERO);
-        pregnancyDetailsDTO.setAncVisitAssessment(!Objects.isNull(values.get(Constants.ANC)) ?
-                values.get(Constants.ANC).getValueIntegerType().getValue() : Constants.ZERO);
-        pregnancyDetailsDTO.setPncVisitAssessment(!Objects.isNull(values.get(Constants.PNC)) ?
-                values.get(Constants.PNC).getValueIntegerType().getValue() : Constants.ZERO);
-        pregnancyDetailsDTO.setChildHoodVisitAssessment(!Objects.isNull(values.get(Constants.CHILDHOOD_VISIT)) ?
-                values.get(Constants.CHILDHOOD_VISIT).getValueIntegerType().getValue() : Constants.ZERO);
         return pregnancyDetailsDTO;
-
     }
 
     /**
@@ -244,7 +235,9 @@ public class FhirAssessmentMapper {
         Bundle bundleEncounter = client.search().forResource(Encounter.class)
                 .where(Encounter.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, identifier))
                 .where(Encounter.STATUS.exactly().identifier(Constants.IN_PROGRESS))
-                .where(Encounter.SUBJECT.hasId(patientReference))
+                .where(Encounter.SUBJECT.hasId(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
+                                Constants.FORWARD_SLASH,
+                                patientReference)))
                 .returnBundle(Bundle.class).execute();
         bundleEncounter.getEntry().forEach(entry -> {
             Encounter encounter = (Encounter) entry.getResource();
@@ -283,8 +276,9 @@ public class FhirAssessmentMapper {
         period.setStart(encounterDetails.getStartTime());
         period.setEnd(encounterDetails.getEndTime());
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(type);
-        if (!Objects.isNull(encounterDetails.getVisitCount())) {
-            encounter.addIdentifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL).setValue(encounterDetails.getVisitCount());
+        if (!Objects.isNull(encounterDetails.getVisitNumber())) {
+            encounter.addIdentifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL).setValue(
+                    String.valueOf(encounterDetails.getVisitNumber()));
         }
         //set status History
         Encounter.StatusHistoryComponent statusHistoryComponent = new Encounter.StatusHistoryComponent();
@@ -293,7 +287,7 @@ public class FhirAssessmentMapper {
         encounter.setPeriod(period);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
-        if (encounterDetails.isReferred()) {
+        if (!Objects.isNull(encounterDetails.getPatientReference())) {
             encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
             encounter.setSubject(new Reference(encounterDetails.getPatientReference()));
         } else {

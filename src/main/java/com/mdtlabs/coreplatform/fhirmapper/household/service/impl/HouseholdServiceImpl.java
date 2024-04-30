@@ -348,10 +348,11 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param patientId patientId value
      * @return Bundle Object
      */
-    private Bundle getRelatedPersonByPatientId(String patientId) {
+    private Bundle getRelatedPersonByPatientId(String system, String patientId) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.search().forResource(RelatedPerson.class)
                 .where(RelatedPerson.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId))
+                .sort().descending(RelatedPerson.RES_ID)
                 .returnBundle(Bundle.class).execute();
     }
 
@@ -363,7 +364,22 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public HouseholdMemberDTO getHouseholdMemberByPatientId(String patientId) {
         List<HouseholdMemberDTO> householdMemberDTOS = fhirMapper.toHouseholdMembers(
-                getRelatedPersonByPatientId(patientId));
+                getRelatedPersonByPatientId(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId));
+        if (!Objects.isNull(householdMemberDTOS) && householdMemberDTOS.isEmpty()) {
+            throw new DataNotFoundException(1007);
+        }
+        return householdMemberDTOS.getFirst();
+    }
+
+    /**
+     * get Child by using mother patientId
+     *
+     * @param patientId a Mother PatientId.
+     * @return HouseholdMemberDTO object
+     */
+    public HouseholdMemberDTO getChildMemberByMotherId(String patientId) {
+        List<HouseholdMemberDTO> householdMemberDTOS = fhirMapper.toHouseholdMembers(
+                getRelatedPersonByPatientId(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL, patientId));
         if (!Objects.isNull(householdMemberDTOS) && householdMemberDTOS.isEmpty()) {
             throw new DataNotFoundException(1007);
         }

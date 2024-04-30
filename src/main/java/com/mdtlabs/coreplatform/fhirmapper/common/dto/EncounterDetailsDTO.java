@@ -23,6 +23,10 @@ public class EncounterDetailsDTO {
 
     private boolean referred;
 
+    private String patientId;
+
+    private String patientStatus;
+
     private String memberId;
 
     private Date startTime;
@@ -37,6 +41,6 @@ public class EncounterDetailsDTO {
 
     private Double longitude;
 
-    private String visitCount;
+    private Long visitNumber;
 
 }

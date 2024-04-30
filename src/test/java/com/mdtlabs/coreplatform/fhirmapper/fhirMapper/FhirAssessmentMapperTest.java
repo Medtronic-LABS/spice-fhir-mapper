@@ -94,10 +94,10 @@ class FhirAssessmentMapperTest {
 
         EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getAssessmentDTO().getEncounter();
         String url = fhirAssessmentMapper.createEncounter(encounterDetailsDTO, new Bundle(),
-                TestConstants.FHIR_SERVER_URL);
+                TestConstants.FHIR_SERVER_URL, null);
         encounterDetailsDTO.setReferred(Boolean.FALSE);
         String url2 = fhirAssessmentMapper.createEncounter(encounterDetailsDTO, new Bundle(),
-                TestConstants.FHIR_SERVER_URL);
+                TestConstants.FHIR_SERVER_URL, null);
 
         assertNotNull(url);
         assertNotNull(url2);

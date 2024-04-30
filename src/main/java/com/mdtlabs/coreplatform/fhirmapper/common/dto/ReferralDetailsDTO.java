@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
+import java.util.Objects;
 
 import lombok.Data;
 
@@ -39,7 +40,7 @@ public class ReferralDetailsDTO {
     private String currentPatientStatus;
 
     public String getPatient() {
-        if (!this.patient.contains(Constants.FHIR_RESOURCE_PATIENT)) {
+        if (Objects.nonNull(this.patient) && !this.patient.contains(Constants.FHIR_RESOURCE_PATIENT)) {
             this.patient = Constants.FHIR_RESOURCE_PATIENT + Constants.FORWARD_SLASH + this.patient;
         }
         return this.patient;

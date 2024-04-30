@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import lombok.Data;
 
 import java.util.Date;
@@ -38,7 +39,7 @@ public class RequestDTO {
 
     private Date lastSyncedTime;
 
-    private String lastSyncedUserId;
+    private UserDTO lastSyncedUser;
 
     private String type;
 

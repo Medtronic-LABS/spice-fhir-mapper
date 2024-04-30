@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
+import java.util.Objects;
 
 import lombok.Data;
 
@@ -39,7 +40,7 @@ public class EncounterDetailsDTO {
     private String visitCount;
 
     public String getPatientReference() {
-        if (!this.patientReference.contains(Constants.FHIR_RESOURCE_PATIENT)) {
+        if (Objects.nonNull(this.patientReference) && !this.patientReference.contains(Constants.FHIR_RESOURCE_PATIENT)) {
             this.patientReference = Constants.FHIR_RESOURCE_PATIENT + Constants.FORWARD_SLASH + this.patientReference;
         }
         return this.patientReference;

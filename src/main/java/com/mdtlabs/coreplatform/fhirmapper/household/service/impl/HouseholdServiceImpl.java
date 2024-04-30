@@ -304,13 +304,9 @@ public class HouseholdServiceImpl implements HouseholdService {
                     bundle,
                     householdDTO.getProvenance());
         });
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+        restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
-        if (Objects.isNull(responseEntity.getBody())) {
-            throw new Validation(1006);
-        }
-        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        return !Objects.isNull(response.get(Constants.FHIR_RESOURCE_GROUP)) ? householdDTO : null;
+        return householdDTO;
     }
 
     @Override
@@ -330,13 +326,9 @@ public class HouseholdServiceImpl implements HouseholdService {
                     bundle,
                     householdMemberDTO.getProvenance());
         });
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+        restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
-        if (Objects.isNull(responseEntity.getBody())) {
-            throw new Validation(1006);
-        }
-        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        return !Objects.isNull(response.get(Constants.FHIR_RESOURCE_RELATED_PERSON)) ? householdMemberDTO : null;
+        return householdMemberDTO;
     }
 
     @Override
@@ -543,7 +535,8 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .map(resource -> (RelatedPerson) resource)
                 .forEach(relatedPerson -> {
                     String memberId = fhirUtils.getIdFromHistoryUrl(relatedPerson.getId());
-                    if (isUserCreatedResource(userMemberMap, memberId, request.getLastSyncedUserId())) {
+                    if (isUserCreatedResource(userMemberMap, memberId, Objects.nonNull(request.getLastSyncedUser()) ?
+                            request.getLastSyncedUser().getFhirId() : null)) {
                         return;
                     }
                     HouseholdMemberDTO householdMemberDTO = fhirMapper.toHouseholdMember(relatedPerson);
@@ -636,7 +629,8 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .map(resource -> (Group) resource)
                 .forEach(group -> {
                     String groupId = fhirUtils.getIdFromHistoryUrl(group.getId());
-                    if (isUserCreatedResource(userGroupMap, groupId, request.getLastSyncedUserId())) {
+                    if (isUserCreatedResource(userGroupMap, groupId, Objects.nonNull(request.getLastSyncedUser()) ?
+                            request.getLastSyncedUser().getFhirId() : null)) {
                         return;
                     }
                     HouseholdDTO householdDTO = new HouseholdDTO();

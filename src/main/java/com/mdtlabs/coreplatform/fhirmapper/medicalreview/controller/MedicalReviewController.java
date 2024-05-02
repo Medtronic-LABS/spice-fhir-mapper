@@ -1,20 +1,26 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
+
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
-import com.mdtlabs.coreplatform.fhirmapper.message.SuccessResponse;
 
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -40,6 +46,9 @@ public class MedicalReviewController {
     @Autowired
     IccmMedicalReviewService iccmMedicalReviewService;
 
+    @Autowired
+    private MedicalReviewPregnancyANCService medicalReviewService;
+
     /**
      * create medical Review
      * @param requestDTO patient id and Details
@@ -64,7 +73,7 @@ public class MedicalReviewController {
     /**
      * create medical Review.
      * 
-     * @param requestDTO patient id and Details
+     * @param iccmdto patient id and Details
      * @return MedicalReviewId
      */
     @PostMapping("/iccm-under-2months/create")
@@ -76,7 +85,7 @@ public class MedicalReviewController {
     /**
      * Get medical Review Details
      *
-     * @param requestDTO patient id and Details
+     * @param request patient id and Details
      * @return MedicalReview Details
      */
     @PostMapping("/iccm-under-2months/details")
@@ -88,7 +97,7 @@ public class MedicalReviewController {
     /**
      * create medical Review.
      * 
-     * @param requestDTO patient id and Details
+     * @param iccmdto patient id and Details
      * @return MedicalReviewId
      */
     @PostMapping("/iccm-under-5years/create")
@@ -100,7 +109,7 @@ public class MedicalReviewController {
     /**
      * Get medical Review Details
      *
-     * @param requestDTO patient id and Details
+     * @param request patient id and Details
      * @return MedicalReview Details
      */
     @PostMapping("/iccm-under-5years/details")
@@ -118,6 +127,43 @@ public class MedicalReviewController {
     @PostMapping("/summary-create")
     public GeneralMedicalReviewSummaryDTO createSummaryDetails(@RequestBody GeneralMedicalReviewSummaryDTO requestDTO) {
         return generalMedicalReviewService.saveSummaryDetails(requestDTO);
+    }
+
+    /**
+     * Endpoint for saving weight observations.
+     * This method handles HTTP POST requests to save weight observations.
+     * It receives an observation DTO containing weight data in the request body.
+     *
+     * @param observationDTO The observation DTO containing weight data to be saved.
+     * @return ResponseEntity containing the response DTO indicating the result of the operation.
+     */
+    @PostMapping("/anc-pregnancy/create-weight-bp")
+    public ResponseEntity<FhirResponseDTO> createWeightAndBp(@RequestBody ObservationDTO observationDTO) {
+        return medicalReviewService.createValueObservation(observationDTO);
+    }
+
+    /**
+     * Endpoint for saving medical review data.
+     * This method handles HTTP POST requests to save medical review data.
+     * It receives a medical review DTO containing the medical review data in the request body.
+     *
+     * @param requestDTO The medical review DTO containing the medical review data to be saved.
+     * @return ResponseEntity containing the response DTO indicating the result of the operation.
+     */
+    @PostMapping("/anc-pregnancy/create")
+    public MedicalReviewPregnancyDTO createGeneralMedicalReview(@RequestBody MedicalReviewPregnancyDTO requestDTO) {
+        return medicalReviewService.createMedicalReview(requestDTO);
+    }
+
+    /**
+     * POST endpoint to retrieve pregnancy summary details for antenatal care.
+     *
+     * @param requestDTO The unique identifier for the medical review.
+     * @return MedicalReviewPregnancySummaryDetailsDTO containing pregnancy summary details.
+     */
+    @PostMapping("/anc-pregnancy/details")
+    public MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
+        return medicalReviewService.getPregnancyMedicalReviewDetails(requestDTO.getId());
     }
 
 }

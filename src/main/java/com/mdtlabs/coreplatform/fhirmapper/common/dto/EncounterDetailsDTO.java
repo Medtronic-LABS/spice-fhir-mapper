@@ -39,18 +39,4 @@ public class EncounterDetailsDTO {
 
     private String visitCount;
 
-    public String getPatientReference() {
-        if (Objects.nonNull(this.patientReference) && !this.patientReference.contains(Constants.FHIR_RESOURCE_PATIENT)) {
-            this.patientReference = Constants.FHIR_RESOURCE_PATIENT + Constants.FORWARD_SLASH + this.patientReference;
-        }
-        return this.patientReference;
-    }
-
-    public String getId() {
-        if (!this.id.contains(Constants.FHIR_RESOURCE_ENCOUNTER)) {
-            this.id = Constants.FHIR_RESOURCE_ENCOUNTER + Constants.FORWARD_SLASH + this.id;
-        }
-        return this.id;
-    }
-
 }

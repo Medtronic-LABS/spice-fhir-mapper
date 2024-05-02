@@ -90,6 +90,7 @@ public class CodeDetailsConstants {
     public static final String POSITIVE_ANTIBODY_FOR_INFANT = "hasPositiveAntibodyTestForInfant";
     public static final String MOTHER_POSITIVE_AND_INFANT_NOT_TESTED = "isMotherPostiveAndInfantNotTested";
     public static final String NEGATIVE_MOTHER_AND_CHILD = "hasNegativeForMotherAndChild";
+    public static final String IS_DELIVERY_KIT = "isDeliveryKit";
 
     public static final String ANY_BREAST_FEEDING_DIFFICULTY = "anyBreastfeedingDifficulty";
     public static final String LESS_THNA_8_BREASTFEED_IN_24HRS = "lessThan8BreastfeedIn24hrs";

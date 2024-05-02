@@ -7,7 +7,7 @@ import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
-import org.hl7.fhir.r4.model.*;
+
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -613,33 +613,6 @@ public class FhirAssessmentMapper {
         });
         return observation;
     }
-
-    /**
-     * Creates a FHIR Observation for pregnancy history.
-     *
-     * @param pregnancyHistory A list of strings representing the pregnancy history.
-     * @param patient The reference to the patient associated with the observation.
-     * @param encounterReference The reference to the encounter associated with the observation.
-     * @param identifier The identifier for the observation.
-     * @return The created Observation object.
-     */
-    public Observation createPregnancyHistoryObservation(List<String> pregnancyHistory, String patient, String encounterReference,
-                                       String identifier) {
-        if (!Objects.isNull(pregnancyHistory) && pregnancyHistory.isEmpty()) {
-            return null;
-        }
-        Observation observation = new Observation();
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
-        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.setEncounter(new Reference(encounterReference));
-        observation.getCode().setText(identifier);
-        observation.setSubject(new Reference(patient));
-        pregnancyHistory.forEach(sign -> {
-            createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
-        });
-        return observation;
-    }
-
 
     /**
      * create Referral Ticket for a patient

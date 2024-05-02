@@ -1,0 +1,48 @@
+package com.mdtlabs.coreplatform.fhirmapper.common.dto;
+
+import java.util.List;
+
+import lombok.Data;
+
+/**
+ * <p>
+ * This is a DTO class for GeneralMedical Details.
+ * </p>
+ *
+ * @author Nanthinee sugumar Created on Mar 27, 2024.
+ */
+@Data
+public class MedicalReviewPregnancyDTO {
+
+    private String id;
+
+    private List<String> presentingComplaints;
+
+    private String presentingComplaintsNotes;
+
+    private List<String> obstetricExaminations;
+
+    private String obstetricExaminationNotes;
+
+    private String clinicalNotes;
+
+    private String patientReference;
+
+    private String patientId;
+
+    private Double visitNumber;
+
+    private Double fundalHeight;
+
+    private Double fetalHeartRate;
+
+    private PregnancyAncDetailsDTO pregnancyDetails;
+
+    private List<String> pregnancyHistory;
+
+    private String pregnancyHistoryNotes;
+
+    private boolean deliveryKit;
+
+    private EncounterDetailsDTO encounter;
+}

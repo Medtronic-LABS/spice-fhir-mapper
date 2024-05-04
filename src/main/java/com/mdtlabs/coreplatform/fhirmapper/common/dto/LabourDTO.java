@@ -1,0 +1,40 @@
+package com.mdtlabs.coreplatform.fhirmapper.common.dto;
+
+import lombok.Data;
+
+import java.sql.Time;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Date;
+
+/**
+ * <p>
+ * This is a DTO class for Labour Details.
+ * </p>
+ *
+ * @author Nanthinee sugumar Created on April 24, 2024.
+ */
+@Data
+public class LabourDTO {
+
+    private String id;
+
+    private LocalDate dateOfDelivery;
+
+    private LocalTime timeOfDelivery;
+
+    private LocalDate dateOfLabourOnset;
+
+    private LocalTime timeOfLabourOnset;
+
+    private String deliveryType;
+
+    private String deliveryBy;
+
+    private String deliveryAt;
+
+    private String deliveryStatus;
+
+    private Integer noOfNeoNates;
+
+}

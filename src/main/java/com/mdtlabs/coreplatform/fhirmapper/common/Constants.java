@@ -27,6 +27,16 @@ public class Constants {
     public static final String CREATED = "Created";
     public static final String ID = "id";
     public static final String MEMBER_ID = "memberId";
+    public static final String TTDOSE = "ttdose";
+    public static final String RISK_FACTORS = "riskFactors";
+    public static final String PREGNANCY_ANC_LABOUR_MEDICAL_REVIEW = "PregnancyAncLabourMedicalReview";
+    public static final String MOTHER = "Mother";
+    public static final String BIRTHWEIGHT = "BirthWeight";
+    public static final String NEONATE = "Neonate";
+    public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "PregnancyAncNeonateMedicalReview";
+
+
+    public static final String LABOUR = "labour";
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
     public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
@@ -154,7 +164,7 @@ public class Constants {
     public static final String PATIENT_LIST = "patientList";
     public static final String TOTAL_COUNT = "totalCount";
     public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
-    public static final String SYMPTOMS="Symptoms";
+    public static final String SYMPTOMS = "Symptoms";
     public static final String COMPLETED = "COMPLETED";
     public static final String COMPLETED_SMALLER_CASE = "completed";
     public static final String UNKNOWN = "UNKNOWN";
@@ -179,7 +189,7 @@ public class Constants {
     //Query Params
     public static final String PATIENT_LIST_PARAMS = "Patient?identifier=%s|%s&_has:ServiceRequest:subject:status=%s&_count=%s&_getpagesoffset=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_count=%s&_getpagesoffset=%s";
-    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT= "Patient?identifier=%s|%s&_has:ServiceRequest:subject:status=%s&_count=%s";
+    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_has:ServiceRequest:subject:status=%s&_count=%s";
     public static final String PATIENT_PARAMS_NAME = "&name=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone=%s";
     public static final String PATIENT_PARAMS_PATIENT_ID = "&identifier=%s";
@@ -191,6 +201,7 @@ public class Constants {
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
     public static final String UNDER_TWO_MONTHS = "under2months";
     public static final String TITLE = "title";
+
     public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY =  "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=100";
     public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&clinical-status:code=active";
 
@@ -204,11 +215,8 @@ public class Constants {
     public static final String CLINCAL_STATUS_DISPLAY_ACTIVE = "Active";
     public static final String CLINCAL_STATUS_CODE_INACTIVE = "inactive";
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
-    public static final String LATEST_PRESCRIBED_DATE ="Latest Prescribed date";
+    public static final String LATEST_PRESCRIBED_DATE = "Latest Prescribed date";
     public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
-    public static final String REFERRED = "Referred";
-    public static final String FHIR_PATIENT_ID_CODE = "mdtlabs.com/national-id";
-    public static final String FHIR_RESOURCE_LOCATION_SUBSTRING="Location/";
 
     private Constants() {
 

@@ -1,5 +1,24 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
+
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,23 +28,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
 
 /**
  * <p>
@@ -51,6 +53,9 @@ public class MedicalReviewController {
 
     @Autowired
     private MedicalReviewPregnancyANCService medicalReviewService;
+
+    @Autowired
+    private LabourService labourService;
 
     /**
      * create medical Review
@@ -190,6 +195,17 @@ public class MedicalReviewController {
     public PncMedicalReviewDTO getPncDetails(@RequestBody RequestDTO requestDTO) {
         return medicalPncReviewService.getPNCMedicalReviewDetails(requestDTO.getId(),
                 requestDTO.getChildId());
+    }
+
+    /**
+     * Handles POST requests to create a new record for a mother and neonate.
+     *
+     * @param requestDTO The DTO containing data about the mother and neonate.
+     * @return A DTO representing the newly created record.
+     */
+    @PostMapping("/mother-neonate/create")
+    public MotherNeonateDTO createMotherLabourMedicalReview(@RequestBody MotherNeonateDTO requestDTO) {
+        return labourService.createLabourMotherAndNeonateMedicalReview(requestDTO);
     }
 
 }

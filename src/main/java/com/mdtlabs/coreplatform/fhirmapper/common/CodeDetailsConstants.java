@@ -6,7 +6,7 @@ import java.util.Map;
 
 /**
  * This is constants class for code keys.
- * 
+ *
  * @author Karthick M created on Mar 11, 2024
  */
 public class CodeDetailsConstants {
@@ -26,6 +26,12 @@ public class CodeDetailsConstants {
     public static final String SLEEPS_UNDER_BED_NET = "sleepsUnderBedNet";
     public static final String EATS_MORE_THAN_BEFORE = "eatsMoreThanBefore";
     public static final String TAKES_IRON_FLOAT_TABLETS = "takesIronFloatTablets";
+    public static final String GENERAL_CONDITION_OF_MOTHER = "generalConditionOfMother";
+    public static final String STATE_OF_THE_PERINEUM = "stateOfThePerineum";
+    public static final String TEAR = "tear";
+    public static final String STATE_OF_BABY = "stateOfBaby";
+    public static final String GENDER = "gender";
+    public static final String NEONATE_OUTCOME = "neonateOutcome";
 
 
     public static final String GRAVIDA = "gravida";
@@ -50,7 +56,7 @@ public class CodeDetailsConstants {
     public static final String DEATH_OF_NEW_BORN = "deathOfNewBorn";
     public static final String LOW_BIRTH_WEIGHT = "lowBirthWeight";
     public static final String NEWBORN_REFERRED_TO_SBCU = "newbornReferredToSBCU";
-    
+
     public static final String MUAC = "MUAC";
     public static final String DEATH_OF_BABY = "deathOfBaby";
     public static final String FED_FROM_4FOOD_GROUPS = "fedFrom4FoodGroups";
@@ -91,6 +97,14 @@ public class CodeDetailsConstants {
     public static final String MOTHER_POSITIVE_AND_INFANT_NOT_TESTED = "isMotherPostiveAndInfantNotTested";
     public static final String NEGATIVE_MOTHER_AND_CHILD = "hasNegativeForMotherAndChild";
     public static final String IS_DELIVERY_KIT = "isDeliveryKit";
+    public static final String TIME_OF_DELIVERY = "timeOfDelivery";
+    public static final String DATE_OF_LABOUR_ONSET = "dateOfLabourOnset";
+    public static final String TIME_OF_LABOUR_ONSET = "timeOfLabourOnset";
+    public static final String DELIVERY_TYPE = "delivery_type";
+    public static final String DELIVERY_BY = "delivery_by";
+    public static final String DELIVERY_AT = "delivery_at";
+    public static final String DELIVERY_STATUS = "delivery_status";
+
 
     public static final String ANY_BREAST_FEEDING_DIFFICULTY = "anyBreastfeedingDifficulty";
     public static final String LESS_THNA_8_BREASTFEED_IN_24HRS = "lessThan8BreastfeedIn24hrs";
@@ -176,18 +190,18 @@ public class CodeDetailsConstants {
 
     public static Map<String, Map<String, String>> QUESTIONS_MAP = new HashMap<>();
 
-    public static final Map<String, String> JAUNDICE = Map.of(YELLOW_SKIN_LESS_TNAN24, "Yellow skin or face less than 24 hrs", YELLOW_PALMS_AND_SOLES, "Yellow palms and soles at any age", 
-        JAUNDICE_APPEARING, "Jaundice appearing after 24 hrs of age and palms ", NO_JAUNDICE, "No jaundice", SOLES_NOT_YELLOW, "Soles not yellow");
-    
-    public static final Map<String, String> VERY_RARE_DISEASE = Map.of(STOPED_FEEDING, "Stopped feeding well or not feeding at all", CONVULSIONS, "Convulsions", 
-        SEVERE_CHEST_INDRAWING, "Severe chest indrawing", MOVEMENT_ON_STIMULATION, "Move only when stimulated or no movement when stimulated.", 
-        LOW_BODY_TEMPERATURE, "Low body temperature (less than 35.5*C)", UNBILICUS_RED_OR_DRAINING_PUS, "Umbilicus red or draining pus? ", SKIN_PUSTULES, "Skin pustules?");
+    public static final Map<String, String> JAUNDICE = Map.of(YELLOW_SKIN_LESS_TNAN24, "Yellow skin or face less than 24 hrs", YELLOW_PALMS_AND_SOLES, "Yellow palms and soles at any age",
+            JAUNDICE_APPEARING, "Jaundice appearing after 24 hrs of age and palms ", NO_JAUNDICE, "No jaundice", SOLES_NOT_YELLOW, "Soles not yellow");
 
-    public static Map<String, String> DIARRHOEA = Map.of(TIME_PERIOD, "How long?", BLOOD_IN_STOOL, "Blood in the stool", 
-        MOVEMENT_ON_STIMULATION , "Moves only when stimulated", NO_MOVEMENT_ON_STIMILATION, "No Movement when stimulated", 
-        RESTLESS_OR_IRRITABLE, "Restless/Irritable", SUNKEN_EYES, "Sunken eyes", SKIN_PINCH, "Skin Pinch");
-    
-    
+    public static final Map<String, String> VERY_RARE_DISEASE = Map.of(STOPED_FEEDING, "Stopped feeding well or not feeding at all", CONVULSIONS, "Convulsions",
+            SEVERE_CHEST_INDRAWING, "Severe chest indrawing", MOVEMENT_ON_STIMULATION, "Move only when stimulated or no movement when stimulated.",
+            LOW_BODY_TEMPERATURE, "Low body temperature (less than 35.5*C)", UNBILICUS_RED_OR_DRAINING_PUS, "Umbilicus red or draining pus? ", SKIN_PUSTULES, "Skin pustules?");
+
+    public static Map<String, String> DIARRHOEA = Map.of(TIME_PERIOD, "How long?", BLOOD_IN_STOOL, "Blood in the stool",
+            MOVEMENT_ON_STIMULATION, "Moves only when stimulated", NO_MOVEMENT_ON_STIMILATION, "No Movement when stimulated",
+            RESTLESS_OR_IRRITABLE, "Restless/Irritable", SUNKEN_EYES, "Sunken eyes", SKIN_PINCH, "Skin Pinch");
+
+
     public static Map<String, String> BREAST_FEEDING_PROBLEM = new HashMap<>();
     public static Map<String, String> NON_BREAST_FEEDING_PROBLEM = new HashMap<>();
 

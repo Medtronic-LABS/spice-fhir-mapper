@@ -1,0 +1,32 @@
+package com.mdtlabs.coreplatform.fhirmapper.common.dto;
+
+import lombok.Data;
+
+import java.util.Date;
+import java.util.List;
+
+/**
+ * <p>
+ * This is a DTO class for Neonate Details.
+ * </p>
+ *
+ * @author Nanthinee sugumar Created on April 24, 2024.
+ */
+@Data
+public class NeonateDTO {
+
+    private String id;
+
+    private String neonateOutcome;
+
+    private String gender;
+
+    private double birthWeight;
+
+    private String stateOfBaby;
+
+    private List<String> signs;
+
+    private String gestationalAge;
+
+}

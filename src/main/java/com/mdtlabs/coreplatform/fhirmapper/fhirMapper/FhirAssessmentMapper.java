@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
 import java.util.ArrayList;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -9,32 +11,7 @@ import java.util.Objects;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 
-import org.hl7.fhir.r4.model.Address;
-import org.hl7.fhir.r4.model.Annotation;
-import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.Coding;
-import org.hl7.fhir.r4.model.ContactPoint;
-import org.hl7.fhir.r4.model.DateTimeType;
-import org.hl7.fhir.r4.model.DiagnosticReport;
-import org.hl7.fhir.r4.model.Dosage;
-import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.Enumerations;
-import org.hl7.fhir.r4.model.HumanName;
-import org.hl7.fhir.r4.model.Identifier;
-import org.hl7.fhir.r4.model.Location;
-import org.hl7.fhir.r4.model.MedicationDispense;
-import org.hl7.fhir.r4.model.MedicationRequest;
-import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.Organization;
-import org.hl7.fhir.r4.model.Patient;
-import org.hl7.fhir.r4.model.Period;
-import org.hl7.fhir.r4.model.Practitioner;
-import org.hl7.fhir.r4.model.Quantity;
-import org.hl7.fhir.r4.model.Reference;
-import org.hl7.fhir.r4.model.Resource;
-import org.hl7.fhir.r4.model.ServiceRequest;
-import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.*;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Timing;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -470,6 +447,37 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Create Observation Component Date and add.
+     *
+     * @param value      Date value
+     * @param question   Question Value
+     * @param components Observation Component
+     */
+    public void createObservationComponentDate(LocalDate value, String question, List<ObservationComponentComponent> components) {
+        if (!Objects.isNull(value)) {
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
+            observationComponent.setValue(new DateTimeType(String.valueOf(value)));
+            components.add(observationComponent);
+        }
+    }
+
+
+    /**
+     * Create Observation Component Date and add.
+     *
+     * @param value      Date value
+     * @param question   Question Value
+     * @param components Observation Component
+     */
+    public void createObservationComponent(LocalTime value, String question, List<ObservationComponentComponent> components) {
+        if (!Objects.isNull(value)) {
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
+            observationComponent.setValue(new TimeType(value.toString()));
+            components.add(observationComponent);
+        }
+    }
+
+    /**
      * Create Observation Component String and add.
      *
      * @param value      String value
@@ -484,6 +492,32 @@ public class FhirAssessmentMapper {
             observationComponent.setValue(fhirUtils.createCodeableConcept(value));
             components.add(observationComponent);
         }
+    }
+
+    /**
+     * Creates a FHIR Observation for pregnancy history.
+     *
+     * @param pregnancyHistory A list of strings representing the pregnancy history.
+     * @param patient The reference to the patient associated with the observation.
+     * @param encounterReference The reference to the encounter associated with the observation.
+     * @param identifier The identifier for the observation.
+     * @return The created Observation object.
+     */
+    public Observation createPregnancyHistoryObservation(List<String> pregnancyHistory, String patient, String encounterReference,
+                                                         String identifier) {
+        if (!Objects.isNull(pregnancyHistory) && pregnancyHistory.isEmpty()) {
+            return null;
+        }
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
+        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        observation.setEncounter(new Reference(encounterReference));
+        observation.getCode().setText(identifier);
+        observation.setSubject(new Reference(patient));
+        pregnancyHistory.forEach(sign -> {
+            createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
+        });
+        return observation;
     }
 
     /**
@@ -503,12 +537,22 @@ public class FhirAssessmentMapper {
         }
     }
 
-    /**
-     * Create Observation Component
-     *
-     * @param question Question value
-     * @return FHIR ObservationComponentComponent
-     */
+    public void createObservationComponent(Integer value,
+                                           String question,
+                                           List<ObservationComponentComponent> components) {
+        if (!Objects.isNull(value)) {
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
+            observationComponent.setValue(new Quantity().setValue(value).setUnit(CodeDetailsConstants.UNIT));
+            components.add(observationComponent);
+        }
+    }
+
+        /**
+         * Create Observation Component
+         *
+         * @param question Question value
+         * @return FHIR ObservationComponentComponent
+         */
     public ObservationComponentComponent createObservationComponent(String question) {
         ObservationComponentComponent observationComponent = new ObservationComponentComponent();
         observationComponent.setCode(fhirUtils.setCodes(question));

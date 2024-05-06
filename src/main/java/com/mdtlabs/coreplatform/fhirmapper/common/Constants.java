@@ -206,6 +206,10 @@ public class Constants {
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
     public static final String LATEST_PRESCRIBED_DATE ="Latest Prescribed date";
     public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
+    public static final String REFERRED = "Referred";
+    public static final String FHIR_PATIENT_ID_CODE = "mdtlabs.com/national-id";
+    public static final String FHIR_RESOURCE_LOCATION_SUBSTRING="Location/";
+
     private Constants() {
 
     }

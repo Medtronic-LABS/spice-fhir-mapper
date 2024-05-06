@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,7 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
+import org.hl7.fhir.r4.model.Timing;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -289,7 +291,8 @@ public class FhirAssessmentMapper {
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
         if (!Objects.isNull(encounterDetails.getPatientReference())) {
             encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-            encounter.setSubject(new Reference(encounterDetails.getPatientReference()));
+            encounter.setSubject(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
+                    Constants.FORWARD_SLASH, encounterDetails.getPatientReference())));
         } else {
             encounter.setStatus(Encounter.EncounterStatus.FINISHED);
             Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
@@ -697,23 +700,33 @@ public class FhirAssessmentMapper {
      * @return FHIR MedicationRequest Object
      */
     public MedicationRequest mapMedicationRequest(PrescriptionDTO prescriptionRequest, MedicationRequest medicationRequest) {
-        medicationRequest.addIdentifier()
-                .setSystem(Constants.EXAMPLE_SYSTEM_URL)
-                .setValue(prescriptionRequest.getType());
+        List<Identifier> theIdentifier = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setSystem(Constants.EXAMPLE_SYSTEM_URL);
+        identifier.setValue(prescriptionRequest.getType());
+        medicationRequest.setIdentifier(theIdentifier);
         medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.ACTIVE);
         medicationRequest.setAuthoredOn(prescriptionRequest.getPrescribedSince());
         medicationRequest.getMedicationReference().setDisplay(prescriptionRequest.getMedicationName());
         Dosage dosage = new Dosage();
+        List<Dosage.DosageDoseAndRateComponent> dosageDoseAndRateComponents = new ArrayList<>();
         Dosage.DosageDoseAndRateComponent doseAndRateComponent = new Dosage.DosageDoseAndRateComponent();
         doseAndRateComponent.getDoseQuantity().setValue(prescriptionRequest.getDosage());
         doseAndRateComponent.getDoseQuantity().setUnit(prescriptionRequest.getUnit());
         doseAndRateComponent.getDoseQuantity().setCode(prescriptionRequest.getForm());
-        dosage.addDoseAndRate(doseAndRateComponent);
-        dosage.getTiming().getRepeat().setFrequency(prescriptionRequest.getFrequency());
-        dosage.getTiming().getRepeat().setPeriod(prescriptionRequest.getPrescribedDays());
+        dosageDoseAndRateComponents.add(doseAndRateComponent);
+        dosage.setDoseAndRate(dosageDoseAndRateComponents);
+        Timing timing = new Timing();
+        timing.getRepeat().setFrequency(prescriptionRequest.getFrequency());
+        timing.getRepeat().setPeriod(prescriptionRequest.getPrescribedDays());
+        dosage.setTiming(timing);
         dosage.setText(prescriptionRequest.getInstructionToTake());
         medicationRequest.addDosageInstruction(dosage);
+        List<Dosage> dosages = new ArrayList<>();
+        dosages.add(dosage);
+        medicationRequest.setDosageInstruction(dosages);
         medicationRequest.getDispenseRequest().getValidityPeriod().setStart(prescriptionRequest.getPrescribedSince());
+        medicationRequest.setIntent(MedicationRequest.MedicationRequestIntent.PROPOSAL);
         return medicationRequest;
     }
 }

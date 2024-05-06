@@ -1,11 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.service;
 
 import java.util.Date;
-import java.util.List;
 import java.util.Map;
 
-import org.springframework.http.ResponseEntity;
 
+import com.mdtlabs.coreplatform.commonservice.common.message.SuccessResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -17,15 +16,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
  * @author Yogeshwaran Mohan created on Apr 17, 2024
  */
 public interface PrescriptionRequestService {
-    /**
-     * Adds list of prescriptionDTO in medicationRequest resource
-     * This method constructs an resource based on prescription
-     *
-     * @param prescriptionRequestDTO The prescription review DTO containing the data for adding medication-request reference.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
-     */
-    ResponseEntity<FhirResponseDTO> createMedicationRequest(PrescriptionRequestDTO prescriptionRequestDTO);
-
     /**
      * returns list of prescriptionDTO in medicationRequest resource
      * This method constructs an resource based on prescription
@@ -43,4 +33,12 @@ public interface PrescriptionRequestService {
      * @return bundle which is the result of the operation.
      */
     Map<String,Date> getLatestPrescribedDate(RequestDTO requestDTO);
+
+    /**
+     * Method for creating and  updating Medication request
+     * This method handles HTTP POST requests to Create MedicationRequest.
+     *
+     * @param prescriptionRequestDTO The list of prescription DTO containing Prescription details to be saved.
+     */
+    void createOrUpdateMedicationRequest(PrescriptionRequestDTO prescriptionRequestDTO);
 }

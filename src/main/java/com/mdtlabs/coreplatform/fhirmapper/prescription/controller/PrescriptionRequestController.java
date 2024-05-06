@@ -1,17 +1,16 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.controller;
 
 import java.util.Date;
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mdtlabs.coreplatform.commonservice.common.message.SuccessResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -38,18 +37,6 @@ public class PrescriptionRequestController {
      * Endpoint for creating Medication request
      * This method handles HTTP POST requests to Create MedicationRequest.
      *
-     * @param prescriptionRequestDTO The list of prescription DTO containing Prescription details to be saved.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
-     */
-    @PostMapping("/save")
-    public ResponseEntity<FhirResponseDTO> createPrescriptionRequest(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
-        return prescriptionRequestService.createMedicationRequest(prescriptionRequestDTO);
-    }
-
-    /**
-     * Endpoint for creating Medication request
-     * This method handles HTTP POST requests to Create MedicationRequest.
-     *
      * @param requestDTO The list of prescription DTO containing Prescription details to be saved.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
@@ -68,6 +55,19 @@ public class PrescriptionRequestController {
     @PostMapping("/get-LatestPrescribedDate")
     public Map<String, Date> getLatestPrescribedDate(@RequestBody RequestDTO requestDTO) {
         return prescriptionRequestService.getLatestPrescribedDate(requestDTO);
+    }
+
+
+    /**
+     * Endpoint for updating Medication request
+     * This method handles HTTP POST requests to Create MedicationRequest.
+     *
+     * @param prescriptionRequestDTO The list of prescription DTO containing Prescription details to be saved.
+     * @return ResponseEntity containing the response DTO indicating the result of the operation.
+     */
+    @PostMapping("/update")
+    public void createOrUpdatePrescriptionRequest(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
+        prescriptionRequestService.createOrUpdateMedicationRequest(prescriptionRequestDTO);
     }
 
 

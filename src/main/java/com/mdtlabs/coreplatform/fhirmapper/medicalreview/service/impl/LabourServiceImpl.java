@@ -1,14 +1,14 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
+import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.gclient.IQuery;
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Implementation of the {@code LabourService} interface.
@@ -52,9 +53,6 @@ public class LabourServiceImpl implements LabourService {
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    /**
-     * {@inheritDoc}
-     */
     public LabourDTO createLabourMedicalReview(MotherNeonateDTO motherNeonateDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //Create Patient
@@ -63,6 +61,7 @@ public class LabourServiceImpl implements LabourService {
                     bundle, motherNeonateDTO.getEncounter().getProvenance());
             motherNeonateDTO.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
             motherNeonateDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            motherNeonateDTO.getEncounter().setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
         } else {
             motherNeonateDTO.setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
                     Constants.FORWARD_SLASH,
@@ -71,7 +70,7 @@ public class LabourServiceImpl implements LabourService {
 
         String uuid = fhirUtils.getUniqueId();
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
-                motherNeonateDTO.getEncounter(), Constants.LABOUR);
+                motherNeonateDTO.getEncounter(), Constants.PREGNANCY_ANC_LABOUR_MEDICAL_REVIEW);
 
         motherNeonateDTO.setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
                 Constants.FORWARD_SLASH,
@@ -88,7 +87,7 @@ public class LabourServiceImpl implements LabourService {
         String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(motherNeonateDTO.getEncounter(),
-                Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.LABOUR);
+                Constants.PREGNANCY_ANC_LABOUR_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_LABOUR_MEDICAL_REVIEW);
 
         fhirAssessmentMapper.createObservationComponentDate(motherNeonateDTO.getLabourDTO().getDateOfDelivery(),
                 CodeDetailsConstants.DATE_OF_DELIVERY,
@@ -145,11 +144,6 @@ public class LabourServiceImpl implements LabourService {
         return motherNeonateDTO.getLabourDTO();
     }
 
-
-    /**
-     * {@inheritDoc}
-     */
-
     public MotherDTO createMotherMedicalReview(MotherNeonateDTO motherNeonateDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //Create Patient
@@ -158,15 +152,17 @@ public class LabourServiceImpl implements LabourService {
                     bundle, motherNeonateDTO.getEncounter().getProvenance());
             motherNeonateDTO.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
             motherNeonateDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            motherNeonateDTO.getEncounter().setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
         } else {
             motherNeonateDTO.setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
                     Constants.FORWARD_SLASH,
                     motherNeonateDTO.getPatientReference()));
+            motherNeonateDTO.getEncounter().setPatientReference(motherNeonateDTO.getPatientReference());
         }
 
         String uuid = fhirUtils.getUniqueId();
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
-                motherNeonateDTO.getEncounter(), Constants.MOTHER);
+                motherNeonateDTO.getEncounter(), Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW);
 
         motherNeonateDTO.setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
                 Constants.FORWARD_SLASH,
@@ -183,7 +179,7 @@ public class LabourServiceImpl implements LabourService {
         String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(motherNeonateDTO.getEncounter(),
-                Constants.PREGNANCY_ANC_LABOUR_MEDICAL_REVIEW, Constants.MOTHER);
+                Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW);
 
         Observation signs = fhirAssessmentMapper.createPregnancyHistoryObservation(motherNeonateDTO.getMotherDTO().getSigns(), motherNeonateDTO.getEncounter().getPatientReference(),
                 motherNeonateDTO.getId(), Constants.SIGNS);
@@ -244,9 +240,6 @@ public class LabourServiceImpl implements LabourService {
         return motherNeonateDTO.getMotherDTO();
     }
 
-    /**
-     * {@inheritDoc}
-     */
     public NeonateDTO createNeonateMedicalReview(MotherNeonateDTO motherNeonateDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //Create Patient
@@ -255,6 +248,7 @@ public class LabourServiceImpl implements LabourService {
                     bundle, motherNeonateDTO.getEncounter().getProvenance());
             motherNeonateDTO.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
             motherNeonateDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            motherNeonateDTO.getEncounter().setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
         } else {
             motherNeonateDTO.setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
                     Constants.FORWARD_SLASH,
@@ -263,7 +257,7 @@ public class LabourServiceImpl implements LabourService {
 
         String uuid = fhirUtils.getUniqueId();
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
-                motherNeonateDTO.getEncounter(), Constants.NEONATE);
+                motherNeonateDTO.getEncounter(), Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW);
 
         motherNeonateDTO.setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
                 Constants.FORWARD_SLASH,
@@ -280,7 +274,7 @@ public class LabourServiceImpl implements LabourService {
         String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(motherNeonateDTO.getEncounter(),
-                Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, Constants.NEONATE);
+                Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW);
 
         Observation signs = fhirAssessmentMapper.createPregnancyHistoryObservation(motherNeonateDTO.getNeonateDTO().getSigns(), motherNeonateDTO.getEncounter().getPatientReference(),
                 motherNeonateDTO.getId(), Constants.SIGNS);
@@ -294,9 +288,9 @@ public class LabourServiceImpl implements LabourService {
                 CodeDetailsConstants.NEONATE_OUTCOME,
                 observation.getComponent());
 
-        fhirAssessmentMapper.setQuantityToObservation(observation,
-                new Quantity(motherNeonateDTO.getNeonateDTO().getBirthWeight()),
-                Constants.BIRTHWEIGHT);
+        fhirAssessmentMapper.createObservationComponent(motherNeonateDTO.getNeonateDTO().getBirthWeight(),
+                CodeDetailsConstants.BIRTHWEIGHT,
+                observation.getComponent());
 
         fhirAssessmentMapper.createObservationComponent(motherNeonateDTO.getNeonateDTO().getGender(),
                 CodeDetailsConstants.GENDER,
@@ -345,5 +339,75 @@ public class LabourServiceImpl implements LabourService {
         createNeonateMedicalReview(motherNeonateDTO);
         createLabourMedicalReview(motherNeonateDTO);
         return motherNeonateDTO;
+    }
+
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public NeonateDTO getNeonateDetails(String id) {
+        Bundle bundle = getEncounterDetails(id, Boolean.TRUE);
+        NeonateDTO neonateDTO = new NeonateDTO();
+        neonateDTO.setId(id);
+        bundle.getEntry().forEach(entry -> {
+            String resourceType = String.valueOf(entry.getResource().getResourceType());
+            if (Constants.FHIR_RESOURCE_OBSERVATION.equals(resourceType)) {
+                Observation observation = (Observation) entry.getResource();
+                observation.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+                        if (Constants.NEONATE_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                            observation.getComponent().forEach(component -> {
+                                if (Constants.GENDER.equals(component.getCode().getText())) {
+                                    neonateDTO.setGender(component.getValueCodeableConcept().getText());
+                                }
+                            });
+                        }
+
+                        if (Constants.NEONATE_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                            observation.getComponent().forEach(component -> {
+                                if (Constants.BIRTHWEIGHT.equals(component.getCode().getText())) {
+                                    neonateDTO.setBirthWeight(component.getValueCodeableConcept().getText());
+
+                                }
+                            });
+                        }
+                    }
+                });
+
+            }
+        });
+        return neonateDTO;
+    }
+
+
+    /**
+     * Get Encounter using EncounterId
+     *
+     * @param id id
+     * @return Bundle Object
+     */
+    private Bundle getEncounterDetails(String id, boolean includeObservation) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        IQuery<?> query =
+                client.search().forResource(Encounter.class).where(Encounter.RES_ID.exactly().identifier(id));
+        if (includeObservation) {
+            query = query.revInclude(Observation.INCLUDE_ENCOUNTER);
+        }
+        return query.returnBundle(Bundle.class).execute();
+    }
+
+    /**
+     * Get Signs from Observation
+     *
+     * @param observation   Observation Object
+     * @param mappingValues Fields
+     * @return List of signs
+     */
+    private List<String> getSignsFromObservation(Observation observation, Map<String, String> mappingValues) {
+        return observation.getComponent()
+                .stream()
+                .map(component -> component.getCode().getText())
+                .collect(Collectors.toList());
     }
 }

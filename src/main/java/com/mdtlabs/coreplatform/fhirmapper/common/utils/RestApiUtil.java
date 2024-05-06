@@ -52,6 +52,7 @@ public class RestApiUtil {
         FhirContext fhirContext = FhirContext.forR4();
         IParser parser = fhirContext.newJsonParser();
         String bundleDto = parser.encodeResourceToString(bundle);
+        System.out.println("!!!!!!!!!!11"+bundleDto);
         HttpHeaders headers = new HttpHeaders();
         headers.set(Constants.CLIENT, CommonUtil.getClient());
         headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());

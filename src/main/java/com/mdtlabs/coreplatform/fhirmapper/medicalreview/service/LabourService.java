@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import org.springframework.web.bind.annotation.RequestBody;
 
 /**
@@ -18,4 +19,5 @@ public interface LabourService {
      */
     MotherNeonateDTO createLabourMotherAndNeonateMedicalReview(@RequestBody MotherNeonateDTO requestDTO);
 
+    NeonateDTO getNeonateDetails(String id);
 }

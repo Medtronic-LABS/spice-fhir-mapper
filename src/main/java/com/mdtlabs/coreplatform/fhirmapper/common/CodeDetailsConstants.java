@@ -32,6 +32,7 @@ public class CodeDetailsConstants {
     public static final String STATE_OF_BABY = "stateOfBaby";
     public static final String GENDER = "gender";
     public static final String NEONATE_OUTCOME = "neonateOutcome";
+    public static final String BIRTHWEIGHT = "BirthWeight";
 
 
     public static final String GRAVIDA = "gravida";

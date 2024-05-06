@@ -1,14 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -59,6 +60,7 @@ public class MedicalReviewController {
 
     /**
      * create medical Review
+     *
      * @param requestDTO patient id and Details
      * @return MedicalReviewId
      */
@@ -80,7 +82,7 @@ public class MedicalReviewController {
 
     /**
      * create medical Review.
-     * 
+     *
      * @param iccmdto patient id and Details
      * @return MedicalReviewId
      */
@@ -104,7 +106,7 @@ public class MedicalReviewController {
 
     /**
      * create medical Review.
-     * 
+     *
      * @param iccmdto patient id and Details
      * @return MedicalReviewId
      */
@@ -197,6 +199,7 @@ public class MedicalReviewController {
                 requestDTO.getChildId());
     }
 
+
     /**
      * Handles POST requests to create a new record for a mother and neonate.
      *
@@ -206,6 +209,17 @@ public class MedicalReviewController {
     @PostMapping("/mother-neonate/create")
     public MotherNeonateDTO createMotherLabourMedicalReview(@RequestBody MotherNeonateDTO requestDTO) {
         return labourService.createLabourMotherAndNeonateMedicalReview(requestDTO);
+    }
+
+    /**
+     * Retrieves detailed summary information about a neonate and returns it as a NeonateDTO.
+     *
+     * @param requestDTO The request containing the neonate's ID.
+     * @return A NeonateDTO containing detailed summary information.
+     */
+    @PostMapping("/neonate-summary/details")
+    public NeonateDTO getNeonateSummaryDetails(@RequestBody RequestDTO requestDTO) {
+        return labourService.getNeonateDetails(requestDTO.getId());
     }
 
 }

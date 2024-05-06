@@ -34,6 +34,7 @@ public class Constants {
     public static final String BIRTHWEIGHT = "BirthWeight";
     public static final String NEONATE = "Neonate";
     public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "PregnancyAncNeonateMedicalReview";
+    public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "PregnancyAncMotherMedicalReview";
 
 
     public static final String LABOUR = "labour";
@@ -79,6 +80,7 @@ public class Constants {
     public static final String BREAST_CONDITION_NOTES = "BreastConditionCondition";
     public static final String INVOLUTIONS_OF_THE_UTERUS_NOTES = "InvolutionsOfTheUterusCondition";
     public static final String PRESENTING_COMPLAINTS = "PresentingComplaints";
+    public static final String NEONATE_OUTCOME = "NeonateOutcome";
     public static final String OBSTETRIC_EXAMINATION = "ObstetricExaminations";
     public static final String PREGNANCY_HISTORY = "PregnancyHistory";
     public static final String FUNDAL_HEIGHT = "FundalHeight";
@@ -149,6 +151,7 @@ public class Constants {
     public static final String CODE = "code";
     public static final String VALUE = "value";
     public static final String HAS_COUGH = "has_cough";
+    public static final String GENDER = "gender";
     public static final String IN_PROGRESS = "in-progress";
     public static final String COUGH_LASTED_THAN_2_WEEKS = "cough_lasted_than_2_weeks";
     public static final String DRENCHING_SWEATS = "drenching_sweats";
@@ -184,6 +187,7 @@ public class Constants {
     public static final String VISIT_TYPE = "visitType";
     public static final String VISIT_COUNT = "visitCount";
     public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "pregnancyAncMedicalReview";
+    public static final String NEONATE_MEDICAL_REVIEW = "neonateMedicalReview";
     public static final int MAX_LIMIT = 99999;
 
     //Query Params

@@ -116,10 +116,12 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     bundle, medicalReviewDTO.getEncounter().getProvenance());
             medicalReviewDTO.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
             medicalReviewDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            medicalReviewDTO.getEncounter().setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
         } else {
             medicalReviewDTO.setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
                     Constants.FORWARD_SLASH,
                     medicalReviewDTO.getPatientReference()));
+            medicalReviewDTO.getEncounter().setPatientReference(medicalReviewDTO.getPatientReference());
         }
 
         String uuid = fhirUtils.getUniqueId();
@@ -127,6 +129,10 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 medicalReviewDTO.getEncounter(), Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
 
         medicalReviewDTO.setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+                Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL,
+                uuid));
+        medicalReviewDTO.getEncounter().setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL,
                 uuid));
@@ -266,15 +272,19 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
 
                         if (Constants.PRESENTING_COMPLAINTS.equals(identifier.getValue())) {
-                            medicalReviewPregnancySummaryDetailsDTO.setPresentingComplaints(getSignsFromObservation(observation, Map.of()));
+                            medicalReviewPregnancySummaryDetailsDTO.setPresentingComplaints(
+                                    getSignsFromObservation(observation, Map.of()));
                             medicalReviewPregnancySummaryDetailsDTO.setPresentingComplaintsNotes(
-                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() : null);
+                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
+                                            null);
                         }
 
                         if (Constants.OBSTETRIC_EXAMINATION.equals(identifier.getValue())) {
-                            medicalReviewPregnancySummaryDetailsDTO.setObstetricExaminations(getSignsFromObservation(observation, Map.of()));
+                            medicalReviewPregnancySummaryDetailsDTO.setObstetricExaminations(
+                                    getSignsFromObservation(observation, Map.of()));
                             medicalReviewPregnancySummaryDetailsDTO.setObstetricExaminationNotes(
-                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() : null);
+                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
+                                            null);
                         }
 
                         if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
@@ -289,16 +299,13 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                             observation.getComponent().forEach(component -> {
                                 if (Constants.BMI.equals(component.getCode().getText())) {
                                     medicalReviewPregnancySummaryDetailsDTO.setBmi(component.getValueQuantity().getValue().doubleValue());
-
                                 }
                             });
                         }
-
                         if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
                             observation.getComponent().forEach(component -> {
                                 if (Constants.FUNDAL_HEIGHT.equals(component.getCode().getText())) {
                                     medicalReviewPregnancySummaryDetailsDTO.setFundalHeight(component.getValueQuantity().getValue().doubleValue());
-
                                 }
                             });
                         }
@@ -306,13 +313,11 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                             observation.getComponent().forEach(component -> {
                                 if (Constants.FETAL_HEART_RATE.equals(component.getCode().getText())) {
                                     medicalReviewPregnancySummaryDetailsDTO.setFetalHeartRate(component.getValueQuantity().getValue().doubleValue());
-
                                 }
                             });
                         }
                     }
                 });
-
             }
         });
         return medicalReviewPregnancySummaryDetailsDTO;

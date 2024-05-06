@@ -11,9 +11,35 @@ import java.util.Objects;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 
-import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.Dosage;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationDispense;
+import org.hl7.fhir.r4.model.MedicationRequest;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Practitioner;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Timing;
+import org.hl7.fhir.r4.model.TimeType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -268,8 +294,7 @@ public class FhirAssessmentMapper {
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
         if (!Objects.isNull(encounterDetails.getPatientReference())) {
             encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-            encounter.setSubject(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
-                    Constants.FORWARD_SLASH, encounterDetails.getPatientReference())));
+            encounter.setSubject(new Reference(StringUtil.concatString(encounterDetails.getPatientReference())));
         } else {
             encounter.setStatus(Encounter.EncounterStatus.FINISHED);
             Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
@@ -537,6 +562,13 @@ public class FhirAssessmentMapper {
         }
     }
 
+    /**
+     * Creates an observation component and adds it to the provided list if the value is not null.
+     *
+     * @param value      The integer value for the observation component.
+     * @param question   The question associated with the observation component.
+     * @param components The list of observation components to which the new component will be added.
+     */
     public void createObservationComponent(Integer value,
                                            String question,
                                            List<ObservationComponentComponent> components) {

@@ -22,7 +22,7 @@ public class PregnancyAncDetailsDTO {
 
     private Date estimatedDeliveryDate;
 
-    private String gestationalAge;
+    private Integer gestationalAge;
 
     private String noOfFetus;
 

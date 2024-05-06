@@ -21,7 +21,7 @@ public class NeonateDTO {
 
     private String gender;
 
-    private double birthWeight;
+    private String birthWeight;
 
     private String stateOfBaby;
 

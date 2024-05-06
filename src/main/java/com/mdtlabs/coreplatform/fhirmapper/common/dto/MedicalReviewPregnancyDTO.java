@@ -45,4 +45,5 @@ public class MedicalReviewPregnancyDTO {
     private boolean deliveryKit;
 
     private EncounterDetailsDTO encounter;
+
 }

@@ -324,7 +324,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                         pncMotherMedicalReviewDTO.setPatientStatus(identifier.getValue());
                     } else if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
-                        pncMotherMedicalReviewDTO.setVisitNumber(Long.valueOf(identifier.getValue()));
+                        pncMotherMedicalReviewDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
                     }
                 });
             }
@@ -377,7 +377,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                         pncChildMedicalReviewDTO.setPatientStatus(identifier.getValue());
                     } else if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
-                        pncChildMedicalReviewDTO.setVisitNumber(Long.valueOf(identifier.getValue()));
+                        pncChildMedicalReviewDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
                     }
                 });
             }

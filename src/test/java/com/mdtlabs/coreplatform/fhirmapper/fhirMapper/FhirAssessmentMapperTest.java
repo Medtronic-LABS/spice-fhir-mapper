@@ -178,7 +178,7 @@ class FhirAssessmentMapperTest {
         MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO,
                 TestConstants.NAME, "COMPLETED");
         assertNotNull(medicationDispense);
-        assessmentDTO.setReferred(Boolean.FALSE);
+        assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
         MedicationDispense medicationDispenseResult = fhirAssessmentMapper.setMedicationDispense(assessmentDTO,
                 TestConstants.NAME, "COMPLETED");
         assertNotNull(medicationDispenseResult);
@@ -187,12 +187,12 @@ class FhirAssessmentMapperTest {
     @Test
     void setMedicationRequest() {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
-        assessmentDTO.setReferred(Boolean.TRUE);
+        assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
         MedicationRequest medicationRequest = fhirAssessmentMapper.setMedicationRequest(assessmentDTO,
                 TestConstants.NAME, List.of(), TestConstants.ACTIVE_UPPER);
         assertNotNull(medicationRequest);
 
-        assessmentDTO.setReferred(Boolean.FALSE);
+        assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
         MedicationRequest medicationRequestFalse = fhirAssessmentMapper.setMedicationRequest(assessmentDTO,
                 TestConstants.NAME, List.of(), TestConstants.ACTIVE_UPPER);
         assertNotNull(medicationRequestFalse);
@@ -226,11 +226,11 @@ class FhirAssessmentMapperTest {
     @Test
     void mapDiagnosticReport() {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
-        assessmentDTO.setReferred(Boolean.TRUE);
+        assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
         DiagnosticReport report = fhirAssessmentMapper.mapDiagnosticReport(TestConstants.NAME, assessmentDTO,
                 TestConstants.NOT_APPLICABLE, TestConstants.ENCOUNTER_REFERENCE);
         assertNotNull(report);
-        assessmentDTO.setReferred(Boolean.FALSE);
+        assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
         DiagnosticReport reportTwo = fhirAssessmentMapper.mapDiagnosticReport(TestConstants.NAME, assessmentDTO,
                 TestConstants.URL, TestConstants.ENCOUNTER_REFERENCE);
         assertNotNull(reportTwo);
@@ -243,11 +243,11 @@ class FhirAssessmentMapperTest {
         serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                 .setValue(assessmentDTO.getPatientStatus());
         serviceRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
-        serviceRequest.setAuthoredOn(assessmentDTO.getProvenance().getCreatedDataTime());
+        serviceRequest.setAuthoredOn(assessmentDTO.getEncounter().getProvenance().getCreatedDataTime());
         serviceRequest.setPatientInstruction(assessmentDTO.getReferredReasons());
         serviceRequest.addPerformer(new Reference(
                 StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER, Constants.FORWARD_SLASH,
-                        assessmentDTO.getProvenance().getUserId())));
+                        assessmentDTO.getEncounter().getProvenance().getUserId())));
         serviceRequest.setEncounter(new Reference(assessmentDTO.getId()));
         serviceRequest.setOccurrence(new DateTimeType(assessmentDTO.getSummary().getNextVisitDate()));
         serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
@@ -259,7 +259,7 @@ class FhirAssessmentMapperTest {
         //Add current organization
         serviceRequest.setRequester(new Reference(
                 StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION, Constants.FORWARD_SLASH,
-                        assessmentDTO.getProvenance().getOrganizationId())));
+                        assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
 
         Map<String, Resource> resourceMap = new HashMap<>();
         Practitioner practitioner = new Practitioner();

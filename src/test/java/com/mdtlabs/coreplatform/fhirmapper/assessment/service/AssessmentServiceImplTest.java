@@ -119,7 +119,7 @@ public class AssessmentServiceImplTest {
        Assertions.assertNotNull(responseOne);
 
         //referred false
-        assessmentDTO.setReferred(Boolean.FALSE);
+        assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.DIARRHOEA, Constants.DIARRHOEA)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
@@ -201,7 +201,7 @@ public class AssessmentServiceImplTest {
         Assertions.assertNotNull(responseOne);
 
         //referred false
-        assessmentDTO.setReferred(Boolean.FALSE);
+        assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
         assessmentDTO.getAssessmentDetails().getIccm().getFever().setHasFever(Boolean.FALSE);
         assessmentDTO.getAssessmentDetails().getIccm().getCough().setHasCough(Boolean.FALSE);
         assessmentDTO.getAssessmentDetails().getIccm().getDiarrhoea().setHasDiarrhoea(Boolean.FALSE);

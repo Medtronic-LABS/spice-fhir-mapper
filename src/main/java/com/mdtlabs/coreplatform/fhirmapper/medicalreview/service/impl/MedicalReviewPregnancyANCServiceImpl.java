@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -16,6 +18,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyAncDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
@@ -68,40 +71,65 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
     @Override
-    public ResponseEntity<FhirResponseDTO> createValueObservation(ObservationDTO observationDto) {
+    public ObservationDTO createValueObservation(ObservationDTO observationDto) {
         // Create a new bundle for transaction
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-
-        // Generate a unique identifier for the observation
-        String uuidSign = fhirUtils.getUniqueId();
-
-        // Create a new observation resource
-        Observation observation = new Observation();
-
-        // Set status of the observation
-        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.setEncounter(new Reference(observationDto.getEncounterReference()));
-        observation.setSubject(new Reference(observationDto.getPatientReference()));
-
-        if (observationDto.getType().equals(Constants.WEIGHT)) {
-            fhirAssessmentMapper.setQuantityToObservation(observation,
-                    new Quantity(observationDto.getWeight()),
-                    Constants.WEIGHT);
+        if (Objects.isNull(observationDto.getPatientReference())) {
+            Map<String, String> patientRefDetails = patientService.createPatient(observationDto.getEncounter().getPatientId(),
+                    bundle, observationDto.getEncounter().getProvenance());
+            observationDto.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
+            observationDto.getEncounter().setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+        } else {
+            observationDto.getEncounter().setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
+                    Constants.FORWARD_SLASH,
+                    observationDto.getPatientReference()));
         }
 
-        if (observationDto.getType().equals(Constants.BP)) {
-            fhirAssessmentMapper.setQuantityToObservation(observation,
-                    new Quantity(observationDto.getSystolic()),
-                    Constants.SYSTOLIC);
-            fhirAssessmentMapper.setQuantityToObservation(observation,
-                    new Quantity(observationDto.getDiastolic()),
-                    Constants.DIASTOLIC);
+        fhirAssessmentMapper.createValueObservation(observationDto, bundle);
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
         }
-        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
-                Constants.FHIR_BASE_URL, uuidSign);
-        fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidSign), Bundle.HTTPVerb.POST,
-                observation, bundle);
-        return restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        response.get(Constants.FHIR_RESOURCE_ENCOUNTER);
+        observationDto.setPatientReference(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT))
+                && !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty()
+                ? response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst()
+                : fhirUtils.getIdFromResourceUrl(observationDto.getEncounter().getPatientReference()));
+        return observationDto;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, Double> getPatientWeight(RequestDTO requestDTO) {
+        Map<String, Double> responseMap = new HashMap<>();
+        Observation observation = fhirAssessmentMapper.getPatientBasicDetails(
+                StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, requestDTO.getId()),
+                requestDTO.getType());
+        if (!Objects.isNull(observation)) {
+            responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
+        }
+        return responseMap;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, Double> getPatientBp(RequestDTO requestDTO) {
+        Map<String, Double> responseMap = new HashMap<>();
+        Observation observation = fhirAssessmentMapper.getPatientBasicDetails(
+                StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, requestDTO.getId()),
+                requestDTO.getType());
+        if (!Objects.isNull(observation)) {
+            observation.getComponent().forEach(component -> {
+                responseMap.put(component.getCode().getText(), component.getValueQuantity().getValue().doubleValue());
+            });
+        }
+        return responseMap;
     }
 
     /**

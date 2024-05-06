@@ -48,10 +48,10 @@ public interface PatientService {
 
     /**
      * Get Patient status by PatientId
-     * @param patientId patient Id
+     * @param requestDTO patient Id
      * @return List of Status
      */
-    public List<Map<String, Object>> getPatientStatus(String patientId, String type);
+    public Map<String, Object> getPatientStatus(RequestDTO requestDTO);
 
     /**
      * Update Patient Status by PatientId

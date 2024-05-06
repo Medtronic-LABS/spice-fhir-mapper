@@ -17,10 +17,13 @@ public class Constants {
 
     // Fhir
     public static final String FHIR_BASE_URL = "urn:uuid:";
+    public static final String PATIENT_VITAL_INFORMATION = "PatientVitals";
     public static final String FORWARD_SLASH = "/";
     public static final String COMMA = ",";
     public static final String VERTICAL_BAR = "|";
     public static final int ZERO = 0;
+    public static final long SEVEN = 7;
+    public static final long SIXTEEN = 16;
     public static final int THREE = 3;
     public static final int FOUR = 4;
     public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
@@ -55,6 +58,11 @@ public class Constants {
     public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
+    public static final String PREGNANCY = "Pregnancy";
+    public static final String POSTPADAM = "Postpadom";
+    public static final String LACTATING = "Lactating";
+    public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPADAM,
+            Constants.LACTATING);
     public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String PHONE_FHIR = "PHONE";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
@@ -85,8 +93,11 @@ public class Constants {
     public static final String PREGNANCY_HISTORY = "PregnancyHistory";
     public static final String FUNDAL_HEIGHT = "FundalHeight";
     public static final String WEIGHT = "Weight";
-    public static final String SYSTOLIC = "Systolic";
-    public static final String DIASTOLIC = "Diastolic";
+    public static final String VITAL_INFORMATION = "VitalInformation";
+    public static final String SYSTOLIC = "systolic";
+    public static final String DIASTOLIC = "diastolic";
+    public static final String PULSE = "pulse";
+
 
     public static final String BP = "Bp";
     public static final String FETAL_HEART_RATE = "FetalHeartRate";
@@ -163,6 +174,7 @@ public class Constants {
     public static final String CLINIC = "Clinic";
     public static final String LOINC_URL = "http://loinc.org";
     public static final String EMPTY_SPACE = " ";
+    public static final String EMPTY_STRING = "";
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
     public static final String PATIENT_LIST = "patientList";
     public static final String TOTAL_COUNT = "totalCount";
@@ -184,8 +196,19 @@ public class Constants {
     public static final String FEMALE = "female";
     public static final String NON_BINARY = "non-binary";
     public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
+    public static final String ESTIMATED_DELIVERY_DATE = "estimatedDeliveryDate";
+    public static final String DATE_OF_DELIVERY = "dateOfDeliver";
     public static final String VISIT_TYPE = "visitType";
-    public static final String VISIT_COUNT = "visitCount";
+    public static final String VISIT_NUMBER = "visitNumber";
+    public static final String ANC_VISIT_NUMBER = "ancVisitNumber";
+    public static final String PNC_VISIT_NUMBER = "pncVisitNumber";
+    public static final String NO_OF_NEONATES = "noOfNeonates";
+    public static final String CHILDHOOD_VISIT_NUMBER = "childhoodVisitNumber";
+    public static final List<String> OBSERVATION_INTEGER_FIELDS = List.of(ANC_VISIT_NUMBER, PNC_VISIT_NUMBER,
+            CHILDHOOD_VISIT_NUMBER
+            , NO_OF_NEONATES);
+    public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
+            , DATE_OF_DELIVERY);
     public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "pregnancyAncMedicalReview";
     public static final String NEONATE_MEDICAL_REVIEW = "neonateMedicalReview";
     public static final int MAX_LIMIT = 99999;
@@ -200,6 +223,8 @@ public class Constants {
     public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
     public static final String GET_PATIENT_WITH_OBSERVATION_PARAMS = "Observation?identifier=%s|%s&subject:_id=%s";
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";
+    public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&subject" +
+            "=%s&_sort=_id";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";
     public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:recorded=ge%s";
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";

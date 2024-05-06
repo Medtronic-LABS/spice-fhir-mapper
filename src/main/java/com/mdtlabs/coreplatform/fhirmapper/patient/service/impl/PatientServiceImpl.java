@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.gclient.IQuery;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
@@ -32,6 +34,7 @@ import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -54,9 +57,6 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
-
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.IQuery;
 
 /**
  * <p>
@@ -307,23 +307,93 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     @Override
-    public List<Map<String, Object>> getPatientStatus(String patientId, String type) {
-        Bundle bundle = getServiceRequestByPatientId(patientId, null, Boolean.FALSE, type, Boolean.FALSE);
-        if (bundle.getEntry().isEmpty()) {
-            throw new DataNotFoundException(1008);
-        }
-        List<Map<String, Object>> patientStatusList = new ArrayList<>();
-        ServiceRequest serviceRequest = (ServiceRequest) bundle.getEntry().getFirst().getResource();
-        Map<String, Object> map = new HashMap<>();
-        map.put(Constants.ID, fhirUtils.getIdFromHistoryUrl(serviceRequest.getId()));
-        serviceRequest.getIdentifier().forEach(identifier -> {
-            if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL)) {
-                map.put(Constants.STATUS, identifier.getValue());
+    public Map<String, Object> getPatientStatus(RequestDTO requestDTO) {
+        Bundle bundle = getServiceRequestByPatientId(requestDTO.getPatientId(), null, Boolean.FALSE,
+                requestDTO.getType(), Boolean.FALSE);
+        Map<String, Object> responseMap = new HashMap<>();
+        if (bundle.getTotal() > Constants.ZERO) {
+            ServiceRequest serviceRequest = (ServiceRequest) bundle.getEntry().getFirst().getResource();
+            String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
+            responseMap.put(Constants.ID, id);
+            for (Identifier identifier : serviceRequest.getIdentifier()) {
+                if (!responseMap.containsKey(Constants.STATUS) &&
+                        identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                    if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender())) {
+                        String currentStatus = identifier.getValue();
+                        identifier.setValue(getPregnancyDetails(requestDTO.getDeliveryDate(), identifier.getValue(),
+                                requestDTO.getIsPregnant()));
+                        updateServiceRequest(serviceRequest, identifier.getValue(), currentStatus, id,
+                                requestDTO.getProvenance());
+                    }
+                    responseMap.put(Constants.STATUS, identifier.getValue());
+                    break;
+                }
             }
-        });
-        //Need to set Pregnancy Status
-        patientStatusList.add(map);
-        return patientStatusList;
+        }
+        return responseMap;
+    }
+
+    /**
+     * Update ServiceRequest values
+     * @param serviceRequest ServiceRequest
+     * @param status status
+     * @param currentStatus currentStatus
+     * @param id unique Id
+     * @param requestDTO RequestDto values
+     */
+    private void updateServiceRequest(ServiceRequest serviceRequest, String status, String currentStatus, String id,
+                                      ProvenanceDTO requestDTO) {
+        if (!status.equalsIgnoreCase(currentStatus)) {
+            Bundle bundleForSave = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+            fhirUtils.setBundle(
+                    StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, id),
+                    StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, id),
+                    Bundle.HTTPVerb.PUT, serviceRequest, bundleForSave, requestDTO);
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundleForSave));
+        }
+    }
+
+    /**
+     * Update Patient status Based on PregnancyDetails
+     *
+     * @param dateValue deliveryDate
+     * @param status    Current Status
+     * @return Status
+     */
+    private String getPregnancyDetails(Date dateValue, String status, Boolean isPregnant) {
+        String iccmStatus = getIccmStatus(status);
+        if (Boolean.TRUE.equals(isPregnant)) {
+            long weeks = DateUtil.daysSincePastInWeeks(dateValue);
+            if (Objects.isNull(dateValue) && !status.contains(Constants.PREGNANCY)) {
+                status = StringUtil.concatString(iccmStatus, Constants.COMMA, Constants.PREGNANCY);
+            } else if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN && !status.contains(Constants.POSTPADAM)) {
+                status = StringUtil.concatString(iccmStatus, Constants.COMMA, Constants.POSTPADAM);
+            } else if (!Objects.isNull(dateValue) && weeks > Constants.SEVEN &&
+                    DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN &&
+                    !status.contains(Constants.LACTATING)) {
+                status = StringUtil.concatString(iccmStatus, Constants.COMMA, Constants.LACTATING);
+            }
+        } else {
+            status = iccmStatus;
+        }
+        return status;
+    }
+
+    /**
+     * Get ICCM status from current status
+     * @param status status
+     * @return currentIccm status
+     */
+    private String getIccmStatus(String status) {
+        String[] currentStatus = status.split(Constants.COMMA);
+        String iccmStatus = Constants.EMPTY_STRING;
+        for (String statusValue : currentStatus) {
+            if (!Constants.PREGNANCY_STATUS.contains(statusValue)) {
+                iccmStatus = statusValue;
+                break;
+            }
+        }
+        return iccmStatus;
     }
 
     /**

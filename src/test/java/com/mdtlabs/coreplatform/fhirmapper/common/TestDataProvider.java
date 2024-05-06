@@ -208,11 +208,11 @@ public class TestDataProvider {
     public static AssessmentDTO getAssessmentDTO() {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
         assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
-        assessmentDTO.setReferred(Boolean.TRUE);
+        assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
         assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
-        assessmentDTO.setLatitude(TestConstants.ONE_DOUBLE);
-        assessmentDTO.setLongitude(TestConstants.ONE_DOUBLE);
-        assessmentDTO.setProvenance(getProvenance());
+        assessmentDTO.getEncounter().setLatitude(TestConstants.ONE_DOUBLE);
+        assessmentDTO.getEncounter().setLongitude(TestConstants.ONE_DOUBLE);
+        assessmentDTO.getEncounter().setProvenance(getProvenance());
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         ICCMDTO iccmdto = new ICCMDTO();
         iccmdto.setFever(getFeverDTO());
@@ -234,9 +234,9 @@ public class TestDataProvider {
     public static AssessmentDTO getAssessmentDTOAnc() {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
         assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
-        assessmentDTO.setReferred(Boolean.TRUE);
+        assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
         assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
-        assessmentDTO.setProvenance(getProvenance());
+        assessmentDTO.getEncounter().setProvenance(getProvenance());
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         AncDTO ancDTO = new AncDTO();
         ancDTO.setBirthPlanMade(Boolean.TRUE);

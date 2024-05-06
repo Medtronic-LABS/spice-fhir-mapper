@@ -51,6 +51,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -281,7 +282,7 @@ public class FhirAssessmentMapper {
         period.setStart(encounterDetails.getStartTime());
         period.setEnd(encounterDetails.getEndTime());
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(type);
-        if (!Objects.isNull(encounterDetails.getVisitNumber())) {
+        if (encounterDetails.getVisitNumber() != Constants.ZERO) {
             encounter.addIdentifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL).setValue(
                     String.valueOf(encounterDetails.getVisitNumber()));
         }
@@ -339,9 +340,11 @@ public class FhirAssessmentMapper {
         }
 
         observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
+        if (!Objects.isNull(encounterDetailsDTO.getId())) {
+            observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
+        }
         observation.getEffectiveDateTimeType().setValue(encounterDetailsDTO.getProvenance().getCreatedDataTime());
-        if (encounterDetailsDTO.isReferred()) {
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
             observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
         }
         observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
@@ -402,12 +405,12 @@ public class FhirAssessmentMapper {
         medicationDispense.getMedicationCodeableConcept().setText(medicationName);
         medicationDispense.getMedicationCodeableConcept().setCoding(fhirUtils.setCodes(medicationName).getCoding());
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.valueOf(status));
-        if (assessmentDTO.isReferred()) {
+        if (assessmentDTO.getEncounter().isReferred()) {
             medicationDispense.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
         medicationDispense.setPerformer(List.of(new MedicationDispense.MedicationDispensePerformerComponent(new Reference(
                 StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
-                        Constants.FORWARD_SLASH, assessmentDTO.getMemberId())))));
+                        Constants.FORWARD_SLASH, assessmentDTO.getEncounter().getMemberId())))));
         medicationDispense.setContext(new Reference(assessmentDTO.getId()));
         return medicationDispense;
     }
@@ -426,11 +429,11 @@ public class FhirAssessmentMapper {
         medicationRequest.getMedicationCodeableConcept().setText(medicationName);
         medicationRequest.getMedicationCodeableConcept().setCoding(coding);
         medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.valueOf(status));
-        if (assessmentDTO.isReferred()) {
+        if (assessmentDTO.getEncounter().isReferred()) {
             medicationRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
         medicationRequest.setPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
-                Constants.FORWARD_SLASH, assessmentDTO.getMemberId())));
+                Constants.FORWARD_SLASH, assessmentDTO.getEncounter().getMemberId())));
         medicationRequest.setEncounter(new Reference(assessmentDTO.getId()));
         return medicationRequest;
     }
@@ -557,7 +560,7 @@ public class FhirAssessmentMapper {
                                            List<ObservationComponentComponent> components) {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question);
-            observationComponent.setValue(new Quantity().setValue(value).setUnit(CodeDetailsConstants.UNIT));
+            observationComponent.setValue(new Quantity(value));
             components.add(observationComponent);
         }
     }
@@ -608,7 +611,7 @@ public class FhirAssessmentMapper {
         diagnosticReport.setEncounter(new Reference(assessmentDTO.getId()));
         diagnosticReport.setCode(fhirUtils.setCodes(name));
         diagnosticReport.setConclusion(result);
-        if (assessmentDTO.isReferred()) {
+        if (assessmentDTO.getEncounter().isReferred()) {
             diagnosticReport.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
         diagnosticReport.setStatus(Constants.NOT_APPLICABLE.equals(result) ? DiagnosticReport.DiagnosticReportStatus.REGISTERED
@@ -769,6 +772,24 @@ public class FhirAssessmentMapper {
         }
     }
 
+    /*
+     * Create Observation Component String and add.
+     *
+     * @param value      String value
+     * @param question   Question value
+     * @param components Observation Component
+     */
+    public void createObservationComponent(Double value, String unit,
+                                           String question,
+                                           List<ObservationComponentComponent> components) {
+        if (!Objects.isNull(value)) {
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
+            Quantity quantity = new Quantity(null, value, "http://unitsofmeasure.org", null, unit);
+            observationComponent.setValue(quantity);
+            components.add(observationComponent);
+        }
+    }
+
     /**
      * Assessment to setMedicationRequest
      *
@@ -804,6 +825,122 @@ public class FhirAssessmentMapper {
         medicationRequest.getDispenseRequest().getValidityPeriod().setStart(prescriptionRequest.getPrescribedSince());
         medicationRequest.setIntent(MedicationRequest.MedicationRequestIntent.PROPOSAL);
         return medicationRequest;
+    }
+
+    /**
+     * Create VITAL Observation for patient
+     *
+     * @param observationDto Observation Details
+     * @param bundle Bundle Value
+     */
+    public void createValueObservation(ObservationDTO observationDto, Bundle bundle) {
+        // Create a new bundle for transaction
+        Bundle.HTTPVerb verb = Bundle.HTTPVerb.PUT;
+        // Generate a unique identifier for the observation
+        String id = fhirUtils.getUniqueId();
+        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL, id);
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, url);
+        Observation observation = getPatientBasicDetails(observationDto.getEncounter().getPatientReference(),
+                observationDto.getType());
+        if (Objects.isNull(observation)) {
+            verb = Bundle.HTTPVerb.POST;
+            observation = setObservation(observationDto.getEncounter(), observationDto.getType(),
+                    Constants.PATIENT_VITAL_INFORMATION);
+        } else {
+            id = fhirUtils.getIdFromHistoryUrl(observation.getId());
+            url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH, id);
+        }
+        setValuesToObservation(observationDto, observation);
+        fhirUtils.setBundle(url, fullUrl, verb, observation, bundle);
+    }
+
+    /**
+     * Set Values to the observation
+     *
+     * @param observationDto Observation Details
+     * @param observation    observation
+     */
+    private void setValuesToObservation(ObservationDTO observationDto, Observation observation) {
+        if (Constants.WEIGHT.equals(observationDto.getType())) {
+            observation.setValue(new Quantity(observationDto.getWeight()));
+        } else if (Constants.BP.equals(observationDto.getType())) {
+            setBpValues(observationDto, observation);
+        } else if (Constants.OBSERVATION_DATE_FIELDS.contains(observationDto.getType())) {
+            observation.getValueDateTimeType().setValue(observationDto.getDateValue());
+        } else if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationDto.getType())) {
+            observation.getValueIntegerType().setValue(observationDto.getNumberValue());
+        }
+    }
+
+    /**
+     * Get Patient Basic Details
+     * @param patientId patientId
+     * @param type category
+     * @return Observation
+     */
+    public Observation getPatientBasicDetails(String patientId, String type) {
+        String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, type,
+                patientId);
+        Observation observation = null;
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle bundle = client.search().byUrl(url)
+                .returnBundle(Bundle.class).execute();
+        if (bundle.getTotal() > Constants.ZERO) {
+            observation = (Observation) bundle.getEntry().getFirst().getResource();
+        }
+        return observation;
+    }
+
+    /**
+     * Set Bp values in Observation
+     *
+     * @param observationDTO ObservationDetails DTO
+     * @param observation    observation
+     */
+    private void setBpValues(ObservationDTO observationDTO, Observation observation) {
+        List<Observation.ObservationComponentComponent> components = new ArrayList<>();
+        createObservationComponent(observationDTO.getSystolic(), Constants.SYSTOLIC, components);
+        createObservationComponent(observationDTO.getDiastolic(), Constants.DIASTOLIC, components);
+        createObservationComponent(observationDTO.getPulse(), Constants.PULSE, components);
+        observation.setComponent(components);
+    }
+
+    /**
+     * Create Vital Observation For patient
+     * @param bundle Bundle
+     * @param encounterDetailsDTO encounterDetails
+     * @param type vital type
+     * @param value vital value
+     * @param patient patientId
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                        int value, String patient) {
+        ObservationDTO observationDTO = new ObservationDTO();
+        observationDTO.setPatientReference(patient);
+        observationDTO.setEncounter(encounterDetailsDTO);
+        observationDTO.setType(type);
+        observationDTO.setNumberValue(value);
+        createValueObservation(observationDTO, bundle);
+    }
+
+    /**
+     * Create Vital Observation For patient
+     * @param bundle Bundle
+     * @param encounterDetailsDTO encounterDetails
+     * @param type vital type
+     * @param value vital value
+     * @param patient patientId
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                        Date value, String patient) {
+        ObservationDTO observationDTO = new ObservationDTO();
+        observationDTO.setPatientReference(patient);
+        observationDTO.setEncounter(encounterDetailsDTO);
+        observationDTO.setType(type);
+        observationDTO.setDateValue(value);
+        createValueObservation(observationDTO, bundle);
     }
 }
 

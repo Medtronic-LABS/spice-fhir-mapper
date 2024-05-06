@@ -70,8 +70,8 @@ class PatientControllerTest {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
         requestDTO.setAssessmentType(List.of(TestConstants.ACTIVE_UPPER));
-        when(patientService.getPatientStatus(TestConstants.ONE_TWO_THREE_FOUR, TestConstants.ACTIVE_UPPER)).thenReturn(List.of());
-        List<Map<String, Object>> patientDetailsDTO = patientController.getPatientStatus(requestDTO);
+        //when(patientService.getPatientStatus(TestConstants.ONE_TWO_THREE_FOUR, TestConstants.ACTIVE_UPPER)).thenReturn(List.of());
+        Map<String, Object> patientDetailsDTO = patientController.getPatientStatus(requestDTO);
         assertNotNull(patientDetailsDTO);
     }
 

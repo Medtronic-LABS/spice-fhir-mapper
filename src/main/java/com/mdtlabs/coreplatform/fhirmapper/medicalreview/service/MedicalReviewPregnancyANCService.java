@@ -1,9 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
+import java.util.Map;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -25,7 +29,7 @@ public interface MedicalReviewPregnancyANCService {
      * @param observationDTO The observation DTO containing details of the observation to be created.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
-    ResponseEntity<FhirResponseDTO> createValueObservation(@RequestBody ObservationDTO observationDTO);
+    ObservationDTO createValueObservation(@RequestBody ObservationDTO observationDTO);
 
     /**
      * Sets medical observations based on medical review data.
@@ -47,5 +51,19 @@ public interface MedicalReviewPregnancyANCService {
      * @return MedicalReviewPregnancySummaryDetailsDTO containing pregnancy summary details.
      */
     MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(String id);
+
+    /**
+     * get Patient Latest Weight
+     * @param requestDTO Request Details
+     * @return weight
+     */
+    Map<String, Double> getPatientWeight(RequestDTO requestDTO);
+
+    /**
+     * get Patient Latest Bp values
+     * @param requestDTO Request Details
+     * @return Bp values
+     */
+    Map<String, Double> getPatientBp(RequestDTO requestDTO);
 
 }

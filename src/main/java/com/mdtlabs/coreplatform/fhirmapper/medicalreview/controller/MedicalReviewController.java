@@ -50,6 +50,9 @@ public class MedicalReviewController {
     private MedicalReviewPregnancyPNCService medicalPncReviewService;
 
     @Autowired
+    private MedicalReviewPregnancyANCService medicalReviewANCService;
+
+    @Autowired
     IccmMedicalReviewService iccmMedicalReviewService;
 
     @Autowired
@@ -140,19 +143,6 @@ public class MedicalReviewController {
     }
 
     /**
-     * Endpoint for saving weight observations.
-     * This method handles HTTP POST requests to save weight observations.
-     * It receives an observation DTO containing weight data in the request body.
-     *
-     * @param observationDTO The observation DTO containing weight data to be saved.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
-     */
-    @PostMapping("/anc-pregnancy/create-weight-bp")
-    public ResponseEntity<FhirResponseDTO> createWeightAndBp(@RequestBody ObservationDTO observationDTO) {
-        return medicalReviewService.createValueObservation(observationDTO);
-    }
-
-    /**
      * Endpoint for saving medical review data.
      * This method handles HTTP POST requests to save medical review data.
      * It receives a medical review DTO containing the medical review data in the request body.
@@ -199,7 +189,6 @@ public class MedicalReviewController {
                 requestDTO.getChildId());
     }
 
-
     /**
      * Handles POST requests to create a new record for a mother and neonate.
      *
@@ -222,4 +211,51 @@ public class MedicalReviewController {
         return labourService.getNeonateDetails(requestDTO.getId());
     }
 
+    /**
+     * Get medical Review Details
+     *
+     * @param requestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/bp/create")
+    public ObservationDTO createBp(@RequestBody ObservationDTO requestDTO) {
+        requestDTO.setType(Constants.BP);
+        return medicalReviewANCService.createValueObservation(requestDTO);
+    }
+
+    /**
+     * Get medical Review Details
+     *
+     * @param requestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/weight/create")
+    public ObservationDTO createWeight(@RequestBody ObservationDTO requestDTO) {
+        requestDTO.setType(Constants.WEIGHT);
+        return medicalReviewANCService.createValueObservation(requestDTO);
+    }
+
+    /**
+     * Get medical Review Details
+     *
+     * @param requestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/weight")
+    public Map<String, Double> getWeight(@RequestBody RequestDTO requestDTO) {
+        requestDTO.setType(Constants.WEIGHT);
+        return medicalReviewANCService.getPatientWeight(requestDTO);
+    }
+
+    /**
+     * Get medical Review Details
+     *
+     * @param requestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/bp")
+    public Map<String, Double> getBp(@RequestBody RequestDTO requestDTO) {
+        requestDTO.setType(Constants.BP);
+        return medicalReviewANCService.getPatientBp(requestDTO);
+    }
 }

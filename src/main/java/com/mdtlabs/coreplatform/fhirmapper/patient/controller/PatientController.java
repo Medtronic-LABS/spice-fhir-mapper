@@ -77,9 +77,9 @@ public class PatientController {
      * @param requestDTO patient Id
      * @return List of Patient Status
      */
-    @PostMapping("/patient-status-list")
-    public List<Map<String, Object>> getPatientStatus(@RequestBody RequestDTO requestDTO) {
-        return patientService.getPatientStatus(requestDTO.getPatientId(), requestDTO.getType());
+    @PostMapping("/patient-status")
+    public Map<String, Object> getPatientStatus(@RequestBody RequestDTO requestDTO) {
+        return patientService.getPatientStatus(requestDTO);
     }
 
     /**

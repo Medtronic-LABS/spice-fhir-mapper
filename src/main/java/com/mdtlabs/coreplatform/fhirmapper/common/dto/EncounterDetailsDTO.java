@@ -41,5 +41,6 @@ public class EncounterDetailsDTO {
 
     private Double longitude;
 
-    private Long visitNumber;
+    private int visitNumber;
+
 }

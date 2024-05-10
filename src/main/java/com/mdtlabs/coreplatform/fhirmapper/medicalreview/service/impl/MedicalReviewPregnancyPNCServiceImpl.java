@@ -320,6 +320,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             String resourceType = String.valueOf(entry.getResource().getResourceType());
             if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(resourceType)) {
                 Encounter encounter = (Encounter) entry.getResource();
+                pncMotherMedicalReviewDTO.setPatientReference(encounter.getSubject().getReference());
                 encounter.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                         pncMotherMedicalReviewDTO.setPatientStatus(identifier.getValue());
@@ -373,6 +374,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             String resourceType = String.valueOf(entry.getResource().getResourceType());
             if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(resourceType)) {
                 Encounter encounter = (Encounter) entry.getResource();
+                pncChildMedicalReviewDTO.setPatientReference(encounter.getSubject().getReference());
                 encounter.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                         pncChildMedicalReviewDTO.setPatientStatus(identifier.getValue());

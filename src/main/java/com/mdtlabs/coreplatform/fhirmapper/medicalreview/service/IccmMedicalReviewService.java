@@ -29,6 +29,6 @@ public interface IccmMedicalReviewService {
      * @param request
      * @return Map<String, Object>
      */
-    Map<String, Object> getMedicaReviewDetailsForUnderFive(MedicalReviewRequestDTO request);
+    Map<String, Object> getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request);
     
 }

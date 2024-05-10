@@ -216,7 +216,8 @@ public class FhirMapper {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
                         .setValue(member.getHouseholdId());
             }
-            if(Boolean.TRUE.equals(member.getIsChild()) && !Objects.isNull(member.getMotherPatientId())) {
+            if(Boolean.TRUE.equals(member.getIsChild())
+                    && Objects.nonNull(member.getMotherPatientId())) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)
                         .setValue(member.getMotherPatientId());
             }
@@ -483,9 +484,8 @@ public class FhirMapper {
                 ? relatedPerson.getName().getFirst().getText() : null);
         householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
         householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
-        householdMemberDTO.setPhoneNumberCategory(getPhoneNumberCategory(relatedPerson.getTelecom()
-                .getFirst()
-                .getUse()));
+        householdMemberDTO.setPhoneNumberCategory((!Objects.isNull(relatedPerson.getTelecom())
+                && !relatedPerson.getTelecom().isEmpty()) ? getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()) : null);
         householdMemberDTO.setHouseholdHeadRelationship((!Objects.isNull(relatedPerson.getRelationship())
                 && !relatedPerson.getRelationship().isEmpty()) ? relatedPerson.getRelationship()
                 .getFirst()

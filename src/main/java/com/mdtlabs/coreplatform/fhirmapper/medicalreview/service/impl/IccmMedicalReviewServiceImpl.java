@@ -127,7 +127,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         Period period = new Period();
         period.setStart(new Date());
         period.setEnd(new Date());
-        encounter.addIdentifier().setSystem(Constants.FHIR_ENCOUNTER_TYPE_ID).setValue(indentifierValue);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(indentifierValue);
         encounter.setPeriod(period);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
                 Constants.FORWARD_SLASH, assessment.getProvenance().getOrganizationId())));
@@ -702,9 +702,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     /*
      * {@inheritDoc}
      */
-    public Map<String, Object> getMedicaReviewDetailsForUnderFive(MedicalReviewRequestDTO request) {
+    public Map<String, Object> getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request) {
         Map<String, Object> response = null;
-        if (Constants.ICCM_ABOBE_2M_5Y.equals(request.getAssessmentName())) {
+        if (Constants.ICCM_ABOVE_2M_5Y.equals(request.getAssessmentName())) {
             response = getMedicalReviewSummaryByEncouter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMNIANTION);
         } else if (Constants.ICCM_UNDER_2M.equals(request.getAssessmentName())) {
             response = getMedicalReviewSummaryByEncouter(request, CodeDetailsConstants.UNDER_2_MONTHS_EXAMNIANTION);

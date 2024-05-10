@@ -235,7 +235,7 @@ public class Constants {
     public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&clinical-status:code=active";
 
     public static final String ICCM_UNDER_2M = "iccm-under-2M";
-    public static final String ICCM_ABOBE_2M_5Y = "iccm-2M-5Y";
+    public static final String ICCM_ABOVE_2M_5Y = "iccm-2M-5Y";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
     public static final String KEY_PATIENT_REFERENCE = "patientReference";
 
@@ -246,6 +246,8 @@ public class Constants {
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
     public static final String LATEST_PRESCRIBED_DATE = "Latest Prescribed date";
     public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
+    public static final String DATE_OF_REVIEW = "dateOfReview";
+    public static final String TYPE = "type";
 
     private Constants() {
 

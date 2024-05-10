@@ -1,7 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -10,9 +9,7 @@ import java.util.stream.Collectors;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.ClinicalImpression;
 import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Money;
 import org.hl7.fhir.r4.model.Observation;
@@ -32,9 +29,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -56,16 +50,16 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewService {
 
     @Autowired
-    FhirAssessmentMapper fhirAssessmentMapper;
+    private FhirAssessmentMapper fhirAssessmentMapper;
 
     @Autowired
-    FhirUtils fhirUtils;
+    private FhirUtils fhirUtils;
 
     @Autowired
-    RestApiUtil restApiUtil;
+    private RestApiUtil restApiUtil;
 
     @Autowired
-    PatientService patientService;
+    private PatientService patientService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
@@ -155,7 +149,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     public GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id) {
         Bundle bundle = getEncounterDetails(id, Boolean.TRUE);
         GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewDTO = new GeneralMedicalReviewSummaryDetailsDTO();
-        generalMedicalReviewDTO.setId(id);
+        generalMedicalReviewDTO.setId(fhirUtils.getIdFromHistoryUrl(id));
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
             if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(resourceType)) {
@@ -270,6 +264,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             referralDetailsDTO.setReferred(Boolean.FALSE);
             referralDetailsDTO.setNextVisitDate(summaryDTO.getNextVisitDate());
             referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
+            referralDetailsDTO.setEncounterId(summaryDTO.getId());
             //update Existing Ticket Status
             patientService.createReferralTicket(referralDetailsDTO);
         }

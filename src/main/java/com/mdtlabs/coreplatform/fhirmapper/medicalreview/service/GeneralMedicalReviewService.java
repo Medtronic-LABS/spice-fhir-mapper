@@ -16,6 +16,7 @@ public interface GeneralMedicalReviewService {
 
     /**
      * Create General Medical Review
+     *
      * @param generalMedicalReviewDTO Medical Review Details
      * @return GeneralMedicalReviewDTO
      */
@@ -23,6 +24,7 @@ public interface GeneralMedicalReviewService {
 
     /**
      * Get Medical Review Summary
+     *
      * @param id EncounterId
      * @return Summary Details
      */
@@ -30,6 +32,7 @@ public interface GeneralMedicalReviewService {
 
     /**
      * Create General Medical Review summary
+     *
      * @param summaryDTO Medical Review Details
      * @return GeneralMedicalReviewDTO
      */

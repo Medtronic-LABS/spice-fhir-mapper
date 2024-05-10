@@ -1,10 +1,19 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
@@ -14,21 +23,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
-
-import java.util.Map;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
-import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 /**
  * <p>
@@ -53,13 +53,13 @@ public class MedicalReviewController {
     private MedicalReviewPregnancyANCService medicalReviewANCService;
 
     @Autowired
-    IccmMedicalReviewService iccmMedicalReviewService;
-
-    @Autowired
-    private MedicalReviewPregnancyANCService medicalReviewService;
+    private IccmMedicalReviewService iccmMedicalReviewService;
 
     @Autowired
     private LabourService labourService;
+
+    @Autowired
+    private HistoryService historyService;
 
     /**
      * create medical Review
@@ -104,7 +104,7 @@ public class MedicalReviewController {
     @PostMapping("/iccm-under-2months/details")
     public Map<String, Object> getIccmUnder2MSummary(@RequestBody MedicalReviewRequestDTO request) {
         request.setAssessmentName(Constants.ICCM_UNDER_2M);
-        return iccmMedicalReviewService.getMedicaReviewDetailsForUnderFive(request);
+        return iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(request);
     }
 
     /**
@@ -115,7 +115,7 @@ public class MedicalReviewController {
      */
     @PostMapping("/iccm-under-5years/create")
     public Map<String, String> createICCMUnder5Years(@RequestBody UnderFiveIccmDTO iccmdto) {
-        iccmdto.setAssessmentName(Constants.ICCM_ABOBE_2M_5Y);
+        iccmdto.setAssessmentName(Constants.ICCM_ABOVE_2M_5Y);
         return iccmMedicalReviewService.createMedicalReviewForUnder5years(iccmdto);
     }
 
@@ -127,8 +127,8 @@ public class MedicalReviewController {
      */
     @PostMapping("/iccm-under-5years/details")
     public Map<String, Object> getIccmUnder2YSummary(@RequestBody MedicalReviewRequestDTO request) {
-        request.setAssessmentName(Constants.ICCM_ABOBE_2M_5Y);
-        return iccmMedicalReviewService.getMedicaReviewDetailsForUnderFive(request);
+        request.setAssessmentName(Constants.ICCM_ABOVE_2M_5Y);
+        return iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(request);
     }
 
     /**
@@ -143,6 +143,17 @@ public class MedicalReviewController {
     }
 
     /**
+     * Get History of Medical Review
+     *
+     * @param medicalReviewRequestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/history")
+    public MedicalReviewHistoryDTO getMedicalReviewHistory(@RequestBody MedicalReviewRequestDTO medicalReviewRequestDTO) {
+        return historyService.getHistory(medicalReviewRequestDTO);
+    }
+
+    /**
      * Endpoint for saving medical review data.
      * This method handles HTTP POST requests to save medical review data.
      * It receives a medical review DTO containing the medical review data in the request body.
@@ -152,7 +163,7 @@ public class MedicalReviewController {
      */
     @PostMapping("/anc-pregnancy/create")
     public MedicalReviewPregnancyDTO createGeneralMedicalReview(@RequestBody MedicalReviewPregnancyDTO requestDTO) {
-        return medicalReviewService.createMedicalReview(requestDTO);
+        return medicalReviewANCService.createMedicalReview(requestDTO);
     }
 
     /**
@@ -163,7 +174,7 @@ public class MedicalReviewController {
      */
     @PostMapping("/anc-pregnancy/details")
     public MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
-        return medicalReviewService.getPregnancyMedicalReviewDetails(requestDTO.getId());
+        return medicalReviewANCService.getPregnancyMedicalReviewDetails(requestDTO.getId());
     }
 
     /**

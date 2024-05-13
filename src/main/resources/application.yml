@@ -27,8 +27,8 @@ springdoc:
     enabled: ${SWAGGER_ENABLED:false}
   
 app:
-  connectionTimeOut: 30000
-  readTimeOut: 30000
+  connectionTimeOut: 300000
+  readTimeOut: 300000
   fhir-server-url: ${HAPI_SERVER_URL}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}

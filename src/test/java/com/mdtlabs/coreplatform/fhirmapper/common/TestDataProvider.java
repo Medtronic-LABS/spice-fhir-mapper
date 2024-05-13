@@ -252,7 +252,7 @@ public class TestDataProvider {
      */
     public static ProvenanceDTO getProvenance() {
         ProvenanceDTO provenanceDTO = new ProvenanceDTO();
-        provenanceDTO.setCreatedDataTime(new Date());
+        provenanceDTO.setCreatedAt(new Date());
         provenanceDTO.setUserId(TestConstants.TWO_STR);
         provenanceDTO.setOrganizationId(TestConstants.TWO_STR);
         return provenanceDTO;

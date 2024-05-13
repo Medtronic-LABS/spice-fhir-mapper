@@ -343,7 +343,7 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(encounterDetailsDTO.getId())) {
             observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
         }
-        observation.getEffectiveDateTimeType().setValue(encounterDetailsDTO.getProvenance().getCreatedDataTime());
+        observation.getEffectiveDateTimeType().setValue(encounterDetailsDTO.getProvenance().getCreatedAt());
         if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
             observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
         }
@@ -708,7 +708,7 @@ public class FhirAssessmentMapper {
                 .setValue(Objects.isNull(referralDetailsDTO.getCurrentPatientStatus()) ?
                         referralDetailsDTO.getPatientStatus() : referralDetailsDTO.getCurrentPatientStatus());
         serviceRequest.setSubject(new Reference(referralDetailsDTO.getPatient()));
-        serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getCreatedDataTime());
+        serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getCreatedAt());
         serviceRequest.setPatientInstruction(referralDetailsDTO.getReferredReason());
         serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));
         serviceRequest.setOccurrence(new DateTimeType(referralDetailsDTO.getNextVisitDate()));
@@ -841,7 +841,7 @@ public class FhirAssessmentMapper {
         String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, id);
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, url);
-        Observation observation = getPatientBasicDetails(observationDto.getEncounter().getPatientReference(),
+        Observation observation = getPatientBasicDetails(observationDto.getEncounter().getMemberId(),
                 observationDto.getType());
         if (Objects.isNull(observation)) {
             verb = Bundle.HTTPVerb.POST;
@@ -875,14 +875,14 @@ public class FhirAssessmentMapper {
 
     /**
      * Get Patient Basic Details
-     * @param patientId patientId
+     * @param memberId memberId
      * @param type category
      * @return Observation
      */
-    public Observation getPatientBasicDetails(String patientId, String type) {
+    public Observation getPatientBasicDetails(String memberId, String type) {
         String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, type,
-                patientId);
+                StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON, Constants.FORWARD_SLASH, memberId));
         Observation observation = null;
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         Bundle bundle = client.search().byUrl(url)

@@ -446,12 +446,12 @@ public class HouseholdServiceImpl implements HouseholdService {
      * Get Household by villages
      *
      * @param villages       - List of villages
+     * @param lastSyncedTime - Last Synced time
      * @param skip           - skip
      * @param limit          - limit
-     * @param lastSyncedTime - Last Synced time
      * @return - Household bundle Object
      */
-    private Bundle getHouseholdByVillages(List<String> villages, int skip, int limit, Date lastSyncedTime) {
+    private Bundle getHouseholdByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit) {
         String url = String.format(Constants.HOUSEHOLD_LIST_PARAMS, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                 String.join(Constants.COMMA, villages), skip, limit);
         if (Objects.nonNull(lastSyncedTime)) {
@@ -467,12 +467,12 @@ public class HouseholdServiceImpl implements HouseholdService {
      * Get Household member by villages
      *
      * @param villages       - List of villages
-     * @param skip           - skip
-     * @param limit          - limit
      * @param lastSyncedTime - Last Synced time
+     * @param skip           - skip
+     * @param limit
      * @return - Household member bundle Object
      */
-    private Bundle getHouseholdMemberByVillages(List<String> villages, int skip, int limit, Date lastSyncedTime) {
+    public Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit) {
         String url = String.format(Constants.HOUSEHOLD_MEMBER_LIST_PARAMS, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                 String.join(Constants.COMMA, villages), skip, limit);
         if (Objects.nonNull(lastSyncedTime)) {
@@ -543,7 +543,8 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public List<HouseholdMemberDTO> getHouseholdMemberList(RequestDTO request) {
         List<HouseholdMemberDTO> householdMemberList = new ArrayList<>();
-        Bundle bundle = getHouseholdMemberByVillages(request.getVillageIds(), request.getSkip(), request.getLimit(), request.getLastSyncedTime());
+        Bundle bundle = getHouseholdMemberByVillages(request.getVillageIds(),
+                request.getLastSyncedTime(), request.getSkip(), request.getLimit());
         Map<String, HashSet<String>> userMemberMap = getResourceProvenanceMapping(bundle);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
@@ -567,7 +568,7 @@ public class HouseholdServiceImpl implements HouseholdService {
     public HouseholdSequenceDTO getHouseholdSequenceByVillage(RequestDTO request) {
         HouseholdSequenceDTO householdSequence = new HouseholdSequenceDTO();
         AtomicReference<Long> maxSequence = new AtomicReference<>(Long.valueOf(Constants.ZERO));
-        Bundle bundle = getHouseholdByVillages(List.of(request.getVillageId()), Constants.ZERO, Constants.MAX_LIMIT, null);
+        Bundle bundle = getHouseholdByVillages(List.of(request.getVillageId()), null, Constants.ZERO, Constants.MAX_LIMIT);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Group)
@@ -592,7 +593,7 @@ public class HouseholdServiceImpl implements HouseholdService {
     public List<HouseholdMemberSequenceDTO> getHouseholdMemberSequenceByVillage(RequestDTO request) {
         List<HouseholdMemberSequenceDTO> sequenceList = new ArrayList<>();
         Map<String, Long> sequenceMap = new HashMap<>();
-        Bundle bundle = getHouseholdMemberByVillages(List.of(request.getVillageId()), Constants.ZERO, Constants.MAX_LIMIT, null);
+        Bundle bundle = getHouseholdMemberByVillages(List.of(request.getVillageId()), null, Constants.ZERO, Constants.MAX_LIMIT);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof RelatedPerson)
@@ -637,7 +638,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         HouseholdReferenceDTO householdReference = new HouseholdReferenceDTO();
         Map<String, String> location = new HashMap<>();
         Map<String, String> device = new HashMap<>();
-        Bundle bundle = getHouseholdByVillages(request.getVillageIds(), request.getSkip(), request.getLimit(), request.getLastSyncedTime());
+        Bundle bundle = getHouseholdByVillages(request.getVillageIds(), request.getLastSyncedTime(), request.getSkip(), request.getLimit());
         Map<String, HashSet<String>> userGroupMap = getResourceProvenanceMapping(bundle);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)

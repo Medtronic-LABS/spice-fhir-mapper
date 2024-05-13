@@ -106,8 +106,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, Double> getPatientWeight(RequestDTO requestDTO) {
         Map<String, Double> responseMap = new HashMap<>();
-        Observation observation = fhirAssessmentMapper.getPatientBasicDetails(
-                StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, requestDTO.getId()),
+        Observation observation = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(),
                 requestDTO.getType());
         if (!Objects.isNull(observation)) {
             responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
@@ -121,8 +120,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, Double> getPatientBp(RequestDTO requestDTO) {
         Map<String, Double> responseMap = new HashMap<>();
-        Observation observation = fhirAssessmentMapper.getPatientBasicDetails(
-                StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, requestDTO.getId()),
+        Observation observation = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(),
                 requestDTO.getType());
         if (!Objects.isNull(observation)) {
             observation.getComponent().forEach(component -> {

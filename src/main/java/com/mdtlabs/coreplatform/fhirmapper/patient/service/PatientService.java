@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import org.hl7.fhir.r4.model.Bundle;
 import org.springframework.http.ResponseEntity;
 
@@ -102,5 +103,13 @@ public interface PatientService {
      * @return
      */
     List<DiseaseDTO> getPatientDiagnosis(RequestDTO request);
+
+    /**
+     * Get patient pregnancy information by villages
+     *
+     * @param request - RequestDTO Entity
+     * @return PregnancyInfo list
+     */
+    List<PregnancyInfo> getPregnancyInfoByVillages(RequestDTO request);
 
 }

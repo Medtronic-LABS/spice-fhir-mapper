@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.apiinterface;
 
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.FeignConfig;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * @author Nandhakumar karthikeyan created on Feb 05, 2024
  */
-@FeignClient(name = "fhir-server", url = "${app.fhir-server-url}")
+@FeignClient(name = "fhir-server", url = "${app.fhir-server-url}", configuration = FeignConfig.class)
 public interface FhirApiInterface {
 
     @PostMapping("/fhir")

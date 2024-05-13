@@ -223,9 +223,9 @@ public class Constants {
     public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
     public static final String GET_PATIENT_WITH_OBSERVATION_PARAMS = "Observation?identifier=%s|%s&subject:_id=%s";
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";
-    public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&subject" +
-            "=%s&_sort=_id";
+    public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";
+    public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s";
     public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:recorded=ge%s";
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
     public static final String UNDER_TWO_MONTHS = "under2months";

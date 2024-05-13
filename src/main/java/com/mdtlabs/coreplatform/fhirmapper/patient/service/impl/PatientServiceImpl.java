@@ -9,6 +9,7 @@ import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
@@ -17,6 +18,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
@@ -721,5 +723,96 @@ public class PatientServiceImpl implements PatientService {
         fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_CONDITION, Constants.FORWARD_SLASH, id),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, id),
                 Bundle.HTTPVerb.PUT, condition, bundle, diagnosis.getProvenance());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public List<PregnancyInfo> getPregnancyInfoByVillages(RequestDTO request) {
+        List<PregnancyInfo> pregnancyInfoList = new ArrayList<>();
+        List<String> memberIds = new ArrayList<>();
+        Bundle bundle = householdService.getHouseholdMemberByVillages(request.getVillageIds(),
+                null, request.getSkip(), request.getLimit());
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof RelatedPerson)
+                .map(resource -> (RelatedPerson) resource)
+                .forEach(relatedPerson -> {
+                    memberIds.add(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
+                });
+        if (!memberIds.isEmpty()) {
+            Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(memberIds);
+            pregnancyInfoMap.entrySet().forEach(pregnancyInfoEntry -> {
+                PregnancyInfo pregnancyInfo = pregnancyInfoEntry.getValue();
+                pregnancyInfo.setHouseholdMemberId(pregnancyInfoEntry.getKey());
+                pregnancyInfoList.add(pregnancyInfo);
+            });
+        }
+        return pregnancyInfoList;
+    }
+
+    /**
+     * Get pregnancy information from patient vital observations
+     *
+     * @param memberIds List of member Ids
+     * @return Pregnancy Info map
+     */
+    private Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds) {
+        Map<String, PregnancyInfo> pregnancyInfoMap = new HashMap<>();
+        Bundle observationBundle = getPatientVitalObservations(memberIds);
+        observationBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Observation)
+                .map(resource -> (Observation) resource)
+                .forEach(observation -> {
+                    String observationCode = observation.getCode().getText();
+                    String memberId = fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference());
+                    if (!pregnancyInfoMap.containsKey(memberId)) {
+                        pregnancyInfoMap.put(memberId, new PregnancyInfo());
+                    }
+                    PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(memberId);
+                    switch (observationCode) {
+                        case Constants.ANC_VISIT_NUMBER:
+                            pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
+                            break;
+                        case Constants.LAST_MENSTRUAL_PERIOD:
+                            pregnancyInfo.setLastMenstrualPeriod(observation.getValueDateTimeType().getValue());
+                            break;
+                        case Constants.ESTIMATED_DELIVERY_DATE:
+                            pregnancyInfo.setEstimatedDeliveryDate(observation.getValueDateTimeType().getValue());
+                            break;
+                        case Constants.PNC_VISIT_NUMBER:
+                            pregnancyInfo.setPncVisitNo(observation.getValueIntegerType().getValue());
+                            break;
+                        case Constants.DATE_OF_DELIVERY:
+                            pregnancyInfo.setDateOfDelivery(observation.getValueDateTimeType().getValue());
+                            break;
+                        case Constants.NO_OF_NEONATES:
+                            pregnancyInfo.setNoOfNeonates(observation.getValueIntegerType().getValue());
+                            break;
+                        case Constants.CHILDHOOD_VISIT_NUMBER:
+                            pregnancyInfo.setChildVisitNo(observation.getValueIntegerType().getValue());
+                            break;
+                        default:
+                            break;
+                    }
+                });
+        return pregnancyInfoMap;
+    }
+
+    /**
+     * Get patient vital observations by member Ids
+     *
+     * @param memberIds Member Ids
+     * @return - Bundle Object
+     */
+    private Bundle getPatientVitalObservations(List<String> memberIds) {
+        memberIds = memberIds.stream().map(memberId ->
+                StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON, Constants.FORWARD_SLASH, memberId)).toList();
+        String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, memberIds));
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return client.search().byUrl(url)
+                .returnBundle(Bundle.class).execute();
     }
 }

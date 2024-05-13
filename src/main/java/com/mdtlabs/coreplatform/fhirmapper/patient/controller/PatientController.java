@@ -5,6 +5,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -134,5 +135,16 @@ public class PatientController {
     @PostMapping("/diagnosis-details")
     public List<DiseaseDTO> getPatientDiagnosis(@RequestBody RequestDTO request) {
         return patientService.getPatientDiagnosis(request);
+    }
+
+    /**
+     * Get patient pregnancy information by villages
+     *
+     * @param request - RequestDTO Entity
+     * @return PregnancyInfo list
+     */
+    @PostMapping("/pregnancy/info")
+    public List<PregnancyInfo> getPregnancyInfoByVillages(@RequestBody RequestDTO request) {
+        return patientService.getPregnancyInfoByVillages(request);
     }
 }

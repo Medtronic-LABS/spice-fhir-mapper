@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.service;
 
+import java.util.Date;
 import java.util.List;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
@@ -7,6 +8,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import org.hl7.fhir.r4.model.Bundle;
 
 
 /**
@@ -118,5 +120,16 @@ public interface HouseholdService {
      * @return Household Object
      */
     HouseholdDTO getHouseholdByMemberPatientId(String patientId, List<String> includes);
+
+    /**
+     * Get Household member by villages
+     *
+     * @param villages       - List of villages
+     * @param lastSyncedTime - Last Synced time
+     * @param skip           - skip
+     * @param limit          - limit
+     * @return - Household member bundle Object
+     */
+    Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit);
 
 }

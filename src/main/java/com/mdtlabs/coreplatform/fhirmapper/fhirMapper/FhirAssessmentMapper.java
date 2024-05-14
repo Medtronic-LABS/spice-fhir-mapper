@@ -393,6 +393,23 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Set Quantity to the observation
+     *
+     * @param observation FHIR Observation object
+     * @param quantity    Quantity Object
+     * @param question    single quantity value
+     */
+    public void setQuantityToObservation(Observation observation, double quantity,
+                                         String question) {
+
+        if (!Objects.isNull(quantity)) {
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
+            observationComponent.setValue(new Quantity().setValue(quantity).setUnit(CodeDetailsConstants.UNIT));
+            observation.addComponent(observationComponent);
+        }
+    }
+
+    /**
      * Assessment to setMedicationDispense
      *
      * @param assessmentDTO  Assessment Details
@@ -470,37 +487,6 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question);
             observationComponent.setValue(new DateTimeType(value));
-            components.add(observationComponent);
-        }
-    }
-
-    /**
-     * Create Observation Component Date and add.
-     *
-     * @param value      Date value
-     * @param question   Question Value
-     * @param components Observation Component
-     */
-    public void createObservationComponentDate(LocalDate value, String question, List<ObservationComponentComponent> components) {
-        if (!Objects.isNull(value)) {
-            ObservationComponentComponent observationComponent = createObservationComponent(question);
-            observationComponent.setValue(new DateTimeType(String.valueOf(value)));
-            components.add(observationComponent);
-        }
-    }
-
-
-    /**
-     * Create Observation Component Date and add.
-     *
-     * @param value      Date value
-     * @param question   Question Value
-     * @param components Observation Component
-     */
-    public void createObservationComponent(LocalTime value, String question, List<ObservationComponentComponent> components) {
-        if (!Objects.isNull(value)) {
-            ObservationComponentComponent observationComponent = createObservationComponent(question);
-            observationComponent.setValue(new TimeType(value.toString()));
             components.add(observationComponent);
         }
     }

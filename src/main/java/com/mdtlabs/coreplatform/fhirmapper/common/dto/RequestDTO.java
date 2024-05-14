@@ -57,4 +57,10 @@ public class RequestDTO {
     
     private String childId;
 
+    private String neonateId;
+
+    private String labourId;
+
+    private String motherId;
+
 }

@@ -31,4 +31,12 @@ public class  MotherDTO {
 
     private List<String> status;
 
+    private EncounterDetailsDTO encounter;
+
+    private int visitNumber;
+
+    private String patientReference;
+
+    private String patientStatus;
+
 }

@@ -20,6 +20,9 @@ public class CodeDetailsConstants {
     public static final String OWNED_AN_IMPROVED_LATRINE = "ownedAnImprovedLatrine";
     public static final String BED_NET_COUNT = "bedNetCount";
     public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
+    public static final String BMI = "bmi";
+    public static final String FUNDAL_HEIGHT = "FundalHeight";
+    public static final String FETAL_HEART_RATE = "FetalHeartRate";
     public static final String ESTIMATED_DELIVERY_DATE = "estimatedDeliveryDate";
     public static final String NO_OF_FETUS = "noOfFetus";
     public static final String IS_MALE_PARTNER_PRESENT = "isMalePartnerPresent";
@@ -50,6 +53,9 @@ public class CodeDetailsConstants {
     public static final String DATE_OF_DELIVERY = "dateOfDelivery";
     public static final String HEIGHT = "height";
     public static final String PULSE = "pulse";
+    public static final String WEIGHT = "Weight";
+    public static final String SYSTOLIC = "Systolic";
+    public static final String DIASTOLIC = "Diastolic";
     public static final String UNIT = "unit";
     public static final String CHLORHEXIDINE = "chlorhexidine";
     public static final String FATHER_PRESENT = "fatherPresent";
@@ -99,12 +105,13 @@ public class CodeDetailsConstants {
     public static final String NEGATIVE_MOTHER_AND_CHILD = "hasNegativeForMotherAndChild";
     public static final String IS_DELIVERY_KIT = "isDeliveryKit";
     public static final String TIME_OF_DELIVERY = "timeOfDelivery";
-    public static final String DATE_OF_LABOUR_ONSET = "dateOfLabourOnset";
+    public static final String DATE_AND_TIME_OF_LABOUR_ONSET = "dateAndTimeOfLabourOnset";
+    public static final String DATE_AND_TIME_OF_DELIVERY = "dateAndTimeOfDelivery";
     public static final String TIME_OF_LABOUR_ONSET = "timeOfLabourOnset";
-    public static final String DELIVERY_TYPE = "delivery_type";
-    public static final String DELIVERY_BY = "delivery_by";
-    public static final String DELIVERY_AT = "delivery_at";
-    public static final String DELIVERY_STATUS = "delivery_status";
+    public static final String DELIVERY_TYPE = "deliverytype";
+    public static final String DELIVERY_BY = "deliveryby";
+    public static final String DELIVERY_AT = "deliveryat";
+    public static final String DELIVERY_STATUS = "deliverystatus";
 
 
     public static final String ANY_BREAST_FEEDING_DIFFICULTY = "anyBreastfeedingDifficulty";

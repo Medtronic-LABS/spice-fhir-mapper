@@ -30,7 +30,7 @@ public class MedicalReviewPregnancyDTO {
 
     private String patientId;
 
-    private Double visitNumber;
+    private int visitNumber;
 
     private Double fundalHeight;
 

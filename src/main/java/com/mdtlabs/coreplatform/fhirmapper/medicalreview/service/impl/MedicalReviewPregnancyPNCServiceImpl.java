@@ -37,7 +37,7 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
  * Implementation of the MedicalReviewService interface.
  * This class provides methods to handle medical review-related operations.
  *
- * @author Nandhakumar sugumar created on Mar 27, 2024
+ * @author Nandhakumar created on Mar 27, 2024
  */
 @Service
 public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregnancyPNCService {

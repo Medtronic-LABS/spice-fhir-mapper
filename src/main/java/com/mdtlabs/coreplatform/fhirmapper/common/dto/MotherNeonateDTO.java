@@ -15,17 +15,10 @@ import java.util.List;
 @Data
 public class MotherNeonateDTO {
 
-    private String id;
-
     private MotherDTO motherDTO;
 
     private LabourDTO labourDTO;
 
     private NeonateDTO neonateDTO;
 
-    private String patientReference;
-
-    private String patientId;
-
-    private EncounterDetailsDTO encounter;
 }

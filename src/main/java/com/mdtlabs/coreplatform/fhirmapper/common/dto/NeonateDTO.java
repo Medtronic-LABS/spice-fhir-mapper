@@ -27,6 +27,14 @@ public class NeonateDTO {
 
     private List<String> signs;
 
-    private String gestationalAge;
+    private Integer gestationalAge;
+
+    private EncounterDetailsDTO encounter;
+
+    private int visitNumber;
+
+    private String patientReference;
+
+    private String patientStatus;
 
 }

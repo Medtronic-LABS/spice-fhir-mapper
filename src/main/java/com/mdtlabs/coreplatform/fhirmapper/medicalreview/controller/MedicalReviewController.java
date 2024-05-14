@@ -15,13 +15,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummar
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
@@ -206,20 +206,15 @@ public class MedicalReviewController {
      * @param requestDTO The DTO containing data about the mother and neonate.
      * @return A DTO representing the newly created record.
      */
-    @PostMapping("/mother-neonate/create")
-    public MotherNeonateDTO createMotherLabourMedicalReview(@RequestBody MotherNeonateDTO requestDTO) {
+    @PostMapping("/labour-mother-neonate/create")
+    public MotherNeonateDTO createLabourMotherAndNeonateMedicalReview(@RequestBody MotherNeonateDTO requestDTO) {
         return labourService.createLabourMotherAndNeonateMedicalReview(requestDTO);
     }
 
-    /**
-     * Retrieves detailed summary information about a neonate and returns it as a NeonateDTO.
-     *
-     * @param requestDTO The request containing the neonate's ID.
-     * @return A NeonateDTO containing detailed summary information.
-     */
-    @PostMapping("/neonate-summary/details")
-    public NeonateDTO getNeonateSummaryDetails(@RequestBody RequestDTO requestDTO) {
-        return labourService.getNeonateDetails(requestDTO.getId());
+
+    @PostMapping("/labour-mother-neonate/details")
+    MotherNeonateDTO getLabourMotherAndNeonateDetails(@RequestBody RequestDTO requestDTO){
+        return labourService.getLabourMotherAndNeonateDetails(requestDTO.getMotherId(),requestDTO.getLabourId(),requestDTO.getNeonateId());
     }
 
     /**

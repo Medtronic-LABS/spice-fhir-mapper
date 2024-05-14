@@ -1,8 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import lombok.Data;
+import org.hl7.fhir.r4.model.DateTimeType;
 
-import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Date;
@@ -19,13 +19,9 @@ public class LabourDTO {
 
     private String id;
 
-    private LocalDate dateOfDelivery;
+    private Date dateAndTimeOfDelivery;
 
-    private LocalTime timeOfDelivery;
-
-    private LocalDate dateOfLabourOnset;
-
-    private LocalTime timeOfLabourOnset;
+    private Date dateAndTimeOfLabourOnset;
 
     private String deliveryType;
 
@@ -36,5 +32,13 @@ public class LabourDTO {
     private String deliveryStatus;
 
     private Integer noOfNeoNates;
+
+    private EncounterDetailsDTO encounter;
+
+    private int visitNumber;
+
+    private String patientReference;
+
+    private String patientStatus;
 
 }

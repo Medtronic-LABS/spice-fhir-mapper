@@ -33,14 +33,20 @@ public class Constants {
     public static final String TTDOSE = "ttdose";
     public static final String RISK_FACTORS = "riskFactors";
     public static final String PREGNANCY_ANC_LABOUR_MEDICAL_REVIEW = "PregnancyAncLabourMedicalReview";
-    public static final String MOTHER = "Mother";
     public static final String BIRTHWEIGHT = "BirthWeight";
-    public static final String NEONATE = "Neonate";
+    public static final String GESTATIONAL_AGE = "gestationalAge";
+    public static final String STATE_OF_BABY = "stateOfBaby";
+    public static final String GENERAL_CONDITION_OF_MOTHER = "generalConditionOfMother";
+
+    public static final String DATE_AND_TIME_OF_DELIVERY = "dateAndTimeOfDelivery";
+    public static final String DATE_AND_TIME_OF_LABOUR_ONSET = "dateAndTimeOfLabourOnset";
+    public static final String DELIVERY_TYPE = "deliverytype";
+    public static final String STATE_OF_THE_PERINEUM = "stateOfThePerineum";
+    public static final String TEAR = "tear";
     public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "PregnancyAncNeonateMedicalReview";
     public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "PregnancyAncMotherMedicalReview";
 
 
-    public static final String LABOUR = "labour";
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
     public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
@@ -88,7 +94,7 @@ public class Constants {
     public static final String BREAST_CONDITION_NOTES = "BreastConditionCondition";
     public static final String INVOLUTIONS_OF_THE_UTERUS_NOTES = "InvolutionsOfTheUterusCondition";
     public static final String PRESENTING_COMPLAINTS = "PresentingComplaints";
-    public static final String NEONATE_OUTCOME = "NeonateOutcome";
+    public static final String NEONATE_OUTCOME = "neonateOutcome";
     public static final String OBSTETRIC_EXAMINATION = "ObstetricExaminations";
     public static final String PREGNANCY_HISTORY = "PregnancyHistory";
     public static final String FUNDAL_HEIGHT = "FundalHeight";

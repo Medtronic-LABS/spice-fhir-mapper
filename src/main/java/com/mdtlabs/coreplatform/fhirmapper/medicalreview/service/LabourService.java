@@ -1,7 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import org.springframework.web.bind.annotation.RequestBody;
 
 /**
@@ -12,12 +11,21 @@ import org.springframework.web.bind.annotation.RequestBody;
 public interface LabourService {
 
     /**
-     * Creates medical reviews for both mother and neonate as part of the labor process.
+     * Creates a medical review for a mother's labour and a neonate based on the provided data.
      *
-     * @param requestDTO The DTO containing data about the mother and neonate.
-     * @return The DTO representing the result after creating medical reviews.
+     * @param requestDTO The request data containing information about the mother's labour and the neonate.
+     * @return The created medical review for the mother's labour and the neonate.
      */
     MotherNeonateDTO createLabourMotherAndNeonateMedicalReview(@RequestBody MotherNeonateDTO requestDTO);
 
-    NeonateDTO getNeonateDetails(String id);
+    /**
+     * Retrieves the details of a mother's labour and a neonate based on their IDs.
+     *
+     * @param motherId  The ID of the mother.
+     * @param labourId  The ID of the labour.
+     * @param neonateId The ID of the neonate.
+     * @return The details of the mother's labour and the neonate associated with the provided IDs.
+     */
+    MotherNeonateDTO getLabourMotherAndNeonateDetails(String motherId, String labourId, String neonateId);
+
 }

@@ -62,5 +62,9 @@ public class RequestDTO {
     private String labourId;
 
     private String motherId;
+    
+    private String prescriptionId;
+
+    private boolean isPreviousHistory;
 
 }

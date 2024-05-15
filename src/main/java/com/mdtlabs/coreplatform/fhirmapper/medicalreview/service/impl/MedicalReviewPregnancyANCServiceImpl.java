@@ -375,4 +375,20 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 .map(component -> component.getCode().getText())
                 .collect(Collectors.toList());
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    public MedicalReviewPregnancySummaryDetailsDTO getLatestEncounter(RequestDTO request) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle bundle = client.search().forResource(Encounter.class).where(Encounter.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.PREGNANCY_ANC_MEDICAL_REVIEW))
+                .where(Encounter.SUBJECT.hasId(request.getPatientReference())).sort().descending(Encounter.DATE).count(1).returnBundle(Bundle.class).execute();
+        MedicalReviewPregnancySummaryDetailsDTO pregnancySummary = null;
+        if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
+            Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
+            pregnancySummary = getPregnancyMedicalReviewDetails(encounter.getId()); 
+            pregnancySummary.setDateOfReview(encounter.getPeriod().getStart());   
+        }
+        return pregnancySummary;       
+    }
 }

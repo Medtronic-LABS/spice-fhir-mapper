@@ -174,6 +174,9 @@ public class MedicalReviewController {
      */
     @PostMapping("/anc-pregnancy/details")
     public MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
+        if (requestDTO.isPreviousHistory()) {
+            return medicalReviewANCService.getLatestEncounter(requestDTO);
+        }
         return medicalReviewANCService.getPregnancyMedicalReviewDetails(requestDTO.getId());
     }
 

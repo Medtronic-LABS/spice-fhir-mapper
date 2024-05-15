@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.controller;
 
+import java.io.IOException;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,10 +10,20 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.message.SuccessResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -66,9 +78,31 @@ public class PrescriptionRequestController {
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
     @PostMapping("/update")
-    public void createOrUpdatePrescriptionRequest(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
-        prescriptionRequestService.createOrUpdateMedicationRequest(prescriptionRequestDTO);
+    public Map<String, String> createOrUpdatePrescriptionRequest(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
+        return prescriptionRequestService.createOrUpdateMedicationRequest(prescriptionRequestDTO);
     }
+
+    /**
+     * Gets prescription history.
+     * 
+     * @param requestDTO
+     * @return PrescriptionRequestDTO 
+     */
+    @PostMapping("/history-details")
+    public PrescriptionHistoryDTO getPrescriptionHistory(@RequestBody MedicalReviewRequestDTO requestDTO) {
+        return prescriptionRequestService.getPrescribedDates(requestDTO);
+    }   
+    
+    /**
+     * Gets prescription history list.
+     * 
+     * @param requestDTO
+     * @return List<PrescriptionDTO>
+     */
+    @PostMapping("/history-list")
+    public List<PrescriptionDTO> getPrescriptionHistoryList(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.getPrescriptionHistory(requestDTO);
+    }  
 
 
 }

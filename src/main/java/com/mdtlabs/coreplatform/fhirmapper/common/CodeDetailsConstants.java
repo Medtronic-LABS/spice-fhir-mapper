@@ -138,6 +138,8 @@ public class CodeDetailsConstants {
     public static final String RESPIRATION_RATE = "respirationRate";
     public static final String VIT_A_FOR_MOTHER = "vitAForMother";
     public static final String ALBENDAZOLE = "albendazole";
+    public static final String BREAST_FEEDING = "breastFeeding";
+
 
     public static final String OBSERVATION_JAUNDICE = "jaundice";
     public static final String OBSERVATION_VERY_RARE_DISEASE = "verySevereDisease";

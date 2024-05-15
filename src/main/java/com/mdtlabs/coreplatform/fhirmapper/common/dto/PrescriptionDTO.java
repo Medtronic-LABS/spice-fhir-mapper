@@ -25,4 +25,5 @@ public class PrescriptionDTO {
     String instructionToTake;
     private Date prescribedSince;
     boolean isHistory;
+    String prescriptionId;
 }

@@ -1,11 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.service;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 
 import com.mdtlabs.coreplatform.commonservice.common.message.SuccessResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
@@ -40,5 +44,20 @@ public interface PrescriptionRequestService {
      *
      * @param prescriptionRequestDTO The list of prescription DTO containing Prescription details to be saved.
      */
-    void createOrUpdateMedicationRequest(PrescriptionRequestDTO prescriptionRequestDTO);
+    Map<String, String> createOrUpdateMedicationRequest(PrescriptionRequestDTO prescriptionRequestDTO);
+
+    /**
+     * Gets prescription history by prescriptionId.
+     * 
+     * @param request
+     * @return List<PrescriptionDTO> list of PrescriptionDTO
+     */
+    List<PrescriptionDTO> getPrescriptionHistory(RequestDTO request);
+
+    /**
+     * Gets Patient's previous prescription history 
+     * @param request
+     * @return
+     */
+    PrescriptionHistoryDTO getPrescribedDates(MedicalReviewRequestDTO request);
 }

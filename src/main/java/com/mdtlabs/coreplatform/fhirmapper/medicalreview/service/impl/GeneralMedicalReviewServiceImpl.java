@@ -139,7 +139,11 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 && !response.get(String.valueOf(ResourceType.Encounter)).isEmpty()
                 ? response.get(String.valueOf(ResourceType.Encounter)).getFirst()
                 : null);
-        generalMedicalReviewDTO.setPatientReference(fhirUtils.getIdFromResourceUrl(generalMedicalReviewDTO.getPatientReference()));
+        generalMedicalReviewDTO.setPatientReference(
+            !Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+                    !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+                    response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                    fhirUtils.getIdFromReference(generalMedicalReviewDTO.getEncounter().getPatientReference()));
         return generalMedicalReviewDTO;
     }
 

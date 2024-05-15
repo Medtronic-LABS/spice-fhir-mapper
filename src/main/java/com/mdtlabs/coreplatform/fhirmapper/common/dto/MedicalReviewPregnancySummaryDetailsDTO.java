@@ -27,6 +27,8 @@ public class MedicalReviewPregnancySummaryDetailsDTO {
     private Double fundalHeight;
 
     private Double fetalHeartRate;
+
+    private Date dateOfReview;
 }
 
 

@@ -3,6 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 import java.util.Date;
 import java.util.List;
 
+import org.springframework.web.multipart.MultipartFile;
+
 import lombok.Data;
 
 /**
@@ -20,5 +22,10 @@ public class PrescriptionRequestDTO {
     String memberId;
     private EncounterDetailsDTO encounter;
     private List<PrescriptionDTO> prescription;
+    private String signature;
+	private MultipartFile signatureFile;
+    private ProvenanceDTO provenance;
+
+
 
 }

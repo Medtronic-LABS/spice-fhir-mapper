@@ -32,6 +32,7 @@ public class Constants {
     public static final String TTDOSE = "ttdose";
     public static final String RISK_FACTORS = "riskFactors";
     public static final String PREGNANCY_ANC_LABOUR_MEDICAL_REVIEW = "PregnancyAncLabourMedicalReview";
+    public static final String MOTHER = "Mother";
     public static final String BIRTHWEIGHT = "BirthWeight";
     public static final String GESTATIONAL_AGE = "gestationalAge";
     public static final String STATE_OF_BABY = "stateOfBaby";
@@ -46,6 +47,7 @@ public class Constants {
     public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "PregnancyAncMotherMedicalReview";
 
 
+    public static final String LABOUR = "labour";
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
@@ -238,9 +240,16 @@ public class Constants {
     public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
     public static final String DATE_OF_REVIEW = "dateOfReview";
     public static final String TYPE = "type";
+    public static final String KEY_PRESCRIBED_DATE = "prescribedDate";
+    public static final String PRESCRIPTION_IDENTIFIER_VALUE = "prescription";
+    public static final String PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s";
+    public static final String PRESCRIPTION_HISTORY_QUERY  = "MedicationRequest/_history?encounter=Encounter/%s";
+    public static final String MEDICATION_REQUEST_HISTORY  = "MedicationRequest/%s/_history";
+    public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
+    public static final String FHIR_RESOURCE_PATIENT = "Patient";
+    public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
 
     private Constants() {
 
     }
-
 }

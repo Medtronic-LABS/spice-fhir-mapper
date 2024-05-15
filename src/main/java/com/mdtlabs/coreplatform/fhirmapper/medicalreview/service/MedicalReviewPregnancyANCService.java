@@ -66,4 +66,12 @@ public interface MedicalReviewPregnancyANCService {
      */
     Map<String, Double> getPatientBp(RequestDTO requestDTO);
 
+    /**
+     * Gets Last encounter details.
+     * 
+     * @param request
+     * @return MedicalReviewPregnancySummaryDetailsDTO
+     */
+    MedicalReviewPregnancySummaryDetailsDTO getLatestEncounter(RequestDTO request);
+
 }

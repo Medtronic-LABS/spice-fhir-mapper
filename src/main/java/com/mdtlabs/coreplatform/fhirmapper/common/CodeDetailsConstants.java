@@ -178,6 +178,8 @@ public class CodeDetailsConstants {
 
     public static final String HAS_FEVER = "hasFever";
     public static final String NO_OF_DAYS = "noOfDays";
+    public static final String HAS_DIARRHOEA = "HasDiarrhoea";
+    public static final String BLOODY_DIARRHOEA = "BloodyDiarrhoea";
     public static final String IS_MOTHER_HAS_FEVER = "isMotherHasFever";
     public static final String MICROSCOPY_RESULT = "microscopyResult";
 

@@ -60,8 +60,8 @@ class PatientControllerTest {
     @Test
     void searchPatient() {
         PatientRequestDTO requestDTO = new PatientRequestDTO();
-        when(patientService.searchPatient(requestDTO)).thenReturn(List.of());
-        List<PatientDTO> patientDetailsDTO = patientController.searchPatient(requestDTO);
+        when(patientService.searchPatient(requestDTO)).thenReturn(Map.of());
+        Map<String, Object>  patientDetailsDTO = patientController.searchPatient(requestDTO);
         assertNotNull(patientDetailsDTO);
     }
 

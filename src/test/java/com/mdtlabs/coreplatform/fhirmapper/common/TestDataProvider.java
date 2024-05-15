@@ -210,7 +210,7 @@ public class TestDataProvider {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
         assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
         assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
-        assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
+        //assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
         assessmentDTO.getEncounter().setLatitude(TestConstants.ONE_DOUBLE);
         assessmentDTO.getEncounter().setLongitude(TestConstants.ONE_DOUBLE);
         assessmentDTO.getEncounter().setProvenance(getProvenance());
@@ -236,7 +236,7 @@ public class TestDataProvider {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
         assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
         assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
-        assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
+       // assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
         assessmentDTO.getEncounter().setProvenance(getProvenance());
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         AncDTO ancDTO = new AncDTO();

@@ -37,7 +37,7 @@ public interface PatientService {
      * @param patientRequestDTO A PatientRequestDTO objects.
      * @return The method is returning a List of PatientDTO object.
     */
-    List<PatientDTO> searchPatient(PatientRequestDTO patientRequestDTO);
+    Map<String, Object> searchPatient(PatientRequestDTO patientRequestDTO);
 
     /**
      * To get patient details
@@ -79,7 +79,7 @@ public interface PatientService {
      * @return List of Tickets
      */
     public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId, String type,
-                                                       List<String> assessmentType);
+                                                       String assessmentType);
 
     /**
      * Create Patient Referral Ticket by PatientId
@@ -87,7 +87,8 @@ public interface PatientService {
      * @param referralTicketDTO patient Id
      * @return List of Tickets
      */
-    public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO);
+    public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
+                                                   boolean createRecord);
 
     /**
      * Creates patient diagnosis.

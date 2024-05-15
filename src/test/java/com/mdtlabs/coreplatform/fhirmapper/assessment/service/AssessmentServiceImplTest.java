@@ -110,7 +110,7 @@ public class AssessmentServiceImplTest {
                 Constants.COUGH)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.SUMMARY, null)).thenReturn(new Observation());
-        when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());
+       // when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
@@ -192,7 +192,7 @@ public class AssessmentServiceImplTest {
                 Constants.COUGH)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.SUMMARY, null)).thenReturn(new Observation());
-        when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());
+      //  when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(

@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
@@ -12,6 +13,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
+import org.hl7.fhir.r4.model.Bundle;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * <p>
@@ -69,8 +72,9 @@ public class PatientController {
      * @return success response of patientDTO Entity
      */
     @PostMapping("/search")
-    public List<PatientDTO> searchPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
-        return patientService.searchPatient(patientRequestDTO);
+    public Map<String, Object> searchPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
+        return Objects.isNull(patientRequestDTO.getFilter()) ? patientService.searchPatient(patientRequestDTO) :
+                patientService.getPatientList(patientRequestDTO);
     }
 
     /**
@@ -101,7 +105,8 @@ public class PatientController {
      */
     @PostMapping("/referral-tickets/create")
     public ReferralDetailsDTO createReferralTicket(@RequestBody ReferralDetailsDTO referralTicketDTO) {
-        return patientService.createReferralTicket(referralTicketDTO);
+        return patientService.createReferralTicket(referralTicketDTO,
+                new Bundle().setType(Bundle.BundleType.TRANSACTION), Boolean.TRUE);
     }
 
     /**
@@ -112,7 +117,7 @@ public class PatientController {
     @PostMapping("/referral-tickets")
     public List<ReferralTicketDTO> getReferralTicket(@RequestBody RequestDTO requestDTO) {
         return patientService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getTicketId(),
-                requestDTO.getType(), requestDTO.getAssessmentType());
+                requestDTO.getType(), requestDTO.getTicketType());
     }
     
     /**

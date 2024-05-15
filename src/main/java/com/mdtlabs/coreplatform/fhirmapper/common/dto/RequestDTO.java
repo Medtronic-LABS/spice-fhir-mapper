@@ -31,6 +31,8 @@ public class RequestDTO {
 
     private List<String> assessmentType;
 
+    private String ticketType;
+
     private String visitType;
 
     private String patientId;

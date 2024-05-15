@@ -71,6 +71,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      */
     @Override
     public GeneralMedicalReviewDTO createGeneralMedicalReview(GeneralMedicalReviewDTO generalMedicalReviewDTO) {
+        fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //Create Patient
         if (Objects.isNull(generalMedicalReviewDTO.getPatientReference()) || Objects.isNull(generalMedicalReviewDTO.getMemberId())) {
@@ -235,6 +236,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @return Summary Object
      */
     public GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO) {
+        fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //setMedical Supplies
         if (!Objects.isNull(summaryDTO.getMedicalSupplies())) {
@@ -256,7 +258,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             requestDTO.setPatientStatus(summaryDTO.getPatientStatus());
             requestDTO.setPatientId(summaryDTO.getPatientReference());
             requestDTO.setType(Constants.MEDICAL_REVIEW);
-            requestDTO.setAssessmentType(summaryDTO.getAssessmentType());
+            requestDTO.setTicketType(summaryDTO.getReferralTicketType());
             requestDTO.setProvenance(summaryDTO.getProvenance());
             patientService.updateStatusOfServiceRequest(requestDTO);
         }
@@ -265,13 +267,15 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
             referralDetailsDTO.setPatientStatus(summaryDTO.getPatientStatus());
             referralDetailsDTO.setProvenance(summaryDTO.getProvenance());
-            referralDetailsDTO.setPatient(summaryDTO.getPatientReference());
+            referralDetailsDTO.setPatientReference(summaryDTO.getPatientReference());
             referralDetailsDTO.setReferred(Boolean.FALSE);
             referralDetailsDTO.setNextVisitDate(summaryDTO.getNextVisitDate());
             referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
             referralDetailsDTO.setEncounterId(summaryDTO.getId());
+            referralDetailsDTO.setCategory(summaryDTO.getReferralTicketType());
+            referralDetailsDTO.setMemberId(summaryDTO.getMemberId());
             //update Existing Ticket Status
-            patientService.createReferralTicket(referralDetailsDTO);
+            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE);
         }
 
         restApiUtil.postBatchRequest(fhirServerUrl,

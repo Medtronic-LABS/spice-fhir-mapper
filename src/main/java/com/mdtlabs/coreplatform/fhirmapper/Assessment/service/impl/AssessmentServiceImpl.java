@@ -1,7 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.Assessment.service.impl;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -16,7 +15,6 @@ import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -29,11 +27,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
@@ -77,14 +73,18 @@ public class AssessmentServiceImpl implements AssessmentService {
         //Create Patient
         if (assessmentDTO.getEncounter().isReferred() && (Objects.isNull(assessmentDTO.getPatientReference()) || Objects.isNull(
                 assessmentDTO.getEncounter().getMemberId()))) {
-            Map<String, String> patientRefDetails = patientService.createPatient(assessmentDTO.getPatientId(), bundle,
+            Map<String, String> patientRefDetails =
+                    patientService.createPatient(assessmentDTO.getEncounter().getPatientId(), bundle,
                     assessmentDTO.getEncounter().getProvenance());
             assessmentDTO.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
             assessmentDTO.getEncounter().setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
             assessmentDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         }
-        assessmentDTO.setId(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
-                bundle, assessmentDTO.getAssessmentType(), null));
+
+        String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
+                bundle, assessmentDTO.getAssessmentType(), null);
+        assessmentDTO.setId(encounterId);
+        assessmentDTO.getEncounter().setId(encounterId);
         createAssessment(assessmentDTO, bundle);
         createReferralTicket(assessmentDTO, bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
@@ -107,12 +107,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getIccm())) {
                     createIccmAssessment(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.ICCM);
                 }
                 break;
             case Constants.OTHER_SYMPTOMS:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getOtherSymptoms())) {
                     createOtherSymptoms(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.ICCM);
                 }
                 break;
             case Constants.ANC:
@@ -122,6 +124,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.ANC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getPatientReference());
+                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
                 }
                 break;
             case Constants.PNC:
@@ -134,6 +137,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncNeonatal())) {
                     createPNCNeonatalObservation(assessmentDTO, bundle);
                 }
+                assessmentDTO.setReferralTicketType(Constants.RMNCH);
                 createSummary(assessmentDTO, bundle);
                 break;
             case Constants.CHILDHOOD_VISIT:
@@ -143,6 +147,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getPatientReference());
+                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
                 }
                 break;
         }
@@ -179,14 +184,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void createReferralTicket(AssessmentDTO assessmentDTO, Bundle bundle) {
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
                 assessmentDTO);
-        String uuidServiceRequest = fhirUtils.getUniqueId();
-        ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralDetailsDTO, Constants.ASSESSMENT);
-        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest),
-                        Constants.FORWARD_SLASH,
-                        Constants.FHIR_BASE_URL,
-                        uuidServiceRequest),
-                StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
-                Bundle.HTTPVerb.POST, serviceRequest, bundle, assessmentDTO.getEncounter().getProvenance());
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE);
     }
 
     /**
@@ -199,11 +197,15 @@ public class AssessmentServiceImpl implements AssessmentService {
         referralDetailsDTO.setPatientStatus(assessmentDTO.getPatientStatus());
         referralDetailsDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
         referralDetailsDTO.setReferredReason(assessmentDTO.getReferredReasons());
-        referralDetailsDTO.setPatient(assessmentDTO.getPatientReference());
+        referralDetailsDTO.setPatientReference(assessmentDTO.getPatientReference());
         referralDetailsDTO.setReferred(assessmentDTO.getEncounter().isReferred());
         referralDetailsDTO.setReferredSiteId(assessmentDTO.getSummary().getReferredSiteId());
         referralDetailsDTO.setCurrentPatientStatus(assessmentDTO.getPatientStatus());
+        referralDetailsDTO.setEncounterId(assessmentDTO.getId());
+        referralDetailsDTO.setCategory(assessmentDTO.getReferralTicketType());
+        referralDetailsDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
         referralDetailsDTO.setNextVisitDate(assessmentDTO.getSummary().getNextVisitDate());
+        referralDetailsDTO.setType(assessmentDTO.getEncounter().isReferred() ? Constants.MEDICAL_REVIEW : Constants.ASSESSMENT);
         return referralDetailsDTO;
     }
 
@@ -312,7 +314,6 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         Observation observationDiarrhoea = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.DIARRHOEA, Constants.DIARRHOEA);
-
         fhirAssessmentMapper.createObservationComponent(iccmDto.getDiarrhoea().getIsBloodyDiarrhoea(),
                 Constants.BLOODY_DIARRHOEA, observationDiarrhoea.getComponent());
         if (Objects.nonNull(iccmDto.getDiarrhoea().getNumberOfDaysDiarrhoea())) {
@@ -469,7 +470,6 @@ public class AssessmentServiceImpl implements AssessmentService {
         String feverUrl = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
         String fullFeverUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-
         fhirUtils.setBundle(feverUrl, fullFeverUrl, Bundle.HTTPVerb.POST, observationFever, bundle,
                 assessmentDTO.getEncounter().getProvenance());
     }
@@ -726,8 +726,8 @@ public class AssessmentServiceImpl implements AssessmentService {
     /**
      * Creates a PNC child observation.
      *
-     * @param assessment
-     * @param bundle
+     * @param assessment Assessment Details
+     * @param bundle Bundle Object
      */
     private void createPNCChildObservation(AssessmentDTO assessment, Bundle bundle) {
         PncChildDTO pnc = assessment.getAssessmentDetails().getPncChild();

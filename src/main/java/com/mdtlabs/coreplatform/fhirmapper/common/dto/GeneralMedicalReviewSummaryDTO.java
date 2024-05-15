@@ -23,13 +23,13 @@ public class GeneralMedicalReviewSummaryDTO {
 
     private String cost;
 
+    private String referralTicketType;
+
     private Date nextVisitDate;
 
     private String patientStatus;
 
     private String patientReference;
-
-    private List<String> assessmentType;
 
     private ReferralDetailsDTO referralDetails;
 

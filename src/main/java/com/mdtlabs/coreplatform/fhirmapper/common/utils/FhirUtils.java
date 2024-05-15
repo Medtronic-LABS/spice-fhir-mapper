@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,7 @@ import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -158,7 +161,7 @@ public class FhirUtils {
         provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId())))
                 .setWho(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
-                Constants.FORWARD_SLASH, provenanceDetails.getUserId()))).setRole(List.of(new CodeableConcept().setCoding(coding)));
+                Constants.FORWARD_SLASH, provenanceDetails.getUserId()))).setRole(List.of(new CodeableConcept().setCoding(coding).setText(verb.toString())));
         bundle.addEntry()
                 .setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid))
                 .setResource(provenance)
@@ -315,6 +318,16 @@ public class FhirUtils {
         }
         codeableConcept.setText(key);
         return codeableConcept;
+    }
+
+    /**
+     * Get Date in FHIR format
+     * @param date dateType
+     * @return DateString
+     */
+    public String getFhirDateString(String date) {
+        return new SimpleDateFormat(Constants.FHIR_SEARCH_DATE_FORMAT).format(
+                DateUtil.addDate(new Date(), Constants.TODAY.equals(date) ? Constants.ZERO : Constants.ONE));
     }
 
     /**

@@ -30,7 +30,11 @@ public class ReferralDetailsDTO {
 
     private String referredClinicianId;
 
-    private String patient;
+    private String patientReference;
+
+    private String memberId;
+
+    private String category;
 
     private boolean referred;
 
@@ -40,11 +44,18 @@ public class ReferralDetailsDTO {
 
     private String currentPatientStatus;
 
-    public String getPatient() {
-        if (Objects.nonNull(this.patient) && !this.patient.contains(String.valueOf(ResourceType.Patient))) {
-            this.patient = ResourceType.Patient + Constants.FORWARD_SLASH + this.patient;
+    public String getPatientReference() {
+        if (Objects.nonNull(this.patientReference) && !this.patientReference.contains(ResourceType.Patient.toString())) {
+            this.patientReference = ResourceType.Patient + Constants.FORWARD_SLASH + this.patientReference;
         }
-        return this.patient;
+        return this.patientReference;
+    }
+
+    public String getEncounterId() {
+        if (Objects.nonNull(this.encounterId) && !this.encounterId.contains(ResourceType.Encounter.toString())) {
+            this.encounterId = ResourceType.Encounter + Constants.FORWARD_SLASH + this.encounterId;
+        }
+        return this.encounterId;
     }
 
 }

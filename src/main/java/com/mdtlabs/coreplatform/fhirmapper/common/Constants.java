@@ -18,6 +18,7 @@ public class Constants {
     // Fhir
     public static final String FHIR_BASE_URL = "urn:uuid:";
     public static final String PATIENT_VITAL_INFORMATION = "PatientVitals";
+    public static final String REFERENCE_PATIENT_ID = "referencePatientId";
     public static final String FORWARD_SLASH = "/";
     public static final String COMMA = ",";
     public static final String VERTICAL_BAR = "|";
@@ -27,6 +28,7 @@ public class Constants {
     public static final int THREE = 3;
     public static final int FOUR = 4;
     public static final String CREATED = "Created";
+    public static final String DAYS = "days";
     public static final String ID = "id";
     public static final String MEMBER_ID = "memberId";
     public static final String TTDOSE = "ttdose";
@@ -53,6 +55,7 @@ public class Constants {
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
     public static final String PREGNANCY = "Pregnancy";
     public static final String POSTPADAM = "Postpadom";
+    public static final String POST = "POST";
     public static final String LACTATING = "Lactating";
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPADAM,
             Constants.LACTATING);
@@ -62,10 +65,12 @@ public class Constants {
     public static final String GENERAL_OBSERVATION = "patientInformation";
     public static final String FEVER = "Fever";
     public static final String DIARRHOEA = "Diarrhoea";
+    public static final String HAS_DIARRHOEA = "HasDiarrhoea";
     public static final String SIGNS = "Signs";
     public static final String BLOODY_DIARRHOEA = "BloodyDiarrhoea";
     public static final String IS_TAKEN_TO_CLINIC = "isTakenToClinic";
     public static final String ICCM = "ICCM";
+    public static final String RMNCH = "RMNCH";
     public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
     public static final String ANC_MEDICAL_REVIEW= "AncMedicalReview";
     public static final String PNC_MEDICAL_REVIEW = "PncMedicalReview";
@@ -109,6 +114,10 @@ public class Constants {
     public static final String CLIENT = "client";
     public static final String RESPONSE = "response";
     public static final String RECOVERED = "recovered";
+    public static final String REFERRED = "referred";
+    public static final String ON_TREATMENT = "on-treatment";
+    public static final String URGENT = "urgent";
+    public static final String ON_HOLD = "on-hold";
     public static final String STATUS = "status";
     public static final String ASSESSMENT_TYPE = "assessmentType";
     public static final String IS_EDITABLE = "is_editable";
@@ -130,6 +139,9 @@ public class Constants {
     public static final String BREATH_PER_MINUTE = "BreathPerMinute";
     public static final String ACT = "ACT";
     public static final String TEMPERATURE = "Temperature";
+    public static final String TODAY = "today";
+    public static final String TOMORROW = "tomorrow";
+    public static final String FHIR_SEARCH_DATE_FORMAT = "yyyy-MM-dd";
     public static final String MUAC_CODE = "MUAC";
     public static final String ZINC = "ZINC";
     public static final String ORS = "ORS";
@@ -206,9 +218,19 @@ public class Constants {
     public static final int MAX_LIMIT = 99999;
 
     //Query Params
-    public static final String PATIENT_LIST_PARAMS = "Patient?identifier=%s|%s&_has:ServiceRequest:subject:status=%s&_count=%s&_getpagesoffset=%s";
+    public static final String PATIENT_LIST_PARAMS = "ServiceRequest?subject.identifier=%s|%s&_include=ServiceRequest" +
+            ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s";
+    public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
+    public static final String PATIENT_REFERENCE_FILTER_PARAM = "&_id:not=%s";
+    public static final String PATIENT_NAME_SEARCH_PARAM = "&subject.name=%s";
+    public static final String PATIENT_PHONE_SEARCH_PARAM = "&subject.phone=%s";
+    public static final String PATIENT_IDENTIFIER_SEARCH_PARAM = "&subject.identifier=%s|%s";
+    public static final String PATIENT_VISIT_DATE_FILTER = "&occurrence=ge%s&occurrence=le%s";
+    public static final Map<String, String> PATIENT_STATUS_FHIR_FILTER_MAPPING = Map.of(Constants.REFERRED, Constants.ACTIVE,
+            Constants.ON_TREATMENT, Constants.ON_HOLD);
+    public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_count=%s&_getpagesoffset=%s";
-    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_has:ServiceRequest:subject:status=%s&_count=%s";
+    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
     public static final String PATIENT_PARAMS_NAME = "&name=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone=%s";
     public static final String PATIENT_PARAMS_PATIENT_ID = "&identifier=%s";

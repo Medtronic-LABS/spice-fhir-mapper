@@ -25,6 +25,8 @@ import lombok.Data;
 @Data
 public class UnderFiveIccmDTO {
 
+    private String id;
+
     private ClinicalSummaryAndSignsDTO clinicalSummaryAndSigns;
 
     private Examination examination;
@@ -41,13 +43,9 @@ public class UnderFiveIccmDTO {
 
     private String patientReference;
 
-    private ProvenanceDTO provenance;
-
-    private Double latitude;
-
-    private Double longitude;
-
     private String assessmentName;
+
+    private EncounterDetailsDTO encounter;
 
     @Data
     public static class Examination {
@@ -77,6 +75,4 @@ public class UnderFiveIccmDTO {
         private HivRdtTestDTO hivRDT;
         
     }
-
-    private String encounter;
 }

@@ -25,6 +25,7 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -78,9 +79,9 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             Map<String, String> patientRefDetails = patientService.createPatient(observationDto.getEncounter().getPatientId(),
                     bundle, observationDto.getEncounter().getProvenance());
             observationDto.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            observationDto.getEncounter().setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            observationDto.getEncounter().setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         } else {
-            observationDto.getEncounter().setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
+            observationDto.getEncounter().setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
                     Constants.FORWARD_SLASH,
                     observationDto.getPatientReference()));
         }
@@ -92,10 +93,10 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             throw new Validation(1006);
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        response.get(Constants.FHIR_RESOURCE_ENCOUNTER);
-        observationDto.setPatientReference(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT))
-                && !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty()
-                ? response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst()
+        response.get(String.valueOf(ResourceType.Encounter));
+        observationDto.setPatientReference(!Objects.isNull(response.get(String.valueOf(ResourceType.Patient)))
+                && !response.get(String.valueOf(ResourceType.Patient)).isEmpty()
+                ? response.get(String.valueOf(ResourceType.Patient)).getFirst()
                 : fhirUtils.getIdFromResourceUrl(observationDto.getEncounter().getPatientReference()));
         return observationDto;
     }
@@ -140,7 +141,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         String encounter = fhirAssessmentMapper.createEncounter(medicalReviewDTO.getEncounter(), bundle,
                 Constants.PREGNANCY_ANC_MEDICAL_REVIEW, null);
         medicalReviewDTO.getEncounter().setId(encounter);
-        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(medicalReviewDTO.getEncounter(),
                 Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
@@ -194,15 +195,15 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             throw new Validation(1006);
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        medicalReviewDTO.setId(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_ENCOUNTER)) &&
-                !response.get(Constants.FHIR_RESOURCE_ENCOUNTER).isEmpty() ?
-                response.get(Constants.FHIR_RESOURCE_ENCOUNTER).getFirst() : null);
+        medicalReviewDTO.setId(!Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
+                !response.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
+                response.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
         medicalReviewDTO.setPatientReference(
-                !Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
-                        !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
-                        response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                !Objects.isNull(response.get(String.valueOf(ResourceType.Patient))) &&
+                        !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
+                        response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(medicalReviewDTO.getEncounter().getPatientReference()));
-return medicalReviewDTO;
+        return medicalReviewDTO;
     }
 
     /**
@@ -253,8 +254,8 @@ return medicalReviewDTO;
                     CodeDetailsConstants.WEIGHT,
                     observation.getComponent());
         }
-            return observation.getComponent();
-        }
+        return observation.getComponent();
+    }
 
 
     /**
@@ -267,7 +268,7 @@ return medicalReviewDTO;
         medicalReviewPregnancySummaryDetailsDTO.setId(id);
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
-            if (Constants.FHIR_RESOURCE_OBSERVATION.equals(resourceType)) {
+            if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
                 observation.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -337,10 +338,10 @@ return medicalReviewDTO;
             Map<String, String> patientRefDetails = patientService.createPatient(encounterDetailsDTO.getPatientId(),
                     bundle, encounterDetailsDTO.getProvenance());
             encounterDetailsDTO.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            encounterDetailsDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            encounterDetailsDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         } else {
             encounterDetailsDTO.setPatientReference(
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH,
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
                             encounterDetailsDTO.getPatientReference()));
         }
     }

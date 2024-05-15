@@ -26,6 +26,7 @@ import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -246,7 +247,7 @@ class FhirAssessmentMapperTest {
         serviceRequest.setAuthoredOn(assessmentDTO.getEncounter().getProvenance().getCreatedAt());
         serviceRequest.setPatientInstruction(assessmentDTO.getReferredReasons());
         serviceRequest.addPerformer(new Reference(
-                StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER, Constants.FORWARD_SLASH,
+                StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH,
                         assessmentDTO.getEncounter().getProvenance().getUserId())));
         serviceRequest.setEncounter(new Reference(assessmentDTO.getId()));
         serviceRequest.setOccurrence(new DateTimeType(assessmentDTO.getSummary().getNextVisitDate()));
@@ -254,11 +255,11 @@ class FhirAssessmentMapperTest {
         serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
         // Add referred organization
         serviceRequest.addPerformer(new Reference(
-                StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION, Constants.FORWARD_SLASH,
+                StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                         TestConstants.ACTIVE_UPPER)));
         //Add current organization
         serviceRequest.setRequester(new Reference(
-                StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION, Constants.FORWARD_SLASH,
+                StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                         assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
 
         Map<String, Resource> resourceMap = new HashMap<>();
@@ -274,7 +275,7 @@ class FhirAssessmentMapperTest {
         resourceMap.put(serviceRequest.getRequester().getReference(), new Organization());
         resourceMap.put(null, new Organization());
         resourceMap.put(serviceRequest.getPerformer().getFirst().getReference(), practitioner);
-        resourceMap.put(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION, Constants.FORWARD_SLASH,
+        resourceMap.put(StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                 TestConstants.ACTIVE_UPPER), new Organization());
         ReferralTicketDTO referralTicketDTO = fhirAssessmentMapper.setReferralTicket(serviceRequest,
                 new ReferralTicketDTO(), resourceMap);

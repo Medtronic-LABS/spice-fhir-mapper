@@ -26,7 +26,6 @@ public class Constants {
     public static final long SIXTEEN = 16;
     public static final int THREE = 3;
     public static final int FOUR = 4;
-    public static final String FHIR_RESOURCE_RELATED_PERSON = "RelatedPerson";
     public static final String CREATED = "Created";
     public static final String ID = "id";
     public static final String MEMBER_ID = "memberId";
@@ -49,20 +48,6 @@ public class Constants {
 
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
-    public static final String FHIR_RESOURCE_PROVENANCE = "Provenance";
-    public static final String FHIR_RESOURCE_GROUP = "Group";
-    public static final String FHIR_RESOURCE_DEVICE = "Device";
-    public static final String FHIR_RESOURCE_LOCATION = "Location";
-    public static final String FHIR_RESOURCE_ORGANIZATION = "Organization";
-    public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
-    public static final String FHIR_RESOURCE_PAYMENT_NOTICE = "PaymentNotice";
-    public static final String FHIR_RESOURCE_SERVICE_REQUEST = "ServiceRequest";
-    public static final String FHIR_RESOURCE_OBSERVATION = "Observation";
-    public static final String FHIR_RESOURCE_CONDITION = "Condition";
-    public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
-    public static final String FHIR_RESOURCE_MEDICATION_DISPENSE = "MedicationDispense";
-    public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
-    public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
     public static final String PREGNANCY = "Pregnancy";
     public static final String POSTPADAM = "Postpadom";
@@ -71,7 +56,6 @@ public class Constants {
             Constants.LACTATING);
     public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String PHONE_FHIR = "PHONE";
-    public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_CODE_SYSTEM_V3_ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
     public static final String GENERAL_OBSERVATION = "patientInformation";
     public static final String FEVER = "Fever";

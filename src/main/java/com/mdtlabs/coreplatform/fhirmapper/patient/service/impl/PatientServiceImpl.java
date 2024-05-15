@@ -24,6 +24,7 @@ import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -143,7 +144,7 @@ public class PatientServiceImpl implements PatientService {
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         Bundle bundle = getPatientDetailsByPatientId(requestDTO.getPatientId());
         HouseholdDTO householdDTO = householdService.getHouseholdByMemberPatientId(requestDTO.getPatientId(),
-                List.of(Constants.FHIR_RESOURCE_LOCATION, Constants.FHIR_RESOURCE_RELATED_PERSON));
+                List.of(String.valueOf(ResourceType.Location), String.valueOf(ResourceType.RelatedPerson)));
 
         if (Objects.isNull(householdDTO) || Objects.isNull(householdDTO.getHouseholdMembers()) ||
                 householdDTO.getHouseholdMembers().isEmpty()) {
@@ -348,8 +349,8 @@ public class PatientServiceImpl implements PatientService {
         if (!status.equalsIgnoreCase(currentStatus)) {
             Bundle bundleForSave = new Bundle().setType(Bundle.BundleType.TRANSACTION);
             fhirUtils.setBundle(
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, id),
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, id),
+                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
+                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
                     Bundle.HTTPVerb.PUT, serviceRequest, bundleForSave, requestDTO);
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundleForSave));
         }
@@ -411,7 +412,7 @@ public class PatientServiceImpl implements PatientService {
                     requestDTO.getProvenance(), Boolean.FALSE, requestDTO.getPatientId());
         }
         responseBundle.getEntry().forEach(entry -> {
-            if (Constants.FHIR_RESOURCE_SERVICE_REQUEST.equals(String.valueOf(entry.getResource().getResourceType()))) {
+            if (String.valueOf(ResourceType.ServiceRequest).equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
                 String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
                 serviceRequest.getIdentifier().forEach(identifier ->  {
@@ -424,7 +425,7 @@ public class PatientServiceImpl implements PatientService {
                     serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
                 }
 
-                fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, id),
+                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, id),
                         Bundle.HTTPVerb.PUT, serviceRequest, bundle, requestDTO.getProvenance());
             }
@@ -445,7 +446,7 @@ public class PatientServiceImpl implements PatientService {
         HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(patientId);
         patientDetail.put(Constants.MEMBER_ID, householdMemberDTO.getId());
         validatePatient(householdMemberDTO);
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH);
         if (!Objects.isNull(householdMemberDTO.getPatientReference())) {
             url = StringUtil.concatString(url, householdMemberDTO.getPatientReference());
         } else {
@@ -457,7 +458,7 @@ public class PatientServiceImpl implements PatientService {
                     provenance.getUserId());
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, bundle, provenance);
         }
-        patientDetail.put(Constants.FHIR_RESOURCE_PATIENT, url);
+        patientDetail.put(String.valueOf(ResourceType.Patient), url);
         return patientDetail;
     }
 
@@ -502,7 +503,7 @@ public class PatientServiceImpl implements PatientService {
         });
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             ReferralTicketDTO referralTicketDTO = new ReferralTicketDTO();
-            if (Constants.FHIR_RESOURCE_SERVICE_REQUEST.equals(String.valueOf(entry.getResource().getResourceType()))) {
+            if (String.valueOf(ResourceType.ServiceRequest).equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
                 String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
                 Map<String, Object> referredDate = new HashMap<>();
@@ -530,7 +531,7 @@ public class PatientServiceImpl implements PatientService {
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String uuidServiceRequest = fhirUtils.getUniqueId();
-        String id = StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST,
+        String id = StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest),
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL,
                 uuidServiceRequest);
@@ -555,7 +556,7 @@ public class PatientServiceImpl implements PatientService {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         IQuery<?> query = client.search().forResource(ServiceRequest.class)
                 .sort().descending(ServiceRequest.RES_ID)
-                .where(ServiceRequest.SUBJECT.hasId(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
+                .where(ServiceRequest.SUBJECT.hasId(StringUtil.concatString(String.valueOf(ResourceType.Patient),
                         Constants.FORWARD_SLASH, patientFhirId)));
         if (status) {
             query = query.where(ServiceRequest.STATUS.exactly().identifier(Constants.ACTIVE));
@@ -569,12 +570,12 @@ public class PatientServiceImpl implements PatientService {
 
         if (!Objects.isNull(patientFhirId)) {
             query = query.where(ServiceRequest.SUBJECT.hasId(
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, patientFhirId)));
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientFhirId)));
         }
 
         if (!Objects.isNull(serviceRequestId)) {
             query = query.where(ServiceRequest.RES_ID.exactly().identifier(
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_SERVICE_REQUEST, Constants.FORWARD_SLASH, serviceRequestId)));
+                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, serviceRequestId)));
         }
 
         if (!Objects.isNull(type)) {
@@ -621,7 +622,7 @@ public class PatientServiceImpl implements PatientService {
         Map<String, Condition> patientConditions = new HashMap<>();
         if (Objects.isNull(diagnosis.getPatientReferance()) && !Objects.isNull(diagnosis.getPatientId())) {
             Map<String, String> patient = createPatient(diagnosis.getPatientId(), bundle, diagnosis.getProvenance());
-            patientId = patient.get(Constants.FHIR_RESOURCE_PATIENT);
+            patientId = patient.get(String.valueOf(ResourceType.Patient));
         } else {
             patientId = diagnosis.getPatientReferance();
             patientConditions = getPatientConditions(patientId);
@@ -640,7 +641,7 @@ public class PatientServiceImpl implements PatientService {
                 codeableConcept.setCoding(List.of(coding));
                 condition.setClinicalStatus(codeableConcept);
                 condition.setRecordedDate(new Date());
-                condition.setSubject(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, patientId)));
+                condition.setSubject(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientId)));
                 condition.addCategory(fhirUtils.createCodeableConcept(""));
                 if (!Objects.isNull(diseaseCondition.getNotes())) {
                     Annotation annotation = new Annotation();
@@ -650,7 +651,7 @@ public class PatientServiceImpl implements PatientService {
     
                 String uuid = fhirUtils.getUniqueId();
                 String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-                String url = StringUtil.concatString(Constants.FHIR_RESOURCE_CONDITION, Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+                String url = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
                 fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, diagnosis.getProvenance());
             } 
             dieasesList.add(diseaseCondition.getDiseaseCondition()); 
@@ -720,7 +721,7 @@ public class PatientServiceImpl implements PatientService {
         condition.setClinicalStatus(codeableConcept);
 
         String id = fhirUtils.getIdFromHistoryUrl(condition.getId());
-        fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_CONDITION, Constants.FORWARD_SLASH, id),
+        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, id),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, id),
                 Bundle.HTTPVerb.PUT, condition, bundle, diagnosis.getProvenance());
     }
@@ -808,7 +809,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private Bundle getPatientVitalObservations(List<String> memberIds) {
         memberIds = memberIds.stream().map(memberId ->
-                StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON, Constants.FORWARD_SLASH, memberId)).toList();
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId)).toList();
         String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, memberIds));
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());

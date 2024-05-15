@@ -15,6 +15,7 @@ import org.hl7.fhir.r4.model.Money;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.PaymentNotice;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -76,9 +77,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             Map<String, String> patientRefDetails = patientService.createPatient(generalMedicalReviewDTO.getPatientId(),
                     bundle, generalMedicalReviewDTO.getProvenance());
             generalMedicalReviewDTO.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            generalMedicalReviewDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            generalMedicalReviewDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         } else {
-            generalMedicalReviewDTO.setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
+            generalMedicalReviewDTO.setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
                     Constants.FORWARD_SLASH,
                     generalMedicalReviewDTO.getPatientReference()));
         }
@@ -86,7 +87,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
                 generalMedicalReviewDTO.getEncounter(), Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
 
-        generalMedicalReviewDTO.setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+        generalMedicalReviewDTO.setId(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL,
                 uuid));
@@ -98,7 +99,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 bundle,
                 generalMedicalReviewDTO.getProvenance());
 
-        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(generalMedicalReviewDTO.getEncounter(),
                 Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW,  Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
@@ -133,10 +134,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             throw new Validation(1006);
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        response.get(Constants.FHIR_RESOURCE_ENCOUNTER);
-        generalMedicalReviewDTO.setId(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_ENCOUNTER))
-                && !response.get(Constants.FHIR_RESOURCE_ENCOUNTER).isEmpty()
-                ? response.get(Constants.FHIR_RESOURCE_ENCOUNTER).getFirst()
+        response.get(String.valueOf(ResourceType.Encounter));
+        generalMedicalReviewDTO.setId(!Objects.isNull(response.get(String.valueOf(ResourceType.Encounter)))
+                && !response.get(String.valueOf(ResourceType.Encounter)).isEmpty()
+                ? response.get(String.valueOf(ResourceType.Encounter)).getFirst()
                 : null);
         generalMedicalReviewDTO.setPatientReference(fhirUtils.getIdFromResourceUrl(generalMedicalReviewDTO.getPatientReference()));
         return generalMedicalReviewDTO;
@@ -152,7 +153,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         generalMedicalReviewDTO.setId(fhirUtils.getIdFromHistoryUrl(id));
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
-            if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(resourceType)) {
+            if (String.valueOf(ResourceType.Encounter).equals(resourceType)) {
                 Encounter encounter = (Encounter) entry.getResource();
                 encounter.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -160,7 +161,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     }
                 });
             }
-            if (Constants.FHIR_RESOURCE_OBSERVATION.equals(resourceType)) {
+            if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
                 observation.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -234,9 +235,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         //setMedical Supplies
         if (!Objects.isNull(summaryDTO.getMedicalSupplies())) {
             Observation observation = fhirAssessmentMapper.createSignsObservation(summaryDTO.getMedicalSupplies(),
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH,
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
                             summaryDTO.getPatientReference()),
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH,
+                    StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
                             summaryDTO.getId()), Constants.MEDICAL_SUPPLIES, null);
             fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
         }
@@ -285,10 +286,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                                               Bundle updateBundle) {
         Bundle bundle = getEncounterDetails(id, Boolean.FALSE);
         bundle.getEntry().forEach(entry -> {
-            if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(entry.getResource().getResourceType().toString())) {
+            if (String.valueOf(ResourceType.Encounter).equals(entry.getResource().getResourceType().toString())) {
                 Encounter encounter = (Encounter) entry.getResource();
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(status);
-                String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, id);
+                String url = StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id);
                 String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
                 fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, encounter, updateBundle, provenanceDTO);
             }
@@ -305,7 +306,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         if (!Objects.isNull(summaryDTO.getCost())) {
             //set Payment Notice
             String uuid = fhirUtils.getUniqueId();
-            String id = StringUtil.concatString(Constants.FHIR_RESOURCE_PAYMENT_NOTICE,
+            String id = StringUtil.concatString(String.valueOf(ResourceType.PaymentNotice),
                     Constants.FORWARD_SLASH,
                     Constants.FHIR_BASE_URL,
                     uuid);
@@ -314,7 +315,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             paymentNotice.setAmount(new Money().setValue(Constants.ZERO));
             paymentNotice.setStatus(PaymentNotice.PaymentNoticeStatus.ACTIVE);
             paymentNotice.setPaymentStatus(new CodeableConcept().setText(summaryDTO.getCost()));
-            paymentNotice.setRequest(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+            paymentNotice.setRequest(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                     Constants.FORWARD_SLASH,
                     observationRef)));
             fhirUtils.setBundle(id,

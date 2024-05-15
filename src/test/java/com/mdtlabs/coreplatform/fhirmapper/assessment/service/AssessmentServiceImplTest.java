@@ -12,6 +12,7 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -90,7 +91,7 @@ public class AssessmentServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                String.valueOf(ResourceType.RelatedPerson),
                 TestDataProvider.getHouseholdData());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
@@ -154,7 +155,7 @@ public class AssessmentServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                String.valueOf(ResourceType.RelatedPerson),
                 TestDataProvider.getHouseholdData());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         IUntypedQuery<IBaseBundle> mockClient = client.search();

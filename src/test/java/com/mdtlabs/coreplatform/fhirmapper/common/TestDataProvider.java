@@ -21,6 +21,7 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.mockito.MockedStatic;
 import org.modelmapper.ModelMapper;
 
@@ -268,7 +269,7 @@ public class TestDataProvider {
         feverDTO.setHasFever(Boolean.TRUE);
         feverDTO.setTemperature(Double.valueOf(TestConstants.ONE));
         feverDTO.setNoOfDaysOfFever(TestConstants.ONE);
-        feverDTO.setRdtTest(com.mdtlabs.coreplatform.fhirmapper.common.Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT);
+        feverDTO.setRdtTest(String.valueOf(ResourceType.DiagnosticReport));
         feverDTO.setAct(com.mdtlabs.coreplatform.fhirmapper.common.Constants.DISPENSED);
         return feverDTO;
     }

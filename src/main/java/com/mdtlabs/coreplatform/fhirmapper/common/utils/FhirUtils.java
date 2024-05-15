@@ -11,12 +11,15 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
+import ca.uhn.fhir.validation.FhirValidator;
+import ca.uhn.fhir.validation.ValidationResult;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -94,6 +97,12 @@ public class FhirUtils {
         return client;
     }
 
+    public ValidationResult getFhirValidationResult(Resource resource) {
+        FhirContext fhirContext = FhirContext.forR4();
+        FhirValidator validator = fhirContext.newValidator();
+        return validator.validateWithResult(resource);
+    }
+    
     /**
      * set Bundle values
      *
@@ -146,16 +155,16 @@ public class FhirUtils {
         }
         provenance.setRecorded(provenanceDetails.getCreatedAt());
         provenance.addTarget(new Reference(url));
-        provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+        provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId())))
-                .setWho(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
+                .setWho(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
                 Constants.FORWARD_SLASH, provenanceDetails.getUserId()))).setRole(List.of(new CodeableConcept().setCoding(coding)));
         bundle.addEntry()
                 .setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid))
                 .setResource(provenance)
                 .getRequest()
                 .setMethod(Bundle.HTTPVerb.POST)
-                .setUrl(StringUtil.concatString(Constants.FHIR_RESOURCE_PROVENANCE, Constants.FORWARD_SLASH,
+                .setUrl(StringUtil.concatString(String.valueOf(ResourceType.Provenance), Constants.FORWARD_SLASH,
                         Constants.FHIR_BASE_URL, uuid));
     }
 

@@ -13,6 +13,7 @@ import org.hl7.fhir.instance.model.api.IBaseBundle;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Practitioner;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -79,12 +80,12 @@ class UserServiceImplTest {
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
 
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_PRACTITIONER,
+                String.valueOf(ResourceType.Practitioner),
                 TestDataProvider.getUserRequestDTO());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(Map.of(Constants.FHIR_RESOURCE_PRACTITIONER,
+        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(Map.of(String.valueOf(ResourceType.Practitioner),
                 List.of(TestConstants.ONE_TWO_THREE, TestConstants.TWO_THREE_FOUR)));
         UserRequestDTO response = userService.createUser(userDTO);
         Assertions.assertNotNull(response);
@@ -100,9 +101,9 @@ class UserServiceImplTest {
         HealthFacilityRequestDTO healthFacilityRequestDTO = TestDataProvider.getHealthFacilityRequestDTO();
         healthFacilityRequestDTO.setUsers(List.of(TestDataProvider.getUserRequestDTO()));
         Map<String, List<String>> fhirIdResponse = new HashMap<>();
-        fhirIdResponse.put(Constants.FHIR_RESOURCE_ORGANIZATION,
+        fhirIdResponse.put(String.valueOf(ResourceType.Organization),
                 List.of(TestConstants.ONE_TWO_THREE, TestConstants.TWO_THREE_FOUR));
-        fhirIdResponse.put(Constants.FHIR_RESOURCE_PRACTITIONER, List.of(TestConstants.ONE_TWO_THREE_FOUR,
+        fhirIdResponse.put(String.valueOf(ResourceType.Practitioner), List.of(TestConstants.ONE_TWO_THREE_FOUR,
                 TestConstants.TWO_THREE_FOUR_FIVE));
         TestDataProvider.init();
         TestDataProvider.getStaticMock();
@@ -111,7 +112,7 @@ class UserServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_ORGANIZATION,
+                String.valueOf(ResourceType.Organization),
                 TestDataProvider.getHealthFacilityRequestDTO());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
@@ -146,7 +147,7 @@ class UserServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_PRACTITIONER,
+                String.valueOf(ResourceType.Practitioner),
                 TestDataProvider.getUserRequestDTO());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
@@ -161,7 +162,7 @@ class UserServiceImplTest {
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(Map.of(Constants.FHIR_RESOURCE_PRACTITIONER,
+        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(Map.of(String.valueOf(ResourceType.Practitioner),
                 List.of(TestConstants.ONE_TWO_THREE, TestConstants.TWO_THREE_FOUR)));
         UserRequestDTO response = userService.updateUser(userDTO);
         Assertions.assertNotNull(response);
@@ -175,9 +176,9 @@ class UserServiceImplTest {
     void updateOrganization() {
         HealthFacilityRequestDTO healthFacilityRequestDTO = TestDataProvider.getHealthFacilityRequestDTO();
         Map<String, List<String>> fhirIdResponse = new HashMap<>();
-        fhirIdResponse.put(Constants.FHIR_RESOURCE_ORGANIZATION,
+        fhirIdResponse.put(String.valueOf(ResourceType.Organization),
                 List.of(TestConstants.ONE_TWO_THREE, TestConstants.TWO_THREE_FOUR));
-        fhirIdResponse.put(Constants.FHIR_RESOURCE_ORGANIZATION, List.of(TestConstants.ONE_TWO_THREE_FOUR,
+        fhirIdResponse.put(String.valueOf(ResourceType.Organization), List.of(TestConstants.ONE_TWO_THREE_FOUR,
                 TestConstants.TWO_THREE_FOUR_FIVE));
         TestDataProvider.init();
         TestDataProvider.getStaticMock();
@@ -195,7 +196,7 @@ class UserServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_ORGANIZATION,
+                String.valueOf(ResourceType.Organization),
                 TestDataProvider.getHealthFacilityRequestDTO());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         IUntypedQuery<IBaseBundle> mockClient = client.search();

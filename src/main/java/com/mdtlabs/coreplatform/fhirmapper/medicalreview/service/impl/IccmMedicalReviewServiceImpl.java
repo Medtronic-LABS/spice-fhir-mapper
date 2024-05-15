@@ -19,6 +19,7 @@ import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -92,9 +93,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         if (Objects.isNull(request.getPatientReference())) {
             Map<String, String> patientRefDetails = patientService.createPatient(request.getPatientId(),
                     bundle, request.getProvenance());
-            request.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            request.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         } else {
-            request.setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, request.getPatientReference()));
+            request.setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, request.getPatientReference()));
         }
         createEncounter(request, bundle, request.getAssessmentName());
         createAssessment(request, bundle);
@@ -104,9 +105,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         }
         Map<String, String> response = new HashMap<>();
         Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        response.put(Constants.KEY_ENCOUNTER_ID, !Objects.isNull(fhirResponse.get(Constants.FHIR_RESOURCE_ENCOUNTER))
-                    && !fhirResponse.get(Constants.FHIR_RESOURCE_ENCOUNTER).isEmpty()
-                    ? fhirResponse.get(Constants.FHIR_RESOURCE_ENCOUNTER).getFirst()
+        response.put(Constants.KEY_ENCOUNTER_ID, !Objects.isNull(fhirResponse.get(String.valueOf(ResourceType.Encounter)))
+                    && !fhirResponse.get(String.valueOf(ResourceType.Encounter)).isEmpty()
+                    ? fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst()
                     : null);
         response.put(Constants.KEY_PATIENT_REFERENCE, fhirUtils.getIdFromResourceUrl(request.getPatientReference()));
         return response;
@@ -120,7 +121,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private void createEncounter(UnderFiveIccmDTO assessment, Bundle bundle, String indentifierValue) {
         String uuid = fhirUtils.getUniqueId();
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH,
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
         Constants.FHIR_BASE_URL, uuid);
         assessment.setEncounter(url);
         Encounter encounter = new Encounter();
@@ -129,7 +130,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         period.setEnd(new Date());
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(indentifierValue);
         encounter.setPeriod(period);
-        encounter.setServiceProvider(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+        encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, assessment.getProvenance().getOrganizationId())));
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
         encounter.setSubject(new Reference(assessment.getPatientReference()));
@@ -198,7 +199,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     private String addObservationToBundle(Observation observation, Bundle bundle, UnderFiveIccmDTO assessment) {
         String uuid = fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
         observation.setEncounter(new Reference(assessment.getEncounter()));
         observation.setSubject(new Reference(assessment.getPatientReference()));
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, assessment.getProvenance());
@@ -402,7 +403,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         condition.setSubject(new Reference(assessment.getPatientReference()));
         condition.setEncounter(new Reference(assessment.getEncounter()));
         condition.getRecordedDateElement().setValue(new Date());
-        condition.setRecorder(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER, Constants.FORWARD_SLASH,assessment.getProvenance().getUserId()))); // user
+        condition.setRecorder(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH,assessment.getProvenance().getUserId()))); // user
         ConditionStageComponent conditionStageComponent = new ConditionStageComponent();
         conditionStageComponent.setAssessment(List.of(new Reference(assessmenturl)));
 
@@ -411,7 +412,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
         String uuid = fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_CONDITION, Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, assessment.getProvenance());
     }
 

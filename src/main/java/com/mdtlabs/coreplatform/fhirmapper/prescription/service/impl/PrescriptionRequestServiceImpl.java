@@ -18,6 +18,7 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.Timing;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -89,9 +90,9 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         if (Objects.isNull(patientReference)) {
             Map<String, String> patientRefDetails = patientService.createPatient(patientId, bundle, encounterDetails.getProvenance());
             prescriptionRequestDTO.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            prescriptionRequestDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            prescriptionRequestDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         } else {
-            prescriptionRequestDTO.setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, prescriptionRequestDTO.getPatientReference()));
+            prescriptionRequestDTO.setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, prescriptionRequestDTO.getPatientReference()));
         }
 
         prescriptionRequestDTO.getPrescription().forEach(prescriptionRequest -> {
@@ -101,7 +102,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             String uuid = fhirUtils.getUniqueId();
             MedicationRequest medicationRequest = fhirAssessmentMapper.mapMedicationRequest(prescriptionRequest, setMedicationRequest);
             setEncounter(encounterDetails, uuid, bundle);
-            fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuidMedicationRequest), StringUtil.concatString(Constants.FHIR_BASE_URL, uuidMedicationRequest), Bundle.HTTPVerb.POST, medicationRequest, bundle, encounterDetails.getProvenance());
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.MedicationRequest), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuidMedicationRequest), StringUtil.concatString(Constants.FHIR_BASE_URL, uuidMedicationRequest), Bundle.HTTPVerb.POST, medicationRequest, bundle, encounterDetails.getProvenance());
         });
         return restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
     }
@@ -215,7 +216,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                     }
                 });
 
-                String url = StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, bundleEntryComponent.getResource().getIdPart());
+                String url = StringUtil.concatString(String.valueOf(ResourceType.MedicationRequest), Constants.FORWARD_SLASH, bundleEntryComponent.getResource().getIdPart());
                 fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, medicationRequest, bundle, encounterDetails.getProvenance());
             }
 
@@ -261,8 +262,8 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      * This method constructs encounter resource based on Saving resource to database
      */
     private void setEncounter(EncounterDetailsDTO encounterDetails, String uuidMedicationRequest, Bundle bundle) {
-        Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(), encounterDetails, Constants.FHIR_RESOURCE_MEDICATION_REQUEST);
-        String encounterReference = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuidMedicationRequest);
+        Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(), encounterDetails, String.valueOf(ResourceType.MedicationRequest));
+        String encounterReference = StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuidMedicationRequest);
         fhirUtils.setBundle(encounterReference, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidMedicationRequest), Bundle.HTTPVerb.POST, encounter, bundle, encounterDetails.getProvenance());
     }
 

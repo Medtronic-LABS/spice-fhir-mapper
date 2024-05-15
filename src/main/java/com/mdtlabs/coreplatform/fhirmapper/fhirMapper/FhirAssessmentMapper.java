@@ -35,6 +35,7 @@ import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
@@ -95,10 +96,10 @@ public class FhirAssessmentMapper {
         contactPoint.setValue(householdMemberDTO.getPhoneNumber());
         patient.addTelecom(contactPoint);
         patient.addAddress(address);
-        patient.addGeneralPractitioner(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
+        patient.addGeneralPractitioner(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
                 Constants.FORWARD_SLASH, userId)));
         Patient.PatientLinkComponent patientLink = new Patient.PatientLinkComponent();
-        patientLink.setOther(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
+        patientLink.setOther(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                 Constants.FORWARD_SLASH, householdMemberDTO.getId())));
         patientLink.setType(Patient.LinkType.SEEALSO);
         patient.addLink(patientLink);
@@ -117,7 +118,7 @@ public class FhirAssessmentMapper {
     public String createEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String identifier,
                                   String partOfEncounter) {
         String uuid = fhirUtils.getUniqueId();
-        String id = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+        String id = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL,
                 uuid);
@@ -125,7 +126,7 @@ public class FhirAssessmentMapper {
                 encounterDetailsDTO,
                 identifier);
         if (!Objects.isNull(partOfEncounter)) {
-            encounter.setPartOf(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, partOfEncounter)));
+            encounter.setPartOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, partOfEncounter)));
         }
         updatePreviousEncounters(List.of(identifier), bundle, encounterDetailsDTO.getProvenance(), Boolean.TRUE,
                 encounterDetailsDTO.getPatientReference());
@@ -155,7 +156,7 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(value)) {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
+            String url = StringUtil.concatString(String.valueOf(ResourceType.Observation),
                     Constants.FORWARD_SLASH,
                     Constants.FHIR_BASE_URL,
                     uuid);
@@ -184,7 +185,7 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(valueString)) {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
+            String url = StringUtil.concatString(String.valueOf(ResourceType.Observation),
                     Constants.FORWARD_SLASH,
                     Constants.FHIR_BASE_URL,
                     uuid);
@@ -207,7 +208,7 @@ public class FhirAssessmentMapper {
     public String addObservationToBundle(Observation observation, Bundle bundle, ProvenanceDTO provenanceDTO) {
         String uuid = fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Observation),
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL,
                 uuid);
@@ -241,7 +242,7 @@ public class FhirAssessmentMapper {
         Bundle bundleEncounter = client.search().forResource(Encounter.class)
                 .where(Encounter.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, identifier))
                 .where(Encounter.STATUS.exactly().identifier(Constants.IN_PROGRESS))
-                .where(Encounter.SUBJECT.hasId(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT,
+                .where(Encounter.SUBJECT.hasId(StringUtil.concatString(String.valueOf(ResourceType.Patient),
                                 Constants.FORWARD_SLASH,
                                 patientReference)))
                 .returnBundle(Bundle.class).execute();
@@ -257,7 +258,7 @@ public class FhirAssessmentMapper {
             }
             String id = fhirUtils.getIdFromHistoryUrl(encounter.getId());
 
-            String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+            String url = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                     Constants.FORWARD_SLASH, id);
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
             fhirUtils.setBundle(url,
@@ -291,7 +292,7 @@ public class FhirAssessmentMapper {
         statusHistoryComponent.setStatus(Encounter.EncounterStatus.INPROGRESS);
         encounter.addStatusHistory(statusHistoryComponent);
         encounter.setPeriod(period);
-        encounter.setServiceProvider(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+        encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
         if (!Objects.isNull(encounterDetails.getPatientReference())) {
             encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
@@ -299,10 +300,10 @@ public class FhirAssessmentMapper {
         } else {
             encounter.setStatus(Encounter.EncounterStatus.FINISHED);
             Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
-            encounterParticipantPerson.setIndividual(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
+            encounterParticipantPerson.setIndividual(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                     Constants.FORWARD_SLASH, encounterDetails.getMemberId())));
             encounter.addParticipant(encounterParticipantPerson);
-            encounter.setSubject(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_GROUP,
+            encounter.setSubject(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Group),
                     Constants.FORWARD_SLASH,
                     encounterDetails.getHouseholdId())));
         }
@@ -318,7 +319,7 @@ public class FhirAssessmentMapper {
         }
 
         Encounter.EncounterParticipantComponent encounterParticipantComponent = new Encounter.EncounterParticipantComponent();
-        encounterParticipantComponent.setIndividual(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER,
+        encounterParticipantComponent.setIndividual(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getUserId())));
         encounter.addParticipant(encounterParticipantComponent);
         return encounter;
@@ -347,7 +348,7 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
             observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
         }
-        observation.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
+        observation.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                 Constants.FORWARD_SLASH, encounterDetailsDTO.getMemberId())));
         observation.setCode(fhirUtils.setCodes(name));
         return observation;
@@ -426,7 +427,7 @@ public class FhirAssessmentMapper {
             medicationDispense.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
         medicationDispense.setPerformer(List.of(new MedicationDispense.MedicationDispensePerformerComponent(new Reference(
-                StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                         Constants.FORWARD_SLASH, assessmentDTO.getEncounter().getMemberId())))));
         medicationDispense.setContext(new Reference(assessmentDTO.getId()));
         return medicationDispense;
@@ -449,7 +450,7 @@ public class FhirAssessmentMapper {
         if (assessmentDTO.getEncounter().isReferred()) {
             medicationRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
         }
-        medicationRequest.setPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON,
+        medicationRequest.setPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                 Constants.FORWARD_SLASH, assessmentDTO.getEncounter().getMemberId())));
         medicationRequest.setEncounter(new Reference(assessmentDTO.getId()));
         return medicationRequest;
@@ -631,7 +632,7 @@ public class FhirAssessmentMapper {
         Organization organization = (Organization) resourceMap.get(serviceRequest.getRequester().getReference());
         referralTicketDTO.setReferredTo(organization.getName());
         serviceRequest.getPerformer().forEach(resource -> {
-            if (Constants.FHIR_RESOURCE_PRACTITIONER.equals(
+            if (String.valueOf(ResourceType.Practitioner).equals(
                     String.valueOf(resourceMap.get(resource.getReference()).getResourceType()))) {
                 Practitioner practitioner = (Practitioner) resourceMap.get(resource.getReference());
                 referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getFamily());
@@ -699,16 +700,16 @@ public class FhirAssessmentMapper {
         serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));
         serviceRequest.setOccurrence(new DateTimeType(referralDetailsDTO.getNextVisitDate()));
         //Add current organization
-        serviceRequest.setRequester(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+        serviceRequest.setRequester(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
         if (referralDetailsDTO.isReferred()) {
             serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
             serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
             // Add referred organization
-            serviceRequest.addPerformer(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ORGANIZATION,
+            serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                     Constants.FORWARD_SLASH, referralDetailsDTO.getReferredSiteId())));
             serviceRequest.addPerformer(new Reference(
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_PRACTITIONER, Constants.FORWARD_SLASH,
+                    StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH,
                             !Objects.isNull(referralDetailsDTO.getReferredClinicianId()) ?
                                     referralDetailsDTO.getReferredClinicianId() :
                                     referralDetailsDTO.getProvenance().getUserId())));
@@ -824,7 +825,7 @@ public class FhirAssessmentMapper {
         Bundle.HTTPVerb verb = Bundle.HTTPVerb.PUT;
         // Generate a unique identifier for the observation
         String id = fhirUtils.getUniqueId();
-        String url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, id);
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, url);
         Observation observation = getPatientBasicDetails(observationDto.getEncounter().getMemberId(),
@@ -835,7 +836,7 @@ public class FhirAssessmentMapper {
                     Constants.PATIENT_VITAL_INFORMATION);
         } else {
             id = fhirUtils.getIdFromHistoryUrl(observation.getId());
-            url = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH, id);
+            url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, id);
         }
         setValuesToObservation(observationDto, observation);
         fhirUtils.setBundle(url, fullUrl, verb, observation, bundle);
@@ -868,7 +869,7 @@ public class FhirAssessmentMapper {
     public Observation getPatientBasicDetails(String memberId, String type) {
         String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, type,
-                StringUtil.concatString(Constants.FHIR_RESOURCE_RELATED_PERSON, Constants.FORWARD_SLASH, memberId));
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
         Observation observation = null;
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         Bundle bundle = client.search().byUrl(url)

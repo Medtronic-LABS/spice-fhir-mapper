@@ -12,6 +12,7 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -108,10 +109,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             Map<String, String> patientRefDetails = patientService.createPatient(encounterDetailsDTO.getPatientId(),
                     bundle, encounterDetailsDTO.getProvenance());
             encounterDetailsDTO.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            encounterDetailsDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
+            encounterDetailsDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         } else {
             encounterDetailsDTO.setPatientReference(
-                    StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH,
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
                             encounterDetailsDTO.getPatientReference()));
         }
     }
@@ -128,7 +129,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         String encounter = fhirAssessmentMapper.createEncounter(pncMedicalReviewDTO.getEncounter(), bundle,
                 Constants.PNC_MOTHER_MEDICAL_REVIEW, null);
         pncMedicalReviewDTO.getEncounter().setId(encounter);
-        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getEncounter(),
                 Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.PNC_MOTHER_MEDICAL_REVIEW);
@@ -168,13 +169,13 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             throw new Validation(1006);
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        pncMedicalReviewDTO.setId(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_ENCOUNTER)) &&
-                !response.get(Constants.FHIR_RESOURCE_ENCOUNTER).isEmpty() ?
-                response.get(Constants.FHIR_RESOURCE_ENCOUNTER).getFirst() : null);
+        pncMedicalReviewDTO.setId(!Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
+                !response.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
+                response.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
         pncMedicalReviewDTO.setPatientReference(
-                !Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
-                        !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
-                        response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                !Objects.isNull(response.get(String.valueOf(ResourceType.Patient))) &&
+                        !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
+                        response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(pncMedicalReviewDTO.getEncounter().getPatientReference()));
     }
 
@@ -215,7 +216,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.PNC_CHILD_MEDICAL_REVIEW, motherEncounterId);
         pncMedicalReviewDTO.getEncounter().setId(encounter);
 
-        String urlSign = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION, Constants.FORWARD_SLASH,
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getEncounter(),
                 Constants.PNC_CHILD_MEDICAL_REVIEW, Constants.PNC_CHILD_MEDICAL_REVIEW);
@@ -258,13 +259,13 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             throw new Validation(1006);
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        pncMedicalReviewDTO.setId(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_ENCOUNTER)) &&
-                !response.get(Constants.FHIR_RESOURCE_ENCOUNTER).isEmpty() ?
-                response.get(Constants.FHIR_RESOURCE_ENCOUNTER).getFirst() : null);
+        pncMedicalReviewDTO.setId(!Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
+                !response.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
+                response.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
         pncMedicalReviewDTO.setPatientReference(
-                !Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
-                        !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
-                        response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                !Objects.isNull(response.get(String.valueOf(ResourceType.Patient))) &&
+                        !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
+                        response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(pncMedicalReviewDTO.getEncounter().getPatientReference()));
     }
 
@@ -318,7 +319,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     private void setPncMotherReviewDetails(Bundle bundle, PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO) {
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
-            if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(resourceType)) {
+            if (String.valueOf(ResourceType.Encounter).equals(resourceType)) {
                 Encounter encounter = (Encounter) entry.getResource();
                 pncMotherMedicalReviewDTO.setPatientReference(encounter.getSubject().getReference());
                 encounter.getIdentifier().forEach(identifier -> {
@@ -329,7 +330,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     }
                 });
             }
-            if (Constants.FHIR_RESOURCE_OBSERVATION.equals(resourceType)) {
+            if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
                 observation.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -372,7 +373,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     private void setPncChildReviewDetails(Bundle bundle, PncChildMedicalReviewDTO pncChildMedicalReviewDTO) {
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
-            if (Constants.FHIR_RESOURCE_ENCOUNTER.equals(resourceType)) {
+            if (String.valueOf(ResourceType.Encounter).equals(resourceType)) {
                 Encounter encounter = (Encounter) entry.getResource();
                 pncChildMedicalReviewDTO.setPatientReference(encounter.getSubject().getReference());
                 encounter.getIdentifier().forEach(identifier -> {
@@ -383,7 +384,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     }
                 });
             }
-            if (Constants.FHIR_RESOURCE_OBSERVATION.equals(resourceType)) {
+            if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
                 observation.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {

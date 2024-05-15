@@ -4,6 +4,7 @@ import java.util.Date;
 import java.util.Objects;
 
 import lombok.Data;
+import org.hl7.fhir.r4.model.ResourceType;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 
@@ -40,8 +41,8 @@ public class ReferralDetailsDTO {
     private String currentPatientStatus;
 
     public String getPatient() {
-        if (Objects.nonNull(this.patient) && !this.patient.contains(Constants.FHIR_RESOURCE_PATIENT)) {
-            this.patient = Constants.FHIR_RESOURCE_PATIENT + Constants.FORWARD_SLASH + this.patient;
+        if (Objects.nonNull(this.patient) && !this.patient.contains(String.valueOf(ResourceType.Patient))) {
+            this.patient = ResourceType.Patient + Constants.FORWARD_SLASH + this.patient;
         }
         return this.patient;
     }

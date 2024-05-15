@@ -9,12 +9,15 @@ import java.util.Objects;
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.Element;
 import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.Group.GroupCharacteristicComponent;
 import org.hl7.fhir.r4.model.Group.GroupType;
@@ -25,6 +28,9 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.StructureDefinition;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -242,6 +248,10 @@ public class FhirMapper {
             relatedPerson.setAddress(List.of(new Address().setCity(member.getVillage())));
         }
 
+        if(Objects.nonNull(member.getIsPregnant())) {
+            setIsPregnant(member, relatedPerson);
+        }
+
         return relatedPerson;
     }
 
@@ -276,6 +286,15 @@ public class FhirMapper {
         map.put(ContactPoint.ContactPointUse.HOME, Constants.FAMILY_MEMBER);
         map.put(ContactPoint.ContactPointUse.TEMP, Constants.FRIEND);
         return map.get(contactPointUse);
+    }
+
+    public void setIsPregnant(HouseholdMemberDTO memberDTO, RelatedPerson relatedPerson) {
+        if (memberDTO.getIsPregnant()) {
+            Extension extension = new Extension();
+            extension.setUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
+            extension.setValue(new BooleanType(memberDTO.getIsPregnant()));
+            relatedPerson.addExtension(extension);
+        }
     }
 
     /**

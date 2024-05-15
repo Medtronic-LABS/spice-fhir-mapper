@@ -13,6 +13,7 @@ import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Practitioner;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -62,7 +63,7 @@ public class UserServiceImpl implements UserService {
 
         String fullUrl = Constants.FHIR_BASE_URL.concat(uuid);
         String url =
-                Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.FORWARD_SLASH)
+                String.valueOf(ResourceType.Practitioner).concat(Constants.FORWARD_SLASH)
                         .concat(Constants.FHIR_BASE_URL)
                         .concat(uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, mapPractitioner(practitioner, userDTO), bundle);
@@ -70,7 +71,7 @@ public class UserServiceImpl implements UserService {
                 restApiUtil.constructRequestEntity(bundle));
 
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        userDTO.setFhirId(response.get(Constants.FHIR_RESOURCE_PRACTITIONER).get(Constants.ZERO));
+        userDTO.setFhirId(response.get(String.valueOf(ResourceType.Practitioner)).get(Constants.ZERO));
 
         return userDTO;
     }
@@ -89,7 +90,7 @@ public class UserServiceImpl implements UserService {
 
         String fullUrl = Constants.FHIR_BASE_URL.concat(uuid);
         String url =
-                Constants.FHIR_RESOURCE_ORGANIZATION.concat(Constants.FORWARD_SLASH)
+                String.valueOf(ResourceType.Organization).concat(Constants.FORWARD_SLASH)
                         .concat(Constants.FHIR_BASE_URL)
                         .concat(uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, mapOrganization(organization, healthFacilityRequestDTO), bundle);
@@ -97,7 +98,7 @@ public class UserServiceImpl implements UserService {
                 restApiUtil.constructRequestEntity(bundle));
 
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        healthFacilityRequestDTO.setFhirId(response.get(Constants.FHIR_RESOURCE_ORGANIZATION).get(Constants.ZERO));
+        healthFacilityRequestDTO.setFhirId(response.get(String.valueOf(ResourceType.Organization)).get(Constants.ZERO));
 
         List<UserRequestDTO> userRequestDTOList = new ArrayList<>();
         for (UserRequestDTO userRequestDTO : healthFacilityRequestDTO.getUsers()) {
@@ -154,7 +155,7 @@ public class UserServiceImpl implements UserService {
         Practitioner practitioner = getUserById(userRequestDTO.getFhirId());
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url =
-                Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.FORWARD_SLASH)
+                String.valueOf(ResourceType.Practitioner).concat(Constants.FORWARD_SLASH)
                         .concat(fhirUtils.getIdFromHistoryUrl(practitioner.getId()));
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, mapPractitioner(practitioner, userRequestDTO), bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
@@ -169,7 +170,7 @@ public class UserServiceImpl implements UserService {
         Organization organization = getOrganizationById(healthFacilityRequestDTO.getFhirId());
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url =
-                Constants.FHIR_RESOURCE_ORGANIZATION.concat(Constants.FORWARD_SLASH)
+                String.valueOf(ResourceType.Organization).concat(Constants.FORWARD_SLASH)
                         .concat(fhirUtils.getIdFromHistoryUrl(organization.getId()));
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, mapOrganization(organization, healthFacilityRequestDTO), bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
@@ -184,7 +185,7 @@ public class UserServiceImpl implements UserService {
         Practitioner practitioner = getUserById(userId);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url =
-                Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.FORWARD_SLASH)
+                String.valueOf(ResourceType.Practitioner).concat(Constants.FORWARD_SLASH)
                         .concat(fhirUtils.getIdFromHistoryUrl(practitioner.getId()));
         practitioner.setActive(Boolean.FALSE);
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, bundle);
@@ -198,7 +199,7 @@ public class UserServiceImpl implements UserService {
         Organization organization = getOrganizationById(organizationId);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url =
-                Constants.FHIR_RESOURCE_ORGANIZATION.concat(Constants.FORWARD_SLASH)
+                String.valueOf(ResourceType.Organization).concat(Constants.FORWARD_SLASH)
                         .concat(fhirUtils.getIdFromHistoryUrl(organization.getId()));
         organization.setActive(Boolean.FALSE);
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, organization, bundle);

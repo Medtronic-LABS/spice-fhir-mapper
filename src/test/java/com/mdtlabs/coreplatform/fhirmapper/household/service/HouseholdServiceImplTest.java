@@ -13,6 +13,7 @@ import org.hl7.fhir.instance.model.api.IBaseBundle;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -87,7 +88,7 @@ public class HouseholdServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                String.valueOf(ResourceType.RelatedPerson),
                 TestDataProvider.getHouseholdData());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
@@ -147,14 +148,14 @@ public class HouseholdServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                String.valueOf(ResourceType.RelatedPerson),
                 householdMemberDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
         Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(Constants.FHIR_RESOURCE_RELATED_PERSON, List.of(TestConstants.TWO_STR));
+        responseMap.put(String.valueOf(ResourceType.RelatedPerson), List.of(TestConstants.TWO_STR));
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
         HouseholdMemberDTO response = householdService.createHouseholdMember(householdMemberDTO);
         Assertions.assertNotNull(response);
@@ -181,14 +182,14 @@ public class HouseholdServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                String.valueOf(ResourceType.RelatedPerson),
                 householdDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
         Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(Constants.FHIR_RESOURCE_GROUP, List.of(TestConstants.TWO_STR));
+        responseMap.put(String.valueOf(ResourceType.Group), List.of(TestConstants.TWO_STR));
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
         HouseholdDTO response = householdService.updateHousehold(householdDTO);
         Assertions.assertNotNull(response);
@@ -215,13 +216,13 @@ public class HouseholdServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                Constants.FHIR_RESOURCE_RELATED_PERSON,
+                String.valueOf(ResourceType.RelatedPerson),
                 householdMemberDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
         Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(Constants.FHIR_RESOURCE_RELATED_PERSON, List.of(TestConstants.TWO_STR));
+        responseMap.put(String.valueOf(ResourceType.RelatedPerson), List.of(TestConstants.TWO_STR));
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
         HouseholdMemberDTO response = householdService.updateHouseholdMember(householdMemberDTO);
         Assertions.assertNotNull(response);

@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.user.service;
 
+import java.util.List;
+
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
 
@@ -71,4 +73,11 @@ public interface UserService {
      * @param organizationId The ID of the organization to be deactivated.
      */
     void deleteOrganization(String organizationId);
+
+    /**
+     * Deactivate a list user in the FHIR server.
+     * 
+     * @param userIds
+     */
+    void deleteUsers(List<String> userIds);
 }

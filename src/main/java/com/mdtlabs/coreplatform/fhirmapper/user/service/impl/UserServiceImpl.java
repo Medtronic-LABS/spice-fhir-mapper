@@ -121,7 +121,7 @@ public class UserServiceImpl implements UserService {
         return (Practitioner) client.search()
                 .forResource(Practitioner.class)
                 .where(Practitioner.RES_ID.exactly().code(userId))
-                .and(Practitioner.ACTIVE.exactly().code("true"))
+                .and(Practitioner.ACTIVE.exactly().code(Constants.STRING_TRUE))
                 .returnBundle(Bundle.class)
                 .execute()
                 .getEntryFirstRep()
@@ -277,6 +277,33 @@ public class UserServiceImpl implements UserService {
         address.setType(Address.AddressType.BOTH);
         address.setText(healthFacilityRequestDTO.getAddress());
         return organization;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void deleteUsers(List<String> userIds) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle responseBundle = client.search()
+                .forResource(Practitioner.class)
+                .where(Practitioner.RES_ID.exactly().codes(userIds))
+                .and(Practitioner.ACTIVE.exactly().code(Constants.STRING_TRUE))
+                .returnBundle(Bundle.class)
+                .execute();
+
+        Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        if (!Objects.isNull(responseBundle) && !responseBundle.getEntry().isEmpty()) {
+            responseBundle.getEntry().forEach(resource -> {
+                Practitioner practitioner = (Practitioner) resource.getResource();
+                practitioner.setActive(Boolean.FALSE);
+                String url =
+                        String.valueOf(ResourceType.Practitioner).concat(Constants.FORWARD_SLASH)
+                                .concat(fhirUtils.getIdFromHistoryUrl(practitioner.getId()));
+                fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, requestBundle);
+            });
+        }
+            
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
     }
 
 }

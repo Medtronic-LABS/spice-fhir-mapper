@@ -270,7 +270,8 @@ public class Constants {
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
-
+    public static final String STRING_TRUE = "true";
+    
     private Constants() {
 
     }

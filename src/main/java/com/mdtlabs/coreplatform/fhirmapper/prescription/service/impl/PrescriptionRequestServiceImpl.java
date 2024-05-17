@@ -169,7 +169,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         if (Objects.isNull(prescriptionRequestDTO.getPatientReference())) {
             Map<String, String> patientRefDetails = patientService.createPatient(prescriptionRequestDTO.getPatientId(),
-                    bundle, prescriptionRequestDTO.getProvenance());
+                    bundle, prescriptionRequestDTO.getEncounter().getProvenance());
                     prescriptionRequestDTO.setPatientReference(patientRefDetails.get(Constants.FHIR_RESOURCE_PATIENT));
         } else {
             prescriptionRequestDTO.setPatientReference(StringUtil.concatString(Constants.FHIR_RESOURCE_PATIENT, Constants.FORWARD_SLASH, prescriptionRequestDTO.getPatientReference()));
@@ -214,7 +214,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             String url = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH,
                     Constants.FHIR_BASE_URL, uuid);
             Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(), prescriptionRequestDTO.getEncounter(), Constants.FHIR_RESOURCE_MEDICATION_REQUEST);
-            fhirUtils.setBundle(url, StringUtil.concatString(Constants.FHIR_BASE_URL, url), Bundle.HTTPVerb.POST, encounter, bundle, prescriptionRequestDTO.getProvenance());
+            fhirUtils.setBundle(url, StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), Bundle.HTTPVerb.POST, encounter, bundle, prescriptionRequestDTO.getEncounter().getProvenance());
             prescriptionRequestDTO.getEncounter().setId(url);
         } else {
             IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
@@ -228,7 +228,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                     id = fhirUtils.getIdFromHistoryUrl(encounter.getId());
                     fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, id),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, id),
-                        Bundle.HTTPVerb.PUT, encounter, bundle, prescriptionRequestDTO.getProvenance());
+                        Bundle.HTTPVerb.PUT, encounter, bundle, prescriptionRequestDTO.getEncounter().getProvenance());
                 }
                 prescriptionRequestDTO.getEncounter().setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, id));
             }

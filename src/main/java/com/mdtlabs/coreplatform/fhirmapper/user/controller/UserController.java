@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.user.controller;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -99,5 +101,15 @@ public class UserController {
     @PostMapping("/organization/delete")
     public void deleteOrganization(@RequestBody String organizationId) {
         userService.deleteOrganization(organizationId);
+    }
+
+    /**
+     * Deactivate a user in the FHIR server.
+     *
+     * @param userId The ID of the user to be deactivated.
+     */
+    @PostMapping("/users/delete")
+    public void deleteUsers(@RequestBody List<String> userIds) {
+        userService.deleteUsers(userIds);
     }
 }

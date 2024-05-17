@@ -796,7 +796,6 @@ public class PatientServiceImpl implements PatientService {
                 condition.setClinicalStatus(codeableConcept);
                 condition.setRecordedDate(new Date());
                 condition.setSubject(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientId)));
-                condition.addCategory(fhirUtils.createCodeableConcept(""));
                 if (!Objects.isNull(diseaseCondition.getNotes())) {
                     Annotation annotation = new Annotation();
                     annotation.setText(diseaseCondition.getNotes());

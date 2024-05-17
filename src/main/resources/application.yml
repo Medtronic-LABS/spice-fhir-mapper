@@ -23,8 +23,11 @@ springdoc:
   packagesToScan: com.mdtlabs.coreplatform.fhirmapper
   swagger-ui:
     enabled: ${SWAGGER_ENABLED:false}
+    configUrl: /fhir/swagger-ui/v3/api-docs/swagger-config
+    url: /fhir/swagger-ui/v3/api-docs
   api-docs:
     enabled: ${SWAGGER_ENABLED:false}
+    path: /fhir/swagger-ui/v3/api-docs
   
 app:
   connectionTimeOut: 300000

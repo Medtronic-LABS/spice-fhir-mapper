@@ -113,4 +113,11 @@ public interface PatientService {
      */
     List<PregnancyInfo> getPregnancyInfoByVillages(RequestDTO request);
 
+    /**
+     * Update referral ticket by assessment id
+     *
+     * @param request - RequestDTO Entity
+     */
+    void updateReferralTicketByAssessmentId(RequestDTO request);
+
 }

@@ -113,11 +113,11 @@ public class Constants {
     public static final String PRIMARILY_ATTRIBUTED_TO = "Patients primarily attributed to";
     public static final String CLIENT = "client";
     public static final String RESPONSE = "response";
-    public static final String RECOVERED = "recovered";
-    public static final String REFERRED = "referred";
-    public static final String ON_TREATMENT = "on-treatment";
+    public static final String ON_TREATMENT = "OnTreatment";
     public static final String URGENT = "urgent";
     public static final String ON_HOLD = "on-hold";
+    public static final String RECOVERED = "Recovered";
+    public static final String REFERRED = "Referred";
     public static final String STATUS = "status";
     public static final String ASSESSMENT_TYPE = "assessmentType";
     public static final String IS_EDITABLE = "is_editable";

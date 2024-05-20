@@ -969,4 +969,39 @@ public class PatientServiceImpl implements PatientService {
         return client.search().byUrl(url)
                 .returnBundle(Bundle.class).execute();
     }
+
+    /**
+     * Get Service request bundle by assessment id
+     *
+     * @param assessmentId assessment id
+     * @return Bundle Object
+     */
+    private Bundle getServiceRequestByAssessmentId(String assessmentId) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return client.search().forResource(ServiceRequest.class)
+                .where(ServiceRequest.ENCOUNTER.hasId(assessmentId))
+                .returnBundle(Bundle.class).execute();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void updateReferralTicketByAssessmentId(RequestDTO requestDTO) {
+        Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
+        Bundle serviceRequestBundle = getServiceRequestByAssessmentId(requestDTO.getAssessmentId());
+        serviceRequestBundle.getEntry().stream().forEach(entry -> {
+            ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
+            String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
+            serviceRequest.getIdentifier().stream().filter(identifier ->
+                            FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()))
+                    .forEach(identifier -> identifier.setValue(requestDTO.getPatientStatus()));
+            if (Constants.RECOVERED.equals(requestDTO.getPatientStatus()) || Boolean.TRUE.equals(requestDTO.getCloseReferralTicket())) {
+                serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
+            }
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, id),
+                    Bundle.HTTPVerb.PUT, serviceRequest, bundle, requestDTO.getProvenance());
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        });
+    }
 }

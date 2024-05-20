@@ -29,9 +29,13 @@ public class RequestDTO {
 
     private String patientStatus;
 
+    private Boolean closeReferralTicket;
+
     private List<String> assessmentType;
 
     private String ticketType;
+    
+    private String assessmentId;
 
     private String visitType;
 

@@ -152,4 +152,14 @@ public class PatientController {
     public List<PregnancyInfo> getPregnancyInfoByVillages(@RequestBody RequestDTO request) {
         return patientService.getPregnancyInfoByVillages(request);
     }
+
+    /**
+     * Update referral ticket by assessment id
+     *
+     * @param request - RequestDTO Entity
+     */
+    @PostMapping("/referral-tickets/update")
+    public void updateReferralTicketByAssessmentId(@RequestBody RequestDTO request) {
+        patientService.updateReferralTicketByAssessmentId(request);
+    }
 }

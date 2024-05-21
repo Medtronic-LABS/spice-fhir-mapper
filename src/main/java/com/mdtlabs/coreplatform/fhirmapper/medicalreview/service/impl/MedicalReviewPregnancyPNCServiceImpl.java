@@ -155,6 +155,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 !Objects.isNull(pncMedicalReviewDTO.getInvolutionsOfTheUterus())) {
             createSystemicExaminationQuestion(pncMedicalReviewDTO, observation, bundle);
         }
+        patientService.updatePregnancyStatus(bundle,
+                Boolean.FALSE,
+                pncMedicalReviewDTO.getEncounter().getProvenance(),
+                pncMedicalReviewDTO.getEncounter().getPatientId());
         fhirAssessmentMapper.createObservationComponent(pncMedicalReviewDTO.getIsMotherAlive(), Constants.MOTHER_ALIVE,
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(pncMedicalReviewDTO.getClinicalNotes(),

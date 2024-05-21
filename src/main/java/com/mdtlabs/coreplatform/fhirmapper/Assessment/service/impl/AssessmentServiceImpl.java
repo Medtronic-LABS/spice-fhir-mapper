@@ -119,10 +119,19 @@ public class AssessmentServiceImpl implements AssessmentService {
                 break;
             case Constants.ANC:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc())) {
+                    boolean pregnancyStatus = Objects.isNull(assessmentDTO.getAssessmentDetails()
+                            .getAnc()
+                            .getMiscarriage()) || !assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage();
+                    patientService.updatePregnancyStatus(bundle,
+                            pregnancyStatus,
+                            assessmentDTO.getEncounter().getProvenance(),
+                            assessmentDTO.getPatientId());
                     createANCObservation(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
-                    fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                            Constants.ANC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
+                    fhirAssessmentMapper.createVitalObservation(bundle,
+                            assessmentDTO.getEncounter(),
+                            Constants.ANC_VISIT_NUMBER,
+                            assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
                 }
@@ -130,6 +139,8 @@ public class AssessmentServiceImpl implements AssessmentService {
             case Constants.PNC:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother())) {
                     createPNCMotherObservation(assessmentDTO, bundle);
+                    patientService.updatePregnancyStatus(bundle, Boolean.FALSE,
+                            assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getPatientId());
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.PNC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getPatientReference());

@@ -15,6 +15,7 @@ import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Element;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Extension;
@@ -222,7 +223,7 @@ public class FhirMapper {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
                         .setValue(member.getHouseholdId());
             }
-            if(Boolean.TRUE.equals(member.getIsChild())
+            if (Boolean.TRUE.equals(member.getIsChild())
                     && Objects.nonNull(member.getMotherPatientId())) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)
                         .setValue(member.getMotherPatientId());
@@ -248,7 +249,7 @@ public class FhirMapper {
             relatedPerson.setAddress(List.of(new Address().setCity(member.getVillage())));
         }
 
-        if(Objects.nonNull(member.getIsPregnant())) {
+        if (Objects.nonNull(member.getIsPregnant())) {
             setIsPregnant(member, relatedPerson);
         }
 
@@ -288,6 +289,12 @@ public class FhirMapper {
         return map.get(contactPointUse);
     }
 
+    /**
+     * Set the pregnancy status for a given RelatedPerson resource in FHIR.
+     *
+     * @param memberDTO The HouseholdMemberDTO object containing the member details.
+     * @param relatedPerson The RelatedPerson resource to which the pregnancy extension is to be added.
+     */
     public void setIsPregnant(HouseholdMemberDTO memberDTO, RelatedPerson relatedPerson) {
         if (memberDTO.getIsPregnant()) {
             Extension extension = new Extension();
@@ -296,6 +303,15 @@ public class FhirMapper {
             relatedPerson.addExtension(extension);
         }
     }
+
+    /*
+    * Get extension
+    * if extension null
+    * create
+    * else
+    * extes.sv
+     */
+
 
     /**
      * This method is to set GroupCharacteristicComponent and relatedPerson person reference
@@ -434,7 +450,7 @@ public class FhirMapper {
                     patientDTO.setPatientId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                     patientDTO.setVillageId(identifier.getValue());
-                } else if(identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
                     patientDTO.setMotherPatientId(identifier.getValue());
                 }
             });
@@ -443,7 +459,29 @@ public class FhirMapper {
                 && null != patient.getAddress().getFirst().getCity()) {
             patientDTO.setVillage(patient.getAddress().getFirst().getCity());
         }
+        setPregnancyExtension(patient, patientDTO);
         return patientDTO;
+    }
+
+    /**
+     * Set the pregnancy extension from a given FHIR resource (Patient or RelatedPerson)
+     * to a given object (PatientDTO or HouseholdMemberDTO).
+     *
+     * @param resource The FHIR resource (Patient or RelatedPerson) from which to retrieve the extension.
+     * @param object The object (PatientDTO or HouseholdMemberDTO) to which to set the isPregnant property.
+     */
+    private void setPregnancyExtension(DomainResource resource, Object object) {
+        if (resource instanceof Patient || resource instanceof RelatedPerson) {
+            Extension extension = resource.getExtensionByUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
+            if (Objects.nonNull(extension)) {
+                boolean isPregnant = ((BooleanType) extension.getValue()).booleanValue();
+                if (object instanceof PatientDTO) {
+                    ((PatientDTO) object).setIsPregnant(isPregnant);
+                } else if (object instanceof HouseholdMemberDTO){
+                    ((HouseholdMemberDTO) object).setIsPregnant(isPregnant);
+                }
+            }
+        }
     }
 
     /**
@@ -479,7 +517,7 @@ public class FhirMapper {
                     patientDTO.setVillageId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
                     patientDTO.setHouseholdId(identifier.getValue());
-                } else if(identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
                     patientDTO.setMotherPatientId(identifier.getValue());
                 }
             });
@@ -488,6 +526,7 @@ public class FhirMapper {
                 && null != relatedPerson.getAddress().getFirst().getCity()) {
             patientDTO.setVillage(relatedPerson.getAddress().getFirst().getCity());
         }
+        setPregnancyExtension(relatedPerson, patientDTO);
         return patientDTO;
     }
 
@@ -527,6 +566,7 @@ public class FhirMapper {
                 }
             });
         }
+        setPregnancyExtension(relatedPerson, householdMemberDTO);
         return householdMemberDTO;
     }
 

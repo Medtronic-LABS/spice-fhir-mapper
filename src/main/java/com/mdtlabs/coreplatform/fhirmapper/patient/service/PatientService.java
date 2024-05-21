@@ -3,17 +3,16 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 import java.util.List;
 import java.util.Map;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
@@ -120,4 +119,24 @@ public interface PatientService {
      */
     void updateReferralTicketByAssessmentId(RequestDTO request);
 
+    /**
+     * Fetches a Patient resource from the FHIR server using the patient's ID.
+     *
+     * @param patientId The ID of the patient to be fetched.
+     * @return The Patient resource fetched from the FHIR server.
+     */
+    Patient getPatientById(String patientId);
+
+    /**
+     * Updates the pregnancy status of a Patient resource in a FHIR Bundle.
+     * If the Patient resource is not found in the Bundle, it fetches the Patient from the FHIR server using the patient's ID.
+     * It also updates the pregnancy status of a RelatedPerson resource associated with the patient.
+     *
+     * @param bundle The FHIR Bundle in which the Patient resource's pregnancy status is to be updated.
+     * @param pregnancyStatus The new pregnancy status to be set.
+     * @param provenanceDTO The Provenance data to be associated with the update operation.
+     * @param patientId The ID of the patient whose pregnancy status is to be updated.
+     */
+    void updatePregnancyStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
+                               String patientId);
 }

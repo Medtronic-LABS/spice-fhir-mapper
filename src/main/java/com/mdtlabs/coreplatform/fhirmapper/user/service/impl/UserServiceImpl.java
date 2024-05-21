@@ -121,7 +121,6 @@ public class UserServiceImpl implements UserService {
         return (Practitioner) client.search()
                 .forResource(Practitioner.class)
                 .where(Practitioner.RES_ID.exactly().code(userId))
-                .and(Practitioner.ACTIVE.exactly().code(Constants.STRING_TRUE))
                 .returnBundle(Bundle.class)
                 .execute()
                 .getEntryFirstRep()
@@ -141,7 +140,6 @@ public class UserServiceImpl implements UserService {
         return (Organization) client.search()
                 .forResource(Organization.class)
                 .where(Organization.RES_ID.exactly().code(organizationId))
-                .and(Organization.ACTIVE.exactly().code("true"))
                 .returnBundle(Bundle.class)
                 .execute()
                 .getEntryFirstRep()
@@ -186,7 +184,7 @@ public class UserServiceImpl implements UserService {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url =
                 String.valueOf(ResourceType.Practitioner).concat(Constants.FORWARD_SLASH)
-                        .concat(fhirUtils.getIdFromHistoryUrl(practitioner.getId()));
+                        .concat(practitioner.getIdPart());
         practitioner.setActive(Boolean.FALSE);
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, bundle);
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
@@ -216,6 +214,9 @@ public class UserServiceImpl implements UserService {
      */
     private Practitioner mapPractitioner(Practitioner practitioner, UserRequestDTO userDTO) {
         HumanName name = practitioner.getName().isEmpty() ? new HumanName() : practitioner.getNameFirstRep();
+        if(name.hasGiven()) {
+            name.getGiven().clear();
+        }
         name.addGiven(userDTO.getFirstName());
         name.setFamily(userDTO.getLastName());
         name.setText(userDTO.getFirstName().concat(Constants.EMPTY_SPACE).concat(userDTO.getLastName()));
@@ -302,7 +303,7 @@ public class UserServiceImpl implements UserService {
                 fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, requestBundle);
             });
         }
-            
+
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
     }
 

@@ -791,4 +791,19 @@ public class HouseholdServiceImpl implements HouseholdService {
         return client.search().byUrl(url)
                 .returnBundle(Bundle.class).execute();
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    public RelatedPerson getRelatedPersonByPatientId(String patientId) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return (RelatedPerson) client.search()
+                .forResource(RelatedPerson.class)
+                .where(RelatedPerson.IDENTIFIER.exactly()
+                        .systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId))
+                .returnBundle(Bundle.class)
+                .execute()
+                .getEntryFirstRep()
+                .getResource();
+    }
 }

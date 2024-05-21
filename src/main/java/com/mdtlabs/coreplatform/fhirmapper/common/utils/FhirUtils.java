@@ -126,6 +126,29 @@ public class FhirUtils {
     }
 
     /**
+     * Add a new entry to a FHIR Bundle. The entry is created with the provided
+     * FHIR Resource and HTTP verb. The full URL and the resource-specific URL are also set for the entry.
+     * A Provenance resource is created and added to the Bundle for the operation.
+     *
+     * @param id The ID of the FHIR Resource to be added to the Bundle.
+     * @param fullUrl The full URL of the FHIR Resource.
+     * @param verb The HTTP verb representing the type of operation to be performed on the Resource.
+     * @param resource The FHIR Resource to be added to the Bundle.
+     * @param bundle The FHIR Bundle to which the Resource is to be added.
+     * @param provenance The Provenance data to be associated with the operation.
+     */
+    public void setBundleUsingId(String id,
+                          String fullUrl,
+                          Bundle.HTTPVerb verb,
+                          Resource resource,
+                          Bundle bundle,
+                          ProvenanceDTO provenance) {
+        String url = resource.getResourceType().toString().concat(Constants.FORWARD_SLASH).concat(id);
+        setCreatedBy(url, bundle, provenance, verb);
+        bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
+    }
+
+    /**
      * Set Bundle values without Provenance
      *
      * @param url      resource url

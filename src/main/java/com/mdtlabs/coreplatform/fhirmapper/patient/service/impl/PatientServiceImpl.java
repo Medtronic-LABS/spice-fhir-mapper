@@ -233,6 +233,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setPhoneNumber(householdMemberDTO.getPhoneNumber());
             patientDetailsDTO.setGender(householdMemberDTO.getGender().toLowerCase());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
+            patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
         } else {
             PatientDTO patientDTO = new PatientDTO();
             bundle.getEntry().forEach(entry -> {
@@ -247,6 +248,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
             patientDetailsDTO.setId(patientDTO.getId());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
+            patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
         }
         patientDetailsDTO.setHouseHoldId(householdDTO.getId());
         patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
@@ -969,6 +971,56 @@ public class PatientServiceImpl implements PatientService {
         return client.search().byUrl(url)
                 .returnBundle(Bundle.class).execute();
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Patient getPatientById(String patientId) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return (Patient) client.search()
+                .forResource(Patient.class)
+                .where(Patient.IDENTIFIER.exactly()
+                        .systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId))
+                .returnBundle(Bundle.class)
+                .execute()
+                .getEntryFirstRep()
+                .getResource();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void updatePregnancyStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
+                                       String patientId) {
+        Patient patient = null;
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof Patient) {
+                patient = (Patient) entry.getResource();
+                fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
+            }
+        }
+        if (Objects.isNull(patient)) {
+            patient = getPatientById(patientId);
+            Patient patientWithPregnancy = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus,
+                    patient);
+            fhirUtils.setBundleUsingId(patientWithPregnancy.getIdPart(),
+                    Constants.EMPTY_SPACE,
+                    Bundle.HTTPVerb.PUT,
+                    patientWithPregnancy,
+                    bundle,
+                    provenanceDTO);
+        }
+        RelatedPerson relatedPerson = (RelatedPerson) fhirAssessmentMapper.setPregnancyStatus(
+                pregnancyStatus,
+                householdService.getRelatedPersonByPatientId(patientId));
+        fhirUtils.setBundleUsingId(relatedPerson.getIdPart(),
+                Constants.EMPTY_SPACE,
+                Bundle.HTTPVerb.PUT,
+                relatedPerson,
+                bundle,
+                provenanceDTO);
+    }
+
 
     /**
      * Get Service request bundle by assessment id

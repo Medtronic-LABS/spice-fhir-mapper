@@ -3,12 +3,14 @@ package com.mdtlabs.coreplatform.fhirmapper.household.service;
 import java.util.Date;
 import java.util.List;
 
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.RelatedPerson;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import org.hl7.fhir.r4.model.Bundle;
 
 
 /**
@@ -132,4 +134,12 @@ public interface HouseholdService {
      */
     Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit);
 
+    /**
+     * Retrieves a RelatedPerson resource from the FHIR server using the patient's ID.
+     * It uses the FHIR client to search for the RelatedPerson resource where the identifier matches the provided patient ID.
+     *
+     * @param patientId The ID of the patient for whom the RelatedPerson resource is to be fetched.
+     * @return The RelatedPerson resource fetched from the FHIR server.
+     */
+    RelatedPerson getRelatedPersonByPatientId(String patientId);
 }

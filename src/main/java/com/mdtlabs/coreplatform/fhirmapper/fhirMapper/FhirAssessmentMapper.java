@@ -1,8 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
 import java.util.ArrayList;
-import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -13,15 +11,18 @@ import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Dosage;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
@@ -34,13 +35,13 @@ import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Timing;
-import org.hl7.fhir.r4.model.TimeType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -107,7 +108,42 @@ public class FhirAssessmentMapper {
         HumanName name = new HumanName();
         name.setText(householdMemberDTO.getName());
         patient.addName(name);
+        if (Objects.nonNull(householdMemberDTO.getIsPregnant())) {
+            setPregnancyStatus(householdMemberDTO.getIsPregnant(), patient);
+        }
         return patient;
+    }
+
+    /**
+     * Set the pregnancy status of a Patient or a RelatedPerson resource.
+     * It checks if the resource already has a pregnancy status extension. If it does, it updates the value.
+     * If it doesn't, it creates a new extension and adds it to the resource.
+     *
+     * @param status The pregnancy status to be set. It is a Boolean value.
+     * @param resource The FHIR resource (Patient or RelatedPerson) to which the pregnancy status is to be set.
+     * @return The FHIR resource with the pregnancy status set.
+     */
+    public DomainResource setPregnancyStatus(Boolean status, DomainResource resource) {
+        if (resource instanceof Patient || resource instanceof RelatedPerson) {
+            Extension extension = resource.getExtensionByUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
+            if (Objects.nonNull(extension)) {
+                extension = createIsPregnantExtension();
+                resource.addExtension(extension);
+            }
+            extension.setValue(new BooleanType(status));
+        }
+        return resource;
+    }
+
+    /**
+     * Create a new FHIR extension for indicating pregnancy status.
+     *
+     * @return The newly created FHIR extension.
+     */
+    private Extension createIsPregnantExtension() {
+        Extension extension = new Extension();
+        extension.setUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
+        return extension;
     }
 
     /**

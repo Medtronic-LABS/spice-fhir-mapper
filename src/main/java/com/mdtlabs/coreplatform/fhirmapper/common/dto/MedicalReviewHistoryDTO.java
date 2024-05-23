@@ -32,7 +32,7 @@ public class MedicalReviewHistoryDTO {
 
     private GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewSummaryDetails;
 
-    private Map<String, Object> iccmSummary;
+    private IccmResponseDTO iccmSummary;
 
     private MedicalReviewPregnancySummaryDetailsDTO pregnancySummaryDetails;
 

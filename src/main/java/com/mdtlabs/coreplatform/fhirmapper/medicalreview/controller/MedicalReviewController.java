@@ -13,6 +13,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
@@ -102,7 +103,7 @@ public class MedicalReviewController {
      * @return MedicalReview Details
      */
     @PostMapping("/iccm-under-2months/details")
-    public Map<String, Object> getIccmUnder2MSummary(@RequestBody MedicalReviewRequestDTO request) {
+    public IccmResponseDTO getIccmUnder2MSummary(@RequestBody MedicalReviewRequestDTO request) {
         request.setAssessmentName(Constants.ICCM_UNDER_2M);
         return iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(request);
     }
@@ -126,7 +127,7 @@ public class MedicalReviewController {
      * @return MedicalReview Details
      */
     @PostMapping("/iccm-under-5years/details")
-    public Map<String, Object> getIccmUnder2YSummary(@RequestBody MedicalReviewRequestDTO request) {
+    public IccmResponseDTO getIccmUnder2YSummary(@RequestBody MedicalReviewRequestDTO request) {
         request.setAssessmentName(Constants.ICCM_ABOVE_2M_5Y);
         return iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(request);
     }

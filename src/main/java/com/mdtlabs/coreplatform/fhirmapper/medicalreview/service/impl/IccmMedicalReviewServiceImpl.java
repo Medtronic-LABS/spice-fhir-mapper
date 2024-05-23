@@ -34,6 +34,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
@@ -562,12 +563,12 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     /**
      * {@inheritDoc}
      */
-    public Map<String, Object> getMedicalReviewSummaryByEncounter(MedicalReviewRequestDTO request,
+    public IccmResponseDTO getMedicalReviewSummaryByEncounter(MedicalReviewRequestDTO request,
                                                                  List<String> examinationNames) {
         IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(),
                 UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
         fhirUtils.initiateCodesMap();
-        Map<String, Object> response = new HashMap<>();
+        IccmResponseDTO response = new IccmResponseDTO();                                                         
         if (!Objects.isNull(request.getEncounterId())) {
             Bundle bundle = client.search()
                     .byUrl(String.format(Constants.MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY, request.getPatientId(),
@@ -576,18 +577,21 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 bundle.getEntry().forEach(resource -> {
                     Observation observation = (Observation) resource.getResource();
                     String keyName = observation.getCode().getText();
-                    if (keyName.equals(CodeDetailsConstants.OBSERVATION_PRESENTING_COMPLAINTS) ||
-                            keyName.equals(CodeDetailsConstants.OBSERVATION_CLINICAL_NOTES) ||
-                            keyName.equals(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION)) {
-                        response.put(keyName, observation.getCode().getText());
+                    if (keyName.equals(CodeDetailsConstants.OBSERVATION_PRESENTING_COMPLAINTS)) {
+                        response.setPresentingcomplaints(observation.getValueCodeableConcept().getText());
+                    } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_CLINICAL_NOTES)) {
+                        response.setClinicalNotes(observation.getValueCodeableConcept().getText());
+                    } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION)) {
+                        response.setSystemicExamination(observation.getComponent().stream().map(component -> component.getCode().getText())
+                                        .collect(Collectors.toList()));
+                        response.setSystemicExaminationNotes(observation.getValueCodeableConcept().getText());
                     } else if (examinationNames.contains(keyName)) {
-                        if (!response.containsKey(CodeDetailsConstants.EXAMINATION)) {
-                            response.put(CodeDetailsConstants.EXAMINATION, new HashMap<>());
+                        if (Objects.isNull(response.getExamination())) {
+                            response.setExamination(new HashMap<>());
                         }
-                        Map<String, Object> examinations = (Map) response.get(CodeDetailsConstants.EXAMINATION);
-                        examinations.put(keyName, setObservationComponent(observation.getComponent()));
+                        response.getExamination().put(keyName, setObservationComponent(observation.getComponent()));
                     } else if (CodeDetailsConstants.UNDER_5_SIGNS.contains(keyName)) {
-                        response.put(keyName,
+                        response.getSigns().put(keyName,
                                 observation.getComponent().stream().map(component -> component.getCode().getText())
                                         .collect(Collectors.toList()));
                     }
@@ -770,8 +774,8 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     /*
      * {@inheritDoc}
      */
-    public Map<String, Object> getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request) {
-        Map<String, Object> response = null;
+    public IccmResponseDTO getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request) {
+        IccmResponseDTO response = null;
         if (Constants.ICCM_ABOVE_2M_5Y.equals(request.getAssessmentName())) {
             response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMNIANTION);
         } else if (Constants.ICCM_UNDER_2M.equals(request.getAssessmentName())) {

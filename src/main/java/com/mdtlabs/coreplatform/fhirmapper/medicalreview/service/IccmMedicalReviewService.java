@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 
@@ -27,8 +28,8 @@ public interface IccmMedicalReviewService {
      * Summarize the List observations performed in medical review.
      * 
      * @param request
-     * @return Map<String, Object>
+     * @return IccmResponseDTO
      */
-    Map<String, Object> getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request);
+    IccmResponseDTO getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request);
     
 }

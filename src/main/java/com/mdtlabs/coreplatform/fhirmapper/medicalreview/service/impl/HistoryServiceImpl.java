@@ -22,6 +22,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundExcep
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
@@ -205,7 +206,7 @@ public class HistoryServiceImpl implements HistoryService {
                 requestDTO.setAssessmentName(identifier.getValue());
                 requestDTO.setPatientId(fhirUtils.getIdFromResourceUrl(encounter.getSubject().getReference()));
                 requestDTO.setEncounterId(medicalReviewHistory.getEncounterId());
-                Map<String, Object> iccmMedicalReviewDetails = iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(
+                IccmResponseDTO iccmMedicalReviewDetails = iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(
                         requestDTO);
                 medicalReviewHistory.setIccmSummary(iccmMedicalReviewDetails);
                 medicalReviewHistory.setType(identifier.getValue());

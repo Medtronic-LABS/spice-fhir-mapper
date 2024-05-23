@@ -347,7 +347,7 @@ public class HouseholdServiceImpl implements HouseholdService {
     private Bundle getRelatedPersonByPatientId(String system, String patientId) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.search().forResource(RelatedPerson.class)
-                .where(RelatedPerson.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId))
+                .where(RelatedPerson.IDENTIFIER.exactly().systemAndValues(system, patientId))
                 .sort().descending(RelatedPerson.RES_ID)
                 .returnBundle(Bundle.class).execute();
     }

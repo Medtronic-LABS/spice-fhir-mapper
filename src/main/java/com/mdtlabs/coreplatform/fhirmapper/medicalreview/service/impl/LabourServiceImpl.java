@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -7,9 +8,32 @@ import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
+
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -225,7 +249,7 @@ public class LabourServiceImpl implements LabourService {
                 Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW);
 
         Observation signs = fhirAssessmentMapper.createPregnancyHistoryObservation(neonateDTO.getSigns(), neonateDTO.getEncounter().getPatientReference(),
-                neonateDTO.getId(), Constants.SIGNS);
+                neonateDTO.getEncounter().getId(), Constants.SIGNS);
         if (!Objects.isNull(signs)) {
             String signsRef = fhirAssessmentMapper.addObservationToBundle(signs, bundle,
                     neonateDTO.getEncounter().getProvenance());
@@ -479,6 +503,68 @@ public class LabourServiceImpl implements LabourService {
         motherNeonateDTO.setLabourDTO(labourDTO);
         motherNeonateDTO.setNeonateDTO(neonateDTO);
         return motherNeonateDTO;
+    }
+
+    /**
+     * Get Birth-History Details
+     *
+     * @param encounterId encounter id
+     * @return BirthHistoryDTO Details
+     */
+    @Override
+    public BirthHistoryDTO getBirthHistory(String encounterId) {
+        Bundle bundle = getEncounterDetails(encounterId, true);
+        BirthHistoryDTO birthHistoryDTO = new BirthHistoryDTO();
+        bundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof Observation observation) {
+                observation.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+
+                        if (Constants.SIGNS.equals(identifier.getValue())) {
+                            if (observation.getComponent()
+                                    .stream()
+                                    .map(component -> component.getCode().getText())
+                                    .anyMatch(sign -> sign.equals(Constants.DIFFICULTY_BREATHING) ||
+                                            sign.equals(Constants.RESCUSSITATED_PROBLEM))) {
+                                List<String> breathingProblems = getBreathingProblemsFromObservation(observation);
+                                birthHistoryDTO.setBreathingProblem(breathingProblems);
+                            }
+
+                        }
+                        if (Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                            observation.getComponent().forEach(component -> {
+                                if (Constants.BIRTHWEIGHT.equals(component.getCode().getText())) {
+                                    birthHistoryDTO.setBirthWeight(component.getValueCodeableConcept().getText());
+
+                                }
+                            });
+                            observation.getComponent().forEach(component -> {
+                                if ((Constants.GESTATIONAL_AGE.equals(component.getCode().getText()))) {
+                                    birthHistoryDTO.setGestationalAge(component.getValueQuantity().getValue().intValue());
+                                }
+                            });
+                        }
+                    }
+                });
+            }
+        });
+
+        return birthHistoryDTO;
+    }
+
+    /**
+     * Get Breathing problems Details
+     *
+     * @param observation Observation
+     * @return List<String>
+     */
+    private List<String> getBreathingProblemsFromObservation(Observation observation) {
+
+        return observation.getComponent()
+                .stream()
+                .map(component -> component.getCode().getText())
+                .filter(signs-> signs.equals(Constants.DIFFICULTY_BREATHING) || signs.equals(Constants.RESCUSSITATED_PROBLEM))
+                .collect(Collectors.toList());
     }
 
     /**

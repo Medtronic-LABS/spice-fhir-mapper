@@ -1,5 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
+import java.util.List;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -28,4 +31,12 @@ public interface LabourService {
      */
     MotherNeonateDTO getLabourMotherAndNeonateDetails(String motherId, String labourId, String neonateId);
 
+
+    /**
+     * Get Birth-History Details
+     *
+     * @param encounterId encounter id
+     * @return BirthHistoryDTO Details
+     */
+    BirthHistoryDTO getBirthHistory(String encounterId);
 }

@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
+import java.util.Map;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 
 /**
@@ -17,7 +19,7 @@ public interface MedicalReviewPregnancyPNCService {
      * @param pncMedicalReviewDTO Pnc Medical Review Details
      * @return Dto
      */
-    PncMedicalReviewDTO savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO);
+    Map<String, String> savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO);
 
     /**
      * Get Medical Review Details

@@ -27,6 +27,7 @@ public class TestConstants {
     public static final String NOT_APPLICABLE = "N/A";
     public static final String ONE_STR = "1";
     public static final String TWO_STR = "2";
+    public static final String STRING_VALUE = "StringValue";
     public static final String UNIQUE_ID = "abcd-efgh-ijkl-mnop";
     public static final String ADMIN = "admin";
     public static final String BEARER_TEST = "BearerTest";

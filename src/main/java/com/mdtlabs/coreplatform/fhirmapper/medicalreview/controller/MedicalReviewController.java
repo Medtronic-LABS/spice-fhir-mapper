@@ -83,7 +83,7 @@ public class MedicalReviewController {
      * @return MedicalReviewId
      */
     @PostMapping("/iccm-general/create")
-    public GeneralMedicalReviewDTO createGeneralMedicalReview(@RequestBody GeneralMedicalReviewDTO requestDTO) {
+    public Map<String, String> createGeneralMedicalReview(@RequestBody GeneralMedicalReviewDTO requestDTO) {
         return generalMedicalReviewService.createGeneralMedicalReview(requestDTO);
     }
 
@@ -177,7 +177,7 @@ public class MedicalReviewController {
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
     @PostMapping("/anc-pregnancy/create")
-    public MedicalReviewPregnancyDTO createGeneralMedicalReview(@RequestBody MedicalReviewPregnancyDTO requestDTO) {
+    public Map<String, String> createGeneralMedicalReview(@RequestBody MedicalReviewPregnancyDTO requestDTO) {
         return medicalReviewANCService.createMedicalReview(requestDTO);
     }
 
@@ -202,7 +202,7 @@ public class MedicalReviewController {
      * @return MedicalReview Details
      */
     @PostMapping("/pnc/create")
-    public PncMedicalReviewDTO createPnc(@RequestBody PncMedicalReviewDTO requestDTO) {
+    public Map<String, String> createPnc(@RequestBody PncMedicalReviewDTO requestDTO) {
         return medicalPncReviewService.savePncMedicalReview(requestDTO);
     }
 

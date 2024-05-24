@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -89,11 +90,11 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * {@inheritDoc}
      */
     @Override
-    public PncMedicalReviewDTO savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO) {
-        createPncMotherReview(pncMedicalReviewDTO.getPncMother());
+    public Map<String, String> savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO) {
+        Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother());
         createPncChildReview(pncMedicalReviewDTO.getPncChild(),
-                pncMedicalReviewDTO.getPncMother().getId());
-        return pncMedicalReviewDTO;
+                pncMedicalReviewDTO.getPncMother().getId(), response);
+        return response;
     }
 
     /**
@@ -122,7 +123,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      *
      * @param pncMedicalReviewDTO pnc Medical Review Details
      */
-    private void createPncMotherReview(PncMotherMedicalReviewDTO pncMedicalReviewDTO) {
+    private Map<String, String> createPncMotherReview(PncMotherMedicalReviewDTO pncMedicalReviewDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         createPatient(pncMedicalReviewDTO.getEncounter(), bundle);
         pncMedicalReviewDTO.setVisitNumber(pncMedicalReviewDTO.getEncounter().getVisitNumber());
@@ -173,14 +174,16 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             throw new Validation(1006);
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        pncMedicalReviewDTO.setId(!Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
+        Map<String, String> responseMap = new HashMap<>();
+        responseMap.put(Constants.KEY_ENCOUNTER_ID, !Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
                 !response.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
                 response.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
-        pncMedicalReviewDTO.setPatientReference(
+        responseMap.put(Constants.KEY_PATIENT_REFERENCE,
                 !Objects.isNull(response.get(String.valueOf(ResourceType.Patient))) &&
                         !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
                         response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(pncMedicalReviewDTO.getEncounter().getPatientReference()));
+        return responseMap;
     }
 
     /**
@@ -211,7 +214,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      *
      * @param pncMedicalReviewDTO pnc Medical Review Details
      */
-    private void createPncChildReview(PncChildMedicalReviewDTO pncMedicalReviewDTO, String motherEncounterId) {
+    private void createPncChildReview(PncChildMedicalReviewDTO pncMedicalReviewDTO, String motherEncounterId, Map<String, String> responseMap) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //Create Patient
         createPatient(pncMedicalReviewDTO.getEncounter(), bundle);
@@ -263,10 +266,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             throw new Validation(1006);
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        pncMedicalReviewDTO.setId(!Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
+        responseMap.put(Constants.KEY_CHILD_ENCOUNTER_ID, !Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
                 !response.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
                 response.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
-        pncMedicalReviewDTO.setPatientReference(
+        responseMap.put(Constants.KEY_CHILD_PATIENT_REFERENCE,
                 !Objects.isNull(response.get(String.valueOf(ResourceType.Patient))) &&
                         !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
                         response.get(String.valueOf(ResourceType.Patient)).getFirst() :

@@ -26,12 +26,10 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
@@ -82,17 +80,16 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      * {@inheritDoc}
      */
     public Map<String, String> createMedicalReviewForUnder5years(UnderFiveIccmDTO request) {
-        if (Objects.isNull(request.getPatientId())) {
-            throw new DataNotAcceptableException(2002);
-        }
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        if (Objects.isNull(request.getPatientReference())) {
+        if (Objects.isNull(request.getEncounter().getPatientReference())) {
             Map<String, String> patientRefDetails = patientService.createPatient(request.getPatientId(),
                     bundle, request.getEncounter().getProvenance());
             request.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
+            request.getEncounter().setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         } else {
             request.setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, request.getPatientReference()));
+            request.getEncounter().setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, request.getPatientReference()));
         }
         createEncounter(request, bundle, request.getAssessmentName());
         createAssessment(request, bundle);
@@ -158,25 +155,6 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             addObservationToBundle(observation, bundle, assessment);
         }
     }
-
-    /**
-     * Creates observation resource.
-     * 
-     * @param observationName Observation Name
-     * @return Observation object
-     */
-    private Observation createObservation(String observationName, UnderFiveIccmDTO assessment) {
-        fhirAssessmentMapper.setObservation(assessment.getEncounter(), observationName, observationName);
-        Observation observation = new Observation();  
-        observation.getEffectiveDateTimeType().setValue(new Date());
-        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(observationName);
-        CodeableConcept codeableConcept = fhirUtils.createCodeableConcept(observationName);
-        codeableConcept.setText(observationName);
-        observation.setCode(codeableConcept);
-        return observation;
-    }
-
 
     /**
      * Adds a observation to the bundle.

@@ -1,10 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.common;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import org.hl7.fhir.r4.model.Address;
@@ -44,18 +44,41 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.User;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyAncDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.EarProblemDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.GeneralDangerSigns;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.HIVInfectionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.HivRdtTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.JaundiceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.NonBreastfeedingProblemDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.VerySevereDiseaseDTO;
 
 /**
  * This class used to set testData for unit Testcases
@@ -80,14 +103,14 @@ public class TestDataProvider {
         userContextHolder = mockStatic(UserContextHolder.class);
         userTenantsContextHolder = mockStatic(UserTenantsContextHolder.class);
     }
-    
+
     public static void cleanUp() {
         commonUtil.close();
         userSelectedTenantContextHolder.close();
         userTenantsContextHolder.close();
         userContextHolder.close();
     }
-    
+
     public static UserDTO getUserDTO() {
         UserDTO userDTO = modelMapper.map(getUser(), UserDTO.class);
         return userDTO;
@@ -119,7 +142,7 @@ public class TestDataProvider {
         Role role = new Role();
         role.setId(TestConstants.ONE);
         role.setName(Constants.ROLE_SUPER_ADMIN);
-        role.setLevel(1000l);
+        role.setLevel(1000L);
         role.setSuiteAccessName(TestConstants.ADMIN);
         return role;
     }
@@ -184,7 +207,7 @@ public class TestDataProvider {
      * @return HouseholdDTO Object
      */
     public static HouseholdDTO getHouseholdData() {
-        HouseholdDTO householdDTO= new HouseholdDTO();
+        HouseholdDTO householdDTO = new HouseholdDTO();
         householdDTO.setHouseholdNo(TestConstants.FIVE);
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
@@ -201,6 +224,28 @@ public class TestDataProvider {
         return householdDTO;
     }
 
+    public static AncDTO getAncData() {
+        AncDTO ancDTO = new AncDTO();
+        ancDTO.setLastMenstrualPeriod(new Date());
+        ancDTO.setEstimatedDeliveryDate(new Date());
+        ancDTO.setIsMalePartnerPresent(true);
+        ancDTO.setSleepsUnderBedNet(true);
+        ancDTO.setEatsMoreThanBefore(true);
+        ancDTO.setTakesIronFloatTablets(true);
+        ancDTO.setTakesFancidarTablets(true);
+        ancDTO.setPriorityPregnancy(true);
+        ancDTO.setMiscarriage(false);
+        ancDTO.setBirthPlanMade(true);
+        ancDTO.setPlaceOfDelivery(TestConstants.NAME);
+        ancDTO.setAncSigns(Arrays.asList(TestConstants.NAME, TestConstants.NAME));
+        ancDTO.setOtherSigns(TestConstants.STRING_VALUE);
+        ancDTO.setGestationalAge(TestConstants.ONE_TWO_THREE);
+        ancDTO.setEats4GroupIronVitARichFoods(true);
+        ancDTO.setNextVisitDate(new Date());
+        ancDTO.setVisitNo(1);
+        return ancDTO;
+    }
+
     /**
      * Set Assessment Object For Test Data
      *
@@ -209,8 +254,8 @@ public class TestDataProvider {
     public static AssessmentDTO getAssessmentDTO() {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
         assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
+        assessmentDTO.setEncounter(new EncounterDetailsDTO());
         assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
-        //assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
         assessmentDTO.getEncounter().setLatitude(TestConstants.ONE_DOUBLE);
         assessmentDTO.getEncounter().setLongitude(TestConstants.ONE_DOUBLE);
         assessmentDTO.getEncounter().setProvenance(getProvenance());
@@ -232,18 +277,122 @@ public class TestDataProvider {
      *
      * @return AssessmentDTO Object
      */
-    public static AssessmentDTO getAssessmentDTOAnc() {
+    public static AssessmentDTO getAssessmentDTOOther() {
         AssessmentDTO assessmentDTO = new AssessmentDTO();
         assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ICCM);
+        assessmentDTO.setEncounter(new EncounterDetailsDTO());
         assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
-       // assessmentDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
+        assessmentDTO.getEncounter().setLatitude(TestConstants.ONE_DOUBLE);
+        assessmentDTO.getEncounter().setLongitude(TestConstants.ONE_DOUBLE);
         assessmentDTO.getEncounter().setProvenance(getProvenance());
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
-        AncDTO ancDTO = new AncDTO();
-        ancDTO.setBirthPlanMade(Boolean.TRUE);
-        ancDTO.setAncSigns(List.of(TestConstants.COUNTRY));
+        OtherSymptomsDTO otherSymptomsDTO = new OtherSymptomsDTO();
+        SignsAndSymptomsDTO signsAndSymptomsDTO = new SignsAndSymptomsDTO();
+        signsAndSymptomsDTO.setSymptoms(List.of(TestConstants.PATIENT_ID));
+        signsAndSymptomsDTO.setOtherConcerningSymptoms(TestConstants.FHIR_SERVER_URL);
+        otherSymptomsDTO.setSignsAndSymptoms(new SignsAndSymptomsDTO());
+        assessmentDetailsDTO.setOtherSymptoms(otherSymptomsDTO);
+        otherSymptomsDTO.setFever(getFeverDTO());
+        assessmentDTO.setSummary(new SummaryDTO());
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
         return assessmentDTO;
+    }
+
+    /**
+     * Set Assessment Object For Test Data
+     *
+     * @return AssessmentDTO Object
+     */
+    public static AssessmentDTO getAssessmentDTOAnc() {
+        AssessmentDTO assessmentDTO = new AssessmentDTO();
+        assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ANC);
+        assessmentDTO.setEncounter(new EncounterDetailsDTO());
+        assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
+        assessmentDTO.getEncounter().setProvenance(getProvenance());
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        AncDTO ancDTO = getAncData();
+        assessmentDetailsDTO.setAnc(ancDTO);
+        assessmentDTO.setSummary(new SummaryDTO());
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        return assessmentDTO;
+    }
+
+    /**
+     * Set Assessment Object For Test Data
+     *
+     * @return AssessmentDTO Object
+     */
+    public static AssessmentDTO getAssessmentDTOPnc() {
+        AssessmentDTO assessmentDTO = new AssessmentDTO();
+        assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ANC);
+        assessmentDTO.setEncounter(new EncounterDetailsDTO());
+        assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
+        assessmentDTO.getEncounter().setProvenance(getProvenance());
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PncMotherDTO pncMotherDTO = getPncMotherData();
+        PncNeonatalDTO pncNeonatalDTO = getPncNeonatalData();
+        assessmentDetailsDTO.setPncMother(getPncMotherData());
+        assessmentDetailsDTO.setPncNeonatal(getPncNeonatalData());
+        assessmentDTO.setSummary(new SummaryDTO());
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        return assessmentDTO;
+    }
+
+    public static PncNeonatalDTO getPncNeonatalData() {
+        PncNeonatalDTO pncNeonatalDTO = new PncNeonatalDTO();
+        pncNeonatalDTO.setLowBirthWeight(false);
+        pncNeonatalDTO.setDeathOfNewborn(false);
+        pncNeonatalDTO.setNewbornReferredToSBCU(false);
+        pncNeonatalDTO.setPncNeonatalSigns(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
+        pncNeonatalDTO.setOtherSigns(TestConstants.STRING_VALUE);
+        return pncNeonatalDTO;
+    }
+
+    /**
+     * Set Assessment Object For Test Data
+     *
+     * @return AssessmentDTO Object
+     */
+    public static AssessmentDTO getAssessmentDTOPncChild() {
+        AssessmentDTO assessmentDTO = new AssessmentDTO();
+        assessmentDTO.setAssessmentType(com.mdtlabs.coreplatform.fhirmapper.common.Constants.ANC);
+        assessmentDTO.setEncounter(new EncounterDetailsDTO());
+        assessmentDTO.getEncounter().setReferred(Boolean.TRUE);
+        assessmentDTO.getEncounter().setProvenance(getProvenance());
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDTO.setSummary(new SummaryDTO());
+        assessmentDetailsDTO.setPncChild(getPncChildData());
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        return assessmentDTO;
+    }
+
+    public static PncChildDTO getPncChildData() {
+        PncChildDTO pncChildDTO = new PncChildDTO();
+        pncChildDTO.setExclusivelyBreastfeeding(true);
+        pncChildDTO.setFatherPresent(true);
+        pncChildDTO.setMuac(TestConstants.STRING_VALUE);
+        pncChildDTO.setSleepsUnderBedNet(true);
+        pncChildDTO.setTakingMinimumMealsPerDay(true);
+        pncChildDTO.setFedFrom4FoodGroups(true);
+        pncChildDTO.setMotherOrPartnerUsingFamilyPlanning(true);
+        pncChildDTO.setDeathOfBaby(false);
+        pncChildDTO.setPncChildSigns(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
+        pncChildDTO.setOtherSigns(TestConstants.STRING_VALUE);
+        return pncChildDTO;
+    }
+
+    public static PncMotherDTO getPncMotherData() {
+        PncMotherDTO pncMotherDTO = new PncMotherDTO();
+        pncMotherDTO.setPncMotherSigns(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
+        pncMotherDTO.setOtherSigns(TestConstants.STRING_VALUE);
+        pncMotherDTO.setDateOfDelivery(new Date());
+        pncMotherDTO.setNoOfNeonates(TestConstants.ONE_STR);
+        pncMotherDTO.setFatherPresent(true);
+        pncMotherDTO.setExclusivelyBreastfeeding(true);
+        pncMotherDTO.setSleepsUnderBedNet(true);
+        pncMotherDTO.setChlorhexidine(true);
+        pncMotherDTO.setVisitNo(1);
+        return pncMotherDTO;
     }
 
     /**
@@ -311,7 +460,7 @@ public class TestDataProvider {
      * @return HouseholdMember data
      */
     public static HouseholdMemberDTO getHouseHoldMember() {
-        HouseholdMemberDTO householdMemberDTO= new HouseholdMemberDTO();
+        HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setGender(TestConstants.GENDER);
         householdMemberDTO.setName(TestConstants.NAME);
         householdMemberDTO.setHouseholdHeadRelationship(TestConstants.NAME);
@@ -321,6 +470,7 @@ public class TestDataProvider {
         householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         householdMemberDTO.setVillage(TestConstants.VILLAGE);
         householdMemberDTO.setVillageId(TestConstants.VILLAGE_ID);
+        householdMemberDTO.setHouseholdId(TestConstants.PATIENT_ID);
         return householdMemberDTO;
     }
 
@@ -369,8 +519,7 @@ public class TestDataProvider {
         group.setType(Group.GroupType.PERSON);
         group.setActual(Boolean.TRUE);
         group.setQuantity(getHouseholdData().getNoOfPeople());
-        group.addIdentifier()
-                .setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
+        group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
                 .setValue(getHouseholdData().getHouseholdNo().toString());
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(getHouseholdData().getVillageId());
@@ -447,11 +596,9 @@ public class TestDataProvider {
         contactPoint.setValue(TestConstants.PHONE_NUMBER);
         contactPoint.setUse(ContactPoint.ContactPointUse.HOME);
         relatedPerson.addTelecom(contactPoint);
-        relatedPerson.addIdentifier()
-                .setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
                 .setValue(TestConstants.PATIENT_ID);
-        relatedPerson.addIdentifier()
-                .setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(TestConstants.VILLAGE_ID);
         CodeableConcept codeableConceptRelation = new CodeableConcept();
         Coding codingRelation = new Coding();
@@ -464,15 +611,14 @@ public class TestDataProvider {
         return relatedPerson;
     }
 
-    public  static Device getDevice() {
+    public static Device getDevice() {
         Device device = new Device();
-        device.addIdentifier()
-                .setSystem(com.mdtlabs.coreplatform.fhirmapper.common.Constants.FHIR_DEVICE_TYPE)
+        device.addIdentifier().setSystem(com.mdtlabs.coreplatform.fhirmapper.common.Constants.FHIR_DEVICE_TYPE)
                 .setValue(TestConstants.PHONE_NUMBER);
         return device;
     }
 
-    public  static Location getLocation() {
+    public static Location getLocation() {
         Location location = new Location();
         Address address = new Address();
         address.setCity(TestConstants.CITY);
@@ -482,6 +628,371 @@ public class TestDataProvider {
         positionComponent.setLongitude(12.09);
         location.setAddress(address);
         location.setPosition(positionComponent);
-        return  location;
+        return location;
     }
+
+    public static UnderFiveIccmDTO getUnderFiveIccmData() {
+        UnderFiveIccmDTO underFiveIccmDTO = new UnderFiveIccmDTO();
+
+        underFiveIccmDTO.setId(TestConstants.ONE_TWO_THREE);
+        underFiveIccmDTO.setClinicalSummaryAndSigns(getClinicalSummaryAndSignsData());
+        underFiveIccmDTO.setClinicalNotes(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setPresentingcomplaints(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setSystemicExamination(Arrays.asList(TestConstants.STRING_VALUE,TestConstants.STRING_VALUE));
+        underFiveIccmDTO.setSystemicExaminationNotes(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setPatientId(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setPatientReference(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setAssessmentName(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setEncounter(getEncounterDetailsData());
+
+        // Setting basic values for examination
+        UnderFiveIccmDTO.Examination examination = new UnderFiveIccmDTO.Examination();
+        examination.setVerySevereDisease(getVerySevereDiseaseData());
+        examination.setJaundice(getJaundiceData());
+        examination.setDiarrhoea(getDiarrhoeaData());
+        examination.setHivInfection(getHIVInfectionData());
+        examination.setBreastfeedingProblem(getBreastfeedingProblemData());
+        examination.setNonBreastfeedingProblem(getNonBreastfeedingProblemData());
+        examination.setGeneralDangerSigns(getGeneralDangerSignsData());
+        examination.setCough(getCoughData());
+        examination.setFever(getFeverData());
+        examination.setEarProblem(getEarProblemData());
+        examination.setAnaemia(getAnaemiaData());
+        examination.setHivRDT(getHivRdtTestData());
+        underFiveIccmDTO.setExamination(examination);
+        return underFiveIccmDTO;
+    }
+
+    public static EncounterDetailsDTO getEncounterDetailsData() {
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+
+        encounterDetailsDTO.setId(TestConstants.STRING_VALUE);
+        encounterDetailsDTO.setPatientReference(TestConstants.STRING_VALUE);
+        encounterDetailsDTO.setReferred(true);
+        encounterDetailsDTO.setPatientId(TestConstants.STRING_VALUE);
+        encounterDetailsDTO.setPatientStatus(TestConstants.STRING_VALUE);
+        encounterDetailsDTO.setMemberId(TestConstants.STRING_VALUE);
+        encounterDetailsDTO.setStartTime(new Date());
+        encounterDetailsDTO.setEndTime(new Date());
+        encounterDetailsDTO.setHouseholdId(TestConstants.ONE_TWO_THREE);
+        encounterDetailsDTO.setLatitude(12.345678);
+        encounterDetailsDTO.setLongitude(98.765432);
+        encounterDetailsDTO.setVisitNumber(1);
+        encounterDetailsDTO.setProvenance(new ProvenanceDTO());
+        // Assuming ProvenanceDTO is initialized elsewhere, if needed
+
+        return encounterDetailsDTO;
+    }
+
+
+    public static com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.DiarrhoeaDTO getDiarrhoeaData() {
+        com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.DiarrhoeaDTO diarrhoeaDTO = new com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.DiarrhoeaDTO();
+        diarrhoeaDTO.setTimePeriod(TestConstants.ONE_TWO_THREE);
+        diarrhoeaDTO.setBloodInStool(true);
+        diarrhoeaDTO.setMovementOnStimulation(true);
+        diarrhoeaDTO.setNoMovementOnStimulation(false);
+        diarrhoeaDTO.setRestlessOrIrritable(true);
+        diarrhoeaDTO.setSunkenEyes(false);
+        diarrhoeaDTO.setSkinPinch(TestConstants.STRING_VALUE);
+        diarrhoeaDTO.setHasDiarrhoea(true);
+        diarrhoeaDTO.setBloodyDiarrhoea(false);
+        List<String> signs = new ArrayList<>();
+        signs.add(TestConstants.STRING_VALUE);
+        signs.add(TestConstants.STRING_VALUE);
+        // Add more signs as needed
+        diarrhoeaDTO.setSigns(signs);
+        return diarrhoeaDTO;
+    }
+
+
+    public static com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.FeverDTO getFeverData() {
+        com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.FeverDTO feverDTO = new com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.FeverDTO();
+        feverDTO.setHasFever(true);
+        feverDTO.setNoOfDays(3L);
+        feverDTO.setIsMotherHasFever(TestConstants.YES);
+        feverDTO.setMicroscopyResult("Positive");
+        List<String> signs = new ArrayList<>();
+        signs.add(TestConstants.STRING_VALUE);
+        signs.add(TestConstants.STRING_VALUE);
+        // Add more signs as needed
+        feverDTO.setSigns(signs);
+        return feverDTO;
+    }
+
+
+    public static com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.CoughDTO getCoughData() {
+        com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.CoughDTO coughDTO = new com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.CoughDTO();
+        coughDTO.setCoughOrDIfficultBreathing(true);
+        coughDTO.setNoOfDays(5L);
+        coughDTO.setChestIndrawing(false);
+        coughDTO.setStridor(true);
+        return coughDTO;
+    }
+
+
+    public static HivRdtTestDTO getHivRdtTestData() {
+        HivRdtTestDTO hivRdtTestDTO = new HivRdtTestDTO();
+        hivRdtTestDTO.setMother("Negative");
+        hivRdtTestDTO.setChild("Positive");
+        return hivRdtTestDTO;
+    }
+
+
+    public static AnaemiaDTO getAnaemiaData() {
+        AnaemiaDTO anaemiaDTO = new AnaemiaDTO();
+        anaemiaDTO.setAppetiteTest(true);
+        List<String> signs = new ArrayList<>();
+        signs.add(TestConstants.STRING_VALUE);
+        signs.add(TestConstants.STRING_VALUE);
+        signs.add(TestConstants.STRING_VALUE);
+        // Add more signs as needed
+        anaemiaDTO.setSigns(signs);
+        return anaemiaDTO;
+    }
+
+    private static ClinicalSummaryAndSignsDTO getClinicalSummaryAndSignsData() {
+        ClinicalSummaryAndSignsDTO clinicalSummaryAndSigns = new ClinicalSummaryAndSignsDTO();
+        clinicalSummaryAndSigns.setWeight(15.5);
+        clinicalSummaryAndSigns.setHeight(100.0);
+        clinicalSummaryAndSigns.setHeightUnit(TestConstants.STRING_VALUE);
+        clinicalSummaryAndSigns.setWeightUnit(TestConstants.STRING_VALUE);
+        clinicalSummaryAndSigns.setTemperature(37.0);
+        clinicalSummaryAndSigns.setTemperatureUnit(TestConstants.STRING_VALUE);
+        clinicalSummaryAndSigns.setWaz(-1.0);
+        clinicalSummaryAndSigns.setWhz(-1.0);
+        clinicalSummaryAndSigns.setImmunisationStatus(TestConstants.STRING_VALUE);
+        clinicalSummaryAndSigns.setRespirationRate(Arrays.asList(20.0, 22.0));
+        clinicalSummaryAndSigns.setVitAForMother(true);
+        clinicalSummaryAndSigns.setAlbendazole(true);
+        clinicalSummaryAndSigns.setBreastFeeding(true);
+        clinicalSummaryAndSigns.setExclusiveBreastFeeding(true);
+        clinicalSummaryAndSigns.setMuac(TestConstants.STRING_VALUE);
+
+        return clinicalSummaryAndSigns;
+    }
+
+    public static VerySevereDiseaseDTO getVerySevereDiseaseData() {
+        VerySevereDiseaseDTO verySevereDiseaseDTO = new VerySevereDiseaseDTO();
+
+        verySevereDiseaseDTO.setStoppedFeeding(true);
+        verySevereDiseaseDTO.setConvulsions(false);
+        verySevereDiseaseDTO.setSevereChestIndrawing(true);
+        verySevereDiseaseDTO.setMovementOnStimulation(false);
+        verySevereDiseaseDTO.setLowBodyTemperature(true);
+        verySevereDiseaseDTO.setUmbilicusRedOrDrainingPus(false);
+        verySevereDiseaseDTO.setSkinPustules(true);
+
+        return verySevereDiseaseDTO;
+    }
+
+    public static JaundiceDTO getJaundiceData() {
+        JaundiceDTO jaundiceDTO = new JaundiceDTO();
+        jaundiceDTO.setYellowSkinLessThan24hrs(true);
+        jaundiceDTO.setYellowPalmsAndSoles(false);
+        jaundiceDTO.setJaundiceAppearing(true);
+        jaundiceDTO.setNoJaundice(false);
+        jaundiceDTO.setSolesNotYellow(true);
+        return jaundiceDTO;
+    }
+
+    public static HIVInfectionDTO getHIVInfectionData() {
+        HIVInfectionDTO hivInfectionDTO = new HIVInfectionDTO();
+        hivInfectionDTO.setHasPositiveVirologicalTestForInfant(true);
+        hivInfectionDTO.setIsMotherPostiveAndChildNegative(false);
+        hivInfectionDTO.setHasPositiveAntibodyTestForInfant(true);
+        hivInfectionDTO.setIsMotherPostiveAndInfantNotTested(false);
+        hivInfectionDTO.setHasNegativeForMotherAndChild(false);
+        return hivInfectionDTO;
+    }
+
+    public static BreastfeedingProblemDTO getBreastfeedingProblemData() {
+        BreastfeedingProblemDTO breastfeedingProblemDTO = new BreastfeedingProblemDTO();
+        breastfeedingProblemDTO.setAnyBreastfeedingDifficulty(true);
+        breastfeedingProblemDTO.setLessThan8BreastfeedIn24hrs(false);
+        breastfeedingProblemDTO.setSwitchingBreastFrequently(true);
+        breastfeedingProblemDTO.setNotIncreasingBFInIllness(false);
+        breastfeedingProblemDTO.setReceivesOtherFoodsOrDrinks(true);
+        breastfeedingProblemDTO.setMouthUlcersOrThrush(false);
+        breastfeedingProblemDTO.setUnderweight(true);
+        breastfeedingProblemDTO.setPositioning(TestConstants.STRING_VALUE);
+        breastfeedingProblemDTO.setAttachment(TestConstants.STRING_VALUE);
+        breastfeedingProblemDTO.setSuckling(TestConstants.STRING_VALUE);
+        breastfeedingProblemDTO.setNoFeedingProblem(TestConstants.ONE_TWO_THREE);
+        return breastfeedingProblemDTO;
+    }
+
+    public static NonBreastfeedingProblemDTO getNonBreastfeedingProblemData() {
+        NonBreastfeedingProblemDTO nonBreastfeedingProblemDTO = new NonBreastfeedingProblemDTO();
+        nonBreastfeedingProblemDTO.setInappropriateReplacementFeeds(true);
+        nonBreastfeedingProblemDTO.setInsufficientReplacementFeeds(false);
+        nonBreastfeedingProblemDTO.setIncorrectlyPreparedMilk(true);
+        nonBreastfeedingProblemDTO.setUseOfFeedingBottle(false);
+        nonBreastfeedingProblemDTO.setFeedFormHIVPositiveMother(true);
+        nonBreastfeedingProblemDTO.setBottleFeeding(false);
+        nonBreastfeedingProblemDTO.setLowWeightForAge(true);
+        nonBreastfeedingProblemDTO.setThrush(TestConstants.STRING_VALUE);
+        return nonBreastfeedingProblemDTO;
+    }
+
+    public static GeneralDangerSigns getGeneralDangerSignsData() {
+        GeneralDangerSigns generalDangerSigns = new GeneralDangerSigns();
+        generalDangerSigns.setUnableToDringOrBreastfeed(true);
+        generalDangerSigns.setVomitingEverything(false);
+        generalDangerSigns.setHistoryOfConvulsion(true);
+        generalDangerSigns.setConvulsingNow(false);
+        generalDangerSigns.setLethargicOrUnconscious(true);
+        return generalDangerSigns;
+    }
+
+    public static EarProblemDTO getEarProblemData() {
+        EarProblemDTO earProblemDTO = new EarProblemDTO();
+        earProblemDTO.setHasEarPain(true);
+        earProblemDTO.setNoOfDays(5L);
+        earProblemDTO.setEarDischarge(TestConstants.STRING_VALUE);
+        return earProblemDTO;
+    }
+
+    public static PncMotherMedicalReviewDTO getPncMotherMedicalReviewData() {
+        PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO = new PncMotherMedicalReviewDTO();
+
+        pncMotherMedicalReviewDTO.setId(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.setVisitNumber(1);
+        pncMotherMedicalReviewDTO.setPatientReference(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.setPatientStatus(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.setIsMotherAlive(true);
+        pncMotherMedicalReviewDTO.setBreastCondition(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.setBreastConditionNotes(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.setInvolutionsOfTheUterus(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.setInvolutionsOfTheUterusNotes(TestConstants.STRING_VALUE);
+
+        List<String> presentingComplaints = new ArrayList<>();
+        presentingComplaints.add(TestConstants.STRING_VALUE);
+        presentingComplaints.add(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.setPresentingComplaints(presentingComplaints);
+        pncMotherMedicalReviewDTO.setPresentingComplaintsNotes(TestConstants.STRING_VALUE);
+
+        List<String> systemicExaminations = new ArrayList<>();
+        systemicExaminations.add(TestConstants.STRING_VALUE);
+        systemicExaminations.add(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.setSystemicExaminations(systemicExaminations);
+        pncMotherMedicalReviewDTO.setSystemicExaminationsNotes(TestConstants.STRING_VALUE);
+
+        pncMotherMedicalReviewDTO.setClinicalNotes(TestConstants.STRING_VALUE);
+
+        // Assuming getEncounterDetailsData() method exists to initialize EncounterDetailsDTO
+        pncMotherMedicalReviewDTO.setEncounter(getEncounterDetailsData());
+
+        return pncMotherMedicalReviewDTO;
+    }
+
+    public static PncMedicalReviewDTO getPncMedicatReviewDto() {
+        PncMedicalReviewDTO pncMedicalReviewDTO = new PncMedicalReviewDTO();
+        pncMedicalReviewDTO.setPncChild(getPncChildMedicalReviewData());
+        pncMedicalReviewDTO.setPncMother(getPncMotherMedicalReviewData());
+        return pncMedicalReviewDTO;
+    }
+
+
+    public static PncChildMedicalReviewDTO getPncChildMedicalReviewData() {
+        PncChildMedicalReviewDTO pncChildMedicalReviewDTO = new PncChildMedicalReviewDTO();
+
+        pncChildMedicalReviewDTO.setId(TestConstants.STRING_VALUE);
+        pncChildMedicalReviewDTO.setVisitNumber(1);
+        pncChildMedicalReviewDTO.setPatientReference(TestConstants.STRING_VALUE);
+        pncChildMedicalReviewDTO.setIsChildAlive(true);
+        pncChildMedicalReviewDTO.setPatientStatus(TestConstants.STRING_VALUE);
+
+        List<String> presentingComplaints = new ArrayList<>();
+        presentingComplaints.add(TestConstants.STRING_VALUE);
+        presentingComplaints.add(TestConstants.STRING_VALUE);
+        pncChildMedicalReviewDTO.setPresentingComplaints(presentingComplaints);
+        pncChildMedicalReviewDTO.setPresentingComplaintsNotes(TestConstants.STRING_VALUE);
+
+        List<String> physicalExaminations = new ArrayList<>();
+        physicalExaminations.add(TestConstants.STRING_VALUE);
+        physicalExaminations.add(TestConstants.STRING_VALUE);
+        pncChildMedicalReviewDTO.setPhysicalExaminations(physicalExaminations);
+        pncChildMedicalReviewDTO.setPhysicalExaminationNotes(TestConstants.STRING_VALUE);
+
+        pncChildMedicalReviewDTO.setCongenitalDetect(TestConstants.STRING_VALUE);
+        pncChildMedicalReviewDTO.setCordExamination(TestConstants.STRING_VALUE);
+        pncChildMedicalReviewDTO.setBreastFeeding(true);
+        pncChildMedicalReviewDTO.setExclusiveBreastFeeding(true);
+        pncChildMedicalReviewDTO.setClinicalNotes(TestConstants.STRING_VALUE);
+
+        // Assuming getEncounterDetailsData() method exists to initialize EncounterDetailsDTO
+        pncChildMedicalReviewDTO.setEncounter(getEncounterDetailsData());
+
+        return pncChildMedicalReviewDTO;
+    }
+
+    public static PrescriptionDTO createWithTestValues() {
+        PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
+        prescriptionDTO.setType(TestConstants.STRING_VALUE);
+        prescriptionDTO.setPrescribedDays(7L);
+        prescriptionDTO.setMedicationName(TestConstants.STRING_VALUE);
+        prescriptionDTO.setMedicationId(TestConstants.STRING_VALUE);
+        prescriptionDTO.setDosage(500L);
+        prescriptionDTO.setUnit(TestConstants.STRING_VALUE);
+        prescriptionDTO.setForm(TestConstants.STRING_VALUE);
+        prescriptionDTO.setFrequency(3);
+        prescriptionDTO.setInstructionToTake(TestConstants.STRING_VALUE);
+        prescriptionDTO.setPrescribedSince(new Date()); // current date
+        prescriptionDTO.setHistory(false);
+        prescriptionDTO.setPrescriptionId(TestConstants.ONE_STR);
+
+        return prescriptionDTO;
+    }
+
+    public static ObservationDTO getObservationDTO() {
+        ObservationDTO observationDTO = new ObservationDTO();
+        observationDTO.setPatientReference(TestConstants.STRING_VALUE);
+        observationDTO.setWeight(70.5);
+        observationDTO.setType(TestConstants.STRING_VALUE);
+        observationDTO.setSystolic(120.0);
+        observationDTO.setNumberValue(123456);
+        observationDTO.setDateValue(new Date());
+        observationDTO.setPulse(75.0);
+        observationDTO.setDiastolic(80.0);
+        observationDTO.setEncounter(getEncounterDetailsData());
+
+        return observationDTO;
+    }
+
+    public static MedicalReviewPregnancyDTO createWithTestValuesAnc() {
+        MedicalReviewPregnancyDTO dto = new MedicalReviewPregnancyDTO();
+        dto.setId(TestConstants.STRING_VALUE);
+        dto.setPresentingComplaints(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
+        dto.setPresentingComplaintsNotes(TestConstants.STRING_VALUE);
+        dto.setObstetricExaminations(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
+        dto.setObstetricExaminationNotes(TestConstants.STRING_VALUE);
+        dto.setClinicalNotes(TestConstants.STRING_VALUE);
+        dto.setPatientReference(TestConstants.STRING_VALUE);
+        dto.setPatientId(TestConstants.STRING_VALUE);
+        dto.setVisitNumber(5);
+        dto.setFundalHeight(28.0);
+        dto.setFetalHeartRate(140.0);
+        PregnancyAncDetailsDTO pregnancyDetails = new PregnancyAncDetailsDTO();
+        pregnancyDetails.setLastMenstrualPeriod(new Date());
+        pregnancyDetails.setHeight(160.0);
+        pregnancyDetails.setPulse(70.0);
+        pregnancyDetails.setEstimatedDeliveryDate(new Date());
+        pregnancyDetails.setGestationalAge(20);
+        pregnancyDetails.setNoOfFetus(TestConstants.ONE_STR);
+        pregnancyDetails.setGravida(TestConstants.ONE_STR);
+        pregnancyDetails.setParity(TestConstants.ONE_STR);
+        pregnancyDetails.setPatientBloodGroup(TestConstants.STRING_VALUE);
+        pregnancyDetails.setBmi(24.0);
+        pregnancyDetails.setSystolic(120.0);
+        pregnancyDetails.setDiastolic(80.0);
+        pregnancyDetails.setWeight(65.0);
+        dto.setPregnancyDetails(pregnancyDetails);
+        dto.setPregnancyHistory(Arrays.asList(TestConstants.STRING_VALUE));
+        dto.setPregnancyHistoryNotes(TestConstants.STRING_VALUE);
+        dto.setDeliveryKit(true);
+        dto.setEncounter(getEncounterDetailsData());
+        return dto;
+    }
+
+
 }

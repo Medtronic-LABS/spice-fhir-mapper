@@ -686,8 +686,10 @@ public class HouseholdServiceImpl implements HouseholdService {
         householdMembers.values().stream().forEach(values -> householdMemberIds.addAll(values));
         Bundle memberBundle = getHouseholdMemberByIds(householdMemberIds);
         memberBundle.getEntry().stream().forEach(entry -> {
-            RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
-            relatedPersonMap.put(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()), relatedPerson);
+            if (ResourceType.RelatedPerson.equals(entry.getResource().getResourceType())) {
+                RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
+                relatedPersonMap.put(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()), relatedPerson);
+            }
         });
         householdList.stream().forEach(householdDTO -> {
             List<String> relatedPersonIds = householdMembers.get(householdDTO.getId());
@@ -771,7 +773,9 @@ public class HouseholdServiceImpl implements HouseholdService {
                         }
                     }
                 });
-                householdReference.setHouseholdMembers(Map.of(householdDTO.getId(), memberIds));
+                Map<String, List<String>>  memberMap = new HashMap<>();
+                memberMap.put(householdDTO.getId(), memberIds);
+                householdReference.setHouseholdMembers(memberMap);
                 mapLocationToHouseholds(List.of(householdDTO), householdReference);
                 mapMembersToHouseholds(List.of(householdDTO), householdReference);
             }

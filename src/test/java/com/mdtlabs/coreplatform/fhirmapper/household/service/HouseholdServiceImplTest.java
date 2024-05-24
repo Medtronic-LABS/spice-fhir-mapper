@@ -77,6 +77,7 @@ public class HouseholdServiceImplTest {
     @Test
     void createHousehold() {
         HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        householdDTO.setId(Constants.MEMBER_ID);
         Group g = new Group();
         TestDataProvider.init();
         TestDataProvider.getStaticMock();
@@ -92,16 +93,22 @@ public class HouseholdServiceImplTest {
                 TestDataProvider.getHouseholdData());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
+
         IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
         when(client.search()).thenReturn((mockClient));
         when(mockClient.forResource(any(Class.class))).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
+        when(resource.count(1)).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(fhirMapper.setGroup(any(), any())).thenReturn(g);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
+        Map<String, List<String>> mapValue = new HashMap<>();
+        mapValue.put(String.valueOf(ResourceType.Group), List.of(TestConstants.TWO_STR));
+
+        when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(mapValue);
         HouseholdDTO response = householdService.createHousehold(householdDTO);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();
@@ -122,6 +129,7 @@ public class HouseholdServiceImplTest {
         when(client.search()).thenReturn((mockClient));
         when(mockClient.forResource(any(Class.class))).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
+        when(resource.count(1)).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirMapper.toHousehold(new Group(), new HouseholdDTO())).thenReturn(householdDto);
         HouseholdDTO response = householdService.getHousehold(TestConstants.ONE_STR);
@@ -144,6 +152,7 @@ public class HouseholdServiceImplTest {
         when(client.search()).thenReturn((mockClient));
         when(mockClient.forResource(any(Class.class))).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
+        when(resource.count(1)).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
@@ -168,6 +177,7 @@ public class HouseholdServiceImplTest {
         TestDataProvider.getStaticMock();
         ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        householdDTO.setId(TestConstants.UNIQUE_ID);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         Bundle groupValue = new Bundle();
         groupValue.setEntry(new ArrayList<>());
@@ -177,6 +187,7 @@ public class HouseholdServiceImplTest {
         IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
         when(client.search()).thenReturn((mockClient));
         when(mockClient.forResource(any(Class.class))).thenReturn(resource);
+        when(resource.count(1)).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         String bundleDto = new String();
@@ -202,6 +213,7 @@ public class HouseholdServiceImplTest {
         TestDataProvider.getStaticMock();
         ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setId(TestConstants.UNIQUE_ID);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         Bundle bundleResponse = new Bundle();
         bundleResponse.setEntry(new ArrayList<>());
@@ -211,6 +223,7 @@ public class HouseholdServiceImplTest {
         IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
         when(client.search()).thenReturn((mockClient));
         when(mockClient.forResource(any(Class.class))).thenReturn(resource);
+        when(resource.count(1)).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         String bundleDto = new String();
@@ -227,6 +240,38 @@ public class HouseholdServiceImplTest {
         HouseholdMemberDTO response = householdService.updateHouseholdMember(householdMemberDTO);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();
+    }
+
+    @Test
+    void getHouseholdByMemberPatientId() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
+        // Mock the behavior of the client search
+        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
+        Bundle bundle = new Bundle();
+        Group group = new Group();
+        bundle.setEntry(List.of(new Bundle.BundleEntryComponent().setResource(group),
+                new Bundle.BundleEntryComponent().setResource(new RelatedPerson())));
+        IUntypedQuery<IBaseBundle> mockClient = client.search();
+        IQuery<IBaseBundle> resource = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
+        when(client.search()).thenReturn((mockClient));
+        when(mockClient.byUrl(any())).thenReturn(resource);
+        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+
+        Bundle bundlePerson = new Bundle();
+        bundlePerson.setEntry(List.of(new Bundle.BundleEntryComponent().setResource(new RelatedPerson())));
+        IUntypedQuery<IBaseBundle> mockClientPerson = client.search();
+        IQuery<IBaseBundle> resourcePerson = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
+        when(client.search()).thenReturn((mockClientPerson));
+        when(mockClientPerson.forResource(any(Class.class))).thenReturn(resourcePerson);
+        when(resourcePerson.count(0)).thenReturn(resourcePerson);
+        when(resourcePerson.where(any(ICriterion.class))).thenReturn(resourcePerson);
+        when(resourcePerson.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
+        HouseholdDTO response = householdService.getHouseholdByMemberPatientId(TestConstants.UNIQUE_ID, List.of());
+        TestDataProvider.cleanUp();
+
     }
 
 }

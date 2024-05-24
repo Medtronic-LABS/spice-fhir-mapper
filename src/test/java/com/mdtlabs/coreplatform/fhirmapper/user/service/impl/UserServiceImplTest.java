@@ -51,7 +51,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
  * @author Ragul Venkatesan
  * @since Mar 11, 2024
  */
-
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class UserServiceImplTest {
@@ -150,13 +149,24 @@ class UserServiceImplTest {
                 String.valueOf(ResourceType.Practitioner),
                 TestDataProvider.getUserRequestDTO());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<Bundle> resource = mockClient.forResource(any(Class.class));
+        IUntypedQuery<IBaseBundle> mockClient = mock(IUntypedQuery.class);
+//        IQuery<Bundle> resource = mockClient.forResource(any(Class.class));
+        IQuery<Bundle> resource = mock(IQuery.class);
         when(client.search()).thenReturn((mockClient));
         when(mockClient.forResource(any(Class.class))).thenReturn(resource);
-        when(resource.where(any(ICriterion.class)).and(any(ICriterion.class))).thenReturn(resource);
+        when(resource.where(any(ICriterion.class))).thenReturn(resource);
         when(resource.returnBundle(any(Class.class))).thenReturn(resource);
         when(resource.execute()).thenReturn(bundle);
+//        when(client.search()).thenReturn((mockClient));
+//        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
+//        when(resource.where(any(ICriterion.class)).and(any(ICriterion.class))).thenReturn(resource);
+//        when(resource.returnBundle(any(Class.class))).thenReturn(resource);
+//        when(resource.execute()).thenReturn(bundle);
+        Bundle.BundleEntryComponent bundleEntry = mock(Bundle.BundleEntryComponent.class);
+        when(bundle.getEntryFirstRep()).thenReturn(bundleEntry);
+        when(bundleEntry.getResource()).thenReturn(new Practitioner());
+
+
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(fhirUtils.getIdFromHistoryUrl(any())).thenReturn(TestConstants.UNIQUE_ID);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
@@ -190,21 +200,25 @@ class UserServiceImplTest {
         bundleEntryComponent.setResource(new Organization());
         theEntry.add(bundleEntryComponent);
         bundle.setEntry(theEntry);
-        when(bundle.getEntry()).thenReturn(theEntry);
-        when(bundle.getEntryFirstRep()).thenReturn(bundleEntryComponent);
-        when(bundleEntryComponent.getResource()).thenReturn(new Organization());
+//        when(bundle.getEntry()).thenReturn(theEntry);
+//        when(bundle.getEntryFirstRep()).thenReturn(bundleEntryComponent);
+//        when(bundleEntryComponent.getResource()).thenReturn(new Organization());
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
                 String.valueOf(ResourceType.Organization),
                 TestDataProvider.getHealthFacilityRequestDTO());
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<Bundle> resource = mockClient.forResource(any(Class.class));
+        IUntypedQuery<IBaseBundle> mockClient = mock(IUntypedQuery.class);
+        IQuery<Bundle> resource = mock(IQuery.class);
         when(client.search()).thenReturn((mockClient));
-        when(resource.where(any(ICriterion.class)).and(any(ICriterion.class))).thenReturn(resource);
+        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
+        when(resource.where(any(ICriterion.class))).thenReturn(resource);
         when(resource.returnBundle(any(Class.class))).thenReturn(resource);
         when(resource.execute()).thenReturn(bundle);
+//        Bundle.BundleEntryComponent bundleEntry = mock(Bundle.BundleEntryComponent.class);
+        when(bundle.getEntryFirstRep()).thenReturn(bundleEntryComponent);
+        when(bundleEntryComponent.getResource()).thenReturn(new Organization());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(fhirUtils.getIdFromHistoryUrl(any())).thenReturn(TestConstants.UNIQUE_ID);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);

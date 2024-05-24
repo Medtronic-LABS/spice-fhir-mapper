@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
+import java.util.Map;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
@@ -20,7 +22,7 @@ public interface GeneralMedicalReviewService {
      * @param generalMedicalReviewDTO Medical Review Details
      * @return GeneralMedicalReviewDTO
      */
-    GeneralMedicalReviewDTO createGeneralMedicalReview(GeneralMedicalReviewDTO generalMedicalReviewDTO);
+    Map<String, String> createGeneralMedicalReview(GeneralMedicalReviewDTO generalMedicalReviewDTO);
 
     /**
      * Get Medical Review Summary

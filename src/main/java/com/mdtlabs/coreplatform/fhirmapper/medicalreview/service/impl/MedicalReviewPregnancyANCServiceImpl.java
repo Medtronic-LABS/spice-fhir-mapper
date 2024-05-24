@@ -132,7 +132,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      * {@inheritDoc}
      */
     @Override
-    public MedicalReviewPregnancyDTO createMedicalReview(MedicalReviewPregnancyDTO medicalReviewDTO) {
+    public Map<String, String> createMedicalReview(MedicalReviewPregnancyDTO medicalReviewDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         createPatient(medicalReviewDTO.getEncounter(), bundle);
         medicalReviewDTO.setVisitNumber(medicalReviewDTO.getEncounter().getVisitNumber());
@@ -197,16 +197,17 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
+        Map<String, String> responseMap = new HashMap<>();
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        medicalReviewDTO.setId(!Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
+        responseMap.put(Constants.KEY_ENCOUNTER_ID, !Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
                 !response.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
                 response.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
-        medicalReviewDTO.setPatientReference(
+        responseMap.put(Constants.KEY_PATIENT_REFERENCE,
                 !Objects.isNull(response.get(String.valueOf(ResourceType.Patient))) &&
                         !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
                         response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(medicalReviewDTO.getEncounter().getPatientReference()));
-        return medicalReviewDTO;
+        return responseMap;
     }
 
     /**
@@ -295,29 +296,17 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                         if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
                             observation.getComponent().forEach(component -> {
                                 if (Constants.CLINICAL_NOTES.equals(component.getCode().getText())) {
-                                    medicalReviewPregnancySummaryDetailsDTO.setClinicalNotes(component.getValueCodeableConcept().getText());
-                                }
-                            });
-                        }
-
-                        if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.BMI.equals(component.getCode().getText())) {
-                                    medicalReviewPregnancySummaryDetailsDTO.setBmi(component.getValueQuantity().getValue().doubleValue());
-                                }
-                            });
-                        }
-                        if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.FUNDAL_HEIGHT.equals(component.getCode().getText())) {
-                                    medicalReviewPregnancySummaryDetailsDTO.setFundalHeight(component.getValueQuantity().getValue().doubleValue());
-                                }
-                            });
-                        }
-                        if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.FETAL_HEART_RATE.equals(component.getCode().getText())) {
-                                    medicalReviewPregnancySummaryDetailsDTO.setFetalHeartRate(component.getValueQuantity().getValue().doubleValue());
+                                    medicalReviewPregnancySummaryDetailsDTO.setClinicalNotes(
+                                            component.getValueCodeableConcept().getText());
+                                } else if (Constants.BMI.equals(component.getCode().getText())) {
+                                    medicalReviewPregnancySummaryDetailsDTO.setBmi(
+                                            component.getValueQuantity().getValue().doubleValue());
+                                } else if (Constants.FUNDAL_HEIGHT.equals(component.getCode().getText())) {
+                                    medicalReviewPregnancySummaryDetailsDTO.setFundalHeight(
+                                            component.getValueQuantity().getValue().doubleValue());
+                                } else if (Constants.FETAL_HEART_RATE.equals(component.getCode().getText())) {
+                                    medicalReviewPregnancySummaryDetailsDTO.setFetalHeartRate(
+                                            component.getValueQuantity().getValue().doubleValue());
                                 }
                             });
                         }

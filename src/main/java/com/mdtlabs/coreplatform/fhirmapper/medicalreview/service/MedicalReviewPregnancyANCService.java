@@ -39,7 +39,7 @@ public interface MedicalReviewPregnancyANCService {
      * @param medicalReviewDTO The medical review DTO containing the data for setting observations.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
-    MedicalReviewPregnancyDTO createMedicalReview(@RequestBody MedicalReviewPregnancyDTO medicalReviewDTO);
+     Map<String, String> createMedicalReview(@RequestBody MedicalReviewPregnancyDTO medicalReviewDTO);
 
     /**
      * Retrieves pregnancy summary details for a medical review based on the given identifier.

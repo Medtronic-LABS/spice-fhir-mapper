@@ -29,35 +29,6 @@ public class GeneralMedicalReviewDTO {
 
     private String patientReference;
 
-    private String patientId;
-
-    private boolean referred;
-
-    private String memberId;
-
-    private Date startTime;
-
-    private Date endTime;
-
-    private ProvenanceDTO provenance;
-
-    private Double latitude;
-
-    private Double longitude;
-
-    public EncounterDetailsDTO getEncounter() {
-        EncounterDetailsDTO  encounterDetailsDTO = new EncounterDetailsDTO();
-        encounterDetailsDTO.setId(this.id);
-        encounterDetailsDTO.setLatitude(this.latitude);
-        encounterDetailsDTO.setLongitude(this.longitude);
-        encounterDetailsDTO.setEndTime(this.endTime);
-        encounterDetailsDTO.setStartTime(this.startTime);
-        encounterDetailsDTO.setProvenance(this.provenance);
-        encounterDetailsDTO.setReferred(this.referred);
-        encounterDetailsDTO.setPatientReference(this.patientReference);
-        encounterDetailsDTO.setMemberId(this.memberId);
-        encounterDetailsDTO.setPatientReference(this.patientReference);
-        return encounterDetailsDTO;
-    }
+    public EncounterDetailsDTO encounter;
 
 }

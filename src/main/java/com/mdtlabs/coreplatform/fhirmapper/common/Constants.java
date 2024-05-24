@@ -251,8 +251,9 @@ public class Constants {
     public static final String ICCM_UNDER_2M = "iccm-under-2M";
     public static final String ICCM_ABOVE_2M_5Y = "iccm-2M-5Y";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
+    public static final String KEY_CHILD_ENCOUNTER_ID = "childEncounterId";
+    public static final String KEY_CHILD_PATIENT_REFERENCE = "childPatientReference";
     public static final String KEY_PATIENT_REFERENCE = "patientReference";
-
     public static final String CONDITION_CLINCAL_STATUS_SYSTEM = "http://terminology.hl7.org/CodeSystem/condition-clinical";
     public static final String CLINCAL_STATUS_CODE_ACTIVE = "active";
     public static final String CLINCAL_STATUS_DISPLAY_ACTIVE = "Active";

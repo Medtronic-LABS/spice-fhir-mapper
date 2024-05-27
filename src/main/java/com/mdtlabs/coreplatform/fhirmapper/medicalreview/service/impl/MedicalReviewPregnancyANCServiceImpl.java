@@ -23,6 +23,7 @@ import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -62,6 +63,12 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
     @Autowired
     private PatientService patientService;
+    
+    @Value("${app.smart-anc}")
+    private Boolean isSmartAnc;
+
+    @Autowired
+    private CqlApiInterface cqlApiInterface;
 
     /**
      * Creates a new value observation in the FHIR database.
@@ -143,6 +150,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      */
     @Override
     public Map<String, String> createMedicalReview(MedicalReviewPregnancyDTO medicalReviewDTO) {
+        fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         createPatient(medicalReviewDTO.getEncounter(), bundle);
         medicalReviewDTO.setVisitNumber(medicalReviewDTO.getEncounter().getVisitNumber());
@@ -217,6 +225,14 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                         !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
                         response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(medicalReviewDTO.getEncounter().getPatientReference()));
+        if (Boolean.TRUE.equals(isSmartAnc) && Objects.nonNull(medicalReviewDTO.getPregnancyDetails()) &&
+                Objects.nonNull(medicalReviewDTO.getPregnancyDetails().getLastMenstrualPeriod()) &&
+                Objects.nonNull(medicalReviewDTO.getPregnancyDetails().getEstimatedDeliveryDate()) &&
+                medicalReviewDTO.getVisitNumber() == Constants.ONE) {
+            cqlApiInterface.evaluateByEncounterId(responseMap.get(Constants.KEY_ENCOUNTER_ID),
+                    CommonUtil.getAuthToken(),
+                    CommonUtil.getClient());
+        }
         return responseMap;
     }
 

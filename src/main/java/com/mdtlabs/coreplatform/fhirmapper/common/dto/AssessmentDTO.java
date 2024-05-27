@@ -1,7 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import java.util.Map;
-
 import lombok.Data;
 
 /**
@@ -32,6 +30,6 @@ public class AssessmentDTO {
 
     private EncounterDetailsDTO encounter;
 
-    private Map<String, Object> ancContactDetails;
+    private String ancContactDetails;
 
 }

@@ -52,4 +52,6 @@ public class PregnancyDetailsDTO {
     private String patientBloodGroup;
 
     private Double bmi;
+
+    private String smartAncContactDetails;
 }

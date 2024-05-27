@@ -10,6 +10,8 @@ import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.aspectj.weaver.ast.Not;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -36,11 +38,13 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
@@ -97,6 +101,11 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private RedisTemplate<String, Map<String, List<MetaDataDTO>>> redisTemplate;
 
+    @Autowired
+    private CqlApiInterface cqlApiInterface;
+
+    @Value("${app.smart-anc}")
+    private Boolean isSmartAnc;
 
     /**
      * Search Patient
@@ -260,7 +269,7 @@ public class PatientServiceImpl implements PatientService {
         patientDetailsDTO.setLandmark(householdDTO.getLandmark());
         if (patientDetailsDTO.getGender().equalsIgnoreCase(Constants.FEMALE)) {
             patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
-                    patientDetailsDTO.getMemberId()));
+                    patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
             HouseholdMemberDTO childValues = householdService.getChildMemberByMotherId(requestDTO.getPatientId());
             if (!Objects.isNull(childValues)) {
                 patientDetailsDTO.setChildPatientId(childValues.getPatientId());
@@ -275,7 +284,7 @@ public class PatientServiceImpl implements PatientService {
      * @param id patient Id
      * @return PregnancyDetailsDTO
      */
-    public PregnancyDetailsDTO getPatientPregnancyDetails(String id, String memberId) {
+    public PregnancyDetailsDTO getPatientPregnancyDetails(String id, String memberId, String patientId) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         Bundle bundle = client.search().forResource(Encounter.class).where(Encounter.IDENTIFIER.exactly()
                         .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
@@ -283,6 +292,16 @@ public class PatientServiceImpl implements PatientService {
                                         Constants.PNC_MOTHER_MEDICAL_REVIEW))).where(Encounter.SUBJECT.hasId(id)).sort()
                 .descending(Encounter.RES_ID).returnBundle(Bundle.class).execute();
         PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+        if (Boolean.TRUE.equals(isSmartAnc) && Objects.nonNull(patientId)) {
+            try {
+                Map<String, Object> results = cqlApiInterface.getAncResultByPatientId(patientId,
+                        CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody();
+                pregnancyDetailsDTO.setSmartAncContactDetails(Objects.isNull(results) || results.isEmpty()
+                        ? null : new ObjectMapper().writeValueAsString(results));
+            } catch (JsonProcessingException e) {
+                throw new ServicesException(1005);
+            }
+        }
         bundle.getEntry().forEach(entry -> {
             Encounter encounter = (Encounter) entry.getResource();
             encounter.getIdentifier().forEach(identifier -> {

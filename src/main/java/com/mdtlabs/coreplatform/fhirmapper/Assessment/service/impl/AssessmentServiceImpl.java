@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -22,6 +24,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
@@ -110,9 +113,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Objects.nonNull(assessmentDTO.getAssessmentDetails()) &&
                 Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc()) &&
                 Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod()) &&
-                Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate())) {
-            assessmentDTO.setAncContactDetails(cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(),
-                    CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody());
+                Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate()) &&
+                assessmentDTO.getAssessmentDetails().getAnc().getVisitNo() == Constants.ONE) {
+            try {
+                assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(),
+                        CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody()));
+            } catch (JsonProcessingException e) {
+                throw new ServicesException(1005);
+            }
         }
         return assessmentDTO;
     }

@@ -21,9 +21,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
@@ -68,6 +70,12 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
+    @Value("${app.smart-anc}")
+    private Boolean isSmartAnc;
+
+    @Autowired
+    private CqlApiInterface cqlApiInterface;
+
     @Override
     public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -98,6 +106,14 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         assessmentDTO.setId(response.get(String.valueOf(ResourceType.Encounter)).get(Constants.ZERO));
+        if (Boolean.TRUE.equals(isSmartAnc) && Constants.ANC.equals(assessmentDTO.getAssessmentType()) &&
+                Objects.nonNull(assessmentDTO.getAssessmentDetails()) &&
+                Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc()) &&
+                Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod()) &&
+                Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate())) {
+            assessmentDTO.setAncContactDetails(cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(),
+                    CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody());
+        }
         return assessmentDTO;
     }
 

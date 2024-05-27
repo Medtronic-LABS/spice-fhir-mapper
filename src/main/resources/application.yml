@@ -35,6 +35,8 @@ app:
   fhir-server-url: ${HAPI_SERVER_URL}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
+  cql-service: ${CQL_SERVICE}
+  smart-anc: ${SMART_ANC_ENABLED}
 
 spicelog:
   fileName: './log/SpiceApplicationLog.log'

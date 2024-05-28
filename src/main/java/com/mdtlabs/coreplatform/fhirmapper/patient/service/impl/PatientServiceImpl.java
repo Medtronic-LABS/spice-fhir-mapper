@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -234,6 +235,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setGender(householdMemberDTO.getGender().toLowerCase());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
+            patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
         } else {
             PatientDTO patientDTO = new PatientDTO();
             bundle.getEntry().forEach(entry -> {
@@ -249,6 +251,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setId(patientDTO.getId());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
+            patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
         }
         patientDetailsDTO.setHouseHoldId(householdDTO.getId());
         patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
@@ -1021,27 +1024,46 @@ public class PatientServiceImpl implements PatientService {
 
 
     /**
-     * Get Service request bundle by assessment id
+     * Get active service request bundle by member id
      *
-     * @param assessmentId assessment id
+     * @param requestDTO Request Object
      * @return Bundle Object
      */
-    private Bundle getServiceRequestByAssessmentId(String assessmentId) {
+    private Bundle getActiveServiceRequestByMemberId(RequestDTO requestDTO) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().forResource(ServiceRequest.class)
-                .where(ServiceRequest.ENCOUNTER.hasId(assessmentId))
-                .returnBundle(Bundle.class).execute();
+        IQuery<?> query = client.search().forResource(ServiceRequest.class)
+                .where(ServiceRequest.PERFORMER.hasId(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                        Constants.FORWARD_SLASH, requestDTO.getMemberId())))
+                .where(ServiceRequest.STATUS.exactly().codes(List.of(Constants.ACTIVE, Constants.DRAFT, Constants.ON_HOLD)));
+        if (Objects.nonNull(requestDTO.getTicketType())) {
+            query = query.where(ServiceRequest.REQUISITION.exactly().
+                    systemAndValues(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, requestDTO.getTicketType()));
+        }
+        if (Objects.nonNull(requestDTO.getCategory())) {
+            query = query.where(ServiceRequest.IDENTIFIER.exactly()
+                    .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                            requestDTO.getCategory()));
+        }
+        return query.returnBundle(Bundle.class).execute();
     }
 
     /**
      * {@inheritDoc}
      */
-    public void updateReferralTicketByAssessmentId(RequestDTO requestDTO) {
+    public void updateReferralTicketByMemberId(RequestDTO requestDTO) {
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
-        Bundle serviceRequestBundle = getServiceRequestByAssessmentId(requestDTO.getAssessmentId());
+        Bundle serviceRequestBundle = getActiveServiceRequestByMemberId(requestDTO);
         serviceRequestBundle.getEntry().stream().forEach(entry -> {
             ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
             String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
+            String instructions = serviceRequest.getPatientInstruction();
+            if (Objects.nonNull(requestDTO.getReason())) {
+                List<String> reasons = Arrays.stream(requestDTO.getReason().split(Constants.COMMA)).map(String::trim).sorted().toList();
+                if (Objects.nonNull(instructions) && !reasons.equals(Arrays.stream(instructions.split(Constants.COMMA))
+                        .map(String::trim).sorted().toList())) {
+                    return;
+                }
+            }
             serviceRequest.getIdentifier().stream().filter(identifier ->
                             FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()))
                     .forEach(identifier -> identifier.setValue(requestDTO.getPatientStatus()));

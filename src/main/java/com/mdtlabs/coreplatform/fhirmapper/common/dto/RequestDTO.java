@@ -34,6 +34,10 @@ public class RequestDTO {
     private List<String> assessmentType;
 
     private String ticketType;
+
+    private String category;
+
+    private String reason;
     
     private String assessmentId;
 

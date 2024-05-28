@@ -53,6 +53,7 @@ public class Constants {
     public static final String LABOUR = "labour";
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
+    public static final String DRAFT = "draft";
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
     public static final String PREGNANCY = "Pregnancy";
     public static final String POSTPADAM = "Postpadom";

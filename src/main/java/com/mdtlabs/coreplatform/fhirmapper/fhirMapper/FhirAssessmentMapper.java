@@ -127,12 +127,19 @@ public class FhirAssessmentMapper {
      */
     public DomainResource setPregnancyStatus(Boolean status, DomainResource resource) {
         if (resource instanceof Patient || resource instanceof RelatedPerson) {
-            Extension extension = resource.getExtensionByUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
-            if (Objects.nonNull(extension)) {
-                extension = createIsPregnantExtension();
+            boolean hasPregnantExtension = false;
+            List<Extension> extensions = resource.getExtension();
+            for (Extension extension : extensions) {
+                if (FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL.equals(extension.getUrl())) {
+                    extension.setValue(new BooleanType(status));
+                    hasPregnantExtension = true;
+                }
+            }
+            if (!hasPregnantExtension) {
+                Extension extension = createIsPregnantExtension();
+                extension.setValue(new BooleanType(status));
                 resource.addExtension(extension);
             }
-            extension.setValue(new BooleanType(status));
         }
         return resource;
     }

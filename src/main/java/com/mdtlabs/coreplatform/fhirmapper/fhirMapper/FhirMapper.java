@@ -472,14 +472,16 @@ public class FhirMapper {
      */
     private void setPregnancyExtension(DomainResource resource, Object object) {
         if (resource instanceof Patient || resource instanceof RelatedPerson) {
-            Extension extension = resource.getExtensionByUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
-            if (Objects.nonNull(extension)) {
-                boolean isPregnant = ((BooleanType) extension.getValue()).booleanValue();
-                if (object instanceof PatientDTO) {
-                    ((PatientDTO) object).setIsPregnant(isPregnant);
-                } else if (object instanceof HouseholdMemberDTO){
-                    ((HouseholdMemberDTO) object).setIsPregnant(isPregnant);
-                }
+            if (Objects.nonNull(resource.getExtension()) && !resource.getExtension().isEmpty()) {
+                resource.getExtension().forEach(extension -> {
+                    if (extension.getUrl().equals(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL)) {
+                        if (object instanceof PatientDTO) {
+                            ((PatientDTO) object).setIsPregnant(((BooleanType) extension.getValue()).booleanValue());
+                        } else {
+                            ((HouseholdMemberDTO) object).setIsPregnant(((BooleanType) extension.getValue()).booleanValue());
+                        }
+                    }
+                });
             }
         }
     }

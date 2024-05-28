@@ -154,12 +154,12 @@ public class PatientController {
     }
 
     /**
-     * Update referral ticket by assessment id
+     * Update referral ticket by member id
      *
      * @param request - RequestDTO Entity
      */
     @PostMapping("/referral-tickets/update")
-    public void updateReferralTicketByAssessmentId(@RequestBody RequestDTO request) {
-        patientService.updateReferralTicketByAssessmentId(request);
+    public void updateReferralTicketByMemberId(@RequestBody RequestDTO request) {
+        patientService.updateReferralTicketByMemberId(request);
     }
 }

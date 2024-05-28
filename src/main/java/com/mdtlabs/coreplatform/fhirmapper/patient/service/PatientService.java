@@ -113,11 +113,11 @@ public interface PatientService {
     List<PregnancyInfo> getPregnancyInfoByVillages(RequestDTO request);
 
     /**
-     * Update referral ticket by assessment id
+     * Update referral ticket by member id
      *
      * @param request - RequestDTO Entity
      */
-    void updateReferralTicketByAssessmentId(RequestDTO request);
+    void updateReferralTicketByMemberId(RequestDTO request);
 
     /**
      * Fetches a Patient resource from the FHIR server using the patient's ID.

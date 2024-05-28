@@ -37,6 +37,7 @@ public class Constants {
     public static final String MOTHER = "Mother";
     public static final String BIRTHWEIGHT = "BirthWeight";
     public static final String GESTATIONAL_AGE = "gestationalAge";
+    public static final String TOTAL = "total";
     public static final String STATE_OF_BABY = "stateOfBaby";
     public static final String GENERAL_CONDITION_OF_MOTHER = "generalConditionOfMother";
 
@@ -85,6 +86,9 @@ public class Constants {
     public static final String BREAST_CONDITION_NOTES = "BreastConditionCondition";
     public static final String INVOLUTIONS_OF_THE_UTERUS_NOTES = "InvolutionsOfTheUterusCondition";
     public static final String PRESENTING_COMPLAINTS = "PresentingComplaints";
+    public static final String APGAR_SCORE_ONE_MINUTE = "apgarScoreOneMinuteDTO";
+    public static final String APGAR_SCORE_FIVE_MINUTE = "apgarScoreFiveMinuteDTO";
+    public static final String APGAR_SCORE_TEN_MINUTE = "apgarScoreTenMinuteDTO";
     public static final String NEONATE_OUTCOME = "neonateOutcome";
     public static final String OBSTETRIC_EXAMINATION = "ObstetricExaminations";
     public static final String PREGNANCY_HISTORY = "PregnancyHistory";

@@ -19,11 +19,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -172,8 +172,8 @@ public class LabourServiceImpl implements LabourService {
         Observation observation = fhirAssessmentMapper.setObservation(motherDTO.getEncounter(),
                 Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW);
 
-        Observation signs = fhirAssessmentMapper.createPregnancyHistoryObservation(motherDTO.getSigns(), motherDTO.getEncounter().getPatientReference(),
-                motherDTO.getId(), Constants.SIGNS);
+        Observation signs = fhirAssessmentMapper.createSignObservation(motherDTO.getSigns(), motherDTO.getEncounter().getPatientReference(),
+                motherDTO.getEncounter().getId(), Constants.SIGNS);
         if (!Objects.isNull(signs)) {
             String signsRef = fhirAssessmentMapper.addObservationToBundle(signs, bundle,
                     motherDTO.getEncounter().getProvenance());
@@ -192,17 +192,17 @@ public class LabourServiceImpl implements LabourService {
                 CodeDetailsConstants.STATE_OF_THE_PERINEUM,
                 observation.getComponent());
 
-        Observation riskFactors = fhirAssessmentMapper.createPregnancyHistoryObservation(motherDTO.getRiskFactors(),
+        Observation riskFactors = fhirAssessmentMapper.createSignObservation(motherDTO.getRiskFactors(),
                 motherDTO.getEncounter().getPatientReference(),
-                motherDTO.getId(), Constants.RISK_FACTORS);
+                motherDTO.getEncounter().getId(), Constants.RISK_FACTORS);
         if (!Objects.isNull(riskFactors)) {
             String riskFactorsRef = fhirAssessmentMapper.addObservationToBundle(riskFactors, bundle, motherDTO.getEncounter().getProvenance());
             observation.addHasMember(new Reference(riskFactorsRef));
         }
 
-        Observation status = fhirAssessmentMapper.createPregnancyHistoryObservation(motherDTO.getStatus(),
+        Observation status = fhirAssessmentMapper.createSignObservation(motherDTO.getStatus(),
                 motherDTO.getEncounter().getPatientReference(),
-                motherDTO.getId(), Constants.STATUS);
+                motherDTO.getEncounter().getId(), Constants.STATUS);
         if (!Objects.isNull(status)) {
             String statusRef = fhirAssessmentMapper.addObservationToBundle(status, bundle, motherDTO.getEncounter().getProvenance());
             observation.addHasMember(new Reference(statusRef));
@@ -247,8 +247,8 @@ public class LabourServiceImpl implements LabourService {
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(neonateDTO.getEncounter(),
                 Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW);
-
-        Observation signs = fhirAssessmentMapper.createPregnancyHistoryObservation(neonateDTO.getSigns(), neonateDTO.getEncounter().getPatientReference(),
+        
+        Observation signs = fhirAssessmentMapper.createSignObservation(neonateDTO.getSigns(), neonateDTO.getEncounter().getPatientReference(),
                 neonateDTO.getEncounter().getId(), Constants.SIGNS);
         if (!Objects.isNull(signs)) {
             String signsRef = fhirAssessmentMapper.addObservationToBundle(signs, bundle,
@@ -271,6 +271,31 @@ public class LabourServiceImpl implements LabourService {
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getGestationalAge(),
                 CodeDetailsConstants.GESTATIONAL_AGE,
                 observation.getComponent());
+
+        Observation apgarScoreOneMinute = fhirAssessmentMapper.createApgarOneMinuteObservationComponent(neonateDTO.getApgarScoreOneMinuteDTO(), neonateDTO.getEncounter().getPatientReference(),
+                neonateDTO.getEncounter().getId(), Constants.APGAR_SCORE_ONE_MINUTE);
+        if (!Objects.isNull(apgarScoreOneMinute)) {
+            String apgarScoreRef = fhirAssessmentMapper.addObservationToBundle(apgarScoreOneMinute, bundle,
+                    neonateDTO.getEncounter().getProvenance());
+            observation.addHasMember(new Reference(apgarScoreRef));
+
+        }
+
+        Observation apgarScoreFiveMinute = fhirAssessmentMapper.createApgarFiveMinuteObservationComponent(neonateDTO.getApgarScoreFiveMinuteDTO(), neonateDTO.getEncounter().getPatientReference(),
+                neonateDTO.getEncounter().getId(), Constants.APGAR_SCORE_FIVE_MINUTE);
+        if (!Objects.isNull(apgarScoreFiveMinute)) {
+            String apgarScoreRef = fhirAssessmentMapper.addObservationToBundle(apgarScoreFiveMinute, bundle,
+                    neonateDTO.getEncounter().getProvenance());
+            observation.addHasMember(new Reference(apgarScoreRef));
+        }
+
+        Observation apgarScoreTenMinute = fhirAssessmentMapper.createApgarTenMinuteObservationComponent(neonateDTO.getApgarScoreTenMinuteDTO(), neonateDTO.getEncounter().getPatientReference(),
+                neonateDTO.getEncounter().getId(), Constants.APGAR_SCORE_TEN_MINUTE);
+        if (!Objects.isNull(apgarScoreTenMinute)) {
+            String apgarScoreRef = fhirAssessmentMapper.addObservationToBundle(apgarScoreTenMinute, bundle,
+                    neonateDTO.getEncounter().getProvenance());
+            observation.addHasMember(new Reference(apgarScoreRef));
+        }
 
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getStateOfBaby(),
                 CodeDetailsConstants.STATE_OF_BABY,
@@ -475,6 +500,13 @@ public class LabourServiceImpl implements LabourService {
                                 if ((Constants.GESTATIONAL_AGE.equals(component.getCode().getText()))) {
                                     neonateDTO.setGestationalAge(component.getValueQuantity().getValue().intValue());
 
+                                }
+                            });
+                        }
+                        if (Constants.APGAR_SCORE_FIVE_MINUTE.equals(identifier.getValue())) {
+                            observation.getComponent().forEach(component -> {
+                                if ((Constants.TOTAL.equals(component.getCode().getText()))) {
+                                    neonateDTO.setTotal(component.getValueQuantity().getValue().intValue());
                                 }
                             });
                         }

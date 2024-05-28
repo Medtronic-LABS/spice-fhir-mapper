@@ -41,6 +41,7 @@ public interface MedicalReviewPregnancyANCService {
      */
      Map<String, String> createMedicalReview(@RequestBody MedicalReviewPregnancyDTO medicalReviewDTO);
 
+
     /**
      * Retrieves pregnancy summary details for a medical review based on the given identifier.
      * <p>

@@ -39,4 +39,5 @@ public class PregnancyAncDetailsDTO {
     private Double diastolic;
 
     private Double weight;
+
 }

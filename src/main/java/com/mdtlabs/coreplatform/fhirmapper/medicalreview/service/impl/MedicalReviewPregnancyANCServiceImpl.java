@@ -1,9 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
@@ -19,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
@@ -128,6 +126,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         }
         return responseMap;
     }
+
     /**
      * {@inheritDoc}
      */
@@ -147,7 +146,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         observation.setComponent(createComponentsForPregnancySummary(observation, medicalReviewDTO.getPregnancyDetails()));
 
         Observation presentingComplaints = fhirAssessmentMapper.createSignsObservation(medicalReviewDTO.getPresentingComplaints(), medicalReviewDTO.getEncounter().getPatientReference(),
-                medicalReviewDTO.getId(), Constants.PRESENTING_COMPLAINTS, medicalReviewDTO.getPresentingComplaintsNotes());
+                medicalReviewDTO.getEncounter().getId(), Constants.PRESENTING_COMPLAINTS, medicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplaints)) {
             String presentingComplainsRef = fhirAssessmentMapper.addObservationToBundle(presentingComplaints, bundle,
                     medicalReviewDTO.getEncounter().getProvenance());
@@ -156,17 +155,17 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
         Observation obstetricExamination = fhirAssessmentMapper.createSignsObservation(medicalReviewDTO.getObstetricExaminations(),
                 medicalReviewDTO.getEncounter().getPatientReference(),
-                medicalReviewDTO.getId(), Constants.OBSTETRIC_EXAMINATION, medicalReviewDTO.getObstetricExaminationNotes());
+                medicalReviewDTO.getEncounter().getId(), Constants.OBSTETRIC_EXAMINATION, medicalReviewDTO.getObstetricExaminationNotes());
         if (!Objects.isNull(obstetricExamination)) {
             String obstetricExaminationRef = fhirAssessmentMapper.addObservationToBundle(obstetricExamination, bundle,
                     medicalReviewDTO.getEncounter().getProvenance());
             observation.addHasMember(new Reference(obstetricExaminationRef));
         }
 
-        if(null != medicalReviewDTO.getPregnancyHistory()) {
+        if (null != medicalReviewDTO.getPregnancyHistory()) {
             Observation pregnancyHistory = fhirAssessmentMapper.createSignsObservation(medicalReviewDTO.getPregnancyHistory(),
                     medicalReviewDTO.getEncounter().getPatientReference(),
-                    medicalReviewDTO.getId(), Constants.PREGNANCY_HISTORY, medicalReviewDTO.getPregnancyHistoryNotes());
+                    medicalReviewDTO.getEncounter().getId(), Constants.PREGNANCY_HISTORY, medicalReviewDTO.getPregnancyHistoryNotes());
             if (!Objects.isNull(pregnancyHistory)) {
                 String pregnancyHistoryRef = fhirAssessmentMapper.addObservationToBundle(pregnancyHistory, bundle, medicalReviewDTO.getEncounter().getProvenance());
                 observation.addHasMember(new Reference(pregnancyHistoryRef));
@@ -368,6 +367,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 .collect(Collectors.toList());
     }
 
+
     /**
      * {@inheritDoc}
      */
@@ -378,9 +378,11 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         MedicalReviewPregnancySummaryDetailsDTO pregnancySummary = null;
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
-            pregnancySummary = getPregnancyMedicalReviewDetails(encounter.getId()); 
-            pregnancySummary.setDateOfReview(encounter.getPeriod().getStart());   
+            pregnancySummary = getPregnancyMedicalReviewDetails(encounter.getId());
+            pregnancySummary.setDateOfReview(encounter.getPeriod().getStart());
         }
-        return pregnancySummary;       
+        return pregnancySummary;
     }
+
 }
+

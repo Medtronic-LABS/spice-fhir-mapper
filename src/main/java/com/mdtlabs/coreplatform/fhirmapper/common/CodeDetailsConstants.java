@@ -20,6 +20,12 @@ public class CodeDetailsConstants {
     public static final String OWNED_AN_IMPROVED_LATRINE = "ownedAnImprovedLatrine";
     public static final String BED_NET_COUNT = "bedNetCount";
     public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
+    public static final String ACTIVITY = "activity";
+    public static final String PULSE = "pulse";
+    public static final String GRIMACE = "grimace";
+    public static final String APPEARANCE = "appearance";
+    public static final String RESPIRATION = "respiration";
+    public static final String TOTAL = "total";
     public static final String BMI = "bmi";
     public static final String FUNDAL_HEIGHT = "FundalHeight";
     public static final String FETAL_HEART_RATE = "FetalHeartRate";
@@ -52,7 +58,6 @@ public class CodeDetailsConstants {
     public static final String NO_OF_NEONATES = "noOfNeonates";
     public static final String DATE_OF_DELIVERY = "dateOfDelivery";
     public static final String HEIGHT = "height";
-    public static final String PULSE = "pulse";
     public static final String WEIGHT = "Weight";
     public static final String SYSTOLIC = "Systolic";
     public static final String DIASTOLIC = "Diastolic";

@@ -2,7 +2,6 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import lombok.Data;
 
-import java.util.Date;
 import java.util.List;
 
 /**
@@ -36,5 +35,13 @@ public class NeonateDTO {
     private String patientReference;
 
     private String patientStatus;
+
+    private List<APGARScoreDTO> apgarScoreOneMinuteDTO;
+
+    private List<APGARScoreDTO> apgarScoreFiveMinuteDTO;
+
+    private List<APGARScoreDTO> apgarScoreTenMinuteDTO;
+
+    private int total;
 
 }

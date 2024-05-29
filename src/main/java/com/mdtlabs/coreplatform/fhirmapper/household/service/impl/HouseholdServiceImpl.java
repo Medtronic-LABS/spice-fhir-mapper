@@ -374,12 +374,13 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return HouseholdMemberDTO object
      */
     public HouseholdMemberDTO getChildMemberByMotherId(String patientId) {
+        HouseholdMemberDTO householdMemberDTO = null;
         List<HouseholdMemberDTO> householdMemberDTOS = fhirMapper.toHouseholdMembers(
                 getRelatedPersonByPatientId(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL, patientId));
-        if (!Objects.isNull(householdMemberDTOS) && householdMemberDTOS.isEmpty()) {
-            throw new DataNotFoundException(1007);
+        if (!Objects.isNull(householdMemberDTOS) && !householdMemberDTOS.isEmpty()) {
+            householdMemberDTO = householdMemberDTOS.getFirst();
         }
-        return householdMemberDTOS.getFirst();
+        return householdMemberDTO;
     }
 
     /**

@@ -22,6 +22,7 @@ public class Constants {
     public static final String FORWARD_SLASH = "/";
     public static final String COMMA = ",";
     public static final String VERTICAL_BAR = "|";
+    public static final String HIGHFIN = "-";
     public static final int ZERO = 0;
     public static final long SEVEN = 7;
     public static final long SIXTEEN = 16;
@@ -73,6 +74,7 @@ public class Constants {
     public static final String IS_TAKEN_TO_CLINIC = "isTakenToClinic";
     public static final String ICCM = "ICCM";
     public static final String RMNCH = "RMNCH";
+    public static final String RMNCH_VISIT_DATE = "RMNCHVisitDate";
     public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
     public static final String ANC_MEDICAL_REVIEW= "AncMedicalReview";
     public static final String PNC_MEDICAL_REVIEW = "PncMedicalReview";
@@ -242,9 +244,15 @@ public class Constants {
     public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
     public static final String GET_PATIENT_WITH_OBSERVATION_PARAMS = "Observation?identifier=%s|%s&subject:_id=%s";
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";
-    public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s";
+    public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
+            "&status=preliminary";
+    public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_sort=-_id&subject=%s";
+    public static final String SERVICE_REQUEST_STATUS_NOT_COMPLETE_QUERY = "&status=on-hold,active";
+    public static final String SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY = "&identifier=%s|%s";
+    public static final String SERVICE_REQUEST_STATUS_REQUISITION_QUERY = "&requisition=%s|%s";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";
-    public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s";
+    public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
+            "&status=preliminary";
     public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:recorded=ge%s";
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
     public static final String UNDER_TWO_MONTHS = "under2months";

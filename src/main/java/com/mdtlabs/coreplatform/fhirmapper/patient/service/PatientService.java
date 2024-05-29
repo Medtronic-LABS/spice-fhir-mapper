@@ -87,7 +87,7 @@ public interface PatientService {
      * @return List of Tickets
      */
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
-                                                   boolean createRecord);
+                                                   boolean createRecord, boolean updatePrevious);
 
     /**
      * Creates patient diagnosis.

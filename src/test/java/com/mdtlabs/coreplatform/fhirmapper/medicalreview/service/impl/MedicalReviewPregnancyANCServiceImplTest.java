@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,14 +86,17 @@ class MedicalReviewPregnancyANCServiceImplTest {
         RequestDTO requestDTO = new RequestDTO();
         Observation observation = new Observation();
         observation.getCode().setText(Constants.WEIGHT);
+        List<String> types = new ArrayList<>();
+        types.add(requestDTO.getType());
         observation.getValueQuantity().setValue(Constants.ONE);
-        when(fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), requestDTO.getType())).thenReturn(
-                observation);
+        Bundle bundle = new Bundle().addEntry(new Bundle.BundleEntryComponent());
+        when(fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), types)).thenReturn(
+                bundle);
         Map<String, Double> response = medicalReviewPregnancyANCService.getPatientWeight(requestDTO);
         assertNotNull(response);
 
-        when(fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), requestDTO.getType())).thenReturn(
-                null);
+        when(fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), types)).thenReturn(
+                new Bundle());
         response = medicalReviewPregnancyANCService.getPatientWeight(requestDTO);
         assertNotNull(response);
     }
@@ -101,18 +105,20 @@ class MedicalReviewPregnancyANCServiceImplTest {
     void getPatientBp() {
         RequestDTO requestDTO = new RequestDTO();
         Observation observation = new Observation();
-
+        List<String> types = new ArrayList<>();
+        types.add(requestDTO.getType());
         Observation.ObservationComponentComponent observationComponentComponent = new Observation.ObservationComponentComponent();
         observationComponentComponent.getCode().setText(Constants.BP);
         observationComponentComponent.getValueQuantity().setValue(Constants.ONE);
         observation.addComponent(observationComponentComponent);
-        when(fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), requestDTO.getType())).thenReturn(
-                observation);
+        Bundle bundle = new Bundle().addEntry(new Bundle.BundleEntryComponent());
+        when(fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), types)).thenReturn(
+                bundle);
         Map<String, Double> response = medicalReviewPregnancyANCService.getPatientBp(requestDTO);
         assertNotNull(response);
 
-        when(fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), requestDTO.getType())).thenReturn(
-                null);
+        when(fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), types)).thenReturn(
+                new Bundle());
         response = medicalReviewPregnancyANCService.getPatientBp(requestDTO);
         assertNotNull(response);
     }

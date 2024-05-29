@@ -1,6 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
@@ -103,11 +107,15 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, Double> getPatientWeight(RequestDTO requestDTO) {
         Map<String, Double> responseMap = new HashMap<>();
-        Observation observation = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(),
-                requestDTO.getType());
-        if (!Objects.isNull(observation)) {
+        List<String> types = new ArrayList<>();
+        types.add(requestDTO.getType());
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(),
+                types);
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
         }
+
         return responseMap;
     }
 
@@ -117,9 +125,12 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, Double> getPatientBp(RequestDTO requestDTO) {
         Map<String, Double> responseMap = new HashMap<>();
-        Observation observation = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(),
-                requestDTO.getType());
-        if (!Objects.isNull(observation)) {
+        List<String> types = new ArrayList<>();
+        types.add(requestDTO.getType());
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(),
+                types);
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             observation.getComponent().forEach(component -> {
                 responseMap.put(component.getCode().getText(), component.getValueQuantity().getValue().doubleValue());
             });

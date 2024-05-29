@@ -700,7 +700,7 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(note)) {
             observation.addNote(new Annotation().setText(note));
         }
-        observation.getCode().setText(identifier);
+        observation.setCode(fhirUtils.setCodes(identifier));
         observation.setSubject(new Reference(patient));
         signs.forEach(sign -> {
             createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
@@ -859,7 +859,7 @@ public class FhirAssessmentMapper {
         serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getCreatedAt());
         serviceRequest.setPatientInstruction(referralDetailsDTO.getReferredReason());
         serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));
-        serviceRequest.getOccurrenceDateTimeType().setValue(referralDetailsDTO.getNextVisitDate());
+        serviceRequest.setOccurrence(new DateTimeType(referralDetailsDTO.getNextVisitDate()));
 
         //Add current organization
         serviceRequest.setRequester(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
@@ -992,23 +992,47 @@ public class FhirAssessmentMapper {
     public void createValueObservation(ObservationDTO observationDto, Bundle bundle) {
         // Create a new bundle for transaction
         Bundle.HTTPVerb verb = Bundle.HTTPVerb.PUT;
+        Observation observation;
         // Generate a unique identifier for the observation
         String id = fhirUtils.getUniqueId();
         String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, id);
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, url);
-        Observation observation = getPatientBasicDetails(observationDto.getEncounter().getMemberId(),
-                observationDto.getType());
-        if (Objects.isNull(observation)) {
+        List<String> types = new ArrayList<>();
+        types.add(observationDto.getType());
+        Bundle basicDetails = getPatientBasicDetails(observationDto.getEncounter().getMemberId(),
+                types);
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            observation = (Observation) basicDetails.getEntry().getFirst().getResource();
+            id = fhirUtils.getIdFromHistoryUrl(observation.getId());
+            url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, id);
+        } else {
             verb = Bundle.HTTPVerb.POST;
             observation = setObservation(observationDto.getEncounter(), observationDto.getType(),
                     Constants.PATIENT_VITAL_INFORMATION);
-        } else {
-            id = fhirUtils.getIdFromHistoryUrl(observation.getId());
-            url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, id);
         }
         setValuesToObservation(observationDto, observation);
         fhirUtils.setBundle(url, fullUrl, verb, observation, bundle);
+    }
+
+    /**
+     * Update Vital Observation status to finished
+     * @param types type of the assessment
+     * @param bundle Bundle object
+     * @param memberId Member value
+     * @param provenanceDTO Object
+     */
+    public void updateVitalObservationsStatus(List<String> types, Bundle bundle, String memberId,
+                                              ProvenanceDTO provenanceDTO) {
+        Bundle observationValues = getPatientBasicDetails(memberId, types);
+        observationValues.getEntry().forEach(entry -> {
+            Observation observation = (Observation) entry.getResource();
+            observation.setStatus(Observation.ObservationStatus.FINAL);
+            String id = observation.getIdPart();
+            String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, id);
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, observation, bundle, provenanceDTO);
+        });
     }
 
     /**
@@ -1033,21 +1057,16 @@ public class FhirAssessmentMapper {
      * Get Patient Basic Details
      *
      * @param memberId memberId
-     * @param type     category
+     * @param types category
      * @return Observation
      */
-    public Observation getPatientBasicDetails(String memberId, String type) {
+    public Bundle getPatientBasicDetails(String memberId, List<String> types) {
         String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS,
-                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, type,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, types),
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
-        Observation observation = null;
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search().byUrl(url)
+        return client.search().byUrl(url)
                 .returnBundle(Bundle.class).execute();
-        if (bundle.getTotal() > Constants.ZERO) {
-            observation = (Observation) bundle.getEntry().getFirst().getResource();
-        }
-        return observation;
     }
 
     /**

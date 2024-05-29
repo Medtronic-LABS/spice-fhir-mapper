@@ -549,7 +549,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         IccmResponseDTO response = new IccmResponseDTO();                                                         
         if (!Objects.isNull(request.getEncounterId())) {
             Bundle bundle = client.search()
-                    .byUrl(String.format(Constants.MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY, request.getPatientId(),
+                    .byUrl(String.format(Constants.MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY, request.getPatientReference(),
                             request.getEncounterId())).returnBundle(Bundle.class).execute();
             if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
                 bundle.getEntry().forEach(resource -> {
@@ -602,7 +602,8 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             } else if (component.getValue() instanceof StringType) {
                 value = component.getValueStringType();
             }
-            dataMap.put(Constants.TITLE, fhirUtils.getCodeDetails().get(keyName));
+            dataMap.put(Constants.TITLE, !Objects.isNull(fhirUtils.getCodeDetails().get(keyName)) ?
+                    fhirUtils.getCodeDetails().get(keyName).getText() : null);
             dataMap.put(Constants.VALUE, value);
             componentResponse.add(dataMap);
         });

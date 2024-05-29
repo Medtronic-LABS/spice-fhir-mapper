@@ -106,7 +106,7 @@ public class PatientController {
     @PostMapping("/referral-tickets/create")
     public ReferralDetailsDTO createReferralTicket(@RequestBody ReferralDetailsDTO referralTicketDTO) {
         return patientService.createReferralTicket(referralTicketDTO,
-                new Bundle().setType(Bundle.BundleType.TRANSACTION), Boolean.TRUE);
+                new Bundle().setType(Bundle.BundleType.TRANSACTION), Boolean.TRUE, Boolean.TRUE);
     }
 
     /**

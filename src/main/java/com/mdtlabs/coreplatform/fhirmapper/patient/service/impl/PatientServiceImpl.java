@@ -156,7 +156,7 @@ public class PatientServiceImpl implements PatientService {
                 url = StringUtil.concatString(url,
                         String.format(Constants.PATIENT_PHONE_SEARCH_PARAM, patientRequestDTO.getSearchText()));
                 phoneUrl = StringUtil.concatString(phoneUrl, String.format(Constants.PATIENT_IDENTIFIER_SEARCH_PARAM,
-                        FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientRequestDTO.getSearchText()));
+                        patientRequestDTO.getSearchText()));
                 getMergedBundle(getPatientListByUrl(url), bundle);
                 getMergedBundle(getPatientListByUrl(phoneUrl), bundle);
             }
@@ -341,13 +341,11 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, nameUrl);
             getMergedBundle(getPatientListByUrl(url), groupValue);
         } else if (CommonUtil.isAllNumeric(patientRequestDTO.getSearchText())) {
-            String patientIdUrl = StringUtil.concatString(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, Constants.VERTICAL_BAR,
-                    patientRequestDTO.getSearchText());
             String patientIdParam = StringUtil.concatString(String.format(Constants.RELATED_PERSON_LIST_PARAMS,
                             FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                             String.join(Constants.COMMA, patientRequestDTO.getVillageIds()),
                             patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
-                    String.format(Constants.PATIENT_PARAMS_PATIENT_ID, patientIdUrl));
+                    String.format(Constants.PATIENT_PARAMS_PATIENT_ID, patientRequestDTO.getSearchText()));
             String telecomParam = StringUtil.concatString(String.format(Constants.RELATED_PERSON_LIST_PARAMS,
                             FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                             String.join(Constants.COMMA, patientRequestDTO.getVillageIds()),

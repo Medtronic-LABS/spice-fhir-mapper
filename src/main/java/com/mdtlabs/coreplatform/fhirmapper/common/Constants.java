@@ -227,8 +227,8 @@ public class Constants {
     public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
     public static final String PATIENT_REFERENCE_FILTER_PARAM = "&_id:not=%s";
     public static final String PATIENT_NAME_SEARCH_PARAM = "&subject.name=%s";
-    public static final String PATIENT_PHONE_SEARCH_PARAM = "&subject.phone=%s";
-    public static final String PATIENT_IDENTIFIER_SEARCH_PARAM = "&subject.identifier=%s|%s";
+    public static final String PATIENT_PHONE_SEARCH_PARAM = "&subject.phone-search=%s";
+    public static final String PATIENT_IDENTIFIER_SEARCH_PARAM = "&subject.patient-id-search=%s";
     public static final String PATIENT_VISIT_DATE_FILTER = "&occurrence=ge%s&occurrence=le%s";
     public static final Map<String, String> PATIENT_STATUS_FHIR_FILTER_MAPPING = Map.of(Constants.REFERRED, Constants.ACTIVE,
             Constants.ON_TREATMENT, Constants.ON_HOLD);
@@ -236,8 +236,8 @@ public class Constants {
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_count=%s&_getpagesoffset=%s";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
     public static final String PATIENT_PARAMS_NAME = "&name=%s";
-    public static final String PATIENT_PARAMS_TELECOM = "&phone=%s";
-    public static final String PATIENT_PARAMS_PATIENT_ID = "&identifier=%s";
+    public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";
+    public static final String PATIENT_PARAMS_PATIENT_ID = "&patient-id-search=%s";
     public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
     public static final String GET_PATIENT_WITH_OBSERVATION_PARAMS = "Observation?identifier=%s|%s&subject:_id=%s";
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s|%s&_getpagesoffset=%s&_count=%s&_sort=_id";

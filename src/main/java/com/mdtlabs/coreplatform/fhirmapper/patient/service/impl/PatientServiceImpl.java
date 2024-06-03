@@ -288,7 +288,7 @@ public class PatientServiceImpl implements PatientService {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         Bundle bundle = client.search().forResource(Encounter.class).where(Encounter.IDENTIFIER.exactly()
                         .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                                List.of(Constants.ANC_MEDICAL_REVIEW, Constants.PNC_CHILD_MEDICAL_REVIEW,
+                                List.of(Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PNC_CHILD_MEDICAL_REVIEW,
                                         Constants.PNC_MOTHER_MEDICAL_REVIEW))).where(Encounter.SUBJECT.hasId(id)).sort()
                 .descending(Encounter.RES_ID).returnBundle(Bundle.class).execute();
         PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
@@ -306,7 +306,7 @@ public class PatientServiceImpl implements PatientService {
             Encounter encounter = (Encounter) entry.getResource();
             encounter.getIdentifier().forEach(identifier -> {
                 if (Objects.isNull(pregnancyDetailsDTO.getAncVisitMedicalReview()) &&
-                        Constants.ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                        Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
                     pregnancyDetailsDTO.setAncVisitMedicalReview(getVisitNumber(encounter));
                 } else if (Objects.isNull(pregnancyDetailsDTO.getChildHoodVisitMedicalReview()) &&
                         Constants.PNC_CHILD_MEDICAL_REVIEW.equals(identifier.getValue())) {
@@ -655,9 +655,6 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
                                                    boolean createRecord, boolean updatePrevious) {
-        if (Objects.isNull(referralTicketDTO.getPatientReference())) {
-            throw new Validation(2002);
-        }
         String uuidServiceRequest = fhirUtils.getUniqueId();
         String id = StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest),
                 Constants.FORWARD_SLASH,
@@ -1042,14 +1039,16 @@ public class PatientServiceImpl implements PatientService {
         }
         if (Objects.isNull(patient)) {
             patient = getPatientById(patientId);
-            Patient patientWithPregnancy = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus,
-                    patient);
-            fhirUtils.setBundleUsingId(patientWithPregnancy.getIdPart(),
-                    Constants.EMPTY_SPACE,
-                    Bundle.HTTPVerb.PUT,
-                    patientWithPregnancy,
-                    bundle,
-                    provenanceDTO);
+            if( Objects.nonNull(patient)) {
+                Patient patientWithPregnancy = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus,
+                        patient);
+                fhirUtils.setBundleUsingId(patientWithPregnancy.getIdPart(),
+                        Constants.EMPTY_SPACE,
+                        Bundle.HTTPVerb.PUT,
+                        patientWithPregnancy,
+                        bundle,
+                        provenanceDTO);
+            }
         }
         RelatedPerson relatedPerson = (RelatedPerson) fhirAssessmentMapper.setPregnancyStatus(
                 pregnancyStatus,

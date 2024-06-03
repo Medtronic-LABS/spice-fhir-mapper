@@ -16,7 +16,6 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.DomainResource;
-import org.hl7.fhir.r4.model.Element;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
@@ -29,9 +28,6 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.ResourceType;
-import org.hl7.fhir.r4.model.StringType;
-import org.hl7.fhir.r4.model.StructureDefinition;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -250,7 +246,7 @@ public class FhirMapper {
         }
 
         if (Objects.nonNull(member.getIsPregnant())) {
-            setIsPregnant(member, relatedPerson);
+            setPregnancyStatus(member.getIsPregnant(), relatedPerson);
         }
 
         return relatedPerson;
@@ -290,28 +286,38 @@ public class FhirMapper {
     }
 
     /**
-     * Set the pregnancy status for a given RelatedPerson resource in FHIR.
+     * Set the pregnancy status of a Patient or a RelatedPerson resource.
+     * It checks if the resource already has a pregnancy status extension. If it does, it updates the value.
+     * If it doesn't, it creates a new extension and adds it to the resource.
      *
-     * @param memberDTO The HouseholdMemberDTO object containing the member details.
-     * @param relatedPerson The RelatedPerson resource to which the pregnancy extension is to be added.
+     * @param status   The pregnancy status to be set. It is a Boolean value.
+     * @param resource The FHIR resource (RelatedPerson) to which the pregnancy status is to be set.
      */
-    public void setIsPregnant(HouseholdMemberDTO memberDTO, RelatedPerson relatedPerson) {
-        if (memberDTO.getIsPregnant()) {
-            Extension extension = new Extension();
-            extension.setUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
-            extension.setValue(new BooleanType(memberDTO.getIsPregnant()));
-            relatedPerson.addExtension(extension);
+    public void setPregnancyStatus(Boolean status, RelatedPerson resource) {
+        boolean hasPregnantExtension = false;
+        for (Extension extension : resource.getExtension()) {
+            if (FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL.equals(extension.getUrl())) {
+                extension.setValue(new BooleanType(status));
+                hasPregnantExtension = true;
+            }
+        }
+        if (!hasPregnantExtension) {
+            Extension extension = createIsPregnantExtension();
+            extension.setValue(new BooleanType(status));
+            resource.addExtension(extension);
         }
     }
 
-    /*
-    * Get extension
-    * if extension null
-    * create
-    * else
-    * extes.sv
+    /**
+     * Create a new FHIR extension for indicating pregnancy status.
+     *
+     * @return The newly created FHIR extension.
      */
-
+    private Extension createIsPregnantExtension() {
+        Extension extension = new Extension();
+        extension.setUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
+        return extension;
+    }
 
     /**
      * This method is to set GroupCharacteristicComponent and relatedPerson person reference

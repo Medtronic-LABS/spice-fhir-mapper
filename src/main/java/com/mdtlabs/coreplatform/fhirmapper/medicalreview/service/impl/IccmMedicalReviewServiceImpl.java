@@ -455,11 +455,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createNotes(String title, String notes, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(), title, title);
-        if (StringUtils.isEmpty(notes)) {
-            CodeableConcept codeableConcept = new CodeableConcept();
-            codeableConcept.setText(notes);
-            observation.setValue(codeableConcept);
-        }
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.setText(notes);
+        observation.setValue(codeableConcept);
         return observation;
     }
 

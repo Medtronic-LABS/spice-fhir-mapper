@@ -13,6 +13,8 @@ import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Practitioner;
+import org.hl7.fhir.r4.model.PractitionerRole;
+import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +24,7 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -214,7 +217,7 @@ public class UserServiceImpl implements UserService {
      */
     private Practitioner mapPractitioner(Practitioner practitioner, UserRequestDTO userDTO) {
         HumanName name = practitioner.getName().isEmpty() ? new HumanName() : practitioner.getNameFirstRep();
-        if(name.hasGiven()) {
+        if (name.hasGiven()) {
             name.getGiven().clear();
         }
         name.addGiven(userDTO.getFirstName());
@@ -269,6 +272,10 @@ public class UserServiceImpl implements UserService {
                 .isEmpty() ? new ContactPoint() : organization.getTelecomFirstRep();
         phone.setValue(healthFacilityRequestDTO.getPhuFocalPersonNumber());
         phone.setSystem(ContactPoint.ContactPointSystem.PHONE);
+        phone.setUse(ContactPoint.ContactPointUse.WORK);
+        if (organization.getTelecom().isEmpty()) {
+            organization.addTelecom(phone);
+        }
 
         Address address = organization.getAddress().isEmpty() ? new Address() : organization.getAddressFirstRep();
         address.setDistrict(healthFacilityRequestDTO.getDistrict().getName());
@@ -277,6 +284,9 @@ public class UserServiceImpl implements UserService {
         address.setUse(Address.AddressUse.WORK);
         address.setType(Address.AddressType.BOTH);
         address.setText(healthFacilityRequestDTO.getAddress());
+        if (organization.getAddress().isEmpty()) {
+            organization.addAddress(address);
+        }
         return organization;
     }
 
@@ -299,7 +309,7 @@ public class UserServiceImpl implements UserService {
                 practitioner.setActive(Boolean.FALSE);
                 String url =
                         String.valueOf(ResourceType.Practitioner).concat(Constants.FORWARD_SLASH)
-                                .concat(fhirUtils.getIdFromHistoryUrl(practitioner.getId()));
+                                .concat(practitioner.getIdPart());
                 fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, requestBundle);
             });
         }

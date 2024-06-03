@@ -163,6 +163,12 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
 
         observation.setComponent(createComponentsForPregnancySummary(observation, medicalReviewDTO.getPregnancyDetails()));
+        if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getLastMenstrualPeriod())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(),
+                    Constants.LAST_MENSTRUAL_PERIOD,
+                    medicalReviewDTO.getPregnancyDetails().getLastMenstrualPeriod(),
+                    medicalReviewDTO.getEncounter().getPatientReference());
+        }
 
         Observation presentingComplaints = fhirAssessmentMapper.createSignsObservation(medicalReviewDTO.getPresentingComplaints(), medicalReviewDTO.getEncounter().getPatientReference(),
                 medicalReviewDTO.getEncounter().getId(), Constants.PRESENTING_COMPLAINTS, medicalReviewDTO.getPresentingComplaintsNotes());

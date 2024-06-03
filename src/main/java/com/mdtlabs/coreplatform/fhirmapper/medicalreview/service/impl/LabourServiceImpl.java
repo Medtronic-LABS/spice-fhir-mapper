@@ -719,12 +719,11 @@ public class LabourServiceImpl implements LabourService {
      * @return Bundle Object
      */
     private Bundle getEncounterDetails(String id, boolean includeObservation) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        IQuery<?> query = client.search().forResource(Encounter.class).where(Encounter.RES_ID.exactly().identifier(id));
+        String url = String.format(Constants.GET_ENCOUNTER_ID, id);
         if (includeObservation) {
-            query = query.revInclude(Observation.INCLUDE_ENCOUNTER);
+            url = StringUtil.concatString(url, Constants.REV_INCLUDE_ENCOUNTER_OBSERVATION);
         }
-        return query.returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**

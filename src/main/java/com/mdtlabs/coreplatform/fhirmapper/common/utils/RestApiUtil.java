@@ -70,6 +70,7 @@ public class RestApiUtil {
         headers.setContentType(MediaType.APPLICATION_JSON);
         return new HttpEntity<>(headers);
     }
+
     /**
      * Construct HttpEntity for request
      *

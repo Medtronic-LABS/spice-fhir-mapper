@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -21,7 +20,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -120,14 +118,12 @@ public class UserServiceImpl implements UserService {
      * @return The Practitioner object that matches the given ID and is active.
      */
     private Practitioner getUserById(String userId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return (Practitioner) client.search()
-                .forResource(Practitioner.class)
-                .where(Practitioner.RES_ID.exactly().code(userId))
-                .returnBundle(Bundle.class)
-                .execute()
-                .getEntryFirstRep()
-                .getResource();
+        Practitioner practitioner = null;
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS, userId));
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            practitioner = (Practitioner) entry.getResource();
+        }
+        return practitioner;
     }
 
     /**
@@ -139,14 +135,12 @@ public class UserServiceImpl implements UserService {
      * @return The Organization object that matches the given ID and is active.
      */
     private Organization getOrganizationById(String organizationId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return (Organization) client.search()
-                .forResource(Organization.class)
-                .where(Organization.RES_ID.exactly().code(organizationId))
-                .returnBundle(Bundle.class)
-                .execute()
-                .getEntryFirstRep()
-                .getResource();
+        Organization organization = null;
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS, organizationId));
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            organization = (Organization) entry.getResource();
+        }
+        return organization;
     }
 
     /**
@@ -294,14 +288,8 @@ public class UserServiceImpl implements UserService {
      * {@inheritDoc}
      */
     public void deleteUsers(List<String> userIds) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle responseBundle = client.search()
-                .forResource(Practitioner.class)
-                .where(Practitioner.RES_ID.exactly().codes(userIds))
-                .and(Practitioner.ACTIVE.exactly().code(Constants.STRING_TRUE))
-                .returnBundle(Bundle.class)
-                .execute();
-
+        Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS,
+                String.join(Constants.COMMA, userIds)));
         Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         if (!Objects.isNull(responseBundle) && !responseBundle.getEntry().isEmpty()) {
             responseBundle.getEntry().forEach(resource -> {

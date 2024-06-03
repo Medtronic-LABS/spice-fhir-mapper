@@ -84,7 +84,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         fhirUtils.initiateCodesMap();
         //Create Patient Reference
-        patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
+        if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())) {
+            patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
+        }
         String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
                 bundle, assessmentDTO.getAssessmentType(), null);
         assessmentDTO.setId(encounterId);

@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Group;
@@ -24,7 +23,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -345,11 +343,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return Bundle Object
      */
     private Bundle getRelatedPersonByPatientId(String system, String patientId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().forResource(RelatedPerson.class)
-                .where(RelatedPerson.IDENTIFIER.exactly().systemAndValues(system, patientId))
-                .sort().descending(RelatedPerson.RES_ID)
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, system, patientId));
     }
 
     /**
@@ -390,11 +384,8 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return Bundle Object
      */
     private Bundle getHouseholdByIds(List<String> groupIds) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().forResource(Group.class)
-                .where(Group.RES_ID.exactly().codes(groupIds))
-                .count(groupIds.size())
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(
+                String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, groupIds), groupIds.size()));
     }
 
     /**
@@ -404,11 +395,9 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getLocationByIds(List<String> locationIds) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().forResource(Location.class)
-                .where(Location.RES_ID.exactly().codes(locationIds))
-                .count(locationIds.size())
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(
+                String.format(Constants.GET_LOCATION_PARAMS, String.join(Constants.COMMA, locationIds),
+                        locationIds.size()));
     }
 
     /**
@@ -418,11 +407,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getDeviceByIds(List<String> deviceIds) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().forResource(Device.class)
-                .where(Device.RES_ID.exactly().codes(deviceIds))
-                .count(deviceIds.size())
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(String.format(Constants.DEVICE_LIST, String.join(Constants.COMMA, deviceIds), deviceIds.size()));
     }
 
     /**
@@ -432,11 +417,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getHouseholdMemberByIds(List<String> householdMemberIds) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().forResource(RelatedPerson.class)
-                .where(RelatedPerson.RES_ID.exactly().codes(householdMemberIds))
-                .count(householdMemberIds.size())
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, householdMemberIds), householdMemberIds.size()));
     }
 
     /**
@@ -446,9 +427,8 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     public HouseholdMemberDTO getHouseholdMemberById(String id) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search().forResource(RelatedPerson.class)
-                .where(RelatedPerson.RES_ID.exactly().identifier(id)).returnBundle(Bundle.class).execute();
+        String url = String.format(Constants.GET_MEMBER_ID, id);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
         return bundle.getEntry().isEmpty() ? null : fhirMapper.toHouseholdMember((RelatedPerson) bundle.getEntry().getFirst().getResource());
     }
 
@@ -469,9 +449,7 @@ public class HouseholdServiceImpl implements HouseholdService {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncedTime.toInstant().toString()));
         }
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().byUrl(url)
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**
@@ -491,9 +469,7 @@ public class HouseholdServiceImpl implements HouseholdService {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncedTime.toInstant().toString()));
         }
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().byUrl(url)
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**
@@ -807,23 +783,18 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getHouseHoldByCharacteristicText(String url) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().byUrl(url)
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**
      * {@inheritDoc}
      */
     public RelatedPerson getRelatedPersonByPatientId(String patientId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return (RelatedPerson) client.search()
-                .forResource(RelatedPerson.class)
-                .where(RelatedPerson.IDENTIFIER.exactly()
-                        .systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId))
-                .returnBundle(Bundle.class)
-                .execute()
-                .getEntryFirstRep()
-                .getResource();
+        RelatedPerson relatedPerson = null;
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId));
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            relatedPerson = (RelatedPerson) entry.getResource();
+        }
+        return relatedPerson;
     }
 }

@@ -250,6 +250,7 @@ public class Constants {
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=_id";
     public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
             "&status=preliminary";
+    public static final String UPDATE_ENCOUNTER_PARAMS = "Encounter?identifier=%s|%s&status=in-progress&subject=%s";
     public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_sort=-_id&subject=%s";
     public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s";
     public static final String SERVICE_REQUEST_STATUS_NOT_COMPLETE_QUERY = "&status=on-hold,active";
@@ -257,8 +258,29 @@ public class Constants {
     public static final String IDENTIFIER_QUERY = "&identifier=%s";
     public static final String SERVICE_REQUEST_STATUS_REQUISITION_QUERY = "&requisition=%s|%s";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=_id";
+    public static final String GET_HOUSEHOLD_MEMBER_PARAMS = "RelatedPerson?identifier=%s|%s&_sort=-_id";
+    public static final String GET_HOUSEHOLD_PARAMS = "Group?_id=%s&_count=%s";
+    public static final String GET_ENCOUNTER_ID = "Encounter?_id=%s";
+    public static final String GET_MEMBER_ID = "RelatedPerson?_id=%s";
+    public static final String GET_ENCOUNTER_BY_TYPE_ID = "Encounter?identifier=%s|%s&subject=%s&_sort=-_id&_count=1";
+    public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s" +
+            "&_count=1";
+    public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
+    public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
+    public static final String ID_WHERE = "&_id=%s";
+    public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
+
+    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter";
+    public static final String GET_LOCATION_PARAMS = "Location?_id=%s&_count=%s";
+    public static final String HOUSEHOLD_MEMBER_LIST = "RelatedPerson?_id=%s&_count=%s";
+    public static final String DEVICE_LIST = "Device?_id=%s&_count=%s";
+    public static final String PRACTIIONER_PARAMS = "Practitioner?_id=%s";
+    public static final String ORGANIZATION_PARAMS = "Organization?_id=%s";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
             "&status=preliminary";
+    public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
+            "&requisition=%s|%s&subject=%s" ;
+    public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s";
     public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:recorded=ge%s";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_sort=-_id";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";

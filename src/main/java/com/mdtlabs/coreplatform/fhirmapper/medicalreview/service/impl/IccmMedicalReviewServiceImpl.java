@@ -520,15 +520,13 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      * {@inheritDoc}
      */
     public IccmResponseDTO getMedicalReviewSummaryByEncounter(MedicalReviewRequestDTO request,
-                                                                 List<String> examinationNames) {
-        IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(),
-                UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
+                                                              List<String> examinationNames) {
         fhirUtils.initiateCodesMap();
-        IccmResponseDTO response = new IccmResponseDTO();                                                         
+        IccmResponseDTO response = new IccmResponseDTO();
         if (!Objects.isNull(request.getEncounterId())) {
-            Bundle bundle = client.search()
-                    .byUrl(String.format(Constants.MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY, request.getPatientReference(),
-                            request.getEncounterId())).returnBundle(Bundle.class).execute();
+            Bundle bundle = restApiUtil.getBatchRequest(
+                    String.format(Constants.MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY, request.getPatientReference(),
+                            request.getEncounterId()));
             if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
                 bundle.getEntry().forEach(resource -> {
                     Observation observation = (Observation) resource.getResource();

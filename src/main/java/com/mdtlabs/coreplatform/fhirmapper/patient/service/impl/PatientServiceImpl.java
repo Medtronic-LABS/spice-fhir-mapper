@@ -8,11 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.IQuery;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -37,7 +34,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
@@ -49,6 +45,7 @@ import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
@@ -217,8 +214,7 @@ public class PatientServiceImpl implements PatientService {
      * @return Bundle
      */
     private Bundle getPatientListByUrl(String url) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().byUrl(url).returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
 
@@ -305,9 +301,11 @@ public class PatientServiceImpl implements PatientService {
             pregnancyDetailsDTO.setLastMenstrualPeriod(pregnancyInfo.get(memberId).getLastMenstrualPeriod());
             pregnancyDetailsDTO.setEstimatedDeliveryDate(pregnancyInfo.get(memberId).getEstimatedDeliveryDate());
         }
-        setVisitCount(Constants.PREGNANCY_ANC_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
-        setVisitCount(Constants.PNC_MOTHER_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
-        setVisitCount(Constants.PNC_CHILD_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
+        if (!Objects.isNull(id)) {
+            setVisitCount(Constants.PREGNANCY_ANC_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
+            setVisitCount(Constants.PNC_MOTHER_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
+            setVisitCount(Constants.PNC_CHILD_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
+        }
         return pregnancyDetailsDTO;
     }
 
@@ -319,11 +317,9 @@ public class PatientServiceImpl implements PatientService {
      * @param pregnancyDetailsDTO PregnancyDetails
      */
     private void setVisitCount(String assessmentType, String id, PregnancyDetailsDTO pregnancyDetailsDTO) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search().forResource(Encounter.class).where(Encounter.IDENTIFIER.exactly()
-                        .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, assessmentType))
-                .where(Encounter.SUBJECT.hasId(id)).sort().descending(Encounter.RES_ID).returnBundle(Bundle.class)
-                .count(Constants.ONE).execute();
+        Bundle bundle = restApiUtil.getBatchRequest(
+                String.format(Constants.GET_ENCOUNTER_BY_TYPE_ID, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                        assessmentType, id));
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             Encounter encounter = (Encounter) entry.getResource();
             Long visitNumber = getVisitNumber(encounter);
@@ -360,11 +356,8 @@ public class PatientServiceImpl implements PatientService {
      * @return Bundle Object
      */
     public Bundle getPatientDetailsByPatientId(String id) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().forResource(Patient.class)
-                .where(Patient.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, id))
-                .returnBundle(Bundle.class)
-                .execute();
+        return restApiUtil.getBatchRequest(
+                String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, id));
     }
 
     /**
@@ -603,11 +596,7 @@ public class PatientServiceImpl implements PatientService {
      * @param householdMemberDTO patient Details
      */
     private void validatePatient(HouseholdMemberDTO householdMemberDTO) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search().forResource(Patient.class)
-                .where(Patient.IDENTIFIER.exactly()
-                        .systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId()))
-                .returnBundle(Bundle.class).execute();
+        Bundle bundle = getPatientDetailsByPatientId(householdMemberDTO.getPatientId());
         if (!bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(entry -> {
                 Patient patient = (Patient) entry.getResource();
@@ -722,22 +711,16 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Update Previous ServiceRequest status and authored on
      * @param referralDetailsDTO ticket Details
-     * @param bundle Bundle Object
      * @param currentServiceRequest new ServiceRequest
      */
     private ResponseEntity updatePreviousServiceRequest(ReferralDetailsDTO referralDetailsDTO,
                                               ServiceRequest currentServiceRequest) {
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle bundleEncounter = client.search().forResource(ServiceRequest.class)
-                .where(ServiceRequest.IDENTIFIER.exactly()
-                        .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                                referralDetailsDTO.getCategory()))
-                .where(ServiceRequest.PRIORITY.exactly().identifier(Constants.URGENT))
-                .where(ServiceRequest.REQUISITION.exactly()
-                        .systemAndValues(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, referralDetailsDTO.getType()))
-                .where(ServiceRequest.SUBJECT.hasId(referralDetailsDTO.getPatientReference()))
-                .returnBundle(Bundle.class).execute();
+        String requestUrl = String.format(Constants.PREVIOUS_SERVICE_REQUEST,
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                referralDetailsDTO.getCategory(), FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL,
+                referralDetailsDTO.getType(), referralDetailsDTO.getPatientReference());
+        Bundle bundleEncounter = restApiUtil.getBatchRequest(requestUrl);
         bundleEncounter.getEntry().forEach(entry -> {
             ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
             currentServiceRequest.setAuthoredOn(
@@ -751,7 +734,7 @@ public class PatientServiceImpl implements PatientService {
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, serviceRequest, bundle,
                     referralDetailsDTO.getProvenance());
         });
-        return bundle.getEntry().isEmpty() ? null :
+        return bundleEncounter.getEntry().isEmpty() ? null :
                 restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
     }
 
@@ -762,35 +745,26 @@ public class PatientServiceImpl implements PatientService {
      * @param serviceRequestId Service request Id
      * @return Bundle Object
      */
-    private Bundle getServiceRequestByPatientId(String patientFhirId, String serviceRequestId,
-                                                Boolean includeResources, String type) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        IQuery<?> query = client.search().forResource(ServiceRequest.class)
-                .sort().descending(ServiceRequest.RES_ID)
-                .where(ServiceRequest.SUBJECT.hasId(StringUtil.concatString(String.valueOf(ResourceType.Patient),
-                        Constants.FORWARD_SLASH, patientFhirId)));
+    private Bundle getServiceRequestByPatientId(String patientFhirId, String serviceRequestId, Boolean includeResources,
+                                                String type) {
+        String url = String.format(Constants.SERVICE_REQUEST_QUERY,
+                StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientFhirId));
 
         if (Boolean.TRUE.equals(includeResources)) {
-            query = query.include(ServiceRequest.INCLUDE_PERFORMER)
-                    .include(ServiceRequest.INCLUDE_ENCOUNTER).include(ServiceRequest.INCLUDE_SUBJECT)
-                    .revInclude(Provenance.INCLUDE_TARGET);
-        }
-
-        if (!Objects.isNull(patientFhirId)) {
-            query = query.where(ServiceRequest.SUBJECT.hasId(
-                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientFhirId)));
+            url = StringUtil.concatString(url, Constants.INCLUDE_SUB_RESOURCES);
         }
 
         if (!Objects.isNull(serviceRequestId)) {
-            query = query.where(ServiceRequest.RES_ID.exactly().identifier(
-                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, serviceRequestId)));
+            url = StringUtil.concatString(url, String.format(Constants.ID_WHERE,
+                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH,
+                            serviceRequestId)));
         }
 
         if (!Objects.isNull(type)) {
-            query = query.where(ServiceRequest.REQUISITION.exactly().systemAndValues(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, type));
+            url = StringUtil.concatString(url, String.format(Constants.SERVICE_REQUEST_STATUS_REQUISITION_QUERY,
+                    FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, type));
         }
-
-        return query.returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**
@@ -801,13 +775,11 @@ public class PatientServiceImpl implements PatientService {
      */
     private Bundle getServiceRequestByPatientId(String patientFhirId, String category, String type, String status,
                                                 String memberId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         String url = !Objects.isNull(patientFhirId) ? String.format(Constants.SERVICE_REQUEST_QUERY,
                 StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientFhirId)) :
                 String.format(Constants.SERVICE_REQUEST_QUERY_PERFORMER,
                         StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
                                 memberId));
-
         if (!Objects.isNull(status)) {
             url = String.format(StringUtil.concatString(url, Constants.SERVICE_REQUEST_STATUS_NOT_COMPLETE_QUERY));
         }
@@ -821,29 +793,7 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, String.format(Constants.SERVICE_REQUEST_STATUS_REQUISITION_QUERY,
                     FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, type));
         }
-        return client.search().byUrl(url).returnBundle(Bundle.class).execute();
-    }
-
-    /**
-     * Get patient Date of onset value from Encounter
-     * @param identifier type of the assessment
-     * @param patientId patientId
-     * @return date
-     */
-    private Date getPatientDateOfOnset(List<String> identifier, String patientId) {
-        Date dateOfOnSet = null;
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle bundleEncounter = client.search().forResource(Encounter.class)
-                .where(Encounter.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, identifier))
-                .where(Encounter.STATUS.exactly().identifier(Constants.IN_PROGRESS))
-                .where(Encounter.SUBJECT.hasId(patientId))
-                .sort().ascending(Encounter.RES_ID)
-                .returnBundle(Bundle.class).execute();
-        if (!bundleEncounter.getEntry().isEmpty()) {
-            Encounter encounter = (Encounter) bundleEncounter.getEntry().getFirst().getResource();
-            dateOfOnSet = encounter.getPeriod().getEnd();
-        }
-        return dateOfOnSet;
+        return restApiUtil.getBatchRequest(url);
     }
 
     /*
@@ -912,11 +862,7 @@ public class PatientServiceImpl implements PatientService {
             return new ArrayList<>();
         }
         fhirUtils.initiateCodesMap();
-        IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(),
-                UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search()
-                .byUrl(String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()))
-                .returnBundle(Bundle.class).execute();
+        Bundle bundle =  restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()));
         List<DiseaseDTO> diseases = new ArrayList<>();
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
@@ -941,9 +887,7 @@ public class PatientServiceImpl implements PatientService {
      * @return Map<String, Condition>
      */
     private Map<String, Condition> getPatientConditions(String patientId, String type) {
-        IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(), UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search().byUrl(String.format(Constants.CONDITION_QUERY, patientId, type)).returnBundle(Bundle.class).execute();
-
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY, patientId, type));
         Map<String, Condition> patientConditions = new HashMap<>();
         if(!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
@@ -1094,24 +1038,19 @@ public class PatientServiceImpl implements PatientService {
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId)).toList();
         String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, memberIds));
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().byUrl(url)
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**
      * {@inheritDoc}
      */
     public Patient getPatientById(String patientId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return (Patient) client.search()
-                .forResource(Patient.class)
-                .where(Patient.IDENTIFIER.exactly()
-                        .systemAndValues(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId))
-                .returnBundle(Bundle.class)
-                .execute()
-                .getEntryFirstRep()
-                .getResource();
+        Patient patient = null;
+        Bundle bundle = getPatientDetailsByPatientId(patientId);
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            patient = (Patient) entry.getResource();
+        }
+        return patient;
     }
 
     /**
@@ -1158,21 +1097,20 @@ public class PatientServiceImpl implements PatientService {
      * @return Bundle Object
      */
     private Bundle getActiveServiceRequestByMemberId(RequestDTO requestDTO) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        IQuery<?> query = client.search().forResource(ServiceRequest.class)
-                .where(ServiceRequest.PERFORMER.hasId(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                        Constants.FORWARD_SLASH, requestDTO.getMemberId())))
-                .where(ServiceRequest.STATUS.exactly().codes(List.of(Constants.ACTIVE, Constants.DRAFT, Constants.ON_HOLD)));
+        String url = String.format(Constants.GET_SERVICE_REQUEST_BY_PERFORMER,
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
+                        requestDTO.getMemberId()),
+                String.join(Constants.COMMA, List.of(Constants.ACTIVE, Constants.DRAFT, Constants.ON_HOLD)));
         if (Objects.nonNull(requestDTO.getTicketType())) {
-            query = query.where(ServiceRequest.REQUISITION.exactly().
-                    systemAndValues(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, requestDTO.getTicketType()));
+            url = StringUtil.concatString(url, String.format(Constants.SERVICE_REQUEST_STATUS_REQUISITION_QUERY,
+                    FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, requestDTO.getTicketType()));
         }
         if (Objects.nonNull(requestDTO.getCategory())) {
-            query = query.where(ServiceRequest.IDENTIFIER.exactly()
-                    .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+            url = StringUtil.concatString(url,
+                    String.format(Constants.IDNTIFIER_WHERE, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                             requestDTO.getCategory()));
         }
-        return query.returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**

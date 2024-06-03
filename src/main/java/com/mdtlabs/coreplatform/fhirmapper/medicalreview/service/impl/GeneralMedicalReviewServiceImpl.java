@@ -7,9 +7,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.IQuery;
-import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
@@ -23,7 +20,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -41,6 +37,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 /**
  * <p>
@@ -209,13 +206,11 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @return Bundle Object
      */
     private Bundle getEncounterDetails(String id, boolean includeObservation) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        IQuery<?> query =
-                client.search().forResource(Encounter.class).where(Encounter.RES_ID.exactly().identifier(id));
+        String url = String.format(Constants.GET_ENCOUNTER_ID, id);
         if (includeObservation) {
-            query = query.revInclude(Observation.INCLUDE_ENCOUNTER);
+            url = StringUtil.concatString(url, Constants.REV_INCLUDE_ENCOUNTER_OBSERVATION);
         }
-        return query.returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**

@@ -140,7 +140,9 @@ public class HistoryServiceImpl implements HistoryService {
                     isFirst = false;
                 } else if(ResourceType.ServiceRequest.equals(entry.getResource().getResourceType())) {
                     ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
-                    medicalReviewHistory.setNextVisitDate(serviceRequest.getOccurrence().dateTimeValue().getValue());
+                    medicalReviewHistory.setNextVisitDate(!Objects.isNull(serviceRequest.getOccurrence()) &&
+                            !Objects.isNull(serviceRequest.getOccurrence().dateTimeValue()) ?
+                            serviceRequest.getOccurrence().dateTimeValue().getValue() : null);
                 }
             }
             medicalReviewHistory.setHistory(histories);

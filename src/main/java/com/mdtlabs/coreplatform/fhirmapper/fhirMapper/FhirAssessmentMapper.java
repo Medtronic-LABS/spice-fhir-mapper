@@ -7,21 +7,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.BooleanType;
@@ -42,6 +27,7 @@ import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
@@ -53,17 +39,28 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
-import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Timing;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 /**
  * <p>
@@ -77,6 +74,9 @@ public class FhirAssessmentMapper {
 
     @Autowired
     private FhirUtils fhirUtils;
+
+    @Autowired
+    private RestApiUtil restApiUtil;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
@@ -191,9 +191,8 @@ public class FhirAssessmentMapper {
      */
     public void updateEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String encounterType,
                                 String partOfEncounter) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle encounterBundle = client.search().forResource(Encounter.class).
-                where(Encounter.RES_ID.exactly().code(encounterDetailsDTO.getId())).returnBundle(Bundle.class).execute();
+        String url = String.format(Constants.GET_ENCOUNTER_ID, encounterDetailsDTO.getId());                        
+        Bundle encounterBundle = restApiUtil.getBatchRequest(url);
         encounterBundle.getEntry().stream().forEach(resource -> {
             Encounter encounter = (Encounter) resource.getResource();
             encounter = setEncounter(encounter, encounterDetailsDTO, encounterType, Boolean.FALSE);
@@ -304,14 +303,10 @@ public class FhirAssessmentMapper {
      * @param bundle     Bundle Object
      */
     public void updatePreviousEncounters(List<String> identifier, Bundle bundle, ProvenanceDTO provenanceDTO, String patientReference) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle bundleEncounter = client.search().forResource(Encounter.class)
-                .where(Encounter.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, identifier))
-                .where(Encounter.STATUS.exactly().identifier(Constants.IN_PROGRESS))
-                .where(Encounter.SUBJECT.hasId(StringUtil.concatString(String.valueOf(ResourceType.Patient),
-                        Constants.FORWARD_SLASH,
-                        patientReference)))
-                .returnBundle(Bundle.class).execute();
+        String requestUrl = String.format(Constants.UPDATE_ENCOUNTER_PARAMS, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, identifier, StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                Constants.FORWARD_SLASH,
+                patientReference));
+        Bundle bundleEncounter = restApiUtil.getBatchRequest(requestUrl);
         bundleEncounter.getEntry().forEach(entry -> {
             Encounter encounter = (Encounter) entry.getResource();
             encounter.setStatus(Encounter.EncounterStatus.FINISHED);
@@ -975,9 +970,7 @@ public class FhirAssessmentMapper {
         String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, types),
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        return client.search().byUrl(url)
-                .returnBundle(Bundle.class).execute();
+        return restApiUtil.getBatchRequest(url);
     }
 
     /**

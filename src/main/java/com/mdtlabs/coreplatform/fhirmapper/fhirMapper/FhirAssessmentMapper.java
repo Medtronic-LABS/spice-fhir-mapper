@@ -550,7 +550,7 @@ public class FhirAssessmentMapper {
      */
     public Observation createSignObservation(List<String> signs, String patient, String encounterReference,
                                                          String identifier) {
-        if (!Objects.isNull(signs) && signs.isEmpty()) {
+        if (Objects.isNull(signs) || signs.isEmpty()) {
             return null;
         }
         Observation observation = new Observation();
@@ -689,10 +689,9 @@ public class FhirAssessmentMapper {
      */
     public Observation createSignsObservation(List<String> signs, String patient, String encounterReference,
                                               String identifier, String note) {
-        if (!Objects.isNull(signs) && signs.isEmpty()) {
+        if (Objects.isNull(signs) || signs.isEmpty()) {
             return null;
         }
-
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
         observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
@@ -718,7 +717,7 @@ public class FhirAssessmentMapper {
      * @return An Observation object representing the APGAR score at one minute, or null if the apgarComponents list is empty.
      */
     public Observation createApgarOneMinuteObservationComponent(List<APGARScoreDTO> apgarComponents, String patientReference, String encounterReference, String identifier) {
-        if (!Objects.isNull(apgarComponents) && apgarComponents.isEmpty()) {
+        if (Objects.isNull(apgarComponents) || apgarComponents.isEmpty()) {
             return null;
         }
         Observation observation = new Observation();
@@ -760,7 +759,7 @@ public class FhirAssessmentMapper {
      * @return An Observation object representing the APGAR score at five minute, or null if the apgarComponents list is empty.
      */
     public Observation createApgarFiveMinuteObservationComponent(List<APGARScoreDTO> apgarComponents, String patientReference, String encounterReference, String identifier) {
-        if (!Objects.isNull(apgarComponents) && apgarComponents.isEmpty()) {
+        if (Objects.isNull(apgarComponents) || apgarComponents.isEmpty()) {
             return null;
         }
         Observation observation = new Observation();
@@ -803,7 +802,7 @@ public class FhirAssessmentMapper {
      * @return An Observation object representing the APGAR score at ten minute, or null if the apgarComponents list is empty.
      */
     public Observation createApgarTenMinuteObservationComponent(List<APGARScoreDTO> apgarComponents, String patientReference, String encounterReference, String identifier) {
-        if (!Objects.isNull(apgarComponents) && apgarComponents.isEmpty()) {
+        if (Objects.isNull(apgarComponents) || apgarComponents.isEmpty()) {
             return null;
         }
         Observation observation = new Observation();

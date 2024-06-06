@@ -449,8 +449,9 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Household bundle Object
      */
     private Bundle getHouseholdByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit) {
-        String url = String.format(Constants.HOUSEHOLD_LIST_PARAMS, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
-                String.join(Constants.COMMA, villages), skip, limit);
+        List<String> villageIdentifiers = villages.stream().map(village ->
+                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        String url = String.format(Constants.HOUSEHOLD_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers), skip, limit);
         if (Objects.nonNull(lastSyncedTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncedTime.toInstant().toString()));
@@ -470,8 +471,9 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Household member bundle Object
      */
     public Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit) {
-        String url = String.format(Constants.HOUSEHOLD_MEMBER_LIST_PARAMS, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
-                String.join(Constants.COMMA, villages), skip, limit);
+        List<String> villageIdentifiers = villages.stream().map(village ->
+                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        String url = String.format(Constants.HOUSEHOLD_MEMBER_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers), skip, limit);
         if (Objects.nonNull(lastSyncedTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncedTime.toInstant().toString()));

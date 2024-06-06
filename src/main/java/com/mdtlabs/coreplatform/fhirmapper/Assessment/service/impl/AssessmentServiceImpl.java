@@ -298,13 +298,15 @@ public class AssessmentServiceImpl implements AssessmentService {
         referralDetailsDTO.setReferredReason(Objects.isNull(status) ? assessmentDTO.getReferredReasons() : status);
         referralDetailsDTO.setPatientReference(assessmentDTO.getPatientReference());
         referralDetailsDTO.setReferred(assessmentDTO.getEncounter().isReferred());
-        referralDetailsDTO.setReferredSiteId(assessmentDTO.getSummary().getReferredSiteId());
+        if (!Objects.isNull(assessmentDTO.getSummary())) {
+            referralDetailsDTO.setReferredSiteId(assessmentDTO.getSummary().getReferredSiteId());
+            referralDetailsDTO.setNextVisitDate(assessmentDTO.getSummary().getNextVisitDate());
+        }
         referralDetailsDTO.setEncounterId(assessmentDTO.getId());
         referralDetailsDTO.setCurrentPatientStatus(assessmentDTO.getPatientStatus());
         referralDetailsDTO.setEncounterId(assessmentDTO.getId());
         referralDetailsDTO.setCategory(category);
         referralDetailsDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
-        referralDetailsDTO.setNextVisitDate(assessmentDTO.getSummary().getNextVisitDate());
         referralDetailsDTO.setType(referralType);
         return referralDetailsDTO;
     }
@@ -330,28 +332,25 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle object
      */
     private void createSummary(AssessmentDTO assessmentDTO, Bundle bundle) {
-        String uuid = fhirUtils.getUniqueId();
-        Observation observationSummary = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.SUMMARY, null);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNotes(),
-                Constants.NOTES, observationSummary.getComponent());
-        //set Summary Details
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getIsTakenToClinic(),
-                Constants.IS_TAKEN_TO_CLINIC, observationSummary.getComponent());
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getReferredSite(),
-                Constants.NEAREST_PHU_REFERRED_TO, observationSummary.getComponent());
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNextVisitDate(),
-                Constants.NEXT_VISIT_DATE, observationSummary.getComponent());
-        String summaryUrl = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
-                Constants.FHIR_BASE_URL, uuid);
-        String fullSummaryUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-        fhirUtils.setBundle(summaryUrl,
-                fullSummaryUrl,
-                Bundle.HTTPVerb.POST,
-                observationSummary,
-                bundle,
-                assessmentDTO.getEncounter().getProvenance());
-
+        if (!Objects.isNull(assessmentDTO.getSummary())) {
+            String uuid = fhirUtils.getUniqueId();
+            Observation observationSummary = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
+                    Constants.SUMMARY, null);
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNotes(), Constants.NOTES,
+                    observationSummary.getComponent());
+            //set Summary Details
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getIsTakenToClinic(),
+                    Constants.IS_TAKEN_TO_CLINIC, observationSummary.getComponent());
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getReferredSite(),
+                    Constants.NEAREST_PHU_REFERRED_TO, observationSummary.getComponent());
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNextVisitDate(),
+                    Constants.NEXT_VISIT_DATE, observationSummary.getComponent());
+            String summaryUrl = StringUtil.concatString(String.valueOf(ResourceType.Observation),
+                    Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+            String fullSummaryUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+            fhirUtils.setBundle(summaryUrl, fullSummaryUrl, Bundle.HTTPVerb.POST, observationSummary, bundle,
+                    assessmentDTO.getEncounter().getProvenance());
+        }
     }
 
     /**

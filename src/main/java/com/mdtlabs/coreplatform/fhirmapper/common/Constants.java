@@ -24,6 +24,7 @@ public class Constants {
     public static final String VERTICAL_BAR = "|";
     public static final String HIGHFIN = "-";
     public static final int ZERO = 0;
+    public static final int TWO = 2;
     public static final long SEVEN = 7;
     public static final long SIXTEEN = 16;
     public static final int THREE = 3;
@@ -34,7 +35,7 @@ public class Constants {
     public static final String MEMBER_ID = "memberId";
     public static final String TTDOSE = "ttdose";
     public static final String RISK_FACTORS = "riskFactors";
-    public static final String PREGNANCY_ANC_LABOUR_MEDICAL_REVIEW = "PregnancyAncLabourMedicalReview";
+    public static final String LABOUR_DETAILS = "LabourDetails";
     public static final String MOTHER = "Mother";
     public static final String BIRTHWEIGHT = "BirthWeight";
     public static final String GESTATIONAL_AGE = "gestationalAge";
@@ -47,8 +48,8 @@ public class Constants {
     public static final String DELIVERY_TYPE = "deliverytype";
     public static final String STATE_OF_THE_PERINEUM = "stateOfThePerineum";
     public static final String TEAR = "tear";
-    public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "PregnancyAncNeonateMedicalReview";
-    public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "PregnancyAncMotherMedicalReview";
+    public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "NeonateDeliveryMedicalReview";
+    public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "MotherDeliveryMedicalReview";
 
 
     public static final String LABOUR = "labour";
@@ -208,7 +209,7 @@ public class Constants {
     public static final String NON_BINARY = "non-binary";
     public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
     public static final String ESTIMATED_DELIVERY_DATE = "estimatedDeliveryDate";
-    public static final String DATE_OF_DELIVERY = "dateOfDeliver";
+    public static final String DATE_OF_DELIVERY = "dateOfDelivery";
     public static final String VISIT_TYPE = "visitType";
     public static final String VISIT_NUMBER = "visitNumber";
     public static final String ANC_VISIT_NUMBER = "ancVisitNumber";

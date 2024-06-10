@@ -2,9 +2,6 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import lombok.Data;
 
-import java.util.Date;
-import java.util.List;
-
 /**
  * <p>
  * This is a DTO class for MotherNeonate Details.
@@ -17,7 +14,7 @@ public class MotherNeonateDTO {
 
     private MotherDTO motherDTO;
 
-    private LabourDTO labourDTO;
+    private HouseholdMemberDTO child;
 
     private NeonateDTO neonateDTO;
 

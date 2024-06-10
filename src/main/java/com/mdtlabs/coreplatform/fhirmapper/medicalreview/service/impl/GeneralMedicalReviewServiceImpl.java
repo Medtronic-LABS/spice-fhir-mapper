@@ -106,8 +106,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         Observation observation = fhirAssessmentMapper.setObservation(generalMedicalReviewDTO.getEncounter(),
                 Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW,  Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
 
-        Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(generalMedicalReviewDTO.getPresentingComplaints(), generalMedicalReviewDTO.getEncounter().getPatientReference(),
-                generalMedicalReviewDTO.getId(), Constants.PRESENTING_COMPLAINTS, generalMedicalReviewDTO.getPresentingComplaintsNotes());
+        Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(generalMedicalReviewDTO.getPresentingComplaints(), generalMedicalReviewDTO.getEncounter(),
+                Constants.PRESENTING_COMPLAINTS, generalMedicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplains)) {
             String presentingComplainsRef = fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
                     generalMedicalReviewDTO.getEncounter().getProvenance());
@@ -115,8 +115,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         }
 
         Observation systemicExamination =  fhirAssessmentMapper.createSignsObservation(generalMedicalReviewDTO.getSystemicExaminations(),
-                generalMedicalReviewDTO.getEncounter().getPatientReference(),
-                generalMedicalReviewDTO.getId(), Constants.SYSTEMIC_EXAMINATIONS, generalMedicalReviewDTO.getSystemicExaminationsNotes());
+                generalMedicalReviewDTO.getEncounter(),
+                Constants.SYSTEMIC_EXAMINATIONS, generalMedicalReviewDTO.getSystemicExaminationsNotes());
         if (!Objects.isNull(systemicExamination)) {
             String systemicExaminationRef = fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
                     generalMedicalReviewDTO.getEncounter().getProvenance());
@@ -154,6 +154,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      */
     @Override
     public GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id) {
+        fhirUtils.initiateCodesMap();
         Bundle bundle = getEncounterDetails(id, Boolean.TRUE);
         GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewDTO = new GeneralMedicalReviewSummaryDetailsDTO();
         generalMedicalReviewDTO.setId(fhirUtils.getIdFromHistoryUrl(id));
@@ -174,7 +175,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
                         if (Constants.PRESENTING_COMPLAINTS.equals(identifier.getValue())) {
                             generalMedicalReviewDTO.setPresentingComplaints(
-                                    getSignsFromObservation(observation, Map.of()));
+                                    getSignsFromObservation(observation));
                             generalMedicalReviewDTO.setPresentingComplaintsNotes(
                                     !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                             null);
@@ -182,7 +183,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
                         if (Constants.SYSTEMIC_EXAMINATIONS.equals(identifier.getValue())) {
                             generalMedicalReviewDTO.setSystemicExaminations(
-                                    getSignsFromObservation(observation, Map.of()));
+                                    getSignsFromObservation(observation));
                             generalMedicalReviewDTO.setSystemicExaminationsNotes(
                                     !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                             null);
@@ -206,13 +207,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     /**
      * Get Signs from Observation
      * @param observation Observation Object
-     * @param mappingValues Fields
      * @return List of signs
      */
-    private List<String> getSignsFromObservation(Observation observation, Map<String, String> mappingValues) {
+    private List<String> getSignsFromObservation(Observation observation) {
         return observation.getComponent()
                 .stream()
-                .map(component -> component.getCode().getText())
+                .map(component -> fhirUtils.getText(component.getCode().getText()))
                 .collect(Collectors.toList());
     }
 
@@ -239,18 +239,20 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     public GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO) {
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        summaryDTO.getEncounter().setPatientReference(
+                StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
+                        summaryDTO.getPatientReference()));
+        summaryDTO.getEncounter().setId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+                summaryDTO.getId()));
         //setMedical Supplies
         if (!Objects.isNull(summaryDTO.getMedicalSupplies())) {
             Observation observation = fhirAssessmentMapper.createSignsObservation(summaryDTO.getMedicalSupplies(),
-                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
-                            summaryDTO.getPatientReference()),
-                    StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
-                            summaryDTO.getId()), Constants.MEDICAL_SUPPLIES, null);
+                    summaryDTO.getEncounter(), Constants.MEDICAL_SUPPLIES, null);
             fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
         }
         //set Payment Notice
         createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
-
+        ResponseEntity<FhirResponseDTO> responseServiceRequest = null;
         if (!Objects.isNull(summaryDTO.getPatientStatus())) {
             updateEncounterStatusDetails(summaryDTO.getId(), summaryDTO.getProvenance(),
                     summaryDTO.getPatientStatus(), bundle);
@@ -261,10 +263,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             requestDTO.setType(Constants.MEDICAL_REVIEW);
             requestDTO.setTicketType(summaryDTO.getReferralTicketType());
             requestDTO.setProvenance(summaryDTO.getProvenance());
-            patientService.updateStatusOfServiceRequest(requestDTO);
+            responseServiceRequest = patientService.updateStatusOfServiceRequest(requestDTO);
         }
 
-        if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
+        if (!Objects.isNull(summaryDTO.getNextVisitDate()) || Objects.isNull(responseServiceRequest)) {
             ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
             referralDetailsDTO.setPatientStatus(summaryDTO.getPatientStatus());
             referralDetailsDTO.setProvenance(summaryDTO.getProvenance());

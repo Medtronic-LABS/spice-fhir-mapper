@@ -225,7 +225,7 @@ public class MedicalReviewController {
      * @return A DTO representing the newly created record.
      */
     @PostMapping("/labour-mother-neonate/create")
-    public MotherNeonateDTO createLabourMotherAndNeonateMedicalReview(@RequestBody MotherNeonateDTO requestDTO) {
+    public Map<String, String> createLabourMotherAndNeonateMedicalReview(@RequestBody MotherNeonateDTO requestDTO) {
         return labourService.createLabourMotherAndNeonateMedicalReview(requestDTO);
     }
 

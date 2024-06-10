@@ -39,4 +39,6 @@ public class  MotherDTO {
 
     private String patientStatus;
 
+    private LabourDTO labourDTO;
+
 }

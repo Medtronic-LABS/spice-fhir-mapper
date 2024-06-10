@@ -78,11 +78,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * Get Signs from Observation
      *
      * @param observation   Observation Object
-     * @param mappingValues Fields
      * @return List of signs
      */
-    private List<String> getSignsFromObservation(Observation observation, Map<String, String> mappingValues) {
-        return observation.getComponent().stream().map(component -> component.getCode().getText())
+    private List<String> getSignsFromObservation(Observation observation) {
+        return observation.getComponent().stream().map(component -> fhirUtils.getText(component.getCode().getText()))
                 .collect(Collectors.toList());
     }
 
@@ -91,6 +90,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      */
     @Override
     public Map<String, String> savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO) {
+        fhirUtils.initiateCodesMap();
         Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother());
         createPncChildReview(pncMedicalReviewDTO.getPncChild(),
                 pncMedicalReviewDTO.getPncMother().getId(), response);
@@ -126,7 +126,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     private Map<String, String> createPncMotherReview(PncMotherMedicalReviewDTO pncMedicalReviewDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         createPatient(pncMedicalReviewDTO.getEncounter(), bundle);
-        pncMedicalReviewDTO.setVisitNumber(pncMedicalReviewDTO.getEncounter().getVisitNumber());
         String encounter = fhirAssessmentMapper.createEncounter(pncMedicalReviewDTO.getEncounter(), bundle,
                 Constants.PNC_MOTHER_MEDICAL_REVIEW, null);
         pncMedicalReviewDTO.getEncounter().setId(encounter);
@@ -135,8 +134,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         Observation observation = fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getEncounter(),
                 Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.PNC_MOTHER_MEDICAL_REVIEW);
         Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(
-                pncMedicalReviewDTO.getPresentingComplaints(), pncMedicalReviewDTO.getEncounter().getPatientReference(),
-                pncMedicalReviewDTO.getEncounter().getId(), Constants.PRESENTING_COMPLAINTS,
+                pncMedicalReviewDTO.getPresentingComplaints(), pncMedicalReviewDTO.getEncounter(),
+                Constants.PRESENTING_COMPLAINTS,
                 pncMedicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplains)) {
             observation.addHasMember(new Reference(
@@ -144,8 +143,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                             pncMedicalReviewDTO.getEncounter().getProvenance())));
         }
         Observation systemicExamination = fhirAssessmentMapper.createSignsObservation(
-                pncMedicalReviewDTO.getSystemicExaminations(), pncMedicalReviewDTO.getEncounter().getPatientReference(),
-                pncMedicalReviewDTO.getEncounter().getId(), Constants.SYSTEMIC_EXAMINATIONS,
+                pncMedicalReviewDTO.getSystemicExaminations(), pncMedicalReviewDTO.getEncounter(),
+                Constants.SYSTEMIC_EXAMINATIONS,
                 pncMedicalReviewDTO.getSystemicExaminationsNotes());
         if (!Objects.isNull(systemicExamination)) {
             observation.addHasMember(new Reference(
@@ -229,8 +228,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.PNC_CHILD_MEDICAL_REVIEW, Constants.PNC_CHILD_MEDICAL_REVIEW);
 
         Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(
-                pncMedicalReviewDTO.getPresentingComplaints(), pncMedicalReviewDTO.getEncounter().getPatientReference(),
-                pncMedicalReviewDTO.getEncounter().getId(), Constants.PRESENTING_COMPLAINTS,
+                pncMedicalReviewDTO.getPresentingComplaints(), pncMedicalReviewDTO.getEncounter(),
+                Constants.PRESENTING_COMPLAINTS,
                 pncMedicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplains)) {
             observation.addHasMember(new Reference(
@@ -239,8 +238,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         }
 
         Observation systemicExamination = fhirAssessmentMapper.createSignsObservation(
-                pncMedicalReviewDTO.getPhysicalExaminations(), pncMedicalReviewDTO.getEncounter().getPatientReference(),
-                pncMedicalReviewDTO.getEncounter().getId(), Constants.PHYSICAL_EXAMINATIONS, pncMedicalReviewDTO.getPhysicalExaminationNotes());
+                pncMedicalReviewDTO.getPhysicalExaminations(), pncMedicalReviewDTO.getEncounter(),
+                Constants.PHYSICAL_EXAMINATIONS, pncMedicalReviewDTO.getPhysicalExaminationNotes());
         if (!Objects.isNull(systemicExamination)) {
             observation.addHasMember(new Reference(
                     fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
@@ -305,6 +304,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      */
     @Override
     public PncMedicalReviewDTO getPNCMedicalReviewDetails(String motherId, String childId) {
+        fhirUtils.initiateCodesMap();
         Bundle bundleMother = getEncounterDetails(motherId, Boolean.TRUE);
         Bundle bundleChild = getEncounterDetails(childId, Boolean.TRUE);
         PncMedicalReviewDTO pncMedicalReviewDTO = new PncMedicalReviewDTO();
@@ -343,13 +343,13 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
                         if (Constants.PRESENTING_COMPLAINTS.equals(identifier.getValue())) {
                             pncMotherMedicalReviewDTO.setPresentingComplaints(
-                                    getSignsFromObservation(observation, Map.of()));
+                                    getSignsFromObservation(observation));
                             pncMotherMedicalReviewDTO.setPresentingComplaintsNotes(
                                     !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                             null);
                         } else if (Constants.SYSTEMIC_EXAMINATIONS.equals(identifier.getValue())) {
                             pncMotherMedicalReviewDTO.setSystemicExaminations(
-                                    getSignsFromObservation(observation, Map.of()));
+                                    getSignsFromObservation(observation));
                             pncMotherMedicalReviewDTO.setSystemicExaminationsNotes(
                                     !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                             null);
@@ -397,13 +397,13 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
                         if (Constants.PRESENTING_COMPLAINTS.equals(identifier.getValue())) {
                             pncChildMedicalReviewDTO.setPresentingComplaints(
-                                    getSignsFromObservation(observation, Map.of()));
+                                    getSignsFromObservation(observation));
                             pncChildMedicalReviewDTO.setPresentingComplaintsNotes(
                                     !observation.getNote().isEmpty() ? observation.getNote().getFirst().getText() :
                                             null);
                         } else if (Constants.PHYSICAL_EXAMINATIONS.equals(identifier.getValue())) {
                             pncChildMedicalReviewDTO.setPhysicalExaminations(
-                                    getSignsFromObservation(observation, Map.of()));
+                                    getSignsFromObservation(observation));
                             pncChildMedicalReviewDTO.setPhysicalExaminationNotes(
                                     !observation.getNote().isEmpty() ? observation.getNote().getFirst().getText() :
                                             null);

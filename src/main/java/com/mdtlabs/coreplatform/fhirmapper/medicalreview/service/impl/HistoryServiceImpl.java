@@ -78,7 +78,7 @@ public class HistoryServiceImpl implements HistoryService {
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             List<Map<String, Object>> histories = new ArrayList<>();
             setMedicalReviewHistoryId(requestDTO, medicalReviewHistory);
-            boolean isCheck = false;
+            boolean isFirst = true;
             for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
                 if (ResourceType.Encounter.equals(entry.getResource().getResourceType())) {
                     if(Bundle.SearchEntryMode.INCLUDE.equals(entry.getSearch().getMode())) {
@@ -86,13 +86,13 @@ public class HistoryServiceImpl implements HistoryService {
                         continue;
                     }
                     Encounter encounter = (Encounter) entry.getResource();
-                    if (isCheck) {
+                    if (!isFirst) {
                         histories.add(getHistoryMap(encounter));
                     }
-                    if (!isCheck) {
+                    if (isFirst) {
                         setMedicalReviewHistoryDetails(medicalReviewHistory, encounter, requestDTO);
                     }
-                    isCheck = true;
+                    isFirst = false;
                 } else if(ResourceType.ServiceRequest.equals(entry.getResource().getResourceType())) {
                     ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
                     medicalReviewHistory.setNextVisitDate(serviceRequest.getOccurrence().dateTimeValue().getValue());
@@ -114,7 +114,7 @@ public class HistoryServiceImpl implements HistoryService {
      */
     private Bundle getMedicalReviewBundle(MedicalReviewRequestDTO requestDTO) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        if (Objects.nonNull(requestDTO.getPatientReference())) {
+        if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getEncounterId())) {
             return client.search()
                     .forResource(Encounter.class)
                     .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
@@ -152,8 +152,8 @@ public class HistoryServiceImpl implements HistoryService {
      */
     private Map<String, Object> getHistoryMap(Encounter encounter) {
         Map<String, Object> history = new HashMap<>();
-        history.put(Constants.DATE_OF_REVIEW, encounter.getPeriod().getEnd());
-        history.put(Constants.KEY_ENCOUNTER_ID, fhirUtils.getIdFromHistoryUrl(encounter.getId()));
+        history.put(Constants.DATE, encounter.getPeriod().getEnd());
+        history.put(Constants.ID, encounter.getIdPart());
         encounter.getIdentifier().forEach(identifier -> {
             if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
                 history.put(Constants.TYPE, identifier.getValue());

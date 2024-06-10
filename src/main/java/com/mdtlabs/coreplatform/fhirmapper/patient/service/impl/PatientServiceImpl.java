@@ -263,6 +263,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
         }
+        patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
         patientDetailsDTO.setHouseHoldId(householdDTO.getId());
         patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
         patientDetailsDTO.setVillage(householdDTO.getVillage());
@@ -537,6 +538,7 @@ public class PatientServiceImpl implements PatientService {
 
                 if (Constants.RECOVERED.equals(requestDTO.getPatientStatus())) {
                     serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
+                    serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.ROUTINE);
                 }
 
                 fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
@@ -674,6 +676,24 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * Create Referral Ticket For Patient
+     *
+     * @param referralTicketDTO referralTicket Details
+     */
+    public ReferralDetailsDTO createReferralTicketForMedicalReview(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
+                                                     boolean createRecord, boolean updatePrevious) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setPatientId(referralTicketDTO.getPatientReference());
+        requestDTO.setType(Constants.MEDICAL_REVIEW);
+        requestDTO.setTicketType(referralTicketDTO.getCategory());
+        requestDTO.setProvenance(referralTicketDTO.getProvenance());
+        updateStatusOfServiceRequest(requestDTO);
+        return createReferralTicket(referralTicketDTO, bundle, createRecord, updatePrevious);
+    }
+
+
+    /**
      * Update Previous ServiceRequest status and authored on
      * @param referralDetailsDTO ticket Details
      * @param bundle Bundle Object
@@ -696,17 +716,10 @@ public class PatientServiceImpl implements PatientService {
             currentServiceRequest.setAuthoredOn(
                     !Objects.isNull(serviceRequest.getAuthoredOn()) ? serviceRequest.getAuthoredOn() :
                             referralDetailsDTO.getProvenance().getCreatedAt());
-            serviceRequest.getIdentifier().forEach(identifier ->  {
-                if (FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                    identifier.setValue(referralDetailsDTO.getPatientStatus());
-                }
-            });
-            if (Constants.RECOVERED.equals(referralDetailsDTO.getPatientStatus())) {
-                serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
-            }
             serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.ROUTINE);
             String id = serviceRequest.getIdPart();
-            String url = StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id);
+            String url = StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH,
+                    id);
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, serviceRequest, bundle,
                     referralDetailsDTO.getProvenance());

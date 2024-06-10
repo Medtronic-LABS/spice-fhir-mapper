@@ -18,9 +18,21 @@ public class MedicalReviewPregnancySummaryDetailsDTO {
 
     private String obstetricExaminationNotes;
     
-    private Long visitNumber;
+    private int visitNumber;
+
+    private String patientStatus;
+
+    private String memberId;
 
     private String clinicalNotes;
+
+    private Double weight;
+
+    private Double pulse;
+
+    private Double diastolic;
+
+    private Double systolic;
 
     private Double bmi;
 

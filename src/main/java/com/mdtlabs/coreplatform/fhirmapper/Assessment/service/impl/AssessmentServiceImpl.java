@@ -241,7 +241,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(otherSymptomsDTO.getSignsAndSymptoms())) {
             Observation observation = fhirAssessmentMapper.createSignsObservation(
                     otherSymptomsDTO.getSignsAndSymptoms().getSymptoms(),
-                    assessmentDTO.getPatientReference(), assessmentDTO.getId(), Constants.SIGNS,
+                    assessmentDTO.getEncounter(), Constants.SIGNS,
                     otherSymptomsDTO.getSignsAndSymptoms().getOtherConcerningSymptoms());
             if (!Objects.isNull(observation)) {
                 fhirAssessmentMapper.addObservationToBundle(observation, bundle,
@@ -257,7 +257,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        FHIR bundle Object
      */
     private void createReferralTicket(AssessmentDTO assessmentDTO, Bundle bundle) {
-        if (!Objects.isNull(assessmentDTO.getPatientStatus())) {
+        if (!Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
                     assessmentDTO, null, assessmentDTO.getEncounter().isReferred() ? Constants.MEDICAL_REVIEW :
                             Constants.ASSESSMENT, assessmentDTO.getReferralTicketType());
@@ -432,7 +432,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(iccmDto.getDiarrhoea().getDiarrhoeaSigns())) {
             Observation observation = fhirAssessmentMapper.createSignsObservation(
                     iccmDto.getDiarrhoea().getDiarrhoeaSigns(),
-                    assessmentDTO.getPatientReference(), assessmentDTO.getId(), Constants.SIGNS,
+                    assessmentDTO.getEncounter(), Constants.SIGNS,
                     iccmDto.getDiarrhoea().getOtherSigns());
             if (!Objects.isNull(observation)) {
                 String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
@@ -689,7 +689,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(anc.getAncSigns()) && !anc.getAncSigns().isEmpty()) {
             Observation observation =
                     fhirAssessmentMapper.createSignsObservation(anc.getAncSigns(),
-                            assessment.getPatientReference(), assessment.getId(), Constants.SIGNS,
+                            assessment.getEncounter(), Constants.SIGNS,
                             anc.getOtherSigns());
             if (!Objects.isNull(observation)) {
                 String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
@@ -790,7 +790,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(pnc.getPncMotherSigns()) && !pnc.getPncMotherSigns().isEmpty()) {
             Observation observation =
                     fhirAssessmentMapper.createSignsObservation(pnc.getPncMotherSigns(),
-                            assessment.getPatientReference(), assessment.getId(), Constants.SIGNS,
+                            assessment.getEncounter(), Constants.SIGNS,
                             pnc.getOtherSigns());
             if (!Objects.isNull(observation)) {
                 String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
@@ -817,7 +817,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(pnc.getPncNeonatalSigns()) && !pnc.getPncNeonatalSigns().isEmpty()) {
             Observation observation =
                     fhirAssessmentMapper.createSignsObservation(pnc.getPncNeonatalSigns(),
-                            assessment.getPatientReference(), assessment.getId(), Constants.SIGNS,
+                            assessment.getEncounter(), Constants.SIGNS,
                             pnc.getOtherSigns());
             if (!Objects.isNull(observation)) {
                 String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
@@ -843,7 +843,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(pnc.getPncChildSigns()) && !pnc.getPncChildSigns().isEmpty()) {
             Observation observation =
                     fhirAssessmentMapper.createSignsObservation(pnc.getPncChildSigns(),
-                            assessment.getPatientReference(), assessment.getId(), Constants.SIGNS,
+                            assessment.getEncounter(), Constants.SIGNS,
                             pnc.getOtherSigns());
             if (!Objects.isNull(observation)) {
                 String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,

@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -558,7 +557,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                     } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_CLINICAL_NOTES)) {
                         response.setClinicalNotes(observation.getValueCodeableConcept().getText());
                     } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION)) {
-                        response.setSystemicExamination(observation.getComponent().stream().map(component -> component.getCode().getText())
+                        response.setSystemicExamination(observation.getComponent().stream().map(component -> fhirUtils.getText(component.getCode().getText()))
                                         .collect(Collectors.toList()));
                         response.setSystemicExaminationNotes(observation.getValueCodeableConcept().getText());
                     } else if (examinationNames.contains(keyName)) {
@@ -568,7 +567,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                         response.getExamination().put(keyName, setObservationComponent(observation.getComponent()));
                     } else if (CodeDetailsConstants.UNDER_5_SIGNS.contains(keyName)) {
                         response.getSigns().put(keyName,
-                                observation.getComponent().stream().map(component -> component.getCode().getText())
+                                observation.getComponent().stream().map(component -> fhirUtils.getText(component.getCode().getText()))
                                         .collect(Collectors.toList()));
                     }
                 });

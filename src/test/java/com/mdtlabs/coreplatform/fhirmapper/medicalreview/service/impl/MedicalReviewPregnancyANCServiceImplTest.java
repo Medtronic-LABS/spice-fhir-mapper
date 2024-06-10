@@ -136,11 +136,11 @@ class MedicalReviewPregnancyANCServiceImplTest {
                 Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_MEDICAL_REVIEW)).thenReturn(
                 new Observation());
         when(fhirAssessmentMapper.createSignsObservation(medicalReviewPregnancyDTO.getPresentingComplaints(),
-                medicalReviewPregnancyDTO.getEncounter().getPatientReference(), medicalReviewPregnancyDTO.getId(),
+                medicalReviewPregnancyDTO.getEncounter(),
                 Constants.PRESENTING_COMPLAINTS, medicalReviewPregnancyDTO.getPresentingComplaintsNotes())).thenReturn(
                 new Observation());
         when(fhirAssessmentMapper.createSignsObservation(medicalReviewPregnancyDTO.getObstetricExaminations(),
-                medicalReviewPregnancyDTO.getEncounter().getPatientReference(), medicalReviewPregnancyDTO.getId(),
+                medicalReviewPregnancyDTO.getEncounter(),
                 Constants.OBSTETRIC_EXAMINATION, medicalReviewPregnancyDTO.getObstetricExaminationNotes())).thenReturn(
                 new Observation());
         Map<String, String> response = medicalReviewPregnancyANCService.createMedicalReview(

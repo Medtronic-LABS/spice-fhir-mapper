@@ -224,7 +224,7 @@ public class FhirUtils {
      */
     public String getIdFromResourceUrl(String reference) {
         String[] referencePaths = reference.split(Constants.FORWARD_SLASH);
-        return referencePaths.length != 0 ? referencePaths[Constants.ONE] :  referencePaths[Constants.ZERO] ;
+        return referencePaths.length > 1 ? referencePaths[Constants.ONE] : reference;
     }
 
     /**
@@ -341,6 +341,20 @@ public class FhirUtils {
         }
         codeableConcept.setText(key);
         return codeableConcept;
+    }
+
+    /**
+     * Creates a `CodeableConcept` object with `Coding` objects based on a key and
+     * its corresponding list of `MetaCodeDetails`.
+     *
+     * @param key The `key` parameter in the `setCodes` method is used to retrieve a list of
+     *            `MetaCodeDetails` based on the provided key. This list of `MetaCodeDetails` contains information
+     *            such as system, code, and display values. The method then creates a `CodeableConcept`
+     * @return A CodeableConcept object
+     */
+    public String getText(String key) {
+        MetaCodeDetails codeDetails = getCodeDetails().get(key);
+        return !Objects.isNull(codeDetails) ? codeDetails.getText(): null;
     }
 
     /**

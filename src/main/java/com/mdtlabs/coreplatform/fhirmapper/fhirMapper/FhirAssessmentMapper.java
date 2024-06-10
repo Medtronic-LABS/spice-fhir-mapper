@@ -540,32 +540,6 @@ public class FhirAssessmentMapper {
     }
 
     /**
-     * Creates a FHIR Observation for pregnancy history.
-     *
-     * @param signs              A list of strings representing the pregnancy history.
-     * @param patient            The reference to the patient associated with the observation.
-     * @param encounterReference The reference to the encounter associated with the observation.
-     * @param identifier         The identifier for the observation.
-     * @return The created Observation object.
-     */
-    public Observation createSignObservation(List<String> signs, String patient, String encounterReference,
-                                                         String identifier) {
-        if (Objects.isNull(signs) || signs.isEmpty()) {
-            return null;
-        }
-        Observation observation = new Observation();
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
-        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.setEncounter(new Reference(encounterReference));
-        observation.getCode().setText(identifier);
-        observation.setSubject(new Reference(patient));
-        signs.forEach(sign -> {
-            createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
-        });
-        return observation;
-    }
-
-    /**
      * Create Observation Component String and add.
      *
      * @param value      String value
@@ -594,7 +568,7 @@ public class FhirAssessmentMapper {
                                            List<ObservationComponentComponent> components) {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question);
-            observationComponent.setValue(new Quantity().setValue(value).setUnit(CodeDetailsConstants.UNIT));
+            observationComponent.setValue(new Quantity().setValue(value));
             observationComponent.setCode(fhirUtils.setCodes(question));
             components.add(observationComponent);
         }
@@ -681,13 +655,12 @@ public class FhirAssessmentMapper {
      * Set Signs into observation
      *
      * @param signs              List of signs
-     * @param patient            Reference
-     * @param encounterReference encounterId
+     * @param encounterDetailsDTO Reference
      * @param identifier         unique value
      * @param note               sign note
      * @return Observation Object
      */
-    public Observation createSignsObservation(List<String> signs, String patient, String encounterReference,
+    public Observation createSignsObservation(List<String> signs, EncounterDetailsDTO encounterDetailsDTO,
                                               String identifier, String note) {
         if (Objects.isNull(signs) || signs.isEmpty()) {
             return null;
@@ -695,12 +668,19 @@ public class FhirAssessmentMapper {
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
         observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
-        observation.setEncounter(new Reference(encounterReference));
+        observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
         if (!Objects.isNull(note)) {
             observation.addNote(new Annotation().setText(note));
         }
         observation.setCode(fhirUtils.setCodes(identifier));
-        observation.setSubject(new Reference(patient));
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
+            observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
+        }
+        if (!Objects.isNull(encounterDetailsDTO.getMemberId())) {
+            observation.addPerformer(new Reference(
+                    StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
+                            encounterDetailsDTO.getMemberId())));
+        }
         signs.forEach(sign -> {
             createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
         });
@@ -710,130 +690,27 @@ public class FhirAssessmentMapper {
     /**
      * Creates an Observation for the APGAR score at one minute.
      *
-     * @param apgarComponents    List of APGARScoreDTO objects containing the APGAR score components.
-     * @param patientReference   Reference to the patient.
-     * @param encounterReference Reference to the encounter.
-     * @param identifier         Identifier for the observation.
+     * @param apgarScoreDTO       List of APGARScoreDTO objects containing the APGAR score components.
+     * @param encounterDetailsDTO Reference to the encounter.
+     * @param identifier          Identifier for the observation.
      * @return An Observation object representing the APGAR score at one minute, or null if the apgarComponents list is empty.
      */
-    public Observation createApgarOneMinuteObservationComponent(List<APGARScoreDTO> apgarComponents, String patientReference, String encounterReference, String identifier) {
-        if (Objects.isNull(apgarComponents) || apgarComponents.isEmpty()) {
-            return null;
-        }
-        Observation observation = new Observation();
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
-        observation.setStatus(Observation.ObservationStatus.FINAL);
-        observation.setEncounter(new Reference(encounterReference));
-        observation.getCode().setText(identifier);
-        observation.setSubject(new Reference(patientReference));
-        apgarComponents.forEach(apgarScoreDTO -> {
-            createObservationComponent(apgarScoreDTO.getActivity(),
-                    CodeDetailsConstants.ACTIVITY,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getActivity(),
-                    CodeDetailsConstants.PULSE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getGrimace(),
-                    CodeDetailsConstants.GRIMACE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getAppearance(),
-                    CodeDetailsConstants.APPEARANCE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getRespiration(),
-                    CodeDetailsConstants.RESPIRATION,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getOneMinuteTotalScore(),
-                    CodeDetailsConstants.TOTAL,
-                    observation.getComponent());
-        });
+    public Observation createApgarObservationComponent(APGARScoreDTO apgarScoreDTO,
+                                                                EncounterDetailsDTO encounterDetailsDTO,
+                                                                String identifier) {
+        Observation observation = setObservation(encounterDetailsDTO, identifier, identifier);
+        observation.setValue(new Quantity(apgarScoreDTO.getOneMinuteTotalScore()));
+        createObservationComponent(apgarScoreDTO.getActivity(), CodeDetailsConstants.ACTIVITY,
+                observation.getComponent());
+        createObservationComponent(apgarScoreDTO.getActivity(), CodeDetailsConstants.PULSE, observation.getComponent());
+        createObservationComponent(apgarScoreDTO.getGrimace(), CodeDetailsConstants.GRIMACE,
+                observation.getComponent());
+        createObservationComponent(apgarScoreDTO.getAppearance(), CodeDetailsConstants.APPEARANCE,
+                observation.getComponent());
+        createObservationComponent(apgarScoreDTO.getRespiration(), CodeDetailsConstants.RESPIRATION,
+                observation.getComponent());
         return observation;
     }
-
-    /**
-     * Creates an Observation for the APGAR score at five minute.
-     *
-     * @param apgarComponents    List of APGARScoreDTO objects containing the APGAR score components.
-     * @param patientReference   Reference to the patient.
-     * @param encounterReference Reference to the encounter.
-     * @param identifier         Identifier for the observation.
-     * @return An Observation object representing the APGAR score at five minute, or null if the apgarComponents list is empty.
-     */
-    public Observation createApgarFiveMinuteObservationComponent(List<APGARScoreDTO> apgarComponents, String patientReference, String encounterReference, String identifier) {
-        if (Objects.isNull(apgarComponents) || apgarComponents.isEmpty()) {
-            return null;
-        }
-        Observation observation = new Observation();
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
-        observation.setStatus(Observation.ObservationStatus.FINAL);
-        observation.setEncounter(new Reference(encounterReference));
-        observation.getCode().setText(identifier);
-        observation.setSubject(new Reference(patientReference));
-        apgarComponents.forEach(apgarScoreDTO -> {
-            createObservationComponent(apgarScoreDTO.getActivity(),
-                    CodeDetailsConstants.ACTIVITY,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getActivity(),
-                    CodeDetailsConstants.PULSE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getGrimace(),
-                    CodeDetailsConstants.GRIMACE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getAppearance(),
-                    CodeDetailsConstants.APPEARANCE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getRespiration(),
-                    CodeDetailsConstants.RESPIRATION,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getFiveMinuteTotalScore(),
-                    CodeDetailsConstants.TOTAL,
-                    observation.getComponent());
-
-        });
-        return observation;
-    }
-
-    /**
-     * Creates an Observation for the APGAR score at ten minute.
-     *
-     * @param apgarComponents    List of APGARScoreDTO objects containing the APGAR score components.
-     * @param patientReference   Reference to the patient.
-     * @param encounterReference Reference to the encounter.
-     * @param identifier         Identifier for the observation.
-     * @return An Observation object representing the APGAR score at ten minute, or null if the apgarComponents list is empty.
-     */
-    public Observation createApgarTenMinuteObservationComponent(List<APGARScoreDTO> apgarComponents, String patientReference, String encounterReference, String identifier) {
-        if (Objects.isNull(apgarComponents) || apgarComponents.isEmpty()) {
-            return null;
-        }
-        Observation observation = new Observation();
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
-        observation.setStatus(Observation.ObservationStatus.FINAL);
-        observation.setEncounter(new Reference(encounterReference));
-        observation.getCode().setText(identifier);
-        observation.setSubject(new Reference(patientReference));
-        apgarComponents.forEach(apgarScoreDTO -> {
-            createObservationComponent(apgarScoreDTO.getActivity(),
-                    CodeDetailsConstants.ACTIVITY,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getActivity(),
-                    CodeDetailsConstants.PULSE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getGrimace(),
-                    CodeDetailsConstants.GRIMACE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getAppearance(),
-                    CodeDetailsConstants.APPEARANCE,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getRespiration(),
-                    CodeDetailsConstants.RESPIRATION,
-                    observation.getComponent());
-            createObservationComponent(apgarScoreDTO.getTenMinuteTotalScore(),
-                    CodeDetailsConstants.TOTAL,
-                    observation.getComponent());
-        });
-        return observation;
-    }
-
 
     /**
      * create Referral Ticket for a patient
@@ -1098,6 +975,43 @@ public class FhirAssessmentMapper {
         observationDTO.setEncounter(encounterDetailsDTO);
         observationDTO.setType(type);
         observationDTO.setNumberValue(value);
+        createValueObservation(observationDTO, bundle);
+    }
+
+    /**
+     * Create Vital Observation For patient
+     *
+     * @param bundle              Bundle
+     * @param encounterDetailsDTO encounterDetails
+     * @param type                vital type
+     * @param value               vital value
+     * @param patient             patientId
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       Double value, String patient) {
+        ObservationDTO observationDTO = new ObservationDTO();
+        observationDTO.setPatientReference(patient);
+        observationDTO.setEncounter(encounterDetailsDTO);
+        observationDTO.setType(type);
+        observationDTO.setWeight(value);
+        createValueObservation(observationDTO, bundle);
+    }
+
+    /**
+     * Create Vital Observation For patient
+     *
+     * @param bundle              Bundle
+     * @param encounterDetailsDTO encounterDetails
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO,
+                                       Double sys, Double dis, Double pulse) {
+        ObservationDTO observationDTO = new ObservationDTO();
+        observationDTO.setPatientReference(encounterDetailsDTO.getPatientReference());
+        observationDTO.setEncounter(encounterDetailsDTO);
+        observationDTO.setType(Constants.BP);
+        observationDTO.setSystolic(sys);
+        observationDTO.setDiastolic(dis);
+        observationDTO.setPulse(pulse);
         createValueObservation(observationDTO, bundle);
     }
 

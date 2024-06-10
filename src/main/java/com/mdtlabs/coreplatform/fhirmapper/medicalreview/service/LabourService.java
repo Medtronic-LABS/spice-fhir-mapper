@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
 import java.util.List;
+import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
@@ -19,7 +20,7 @@ public interface LabourService {
      * @param requestDTO The request data containing information about the mother's labour and the neonate.
      * @return The created medical review for the mother's labour and the neonate.
      */
-    MotherNeonateDTO createLabourMotherAndNeonateMedicalReview(@RequestBody MotherNeonateDTO requestDTO);
+    Map<String, String> createLabourMotherAndNeonateMedicalReview(@RequestBody MotherNeonateDTO requestDTO);
 
     /**
      * Retrieves the details of a mother's labour and a neonate based on their IDs.

@@ -80,6 +80,7 @@ public interface PatientService {
     public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId, String type,
                                                        String assessmentType);
 
+
     /**
      * Create Patient Referral Ticket by PatientId
      *
@@ -87,6 +88,16 @@ public interface PatientService {
      * @return List of Tickets
      */
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
+                                                   boolean createRecord, boolean updatePrevious);
+
+
+    /**
+     * Create Patient Referral Ticket by PatientId
+     *
+     * @param referralTicketDTO patient Id
+     * @return List of Tickets
+     */
+    public ReferralDetailsDTO createReferralTicketForMedicalReview(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
                                                    boolean createRecord, boolean updatePrevious);
 
     /**

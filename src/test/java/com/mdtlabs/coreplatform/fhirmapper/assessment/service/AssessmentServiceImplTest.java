@@ -283,7 +283,7 @@ public class AssessmentServiceImplTest {
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(
                 Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
         when(fhirAssessmentMapper.createSignsObservation(assessmentDTO.getAssessmentDetails().getAnc().getAncSigns(),
-                assessmentDTO.getPatientReference(), assessmentDTO.getId(), Constants.SIGNS,
+                assessmentDTO.getEncounter(), Constants.SIGNS,
                 assessmentDTO.getAssessmentDetails().getAnc().getOtherSigns())).thenReturn(new Observation());
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);

@@ -20,7 +20,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
@@ -80,6 +79,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      */
     @Override
     public ObservationDTO createValueObservation(ObservationDTO observationDto) {
+        fhirUtils.initiateCodesMap();
         // Create a new bundle for transaction
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         if (Objects.isNull(observationDto.getPatientReference())) {
@@ -122,7 +122,6 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
         }
-
         return responseMap;
     }
 
@@ -153,7 +152,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         createPatient(medicalReviewDTO.getEncounter(), bundle);
-        medicalReviewDTO.setVisitNumber(medicalReviewDTO.getEncounter().getVisitNumber());
+       // medicalReviewDTO.setVisitNumber(medicalReviewDTO.getEncounter().getVisitNumber());
         String encounter = fhirAssessmentMapper.createEncounter(medicalReviewDTO.getEncounter(), bundle,
                 Constants.PREGNANCY_ANC_MEDICAL_REVIEW, null);
         medicalReviewDTO.getEncounter().setId(encounter);
@@ -163,6 +162,20 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
 
         observation.setComponent(createComponentsForPregnancySummary(observation, medicalReviewDTO.getPregnancyDetails()));
+        if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getWeight())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(), Constants.WEIGHT,
+                    medicalReviewDTO.getPregnancyDetails().getWeight(), medicalReviewDTO.getEncounter().getPatientReference());
+        }
+
+        if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getDiastolic()) ||
+                !Objects.isNull(medicalReviewDTO.getPregnancyDetails().getSystolic()) ||
+                !Objects.isNull(medicalReviewDTO.getPregnancyDetails().getPulse())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(),
+                    medicalReviewDTO.getPregnancyDetails().getSystolic(),
+                    medicalReviewDTO.getPregnancyDetails().getDiastolic(),
+                    medicalReviewDTO.getPregnancyDetails().getPulse());
+        }
+
         if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getLastMenstrualPeriod())) {
             fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(),
                     Constants.LAST_MENSTRUAL_PERIOD,
@@ -170,8 +183,8 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     medicalReviewDTO.getEncounter().getPatientReference());
         }
 
-        Observation presentingComplaints = fhirAssessmentMapper.createSignsObservation(medicalReviewDTO.getPresentingComplaints(), medicalReviewDTO.getEncounter().getPatientReference(),
-                medicalReviewDTO.getEncounter().getId(), Constants.PRESENTING_COMPLAINTS, medicalReviewDTO.getPresentingComplaintsNotes());
+        Observation presentingComplaints = fhirAssessmentMapper.createSignsObservation(medicalReviewDTO.getPresentingComplaints(), medicalReviewDTO.getEncounter(),
+                Constants.PRESENTING_COMPLAINTS, medicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplaints)) {
             String presentingComplainsRef = fhirAssessmentMapper.addObservationToBundle(presentingComplaints, bundle,
                     medicalReviewDTO.getEncounter().getProvenance());
@@ -179,8 +192,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         }
 
         Observation obstetricExamination = fhirAssessmentMapper.createSignsObservation(medicalReviewDTO.getObstetricExaminations(),
-                medicalReviewDTO.getEncounter().getPatientReference(),
-                medicalReviewDTO.getEncounter().getId(), Constants.OBSTETRIC_EXAMINATION, medicalReviewDTO.getObstetricExaminationNotes());
+                medicalReviewDTO.getEncounter(), Constants.OBSTETRIC_EXAMINATION, medicalReviewDTO.getObstetricExaminationNotes());
         if (!Objects.isNull(obstetricExamination)) {
             String obstetricExaminationRef = fhirAssessmentMapper.addObservationToBundle(obstetricExamination, bundle,
                     medicalReviewDTO.getEncounter().getProvenance());
@@ -189,8 +201,8 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
         if (null != medicalReviewDTO.getPregnancyHistory()) {
             Observation pregnancyHistory = fhirAssessmentMapper.createSignsObservation(medicalReviewDTO.getPregnancyHistory(),
-                    medicalReviewDTO.getEncounter().getPatientReference(),
-                    medicalReviewDTO.getEncounter().getId(), Constants.PREGNANCY_HISTORY, medicalReviewDTO.getPregnancyHistoryNotes());
+                    medicalReviewDTO.getEncounter(),
+                    Constants.PREGNANCY_HISTORY, medicalReviewDTO.getPregnancyHistoryNotes());
             if (!Objects.isNull(pregnancyHistory)) {
                 String pregnancyHistoryRef = fhirAssessmentMapper.addObservationToBundle(pregnancyHistory, bundle, medicalReviewDTO.getEncounter().getProvenance());
                 observation.addHasMember(new Reference(pregnancyHistoryRef));
@@ -299,19 +311,37 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      */
     @Override
     public MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(String id) {
+        fhirUtils.initiateCodesMap();
         Bundle bundle = getEncounterDetails(id, Boolean.TRUE);
         MedicalReviewPregnancySummaryDetailsDTO medicalReviewPregnancySummaryDetailsDTO = new MedicalReviewPregnancySummaryDetailsDTO();
         medicalReviewPregnancySummaryDetailsDTO.setId(id);
         bundle.getEntry().forEach(entry -> {
             String resourceType = String.valueOf(entry.getResource().getResourceType());
+            if (String.valueOf(ResourceType.Encounter).equals(resourceType)) {
+                Encounter encounter = (Encounter) entry.getResource();
+                encounter.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
+                        medicalReviewPregnancySummaryDetailsDTO.setPatientStatus(identifier.getValue());
+                    } else if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
+                        medicalReviewPregnancySummaryDetailsDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
+                    }
+                });
+            }
             if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
+                if (Objects.isNull(medicalReviewPregnancySummaryDetailsDTO.getMemberId())) {
+                    for (Reference performer : observation.getPerformer()) {
+                        if (performer.getReference().contains(String.valueOf(ResourceType.RelatedPerson))) {
+                            medicalReviewPregnancySummaryDetailsDTO.setMemberId(fhirUtils.getIdFromResourceUrl(performer.getReference()));
+                        }
+                    }
+                }
                 observation.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
 
                         if (Constants.PRESENTING_COMPLAINTS.equals(identifier.getValue())) {
                             medicalReviewPregnancySummaryDetailsDTO.setPresentingComplaints(
-                                    getSignsFromObservation(observation, Map.of()));
+                                    getSignsFromObservation(observation));
                             medicalReviewPregnancySummaryDetailsDTO.setPresentingComplaintsNotes(
                                     !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                             null);
@@ -319,7 +349,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
                         if (Constants.OBSTETRIC_EXAMINATION.equals(identifier.getValue())) {
                             medicalReviewPregnancySummaryDetailsDTO.setObstetricExaminations(
-                                    getSignsFromObservation(observation, Map.of()));
+                                    getSignsFromObservation(observation));
                             medicalReviewPregnancySummaryDetailsDTO.setObstetricExaminationNotes(
                                     !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                             null);
@@ -346,7 +376,38 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 });
             }
         });
+        setVitalInformation(medicalReviewPregnancySummaryDetailsDTO);
         return medicalReviewPregnancySummaryDetailsDTO;
+    }
+
+    /**
+     * Set Vital information to the DTO
+     *
+     * @param summaryDetailsDTO summary Details
+     */
+    private void setVitalInformation(MedicalReviewPregnancySummaryDetailsDTO summaryDetailsDTO) {
+        List<String> types = new ArrayList<>();
+        types.add(Constants.BP);
+        types.add(Constants.WEIGHT);
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(summaryDetailsDTO.getMemberId(), types);
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            basicDetails.getEntry().forEach(resource -> {
+                Observation observation = (Observation) resource.getResource();
+                if (Constants.WEIGHT.equalsIgnoreCase(observation.getCode().getText())) {
+                    summaryDetailsDTO.setWeight(observation.getValueQuantity().getValue().doubleValue());
+                } else if (Constants.BP.equalsIgnoreCase(observation.getCode().getText())) {
+                    observation.getComponent().forEach(component -> {
+                        if (Constants.SYSTOLIC.equalsIgnoreCase(component.getCode().getText())) {
+                            summaryDetailsDTO.setSystolic(component.getValueQuantity().getValue().doubleValue());
+                        } else if (Constants.DIASTOLIC.equalsIgnoreCase(component.getCode().getText())) {
+                            summaryDetailsDTO.setDiastolic(component.getValueQuantity().getValue().doubleValue());
+                        } else if (Constants.PULSE.equalsIgnoreCase(component.getCode().getText())) {
+                            summaryDetailsDTO.setPulse(component.getValueQuantity().getValue().doubleValue());
+                        }
+                    });
+                }
+            });
+        }
     }
 
     /**
@@ -390,13 +451,12 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      * Get Signs from Observation
      *
      * @param observation   Observation Object
-     * @param mappingValues Fields
      * @return List of signs
      */
-    private List<String> getSignsFromObservation(Observation observation, Map<String, String> mappingValues) {
+    private List<String> getSignsFromObservation(Observation observation) {
         return observation.getComponent()
                 .stream()
-                .map(component -> component.getCode().getText())
+                .map(component -> fhirUtils.getText(component.getCode().getText()))
                 .collect(Collectors.toList());
     }
 

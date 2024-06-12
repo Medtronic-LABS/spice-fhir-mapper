@@ -154,6 +154,8 @@ public class Constants {
     public static final String ZINC = "ZINC";
     public static final String ORS = "ORS";
     public static final int ONE = 1;
+    public static final int FIVE = 5;
+    public static final int TEN = 10;
     public static final String NOT_APPLICABLE = "N/A";
     public static final String YES_CODE = "Y";
     public static final String NO_CODE = "N";
@@ -295,6 +297,7 @@ public class Constants {
     public static final String DIFFICULTY_BREATHING = "Difficulty breathing";
     public static final String RESCUSSITATED_PROBLEM = "Rescussitated (only shown if delayed and/or difficult breathing present)";
     public static final String PRESCRIBED = "Prescribed";
+    public static final String EVERYTHING = "$everything";
 
     private Constants() {
 

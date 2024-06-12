@@ -10,9 +10,14 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.IdType;
+import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Parameters;
+import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +30,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -33,6 +39,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -297,44 +305,21 @@ public class LabourServiceImpl implements LabourService {
     }
 
     /**
-     * Sets the labour details from a FHIR Bundle object to a LabourDTO object.
-     *
-     * @param bundle    The FHIR Bundle object containing labour details.
-     * @param labourDTO The LabourDTO object to which labour details will be set.
+     * {@inheritDoc}
      */
-    private void setLabourDetails(Bundle bundle, LabourDTO labourDTO) {
-        bundle.getEntry().forEach(entry -> {
-            String resourceType = String.valueOf(entry.getResource().getResourceType());
-            if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
-                Observation observation = (Observation) entry.getResource();
-                observation.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
-                        if (Constants.LABOUR_DETAILS.equals(identifier.getValue())) {
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.DATE_AND_TIME_OF_DELIVERY.equals(component.getCode().getText())) {
-                                    labourDTO.setDateAndTimeOfDelivery(component.getValueDateTimeType().getValue());
-                                }
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.DATE_AND_TIME_OF_LABOUR_ONSET.equals(component.getCode().getText())) {
-                                    labourDTO.setDateAndTimeOfLabourOnset(component.getValueDateTimeType().getValue());
-
-                                }
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.DELIVERY_TYPE.equals(component.getCode().getText())) {
-                                    labourDTO.setDeliveryType(component.getValueCodeableConcept().getText());
-
-                                }
-                            });
-                        }
-                    }
-                });
-
-            }
-        });
+    @Override
+    public MotherNeonateDTO getLabourMotherAndNeonateDetails(RequestDTO requestDTO) {
+        fhirUtils.initiateCodesMap();
+        Bundle bundleMother = getEncounterDetailsEverything(requestDTO.getMotherId());
+        Bundle bundleNeonate = getEncounterDetailsEverything(requestDTO.getNeonateId());
+        MotherNeonateDTO motherNeonateDTO = new MotherNeonateDTO();
+        MotherDTO motherDTO = new MotherDTO();
+        NeonateDTO neonateDTO = new NeonateDTO();
+        setMotherDetails(bundleMother, motherDTO);
+        setNeonateDetails(bundleNeonate, neonateDTO);
+        motherNeonateDTO.setMotherDTO(motherDTO);
+        motherNeonateDTO.setNeonateDTO(neonateDTO);
+        return motherNeonateDTO;
     }
 
     /**
@@ -344,139 +329,328 @@ public class LabourServiceImpl implements LabourService {
      * @param motherDTO The MotherDTO object to which mother details will be set.
      */
     private void setMotherDetails(Bundle bundle, MotherDTO motherDTO) {
+        motherDTO.setEncounter(new EncounterDetailsDTO());
+        motherDTO.getEncounter().setProvenance(new ProvenanceDTO());
+        motherDTO.setLabourDTO(new LabourDTO());
         bundle.getEntry().forEach(entry -> {
-            String resourceType = String.valueOf(entry.getResource().getResourceType());
-
-            if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
-                Observation observation = (Observation) entry.getResource();
-                observation.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
-                        if (Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                            motherDTO.setStatus(getSignsFromObservation(observation, Map.of()));
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.TEAR.equals(component.getCode().getText())) {
-                                    motherDTO.setTear(component.getValueCodeableConcept().getText());
-                                }
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.STATE_OF_THE_PERINEUM.equals(component.getCode().getText())) {
-                                    motherDTO.setStateOfPerineum(component.getValueCodeableConcept().getText());
-                                }
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.GENERAL_CONDITION_OF_MOTHER.equals(component.getCode().getText())) {
-                                    motherDTO.setGeneralConditions(component.getValueCodeableConcept().getText());
-
-                                }
-                            });
-                        }
-
-                    }
-                });
-
+            if (entry.getResource() instanceof Observation observation) {
+                setMotherDetailsFromObservation(observation, motherDTO);
+            } else if (entry.getResource() instanceof Encounter encounter) {
+                setEncounterDetailsFromEncounter(encounter, motherDTO.getEncounter());
+            } else if (entry.getResource() instanceof Provenance provenance) {
+                setProvenanceDetailsFromProvenance(provenance, motherDTO.getEncounter().getProvenance());
+            } else if (entry.getResource() instanceof RelatedPerson relatedPerson) {
+                setEncounterDetailsFromRelatedPerson(relatedPerson, motherDTO.getEncounter());
             }
         });
+    }
+
+    /**
+     * <p>
+     * Sets the mother details from a FHIR Observation object to a MotherDTO object.
+     * </p>
+     *
+     * @param observation The Observation object containing mother details.
+     * @param motherDTO The MotherDTO object to which mother details will be set.
+     */
+    private void setMotherDetailsFromObservation(Observation observation, MotherDTO motherDTO) {
+        observation.getIdentifier().forEach(identifier -> {
+            if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                    (Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW.equals(identifier.getValue()))) {
+                setMotherDetailsFromObservationComponent(observation, motherDTO);
+            } else if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                    (Constants.STATUS.equals(identifier.getValue()))) {
+                motherDTO.setStatus(getSignsFromObservation(observation));
+            } else if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                    (Constants.RISK_FACTORS.equals(identifier.getValue()))) {
+                motherDTO.setRiskFactors(getSignsFromObservation(observation));
+            } else if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                    (Constants.SIGNS.equals(identifier.getValue()))) {
+                motherDTO.setSigns(getSignsFromObservation(observation));
+            } else if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                    (Constants.LABOUR_DETAILS.equals(identifier.getValue()))) {
+                setLabourDetails(observation, motherDTO.getLabourDTO());
+            }
+        });
+    }
+
+    /**
+     * <p>
+     * This method extracts the signs from the given Observation object.
+     * The signs are obtained from the 'code' field of the 'component' of the Observation.
+     * </p>
+     *
+     * @param observation The Observation object containing the signs.
+     * @return A list of signs extracted from the Observation object.
+     */
+    private List<String> getSignsFromObservation(Observation observation) {
+        return observation.getComponent().stream().map(component -> fhirUtils.getText(component.getCode().getText()))
+                .toList();
+    }
+
+    /**
+     * <p>
+     * Sets the mother details from a FHIR Observation object to a MotherDTO object.
+     * </p>
+     *
+     * @param observation The Observation object containing mother details.
+     * @param motherDTO The MotherDTO object to which mother details will be set.
+     */
+    private void setMotherDetailsFromObservationComponent(Observation observation, MotherDTO motherDTO) {
+        observation.getComponent().forEach(component -> {
+            if (CodeDetailsConstants.TEAR.equals(component.getCode().getText())) {
+                motherDTO.setTear(component.getValueCodeableConcept().getText());
+            } else if (CodeDetailsConstants.STATE_OF_THE_PERINEUM.equals(component.getCode().getText())) {
+                motherDTO.setStateOfPerineum(component.getValueCodeableConcept().getText());
+            } else if (CodeDetailsConstants.GENERAL_CONDITION_OF_MOTHER.equals(component.getCode().getText())) {
+                motherDTO.setGeneralConditions(component.getValueCodeableConcept().getText());
+            } else if (Constants.TTDOSE.equals(component.getCode().getText())) {
+                motherDTO.setTtDoseTaken(component.getValueQuantity().getValue().intValue());
+            }
+        });
+    }
+
+    /**
+     * <p>
+     * Sets the labour details from a FHIR Observation object to a LabourDTO object.
+     * </p>
+     *
+     * @param observation The Observation object containing labour details.
+     * @param labourDTO The LabourDTO object to which labour details will be set.
+     */
+    private void setLabourDetails(Observation observation, LabourDTO labourDTO) {
+        observation.getComponent().forEach(component -> {
+            if (CodeDetailsConstants.DATE_AND_TIME_OF_DELIVERY.equals(component.getCode().getText())) {
+                labourDTO.setDateAndTimeOfDelivery(component.getValueDateTimeType().getValue());
+            } else if (CodeDetailsConstants.DATE_AND_TIME_OF_LABOUR_ONSET.equals(component.getCode().getText())) {
+                labourDTO.setDateAndTimeOfLabourOnset(component.getValueDateTimeType().getValue());
+            } else if (CodeDetailsConstants.DELIVERY_TYPE.equals(component.getCode().getText())) {
+                labourDTO.setDeliveryType(component.getValueCodeableConcept().getText());
+            } else if (CodeDetailsConstants.DELIVERY_BY.equals(component.getCode().getText())) {
+                labourDTO.setDeliveryBy(component.getValueCodeableConcept().getText());
+            } else if (CodeDetailsConstants.DELIVERY_AT.equals(component.getCode().getText())) {
+                labourDTO.setDeliveryAt(component.getValueCodeableConcept().getText());
+            } else if (CodeDetailsConstants.DELIVERY_STATUS.equals(component.getCode().getText())) {
+                labourDTO.setDeliveryStatus(component.getValueCodeableConcept().getText());
+            } else if (CodeDetailsConstants.NO_OF_NEONATES.equals(component.getCode().getText())) {
+                labourDTO.setNoOfNeoNates(component.getValueQuantity().getValue().intValue());
+            }
+        });
+    }
+
+    /**
+     * <p>
+     * Sets the encounter details from an FHIR Encounter object to an EncounterDetailsDTO object.
+     * </p>
+     *
+     * @param encounter The Encounter object containing mother details.
+     * @param encounterDetailsDTO The EncounterDetailsDTO object to which mother details will be set.
+     */
+    private void setEncounterDetailsFromEncounter(Encounter encounter, EncounterDetailsDTO encounterDetailsDTO) {
+        encounterDetailsDTO.setId(fhirUtils.getIdFromHistoryUrl(encounter.getId()));
+        if (Objects.nonNull(encounter.getSubject()) && encounter.getSubject().hasReference()) {
+            if (encounter.getSubject().getReference().contains(ResourceType.Group.toString())) {
+                encounterDetailsDTO.setHouseholdId(fhirUtils.getIdFromReference(encounter.getSubject().getReference()));
+            } else {
+                encounterDetailsDTO.setPatientReference(
+                        fhirUtils.getIdFromReference(encounter.getSubject().getReference()));
+            }
+        }
+        encounter.getParticipant().forEach(encounterParticipantComponent -> {
+            if (encounterParticipantComponent.getIndividual().getReference()
+                    .contains(ResourceType.RelatedPerson.toString())) {
+                encounterDetailsDTO.setMemberId(
+                        fhirUtils.getIdFromReference(encounterParticipantComponent.getIndividual().getReference()));
+            } else if (encounterParticipantComponent.getIndividual().getReference()
+                    .contains(ResourceType.Practitioner.toString())) {
+                encounterDetailsDTO.getProvenance().setUserId(
+                        fhirUtils.getIdFromReference(encounterParticipantComponent.getIndividual().getReference()));
+            }
+        });
+        encounterDetailsDTO.setStartTime(encounter.getPeriod().getStart());
+        encounterDetailsDTO.setEndTime(encounter.getPeriod().getEnd());
+        encounterDetailsDTO.getProvenance()
+                .setOrganizationId(fhirUtils.getIdFromReference(encounter.getServiceProvider().getReference()));
+        if (encounter.hasIdentifier()) {
+            encounter.getIdentifier().forEach(identifier -> {
+                if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem()) &&
+                        Objects.nonNull(identifier.getValue())) {
+                    encounterDetailsDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
+                }
+            });
+        }
+        setEncounterDetailsFromLocation(encounter.getLocation(), encounterDetailsDTO);
+    }
+
+    /**
+     * <p>
+     * Sets the latitude and longitude from an FHIR Location object to an EncounterDetailsDTO object.
+     * </p>
+     *
+     * @param locationComponents The Location Components object containing latitude and longitude details.
+     * @param encounterDetailsDTO The EncounterDetailsDTO object to which latitude and longitude details will be set.
+     */
+    private void setEncounterDetailsFromLocation(List<Encounter.EncounterLocationComponent> locationComponents,
+            EncounterDetailsDTO encounterDetailsDTO) {
+        locationComponents.forEach(encounterLocationComponent -> {
+            if (Objects.nonNull(encounterLocationComponent.getLocation())) {
+                Location location = (Location) encounterLocationComponent.getLocation().getResource();
+                encounterDetailsDTO.setLatitude(location.getPosition().getLatitude().doubleValue());
+                encounterDetailsDTO.setLongitude(location.getPosition().getLongitude().doubleValue());
+            }
+        });
+    }
+
+    /**
+     * <p>
+     * Sets the provenance details from an FHIR Provenance object to a ProvenanceDTO object.
+     * </p>
+     *
+     * @param provenance The Provenance object containing provenance details.
+     * @param provenanceDTO The ProvenanceDTO object to which provenance details will be set.
+     */
+    private void setProvenanceDetailsFromProvenance(Provenance provenance, ProvenanceDTO provenanceDTO) {
+        if (Objects.nonNull(provenance)) {
+            provenanceDTO.setCreatedAt(provenance.getRecorded());
+        }
+    }
+
+    /**
+     * <p>
+     * This method sets the encounter details from an FHIR RelatedPerson object to an EncounterDetailsDTO object.
+     * </p>
+     *
+     * @param relatedPerson The RelatedPerson object containing patient and household details.
+     * @param encounterDetailsDTO The EncounterDetailsDTO object to which patient and household details will be set.
+     */
+    private void setEncounterDetailsFromRelatedPerson(RelatedPerson relatedPerson,
+            EncounterDetailsDTO encounterDetailsDTO) {
+        if (relatedPerson.hasIdentifier()) {
+            relatedPerson.getIdentifier().forEach(identifier -> {
+                if (FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                    encounterDetailsDTO.setPatientId(identifier.getValue());
+                } else if (FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                    encounterDetailsDTO.setHouseholdId(identifier.getValue());
+                }
+            });
+        }
     }
 
     /**
      * Sets the neonate details from a FHIR Bundle object to a NeonateDTO object.
      *
-     * @param bundle     The FHIR Bundle object containing neonate details.
+     * @param bundle The FHIR Bundle object containing neonate details.
      * @param neonateDTO The NeonateDTO object to which neonate details will be set.
      */
     public void setNeonateDetails(Bundle bundle, NeonateDTO neonateDTO) {
+        neonateDTO.setEncounter(new EncounterDetailsDTO());
+        neonateDTO.getEncounter().setProvenance(new ProvenanceDTO());
         bundle.getEntry().forEach(entry -> {
-            String resourceType = String.valueOf(entry.getResource().getResourceType());
-            if (String.valueOf(ResourceType.Encounter).equals(resourceType)) {
-                Encounter encounter = (Encounter) entry.getResource();
-                encounter.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                        neonateDTO.setPatientStatus(identifier.getValue());
-                    } else if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
-                        neonateDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
-                    }
-                });
+            if (entry.getResource() instanceof Observation observation) {
+                setNeonateDetailsFromObservation(observation, neonateDTO);
+            } else if (entry.getResource() instanceof Encounter encounter) {
+                setEncounterDetailsFromEncounter(encounter, neonateDTO.getEncounter());
+            } else if (entry.getResource() instanceof Provenance provenance) {
+                setProvenanceDetailsFromProvenance(provenance, neonateDTO.getEncounter().getProvenance());
+            } else if (entry.getResource() instanceof RelatedPerson relatedPerson) {
+                setEncounterDetailsFromRelatedPerson(relatedPerson, neonateDTO.getEncounter());
             }
-            if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
-                Observation observation = (Observation) entry.getResource();
-                observation.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+        });
+        neonateDTO.setTotal(neonateDTO.getApgarScoreOneMinuteDTO().getOneMinuteTotalScore() +
+                neonateDTO.getApgarScoreFiveMinuteDTO().getFiveMinuteTotalScore() +
+                neonateDTO.getApgarScoreTenMinuteDTO().getTenMinuteTotalScore());
+    }
 
-                        if (Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                            neonateDTO.setSigns(getSignsFromObservation(observation, Map.of()));
-
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.NEONATE_OUTCOME.equals(component.getCode().getText())) {
-                                    neonateDTO.setNeonateOutcome(component.getValueCodeableConcept().getText());
-                                }
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.GENDER.equals(component.getCode().getText())) {
-                                    neonateDTO.setGender(component.getValueCodeableConcept().getText());
-                                }
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.BIRTHWEIGHT.equals(component.getCode().getText())) {
-                                    neonateDTO.setBirthWeight(Double.valueOf(
-                                            String.valueOf(component.getValueQuantity().getValue())));
-                                }
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.STATE_OF_BABY.equals(component.getCode().getText())) {
-                                    neonateDTO.setStateOfBaby(component.getValueCodeableConcept().getText());
-                                }
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if ((Constants.GESTATIONAL_AGE.equals(component.getCode().getText()))) {
-                                    neonateDTO.setGestationalAge(component.getValueQuantity().getValue().intValue());
-                                }
-
-                            });
-
-                            observation.getComponent().forEach(component -> {
-                                if ((Constants.GESTATIONAL_AGE.equals(component.getCode().getText()))) {
-                                    neonateDTO.setGestationalAge(component.getValueQuantity().getValue().intValue());
-
-                                }
-                            });
-                        }
-                        if (Constants.APGAR_SCORE_FIVE_MINUTE.equals(identifier.getValue())) {
-                            observation.getComponent().forEach(component -> {
-                                if ((Constants.TOTAL.equals(component.getCode().getText()))) {
-                                    neonateDTO.setTotal(component.getValueQuantity().getValue().intValue());
-                                }
-                            });
-                        }
-                    }
-                });
+    /**
+     * <p>
+     * Sets the neonate details from a FHIR Observation object to a NeonateDTO object.
+     * </p>
+     *
+     * @param observation The Observation object containing neonate details.
+     * @param neonateDTO The NeonateDTO object to which neonate details will be set.
+     */
+    private void setNeonateDetailsFromObservation(Observation observation, NeonateDTO neonateDTO) {
+        observation.getIdentifier().forEach(identifier -> {
+            if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+                if (Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                    setNeonateDetailsFromObservationComponent(observation, neonateDTO);
+                } else if (Constants.SIGNS.equals(identifier.getValue())) {
+                    neonateDTO.setSigns(getSignsFromObservation(observation));
+                } else if (Constants.APGAR_SCORE_ONE_MINUTE.equals(identifier.getValue())) {
+                    neonateDTO.setApgarScoreOneMinuteDTO(getAPGARScoreFromObservation(observation, Constants.ONE));
+                } else if (Constants.APGAR_SCORE_FIVE_MINUTE.equals(identifier.getValue())) {
+                    neonateDTO.setApgarScoreFiveMinuteDTO(getAPGARScoreFromObservation(observation, Constants.FIVE));
+                } else if (Constants.APGAR_SCORE_TEN_MINUTE.equals(identifier.getValue())) {
+                    neonateDTO.setApgarScoreTenMinuteDTO(getAPGARScoreFromObservation(observation, Constants.TEN));
+                }
             }
         });
     }
 
     /**
-     * {@inheritDoc}
+     * <p>
+     * This method is used to set the neonate details from a FHIR Observation object to a NeonateDTO object.
+     * </p>
+     *
+     * @param observation The Observation object containing neonate details.
+     * @param neonateDTO The NeonateDTO object to which neonate details will be set.
      */
-    @Override
-    public MotherNeonateDTO getLabourMotherAndNeonateDetails(String motherId, String labourId, String neonateId) {
-        Bundle bundleMother = getEncounterDetails(motherId, Boolean.TRUE);
-        Bundle bundleLabour = getEncounterDetails(labourId, Boolean.TRUE);
-        Bundle bundleNeonate = getEncounterDetails(neonateId, Boolean.TRUE);
-        MotherNeonateDTO motherNeonateDTO = new MotherNeonateDTO();
-        MotherDTO motherDTO = new MotherDTO();
-        LabourDTO labourDTO = new LabourDTO();
-        NeonateDTO neonateDTO = new NeonateDTO();
-        setMotherDetails(bundleMother, motherDTO);
-        setLabourDetails(bundleLabour, labourDTO);
-        setNeonateDetails(bundleNeonate, neonateDTO);
-        motherNeonateDTO.setMotherDTO(motherDTO);
-        motherNeonateDTO.setNeonateDTO(neonateDTO);
-        return motherNeonateDTO;
+    private void setNeonateDetailsFromObservationComponent(Observation observation, NeonateDTO neonateDTO) {
+        observation.getComponent().forEach(component -> {
+            if (CodeDetailsConstants.NEONATE_OUTCOME.equals(component.getCode().getText())) {
+                neonateDTO.setNeonateOutcome(fhirUtils.getText(component.getValueCodeableConcept().getText()));
+            } else if (CodeDetailsConstants.GENDER.equals(component.getCode().getText())) {
+                neonateDTO.setGender(fhirUtils.getText(component.getValueCodeableConcept().getText()));
+            } else if (CodeDetailsConstants.BIRTHWEIGHT.equals(component.getCode().getText())) {
+                neonateDTO.setBirthWeight(component.getValueQuantity().getValue().doubleValue());
+            } else if (CodeDetailsConstants.STATE_OF_BABY.equals(component.getCode().getText())) {
+                neonateDTO.setStateOfBaby(component.getValueCodeableConcept().getText());
+            } else if (CodeDetailsConstants.GESTATIONAL_AGE.equals(component.getCode().getText())) {
+                neonateDTO.setGestationalAge(component.getValueQuantity().getValue().intValue());
+            }
+        });
+    }
+
+    /**
+     * <p>
+     * This method is used to get the APGAR Score details from a FHIR Observation object to an APGARScoreDTO object.
+     * </p>
+     *
+     * @param observation The Observation object containing APGAR Score details.
+     * @param min The min for which the APGAR Score is being set (1, 5, or 10 minutes).
+     * @return The APGAR Score details.
+     */
+    private APGARScoreDTO getAPGARScoreFromObservation(Observation observation, Integer min) {
+        APGARScoreDTO apgarScoreDTO = new APGARScoreDTO();
+        observation.getComponent().forEach(component -> {
+            if (CodeDetailsConstants.ACTIVITY.equals(component.getCode().getText())) {
+                apgarScoreDTO.setActivity(component.getValueQuantity().getValue().intValue());
+            } else if (CodeDetailsConstants.PULSE.equals(component.getCode().getText())) {
+                apgarScoreDTO.setPulse(component.getValueQuantity().getValue().intValue());
+            } else if (CodeDetailsConstants.GRIMACE.equals(component.getCode().getText())) {
+                apgarScoreDTO.setGrimace(component.getValueQuantity().getValue().intValue());
+            } else if (CodeDetailsConstants.APPEARANCE.equals(component.getCode().getText())) {
+                apgarScoreDTO.setAppearance(component.getValueQuantity().getValue().intValue());
+            } else if (CodeDetailsConstants.RESPIRATION.equals(component.getCode().getText())) {
+                apgarScoreDTO.setRespiration(component.getValueQuantity().getValue().intValue());
+            }
+        });
+        if (Objects.nonNull(observation.getValueQuantity())) {
+            switch (min) {
+                case Constants.ONE:
+                    apgarScoreDTO.setOneMinuteTotalScore(observation.getValueQuantity().getValue().intValue());
+                    break;
+                case Constants.FIVE:
+                    apgarScoreDTO.setFiveMinuteTotalScore(observation.getValueQuantity().getValue().intValue());
+                    break;
+                case Constants.TEN:
+                    apgarScoreDTO.setTenMinuteTotalScore(observation.getValueQuantity().getValue().intValue());
+                    break;
+                default:
+                    break;
+            }
+        }
+        return apgarScoreDTO;
     }
 
     /**
@@ -554,14 +728,20 @@ public class LabourServiceImpl implements LabourService {
     }
 
     /**
-     * Get Signs from Observation
+     * <p>
+     * This method retrieves all the details related to a specific encounter, including all the associated observations.
+     * </p>
      *
-     * @param observation   Observation Object
-     * @param mappingValues Fields
-     * @return List of signs
+     * @param id The unique identifier of the encounter.
+     * @return A Bundle object containing all the details related to the encounter.
      */
-    private List<String> getSignsFromObservation(Observation observation, Map<String, String> mappingValues) {
-        return observation.getComponent().stream().map(component -> component.getCode().getText())
-                .collect(Collectors.toList());
+    private Bundle getEncounterDetailsEverything(String id) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        return client.operation()
+                .onInstance(new IdType(Constants.FHIR_RESOURCE_ENCOUNTER, id))
+                .named(Constants.EVERYTHING)
+                .withNoParameters(Parameters.class)
+                .returnResourceType(Bundle.class)
+                .execute();
     }
 }

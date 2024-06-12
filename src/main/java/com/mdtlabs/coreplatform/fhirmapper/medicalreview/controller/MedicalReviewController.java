@@ -221,7 +221,7 @@ public class MedicalReviewController {
 
     @PostMapping("/labour-mother-neonate/details")
     MotherNeonateDTO getLabourMotherAndNeonateDetails(@RequestBody RequestDTO requestDTO){
-        return labourService.getLabourMotherAndNeonateDetails(requestDTO.getMotherId(),requestDTO.getLabourId(),requestDTO.getNeonateId());
+        return labourService.getLabourMotherAndNeonateDetails(requestDTO);
     }
 
     /**

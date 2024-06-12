@@ -5,6 +5,8 @@ import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+
 import org.springframework.web.bind.annotation.RequestBody;
 
 /**
@@ -25,12 +27,10 @@ public interface LabourService {
     /**
      * Retrieves the details of a mother's labour and a neonate based on their IDs.
      *
-     * @param motherId  The ID of the mother.
-     * @param labourId  The ID of the labour.
-     * @param neonateId The ID of the neonate.
+     * @param requestDTO the request dto contains the mother's id neonate id.
      * @return The details of the mother's labour and the neonate associated with the provided IDs.
      */
-    MotherNeonateDTO getLabourMotherAndNeonateDetails(String motherId, String labourId, String neonateId);
+    MotherNeonateDTO getLabourMotherAndNeonateDetails(RequestDTO requestDTO);
 
 
     /**

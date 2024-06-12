@@ -744,7 +744,7 @@ public class FhirAssessmentMapper {
         observation.setValue(new Quantity(apgarScoreDTO.getOneMinuteTotalScore()));
         createObservationComponent(apgarScoreDTO.getActivity(), CodeDetailsConstants.ACTIVITY,
                 observation.getComponent());
-        createObservationComponent(apgarScoreDTO.getActivity(), CodeDetailsConstants.PULSE, observation.getComponent());
+        createObservationComponent(apgarScoreDTO.getPulse(), CodeDetailsConstants.PULSE, observation.getComponent());
         createObservationComponent(apgarScoreDTO.getGrimace(), CodeDetailsConstants.GRIMACE,
                 observation.getComponent());
         createObservationComponent(apgarScoreDTO.getAppearance(), CodeDetailsConstants.APPEARANCE,

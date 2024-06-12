@@ -226,8 +226,9 @@ public class Constants {
     public static final int MAX_LIMIT = 99999;
 
     //Query Params
-    public static final String PATIENT_LIST_PARAMS = "ServiceRequest?subject.identifier=%s|%s&_include=ServiceRequest" +
+    public static final String PATIENT_LIST_PARAMS = "ServiceRequest?_include=ServiceRequest" +
             ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s";
+    public static final String PATIENT_SUBJECT_IDENTIFIER = "&subject.identifier=%s|%s";
     public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
     public static final String PATIENT_REFERENCE_FILTER_PARAM = "&_id:not=%s";
     public static final String PATIENT_NAME_SEARCH_PARAM = "&subject.name=%s";
@@ -237,7 +238,7 @@ public class Constants {
     public static final Map<String, String> PATIENT_STATUS_FHIR_FILTER_MAPPING = Map.of(Constants.REFERRED, Constants.ACTIVE,
             Constants.ON_TREATMENT, Constants.ON_HOLD);
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
-    public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?identifier=%s|%s&_count=%s&_getpagesoffset=%s";
+    public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
     public static final String PATIENT_PARAMS_NAME = "&name=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";

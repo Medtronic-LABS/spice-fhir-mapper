@@ -115,9 +115,13 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO) {
-        String url = String.format(Constants.PATIENT_LIST_PARAMS, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
-                String.join(Constants.COMMA, patientRequestDTO.getVillageIds()), patientRequestDTO.getLimit(),
+        String url = String.format(Constants.PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
                 patientRequestDTO.getSkip(), Constants.MEDICAL_REVIEW);
+        for (String villageId: patientRequestDTO.getVillageIds()) {
+            url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
+                    FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                    villageId));
+        }
         List<String> existsIds = new ArrayList<>();
         if (!Objects.isNull(patientRequestDTO.getReferencePatientId())) {
             Bundle serviceRequestBundle = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null,
@@ -286,12 +290,6 @@ public class PatientServiceImpl implements PatientService {
      * @return PregnancyDetailsDTO
      */
     public PregnancyDetailsDTO getPatientPregnancyDetails(String id, String memberId, String patientId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search().forResource(Encounter.class).where(Encounter.IDENTIFIER.exactly()
-                        .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                                List.of(Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PNC_CHILD_MEDICAL_REVIEW,
-                                        Constants.PNC_MOTHER_MEDICAL_REVIEW))).where(Encounter.SUBJECT.hasId(id)).sort()
-                .descending(Encounter.RES_ID).returnBundle(Bundle.class).execute();
         PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
         if (Boolean.TRUE.equals(isSmartAnc) && Objects.nonNull(patientId)) {
             try {
@@ -303,27 +301,41 @@ public class PatientServiceImpl implements PatientService {
                 throw new ServicesException(1005);
             }
         }
-        bundle.getEntry().forEach(entry -> {
-            Encounter encounter = (Encounter) entry.getResource();
-            encounter.getIdentifier().forEach(identifier -> {
-                if (Objects.isNull(pregnancyDetailsDTO.getAncVisitMedicalReview()) &&
-                        Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                    pregnancyDetailsDTO.setAncVisitMedicalReview(getVisitNumber(encounter));
-                } else if (Objects.isNull(pregnancyDetailsDTO.getChildHoodVisitMedicalReview()) &&
-                        Constants.PNC_CHILD_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                    pregnancyDetailsDTO.setChildHoodVisitMedicalReview(getVisitNumber(encounter));
-                } else if (Objects.isNull(pregnancyDetailsDTO.getPncVisitMedicalReview()) &&
-                        Constants.PNC_MOTHER_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                    pregnancyDetailsDTO.setPncVisitMedicalReview(getVisitNumber(encounter));
-                }
-            });
-        });
         Map<String, PregnancyInfo> pregnancyInfo = getPregnancyInfoFromPatientVitals(List.of(memberId));
         if (!Objects.isNull(pregnancyInfo.get(memberId))) {
             pregnancyDetailsDTO.setLastMenstrualPeriod(pregnancyInfo.get(memberId).getLastMenstrualPeriod());
             pregnancyDetailsDTO.setEstimatedDeliveryDate(pregnancyInfo.get(memberId).getEstimatedDeliveryDate());
         }
+        setVisitCount(Constants.PREGNANCY_ANC_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
+        setVisitCount(Constants.PNC_MOTHER_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
+        setVisitCount(Constants.PNC_CHILD_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
         return pregnancyDetailsDTO;
+    }
+
+    /**
+     * Set Visit Number Based on assessment type
+     *
+     * @param assessmentType      AssessmentType
+     * @param id                  Id Value
+     * @param pregnancyDetailsDTO PregnancyDetails
+     */
+    private void setVisitCount(String assessmentType, String id, PregnancyDetailsDTO pregnancyDetailsDTO) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle bundle = client.search().forResource(Encounter.class).where(Encounter.IDENTIFIER.exactly()
+                        .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, assessmentType))
+                .where(Encounter.SUBJECT.hasId(id)).sort().descending(Encounter.RES_ID).returnBundle(Bundle.class)
+                .count(Constants.ONE).execute();
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            Encounter encounter = (Encounter) entry.getResource();
+            Long visitNumber = getVisitNumber(encounter);
+            if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equalsIgnoreCase(assessmentType)) {
+                pregnancyDetailsDTO.setAncVisitMedicalReview(visitNumber);
+            } else if (Constants.PNC_CHILD_MEDICAL_REVIEW.equalsIgnoreCase(assessmentType)) {
+                pregnancyDetailsDTO.setChildHoodVisitMedicalReview(visitNumber);
+            } else if (Constants.PNC_MOTHER_MEDICAL_REVIEW.equalsIgnoreCase(assessmentType)) {
+                pregnancyDetailsDTO.setPncVisitMedicalReview(visitNumber);
+            }
+        }
     }
 
     /**
@@ -364,24 +376,25 @@ public class PatientServiceImpl implements PatientService {
      */
     public Map<String, Object> searchPatient(PatientRequestDTO patientRequestDTO) {
         Bundle groupValue = new Bundle();
+        String villageUrl = Constants.EMPTY_STRING;
+        for (String villageId : patientRequestDTO.getVillageIds())  {
+            villageUrl = StringUtil.concatString(villageUrl,
+                    String.format(Constants.SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY,
+                            FhirIdentifierConstants.VILLAGE_SYSTEM_URL, villageId));
+        }
         if (CommonUtil.isAllAlphabetic(patientRequestDTO.getSearchText())) {
             String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, patientRequestDTO.getSearchText());
-            String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
-                    String.join(Constants.COMMA, patientRequestDTO.getVillageIds()),
+            String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS,
                     patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
-            url = StringUtil.concatString(url, nameUrl);
+            url = StringUtil.concatString(url, nameUrl, villageUrl);
             getMergedBundle(getPatientListByUrl(url), groupValue);
         } else if (CommonUtil.isAllNumeric(patientRequestDTO.getSearchText())) {
             String patientIdParam = StringUtil.concatString(String.format(Constants.RELATED_PERSON_LIST_PARAMS,
-                            FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
-                            String.join(Constants.COMMA, patientRequestDTO.getVillageIds()),
                             patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
-                    String.format(Constants.PATIENT_PARAMS_PATIENT_ID, patientRequestDTO.getSearchText()));
+                    String.format(Constants.PATIENT_PARAMS_PATIENT_ID, patientRequestDTO.getSearchText()), villageUrl);
             String telecomParam = StringUtil.concatString(String.format(Constants.RELATED_PERSON_LIST_PARAMS,
-                            FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
-                            String.join(Constants.COMMA, patientRequestDTO.getVillageIds()),
                             patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
-                    String.format(Constants.PATIENT_PARAMS_TELECOM, patientRequestDTO.getSearchText()));
+                    String.format(Constants.PATIENT_PARAMS_TELECOM, patientRequestDTO.getSearchText()), villageUrl);
             getMergedBundle(getPatientListByUrl(patientIdParam), groupValue);
             getMergedBundle(getPatientListByUrl(telecomParam), groupValue);
         }

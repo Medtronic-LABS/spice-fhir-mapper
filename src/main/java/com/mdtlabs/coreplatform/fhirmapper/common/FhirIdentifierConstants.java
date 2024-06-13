@@ -28,5 +28,5 @@ public class FhirIdentifierConstants {
     public static final String CONDITION_SYSTEM_URL = "http://mdtlabs.com/condition";
     public static final String CONDITION_DIEASEID_URL = "http://mdtlabs.com/diesaseid";
     public static final String IS_PREGNANT_EXTENSION_URL = "http://mdtlabs.com/fhir/StructureDefinition/ExtensionIsPregnantYesorNo";
-
+    public static final String CONDITION_DIEASETYPE_URL = "http://mdtlabs.com/diesaseType";
 }

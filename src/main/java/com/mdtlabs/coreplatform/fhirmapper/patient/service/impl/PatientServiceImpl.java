@@ -845,7 +845,7 @@ public class PatientServiceImpl implements PatientService {
             patientId = patient.get(String.valueOf(ResourceType.Patient));
         } else {
             patientId = diagnosis.getPatientReferance();
-            patientConditions = getPatientConditions(patientId);
+            patientConditions = getPatientConditions(patientId, diagnosis.getType());
         }
         List<String> dieasesList = new ArrayList<>();
         for (DiseaseDTO diseaseCondition : diagnosis.getDiseases()) {
@@ -853,7 +853,7 @@ public class PatientServiceImpl implements PatientService {
                 Condition condition = new Condition();
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL).setValue("diagnosis");
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DIEASEID_URL).setValue(diseaseCondition.getDiseaseConditionId().toString());
-    
+                condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DIEASETYPE_URL).setValue(diagnosis.getType());
                 condition.setCategory(List.of(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCategory())));
                 condition.setCode(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCondition()));
                 CodeableConcept codeableConcept = new CodeableConcept();
@@ -892,14 +892,18 @@ public class PatientServiceImpl implements PatientService {
             throw new SpiceValidation(2002);
         }
         IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(), UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search().byUrl(String.format(Constants.CONDITION_QUERY, request.getPatientReference())).returnBundle(Bundle.class).execute();
+        Bundle bundle = client.search().byUrl(String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType())).returnBundle(Bundle.class).execute();
         List<DiseaseDTO> diseases = new ArrayList<>();
         if(!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
                 DiseaseDTO disease = new DiseaseDTO();
                 Condition condition = (Condition) resource.getResource(); 
                 disease.setDiseaseCategory(condition.getCategory().getFirst().getText());
-                disease.setDiseaseCondition(condition.getCode().getText()); 
+                disease.setDiseaseCondition(condition.getCode().getText());
+                disease.setType(condition.getIdentifier().stream()
+                        .filter(identifier -> identifier.getSystem()
+                                .equals(FhirIdentifierConstants.CONDITION_DIEASETYPE_URL))
+                        .map(Identifier::getValue).findFirst().orElse(null));
                 diseases.add(disease);
             });
         }
@@ -912,9 +916,9 @@ public class PatientServiceImpl implements PatientService {
      * @param patientId
      * @return Map<String, Condition>
      */
-    private Map<String, Condition> getPatientConditions(String patientId) {
+    private Map<String, Condition> getPatientConditions(String patientId, String type) {
         IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(), UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
-        Bundle bundle = client.search().byUrl(String.format(Constants.CONDITION_QUERY, patientId)).returnBundle(Bundle.class).execute();
+        Bundle bundle = client.search().byUrl(String.format(Constants.CONDITION_QUERY, patientId, type)).returnBundle(Bundle.class).execute();
 
         Map<String, Condition> patientConditions = new HashMap<>();
         if(!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {

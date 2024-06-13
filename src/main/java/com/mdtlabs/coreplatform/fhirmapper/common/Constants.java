@@ -249,6 +249,7 @@ public class Constants {
     public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
             "&status=preliminary";
     public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_sort=-_id&subject=%s";
+    public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s";
     public static final String SERVICE_REQUEST_STATUS_NOT_COMPLETE_QUERY = "&status=on-hold,active";
     public static final String SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY = "&identifier=%s|%s";
     public static final String SERVICE_REQUEST_STATUS_REQUISITION_QUERY = "&requisition=%s|%s";

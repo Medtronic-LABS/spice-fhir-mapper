@@ -24,6 +24,8 @@ public class MedicalReviewPregnancySummaryDetailsDTO {
 
     private String memberId;
 
+    private List<DiagnosisDTO.DiseaseDTO> diagnosis;
+
     private String clinicalNotes;
 
     private Double weight;

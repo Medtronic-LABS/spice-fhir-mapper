@@ -231,7 +231,7 @@ class MedicalReviewPregnancyANCServiceImplTest {
         when(resourcePerson.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         MedicalReviewPregnancySummaryDetailsDTO response =
-                medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(TestConstants.UNIQUE_ID);
+                medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(TestConstants.UNIQUE_ID, TestConstants.UNIQUE_ID);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();
     }

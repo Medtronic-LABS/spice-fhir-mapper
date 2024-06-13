@@ -310,9 +310,12 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      * {@inheritDoc}
      */
     @Override
-    public MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(String id) {
+    public MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(String id, String patientReference) {
         fhirUtils.initiateCodesMap();
         Bundle bundle = getEncounterDetails(id, Boolean.TRUE);
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference(patientReference);
+        requestDTO.setType(Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
         MedicalReviewPregnancySummaryDetailsDTO medicalReviewPregnancySummaryDetailsDTO = new MedicalReviewPregnancySummaryDetailsDTO();
         medicalReviewPregnancySummaryDetailsDTO.setId(id);
         bundle.getEntry().forEach(entry -> {
@@ -377,6 +380,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             }
         });
         setVitalInformation(medicalReviewPregnancySummaryDetailsDTO);
+        medicalReviewPregnancySummaryDetailsDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO));
         return medicalReviewPregnancySummaryDetailsDTO;
     }
 
@@ -471,7 +475,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         MedicalReviewPregnancySummaryDetailsDTO pregnancySummary = null;
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
-            pregnancySummary = getPregnancyMedicalReviewDetails(encounter.getId());
+            pregnancySummary = getPregnancyMedicalReviewDetails(encounter.getId(), request.getPatientReference());
             pregnancySummary.setDateOfReview(encounter.getPeriod().getStart());
         }
         return pregnancySummary;

@@ -187,7 +187,7 @@ class GeneralMedicalReviewServiceImplTest {
 
         //then
         GeneralMedicalReviewSummaryDetailsDTO response = generalMedicalReviewService.getGeneralMedicalReviewDetails(
-                TestConstants.PATIENT_ID);
+                TestConstants.PATIENT_ID, TestConstants.PATIENT_ID);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();
     }
@@ -252,7 +252,7 @@ class GeneralMedicalReviewServiceImplTest {
         when(resourcePerson.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         GeneralMedicalReviewSummaryDetailsDTO response = generalMedicalReviewService.getGeneralMedicalReviewDetails(
-                TestConstants.PATIENT_ID);
+                TestConstants.PATIENT_ID, TestConstants.PATIENT_REFERENCE);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();
     }

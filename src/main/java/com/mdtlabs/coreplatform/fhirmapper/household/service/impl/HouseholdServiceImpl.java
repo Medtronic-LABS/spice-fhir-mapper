@@ -440,6 +440,23 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
+     * Get Household member by ids
+     *
+     * @param id - Household member ids
+     * @return - Bundle Object
+     */
+    public HouseholdMemberDTO getHouseholdMemberById(String id) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle bundle = client.search().forResource(RelatedPerson.class)
+                .where(RelatedPerson.RES_ID.exactly().identifier(id)).returnBundle(Bundle.class).execute();
+        HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+        bundle.getEntry().forEach(relatedPerson -> {
+            fhirMapper.setRelatedPerson(householdMemberDTO, (RelatedPerson) relatedPerson.getResource());
+        });
+        return Objects.isNull(householdMemberDTO.getId()) ? null : householdMemberDTO;
+    }
+
+    /**
      * Get Household by villages
      *
      * @param villages       - List of villages

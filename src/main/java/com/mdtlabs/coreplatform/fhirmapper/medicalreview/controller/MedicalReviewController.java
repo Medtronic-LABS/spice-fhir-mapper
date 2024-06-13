@@ -95,7 +95,7 @@ public class MedicalReviewController {
      */
     @PostMapping("/iccm-general/details")
     public GeneralMedicalReviewSummaryDetailsDTO getMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
-        return generalMedicalReviewService.getGeneralMedicalReviewDetails(requestDTO.getId());
+        return generalMedicalReviewService.getGeneralMedicalReviewDetails(requestDTO.getId(), requestDTO.getPatientReference());
     }
 
     /**
@@ -192,7 +192,7 @@ public class MedicalReviewController {
         if (requestDTO.isPreviousHistory()) {
             return medicalReviewANCService.getLatestEncounter(requestDTO);
         }
-        return medicalReviewANCService.getPregnancyMedicalReviewDetails(requestDTO.getId());
+        return medicalReviewANCService.getPregnancyMedicalReviewDetails(requestDTO.getId(), requestDTO.getPatientReference());
     }
 
     /**

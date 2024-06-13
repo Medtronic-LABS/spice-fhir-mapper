@@ -61,6 +61,14 @@ public interface HouseholdService {
     /**
      * To get household member details
      *
+     * @param id a household member PatientId.
+     * @return The method is returning a HouseholdMemberDto object.
+     */
+    HouseholdMemberDTO getHouseholdMemberById(String id);
+
+    /**
+     * To get household member details
+     *
      * @param patientId a household member PatientId.
      * @return The method is returning a HouseholdMemberDto object.
      */

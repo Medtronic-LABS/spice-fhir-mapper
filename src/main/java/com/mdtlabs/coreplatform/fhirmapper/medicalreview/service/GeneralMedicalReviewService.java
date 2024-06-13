@@ -30,7 +30,7 @@ public interface GeneralMedicalReviewService {
      * @param id EncounterId
      * @return Summary Details
      */
-    GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id);
+    GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id, String patientReference);
 
     /**
      * Create General Medical Review summary

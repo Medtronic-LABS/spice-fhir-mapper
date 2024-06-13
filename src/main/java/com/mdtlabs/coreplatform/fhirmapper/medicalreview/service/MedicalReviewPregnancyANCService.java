@@ -51,7 +51,7 @@ public interface MedicalReviewPregnancyANCService {
      * @param id The unique identifier of the medical review.
      * @return MedicalReviewPregnancySummaryDetailsDTO containing pregnancy summary details.
      */
-    MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(String id);
+    MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(String id, String patientReference);
 
     /**
      * get Patient Latest Weight

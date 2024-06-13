@@ -26,7 +26,7 @@ public class FhirIdentifierConstants {
     public static final String ORGANIZATION_SYSTEM_URL = "http://mdtlabs.com/organization";
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
     public static final String CONDITION_SYSTEM_URL = "http://mdtlabs.com/condition";
-    public static final String CONDITION_DIEASEID_URL = "http://mdtlabs.com/diesaseid";
+    public static final String CONDITION_DISEASE_URL = "http//mdtlabs.com/diseaseId";
     public static final String IS_PREGNANT_EXTENSION_URL = "http://mdtlabs.com/fhir/StructureDefinition/ExtensionIsPregnantYesorNo";
-    public static final String CONDITION_DIEASETYPE_URL = "http://mdtlabs.com/diesaseType";
+    public static final String CONDITION_DIEASETYPE_URL = "http://mdtlabs.com/diseaseType";
 }

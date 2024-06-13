@@ -95,6 +95,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL,
                 uuid));
+        generalMedicalReviewDTO.getEncounter().setId(generalMedicalReviewDTO.getId());
         fhirUtils.setBundle(generalMedicalReviewDTO.getId(),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
                 Bundle.HTTPVerb.POST,
@@ -153,9 +154,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * {@inheritDoc}
      */
     @Override
-    public GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id) {
+    public GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id, String patientReference) {
         fhirUtils.initiateCodesMap();
         Bundle bundle = getEncounterDetails(id, Boolean.TRUE);
+        RequestDTO requestDTO = new RequestDTO();
         GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewDTO = new GeneralMedicalReviewSummaryDetailsDTO();
         generalMedicalReviewDTO.setId(fhirUtils.getIdFromHistoryUrl(id));
         bundle.getEntry().forEach(entry -> {
@@ -201,6 +203,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
             }
         });
+        requestDTO.setPatientReference(patientReference);
+        requestDTO.setType(Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
+        generalMedicalReviewDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO));
         return generalMedicalReviewDTO;
     }
 

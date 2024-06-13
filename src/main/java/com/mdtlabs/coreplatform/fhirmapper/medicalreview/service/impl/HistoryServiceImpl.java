@@ -197,7 +197,7 @@ public class HistoryServiceImpl implements HistoryService {
         switch (identifier.getValue()) {
             case Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW:
                 GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewSummaryDetailsDTO = generalMedicalReviewService.getGeneralMedicalReviewDetails(
-                        encounter.getId());
+                        encounter.getId(), requestDTO.getPatientReference());
                 medicalReviewHistory.setGeneralMedicalReviewSummaryDetails(generalMedicalReviewSummaryDetailsDTO);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
@@ -213,7 +213,7 @@ public class HistoryServiceImpl implements HistoryService {
                 break;
             case Constants.PREGNANCY_ANC_MEDICAL_REVIEW:
                 MedicalReviewPregnancySummaryDetailsDTO medicalReviewPregnancySummaryDetailsDTO = medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(
-                        encounter.getId());
+                        encounter.getId(), requestDTO.getPatientReference());
                 medicalReviewHistory.setPregnancySummaryDetails(medicalReviewPregnancySummaryDetailsDTO);
                 medicalReviewHistory.setVisitNumber(String.valueOf(medicalReviewPregnancySummaryDetailsDTO.getVisitNumber()));
                 medicalReviewHistory.setType(identifier.getValue());

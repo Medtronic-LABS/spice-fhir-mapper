@@ -248,7 +248,7 @@ class FhirAssessmentMapperTest {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
         serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                 .setValue(assessmentDTO.getPatientStatus());
-        serviceRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
+        serviceRequest.setSubject(new Reference(assessmentDTO.getEncounter().getPatientReference()));
         serviceRequest.setAuthoredOn(assessmentDTO.getEncounter().getProvenance().getCreatedAt());
         serviceRequest.setPatientInstruction(assessmentDTO.getReferredReasons());
         serviceRequest.addPerformer(new Reference(

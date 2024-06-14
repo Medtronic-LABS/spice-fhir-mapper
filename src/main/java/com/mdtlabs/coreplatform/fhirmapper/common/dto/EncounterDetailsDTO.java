@@ -1,11 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
-import java.util.Objects;
 
 import lombok.Data;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 
 /**
  * <p>
@@ -19,7 +16,7 @@ public class EncounterDetailsDTO {
 
     private String id;
 
-   private String patientReference;
+    private String patientReference;
 
     private boolean referred;
 
@@ -42,5 +39,7 @@ public class EncounterDetailsDTO {
     private Double longitude;
 
     private int visitNumber;
+
+    private boolean isPrescribed;
 
 }

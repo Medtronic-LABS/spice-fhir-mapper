@@ -74,7 +74,7 @@ class GeneralMedicalReviewServiceImplTest {
     void createGeneralMedicalReview() {
         //given
         GeneralMedicalReviewDTO generalMedicalReviewDTO = new GeneralMedicalReviewDTO();
-        generalMedicalReviewDTO.setPatientReference(TestConstants.NAME);
+        generalMedicalReviewDTO.getEncounter().setPatientReference(TestConstants.NAME);
         generalMedicalReviewDTO.setClinicalNotes(TestConstants.NAME);
         String uuid = TestConstants.UNIQUE_ID;
         Map<String, MetaCodeDetails> map = new HashMap<>();
@@ -101,7 +101,7 @@ class GeneralMedicalReviewServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         when(fhirUtils.getUniqueId()).thenReturn(uuid);
         when(fhirAssessmentMapper.setEncounter(encounter, generalMedicalReviewDTO.getEncounter(),
-                Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW)).thenReturn(encounter);
+                Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW, Boolean.TRUE)).thenReturn(encounter);
         when(fhirAssessmentMapper.setObservation(encounterDetailsDTO, Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW,
                 Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW)).thenReturn(observation);
         when(fhirAssessmentMapper.createObservationComponent(generalMedicalReviewDTO.getClinicalNotes())).thenReturn(

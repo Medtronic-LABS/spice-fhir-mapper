@@ -5,8 +5,10 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
@@ -161,16 +163,14 @@ public class FhirAssessmentMapper {
      * @param encounterDetailsDTO AssessmentDetails
      * @param bundle              Bundle Object
      */
-    public String createEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String identifier,
+    public String createEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String encounterType,
                                   String partOfEncounter) {
         String uuid = fhirUtils.getUniqueId();
         String id = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL,
                 uuid);
-        Encounter encounter = setEncounter(new Encounter(),
-                encounterDetailsDTO,
-                identifier);
+        Encounter encounter = setEncounter(new Encounter(), encounterDetailsDTO, encounterType, Boolean.TRUE);
         if (!Objects.isNull(partOfEncounter)) {
             encounter.setPartOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, partOfEncounter)));
         }
@@ -181,6 +181,29 @@ public class FhirAssessmentMapper {
                 bundle,
                 encounterDetailsDTO.getProvenance());
         return id;
+    }
+
+    /**
+     * Update FHIR Encounter for Assessment
+     *
+     * @param encounterDetailsDTO AssessmentDetails
+     * @param bundle              Bundle Object
+     */
+    public void updateEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String encounterType,
+                                String partOfEncounter) {
+        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        Bundle encounterBundle = client.search().forResource(Encounter.class).
+                where(Encounter.RES_ID.exactly().code(encounterDetailsDTO.getId())).returnBundle(Bundle.class).execute();
+        encounterBundle.getEntry().stream().forEach(resource -> {
+            Encounter encounter = (Encounter) resource.getResource();
+            encounter = setEncounter(encounter, encounterDetailsDTO, encounterType, Boolean.FALSE);
+            if (!Objects.isNull(partOfEncounter)) {
+                encounter.setPartOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, partOfEncounter)));
+            }
+            fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, encounterDetailsDTO.getId()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, encounterDetailsDTO.getId()),
+                    Bundle.HTTPVerb.PUT, encounter, bundle, encounterDetailsDTO.getProvenance());
+        });
     }
 
     /**
@@ -310,19 +333,33 @@ public class FhirAssessmentMapper {
      *
      * @param encounter        FHIR Encounter object
      * @param encounterDetails encounterDetails
-     * @param type             type of the encounter
+     * @param encounterType    encounter Type
      * @return Encounter Object
      */
-    public Encounter setEncounter(Encounter encounter, EncounterDetailsDTO encounterDetails, String type) {
-        Period period = new Period();
-        period.setStart(encounterDetails.getStartTime());
-        period.setEnd(encounterDetails.getEndTime());
-        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(type);
+    public Encounter setEncounter(Encounter encounter, EncounterDetailsDTO encounterDetails, String encounterType, boolean isEncounterCreate) {
+        if (isEncounterCreate) {
+            Period period = new Period();
+            period.setStart(encounterDetails.getStartTime());
+            period.setEnd(encounterDetails.getEndTime());
+            encounter.setPeriod(period);
+        } else {
+            Period period = encounter.getPeriod();
+            period.setEnd(encounterDetails.getEndTime());
+        }
+        if (Objects.nonNull(encounterType)) {
+            if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(encounterType);
+            }
+        }
+        if (encounterDetails.isPrescribed()) {
+            if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.PRESCRIBED);
+            }
+        }
         if (encounterDetails.getVisitNumber() != Constants.ZERO) {
             encounter.addIdentifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL).setValue(
                     String.valueOf(encounterDetails.getVisitNumber()));
         }
-        encounter.setPeriod(period);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
@@ -344,14 +381,19 @@ public class FhirAssessmentMapper {
             encounter.addLocation(component);
         }
 
-        Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
-        encounterParticipantPerson.setIndividual(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                Constants.FORWARD_SLASH, encounterDetails.getMemberId())));
-        encounter.addParticipant(encounterParticipantPerson);
-        Encounter.EncounterParticipantComponent encounterParticipantComponent = new Encounter.EncounterParticipantComponent();
-        encounterParticipantComponent.setIndividual(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
-                Constants.FORWARD_SLASH, encounterDetails.getProvenance().getUserId())));
-        encounter.addParticipant(encounterParticipantComponent);
+        if (!encounter.getParticipant().stream().anyMatch(participant -> participant.getIndividual().getReference().contains(String.valueOf(ResourceType.RelatedPerson)))) {
+            Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
+            encounterParticipantPerson.setIndividual(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                    Constants.FORWARD_SLASH, encounterDetails.getMemberId())));
+            encounter.addParticipant(encounterParticipantPerson);
+        }
+
+        if (!encounter.getParticipant().stream().anyMatch(participant -> participant.getIndividual().getReference().contains(String.valueOf(ResourceType.Practitioner)))) {
+            Encounter.EncounterParticipantComponent encounterParticipantComponent = new Encounter.EncounterParticipantComponent();
+            encounterParticipantComponent.setIndividual(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
+                    Constants.FORWARD_SLASH, encounterDetails.getProvenance().getUserId())));
+            encounter.addParticipant(encounterParticipantComponent);
+        }
         return encounter;
     }
 
@@ -454,7 +496,7 @@ public class FhirAssessmentMapper {
         medicationDispense.getMedicationCodeableConcept().setCoding(fhirUtils.setCodes(medicationName).getCoding());
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.valueOf(status));
         if (assessmentDTO.getEncounter().isReferred()) {
-            medicationDispense.setSubject(new Reference(assessmentDTO.getPatientReference()));
+            medicationDispense.setSubject(new Reference(assessmentDTO.getEncounter().getPatientReference()));
         }
         medicationDispense.setPerformer(List.of(new MedicationDispense.MedicationDispensePerformerComponent(new Reference(
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
@@ -478,7 +520,7 @@ public class FhirAssessmentMapper {
         medicationRequest.getMedicationCodeableConcept().setCoding(coding);
         medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.valueOf(status));
         if (assessmentDTO.getEncounter().isReferred()) {
-            medicationRequest.setSubject(new Reference(assessmentDTO.getPatientReference()));
+            medicationRequest.setSubject(new Reference(assessmentDTO.getEncounter().getPatientReference()));
         }
         medicationRequest.setPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                 Constants.FORWARD_SLASH, assessmentDTO.getEncounter().getMemberId())));
@@ -604,7 +646,7 @@ public class FhirAssessmentMapper {
         diagnosticReport.setCode(fhirUtils.setCodes(name));
         diagnosticReport.setConclusion(result);
         if (assessmentDTO.getEncounter().isReferred()) {
-            diagnosticReport.setSubject(new Reference(assessmentDTO.getPatientReference()));
+            diagnosticReport.setSubject(new Reference(assessmentDTO.getEncounter().getPatientReference()));
         }
         diagnosticReport.setStatus(Constants.NOT_APPLICABLE.equals(result) ? DiagnosticReport.DiagnosticReportStatus.REGISTERED
                 : DiagnosticReport.DiagnosticReportStatus.FINAL);
@@ -823,38 +865,31 @@ public class FhirAssessmentMapper {
     }
 
     /**
-     * Assessment to setMedicationRequest
+     * Assessment to set medication request
      *
      * @param prescriptionRequest Assessment Details
      * @return FHIR MedicationRequest Object
      */
     public MedicationRequest mapMedicationRequest(PrescriptionDTO prescriptionRequest, MedicationRequest medicationRequest) {
-        List<Identifier> theIdentifier = new ArrayList<>();
-        Identifier identifier = new Identifier();
-        identifier.setSystem(Constants.EXAMPLE_SYSTEM_URL);
-        identifier.setValue(prescriptionRequest.getType());
-        medicationRequest.setIdentifier(theIdentifier);
+        if (!medicationRequest.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MEDICATION_ID_SYSTEM_URL))) {
+            medicationRequest.addIdentifier().setSystem(FhirIdentifierConstants.MEDICATION_ID_SYSTEM_URL)
+                    .setValue(prescriptionRequest.getMedicationId());
+            medicationRequest.getMedicationReference().setDisplay(prescriptionRequest.getMedicationName());
+        }
         medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.ACTIVE);
         medicationRequest.setAuthoredOn(prescriptionRequest.getPrescribedSince());
-        medicationRequest.getMedicationReference().setDisplay(prescriptionRequest.getMedicationName());
         Dosage dosage = new Dosage();
-        List<Dosage.DosageDoseAndRateComponent> dosageDoseAndRateComponents = new ArrayList<>();
-        Dosage.DosageDoseAndRateComponent doseAndRateComponent = new Dosage.DosageDoseAndRateComponent();
-        doseAndRateComponent.getDoseQuantity().setValue(prescriptionRequest.getDosage());
-        doseAndRateComponent.getDoseQuantity().setUnit(prescriptionRequest.getUnit());
-        doseAndRateComponent.getDoseQuantity().setCode(prescriptionRequest.getForm());
-        dosageDoseAndRateComponents.add(doseAndRateComponent);
-        dosage.setDoseAndRate(dosageDoseAndRateComponents);
         Timing timing = new Timing();
         timing.getRepeat().setFrequency(prescriptionRequest.getFrequency());
         timing.getRepeat().setPeriod(prescriptionRequest.getPrescribedDays());
         dosage.setTiming(timing);
-        dosage.setText(prescriptionRequest.getInstructionToTake());
         medicationRequest.addDosageInstruction(dosage);
         List<Dosage> dosages = new ArrayList<>();
         dosages.add(dosage);
         medicationRequest.setDosageInstruction(dosages);
         medicationRequest.getDispenseRequest().getValidityPeriod().setStart(prescriptionRequest.getPrescribedSince());
+        medicationRequest.getDispenseRequest().getValidityPeriod().setEnd(DateUtil.addDate(DateUtil.subtractDates(DateUtil.getCurrentDay(),
+                Constants.ONE), Math.toIntExact(prescriptionRequest.getPrescribedDays())));
         medicationRequest.setIntent(MedicationRequest.MedicationRequestIntent.PROPOSAL);
         return medicationRequest;
     }

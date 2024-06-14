@@ -35,8 +35,6 @@ public class  MotherDTO {
 
     private int visitNumber;
 
-    private String patientReference;
-
     private String patientStatus;
 
     private LabourDTO labourDTO;

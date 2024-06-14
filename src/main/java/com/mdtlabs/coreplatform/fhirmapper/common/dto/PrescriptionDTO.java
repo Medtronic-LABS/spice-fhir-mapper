@@ -14,16 +14,20 @@ import lombok.Data;
 @Data
 public class PrescriptionDTO {
 
-    String type;
-    Long prescribedDays;
-    String medicationName;
-    String medicationId;
-    Long dosage;
-    String unit;
-    String form;
-    int frequency;
-    String instructionToTake;
+    private Long prescribedDays;
+
+    private String medicationName;
+
+    private String medicationId;
+
+    private int frequency;
+
     private Date prescribedSince;
-    boolean isHistory;
-    String prescriptionId;
+
+    private Date endDate;
+
+    private String prescriptionId;
+
+    private Boolean isActive;
+
 }

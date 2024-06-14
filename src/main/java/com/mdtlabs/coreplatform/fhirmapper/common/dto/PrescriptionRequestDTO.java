@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import java.util.Date;
 import java.util.List;
 
 import org.springframework.web.multipart.MultipartFile;
@@ -17,15 +16,12 @@ import lombok.Data;
 @Data
 public class PrescriptionRequestDTO {
 
-    String patientId;
-    String patientReference;
-    String memberId;
     private EncounterDetailsDTO encounter;
-    private List<PrescriptionDTO> prescription;
+
+    private List<PrescriptionDTO> prescriptions;
+
     private String signature;
-	private MultipartFile signatureFile;
+
     private ProvenanceDTO provenance;
-
-
 
 }

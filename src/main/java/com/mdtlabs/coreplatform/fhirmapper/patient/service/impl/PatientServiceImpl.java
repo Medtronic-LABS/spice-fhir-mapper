@@ -12,8 +12,8 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.aspectj.weaver.ast.Not;
-import org.checkerframework.checker.units.qual.C;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
@@ -118,11 +118,9 @@ public class PatientServiceImpl implements PatientService {
     public Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO) {
         String url = String.format(Constants.PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
                 patientRequestDTO.getSkip(), Constants.MEDICAL_REVIEW);
-        for (String villageId: patientRequestDTO.getVillageIds()) {
-            url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
-                    FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
-                    villageId));
-        }
+        List<String> villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
+                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
         List<String> existsIds = new ArrayList<>();
         if (!Objects.isNull(patientRequestDTO.getReferencePatientId())) {
             Bundle serviceRequestBundle = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null,
@@ -377,12 +375,9 @@ public class PatientServiceImpl implements PatientService {
      */
     public Map<String, Object> searchPatient(PatientRequestDTO patientRequestDTO) {
         Bundle groupValue = new Bundle();
-        String villageUrl = Constants.EMPTY_STRING;
-        for (String villageId : patientRequestDTO.getVillageIds())  {
-            villageUrl = StringUtil.concatString(villageUrl,
-                    String.format(Constants.SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY,
-                            FhirIdentifierConstants.VILLAGE_SYSTEM_URL, villageId));
-        }
+        List<String> villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
+                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        String villageUrl = String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, villageIdentifiers));
         if (CommonUtil.isAllAlphabetic(patientRequestDTO.getSearchText())) {
             String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, patientRequestDTO.getSearchText());
             String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS,
@@ -953,6 +948,41 @@ public class PatientServiceImpl implements PatientService {
             });
         }
         return patientConditions;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void setPatientReferenceInEncounterDetails(EncounterDetailsDTO encounterDetails, Bundle bundle) {
+        if (Objects.isNull(encounterDetails.getPatientReference()) || Objects.isNull(encounterDetails.getMemberId())) {
+            Map<String, String> patientRefDetails = createPatient(encounterDetails.getPatientId(),
+                    bundle, encounterDetails.getProvenance());
+            encounterDetails.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
+            encounterDetails.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
+        } else {
+            encounterDetails.setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                    Constants.FORWARD_SLASH,
+                    encounterDetails.getPatientReference()));
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public String createOrUpdateMedicalReviewEncounter(String encounterId, EncounterDetailsDTO encounterDetailsDTO,
+                                                       String encounterType, String partOfEncounter, Bundle bundle) {
+        String encounterReference;
+        if (StringUtils.isEmpty(encounterId)) {
+            encounterReference = fhirAssessmentMapper.createEncounter(encounterDetailsDTO, bundle,
+                    encounterType, partOfEncounter);
+        } else {
+            fhirAssessmentMapper.updateEncounter(encounterDetailsDTO, bundle,
+                    encounterType, partOfEncounter);
+            encounterReference = StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+                    Constants.FORWARD_SLASH, encounterId);
+        }
+        encounterDetailsDTO.setId(encounterReference);
+        return encounterReference;
     }
 
     /**

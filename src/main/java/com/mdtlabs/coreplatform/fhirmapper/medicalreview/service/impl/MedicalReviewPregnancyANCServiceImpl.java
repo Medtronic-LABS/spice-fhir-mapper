@@ -26,7 +26,6 @@ import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
@@ -151,11 +150,11 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     public Map<String, String> createMedicalReview(MedicalReviewPregnancyDTO medicalReviewDTO) {
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        createPatient(medicalReviewDTO.getEncounter(), bundle);
-       // medicalReviewDTO.setVisitNumber(medicalReviewDTO.getEncounter().getVisitNumber());
-        String encounter = fhirAssessmentMapper.createEncounter(medicalReviewDTO.getEncounter(), bundle,
-                Constants.PREGNANCY_ANC_MEDICAL_REVIEW, null);
-        medicalReviewDTO.getEncounter().setId(encounter);
+        patientService.setPatientReferenceInEncounterDetails(medicalReviewDTO.getEncounter(), bundle);
+        // medicalReviewDTO.setVisitNumber(medicalReviewDTO.getEncounter().getVisitNumber());
+        String encounterId = patientService.createOrUpdateMedicalReviewEncounter(medicalReviewDTO.getId(),
+                medicalReviewDTO.getEncounter(), Constants.PREGNANCY_ANC_MEDICAL_REVIEW, null, bundle);
+        medicalReviewDTO.setId(encounterId);
         String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(medicalReviewDTO.getEncounter(),
@@ -237,7 +236,8 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         responseMap.put(Constants.KEY_ENCOUNTER_ID, !Objects.isNull(response.get(String.valueOf(ResourceType.Encounter))) &&
                 !response.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
-                response.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
+                response.get(String.valueOf(ResourceType.Encounter)).getFirst() :
+                fhirUtils.getIdFromReference(medicalReviewDTO.getId()));
         responseMap.put(Constants.KEY_PATIENT_REFERENCE,
                 !Objects.isNull(response.get(String.valueOf(ResourceType.Patient))) &&
                         !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
@@ -411,27 +411,6 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     });
                 }
             });
-        }
-    }
-
-    /**
-     * Create Patient If patientReference Not Exists
-     *
-     * @param encounterDetailsDTO Encounter Details
-     * @param bundle              Bundle Object
-     */
-    private void createPatient(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle) {
-        //Create Patient
-        if (Objects.isNull(encounterDetailsDTO.getPatientReference()) ||
-                Objects.isNull(encounterDetailsDTO.getMemberId())) {
-            Map<String, String> patientRefDetails = patientService.createPatient(encounterDetailsDTO.getPatientId(),
-                    bundle, encounterDetailsDTO.getProvenance());
-            encounterDetailsDTO.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            encounterDetailsDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
-        } else {
-            encounterDetailsDTO.setPatientReference(
-                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
-                            encounterDetailsDTO.getPatientReference()));
         }
     }
 

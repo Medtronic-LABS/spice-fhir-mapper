@@ -26,8 +26,6 @@ public class MedicalReviewPregnancyDTO {
 
     private String clinicalNotes;
 
-    private String patientReference;
-
     private String patientId;
 
     private int visitNumber;

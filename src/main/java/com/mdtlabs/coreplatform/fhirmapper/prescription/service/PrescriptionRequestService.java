@@ -27,16 +27,7 @@ public interface PrescriptionRequestService {
      * @param requestDTO The request review DTO containing the data for adding medication-request reference.
      * @return List<PrescriptionRequestDTO> which is the result of the operation.
      */
-    PrescriptionRequestDTO getPrescriptionRequest(RequestDTO requestDTO);
-
-    /**
-     * returns Map of latest prescribed date
-     * This method constructs a resource based on prescription
-     *
-     * @param requestDTO The request DTO containing the data for adding medication-request reference.
-     * @return bundle which is the result of the operation.
-     */
-    Map<String,Date> getLatestPrescribedDate(RequestDTO requestDTO);
+    List<PrescriptionDTO> getPrescriptions(RequestDTO requestDTO);
 
     /**
      * Method for creating and  updating Medication request
@@ -47,7 +38,14 @@ public interface PrescriptionRequestService {
     Map<String, String> createOrUpdateMedicationRequest(PrescriptionRequestDTO prescriptionRequestDTO);
 
     /**
-     * Gets prescription history by prescriptionId.
+     * Remove prescription by id
+     *
+     * @param requestDTO - RequestDTO
+     */
+    void removePrescription(RequestDTO requestDTO);
+
+    /**
+     * Get prescription history by prescriptionId.
      * 
      * @param request
      * @return List<PrescriptionDTO> list of PrescriptionDTO
@@ -55,9 +53,10 @@ public interface PrescriptionRequestService {
     List<PrescriptionDTO> getPrescriptionHistory(RequestDTO request);
 
     /**
-     * Gets Patient's previous prescription history 
+     * Get Patient's prescription data
+     *
      * @param request
-     * @return
+     * @return PrescriptionHistoryDTO
      */
-    PrescriptionHistoryDTO getPrescribedDates(MedicalReviewRequestDTO request);
+    PrescriptionHistoryDTO getPrescribedDetails(RequestDTO request);
 }

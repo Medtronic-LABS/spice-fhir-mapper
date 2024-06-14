@@ -228,7 +228,7 @@ public class Constants {
     //Query Params
     public static final String PATIENT_LIST_PARAMS = "ServiceRequest?_include=ServiceRequest" +
             ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s";
-    public static final String PATIENT_SUBJECT_IDENTIFIER = "&subject.identifier=%s|%s";
+    public static final String PATIENT_SUBJECT_IDENTIFIER = "&subject.identifier=%s";
     public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
     public static final String PATIENT_REFERENCE_FILTER_PARAM = "&_id:not=%s";
     public static final String PATIENT_NAME_SEARCH_PARAM = "&subject.name=%s";
@@ -252,11 +252,15 @@ public class Constants {
     public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s";
     public static final String SERVICE_REQUEST_STATUS_NOT_COMPLETE_QUERY = "&status=on-hold,active";
     public static final String SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY = "&identifier=%s|%s";
+    public static final String IDENTIFIER_QUERY = "&identifier=%s";
     public static final String SERVICE_REQUEST_STATUS_REQUISITION_QUERY = "&requisition=%s|%s";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=_id";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
             "&status=preliminary";
     public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:recorded=ge%s";
+    public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_sort=-_id";
+    public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
+    public static final String GET_ENCOUNTER_PRESCRIPTION_PARAMS = "Encounter?_id=%s&identifier=%s&_revinclude=MedicationRequest:encounter";
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
     public static final String UNDER_TWO_MONTHS = "under2months";
     public static final String TITLE = "title";
@@ -290,6 +294,7 @@ public class Constants {
     public static final String STRING_TRUE = "true";
     public static final String DIFFICULTY_BREATHING = "Difficulty breathing";
     public static final String RESCUSSITATED_PROBLEM = "Rescussitated (only shown if delayed and/or difficult breathing present)";
+    public static final String PRESCRIBED = "Prescribed";
 
     private Constants() {
 

@@ -662,7 +662,6 @@ public class FhirMapper {
         });
     }
 
-
     /**
      * This method maps the medicationRequest from bundle.
      *
@@ -671,14 +670,17 @@ public class FhirMapper {
      */
     public @NotNull PrescriptionDTO mapPrescriptionDTO(MedicationRequest medicationRequest) {
         PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
-        prescriptionDTO.setType(medicationRequest.getIdentifierFirstRep().getValue());
+        medicationRequest.getIdentifier().forEach(identifier -> {
+            if (identifier.getSystem().equals(FhirIdentifierConstants.MEDICATION_ID_SYSTEM_URL)) {
+                prescriptionDTO.setMedicationId(identifier.getValue());
+            }
+        });
+        prescriptionDTO.setIsActive(medicationRequest.getStatus().equals(MedicationRequest.MedicationRequestStatus.ACTIVE));
         prescriptionDTO.setMedicationName(medicationRequest.getMedicationReference().getDisplay());
-        prescriptionDTO.setDosage(medicationRequest.getDosageInstruction().getFirst().getDoseAndRate().getFirst().getDoseQuantity().getValue().longValue());
-        prescriptionDTO.setUnit(medicationRequest.getDosageInstruction().getFirst().getDoseAndRate().getFirst().getDoseQuantity().getUnit());
-        prescriptionDTO.setForm(medicationRequest.getDosageInstructionFirstRep().getDoseAndRateFirstRep().getDoseQuantity().getCode());
+        prescriptionDTO.setPrescribedSince(medicationRequest.getDispenseRequest().getValidityPeriod().getStart());
+        prescriptionDTO.setEndDate(medicationRequest.getDispenseRequest().getValidityPeriod().getEnd());
         prescriptionDTO.setFrequency(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getFrequency());
         prescriptionDTO.setPrescribedDays(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getPeriod().longValue());
-        prescriptionDTO.setInstructionToTake(medicationRequest.getDosageInstructionFirstRep().getText());
         prescriptionDTO.setPrescribedSince(medicationRequest.getDispenseRequest().getValidityPeriod().getStart());
         return prescriptionDTO;
     }

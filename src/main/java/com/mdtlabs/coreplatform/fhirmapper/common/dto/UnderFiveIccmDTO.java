@@ -41,8 +41,6 @@ public class UnderFiveIccmDTO {
 
     private String patientId;
 
-    private String patientReference;
-
     private String assessmentName;
 
     private EncounterDetailsDTO encounter;

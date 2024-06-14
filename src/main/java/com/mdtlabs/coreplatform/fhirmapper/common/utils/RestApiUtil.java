@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import org.hl7.fhir.r4.model.Bundle;
@@ -10,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -42,6 +44,32 @@ public class RestApiUtil {
         return restTemplate.postForEntity(url, requestEntity, FhirResponseDTO.class);
     }
 
+    /**
+     * Request External API
+     *
+     * @param url  API URL
+     * @return ResponseEntity
+     */
+    public Bundle getBatchRequest(String url) {
+        HttpEntity<String> res = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, url), HttpMethod.GET, constructRequestEntityWithoutBundle(),
+                String.class);
+        FhirContext ctx = FhirContext.forR4();
+        // Parse the JSON string
+        return ctx.newJsonParser().parseResource(Bundle.class, res.getBody());
+    }
+
+    /**
+     * Construct HttpEntity for request
+     *
+     * @return HttpEntity Objects
+     */
+    public HttpEntity constructRequestEntityWithoutBundle() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(Constants.CLIENT, CommonUtil.getClient());
+        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return new HttpEntity<>(headers);
+    }
     /**
      * Construct HttpEntity for request
      *

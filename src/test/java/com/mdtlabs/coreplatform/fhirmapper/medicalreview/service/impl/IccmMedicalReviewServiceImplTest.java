@@ -68,7 +68,7 @@ class IccmMedicalReviewServiceImplTest {
     @Test
     void createMedicalReviewForUnder5years() {
         UnderFiveIccmDTO request = TestDataProvider.getUnderFiveIccmData();
-        request.setPatientReference(null);
+        request.getEncounter().setPatientReference(null);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         //when
         when(patientService.createPatient(request.getPatientId(), new Bundle(),

@@ -1,26 +1,17 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.controller;
 
-import java.io.IOException;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.commonservice.common.message.SuccessResponse;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
@@ -46,27 +37,15 @@ public class PrescriptionRequestController {
     PrescriptionRequestService prescriptionRequestService;
 
     /**
-     * Endpoint for creating Medication request
+     * Endpoint for listing prescriptions
      * This method handles HTTP POST requests to Create MedicationRequest.
      *
      * @param requestDTO The list of prescription DTO containing Prescription details to be saved.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
     @PostMapping("/list")
-    public PrescriptionRequestDTO getPrescriptionRequest(@RequestBody RequestDTO requestDTO) {
-        return prescriptionRequestService.getPrescriptionRequest(requestDTO);
-    }
-
-    /**
-     * Endpoint for getting  latest date from Medication request
-     * This method handles HTTP POST requests to Create MedicationRequest.
-     *
-     * @param requestDTO The list of prescription DTO containing Prescription details to be saved.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
-     */
-    @PostMapping("/get-LatestPrescribedDate")
-    public Map<String, Date> getLatestPrescribedDate(@RequestBody RequestDTO requestDTO) {
-        return prescriptionRequestService.getLatestPrescribedDate(requestDTO);
+    public List<PrescriptionDTO> getPrescriptions(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.getPrescriptions(requestDTO);
     }
 
 
@@ -83,26 +62,35 @@ public class PrescriptionRequestController {
     }
 
     /**
-     * Gets prescription history.
+     * Remove prescription by id
+     *
+     * @param requestDTO - RequestDTO
+     */
+    @PostMapping("/remove")
+    public void removePrescription(@RequestBody RequestDTO requestDTO) {
+        prescriptionRequestService.removePrescription(requestDTO);
+    }
+
+    /**
+     * Get Patient's prescription data
      * 
      * @param requestDTO
      * @return PrescriptionRequestDTO 
      */
-    @PostMapping("/history-details")
-    public PrescriptionHistoryDTO getPrescriptionHistory(@RequestBody MedicalReviewRequestDTO requestDTO) {
-        return prescriptionRequestService.getPrescribedDates(requestDTO);
-    }   
-    
+    @PostMapping("/prescribed-details")
+    public PrescriptionHistoryDTO getPrescribedDetails(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.getPrescribedDetails(requestDTO);
+    }
+
     /**
-     * Gets prescription history list.
-     * 
+     * Get prescription history by prescriptionId.
+     *
      * @param requestDTO
-     * @return List<PrescriptionDTO>
+     * @return PrescriptionHistoryDTO
      */
     @PostMapping("/history-list")
-    public List<PrescriptionDTO> getPrescriptionHistoryList(@RequestBody RequestDTO requestDTO) {
+    public List<PrescriptionDTO> getPrescriptionHistory(@RequestBody RequestDTO requestDTO) {
         return prescriptionRequestService.getPrescriptionHistory(requestDTO);
-    }  
-
+    }
 
 }

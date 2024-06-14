@@ -84,7 +84,7 @@ public class AssessmentServiceImplTest {
     @Test
     void createAssessment() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
-        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ResponseEntity<FhirResponseDTO> response = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         TestDataProvider.init();
@@ -150,7 +150,7 @@ public class AssessmentServiceImplTest {
     @Test
     void createAssessmentWithPatient() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
-        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ResponseEntity<FhirResponseDTO> response = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         TestDataProvider.init();
@@ -233,7 +233,7 @@ public class AssessmentServiceImplTest {
     void createAssessmentWithPatientANC() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOAnc();
         assessmentDTO.setAssessmentType(Constants.ANC);
-        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ResponseEntity<FhirResponseDTO> response = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         TestDataProvider.init();
@@ -301,7 +301,7 @@ public class AssessmentServiceImplTest {
     void createAssessmentWithPatientPNC() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOPnc();
         assessmentDTO.setAssessmentType(Constants.PNC);
-        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ResponseEntity<FhirResponseDTO> response = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         TestDataProvider.init();
@@ -366,7 +366,7 @@ public class AssessmentServiceImplTest {
     void createAssessmentWithPatientPNCChild() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOPncChild();
         assessmentDTO.setAssessmentType(Constants.CHILDHOOD_VISIT);
-        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ResponseEntity<FhirResponseDTO> response = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         TestDataProvider.init();
@@ -429,7 +429,7 @@ public class AssessmentServiceImplTest {
     @Test
     void createOtherAssessment() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOOther();
-        assessmentDTO.setPatientReference(Constants.OTHER_SYMPTOMS);
+        assessmentDTO.getEncounter().setPatientReference(Constants.OTHER_SYMPTOMS);
         assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ResponseEntity<FhirResponseDTO> response = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);

@@ -83,19 +83,8 @@ public class AssessmentServiceImpl implements AssessmentService {
     public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         fhirUtils.initiateCodesMap();
-        //Create Patient
-        if (assessmentDTO.getEncounter().isReferred() &&
-                (Objects.isNull(assessmentDTO.getPatientReference()) || Objects.isNull(
-                        assessmentDTO.getEncounter().getMemberId()))) {
-            Map<String, String> patientRefDetails =
-                    patientService.createPatient(assessmentDTO.getEncounter().getPatientId(), bundle,
-                            assessmentDTO.getEncounter().getProvenance());
-            assessmentDTO.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            assessmentDTO.getEncounter()
-                    .setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
-            assessmentDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
-        }
-
+        //Create Patient Reference
+        patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
         String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
                 bundle, assessmentDTO.getAssessmentType(), null);
         assessmentDTO.setId(encounterId);
@@ -162,7 +151,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                             assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId());
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.PNC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
-                            assessmentDTO.getPatientReference());
+                            assessmentDTO.getEncounter().getPatientReference());
                 }
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncNeonatal())) {
                     createPNCNeonatalObservation(assessmentDTO, bundle);
@@ -176,7 +165,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createSummary(assessmentDTO, bundle);
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
-                            assessmentDTO.getPatientReference());
+                            assessmentDTO.getEncounter().getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
                 }
                 break;
@@ -211,19 +200,19 @@ public class AssessmentServiceImpl implements AssessmentService {
         } else {
             fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                     Constants.ANC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
-                    assessmentDTO.getPatientReference());
+                    assessmentDTO.getEncounter().getPatientReference());
 
             if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod())) {
                 fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                         Constants.LAST_MENSTRUAL_PERIOD,
                         assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod(),
-                        assessmentDTO.getPatientReference());
+                        assessmentDTO.getEncounter().getPatientReference());
             }
             if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate())) {
                 fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                         Constants.ESTIMATED_DELIVERY_DATE,
                         assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate(),
-                        assessmentDTO.getPatientReference());
+                        assessmentDTO.getEncounter().getPatientReference());
             }
         }
     }
@@ -296,7 +285,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         referralDetailsDTO.setPatientStatus(assessmentDTO.getPatientStatus());
         referralDetailsDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
         referralDetailsDTO.setReferredReason(Objects.isNull(status) ? assessmentDTO.getReferredReasons() : status);
-        referralDetailsDTO.setPatientReference(assessmentDTO.getPatientReference());
+        referralDetailsDTO.setPatientReference(assessmentDTO.getEncounter().getPatientReference());
         referralDetailsDTO.setReferred(assessmentDTO.getEncounter().isReferred());
         if (!Objects.isNull(assessmentDTO.getSummary())) {
             referralDetailsDTO.setReferredSiteId(assessmentDTO.getSummary().getReferredSiteId());
@@ -637,7 +626,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
                 assessmentDTO.getEncounter(),
-                assessmentDTO.getAssessmentType());
+                assessmentDTO.getAssessmentType(), Boolean.TRUE);
         String encounterReference = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuid);
@@ -773,13 +762,13 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(pnc.getNoOfNeonates())) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
                     Constants.NO_OF_NEONATES, Integer.parseInt(pnc.getNoOfNeonates()),
-                    assessment.getPatientReference());
+                    assessment.getEncounter().getPatientReference());
         }
 
         if (!Objects.isNull(pnc.getDateOfDelivery())) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
                     Constants.DATE_OF_DELIVERY, pnc.getDateOfDelivery(),
-                    assessment.getPatientReference());
+                    assessment.getEncounter().getPatientReference());
         }
 
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),

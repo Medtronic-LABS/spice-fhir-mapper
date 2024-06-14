@@ -81,16 +81,10 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     public Map<String, String> createMedicalReviewForUnder5years(UnderFiveIccmDTO request) {
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        if (Objects.isNull(request.getEncounter().getPatientReference())) {
-            Map<String, String> patientRefDetails = patientService.createPatient(request.getPatientId(),
-                    bundle, request.getEncounter().getProvenance());
-            request.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
-            request.getEncounter().setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
-        } else {
-            request.setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, request.getPatientReference()));
-            request.getEncounter().setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, request.getPatientReference()));
-        }
-        createEncounter(request, bundle, request.getAssessmentName());
+        patientService.setPatientReferenceInEncounterDetails(request.getEncounter(), bundle);
+        String encounterId = patientService.createOrUpdateMedicalReviewEncounter(request.getId(),
+                request.getEncounter(), request.getAssessmentName(), null, bundle);
+        request.setId(encounterId);
         createAssessment(request, bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
@@ -101,26 +95,13 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         response.put(Constants.KEY_ENCOUNTER_ID, !Objects.isNull(fhirResponse.get(String.valueOf(ResourceType.Encounter)))
                     && !fhirResponse.get(String.valueOf(ResourceType.Encounter)).isEmpty()
                     ? fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst()
-                    : null);
+                    : fhirUtils.getIdFromReference(request.getId()));
 
         response.put(Constants.KEY_PATIENT_REFERENCE, !Objects.isNull(fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT)) &&
                     !fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
                     fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
-                    fhirUtils.getIdFromReference(request.getPatientReference()));
+                    fhirUtils.getIdFromReference(request.getEncounter().getPatientReference()));
         return response;
-    }
-
-    /**
-     * Creates encounter for assessment under 2 months.
-     * 
-     * @param assessment assessment Details
-     * @param bundle Bundle Object
-     */
-    private void createEncounter(UnderFiveIccmDTO assessment, Bundle bundle, String indentifierValue) {
-        String encounterId = fhirAssessmentMapper.createEncounter(assessment.getEncounter(), bundle, indentifierValue,
-                null);
-        assessment.setId(encounterId);
-        assessment.getEncounter().setId(encounterId);
     }
 
     /**
@@ -168,7 +149,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
         observation.setEncounter(new Reference(assessment.getId()));
-        observation.setSubject(new Reference(assessment.getPatientReference()));
+        observation.setSubject(new Reference(assessment.getEncounter().getPatientReference()));
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, assessment.getEncounter().getProvenance());
         return url;
     }
@@ -401,7 +382,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private void createCondition(String diagnosis, String assessmentUrl, UnderFiveIccmDTO assessment, Bundle bundle) {
         Condition condition = new Condition();
-        condition.setSubject(new Reference(assessment.getPatientReference()));
+        condition.setSubject(new Reference(assessment.getEncounter().getPatientReference()));
         condition.setEncounter(new Reference(assessment.getId()));
         condition.getRecordedDateElement().setValue(new Date());
         condition.setRecorder(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH,assessment.getEncounter().getProvenance().getUserId()))); // user

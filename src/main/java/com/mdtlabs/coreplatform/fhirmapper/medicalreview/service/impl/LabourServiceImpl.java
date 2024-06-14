@@ -115,10 +115,10 @@ public class LabourServiceImpl implements LabourService {
      */
     public void createMotherMedicalReview(MotherDTO motherDTO, Map<String, String> response) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        createPatient(motherDTO.getEncounter(), bundle);
-        String encounter = fhirAssessmentMapper.createEncounter(motherDTO.getEncounter(), bundle,
-                Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW, null);
-        motherDTO.getEncounter().setId(encounter);
+        patientService.setPatientReferenceInEncounterDetails(motherDTO.getEncounter(), bundle);
+        String encounterId = patientService.createOrUpdateMedicalReviewEncounter(motherDTO.getId(),
+                motherDTO.getEncounter(), Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW, null, bundle);
+        motherDTO.setId(encounterId);
         String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(motherDTO.getEncounter(),
@@ -165,7 +165,8 @@ public class LabourServiceImpl implements LabourService {
         response.put(Constants.KEY_ENCOUNTER_ID,
                 !Objects.isNull(responseIds.get(String.valueOf(ResourceType.Encounter))) &&
                         !responseIds.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
-                        responseIds.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
+                        responseIds.get(String.valueOf(ResourceType.Encounter)).getFirst() :
+                        fhirUtils.getIdFromReference(motherDTO.getId()));
         response.put(Constants.KEY_PATIENT_REFERENCE,
                 !Objects.isNull(responseIds.get(String.valueOf(ResourceType.Patient))) &&
                         !responseIds.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
@@ -180,10 +181,10 @@ public class LabourServiceImpl implements LabourService {
      */
     public void createNeonateMedicalReview(NeonateDTO neonateDTO, Map<String, String> response) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        createPatient(neonateDTO.getEncounter(), bundle);
-        String encounter = fhirAssessmentMapper.createEncounter(neonateDTO.getEncounter(), bundle,
-                Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, null);
-        neonateDTO.getEncounter().setId(encounter);
+        patientService.setPatientReferenceInEncounterDetails(neonateDTO.getEncounter(), bundle);
+        String encounterId = patientService.createOrUpdateMedicalReviewEncounter(neonateDTO.getId(),
+                neonateDTO.getEncounter(), Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, null, bundle);
+        neonateDTO.setId(encounterId);
         String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(neonateDTO.getEncounter(),
@@ -259,7 +260,8 @@ public class LabourServiceImpl implements LabourService {
         response.put(Constants.KEY_CHILD_ENCOUNTER_ID,
                 !Objects.isNull(responseIds.get(String.valueOf(ResourceType.Encounter))) &&
                         !responseIds.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
-                        responseIds.get(String.valueOf(ResourceType.Encounter)).getFirst() : null);
+                        responseIds.get(String.valueOf(ResourceType.Encounter)).getFirst() :
+                        fhirUtils.getIdFromReference(neonateDTO.getId()));
         response.put(Constants.KEY_CHILD_PATIENT_REFERENCE,
                 !Objects.isNull(responseIds.get(String.valueOf(ResourceType.Patient))) &&
                         !responseIds.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
@@ -534,27 +536,6 @@ public class LabourServiceImpl implements LabourService {
         return observation.getComponent().stream().map(component -> component.getCode().getText())
                 .filter(signs -> signs.equals(Constants.DIFFICULTY_BREATHING) ||
                         signs.equals(Constants.RESCUSSITATED_PROBLEM)).collect(Collectors.toList());
-    }
-
-    /**
-     * Create Patient If patientReference Not Exists
-     *
-     * @param encounterDetailsDTO Encounter Details
-     * @param bundle              Bundle Object
-     */
-    private void createPatient(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle) {
-        //Create Patient
-        if (Objects.isNull(encounterDetailsDTO.getPatientReference()) ||
-                Objects.isNull(encounterDetailsDTO.getMemberId())) {
-            Map<String, String> patientRefDetails = patientService.createPatient(encounterDetailsDTO.getPatientId(),
-                    bundle, encounterDetailsDTO.getProvenance());
-            encounterDetailsDTO.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            encounterDetailsDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
-        } else {
-            encounterDetailsDTO.setPatientReference(
-                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
-                            encounterDetailsDTO.getPatientReference()));
-        }
     }
 
     /**

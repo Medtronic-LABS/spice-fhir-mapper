@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
@@ -122,6 +123,28 @@ public interface PatientService {
      * @return PregnancyInfo list
      */
     List<PregnancyInfo> getPregnancyInfoByVillages(RequestDTO request);
+
+
+    /**
+     * Set patient reference in encounter details
+     *
+     * @param encounterDetails Encounter details DTO
+     * @param bundle           Bundle object
+     */
+    void setPatientReferenceInEncounterDetails(EncounterDetailsDTO encounterDetails, Bundle bundle);
+
+    /**
+     * Create or update medical review encounter for patient
+     *
+     * @param encounterId
+     * @param encounterDetailsDTO
+     * @param encounterType
+     * @param partOfEncounter
+     * @param bundle
+     * @return Encounter reference
+     */
+    String createOrUpdateMedicalReviewEncounter(String encounterId, EncounterDetailsDTO encounterDetailsDTO,
+                                                String encounterType, String partOfEncounter, Bundle bundle);
 
     /**
      * Update referral ticket by member id

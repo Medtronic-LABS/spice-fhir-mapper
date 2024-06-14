@@ -20,8 +20,6 @@ public class AssessmentDTO {
 
     private AssessmentDetailsDTO assessmentDetails;
 
-    private String patientReference;
-
     private String referralTicketType;
 
     private String referredReasons;

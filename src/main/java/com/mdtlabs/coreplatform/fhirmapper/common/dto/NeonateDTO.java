@@ -32,8 +32,6 @@ public class NeonateDTO {
 
     private int visitNumber;
 
-    private String patientReference;
-
     private String patientStatus;
 
     private APGARScoreDTO apgarScoreOneMinuteDTO;

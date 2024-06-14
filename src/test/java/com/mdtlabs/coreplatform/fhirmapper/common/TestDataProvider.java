@@ -641,7 +641,7 @@ public class TestDataProvider {
         underFiveIccmDTO.setSystemicExamination(Arrays.asList(TestConstants.STRING_VALUE,TestConstants.STRING_VALUE));
         underFiveIccmDTO.setSystemicExaminationNotes(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setPatientId(TestConstants.STRING_VALUE);
-        underFiveIccmDTO.setPatientReference(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setAssessmentName(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setEncounter(getEncounterDetailsData());
 
@@ -857,7 +857,7 @@ public class TestDataProvider {
 
         pncMotherMedicalReviewDTO.setId(TestConstants.STRING_VALUE);
         pncMotherMedicalReviewDTO.setVisitNumber(1);
-        pncMotherMedicalReviewDTO.setPatientReference(TestConstants.STRING_VALUE);
+        pncMotherMedicalReviewDTO.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
         pncMotherMedicalReviewDTO.setPatientStatus(TestConstants.STRING_VALUE);
         pncMotherMedicalReviewDTO.setIsMotherAlive(true);
         pncMotherMedicalReviewDTO.setBreastCondition(TestConstants.STRING_VALUE);
@@ -898,7 +898,7 @@ public class TestDataProvider {
 
         pncChildMedicalReviewDTO.setId(TestConstants.STRING_VALUE);
         pncChildMedicalReviewDTO.setVisitNumber(1);
-        pncChildMedicalReviewDTO.setPatientReference(TestConstants.STRING_VALUE);
+        pncChildMedicalReviewDTO.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
         pncChildMedicalReviewDTO.setIsChildAlive(true);
         pncChildMedicalReviewDTO.setPatientStatus(TestConstants.STRING_VALUE);
 
@@ -928,17 +928,11 @@ public class TestDataProvider {
 
     public static PrescriptionDTO createWithTestValues() {
         PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
-        prescriptionDTO.setType(TestConstants.STRING_VALUE);
         prescriptionDTO.setPrescribedDays(7L);
         prescriptionDTO.setMedicationName(TestConstants.STRING_VALUE);
         prescriptionDTO.setMedicationId(TestConstants.STRING_VALUE);
-        prescriptionDTO.setDosage(500L);
-        prescriptionDTO.setUnit(TestConstants.STRING_VALUE);
-        prescriptionDTO.setForm(TestConstants.STRING_VALUE);
         prescriptionDTO.setFrequency(3);
-        prescriptionDTO.setInstructionToTake(TestConstants.STRING_VALUE);
         prescriptionDTO.setPrescribedSince(new Date()); // current date
-        prescriptionDTO.setHistory(false);
         prescriptionDTO.setPrescriptionId(TestConstants.ONE_STR);
 
         return prescriptionDTO;
@@ -967,7 +961,7 @@ public class TestDataProvider {
         dto.setObstetricExaminations(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
         dto.setObstetricExaminationNotes(TestConstants.STRING_VALUE);
         dto.setClinicalNotes(TestConstants.STRING_VALUE);
-        dto.setPatientReference(TestConstants.STRING_VALUE);
+        dto.getEncounter()  .setPatientReference(TestConstants.STRING_VALUE);
         dto.setPatientId(TestConstants.STRING_VALUE);
         dto.setVisitNumber(5);
         dto.setFundalHeight(28.0);

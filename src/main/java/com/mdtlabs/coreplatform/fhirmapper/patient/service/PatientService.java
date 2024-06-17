@@ -114,7 +114,7 @@ public interface PatientService {
      * @param request
      * @return
      */
-    List<DiseaseDTO> getPatientDiagnosis(RequestDTO request);
+    List<DiseaseDTO> getPatientDiagnosis(RequestDTO request, Boolean isMedicalReviewSummary);
 
     /**
      * Get patient pregnancy information by villages

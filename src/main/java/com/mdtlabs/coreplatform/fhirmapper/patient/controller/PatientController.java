@@ -139,7 +139,7 @@ public class PatientController {
      */
     @PostMapping("/diagnosis-details")
     public List<DiseaseDTO> getPatientDiagnosis(@RequestBody RequestDTO request) {
-        return patientService.getPatientDiagnosis(request);
+        return patientService.getPatientDiagnosis(request, Boolean.FALSE);
     }
 
     /**

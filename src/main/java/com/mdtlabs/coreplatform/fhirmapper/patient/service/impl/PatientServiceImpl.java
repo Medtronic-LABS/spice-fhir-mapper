@@ -858,22 +858,24 @@ public class PatientServiceImpl implements PatientService {
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
         String patientId;
         Map<String, Condition> patientConditions = new HashMap<>();
-        if (Objects.isNull(diagnosis.getPatientReferance()) && !Objects.isNull(diagnosis.getPatientId())) {
+        if (Objects.isNull(diagnosis.getPatientReference()) && !Objects.isNull(diagnosis.getPatientId())) {
             Map<String, String> patient = createPatient(diagnosis.getPatientId(), bundle, diagnosis.getProvenance());
             patientId = patient.get(String.valueOf(ResourceType.Patient));
         } else {
-            patientId = diagnosis.getPatientReferance();
-            patientConditions = getPatientConditions(patientId, diagnosis.getType());
+            patientId = StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                    Constants.FORWARD_SLASH, diagnosis.getPatientReference());
+            patientConditions = getPatientConditions(diagnosis.getPatientReference(), diagnosis.getType());
         }
         List<String> dieasesList = new ArrayList<>();
         for (DiseaseDTO diseaseCondition : diagnosis.getDiseases()) {
-            if (!patientConditions.containsKey(diseaseCondition.getDiseaseCondition())) {
+            String diseaseName = StringUtils.isEmpty(diseaseCondition.getDiseaseCondition()) ? diseaseCondition.getDiseaseCategory()
+                                    : diseaseCondition.getDiseaseCondition();
+            if (!patientConditions.containsKey(diseaseName)) {
                 Condition condition = new Condition();
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL).setValue("diagnosis");
-                condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DISEASE_URL).setValue(diseaseCondition.getDiseaseConditionId().toString());
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DIEASETYPE_URL).setValue(diagnosis.getType());
                 condition.setCategory(List.of(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCategory())));
-                condition.setCode(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCondition()));
+                condition.setCode(fhirUtils.createCodeableConcept(diseaseName));
                 CodeableConcept codeableConcept = new CodeableConcept();
                 Coding coding = new Coding(Constants.CONDITION_CLINCAL_STATUS_SYSTEM, Constants.CLINCAL_STATUS_CODE_ACTIVE, Constants.CLINCAL_STATUS_DISPLAY_ACTIVE);
                 codeableConcept.setCoding(List.of(coding));
@@ -891,7 +893,7 @@ public class PatientServiceImpl implements PatientService {
                 String url = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
                 fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, diagnosis.getProvenance());
             } 
-            dieasesList.add(diseaseCondition.getDiseaseCondition()); 
+            dieasesList.add(diseaseName);
         }
 
         for (Map.Entry<String, Condition> entry : patientConditions.entrySet()) {
@@ -905,10 +907,11 @@ public class PatientServiceImpl implements PatientService {
     /*
      * {@inheritDoc}
      */
-    public List<DiseaseDTO> getPatientDiagnosis(RequestDTO request) {
+    public List<DiseaseDTO> getPatientDiagnosis(RequestDTO request, Boolean isMedicalReviewSummary) {
         if (Objects.isNull(request.getPatientReference())) {
-            throw new SpiceValidation(2002);
+            return new ArrayList<>();
         }
+        fhirUtils.initiateCodesMap();
         IGenericClient client = fhirUtils.getClient(fhirUtils.getFhirBaseUrl(),
                 UserContextHolder.getUserDto().getClient(), CommonUtil.getAuthToken());
         Bundle bundle = client.search()
@@ -919,11 +922,12 @@ public class PatientServiceImpl implements PatientService {
             bundle.getEntry().forEach(resource -> {
                 DiseaseDTO disease = new DiseaseDTO();
                 Condition condition = (Condition) resource.getResource();
-                disease.setDiseaseCategory(fhirUtils.getText(condition.getCategory().getFirst().getText()));
-                disease.setDiseaseCondition(fhirUtils.getText(condition.getCode().getText()));
-                disease.setType(condition.getIdentifier().stream().filter(identifier -> identifier.getSystem()
-                                .equals(FhirIdentifierConstants.CONDITION_DIEASETYPE_URL)).map(Identifier::getValue).findFirst()
-                        .orElse(null));
+                disease.setDiseaseCategory(isMedicalReviewSummary
+                        ? fhirUtils.getText(condition.getCategory().getFirst().getText())
+                        : condition.getCategory().getFirst().getText());
+                disease.setDiseaseCondition(isMedicalReviewSummary
+                        ? fhirUtils.getText(condition.getCode().getText()) : condition.getCode().getText());
+                disease.setType(request.getType());
                 diseases.add(disease);
             });
         }

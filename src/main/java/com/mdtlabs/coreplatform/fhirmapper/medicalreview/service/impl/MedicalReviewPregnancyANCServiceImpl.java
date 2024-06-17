@@ -315,7 +315,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         Bundle bundle = getEncounterDetails(id, Boolean.TRUE);
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(patientReference);
-        requestDTO.setType(Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
+        requestDTO.setType(Constants.ANC);
         MedicalReviewPregnancySummaryDetailsDTO medicalReviewPregnancySummaryDetailsDTO = new MedicalReviewPregnancySummaryDetailsDTO();
         medicalReviewPregnancySummaryDetailsDTO.setId(id);
         bundle.getEntry().forEach(entry -> {
@@ -380,7 +380,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             }
         });
         setVitalInformation(medicalReviewPregnancySummaryDetailsDTO);
-        medicalReviewPregnancySummaryDetailsDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO));
+        medicalReviewPregnancySummaryDetailsDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, true));
         return medicalReviewPregnancySummaryDetailsDTO;
     }
 

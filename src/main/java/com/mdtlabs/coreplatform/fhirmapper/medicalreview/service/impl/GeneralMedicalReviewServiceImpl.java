@@ -180,8 +180,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             }
         });
         requestDTO.setPatientReference(patientReference);
-        requestDTO.setType(Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
-        generalMedicalReviewDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO));
+        requestDTO.setType(Constants.ABOVE_FIVE_YEARS);
+        generalMedicalReviewDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, true));
         return generalMedicalReviewDTO;
     }
 

@@ -27,6 +27,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
@@ -218,17 +219,18 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @return Summary Object
      */
     public GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO) {
+        EncounterDetailsDTO encounterDetailsDTO = summaryDTO.getEncounter();
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        summaryDTO.getEncounter().setPatientReference(
+        encounterDetailsDTO.setPatientReference(
                 StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
                         summaryDTO.getPatientReference()));
-        summaryDTO.getEncounter().setId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+        encounterDetailsDTO.setId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
                 summaryDTO.getId()));
         //setMedical Supplies
         if (!Objects.isNull(summaryDTO.getMedicalSupplies())) {
             Observation observation = fhirAssessmentMapper.createSignsObservation(summaryDTO.getMedicalSupplies(),
-                    summaryDTO.getEncounter(), Constants.MEDICAL_SUPPLIES, null);
+                    encounterDetailsDTO, Constants.MEDICAL_SUPPLIES, null);
             fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
         }
         //set Payment Notice

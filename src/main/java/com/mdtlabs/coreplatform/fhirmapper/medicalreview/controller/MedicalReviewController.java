@@ -158,6 +158,17 @@ public class MedicalReviewController {
     }
 
     /**
+     * Get PNC History of Medical Review of Child
+     *
+     * @param medicalReviewRequestDTO patient id and Details
+     * @return MedicalReview Details
+     */
+    @PostMapping("/pnc-history")
+    public MedicalReviewHistoryDTO getMedicalReviewPncHistory(@RequestBody MedicalReviewRequestDTO medicalReviewRequestDTO) {
+        return historyService.getPncHistory(medicalReviewRequestDTO);
+    }
+
+    /**
      * Endpoint for saving medical review data.
      * This method handles HTTP POST requests to save medical review data.
      * It receives a medical review DTO containing the medical review data in the request body.

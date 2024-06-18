@@ -7,10 +7,10 @@ import java.util.Map;
 import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
+import ca.uhn.fhir.rest.gclient.ICriterion;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
-import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,11 +70,56 @@ public class HistoryServiceImpl implements HistoryService {
      * {@inheritDoc}
      */
     public MedicalReviewHistoryDTO getHistory(MedicalReviewRequestDTO requestDTO) {
-        MedicalReviewHistoryDTO medicalReviewHistory = new MedicalReviewHistoryDTO();
+        return getHistory(requestDTO, Boolean.FALSE);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public MedicalReviewHistoryDTO getPncHistory(MedicalReviewRequestDTO requestDTO) {
+        return getHistory(requestDTO, Boolean.TRUE);
+    }
+
+    /**
+     * Get the history of medical reviews based on the provided request.
+     * It first validates the request, then retrieves a Bundle of medical reviews,
+     * and finally converts the Bundle to a MedicalReviewHistoryDTO.
+     *
+     * @param requestDTO The request data transfer object containing the details for the search operation.
+     * @param isPncHistory A boolean flag indicating whether the history is for PNC or not.
+     * @return A MedicalReviewHistoryDTO object containing the history of medical reviews.
+     */
+    private MedicalReviewHistoryDTO getHistory(MedicalReviewRequestDTO requestDTO, boolean isPncHistory) {
+        validateRequest(requestDTO);
+        Bundle bundle = getMedicalReviewBundle(requestDTO, isPncHistory);
+        return bundleToHistoryDTO(new MedicalReviewHistoryDTO(), bundle, requestDTO, isPncHistory);
+    }
+
+    /**
+     * Validate the provided request
+     * whether both the patient reference and encounter id in the request are null,
+     * and if so, throws a DataNotFoundException.
+     *
+     * @param requestDTO The request data transfer object to be validated.
+     * @throws DataNotFoundException if both the patient reference and encounter id in the request are null.
+     */
+    private void validateRequest(MedicalReviewRequestDTO requestDTO) {
         if(Objects.isNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getEncounterId())) {
             throw new DataNotFoundException(3001);
         }
-        Bundle bundle = getMedicalReviewBundle(requestDTO);
+    }
+
+    /**
+     * Convert a Bundle of medical reviews to a MedicalReviewHistoryDTO.
+     *
+     * @param medicalReviewHistory The MedicalReviewHistoryDTO where the history will be set.
+     * @param bundle The Bundle of medical reviews to be converted.
+     * @param requestDTO The request data transfer object containing additional details for setting the child id.
+     * @param isPncHistory A boolean flag indicating whether the history is for PNC or not.
+     * @return The MedicalReviewHistoryDTO with the history set.
+     */
+    private MedicalReviewHistoryDTO bundleToHistoryDTO(MedicalReviewHistoryDTO medicalReviewHistory, Bundle bundle
+            , MedicalReviewRequestDTO requestDTO, boolean isPncHistory) {
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             List<Map<String, Object>> histories = new ArrayList<>();
             setMedicalReviewHistoryId(requestDTO, medicalReviewHistory);
@@ -90,7 +135,7 @@ public class HistoryServiceImpl implements HistoryService {
                         histories.add(getHistoryMap(encounter));
                     }
                     if (isFirst) {
-                        setMedicalReviewHistoryDetails(medicalReviewHistory, encounter, requestDTO);
+                        setMedicalReviewHistoryDetails(medicalReviewHistory, encounter, requestDTO, isPncHistory);
                     }
                     isFirst = false;
                 } else if(ResourceType.ServiceRequest.equals(entry.getResource().getResourceType())) {
@@ -112,13 +157,18 @@ public class HistoryServiceImpl implements HistoryService {
      *                   It may contain a patient ID and/or an encounter ID.
      * @return A Bundle of medical reviews. If no matching medical reviews are found, this method returns null.
      */
-    private Bundle getMedicalReviewBundle(MedicalReviewRequestDTO requestDTO) {
+    private Bundle getMedicalReviewBundle(MedicalReviewRequestDTO requestDTO, boolean isPncHistory) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getEncounterId())) {
+            ICriterion criterion = isPncHistory ?
+                    Encounter.IDENTIFIER.exactly()
+                            .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                                    Constants.PNC_CHILD_MEDICAL_REVIEW) :
+                    Encounter.IDENTIFIER.hasSystemWithAnyCode(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL);
             return client.search()
                     .forResource(Encounter.class)
                     .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
-                    .where(Encounter.IDENTIFIER.hasSystemWithAnyCode(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL))
+                    .where(criterion)
                     .sort()
                     .descending(Encounter.DATE)
                     .returnBundle(Bundle.class)
@@ -140,7 +190,7 @@ public class HistoryServiceImpl implements HistoryService {
         if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getEncounterId())) {
             medicalReviewHistory.setPatientReference(requestDTO.getPatientReference());
         } else if (Objects.nonNull(requestDTO.getEncounterId())) {
-            medicalReviewHistory.setEncounterId(requestDTO.getEncounterId());
+            medicalReviewHistory.setId(requestDTO.getEncounterId());
         }
     }
 
@@ -171,12 +221,13 @@ public class HistoryServiceImpl implements HistoryService {
      */
     private void setMedicalReviewHistoryDetails(MedicalReviewHistoryDTO medicalReviewHistory,
                                                 Encounter encounter,
-                                                MedicalReviewRequestDTO requestDTO) {
+                                                MedicalReviewRequestDTO requestDTO,
+                                                boolean isPncHistory) {
         medicalReviewHistory.setDateOfReview(encounter.getPeriod().getEnd());
         medicalReviewHistory.setPatientReference(fhirUtils.getIdFromReference(encounter.getSubject().getReference()));
-        medicalReviewHistory.setEncounterId(encounter.getIdPart());
+        medicalReviewHistory.setId(encounter.getIdPart());
         encounter.getIdentifier().forEach(identifier -> {
-            setMedicalReviewHistoryTypeDetails(medicalReviewHistory, identifier, encounter, requestDTO);
+            setMedicalReviewHistoryTypeDetails(medicalReviewHistory, identifier, encounter, requestDTO, isPncHistory);
             if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                 medicalReviewHistory.setPatientStatus(identifier.getValue());
             }
@@ -193,34 +244,35 @@ public class HistoryServiceImpl implements HistoryService {
     private void setMedicalReviewHistoryTypeDetails(MedicalReviewHistoryDTO medicalReviewHistory,
                                                     Identifier identifier,
                                                     Encounter encounter,
-                                                    MedicalReviewRequestDTO requestDTO) {
+                                                    MedicalReviewRequestDTO requestDTO,
+                                                    boolean isPncHistory) {
         switch (identifier.getValue()) {
             case Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW:
                 GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewSummaryDetailsDTO = generalMedicalReviewService.getGeneralMedicalReviewDetails(
                         encounter.getId(), requestDTO.getPatientReference());
-                medicalReviewHistory.setGeneralMedicalReviewSummaryDetails(generalMedicalReviewSummaryDetailsDTO);
+                medicalReviewHistory.setReviewDetails(generalMedicalReviewSummaryDetailsDTO);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
             case Constants.ICCM_UNDER_2M:
             case Constants.ICCM_ABOVE_2M_5Y:
                 requestDTO.setAssessmentName(identifier.getValue());
                 requestDTO.setPatientId(fhirUtils.getIdFromResourceUrl(encounter.getSubject().getReference()));
-                requestDTO.setEncounterId(medicalReviewHistory.getEncounterId());
+                requestDTO.setEncounterId(medicalReviewHistory.getId());
                 IccmResponseDTO iccmMedicalReviewDetails = iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(
                         requestDTO);
-                medicalReviewHistory.setIccmSummary(iccmMedicalReviewDetails);
+                medicalReviewHistory.setReviewDetails(iccmMedicalReviewDetails);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
             case Constants.PREGNANCY_ANC_MEDICAL_REVIEW:
                 MedicalReviewPregnancySummaryDetailsDTO medicalReviewPregnancySummaryDetailsDTO = medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(
                         encounter.getId(), requestDTO.getPatientReference());
-                medicalReviewHistory.setPregnancySummaryDetails(medicalReviewPregnancySummaryDetailsDTO);
+                medicalReviewHistory.setReviewDetails(medicalReviewPregnancySummaryDetailsDTO);
                 medicalReviewHistory.setVisitNumber(String.valueOf(medicalReviewPregnancySummaryDetailsDTO.getVisitNumber()));
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
             case Constants.PNC_CHILD_MEDICAL_REVIEW:
             case Constants.PNC_MOTHER_MEDICAL_REVIEW:
-                setPncMedicalReviewDetails(medicalReviewHistory, identifier, encounter, requestDTO);
+                setPncMedicalReviewDetails(medicalReviewHistory, identifier, encounter, requestDTO, isPncHistory);
                 break;
         }
     }
@@ -236,20 +288,48 @@ public class HistoryServiceImpl implements HistoryService {
     private void setPncMedicalReviewDetails(MedicalReviewHistoryDTO medicalReviewHistory,
                                             Identifier identifier,
                                             Encounter encounter,
-                                            MedicalReviewRequestDTO requestDTO) {
+                                            MedicalReviewRequestDTO requestDTO,
+                                            boolean isPncHistory) {
+        PncMedicalReviewDTO pncMedicalReviewDTO = getPncMedicalReview(requestDTO,
+                medicalReviewHistory,
+                encounter,
+                identifier);
+        if (isPncHistory) {
+            medicalReviewHistory.setReviewDetails(pncMedicalReviewDTO);
+        } else {
+            if (Constants.PNC_MOTHER_MEDICAL_REVIEW.equals(identifier.getValue())) {
+                medicalReviewHistory.setReviewDetails(pncMedicalReviewDTO.getPncMother());
+            } else {
+                medicalReviewHistory.setReviewDetails(pncMedicalReviewDTO.getPncChild());
+            }
+        }
+        medicalReviewHistory.setType(identifier.getValue());
+    }
+
+    /**
+     * Retrieves the PNC Medical Review details based on the provided request.
+     *
+     * @param requestDTO           The request data transfer object containing the details for the search operation.
+     * @param medicalReviewHistory The MedicalReviewHistoryDTO where the history will be set.
+     * @param encounter            The Encounter object from which the details will be extracted.
+     * @param identifier           The Identifier object from which the type will be extracted.
+     * @return The PncMedicalReviewDTO containing the PNC Medical Review details.
+     */
+    private PncMedicalReviewDTO getPncMedicalReview(MedicalReviewRequestDTO requestDTO,
+                                                    MedicalReviewHistoryDTO medicalReviewHistory,
+                                                    Encounter encounter,
+                                                    Identifier identifier) {
         if (Constants.PNC_CHILD_MEDICAL_REVIEW.equals(identifier.getValue())) {
-            requestDTO.setChildId(medicalReviewHistory.getEncounterId());
+            requestDTO.setChildId(medicalReviewHistory.getId());
             requestDTO.setMotherId(fhirUtils.getIdFromReference(encounter.getPartOf().getReference()));
         } else {
-            requestDTO.setMotherId(medicalReviewHistory.getEncounterId());
-            if(Objects.isNull(requestDTO.getChildId())) {
+            requestDTO.setMotherId(medicalReviewHistory.getId());
+            if (Objects.isNull(requestDTO.getChildId())) {
                 requestDTO.setChildId(getChildEncounterByMotherEncounterId(requestDTO.getMotherId()).getIdPart());
             }
         }
-        PncMedicalReviewDTO pncMedicalReviewDTO = medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(requestDTO.getMotherId(),
+        return medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(requestDTO.getMotherId(),
                 requestDTO.getChildId());
-        medicalReviewHistory.setPncMedicalReviewDTO(pncMedicalReviewDTO);
-        medicalReviewHistory.setType(identifier.getValue());
     }
 
     /**

@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.IQuery;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
@@ -63,6 +64,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
     @Autowired
     private PatientService patientService;
+
+    @Autowired
+    private PrescriptionRequestService prescriptionService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
@@ -182,6 +186,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         });
         requestDTO.setPatientReference(patientReference);
         requestDTO.setType(Constants.ABOVE_FIVE_YEARS);
+        generalMedicalReviewDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id));
         generalMedicalReviewDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, true));
         return generalMedicalReviewDTO;
     }

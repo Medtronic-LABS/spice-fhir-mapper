@@ -676,6 +676,7 @@ public class FhirMapper {
             }
         });
         prescriptionDTO.setIsActive(medicationRequest.getStatus().equals(MedicationRequest.MedicationRequestStatus.ACTIVE));
+        prescriptionDTO.setEncounterId(fhirUtils.getIdFromReference(medicationRequest.getEncounter().getReference()));
         prescriptionDTO.setMedicationName(medicationRequest.getMedicationReference().getDisplay());
         prescriptionDTO.setPrescribedSince(medicationRequest.getDispenseRequest().getValidityPeriod().getStart());
         prescriptionDTO.setEndDate(medicationRequest.getDispenseRequest().getValidityPeriod().getEnd());

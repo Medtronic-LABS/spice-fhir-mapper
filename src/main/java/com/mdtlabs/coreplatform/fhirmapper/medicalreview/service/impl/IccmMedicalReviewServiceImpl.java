@@ -561,12 +561,12 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      * @param componentComponents Observation Components
      * @return List<Map<String, Object>>
      */
-    private List<Map<String, Object>> setObservationComponent(List<ObservationComponentComponent> componentComponents) {
-        List<Map<String, Object>> componentResponse = new ArrayList<>();
+    private List<IccmResponseDTO.ExaminationQA> setObservationComponent(List<ObservationComponentComponent> componentComponents) {
+        List<IccmResponseDTO.ExaminationQA> componentResponse = new ArrayList<>();
         componentComponents.forEach(component -> {
             Object value = null;
             String keyName = component.getCode().getText();
-            Map<String, Object> dataMap = new HashMap<>();
+            IccmResponseDTO.ExaminationQA examinationQA = new IccmResponseDTO.ExaminationQA();
             if (component.getValue() instanceof CodeableConcept) {
                 value = component.getValueCodeableConcept().getText();
                 if (Constants.YES.equals(value) || Constants.NO.equals(value)) {
@@ -574,15 +574,16 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 } 
             } else if (component.getValue() instanceof Quantity) {
                 Quantity quantity = component.getValueQuantity();
-                value = quantity.getValueElement();
+                value = quantity.getValueElement().asStringValue();
             } else if (component.getValue() instanceof StringType) {
-                value = component.getValueStringType();
+                value = component.getValueStringType().getValue();
             }
-            dataMap.put(Constants.TITLE, !Objects.isNull(fhirUtils.getCodeDetails().get(keyName)) ?
+            examinationQA.setTitle(!Objects.isNull(fhirUtils.getCodeDetails().get(keyName)) ?
                     fhirUtils.getCodeDetails().get(keyName).getText() : null);
-            dataMap.put(Constants.VALUE, value);
-            componentResponse.add(dataMap);
+            examinationQA.setValue(value);
+            componentResponse.add(examinationQA);
         });
+
         return componentResponse;
     }
 
@@ -598,7 +599,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getConvulsingNow(),
                 CodeDetailsConstants.CONVULSING_NOW, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getUnableToDringOrBreastfeed(),
+        fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getUnableToDrinkOrBreastfeed(),
                 CodeDetailsConstants.UNABLE_TO_DRINK_OR_BREASTFEED, componentComponents);
         fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getVomitingEverything(),
                 CodeDetailsConstants.VOMITING_EVERYTHING, componentComponents);

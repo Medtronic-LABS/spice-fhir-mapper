@@ -170,7 +170,7 @@ public class CodeDetailsConstants {
     public static final String OBSERVATION_ANAEMIA_SIGNS = "anaemiaSigns";
     public static final String OBSERVATION_HIV_RDT = "hivRDT";
 
-    public static final String UNABLE_TO_DRINK_OR_BREASTFEED = "unableToDringOrBreastfeed";
+    public static final String UNABLE_TO_DRINK_OR_BREASTFEED = "unableToDrinkOrBreastfeed";
     public static final String VOMITING_EVERYTHING = "vomitingEverything";
     public static final String HISTORY_OF_CONVULSION = "historyOfConvulsion";
     public static final String CONVULSING_NOW = "convulsingNow";

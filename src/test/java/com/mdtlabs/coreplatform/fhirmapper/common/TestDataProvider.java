@@ -836,7 +836,7 @@ public class TestDataProvider {
 
     public static GeneralDangerSigns getGeneralDangerSignsData() {
         GeneralDangerSigns generalDangerSigns = new GeneralDangerSigns();
-        generalDangerSigns.setUnableToDringOrBreastfeed(true);
+        generalDangerSigns.setUnableToDrinkOrBreastfeed(true);
         generalDangerSigns.setVomitingEverything(false);
         generalDangerSigns.setHistoryOfConvulsion(true);
         generalDangerSigns.setConvulsingNow(false);

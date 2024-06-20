@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -21,8 +22,18 @@ public class IccmResponseDTO {
 
     private String systemicExaminationNotes;
 
-    private Map<String, Object> examination;
+    private List<DiagnosisDTO.DiseaseDTO> diagnosis;
 
-    private Map<String, Object> signs;
+    private Map<String, List<ExaminationQA>> examination = new HashMap<>();
+
+    private Map<String, Object> signs = new HashMap<>();
+
+    @Data
+    public static class ExaminationQA {
+
+        private String title;
+
+        private Object value;
+    }
     
 }

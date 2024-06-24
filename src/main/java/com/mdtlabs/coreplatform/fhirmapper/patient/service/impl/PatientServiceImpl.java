@@ -10,6 +10,7 @@ import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -1051,6 +1052,25 @@ public class PatientServiceImpl implements PatientService {
             patient = (Patient) entry.getResource();
         }
         return patient;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public String createPatientByPatientId(RequestDTO requestDTO) {
+        if (Objects.isNull(requestDTO.getPatientId())) {
+            throw new DataNotAcceptableException(2002);
+        }
+        Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
+        Map<String, String> patientRefDetails = createPatient(requestDTO.getPatientId(),
+                bundle, requestDTO.getProvenance());
+        if (bundle.getEntry().isEmpty()) {
+            return fhirUtils.getIdFromResourceUrl(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
+        }
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        return response.get(String.valueOf(ResourceType.Patient)).get(Constants.ZERO);
     }
 
     /**

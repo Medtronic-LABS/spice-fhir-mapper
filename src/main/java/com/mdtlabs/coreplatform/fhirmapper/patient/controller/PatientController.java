@@ -44,6 +44,17 @@ public class PatientController {
     private PatientService patientService;
 
     /**
+     * Creates a Patient resource in a FHIR Bundle by using patient id.
+     *
+     * @param request The RequestDTO object containing the Patient data.
+     * @return The ID of the created Patient resource.
+     */
+    @PostMapping("/create")
+    public String createPatientByPatientId(@RequestBody RequestDTO request) {
+        return patientService.createPatientByPatientId(request);
+    }
+
+    /**
      * Get a patientRequestDTO form FHIR DB.
      *
      * @param patientRequestDTO - patientRequestDTO dto
@@ -162,4 +173,6 @@ public class PatientController {
     public void updateReferralTicketByMemberId(@RequestBody RequestDTO request) {
         patientService.updateReferralTicketByMemberId(request);
     }
+
+
 }

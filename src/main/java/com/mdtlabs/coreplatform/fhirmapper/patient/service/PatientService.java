@@ -162,6 +162,14 @@ public interface PatientService {
     Patient getPatientById(String patientId);
 
     /**
+     * Creates a Patient resource in a FHIR Bundle by using patient id.
+     *
+     * @param request The RequestDTO object containing the Patient data.
+     * @return The ID of the created Patient resource.
+     */
+    String createPatientByPatientId(RequestDTO request);
+
+    /**
      * Updates the pregnancy status of a Patient resource in a FHIR Bundle.
      * If the Patient resource is not found in the Bundle, it fetches the Patient from the FHIR server using the patient's ID.
      * It also updates the pregnancy status of a RelatedPerson resource associated with the patient.

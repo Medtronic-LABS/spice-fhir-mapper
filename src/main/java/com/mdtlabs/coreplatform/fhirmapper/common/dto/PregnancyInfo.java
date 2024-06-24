@@ -18,6 +18,8 @@ public class PregnancyInfo {
 
     private Integer ancVisitNo;
 
+    private Double weight;
+
     private Date lastMenstrualPeriod;
 
     private Date estimatedDeliveryDate;

@@ -126,19 +126,17 @@ public class HistoryServiceImpl implements HistoryService {
             boolean isFirst = true;
             for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
                 if (ResourceType.Encounter.equals(entry.getResource().getResourceType())) {
-                    if(Bundle.SearchEntryMode.INCLUDE.equals(entry.getSearch().getMode())) {
+                    if (Bundle.SearchEntryMode.INCLUDE.equals(entry.getSearch().getMode())) {
                         requestDTO.setChildId(entry.getResource().getIdPart());
                         continue;
                     }
                     Encounter encounter = (Encounter) entry.getResource();
-                    if (!isFirst) {
-                        histories.add(getHistoryMap(encounter));
-                    }
+                    histories.add(getHistoryMap(encounter));
                     if (isFirst) {
                         setMedicalReviewHistoryDetails(medicalReviewHistory, encounter, requestDTO, isPncHistory);
                     }
                     isFirst = false;
-                } else if(ResourceType.ServiceRequest.equals(entry.getResource().getResourceType())) {
+                } else if (ResourceType.ServiceRequest.equals(entry.getResource().getResourceType())) {
                     ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
                     medicalReviewHistory.setNextVisitDate(!Objects.isNull(serviceRequest.getOccurrence()) &&
                             !Objects.isNull(serviceRequest.getOccurrence().dateTimeValue()) ?
@@ -166,7 +164,13 @@ public class HistoryServiceImpl implements HistoryService {
                     Encounter.IDENTIFIER.exactly()
                             .systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                                     Constants.PNC_CHILD_MEDICAL_REVIEW) :
-                    Encounter.IDENTIFIER.hasSystemWithAnyCode(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL);
+                    Encounter.IDENTIFIER.exactly().systemAndValues(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                            Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW,
+                            Constants.ICCM_UNDER_2M,
+                            Constants.ICCM_ABOVE_2M_5Y,
+                            Constants.PREGNANCY_ANC_MEDICAL_REVIEW,
+                            Constants.PNC_CHILD_MEDICAL_REVIEW,
+                            Constants.PNC_MOTHER_MEDICAL_REVIEW);
             return client.search()
                     .forResource(Encounter.class)
                     .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
@@ -252,6 +256,7 @@ public class HistoryServiceImpl implements HistoryService {
             case Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW:
                 GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewSummaryDetailsDTO = generalMedicalReviewService.getGeneralMedicalReviewDetails(
                         encounter.getId(), requestDTO.getPatientReference());
+                generalMedicalReviewSummaryDetailsDTO.setId(encounter.getIdPart());
                 medicalReviewHistory.setReviewDetails(generalMedicalReviewSummaryDetailsDTO);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
@@ -268,6 +273,7 @@ public class HistoryServiceImpl implements HistoryService {
             case Constants.PREGNANCY_ANC_MEDICAL_REVIEW:
                 MedicalReviewPregnancySummaryDetailsDTO medicalReviewPregnancySummaryDetailsDTO = medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(
                         encounter.getId(), requestDTO.getPatientReference());
+                medicalReviewPregnancySummaryDetailsDTO.setId(encounter.getIdPart());
                 medicalReviewHistory.setReviewDetails(medicalReviewPregnancySummaryDetailsDTO);
                 medicalReviewHistory.setVisitNumber(String.valueOf(medicalReviewPregnancySummaryDetailsDTO.getVisitNumber()));
                 medicalReviewHistory.setType(identifier.getValue());

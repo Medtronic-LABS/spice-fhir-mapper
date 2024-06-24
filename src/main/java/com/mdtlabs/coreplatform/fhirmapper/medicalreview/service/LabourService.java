@@ -36,8 +36,8 @@ public interface LabourService {
     /**
      * Get Birth-History Details
      *
-     * @param encounterId encounter id
+     * @param memberId member id
      * @return BirthHistoryDTO Details
      */
-    BirthHistoryDTO getBirthHistory(String encounterId);
+    BirthHistoryDTO getBirthHistory(String memberId, String motherPatientId);
 }

@@ -38,7 +38,6 @@ import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
-import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -264,6 +263,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
         }
         patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
+        patientDetailsDTO.setMotherPatientId(householdMemberDTO.getMotherPatientId());
         patientDetailsDTO.setHouseHoldId(householdDTO.getId());
         patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
         patientDetailsDTO.setVillage(householdDTO.getVillage());
@@ -833,9 +833,9 @@ public class PatientServiceImpl implements PatientService {
                 condition.setClinicalStatus(codeableConcept);
                 condition.setRecordedDate(new Date());
                 condition.setSubject(new Reference(patientId));
-                if (!Objects.isNull(diseaseCondition.getNotes())) {
+                if (!Objects.isNull(diagnosis.getOtherNotes())) {
                     Annotation annotation = new Annotation();
-                    annotation.setText(diseaseCondition.getNotes());
+                    annotation.setText(diagnosis.getOtherNotes());
                     condition.setNote(List.of(annotation));
                 }
     
@@ -985,7 +985,7 @@ public class PatientServiceImpl implements PatientService {
      * @param memberIds List of member Ids
      * @return Pregnancy Info map
      */
-    private Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds) {
+    public Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds) {
         Map<String, PregnancyInfo> pregnancyInfoMap = new HashMap<>();
         Bundle observationBundle = getPatientVitalObservations(memberIds);
         observationBundle.getEntry().stream()
@@ -1002,6 +1002,9 @@ public class PatientServiceImpl implements PatientService {
                     switch (observationCode) {
                         case Constants.ANC_VISIT_NUMBER:
                             pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
+                            break;
+                        case Constants.WEIGHT:
+                            pregnancyInfo.setWeight(observation.getValueQuantity().getValue().doubleValue());
                             break;
                         case Constants.LAST_MENSTRUAL_PERIOD:
                             pregnancyInfo.setLastMenstrualPeriod(observation.getValueDateTimeType().getValue());

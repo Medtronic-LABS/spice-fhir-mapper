@@ -181,4 +181,13 @@ public interface PatientService {
      */
     void updatePregnancyStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
                                String patientId);
+
+
+    /**
+     * Get Patient Pregnancy Details
+      * @param memberIds
+     * @return
+     */
+    Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds);
+
 }

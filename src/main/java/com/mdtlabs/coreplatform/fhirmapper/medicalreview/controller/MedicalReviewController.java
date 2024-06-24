@@ -286,11 +286,11 @@ public class MedicalReviewController {
     /**
      * Get Birth-History Details
      *
-     * @param encounterId encounter id
+     * @param requestDTO encounter id
      * @return BirthHistoryDTO Details
      */
-    @PostMapping("/birth-history/{encounterId}")
-    public BirthHistoryDTO getBirthHistory(@PathVariable String encounterId) {
-        return labourService.getBirthHistory(encounterId);
+    @PostMapping("/birth-history")
+    public BirthHistoryDTO getBirthHistory(@RequestBody RequestDTO requestDTO) {
+        return labourService.getBirthHistory(requestDTO.getMemberId(), requestDTO.getMotherPatientId());
     }
 }

@@ -39,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -656,46 +657,23 @@ public class LabourServiceImpl implements LabourService {
     /**
      * Get Birth-History Details
      *
-     * @param encounterId encounter id
+     * @param memberId encounter id
+     * @param motherPatientId motherId
      * @return BirthHistoryDTO Details
      */
     @Override
-    public BirthHistoryDTO getBirthHistory(String encounterId) {
-        Bundle bundle = getEncounterDetails(encounterId, true);
+    public BirthHistoryDTO getBirthHistory(String memberId, String motherPatientId) {
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(motherPatientId);
         BirthHistoryDTO birthHistoryDTO = new BirthHistoryDTO();
-        bundle.getEntry().forEach(entry -> {
-            if (entry.getResource() instanceof Observation observation) {
-                observation.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
-
-                        if (Constants.SIGNS.equals(identifier.getValue())) {
-                            if (observation.getComponent().stream().map(component -> component.getCode().getText())
-                                    .anyMatch(sign -> sign.equals(Constants.DIFFICULTY_BREATHING) ||
-                                            sign.equals(Constants.RESCUSSITATED_PROBLEM))) {
-                                List<String> breathingProblems = getBreathingProblemsFromObservation(observation);
-                                birthHistoryDTO.setBreathingProblem(breathingProblems);
-                            }
-
-                        }
-                        if (Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.BIRTHWEIGHT.equals(component.getCode().getText())) {
-                                    birthHistoryDTO.setBirthWeight(component.getValueCodeableConcept().getText());
-
-                                }
-                            });
-                            observation.getComponent().forEach(component -> {
-                                if ((Constants.GESTATIONAL_AGE.equals(component.getCode().getText()))) {
-                                    birthHistoryDTO.setGestationalAge(
-                                            component.getValueQuantity().getValue().intValue());
-                                }
-                            });
-                        }
-                    }
-                });
-            }
-        });
-
+        Map<String, PregnancyInfo> details = patientService.getPregnancyInfoFromPatientVitals(List.of(memberId,
+                householdMemberDTO.getId()));
+        if (!Objects.isNull(details.get(memberId))) {
+            birthHistoryDTO.setBirthWeight(details.get(memberId).getWeight());
+        }
+        if (!Objects.isNull(details.get(householdMemberDTO.getId()))) {
+            birthHistoryDTO.setDateOfDelivery(details.get(householdMemberDTO.getId()).getDateOfDelivery());
+            birthHistoryDTO.setLastMenstrualPeriod(details.get(householdMemberDTO.getId()).getLastMenstrualPeriod());
+        }
         return birthHistoryDTO;
     }
 

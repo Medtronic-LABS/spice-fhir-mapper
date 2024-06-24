@@ -44,6 +44,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
@@ -677,7 +680,7 @@ public class FhirAssessmentMapper {
             if (String.valueOf(ResourceType.Practitioner).equals(
                     String.valueOf(resourceMap.get(resource.getReference()).getResourceType()))) {
                 Practitioner practitioner = (Practitioner) resourceMap.get(resource.getReference());
-                referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getFamily());
+                referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getText());
                 practitioner.getTelecom().forEach(teleCom -> {
                     if (Constants.PHONE_FHIR.equals(String.valueOf(teleCom.getSystem()))) {
                         referralTicketDTO.setPhoneNumber(teleCom.getValue());

@@ -79,4 +79,6 @@ public class RequestDTO {
 
     private boolean isPreviousHistory;
 
+    private String motherPatientId;
+
 }

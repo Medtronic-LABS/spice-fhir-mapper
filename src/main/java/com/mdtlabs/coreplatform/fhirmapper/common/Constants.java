@@ -266,7 +266,7 @@ public class Constants {
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s" +
             "&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
-    public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
+    public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
     public static final String ID_WHERE = "&_id=%s";
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
 
@@ -277,19 +277,19 @@ public class Constants {
     public static final String PRACTIIONER_PARAMS = "Practitioner?_id=%s";
     public static final String ORGANIZATION_PARAMS = "Organization?_id=%s";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
-            "&status=preliminary";
+            "&status=preliminary&_count=9999";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
             "&requisition=%s|%s&subject=%s" ;
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s";
-    public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:recorded=ge%s";
-    public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_sort=-_id";
+    public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:_lastUpdated=ge%s";
+    public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
     public static final String UNDER_TWO_MONTHS = "under2months";
     public static final String TITLE = "title";
 
     public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY =  "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=100";
-    public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active";
+    public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
 
     public static final String ICCM_UNDER_2M = "iccm-under-2M";
     public static final String ICCM_ABOVE_2M_5Y = "iccm-2M-5Y";
@@ -307,9 +307,9 @@ public class Constants {
     public static final String DATE_OF_REVIEW = "dateOfReview";
     public static final String TYPE = "type";
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
-    public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s";
-    public static final String GET_PRESCRIPTION_BY_ENCOUNTER_QUERY  = "MedicationRequest?encounter=Encounter/%s&status=%s&_sort=-_id";
-    public static final String MEDICATION_REQUEST_HISTORY  = "MedicationRequest/%s/_history";
+    public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
+    public static final String GET_PRESCRIPTION_BY_ENCOUNTER_QUERY  = "MedicationRequest?encounter=Encounter/%s&status=%s&_count=9999&_sort=-_id";
+    public static final String MEDICATION_REQUEST_HISTORY  = "MedicationRequest/%s/_history?_count=9999";
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";

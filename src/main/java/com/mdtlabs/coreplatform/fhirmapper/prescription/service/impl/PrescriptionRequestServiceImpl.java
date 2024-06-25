@@ -9,8 +9,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import org.apache.commons.lang3.StringUtils;
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.MedicationRequest;
@@ -124,12 +126,15 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         Map<String, PrescriptionDTO> prescriptionToUpdate = new HashMap<>();
         List<PrescriptionDTO> prescriptions = Objects.nonNull(prescriptionRequestDTO.getPrescriptions()) ?
                 prescriptionRequestDTO.getPrescriptions() : new ArrayList<>();
+        if (prescriptions.isEmpty()) {
+            throw new DataNotAcceptableException(1011);
+        }
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(prescriptionRequestDTO.getEncounter(), bundle);
         prescriptions.forEach(prescriptionDTO -> {
             if (Objects.isNull(prescriptionDTO.getPrescriptionId())) {
                 prescriptionToSave.add(prescriptionDTO);
-            } else if (Objects.nonNull(prescriptionDTO.getPrescriptionId())) {
+            } else {
                 prescriptionToUpdate.put(prescriptionDTO.getPrescriptionId(), prescriptionDTO);
             }
         });
@@ -310,17 +315,17 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         for (String medicationId : medicationIds) {
             String prescriptionHistoryUrl = String.format(Constants.MEDICATION_REQUEST_HISTORY, medicationId);
             Bundle prescriptionHistoryBundle = restApiUtil.getBatchRequest(prescriptionHistoryUrl);
-            prescriptionHistoryBundle.getEntry().stream()
+            MedicationRequest latestMedication = (MedicationRequest) prescriptionHistoryBundle.getEntry().stream()
                     .map(Bundle.BundleEntryComponent::getResource)
                     .filter(MedicationRequest.class::isInstance)
                     .filter(medicationRequest -> ((MedicationRequest) medicationRequest).getEncounter().getReference()
                             .equals(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
-                                    Constants.FORWARD_SLASH, encounterId)))
-                    .map(medicationRequest -> {
-                       PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO((MedicationRequest) medicationRequest);
-                       prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
-                       return prescriptionDTO;
-                    }).forEach(prescriptions::add);
+                                    Constants.FORWARD_SLASH, encounterId))).findFirst().orElse(null);
+            if (Objects.nonNull(latestMedication)) {
+                PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(latestMedication);
+                prescriptionDTO.setPrescriptionId(latestMedication.getIdPart());
+                prescriptions.add(prescriptionDTO);
+            }
         }
         return prescriptions;
     }
@@ -363,15 +368,19 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      * {@inheritDoc}
      */
     @Override
-    public void removePrescription(RequestDTO requestDTO) {
+    public void removePrescription(PrescriptionRequestDTO prescriptionRequestDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle medicationBundle = getMedicationRequestById(Set.of(requestDTO.getPrescriptionId()));
+        Bundle medicationBundle = getMedicationRequestById(Set.of(prescriptionRequestDTO.getPrescriptionId()));
         medicationBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof MedicationRequest medicationRequest) {
                 medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.COMPLETED);
+                Annotation annotation = new Annotation();
+                annotation.setText(prescriptionRequestDTO.getDiscontinuedReason());
+                annotation.setTime(new Date());
+                medicationRequest.addNote(annotation);
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, medicationRequest.getIdPart()),
-                        Bundle.HTTPVerb.PUT, medicationRequest, bundle, requestDTO.getProvenance());
+                        Bundle.HTTPVerb.PUT, medicationRequest, bundle, prescriptionRequestDTO.getProvenance());
                 restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
             }
         });

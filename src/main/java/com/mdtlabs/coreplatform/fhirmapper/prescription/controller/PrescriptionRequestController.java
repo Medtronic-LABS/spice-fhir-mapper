@@ -64,11 +64,11 @@ public class PrescriptionRequestController {
     /**
      * Remove prescription by id
      *
-     * @param requestDTO - RequestDTO
+     * @param prescriptionRequestDTO - PrescriptionRequestDTO
      */
     @PostMapping("/remove")
-    public void removePrescription(@RequestBody RequestDTO requestDTO) {
-        prescriptionRequestService.removePrescription(requestDTO);
+    public void removePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
+        prescriptionRequestService.removePrescription(prescriptionRequestDTO);
     }
 
     /**

@@ -430,7 +430,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         MedicalReviewPregnancySummaryDetailsDTO pregnancySummary = null;
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
-            pregnancySummary = getPregnancyMedicalReviewDetails(encounter.getId(), request.getPatientReference());
+            pregnancySummary = getPregnancyMedicalReviewDetails(encounter.getIdPart(), request.getPatientReference());
             pregnancySummary.setDateOfReview(encounter.getPeriod().getStart());
         }
         return pregnancySummary;

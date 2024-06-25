@@ -40,9 +40,9 @@ public interface PrescriptionRequestService {
     /**
      * Remove prescription by id
      *
-     * @param requestDTO - RequestDTO
+     * @param prescriptionRequestDTO - PrescriptionRequestDTO
      */
-    void removePrescription(RequestDTO requestDTO);
+    void removePrescription(PrescriptionRequestDTO prescriptionRequestDTO);
 
     /**
      * Get prescription history by prescriptionId.

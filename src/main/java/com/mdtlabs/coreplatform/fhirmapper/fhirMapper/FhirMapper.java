@@ -9,6 +9,7 @@ import java.util.Objects;
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -676,6 +677,11 @@ public class FhirMapper {
             }
         });
         prescriptionDTO.setIsActive(medicationRequest.getStatus().equals(MedicationRequest.MedicationRequestStatus.ACTIVE));
+        if (!medicationRequest.getNote().isEmpty()) {
+            Annotation annotation = medicationRequest.getNote().getFirst();
+            prescriptionDTO.setDiscontinuedReason(annotation.getText());
+            prescriptionDTO.setDiscontinuedDate(annotation.getTime());
+        }
         prescriptionDTO.setEncounterId(fhirUtils.getIdFromReference(medicationRequest.getEncounter().getReference()));
         prescriptionDTO.setMedicationName(medicationRequest.getMedicationReference().getDisplay());
         prescriptionDTO.setPrescribedSince(medicationRequest.getDispenseRequest().getValidityPeriod().getStart());

@@ -289,10 +289,8 @@ public class Constants {
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
     public static final String UNDER_TWO_MONTHS = "under2months";
     public static final String TITLE = "title";
-
-    public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY =  "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=100";
     public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
-
+    public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY =  "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=9999";
     public static final String ICCM_UNDER_2M = "iccm-under-2M";
     public static final String ICCM_ABOVE_2M_5Y = "iccm-2M-5Y";
     public static final String KEY_ENCOUNTER_ID = "encounterId";

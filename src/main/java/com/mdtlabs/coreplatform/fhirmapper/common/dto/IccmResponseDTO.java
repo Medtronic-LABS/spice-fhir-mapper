@@ -28,6 +28,8 @@ public class IccmResponseDTO {
 
     private Map<String, Object> signs = new HashMap<>();
 
+    private String patientStatus;
+
     @Data
     public static class ExaminationQA {
 

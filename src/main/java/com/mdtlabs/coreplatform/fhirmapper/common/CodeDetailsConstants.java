@@ -155,8 +155,6 @@ public class CodeDetailsConstants {
     public static final String OBSERVATION_PRESENTING_COMPLAINTS = "presentingcomplaints";
     public static final String OBSERVATION_CLINICAL_NOTES = "clinicalNotes";
     public static final String OBSERVATION_SYSTEMIC_EXAMINATION = "systemicExamination";
-    public static final String OBSERVATION_HEIGHT = "systemicExamination";
-    public static final String OBSERVATION_WEIGHT = "systemicExamination";
     public static final String OBSERVATION_TEMPERATURE = "temperature";
     public static final String OBSERVATION_CLINICAL_SUMMARY = "clinicalSummaryAndSigns";
 
@@ -198,9 +196,9 @@ public class CodeDetailsConstants {
 
     public static final String EXAMINATION = "examination";
 
-    public static final List<String> UNDER_2_MONTHS_EXAMNIANTION = List.of(OBSERVATION_JAUNDICE, OBSERVATION_VERY_RARE_DISEASE, OBSERVATION_DIARRHOEA, 
+    public static final List<String> UNDER_2_MONTHS_EXAMINATION = List.of(OBSERVATION_JAUNDICE, OBSERVATION_VERY_RARE_DISEASE, OBSERVATION_DIARRHOEA,
                 OBSERVATION_BREAST_FEEDING_PROBLEM, OBSERVATION_NON_BREAST_FEEDING_PROBLEM, OBSERVATION_HIV_INFECTION);
-    public static final List<String> UNDER_5_YEARS_EXAMNIANTION = List.of(OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_COUGH, OBSERVATION_DIARRHOEA, 
+    public static final List<String> UNDER_5_YEARS_EXAMINATION = List.of(OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_COUGH, OBSERVATION_DIARRHOEA,
                 OBSERVATION_FEVER, OBSERVATION_EAR_PROBLEM, OBSERVATION_ANAEMIA, OBSERVATION_HIV_RDT);
 
     public static final List<String> UNDER_5_SIGNS = List.of(OBSERVATION_ANAEMIA_SIGNS, OBSERVATION_FEVER_SIGNS, OBSERVATION_DIARRHOEA_SIGNS);

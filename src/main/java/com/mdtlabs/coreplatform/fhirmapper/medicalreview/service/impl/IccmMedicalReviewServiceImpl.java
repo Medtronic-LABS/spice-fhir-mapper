@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -23,8 +22,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
@@ -451,7 +448,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         ClinicalSummaryAndSignsDTO clinicalSummaryAndSigns = assessment.getClinicalSummaryAndSigns();
         if (!Objects.isNull(clinicalSummaryAndSigns.getHeight()) || !Objects.isNull(clinicalSummaryAndSigns.getWaz())) {
             Observation heightObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.OBSERVATION_HEIGHT, CodeDetailsConstants.OBSERVATION_HEIGHT);
+                    CodeDetailsConstants.HEIGHT, CodeDetailsConstants.HEIGHT);
             if (!Objects.isNull(clinicalSummaryAndSigns.getHeight())) {
                 Quantity heightQuantity = new Quantity(null, clinicalSummaryAndSigns.getHeight(), null, null,
                         clinicalSummaryAndSigns.getHeightUnit());
@@ -470,7 +467,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
         if (!Objects.isNull(clinicalSummaryAndSigns.getWeight()) || !Objects.isNull(clinicalSummaryAndSigns.getWhz())) {
             Observation weightObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.OBSERVATION_WEIGHT, CodeDetailsConstants.OBSERVATION_WEIGHT);
+                    CodeDetailsConstants.WEIGHT, CodeDetailsConstants.WEIGHT);
             if (!Objects.isNull(clinicalSummaryAndSigns.getWeight())) {
                 Quantity weightQuantity = new Quantity(null, clinicalSummaryAndSigns.getWeight(), null, null,
                         clinicalSummaryAndSigns.getWeightUnit());
@@ -536,7 +533,8 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                     } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_CLINICAL_NOTES)) {
                         response.setClinicalNotes(observation.getValueCodeableConcept().getText());
                     } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION)) {
-                        response.setSystemicExamination(observation.getComponent().stream().map(component -> fhirUtils.getText(component.getCode().getText()))
+                        response.setSystemicExamination(observation.getComponent().stream().map(component
+                                        -> fhirUtils.getText(component.getCode().getText()))
                                         .collect(Collectors.toList()));
                         response.setSystemicExaminationNotes(observation.getValueCodeableConcept().getText());
                     } else if (examinationNames.contains(keyName)) {
@@ -727,15 +725,15 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         return observation;
     }
 
-    /*
+    /**
      * {@inheritDoc}
      */
     public IccmResponseDTO getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request) {
         IccmResponseDTO response = null;
         if (Constants.ICCM_ABOVE_2M_5Y.equals(request.getAssessmentName())) {
-            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMNIANTION);
+            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMINATION);
         } else if (Constants.ICCM_UNDER_2M.equals(request.getAssessmentName())) {
-            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_2_MONTHS_EXAMNIANTION);
+            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION);
         }
         return response;
     }

@@ -537,8 +537,8 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public ResponseEntity<FhirResponseDTO> updateStatusOfServiceRequest(RequestDTO requestDTO) {
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
-        Bundle responseBundle = getServiceRequestByPatientId(requestDTO.getPatientId(), requestDTO.getTicketType(),
-                requestDTO.getType(), Constants.COMPLETED_SMALLER_CASE, null);
+        Bundle responseBundle = getServiceRequestByPatientId(null, requestDTO.getTicketType(),
+                requestDTO.getType(), Constants.COMPLETED_SMALLER_CASE, requestDTO.getMemberId());
         responseBundle.getEntry().forEach(entry -> {
             if (String.valueOf(ResourceType.ServiceRequest).equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
@@ -700,7 +700,7 @@ public class PatientServiceImpl implements PatientService {
                                                      boolean createRecord, boolean updatePrevious) {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientStatus(Constants.RECOVERED);
-        requestDTO.setPatientId(referralTicketDTO.getPatientReference());
+        requestDTO.setMemberId(referralTicketDTO.getMemberId());
         requestDTO.setType(Constants.MEDICAL_REVIEW);
         requestDTO.setTicketType(referralTicketDTO.getCategory());
         requestDTO.setProvenance(referralTicketDTO.getProvenance());

@@ -195,7 +195,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     assessmentDTO.getEncounter().getProvenance());
             RequestDTO requestDTO = new RequestDTO();
             requestDTO.setPatientStatus(Constants.RECOVERED);
-            requestDTO.setPatientId(fhirUtils.getIdFromResourceUrl(assessmentDTO.getEncounter().getPatientReference()));
+            requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
             requestDTO.setType(StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA,
                     Constants.ASSESSMENT));
             requestDTO.setTicketType(StringUtil.concatString(Constants.RMNCH, Constants.COMMA,

@@ -235,18 +235,17 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         }
         //set Payment Notice
         createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
-        ResponseEntity<FhirResponseDTO> responseServiceRequest = null;
         if (!Objects.isNull(summaryDTO.getPatientStatus())) {
             updateEncounterStatusDetails(summaryDTO.getId(), summaryDTO.getProvenance(),
                     summaryDTO.getPatientStatus(), bundle);
             //update Existing Ticket Status
             RequestDTO requestDTO = new RequestDTO();
             requestDTO.setPatientStatus(summaryDTO.getPatientStatus());
-            requestDTO.setPatientId(summaryDTO.getPatientReference());
+            requestDTO.setMemberId(summaryDTO.getMemberId());
             requestDTO.setType(Constants.MEDICAL_REVIEW);
             requestDTO.setTicketType(summaryDTO.getReferralTicketType());
             requestDTO.setProvenance(summaryDTO.getProvenance());
-            responseServiceRequest = patientService.updateStatusOfServiceRequest(requestDTO);
+            patientService.updateStatusOfServiceRequest(requestDTO);
         }
 
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();

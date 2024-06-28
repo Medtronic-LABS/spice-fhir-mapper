@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -188,6 +189,6 @@ public interface PatientService {
       * @param memberIds
      * @return
      */
-    Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds);
+    Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds, Date lastSyncedTime);
 
 }

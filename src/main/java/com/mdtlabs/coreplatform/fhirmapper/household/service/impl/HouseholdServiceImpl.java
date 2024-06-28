@@ -473,47 +473,6 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
-     * Get Resource Provenance mapping from FHIR bundle
-     *
-     * @param bundle - Bundle
-     * @return - Resource Provenance mapping
-     */
-    private Map<String, HashSet<String>> getResourceProvenanceMapping(Bundle bundle) {
-        Map<String, HashSet<String>> obj = new HashMap<>();
-        bundle.getEntry().stream()
-                .map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource instanceof Provenance)
-                .map(resource -> (Provenance) resource)
-                .forEach(provenance -> {
-                    String resourceId = fhirUtils.getIdFromReference(provenance.getTarget().getFirst().getReference());
-                    String userId = fhirUtils.getIdFromReference(provenance.getAgent().getFirst().getWho().getReference());
-                    if (!obj.containsKey(resourceId)) {
-                        obj.put(resourceId, new HashSet<>());
-                    }
-                    obj.get(resourceId).add(userId);
-                });
-        return obj;
-    }
-
-    /**
-     * This method is used to check whether the user created the resource
-     *
-     * @param obj        - Resource Provenance mapping
-     * @param resourceId - Resource Id
-     * @param userId     - user Id
-     * @return - boolean
-     */
-    private boolean isUserCreatedResource(Map<String, HashSet<String>> obj, String resourceId, String userId) {
-        if (Objects.nonNull(obj.get(resourceId))) {
-            HashSet<String> users = obj.get(resourceId);
-            if (users.size() == Constants.ONE && users.contains(userId)) {
-                return Boolean.TRUE;
-            }
-        }
-        return Boolean.FALSE;
-    }
-
-    /**
      * {@inheritDoc}
      */
     public List<HouseholdDTO> getHouseholdList(RequestDTO requestDTO) {
@@ -533,17 +492,12 @@ public class HouseholdServiceImpl implements HouseholdService {
         List<HouseholdMemberDTO> householdMemberList = new ArrayList<>();
         Bundle bundle = getHouseholdMemberByVillages(request.getVillageIds(),
                 request.getLastSyncedTime(), request.getSkip(), request.getLimit());
-        Map<String, HashSet<String>> userMemberMap = getResourceProvenanceMapping(bundle);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof RelatedPerson)
                 .map(resource -> (RelatedPerson) resource)
                 .forEach(relatedPerson -> {
                     String memberId = fhirUtils.getIdFromHistoryUrl(relatedPerson.getId());
-                    if (isUserCreatedResource(userMemberMap, memberId, Objects.nonNull(request.getLastSyncedUser()) ?
-                            request.getLastSyncedUser().getFhirId() : null)) {
-                        return;
-                    }
                     HouseholdMemberDTO householdMemberDTO = fhirMapper.toHouseholdMember(relatedPerson);
                     householdMemberList.add(householdMemberDTO);
                 });
@@ -627,17 +581,12 @@ public class HouseholdServiceImpl implements HouseholdService {
         Map<String, String> location = new HashMap<>();
         Map<String, String> device = new HashMap<>();
         Bundle bundle = getHouseholdByVillages(request.getVillageIds(), request.getLastSyncedTime(), request.getSkip(), request.getLimit());
-        Map<String, HashSet<String>> userGroupMap = getResourceProvenanceMapping(bundle);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Group)
                 .map(resource -> (Group) resource)
                 .forEach(group -> {
                     String groupId = fhirUtils.getIdFromHistoryUrl(group.getId());
-                    if (isUserCreatedResource(userGroupMap, groupId, Objects.nonNull(request.getLastSyncedUser()) ?
-                            request.getLastSyncedUser().getFhirId() : null)) {
-                        return;
-                    }
                     HouseholdDTO householdDTO = new HouseholdDTO();
                     fhirMapper.mapHousehold(householdDTO, group);
                     List<String> memberLocationIds = new ArrayList<>();

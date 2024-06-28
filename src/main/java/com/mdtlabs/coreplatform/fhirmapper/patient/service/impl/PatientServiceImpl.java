@@ -297,7 +297,7 @@ public class PatientServiceImpl implements PatientService {
                 throw new ServicesException(1005);
             }
         }
-        Map<String, PregnancyInfo> pregnancyInfo = getPregnancyInfoFromPatientVitals(List.of(memberId));
+        Map<String, PregnancyInfo> pregnancyInfo = getPregnancyInfoFromPatientVitals(List.of(memberId), null);
         if (!Objects.isNull(pregnancyInfo.get(memberId))) {
             pregnancyDetailsDTO.setLastMenstrualPeriod(pregnancyInfo.get(memberId).getLastMenstrualPeriod());
             pregnancyDetailsDTO.setEstimatedDeliveryDate(pregnancyInfo.get(memberId).getEstimatedDeliveryDate());
@@ -442,7 +442,7 @@ public class PatientServiceImpl implements PatientService {
         }
         if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender()) && Boolean.TRUE.equals(requestDTO.getIsPregnant())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
-                    List.of(requestDTO.getMemberId()));
+                    List.of(requestDTO.getMemberId()), null);
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
             String status = getPregnancyDetails(pregnancyInfo, existingStatus, requestDTO.getIsPregnant());
             updateServiceRequest(serviceRequest, status, existingStatus, requestDTO.getProvenance());
@@ -671,7 +671,7 @@ public class PatientServiceImpl implements PatientService {
                 householdService.getHouseholdMemberById(referralTicketDTO.getMemberId());
         if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender()) && Boolean.TRUE.equals(householdMemberDTO.getIsPregnant())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
-                    List.of(householdMemberDTO.getId()));
+                    List.of(householdMemberDTO.getId()), null);
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());
             String status = getPregnancyDetails(pregnancyInfo, referralTicketDTO.getPatientStatus(), householdMemberDTO.getIsPregnant());
             referralTicketDTO.setPatientStatus(status);
@@ -969,7 +969,7 @@ public class PatientServiceImpl implements PatientService {
                     memberIds.add(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
                 });
         if (!memberIds.isEmpty()) {
-            Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(memberIds);
+            Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(memberIds, request.getLastSyncedTime());
             pregnancyInfoMap.entrySet().forEach(pregnancyInfoEntry -> {
                 PregnancyInfo pregnancyInfo = pregnancyInfoEntry.getValue();
                 pregnancyInfo.setHouseholdMemberId(pregnancyInfoEntry.getKey());
@@ -985,9 +985,9 @@ public class PatientServiceImpl implements PatientService {
      * @param memberIds List of member Ids
      * @return Pregnancy Info map
      */
-    public Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds) {
+    public Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds, Date lastSyncedTime) {
         Map<String, PregnancyInfo> pregnancyInfoMap = new HashMap<>();
-        Bundle observationBundle = getPatientVitalObservations(memberIds);
+        Bundle observationBundle = getPatientVitalObservations(memberIds, lastSyncedTime);
         observationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Observation)
@@ -1037,11 +1037,15 @@ public class PatientServiceImpl implements PatientService {
      * @param memberIds Member Ids
      * @return - Bundle Object
      */
-    private Bundle getPatientVitalObservations(List<String> memberIds) {
+    private Bundle getPatientVitalObservations(List<String> memberIds, Date lastSyncedTime) {
         memberIds = memberIds.stream().map(memberId ->
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId)).toList();
         String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, memberIds));
+        if (Objects.nonNull(lastSyncedTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
+                    lastSyncedTime.toInstant().toString()));
+        }
         return restApiUtil.getBatchRequest(url);
     }
 

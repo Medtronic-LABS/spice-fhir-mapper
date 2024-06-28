@@ -199,6 +199,8 @@ public class Constants {
     public static final String UNKNOWN = "UNKNOWN";
     public static final String ANC = "ANC";
     public static final String PNC = "PNC";
+    public static final String PNC_MOTHER = "PNC_MOTHER";
+    public static final String PNC_NEONATE = "PNC_NEONATE";
     public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
     public static final String PERSONAL = "personal";
     public static final String MEDICAL_REVIEW = "medicalReview";
@@ -281,7 +283,7 @@ public class Constants {
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
             "&requisition=%s|%s&subject=%s" ;
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s";
-    public static final String LAST_SYNC_QUERY_PARAMS = "_revinclude=Provenance:target&_has:Provenance:target:_lastUpdated=ge%s";
+    public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=ge%s";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";

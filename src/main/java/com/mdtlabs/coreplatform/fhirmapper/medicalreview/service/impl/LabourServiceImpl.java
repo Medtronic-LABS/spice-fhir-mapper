@@ -666,7 +666,7 @@ public class LabourServiceImpl implements LabourService {
         HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(motherPatientId);
         BirthHistoryDTO birthHistoryDTO = new BirthHistoryDTO();
         Map<String, PregnancyInfo> details = patientService.getPregnancyInfoFromPatientVitals(List.of(memberId,
-                householdMemberDTO.getId()));
+                householdMemberDTO.getId()), null);
         if (!Objects.isNull(details.get(memberId))) {
             birthHistoryDTO.setBirthWeight(details.get(memberId).getWeight());
         }

@@ -146,7 +146,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
                 }
                 break;
-            case Constants.PNC:
+            case Constants.PNC_MOTHER:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother())) {
                     createPNCMotherObservation(assessmentDTO, bundle);
                     patientService.updatePregnancyStatus(bundle, Boolean.FALSE,
@@ -154,12 +154,15 @@ public class AssessmentServiceImpl implements AssessmentService {
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.PNC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
+                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
+                    createSummary(assessmentDTO, bundle);
                 }
+                break;
+            case Constants.PNC_NEONATE:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncNeonatal())) {
                     createPNCNeonatalObservation(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
                 }
-                assessmentDTO.setReferralTicketType(Constants.RMNCH);
-                createSummary(assessmentDTO, bundle);
                 break;
             case Constants.CHILDHOOD_VISIT:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild())) {

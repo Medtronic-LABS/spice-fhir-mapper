@@ -249,20 +249,18 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             responseServiceRequest = patientService.updateStatusOfServiceRequest(requestDTO);
         }
 
-        if (!Objects.isNull(summaryDTO.getNextVisitDate()) || Objects.isNull(responseServiceRequest)) {
-            ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
-            referralDetailsDTO.setPatientStatus(summaryDTO.getPatientStatus());
-            referralDetailsDTO.setProvenance(summaryDTO.getProvenance());
-            referralDetailsDTO.setPatientReference(summaryDTO.getPatientReference());
-            referralDetailsDTO.setReferred(Boolean.FALSE);
-            referralDetailsDTO.setNextVisitDate(summaryDTO.getNextVisitDate());
-            referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
-            referralDetailsDTO.setEncounterId(summaryDTO.getId());
-            referralDetailsDTO.setCategory(summaryDTO.getReferralTicketType());
-            referralDetailsDTO.setMemberId(summaryDTO.getMemberId());
-            //update Existing Ticket Status
-            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE);
-        }
+        ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
+        referralDetailsDTO.setPatientStatus(summaryDTO.getPatientStatus());
+        referralDetailsDTO.setProvenance(summaryDTO.getProvenance());
+        referralDetailsDTO.setPatientReference(summaryDTO.getPatientReference());
+        referralDetailsDTO.setReferred(Boolean.FALSE);
+        referralDetailsDTO.setNextVisitDate(summaryDTO.getNextVisitDate());
+        referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
+        referralDetailsDTO.setEncounterId(summaryDTO.getId());
+        referralDetailsDTO.setCategory(summaryDTO.getReferralTicketType());
+        referralDetailsDTO.setMemberId(summaryDTO.getMemberId());
+        //update Existing Ticket Status
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE);
 
         restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));

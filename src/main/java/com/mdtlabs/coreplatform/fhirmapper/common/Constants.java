@@ -58,10 +58,10 @@ public class Constants {
     public static final String DRAFT = "draft";
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
     public static final String PREGNANCY = "Pregnancy";
-    public static final String POSTPADAM = "Postpadom";
+    public static final String POSTPARTUM = "Postpartum";
     public static final String POST = "POST";
     public static final String LACTATING = "Lactating";
-    public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPADAM,
+    public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
             Constants.LACTATING);
     public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String PHONE_FHIR = "PHONE";
@@ -271,7 +271,7 @@ public class Constants {
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
     public static final String ID_WHERE = "&_id=%s";
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
-
+    public static final String IDNTIFIER_NOT = "&identifier:not=%s|%s";
     public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter";
     public static final String GET_LOCATION_PARAMS = "Location?_id=%s&_count=%s";
     public static final String HOUSEHOLD_MEMBER_LIST = "RelatedPerson?_id=%s&_count=%s";

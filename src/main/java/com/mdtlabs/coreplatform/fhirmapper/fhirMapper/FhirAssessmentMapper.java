@@ -32,6 +32,7 @@ import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Practitioner;
+import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
@@ -64,6 +65,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 
 /**
  * <p>
@@ -77,6 +79,9 @@ public class FhirAssessmentMapper {
 
     @Autowired
     private FhirUtils fhirUtils;
+
+    @Autowired
+    private UserService userService;
 
     @Autowired
     private RestApiUtil restApiUtil;
@@ -661,7 +666,7 @@ public class FhirAssessmentMapper {
      * @return ReferralTicketDTO Ticket Details
      */
     public ReferralTicketDTO setReferralTicket(ServiceRequest serviceRequest, ReferralTicketDTO referralTicketDTO,
-                                               Map<String, Resource> resourceMap) {
+                                               Map<String, Resource> resourceMap, Map<String, Provenance> provenanceMap) {
         String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
         referralTicketDTO.setId(id);
         referralTicketDTO.setReferredReason(serviceRequest.getPatientInstruction());
@@ -673,19 +678,19 @@ public class FhirAssessmentMapper {
                 referralTicketDTO.setPatientStatus(identifier.getValue());
             }
         });
-        //set Referred Site Name
-        Organization organization = (Organization) resourceMap.get(serviceRequest.getRequester().getReference());
-        referralTicketDTO.setReferredTo(organization.getName());
+        Practitioner practitioner = userService.getUserById(
+                provenanceMap.get(serviceRequest.getIdPart()).getAgent().getFirst().getWho().getReference());
+        referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getText());
+        practitioner.getTelecom().forEach(teleCom -> {
+            if (Constants.PHONE_FHIR.equals(String.valueOf(teleCom.getSystem()))) {
+                referralTicketDTO.setPhoneNumber(teleCom.getValue());
+            }
+        });
         serviceRequest.getPerformer().forEach(resource -> {
-            if (String.valueOf(ResourceType.Practitioner).equals(
-                    String.valueOf(resourceMap.get(resource.getReference()).getResourceType()))) {
-                Practitioner practitioner = (Practitioner) resourceMap.get(resource.getReference());
-                referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getText());
-                practitioner.getTelecom().forEach(teleCom -> {
-                    if (Constants.PHONE_FHIR.equals(String.valueOf(teleCom.getSystem()))) {
-                        referralTicketDTO.setPhoneNumber(teleCom.getValue());
-                    }
-                });
+            if (ResourceType.Organization.equals(resourceMap.get(resource.getReference()).getResourceType())) {
+                //set Referred Site Name
+                Organization organization = (Organization) resourceMap.get(resource.getReference());
+                referralTicketDTO.setReferredTo(organization.getName());
             }
         });
         return referralTicketDTO;
@@ -761,10 +766,12 @@ public class FhirAssessmentMapper {
      */
     public ServiceRequest createReferralTicket(ReferralDetailsDTO referralDetailsDTO,
                                                String serviceType, String category) {
+        boolean isRecoveredPatient =
+                referralDetailsDTO.getPatientStatus().toLowerCase().contains(Constants.RECOVERED.toLowerCase());
         ServiceRequest serviceRequest = new ServiceRequest();
         serviceRequest.addIdentifier()
                 .setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                .setValue(referralDetailsDTO.getPatientStatus());
+                .setValue(isRecoveredPatient ? Constants.RECOVERED : referralDetailsDTO.getPatientStatus());
         serviceRequest.addIdentifier()
                 .setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL)
                 .setValue(Objects.isNull(referralDetailsDTO.getCurrentPatientStatus()) ?
@@ -796,7 +803,9 @@ public class FhirAssessmentMapper {
                     Constants.FORWARD_SLASH, referralDetailsDTO.getReferredSiteId())));
             serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW));
         } else {
-            serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ONHOLD);
+            serviceRequest.setStatus(
+                    isRecoveredPatient ?
+                            ServiceRequest.ServiceRequestStatus.COMPLETED : ServiceRequest.ServiceRequestStatus.ONHOLD);
             serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                     Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
             serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(serviceType));

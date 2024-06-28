@@ -2,6 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.user.service;
 
 import java.util.List;
 
+import org.hl7.fhir.r4.model.Practitioner;
+
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
 
@@ -80,4 +82,11 @@ public interface UserService {
      * @param userIds
      */
     void deleteUsers(List<String> userIds);
+
+    /**
+     * get user by userId
+     *
+     * @param userId
+     */
+    Practitioner getUserById(String userId);
 }

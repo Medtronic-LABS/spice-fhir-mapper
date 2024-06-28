@@ -121,7 +121,7 @@ public class PatientServiceImpl implements PatientService {
         List<String> existsIds = new ArrayList<>();
         if (!Objects.isNull(patientRequestDTO.getReferencePatientId())) {
             Bundle serviceRequestBundle = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null,
-                    Boolean.FALSE, null);
+                    Boolean.FALSE, null, Boolean.FALSE);
             serviceRequestBundle.getEntry().forEach(entry -> {
                 existsIds.add(entry.getResource().getIdPart());
             });
@@ -460,7 +460,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private void updateServiceRequest(ServiceRequest serviceRequest, String status, String currentStatus,
                                       ProvenanceDTO requestDTO) {
-        if (!status.equalsIgnoreCase(currentStatus) && !Objects.isNull(serviceRequest)) {
+        if (!status.equalsIgnoreCase(currentStatus) && !Objects.isNull(serviceRequest) && !currentStatus.toLowerCase().contains(Constants.RECOVERED.toLowerCase())) {
             Bundle bundleForSave = new Bundle().setType(BundleType.TRANSACTION);
             for (Identifier identifier : serviceRequest.getIdentifier()) {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
@@ -490,8 +490,8 @@ public class PatientServiceImpl implements PatientService {
             long weeks = DateUtil.daysSincePastInWeeks(dateValue);
             if (Objects.isNull(dateValue) && !status.contains(Constants.PREGNANCY)) {
                 status = setIccmStatus(iccmStatus, Constants.PREGNANCY);
-            } else if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN && !status.contains(Constants.POSTPADAM)) {
-                status = setIccmStatus(iccmStatus, Constants.POSTPADAM);
+            } else if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN && !status.contains(Constants.POSTPARTUM)) {
+                status = setIccmStatus(iccmStatus, Constants.POSTPARTUM);
             } else if (!Objects.isNull(dateValue) && weeks > Constants.SEVEN &&
                     DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN &&
                     !status.contains(Constants.LACTATING)) {
@@ -613,9 +613,9 @@ public class PatientServiceImpl implements PatientService {
     public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId, String type,
                                                        String assessmentType) {
         List<ReferralTicketDTO> referralTicketDTOS = new ArrayList<>();
-        Bundle bundle = getServiceRequestByPatientId(patientId, serviceRequestId, Boolean.TRUE, type);
+        Bundle bundle = getServiceRequestByPatientId(patientId, serviceRequestId, Boolean.TRUE, type, Boolean.TRUE);
         Map<String, Resource> resourceMap = new HashMap<>();
-        Map<String, Date> providencdeResourceMap = new HashMap<>();
+        Map<String, Provenance> providencdeResourceMap = new HashMap<>();
         List<Map<String, Object>> referredDates = new ArrayList<>();
         //Create Resource Map
         bundle.getEntry().forEach(entry -> {
@@ -625,7 +625,7 @@ public class PatientServiceImpl implements PatientService {
                         !provenance.getAgent().getFirst().getRole().isEmpty() &&
                         Constants.POST.equals(provenance.getAgent().getFirst().getRole().getFirst().getText())) {
                     providencdeResourceMap.put(provenance.getTarget().getFirst().getReferenceElement().getIdPart(),
-                            provenance.getRecorded());
+                            provenance);
                 }
             } else {
                 String resourceType = String.valueOf(entry.getResource().getResourceType());
@@ -641,12 +641,12 @@ public class PatientServiceImpl implements PatientService {
                 String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
                 Map<String, Object> referredDate = new HashMap<>();
                 referredDate.put(Constants.ID, id);
-                Date initialReferredDate = providencdeResourceMap.get(serviceRequest.getIdPart());
+                Date initialReferredDate = providencdeResourceMap.get(serviceRequest.getIdPart()).getRecorded();
                 referredDate.put(Constants.DATE, initialReferredDate);
                 referredDates.add(referredDate);
                 if (referralTicketDTOS.isEmpty()) {
                     referralTicketDTO = fhirAssessmentMapper.setReferralTicket(serviceRequest, referralTicketDTO,
-                            resourceMap);
+                            resourceMap, providencdeResourceMap);
                     referralTicketDTO.setReferredDate(initialReferredDate);
                     referralTicketDTO.setDateOfOnset(serviceRequest.getAuthoredOn());
                     referralTicketDTOS.add(referralTicketDTO);
@@ -747,12 +747,18 @@ public class PatientServiceImpl implements PatientService {
      * @return Bundle Object
      */
     private Bundle getServiceRequestByPatientId(String patientFhirId, String serviceRequestId, Boolean includeResources,
-                                                String type) {
+                                                String type, boolean skipRecovered) {
         String url = String.format(Constants.SERVICE_REQUEST_QUERY,
                 StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientFhirId));
 
         if (Boolean.TRUE.equals(includeResources)) {
             url = StringUtil.concatString(url, Constants.INCLUDE_SUB_RESOURCES);
+        }
+
+        if (Boolean.TRUE.equals(skipRecovered)) {
+            url = StringUtil.concatString(url,
+                    String.format(Constants.IDNTIFIER_NOT, FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL,
+                            Constants.RECOVERED));
         }
 
         if (!Objects.isNull(serviceRequestId)) {
@@ -987,7 +993,7 @@ public class PatientServiceImpl implements PatientService {
      */
     public Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds, Date lastSyncedTime) {
         Map<String, PregnancyInfo> pregnancyInfoMap = new HashMap<>();
-        Bundle observationBundle = getPatientVitalObservations(memberIds, lastSyncedTime);
+        Bundle observationBundle = getPatientVitalObservations(memberIds, null);
         observationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Observation)

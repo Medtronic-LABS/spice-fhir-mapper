@@ -117,7 +117,7 @@ public class UserServiceImpl implements UserService {
      * @param userId The ID of the Practitioner to be retrieved.
      * @return The Practitioner object that matches the given ID and is active.
      */
-    private Practitioner getUserById(String userId) {
+    public Practitioner getUserById(String userId) {
         Practitioner practitioner = null;
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS, userId));
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {

@@ -283,12 +283,12 @@ class FhirAssessmentMapperTest {
         resourceMap.put(StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                 TestConstants.ACTIVE_UPPER), new Organization());
         ReferralTicketDTO referralTicketDTO = fhirAssessmentMapper.setReferralTicket(serviceRequest,
-                new ReferralTicketDTO(), resourceMap);
+                new ReferralTicketDTO(), resourceMap, null);
         assertNotNull(referralTicketDTO);
         serviceRequest.setIdentifier(List.of());
         practitioner.setTelecom(List.of());
         ReferralTicketDTO referralTicketDTOTwo = fhirAssessmentMapper.setReferralTicket(serviceRequest,
-                new ReferralTicketDTO(), resourceMap);
+                new ReferralTicketDTO(), resourceMap, null);
         assertNotNull(referralTicketDTOTwo);
     }
 

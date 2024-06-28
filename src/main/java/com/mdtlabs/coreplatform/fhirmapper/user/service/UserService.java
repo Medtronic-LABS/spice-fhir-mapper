@@ -49,7 +49,7 @@ public interface UserService {
      *
      * @param healthFacilityRequestDTO The `createOrganization` method takes a `HealthFacilityRequestDTO`
      *                                 object as a parameter. This object contains information about a health facility, such as its name,
-     *                                 address, phone number, district, country, postal code, and a list of users associated with the
+     *                                 address, phone number, county, country, postal code, and a list of users associated with the
      *                                 facility.
      * @return `HealthFacilityRequestDTO`
      */

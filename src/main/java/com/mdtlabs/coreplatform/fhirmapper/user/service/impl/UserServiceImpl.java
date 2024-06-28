@@ -267,7 +267,7 @@ public class UserServiceImpl implements UserService {
         }
 
         Address address = organization.getAddress().isEmpty() ? new Address() : organization.getAddressFirstRep();
-        address.setDistrict(healthFacilityRequestDTO.getDistrict().getName());
+        address.setDistrict(healthFacilityRequestDTO.getCounty().getName());
         address.setCountry(healthFacilityRequestDTO.getCountry().getName());
         address.setPostalCode(healthFacilityRequestDTO.getPostalCode());
         address.setUse(Address.AddressUse.WORK);

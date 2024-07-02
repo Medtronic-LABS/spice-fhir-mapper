@@ -340,6 +340,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                     Constants.NEAREST_PHU_REFERRED_TO, observationSummary.getComponent());
             fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNextVisitDate(),
                     Constants.NEXT_VISIT_DATE, observationSummary.getComponent());
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getMalnutritionCondition(),
+                    CodeDetailsConstants.MUAC, observationSummary.getComponent());
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getCoughCondition(),
+                    Constants.COUGH, observationSummary.getComponent());
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getFeverCondition(),
+                    Constants.FEVER, observationSummary.getComponent());
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getDiarrheaCondition(),
+                    Constants.DIARRHOEA, observationSummary.getComponent());
             String summaryUrl = StringUtil.concatString(String.valueOf(ResourceType.Observation),
                     Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
             String fullSummaryUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);

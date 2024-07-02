@@ -101,25 +101,48 @@ public class FhirAssessmentMapper {
         address.setCity(householdMemberDTO.getVillage());
         patient.setActive(true);
         patient.setBirthDate(householdMemberDTO.getDateOfBirth());
-        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue(householdMemberDTO.getPatientId());
-        patient.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                .setValue(householdMemberDTO.getVillageId());
         ContactPoint contactPoint = new ContactPoint();
         contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
         contactPoint.setValue(householdMemberDTO.getPhoneNumber());
-        patient.addTelecom(contactPoint);
-        patient.addAddress(address);
-        patient.addGeneralPractitioner(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
-                Constants.FORWARD_SLASH, userId)));
-        Patient.PatientLinkComponent patientLink = new Patient.PatientLinkComponent();
-        patientLink.setOther(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                Constants.FORWARD_SLASH, householdMemberDTO.getId())));
-        patientLink.setType(Patient.LinkType.SEEALSO);
-        patient.addLink(patientLink);
+        patient.setTelecom(List.of(contactPoint));
+        patient.setAddress(List.of(address));
+
         patient.setGender(Enumerations.AdministrativeGender.fromCode(householdMemberDTO.getGender()));
         HumanName name = new HumanName();
         name.setText(householdMemberDTO.getName());
-        patient.addName(name);
+        patient.setName(List.of(name));
+
+        if (patient.getGeneralPractitioner().isEmpty()) {
+            //Created UserId
+            patient.addGeneralPractitioner(new Reference(
+                    StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH,
+                            userId)));
+        }
+
+        if (patient.getLink().isEmpty()) {
+            Patient.PatientLinkComponent patientLink = new Patient.PatientLinkComponent();
+            patientLink.setOther(new Reference(
+                    StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
+                            householdMemberDTO.getId())));
+            patientLink.setType(Patient.LinkType.SEEALSO);
+            patient.addLink(patientLink);
+        }
+
+        if (patient.getIdentifier().isEmpty()) {
+            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
+                    .setValue(householdMemberDTO.getPatientId());
+            patient.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                    .setValue(householdMemberDTO.getVillageId());
+        } else {
+            patient.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
+                    identifier.setValue(householdMemberDTO.getPatientId());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
+                    identifier.setValue(householdMemberDTO.getVillageId());
+                }
+            });
+        }
+
         if (Objects.nonNull(householdMemberDTO.getIsPregnant())) {
             setPregnancyStatus(householdMemberDTO.getIsPregnant(), patient);
         }

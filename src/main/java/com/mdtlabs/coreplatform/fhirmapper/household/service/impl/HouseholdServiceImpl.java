@@ -14,7 +14,7 @@ import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
-import org.hl7.fhir.r4.model.Provenance;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -37,6 +37,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 
@@ -56,6 +57,9 @@ public class HouseholdServiceImpl implements HouseholdService {
 
     @Autowired
     private FhirMapper fhirMapper;
+
+    @Autowired
+    private FhirAssessmentMapper fhirAssessmentMapper;
 
     @Autowired
     private FhirUtils fhirUtils;
@@ -345,6 +349,35 @@ public class HouseholdServiceImpl implements HouseholdService {
         });
     }
 
+    /**
+     * Get Patient details by Identifier patientId
+     *
+     * @param id patientId value
+     * @return Bundle Object
+     */
+    public Bundle getPatientDetailsByPatientId(String id) {
+        return restApiUtil.getBatchRequest(
+                String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, id));
+    }
+
+    /**
+     * update patient details based on household member
+     *
+     * @param id idPart
+     * @param householdMemberDTO member details
+     * @param bundle Bundle object
+     */
+    private void updatePatient(String id, HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
+        Bundle patientBundle = getPatientDetailsByPatientId(id);
+        if (Constants.ZERO == patientBundle.getTotal()) {
+            Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
+            fhirAssessmentMapper.setPatient(patient, householdMemberDTO, null);
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
+                            patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()), Bundle.HTTPVerb.PUT,
+                    patient, bundle, householdMemberDTO.getProvenance());
+        }
+    }
+
     @Override
     public HouseholdMemberDTO updateHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -362,6 +395,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                     bundle,
                     householdMemberDTO.getProvenance());
         });
+        updatePatient(householdMemberDTO.getPatientId(), householdMemberDTO, bundle);
         restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         return householdMemberDTO;

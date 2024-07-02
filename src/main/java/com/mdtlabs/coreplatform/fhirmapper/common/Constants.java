@@ -220,12 +220,12 @@ public class Constants {
     public static final String PNC_VISIT_NUMBER = "pncVisitNumber";
     public static final String NO_OF_NEONATES = "noOfNeonates";
     public static final String CHILDHOOD_VISIT_NUMBER = "childhoodVisitNumber";
+    public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "pregnancyAncMedicalReview";
     public static final List<String> OBSERVATION_INTEGER_FIELDS = List.of(ANC_VISIT_NUMBER, PNC_VISIT_NUMBER,
             CHILDHOOD_VISIT_NUMBER
-            , NO_OF_NEONATES);
+            , NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
             , DATE_OF_DELIVERY);
-    public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "pregnancyAncMedicalReview";
     public static final String NEONATE_MEDICAL_REVIEW = "neonateMedicalReview";
     public static final int MAX_LIMIT = 99999;
 

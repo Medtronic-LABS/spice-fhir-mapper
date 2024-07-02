@@ -109,6 +109,9 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         pncMedicalReviewDTO.setId(encounterId);
         String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
+        fhirAssessmentMapper.createVitalObservation(bundle, pncMedicalReviewDTO.getEncounter(),
+                Constants.PNC_MOTHER_MEDICAL_REVIEW, pncMedicalReviewDTO.getEncounter().getVisitNumber(),
+                pncMedicalReviewDTO.getEncounter().getPatientReference());
         Observation observation = fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getEncounter(),
                 Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.PNC_MOTHER_MEDICAL_REVIEW);
         Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(
@@ -204,7 +207,9 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getEncounter(),
                 Constants.PNC_CHILD_MEDICAL_REVIEW, Constants.PNC_CHILD_MEDICAL_REVIEW);
-
+        fhirAssessmentMapper.createVitalObservation(bundle, pncMedicalReviewDTO.getEncounter(),
+                Constants.PNC_CHILD_MEDICAL_REVIEW, pncMedicalReviewDTO.getEncounter().getVisitNumber(),
+                pncMedicalReviewDTO.getEncounter().getPatientReference());
         Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(
                 pncMedicalReviewDTO.getPresentingComplaints(), pncMedicalReviewDTO.getEncounter(),
                 Constants.PRESENTING_COMPLAINTS,

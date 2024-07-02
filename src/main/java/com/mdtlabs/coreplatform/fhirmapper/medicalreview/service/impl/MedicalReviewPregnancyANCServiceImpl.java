@@ -164,6 +164,9 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
 
         observation.setComponent(createComponentsForPregnancySummary(observation, medicalReviewDTO.getPregnancyDetails()));
+        fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(),
+                Constants.PREGNANCY_ANC_MEDICAL_REVIEW, medicalReviewDTO.getEncounter().getVisitNumber(),
+                medicalReviewDTO.getEncounter().getPatientReference());
         if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getWeight())) {
             fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(), Constants.WEIGHT,
                     medicalReviewDTO.getPregnancyDetails().getWeight(), medicalReviewDTO.getEncounter().getPatientReference());
@@ -371,10 +374,10 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                                 } else if (Constants.WEIGHT.equals(component.getCode().getText())) {
                                     medicalReviewPregnancySummaryDetailsDTO.setWeight(
                                             component.getValueQuantity().getValue().doubleValue());
-                                } else if (Constants.SYSTOLIC.equals(component.getCode().getText())) {
+                                } else if (CodeDetailsConstants.SYSTOLIC.equals(component.getCode().getText())) {
                                     medicalReviewPregnancySummaryDetailsDTO.setSystolic(
                                             component.getValueQuantity().getValue().doubleValue());
-                                } else if (Constants.DIASTOLIC.equals(component.getCode().getText())) {
+                                } else if (CodeDetailsConstants.DIASTOLIC.equals(component.getCode().getText())) {
                                     medicalReviewPregnancySummaryDetailsDTO.setDiastolic(
                                             component.getValueQuantity().getValue().doubleValue());
                                 } else if (Constants.PULSE.equals(component.getCode().getText())) {

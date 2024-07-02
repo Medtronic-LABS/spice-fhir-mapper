@@ -191,7 +191,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
             fhirAssessmentMapper.updateVitalObservationsStatus(
                     List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER,
-                            Constants.ESTIMATED_DELIVERY_DATE), bundle, assessmentDTO.getEncounter().getMemberId(),
+                            Constants.ESTIMATED_DELIVERY_DATE, Constants.PREGNANCY_ANC_MEDICAL_REVIEW), bundle,
+                    assessmentDTO.getEncounter().getMemberId(),
                     assessmentDTO.getEncounter().getProvenance());
             RequestDTO requestDTO = new RequestDTO();
             requestDTO.setPatientStatus(Constants.RECOVERED);

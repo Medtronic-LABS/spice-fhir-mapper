@@ -301,37 +301,10 @@ public class PatientServiceImpl implements PatientService {
         if (!Objects.isNull(pregnancyInfo.get(memberId))) {
             pregnancyDetailsDTO.setLastMenstrualPeriod(pregnancyInfo.get(memberId).getLastMenstrualPeriod());
             pregnancyDetailsDTO.setEstimatedDeliveryDate(pregnancyInfo.get(memberId).getEstimatedDeliveryDate());
-        }
-        if (!Objects.isNull(id)) {
-            setVisitCount(Constants.PREGNANCY_ANC_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
-            setVisitCount(Constants.PNC_MOTHER_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
-            setVisitCount(Constants.PNC_CHILD_MEDICAL_REVIEW, id, pregnancyDetailsDTO);
+            pregnancyDetailsDTO.setAncVisitMedicalReview(pregnancyInfo.get(memberId).getAncMedicalReviewVisitNo());
+            pregnancyDetailsDTO.setPncVisitMedicalReview(pregnancyInfo.get(memberId).getPncMotherMedicalReviewVisitNo());
         }
         return pregnancyDetailsDTO;
-    }
-
-    /**
-     * Set Visit Number Based on assessment type
-     *
-     * @param assessmentType      AssessmentType
-     * @param id                  Id Value
-     * @param pregnancyDetailsDTO PregnancyDetails
-     */
-    private void setVisitCount(String assessmentType, String id, PregnancyDetailsDTO pregnancyDetailsDTO) {
-        Bundle bundle = restApiUtil.getBatchRequest(
-                String.format(Constants.GET_ENCOUNTER_BY_TYPE_ID, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                        assessmentType, id));
-        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-            Encounter encounter = (Encounter) entry.getResource();
-            Long visitNumber = getVisitNumber(encounter);
-            if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equalsIgnoreCase(assessmentType)) {
-                pregnancyDetailsDTO.setAncVisitMedicalReview(visitNumber);
-            } else if (Constants.PNC_CHILD_MEDICAL_REVIEW.equalsIgnoreCase(assessmentType)) {
-                pregnancyDetailsDTO.setChildHoodVisitMedicalReview(visitNumber);
-            } else if (Constants.PNC_MOTHER_MEDICAL_REVIEW.equalsIgnoreCase(assessmentType)) {
-                pregnancyDetailsDTO.setPncVisitMedicalReview(visitNumber);
-            }
-        }
     }
 
     /**
@@ -1029,6 +1002,12 @@ public class PatientServiceImpl implements PatientService {
                             break;
                         case Constants.CHILDHOOD_VISIT_NUMBER:
                             pregnancyInfo.setChildVisitNo(observation.getValueIntegerType().getValue());
+                            break;
+                        case Constants.PREGNANCY_ANC_MEDICAL_REVIEW:
+                            pregnancyInfo.setAncMedicalReviewVisitNo(observation.getValueIntegerType().getValue());
+                            break;
+                        case Constants.PNC_MOTHER_MEDICAL_REVIEW:
+                            pregnancyInfo.setPncMotherMedicalReviewVisitNo(observation.getValueIntegerType().getValue());
                             break;
                         default:
                             break;

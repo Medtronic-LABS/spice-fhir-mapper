@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
@@ -96,12 +97,22 @@ public class FhirMapper {
                             .equals(CodeDetailsConstants.OWNED_TREATED_BED_NET)) {
                         characteristicComponent.getValueCodeableConcept()
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedTreatedBedNet())));
-                    } else if (characteristicComponent.getCode().getText()
-                            .equals(CodeDetailsConstants.BED_NET_COUNT)) {
-                        characteristicComponent.getValueQuantity().setValue(householdDTO.getBedNetCount());
                     }
                 }
             });
+            Optional<GroupCharacteristicComponent> bedNetComponentOpt = group.getCharacteristic().stream()
+                    .filter(characteristicComponent -> characteristicComponent.getValue() instanceof Quantity &&
+                            characteristicComponent.getCode().getText().equals(CodeDetailsConstants.BED_NET_COUNT))
+                    .findFirst();
+            if (Objects.nonNull(householdDTO.getBedNetCount())) {
+                bedNetComponentOpt.orElseGet(() -> {
+                    GroupCharacteristicComponent groupComponent = getGroupCharacteristicComponent(CodeDetailsConstants.BED_NET_COUNT, householdDTO.getBedNetCount());
+                    group.getCharacteristic().add(groupComponent);
+                    return groupComponent;
+                }).getValueQuantity().setValue(householdDTO.getBedNetCount());
+            } else {
+                bedNetComponentOpt.ifPresent(group.getCharacteristic()::remove);
+            }
         }
         return group;
     }

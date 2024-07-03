@@ -2,11 +2,14 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -588,7 +591,7 @@ public class PatientServiceImpl implements PatientService {
         List<ReferralTicketDTO> referralTicketDTOS = new ArrayList<>();
         Bundle bundle = getServiceRequestByPatientId(patientId, serviceRequestId, Boolean.TRUE, type, Boolean.TRUE);
         Map<String, Resource> resourceMap = new HashMap<>();
-        Map<String, Provenance> providencdeResourceMap = new HashMap<>();
+        Map<String, Provenance> providencdeResourceMap = new TreeMap<>();
         List<Map<String, Object>> referredDates = new ArrayList<>();
         //Create Resource Map
         bundle.getEntry().forEach(entry -> {
@@ -608,7 +611,6 @@ public class PatientServiceImpl implements PatientService {
         });
 
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-            ReferralTicketDTO referralTicketDTO = new ReferralTicketDTO();
             if (String.valueOf(ResourceType.ServiceRequest).equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
                 String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
@@ -617,16 +619,21 @@ public class PatientServiceImpl implements PatientService {
                 Date initialReferredDate = providencdeResourceMap.get(serviceRequest.getIdPart()).getRecorded();
                 referredDate.put(Constants.DATE, initialReferredDate);
                 referredDates.add(referredDate);
-                if (referralTicketDTOS.isEmpty()) {
-                    referralTicketDTO = fhirAssessmentMapper.setReferralTicket(serviceRequest, referralTicketDTO,
-                            resourceMap, providencdeResourceMap);
-                    referralTicketDTO.setReferredDate(initialReferredDate);
-                    referralTicketDTO.setDateOfOnset(serviceRequest.getAuthoredOn());
-                    referralTicketDTOS.add(referralTicketDTO);
-                }
             }
         }
-        if (!referralTicketDTOS.isEmpty()) {
+        if (!referredDates.isEmpty()) {
+            referredDates.sort(
+                    Collections.reverseOrder(Comparator.comparingInt(o -> Integer.parseInt((String) o.get(Constants.ID)))));
+            ServiceRequest serviceRequest = (ServiceRequest) resourceMap.get(
+                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH,
+                            String.valueOf(referredDates.getFirst().get(Constants.ID))));
+            ReferralTicketDTO referralTicketDTO = new ReferralTicketDTO();
+            Date initialReferredDate = providencdeResourceMap.get(serviceRequest.getIdPart()).getRecorded();
+            referralTicketDTO = fhirAssessmentMapper.setReferralTicket(serviceRequest, referralTicketDTO, resourceMap,
+                    providencdeResourceMap);
+            referralTicketDTO.setReferredDate(initialReferredDate);
+            referralTicketDTO.setDateOfOnset(serviceRequest.getAuthoredOn());
+            referralTicketDTOS.add(referralTicketDTO);
             referralTicketDTOS.getFirst().setReferredDates(referredDates);
         }
         return referralTicketDTOS;

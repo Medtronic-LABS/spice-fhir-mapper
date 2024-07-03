@@ -137,7 +137,7 @@ public class FhirAssessmentMapper {
             patient.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
                     identifier.setValue(householdMemberDTO.getPatientId());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                     identifier.setValue(householdMemberDTO.getVillageId());
                 }
             });

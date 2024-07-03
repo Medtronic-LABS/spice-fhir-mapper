@@ -369,7 +369,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     private void updatePatient(String id, HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
         Bundle patientBundle = getPatientDetailsByPatientId(id);
-        if (Constants.ZERO == patientBundle.getTotal()) {
+        if (Constants.ZERO < patientBundle.getTotal()) {
             Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
             fhirAssessmentMapper.setPatient(patient, householdMemberDTO, null);
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
@@ -387,6 +387,7 @@ public class HouseholdServiceImpl implements HouseholdService {
             fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson);
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                     Constants.FORWARD_SLASH, householdMemberDTO.getId());
+            updatePatient(householdMemberDTO.getPatientId(), householdMemberDTO, bundle);
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
             fhirUtils.setBundle(url,
                     fullUrl,
@@ -395,7 +396,6 @@ public class HouseholdServiceImpl implements HouseholdService {
                     bundle,
                     householdMemberDTO.getProvenance());
         });
-        updatePatient(householdMemberDTO.getPatientId(), householdMemberDTO, bundle);
         restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         return householdMemberDTO;

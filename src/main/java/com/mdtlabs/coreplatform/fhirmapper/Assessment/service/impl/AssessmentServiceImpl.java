@@ -143,6 +143,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                     updatePregnancyDetails(assessmentDTO, bundle);
                     createANCObservation(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
+                    if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
+                        closePncDetails(assessmentDTO, bundle);
+                    }
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
                 }
                 break;
@@ -155,7 +158,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                             Constants.PNC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
-                    closeAncDetails(assessmentDTO, bundle);
+                    if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
+                        closeAncDetails(assessmentDTO, bundle);
+                    }
                     createSummary(assessmentDTO, bundle);
                 }
                 break;
@@ -209,6 +214,24 @@ public class AssessmentServiceImpl implements AssessmentService {
                         assessmentDTO.getEncounter().getPatientReference());
             }
         }
+    }
+
+    /**
+     * Close previous PNC details
+     * @param assessmentDTO Assessment Details
+     * @param bundle Bundle object
+     */
+    private void closePncDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
+        fhirAssessmentMapper.updateVitalObservationsStatus(
+                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW),
+                bundle, assessmentDTO.getEncounter().getMemberId(), assessmentDTO.getEncounter().getProvenance());
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+        requestDTO.setType(StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
+        requestDTO.setTicketType(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT_DATE));
+        requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
+        patientService.updateStatusOfServiceRequest(requestDTO);
     }
 
     /**

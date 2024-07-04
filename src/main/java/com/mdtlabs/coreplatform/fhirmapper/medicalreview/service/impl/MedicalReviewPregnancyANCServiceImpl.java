@@ -172,6 +172,10 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     medicalReviewDTO.getPregnancyDetails().getWeight(), medicalReviewDTO.getEncounter().getPatientReference());
         }
 
+        if (medicalReviewDTO.getEncounter().getVisitNumber() == 1) {
+            closePncDetails(medicalReviewDTO, bundle);
+        }
+
         if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getDiastolic()) ||
                 !Objects.isNull(medicalReviewDTO.getPregnancyDetails().getSystolic()) ||
                 !Objects.isNull(medicalReviewDTO.getPregnancyDetails().getPulse())) {
@@ -258,6 +262,24 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     CommonUtil.getClient());
         }
         return responseMap;
+    }
+
+    /**
+     * Close previous PNC details
+     * @param assessmentDTO Assessment Details
+     * @param bundle Bundle object
+     */
+    private void closePncDetails(MedicalReviewPregnancyDTO assessmentDTO, Bundle bundle) {
+        fhirAssessmentMapper.updateVitalObservationsStatus(
+                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW),
+                bundle, assessmentDTO.getEncounter().getMemberId(), assessmentDTO.getEncounter().getProvenance());
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+        requestDTO.setType(StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
+        requestDTO.setTicketType(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT_DATE));
+        requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
+        patientService.updateStatusOfServiceRequest(requestDTO);
     }
 
     /**

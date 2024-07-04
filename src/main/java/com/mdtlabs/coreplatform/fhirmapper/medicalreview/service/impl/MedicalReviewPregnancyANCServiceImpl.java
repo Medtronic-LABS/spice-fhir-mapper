@@ -297,7 +297,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      */
     private void closePncDetails(MedicalReviewPregnancyDTO assessmentDTO, Bundle bundle) {
         fhirAssessmentMapper.updateVitalObservationsStatus(
-                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW),
+                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES),
                 bundle, assessmentDTO.getEncounter().getMemberId(), assessmentDTO.getEncounter().getProvenance());
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientStatus(Constants.RECOVERED);

@@ -466,7 +466,6 @@ public class PatientServiceImpl implements PatientService {
     private String getPregnancyDetails(Date dateValue, String status, Boolean isPregnant,
                                        Boolean skipRecovered) {
         String iccmStatus = getIccmStatus(status);
-
         if (Boolean.TRUE.equals(skipRecovered) && Objects.nonNull(iccmStatus) &&
                 iccmStatus.contains(Constants.RECOVERED)) {
             iccmStatus = Arrays.stream(iccmStatus.split(",")).map(String::trim)
@@ -476,6 +475,8 @@ public class PatientServiceImpl implements PatientService {
         if (Boolean.TRUE.equals(isPregnant)) {
             if (Objects.isNull(dateValue) && !status.contains(Constants.PREGNANCY)) {
                 status = setIccmStatus(iccmStatus, Constants.PREGNANCY);
+            } else if (iccmStatus.isEmpty()) {
+                status = Constants.PREGNANCY;
             }
         } else {
             long weeks = DateUtil.daysSincePastInWeeks(dateValue);
@@ -489,7 +490,9 @@ public class PatientServiceImpl implements PatientService {
                 status = iccmStatus;
             }
         }
-        return status;
+        return Objects.nonNull(status) ? (Boolean.TRUE.equals(skipRecovered) ?
+                Arrays.stream(status.split(",")).map(String::trim).filter(str -> !str.equals(Constants.RECOVERED))
+                        .collect(Collectors.joining(", ")) : status) : Constants.EMPTY_STRING;
     }
 
     /**

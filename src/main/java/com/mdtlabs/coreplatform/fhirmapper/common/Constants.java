@@ -252,6 +252,8 @@ public class Constants {
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=_id";
     public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
             "&status=preliminary";
+    public static final String PATIENT_BASIC_DETAILS_PARAMS_USE_PATIENT = "Observation?identifier=%s|%s&code:text=%s&subject=%s" +
+            "&status=preliminary";
     public static final String UPDATE_ENCOUNTER_PARAMS = "Encounter?identifier=%s|%s&status=in-progress&subject=%s";
     public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_count=9999&_sort=-_id&subject=%s";
     public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s";

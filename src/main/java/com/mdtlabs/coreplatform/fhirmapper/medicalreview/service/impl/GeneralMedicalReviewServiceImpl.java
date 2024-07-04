@@ -260,7 +260,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         referralDetailsDTO.setCategory(summaryDTO.getReferralTicketType());
         referralDetailsDTO.setMemberId(summaryDTO.getMemberId());
         //update Existing Ticket Status
-        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE);
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
 
         restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));

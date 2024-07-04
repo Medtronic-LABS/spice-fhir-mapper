@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -128,6 +129,24 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     }
 
     /**
+     * Get Height of the Patient from vitals
+     *
+     * @param patient member Details
+     * @return height value
+     */
+    private Double getHeight(String patient) {
+        List<String> types = new ArrayList<>();
+        types.add(CodeDetailsConstants.HEIGHT);
+        Double height = null;
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(types, patient);
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
+            height = observation.getValueQuantity().getValue().doubleValue();
+        }
+        return height;
+    }
+
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -174,6 +193,12 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
         if (medicalReviewDTO.getEncounter().getVisitNumber() == 1) {
             closePncDetails(medicalReviewDTO, bundle);
+        }
+        
+        if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getHeight())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(),
+                    CodeDetailsConstants.HEIGHT, medicalReviewDTO.getPregnancyDetails().getHeight(),
+                    medicalReviewDTO.getEncounter().getPatientReference());
         }
 
         if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getDiastolic()) ||
@@ -263,6 +288,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         }
         return responseMap;
     }
+
 
     /**
      * Close previous PNC details
@@ -412,6 +438,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 });
             }
         });
+        medicalReviewPregnancySummaryDetailsDTO.setHeight(getHeight(patientReference));
         medicalReviewPregnancySummaryDetailsDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id));
         medicalReviewPregnancySummaryDetailsDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, true));
         return medicalReviewPregnancySummaryDetailsDTO;

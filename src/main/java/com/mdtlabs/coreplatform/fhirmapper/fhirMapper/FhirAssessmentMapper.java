@@ -1025,6 +1025,8 @@ public class FhirAssessmentMapper {
             observation.getValueDateTimeType().setValue(observationDto.getDateValue());
         } else if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationDto.getType())) {
             observation.getValueIntegerType().setValue(observationDto.getNumberValue());
+        } if (CodeDetailsConstants.HEIGHT.equals(observationDto.getType())) {
+            observation.setValue(new Quantity(observationDto.getHeight()));
         }
     }
 
@@ -1039,6 +1041,20 @@ public class FhirAssessmentMapper {
         String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, types),
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
+        return restApiUtil.getBatchRequest(url);
+    }
+
+    /**
+     * Get Patient Basic Details
+     *
+     * @param patientReference patientReference
+     * @param types category
+     * @return Observation
+     */
+    public Bundle getPatientBasicDetails(List<String> types, String patientReference) {
+        String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS_USE_PATIENT,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, types),
+                StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference));
         return restApiUtil.getBatchRequest(url);
     }
 
@@ -1091,6 +1107,7 @@ public class FhirAssessmentMapper {
         observationDTO.setEncounter(encounterDetailsDTO);
         observationDTO.setType(type);
         observationDTO.setWeight(value);
+        observationDTO.setHeight(value);
         createValueObservation(observationDTO, bundle);
     }
 

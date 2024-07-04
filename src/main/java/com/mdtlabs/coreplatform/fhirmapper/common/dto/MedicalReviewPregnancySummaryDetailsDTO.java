@@ -30,6 +30,8 @@ public class MedicalReviewPregnancySummaryDetailsDTO {
 
     private Double weight;
 
+    private Double height;
+
     private Double pulse;
 
     private Double diastolic;

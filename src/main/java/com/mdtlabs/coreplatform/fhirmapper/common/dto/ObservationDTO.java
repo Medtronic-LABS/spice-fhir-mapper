@@ -18,6 +18,8 @@ public class ObservationDTO {
 
     private Double weight;
 
+    private Double height;
+
     private String type;
 
     private Double systolic;

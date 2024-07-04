@@ -90,7 +90,7 @@ public interface PatientService {
      * @return List of Tickets
      */
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
-                                                   boolean createRecord, boolean updatePrevious);
+                                                   boolean createRecord, boolean updatePrevious, Boolean isPregnant);
 
 
     /**

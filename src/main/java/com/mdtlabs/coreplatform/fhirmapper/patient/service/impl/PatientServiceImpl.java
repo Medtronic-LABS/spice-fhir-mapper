@@ -422,7 +422,9 @@ public class PatientServiceImpl implements PatientService {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
                     List.of(requestDTO.getMemberId()), null);
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
-            String status = getPregnancyDetails(pregnancyInfo, existingStatus, requestDTO.getIsPregnant());
+            Date dateValue = Objects.isNull(pregnancyInfo) ? null : pregnancyInfo.getDateOfDelivery();
+            String status = getPregnancyDetails(dateValue, existingStatus, requestDTO.getIsPregnant(),
+                    Boolean.TRUE);
             updateServiceRequest(serviceRequest, status, existingStatus, requestDTO.getProvenance());
             responseMap.put(Constants.STATUS, status);
         }
@@ -457,17 +459,20 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Update Patient status Based on PregnancyDetails
      *
-     * @param pregnancyInfo deliveryDate
+     * @param dateValue deliveryDate
      * @param status    Current Status
      * @return Status
      */
-    private String getPregnancyDetails(PregnancyInfo pregnancyInfo, String status, Boolean isPregnant) {
+    private String getPregnancyDetails(Date dateValue, String status, Boolean isPregnant,
+                                       Boolean skipRecovered) {
         String iccmStatus = getIccmStatus(status);
-        if (Objects.nonNull(iccmStatus) && iccmStatus.contains(Constants.RECOVERED)) {
+
+        if (Boolean.TRUE.equals(skipRecovered) && Objects.nonNull(iccmStatus) &&
+                iccmStatus.contains(Constants.RECOVERED)) {
             iccmStatus = Arrays.stream(iccmStatus.split(",")).map(String::trim)
                     .filter(str -> !str.equals(Constants.RECOVERED)).collect(Collectors.joining(", "));
         }
-        Date dateValue = Objects.isNull(pregnancyInfo) ? null : pregnancyInfo.getDateOfDelivery();
+
         if (Boolean.TRUE.equals(isPregnant)) {
             if (Objects.isNull(dateValue) && !status.contains(Constants.PREGNANCY)) {
                 status = setIccmStatus(iccmStatus, Constants.PREGNANCY);
@@ -658,17 +663,31 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
-                                                   boolean createRecord, boolean updatePrevious) {
+                                                   boolean createRecord, boolean updatePrevious, Boolean isPregnant) {
         String uuidServiceRequest = fhirUtils.getUniqueId();
-        HouseholdMemberDTO householdMemberDTO =
-                householdService.getHouseholdMemberById(referralTicketDTO.getMemberId());
-        if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender()) && Boolean.TRUE.equals(householdMemberDTO.getIsPregnant())) {
-            Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
-                    List.of(householdMemberDTO.getId()), null);
-            PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());
-            String status = getPregnancyDetails(pregnancyInfo, referralTicketDTO.getPatientStatus(), householdMemberDTO.getIsPregnant());
+        if (Objects.isNull(isPregnant)) {
+            HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
+                    referralTicketDTO.getMemberId());
+            if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender()) &&
+                    Boolean.TRUE.equals(householdMemberDTO.getIsPregnant())) {
+                Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
+                        List.of(householdMemberDTO.getId()), null);
+                PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());
+                Date dateValue = Objects.isNull(pregnancyInfo) ? null : pregnancyInfo.getDateOfDelivery();
+                String status = getPregnancyDetails(dateValue, referralTicketDTO.getPatientStatus(),
+                        householdMemberDTO.getIsPregnant(), Boolean.FALSE);
+                referralTicketDTO.setPatientStatus(status);
+            }
+        } else if (Boolean.TRUE.equals(isPregnant)) {
+            referralTicketDTO.setPatientStatus(
+                    StringUtil.concatString(referralTicketDTO.getPatientStatus(), Constants.COMMA,
+                            Constants.EMPTY_SPACE, Constants.PREGNANCY));
+        } else {
+            String status = getPregnancyDetails(referralTicketDTO.getDateOfDelivery(), referralTicketDTO.getPatientStatus(),
+                    Boolean.FALSE, Boolean.FALSE);
             referralTicketDTO.setPatientStatus(status);
         }
+        
         String id = StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuidServiceRequest);
         ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralTicketDTO,
@@ -700,7 +719,7 @@ public class PatientServiceImpl implements PatientService {
         updateStatusOfServiceRequest(requestDTO);
         fhirAssessmentMapper.updateEncounterStatusDetails(fhirUtils.getIdFromResourceUrl(referralTicketDTO.getEncounterId()),
                 referralTicketDTO.getProvenance(), Constants.REFERRED, bundle);
-        return createReferralTicket(referralTicketDTO, bundle, createRecord, updatePrevious);
+        return createReferralTicket(referralTicketDTO, bundle, createRecord, updatePrevious, null);
     }
 
 

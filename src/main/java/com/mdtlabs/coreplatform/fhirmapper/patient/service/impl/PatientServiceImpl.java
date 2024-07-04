@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -417,7 +418,7 @@ public class PatientServiceImpl implements PatientService {
                 }
             }
         }
-        if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender()) && Boolean.TRUE.equals(requestDTO.getIsPregnant())) {
+        if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
                     List.of(requestDTO.getMemberId()), null);
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
@@ -460,22 +461,28 @@ public class PatientServiceImpl implements PatientService {
      * @param status    Current Status
      * @return Status
      */
-    private String getPregnancyDetails(PregnancyInfo pregnancyInfo , String status, Boolean isPregnant) {
+    private String getPregnancyDetails(PregnancyInfo pregnancyInfo, String status, Boolean isPregnant) {
         String iccmStatus = getIccmStatus(status);
+        if (Objects.nonNull(iccmStatus) && iccmStatus.contains(Constants.RECOVERED)) {
+            iccmStatus = Arrays.stream(iccmStatus.split(",")).map(String::trim)
+                    .filter(str -> !str.equals(Constants.RECOVERED)).collect(Collectors.joining(", "));
+        }
         Date dateValue = Objects.isNull(pregnancyInfo) ? null : pregnancyInfo.getDateOfDelivery();
         if (Boolean.TRUE.equals(isPregnant)) {
-            long weeks = DateUtil.daysSincePastInWeeks(dateValue);
             if (Objects.isNull(dateValue) && !status.contains(Constants.PREGNANCY)) {
                 status = setIccmStatus(iccmStatus, Constants.PREGNANCY);
-            } else if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN && !status.contains(Constants.POSTPARTUM)) {
+            }
+        } else {
+            long weeks = DateUtil.daysSincePastInWeeks(dateValue);
+            if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN && !status.contains(Constants.POSTPARTUM)) {
                 status = setIccmStatus(iccmStatus, Constants.POSTPARTUM);
             } else if (!Objects.isNull(dateValue) && weeks > Constants.SEVEN &&
                     DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN &&
                     !status.contains(Constants.LACTATING)) {
                 status = setIccmStatus(iccmStatus, Constants.LACTATING);
+            } else {
+                status = iccmStatus;
             }
-        } else {
-            status = iccmStatus;
         }
         return status;
     }
@@ -488,7 +495,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private String setIccmStatus(String iccmStatus, String status) {
         return !Objects.isNull(iccmStatus) && !iccmStatus.isEmpty() ?
-                StringUtil.concatString(iccmStatus, Constants.COMMA, status) : status;
+                StringUtil.concatString(iccmStatus, Constants.COMMA, Constants.EMPTY_SPACE, status) : status;
     }
 
     /**
@@ -614,12 +621,17 @@ public class PatientServiceImpl implements PatientService {
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (String.valueOf(ResourceType.ServiceRequest).equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
-                String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
-                Map<String, Object> referredDate = new HashMap<>();
-                referredDate.put(Constants.ID, id);
-                Date initialReferredDate = providencdeResourceMap.get(serviceRequest.getIdPart()).getRecorded();
-                referredDate.put(Constants.DATE, initialReferredDate);
-                referredDates.add(referredDate);
+                serviceRequest.getIdentifier().forEach(value -> {
+                    if (value.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL) &&
+                            value.getValue().contains(Constants.REFERRED)) {
+                        String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
+                        Map<String, Object> referredDate = new HashMap<>();
+                        referredDate.put(Constants.ID, id);
+                        Date initialReferredDate = providencdeResourceMap.get(serviceRequest.getIdPart()).getRecorded();
+                        referredDate.put(Constants.DATE, initialReferredDate);
+                        referredDates.add(referredDate);
+                    }
+                });
             }
         }
         if (!referredDates.isEmpty()) {

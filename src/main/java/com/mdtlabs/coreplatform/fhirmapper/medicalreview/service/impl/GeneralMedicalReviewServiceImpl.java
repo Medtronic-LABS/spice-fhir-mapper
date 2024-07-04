@@ -255,6 +255,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         referralDetailsDTO.setReferred(Boolean.FALSE);
         referralDetailsDTO.setNextVisitDate(summaryDTO.getNextVisitDate());
         referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
+        referralDetailsDTO.setReferredReason(Constants.MEDICAL_REVIEW);
         referralDetailsDTO.setEncounterId(summaryDTO.getId());
         referralDetailsDTO.setCategory(summaryDTO.getReferralTicketType());
         referralDetailsDTO.setMemberId(summaryDTO.getMemberId());

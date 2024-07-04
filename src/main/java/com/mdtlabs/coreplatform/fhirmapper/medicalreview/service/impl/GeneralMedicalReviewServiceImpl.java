@@ -236,7 +236,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         //set Payment Notice
         createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
         if (!Objects.isNull(summaryDTO.getPatientStatus())) {
-            updateEncounterStatusDetails(summaryDTO.getId(), summaryDTO.getProvenance(),
+            fhirAssessmentMapper.updateEncounterStatusDetails(summaryDTO.getId(), summaryDTO.getProvenance(),
                     summaryDTO.getPatientStatus(), bundle);
             //update Existing Ticket Status
             RequestDTO requestDTO = new RequestDTO();
@@ -264,27 +264,6 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         return summaryDTO;
-    }
-
-    /**
-     * update Encounter status based
-     *
-     * @param id            EncounterId
-     * @param provenanceDTO Providence Details
-     * @param status        patient Status
-     */
-    private void updateEncounterStatusDetails(String id, ProvenanceDTO provenanceDTO, String status,
-                                              Bundle updateBundle) {
-        Bundle bundle = getEncounterDetails(id, Boolean.FALSE);
-        bundle.getEntry().forEach(entry -> {
-            if (String.valueOf(ResourceType.Encounter).equals(entry.getResource().getResourceType().toString())) {
-                Encounter encounter = (Encounter) entry.getResource();
-                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(status);
-                String url = StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id);
-                String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
-                fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, encounter, updateBundle, provenanceDTO);
-            }
-        });
     }
 
     /**

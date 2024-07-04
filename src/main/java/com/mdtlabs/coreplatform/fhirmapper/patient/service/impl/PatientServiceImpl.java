@@ -68,6 +68,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 /**
@@ -685,6 +686,8 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setTicketType(referralTicketDTO.getCategory());
         requestDTO.setProvenance(referralTicketDTO.getProvenance());
         updateStatusOfServiceRequest(requestDTO);
+        fhirAssessmentMapper.updateEncounterStatusDetails(fhirUtils.getIdFromResourceUrl(referralTicketDTO.getEncounterId()),
+                referralTicketDTO.getProvenance(), Constants.REFERRED, bundle);
         return createReferralTicket(referralTicketDTO, bundle, createRecord, updatePrevious);
     }
 

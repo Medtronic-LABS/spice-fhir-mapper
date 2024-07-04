@@ -150,6 +150,40 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * update Encounter status based
+     *
+     * @param id            EncounterId
+     * @param provenanceDTO Providence Details
+     * @param status        patient Status
+     */
+    public void updateEncounterStatusDetails(String id, ProvenanceDTO provenanceDTO, String status,
+                                             Bundle updateBundle) {
+        Bundle bundle = getEncounterDetails(id, Boolean.FALSE);
+        bundle.getEntry().forEach(entry -> {
+            if (String.valueOf(ResourceType.Encounter).equals(entry.getResource().getResourceType().toString())) {
+                Encounter encounter = (Encounter) entry.getResource();
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(status);
+                String url = StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id);
+                String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
+                fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, encounter, updateBundle, provenanceDTO);
+            }
+        });
+    }
+
+    /**
+     * Get Encounter using EncounterId
+     * @param id id
+     * @return Bundle Object
+     */
+    private Bundle getEncounterDetails(String id, boolean includeObservation) {
+        String url = String.format(Constants.GET_ENCOUNTER_ID, id);
+        if (includeObservation) {
+            url = StringUtil.concatString(url, Constants.REV_INCLUDE_ENCOUNTER_OBSERVATION);
+        }
+        return restApiUtil.getBatchRequest(url);
+    }
+
+    /**
      * Set the pregnancy status of a Patient or a RelatedPerson resource.
      * It checks if the resource already has a pregnancy status extension. If it does, it updates the value.
      * If it doesn't, it creates a new extension and adds it to the resource.

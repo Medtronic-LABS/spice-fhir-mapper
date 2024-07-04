@@ -56,9 +56,10 @@ public interface PrescriptionRequestService {
      * Get prescriptions by encounter
      *
      * @param encounterId
+     * @param patientReference
      * @return List of PrescriptionDTO
      */
-    List<PrescriptionDTO> getPrescriptionsByEncounter(String encounterId);
+    List<PrescriptionDTO> getPrescriptionsByEncounter(String encounterId, String patientReference);
 
     /**
      * Get Patient's prescription data

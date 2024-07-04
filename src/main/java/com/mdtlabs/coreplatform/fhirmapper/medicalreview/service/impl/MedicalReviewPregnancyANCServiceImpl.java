@@ -439,7 +439,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             }
         });
         medicalReviewPregnancySummaryDetailsDTO.setHeight(getHeight(patientReference));
-        medicalReviewPregnancySummaryDetailsDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id));
+        medicalReviewPregnancySummaryDetailsDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id, patientReference));
         medicalReviewPregnancySummaryDetailsDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, true));
         return medicalReviewPregnancySummaryDetailsDTO;
     }

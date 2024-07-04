@@ -183,7 +183,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         });
         requestDTO.setPatientReference(patientReference);
         requestDTO.setType(Constants.ABOVE_FIVE_YEARS);
-        generalMedicalReviewDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id));
+        generalMedicalReviewDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id, patientReference));
         generalMedicalReviewDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, true));
         return generalMedicalReviewDTO;
     }

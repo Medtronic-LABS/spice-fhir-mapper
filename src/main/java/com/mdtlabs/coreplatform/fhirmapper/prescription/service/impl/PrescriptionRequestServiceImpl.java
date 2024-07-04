@@ -333,18 +333,16 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     /**
      * {@inheritDoc}
      */
-    public List<PrescriptionDTO> getPrescriptionsByEncounter(String encounterId) {
-        List<PrescriptionDTO> prescriptions = new ArrayList<>();
-        String url = String.format(Constants.GET_PRESCRIPTION_BY_ENCOUNTER_QUERY, encounterId, Constants.ACTIVE);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
-        bundle.getEntry().forEach(resource -> {
-            if (resource.getResource() instanceof MedicationRequest medicationRequest) {
-                PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
-                prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
-                prescriptions.add(prescriptionDTO);
-            }
-        });
-        return prescriptions;
+    public List<PrescriptionDTO> getPrescriptionsByEncounter(String encounterId, String patientReference) {
+        String prescriptionUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, patientReference,
+                String.join(Constants.COMMA, List.of(Constants.COMPLETED_SMALLER_CASE, Constants.ACTIVE)));
+        Bundle prescriptionBundle = restApiUtil.getBatchRequest(prescriptionUrl);
+        List<String> medicationIds = prescriptionBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(MedicationRequest.class::isInstance)
+                .map(resource -> resource.getIdPart())
+                .collect(Collectors.toList());
+        return getPrescriptionHistoryByMedicationIds(medicationIds, encounterId);
     }
 
     /**

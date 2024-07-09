@@ -43,10 +43,12 @@ import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Timing;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -55,8 +57,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
@@ -82,6 +86,10 @@ public class FhirAssessmentMapper {
 
     @Autowired
     private UserService userService;
+
+
+    @Autowired
+    private RedisTemplate<String, Map<String, List<MetaDataDTO>>> redisTemplate;
 
     @Autowired
     private RestApiUtil restApiUtil;
@@ -345,6 +353,31 @@ public class FhirAssessmentMapper {
                 uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, provenanceDTO);
         return url;
+    }
+
+
+    /**
+     * Create Birth History for child
+     * @param signs  List of signs
+     * @param weight Weight Value
+     * @param gestationalAge Age
+     * @param encounterDetailsDTO EncounterDetails
+     * @param bundle Bundle Object
+     */
+    public void createBirthHistory(List<String> signs, Double weight, int gestationalAge,
+                                   EncounterDetailsDTO encounterDetailsDTO, Bundle bundle) {
+        Map<String, List<MetaDataDTO>> valuesMap = redisTemplate.opsForValue().get(Constants.META);
+        BirthHistoryDTO birthHistoryDTO = new BirthHistoryDTO();
+        if (valuesMap != null) {
+            List<String> symptomsByCategory = valuesMap.get(Constants.SYMPTOM).stream()
+                    .filter(metaData -> Constants.BREATHING.equalsIgnoreCase(metaData.getDiseaseType())).map(MetaDataDTO::getName)
+                    .toList();
+            birthHistoryDTO.setHaveBreathingProblem(signs.stream().anyMatch(symptomsByCategory::contains));
+        }
+        birthHistoryDTO.setBirthWeight(weight);
+        birthHistoryDTO.setGestationalAge(gestationalAge);
+        createVitalObservation(bundle, encounterDetailsDTO, Constants.BIRTH_HISTORY, birthHistoryDTO,
+                encounterDetailsDTO.getPatientReference());
     }
 
 
@@ -1026,7 +1059,7 @@ public class FhirAssessmentMapper {
      * @param observation    observation
      */
     private void setValuesToObservation(ObservationDTO observationDto, Observation observation) {
-        if (Constants.WEIGHT.equals(observationDto.getType())) {
+        if (Constants.WEIGHT.equals(observationDto.getType()) || Constants.BIRTHWEIGHT.equals(observationDto.getType()) ) {
             observation.setValue(new Quantity(observationDto.getWeight()));
         } else if (Constants.BP.equals(observationDto.getType())) {
             setBpValues(observationDto, observation);
@@ -1036,6 +1069,8 @@ public class FhirAssessmentMapper {
             observation.getValueIntegerType().setValue(observationDto.getNumberValue());
         } if (CodeDetailsConstants.HEIGHT.equals(observationDto.getType())) {
             observation.setValue(new Quantity(observationDto.getHeight()));
+        } if (Constants.BIRTH_HISTORY.equals(observationDto.getType())) {
+            setBirthHistory(observationDto, observation);
         }
     }
 
@@ -1082,6 +1117,22 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Set Bp values in Observation
+     *
+     * @param observationDTO ObservationDetails DTO
+     * @param observation    observation
+     */
+    private void setBirthHistory(ObservationDTO observationDTO, Observation observation) {
+        List<Observation.ObservationComponentComponent> components = new ArrayList<>();
+        BirthHistoryDTO birthHistoryDTO = observationDTO.getBirthHistoryDTO();
+        createObservationComponent(birthHistoryDTO.getBirthWeight(), Constants.BIRTHWEIGHT, components);
+        createObservationComponent(birthHistoryDTO.getGestationalAge(), Constants.GESTATIONAL_AGE, components);
+        createObservationComponent(birthHistoryDTO.getHaveBreathingProblem(), Constants.HAVE_BREATHING_PROBLEMS,
+                components);
+        observation.setComponent(components);
+    }
+
+    /**
      * Create Vital Observation For patient
      *
      * @param bundle              Bundle
@@ -1092,12 +1143,35 @@ public class FhirAssessmentMapper {
      */
     public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
                                        int value, String patient) {
-        ObservationDTO observationDTO = new ObservationDTO();
-        observationDTO.setPatientReference(patient);
-        observationDTO.setEncounter(encounterDetailsDTO);
-        observationDTO.setType(type);
-        observationDTO.setNumberValue(value);
-        createValueObservation(observationDTO, bundle);
+        if (Constants.ZERO < value) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setNumberValue(value);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
+
+    /**
+     * Create Vital Observation For patient
+     *
+     * @param bundle              Bundle
+     * @param encounterDetailsDTO encounterDetails
+     * @param type                vital type
+     * @param value               vital value
+     * @param patient             patientId
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       BirthHistoryDTO value, String patient) {
+        if (!Objects.isNull(value)) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setBirthHistoryDTO(value);
+            createValueObservation(observationDTO, bundle);
+        }
     }
 
     /**
@@ -1111,13 +1185,15 @@ public class FhirAssessmentMapper {
      */
     public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
                                        Double value, String patient) {
-        ObservationDTO observationDTO = new ObservationDTO();
-        observationDTO.setPatientReference(patient);
-        observationDTO.setEncounter(encounterDetailsDTO);
-        observationDTO.setType(type);
-        observationDTO.setWeight(value);
-        observationDTO.setHeight(value);
-        createValueObservation(observationDTO, bundle);
+        if (!Objects.isNull(value)) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setWeight(value);
+            observationDTO.setHeight(value);
+            createValueObservation(observationDTO, bundle);
+        }
     }
 
     /**
@@ -1128,14 +1204,16 @@ public class FhirAssessmentMapper {
      */
     public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO,
                                        Double sys, Double dis, Double pulse) {
-        ObservationDTO observationDTO = new ObservationDTO();
-        observationDTO.setPatientReference(encounterDetailsDTO.getPatientReference());
-        observationDTO.setEncounter(encounterDetailsDTO);
-        observationDTO.setType(Constants.BP);
-        observationDTO.setSystolic(sys);
-        observationDTO.setDiastolic(dis);
-        observationDTO.setPulse(pulse);
-        createValueObservation(observationDTO, bundle);
+        if (!Objects.isNull(sys) && !Objects.isNull(dis)) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(encounterDetailsDTO.getPatientReference());
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(Constants.BP);
+            observationDTO.setSystolic(sys);
+            observationDTO.setDiastolic(dis);
+            observationDTO.setPulse(pulse);
+            createValueObservation(observationDTO, bundle);
+        }
     }
 
     /**
@@ -1149,12 +1227,14 @@ public class FhirAssessmentMapper {
      */
     public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
                                        Date value, String patient) {
-        ObservationDTO observationDTO = new ObservationDTO();
-        observationDTO.setPatientReference(patient);
-        observationDTO.setEncounter(encounterDetailsDTO);
-        observationDTO.setType(type);
-        observationDTO.setDateValue(value);
-        createValueObservation(observationDTO, bundle);
+        if (!Objects.isNull(value)) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setDateValue(value);
+            createValueObservation(observationDTO, bundle);
+        }
     }
 }
 

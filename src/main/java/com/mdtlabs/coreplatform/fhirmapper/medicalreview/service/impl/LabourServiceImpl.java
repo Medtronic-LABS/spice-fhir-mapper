@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +22,13 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -36,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
@@ -198,6 +202,7 @@ public class LabourServiceImpl implements LabourService {
                 Constants.FHIR_BASE_URL);
         Observation observation = fhirAssessmentMapper.setObservation(neonateDTO.getEncounter(),
                 Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW);
+
         Observation signs = fhirAssessmentMapper.createSignsObservation(neonateDTO.getSigns(),
                 neonateDTO.getEncounter(), Constants.SIGNS, null);
         if (!Objects.isNull(signs)) {
@@ -209,12 +214,10 @@ public class LabourServiceImpl implements LabourService {
                 CodeDetailsConstants.NEONATE_OUTCOME, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getBirthWeight(), CodeDetailsConstants.BIRTHWEIGHT,
                 observation.getComponent());
-
-        if (!Objects.isNull(neonateDTO.getBirthWeight())) {
-            fhirAssessmentMapper.createVitalObservation(bundle, neonateDTO.getEncounter(), Constants.WEIGHT,
-                    neonateDTO.getBirthWeight(), neonateDTO.getEncounter().getPatientReference());
-        }
-
+        fhirAssessmentMapper.createVitalObservation(bundle, neonateDTO.getEncounter(), Constants.WEIGHT,
+                neonateDTO.getBirthWeight(), neonateDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createBirthHistory(neonateDTO.getSigns(), neonateDTO.getBirthWeight(),
+                neonateDTO.getGestationalAge(), neonateDTO.getEncounter(), bundle);
 
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getGender().toLowerCase(), CodeDetailsConstants.GENDER,
                 observation.getComponent());
@@ -671,21 +674,26 @@ public class LabourServiceImpl implements LabourService {
      * Get Birth-History Details
      *
      * @param memberId encounter id
-     * @param motherPatientId motherId
      * @return BirthHistoryDTO Details
      */
     @Override
-    public BirthHistoryDTO getBirthHistory(String memberId, String motherPatientId) {
-        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(motherPatientId);
+    public BirthHistoryDTO getBirthHistory(String memberId) {
         BirthHistoryDTO birthHistoryDTO = new BirthHistoryDTO();
-        Map<String, PregnancyInfo> details = patientService.getPregnancyInfoFromPatientVitals(List.of(memberId,
-                householdMemberDTO.getId()), null);
-        if (!Objects.isNull(details.get(memberId))) {
-            birthHistoryDTO.setBirthWeight(details.get(memberId).getWeight());
-        }
-        if (!Objects.isNull(details.get(householdMemberDTO.getId()))) {
-            birthHistoryDTO.setDateOfDelivery(details.get(householdMemberDTO.getId()).getDateOfDelivery());
-            birthHistoryDTO.setLastMenstrualPeriod(details.get(householdMemberDTO.getId()).getLastMenstrualPeriod());
+        List<String> types = new ArrayList<>();
+        types.add(Constants.BIRTH_HISTORY);
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(memberId, types);
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
+            observation.getComponent().forEach(component -> {
+                if (Constants.BIRTHWEIGHT.equals(component.getCode().getText())) {
+                    birthHistoryDTO.setBirthWeight(component.getValueQuantity().getValue().doubleValue());
+                } else if (Constants.GESTATIONAL_AGE.equals(component.getCode().getText())) {
+                    birthHistoryDTO.setGestationalAge(component.getValueQuantity().getValue().intValue());
+                } else if (Constants.HAVE_BREATHING_PROBLEMS.equals(component.getCode().getText())) {
+                    birthHistoryDTO.setHaveBreathingProblem(
+                            Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
+                }
+            });
         }
         return birthHistoryDTO;
     }

@@ -38,6 +38,7 @@ public class Constants {
     public static final String LABOUR_DETAILS = "LabourDetails";
     public static final String MOTHER = "Mother";
     public static final String BIRTHWEIGHT = "BirthWeight";
+    public static final String BIRTH_HISTORY = "BirthHistory";
     public static final String GESTATIONAL_AGE = "gestationalAge";
     public static final String TOTAL = "total";
     public static final String STATE_OF_BABY = "stateOfBaby";
@@ -56,6 +57,7 @@ public class Constants {
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
     public static final String DRAFT = "draft";
+    public static final String META = "meta";
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
@@ -86,6 +88,7 @@ public class Constants {
     public static final String PNC_CHILD_PHYSICAL_EXAMINATIONS = "PncMotherPhysicalExaminations";
     public static final String PNC_CHILD_MEDICAL_REVIEW = "PncChildMedicalReview";
     public static final String BREAST_CONDITION = "BreastCondition";
+    public static final String HAVE_BREATHING_PROBLEMS = "haveBreathingProblems";
     public static final String INVOLUTIONS_OF_THE_UTERUS = "InvolutionsOfTheUterus";
     public static final String BREAST_CONDITION_NOTES = "BreastConditionCondition";
     public static final String INVOLUTIONS_OF_THE_UTERUS_NOTES = "InvolutionsOfTheUterusCondition";
@@ -194,6 +197,7 @@ public class Constants {
     public static final String TOTAL_COUNT = "totalCount";
     public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
     public static final String SYMPTOMS = "Symptoms";
+    public static final String SYMPTOM = "symptom";
     public static final String COMPLETED = "COMPLETED";
     public static final String COMPLETED_SMALLER_CASE = "completed";
     public static final String UNKNOWN = "UNKNOWN";
@@ -214,6 +218,7 @@ public class Constants {
     public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
     public static final String ESTIMATED_DELIVERY_DATE = "estimatedDeliveryDate";
     public static final String DATE_OF_DELIVERY = "dateOfDelivery";
+    public static final String BREATHING = "BREATHING";
     public static final String VISIT_TYPE = "visitType";
     public static final String VISIT_NUMBER = "visitNumber";
     public static final String ANC_VISIT_NUMBER = "ancVisitNumber";
@@ -223,7 +228,7 @@ public class Constants {
     public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "pregnancyAncMedicalReview";
     public static final List<String> OBSERVATION_INTEGER_FIELDS = List.of(ANC_VISIT_NUMBER, PNC_VISIT_NUMBER,
             CHILDHOOD_VISIT_NUMBER
-            , NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW);
+            , NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
             , DATE_OF_DELIVERY);
     public static final String NEONATE_MEDICAL_REVIEW = "neonateMedicalReview";
@@ -269,6 +274,8 @@ public class Constants {
     public static final String GET_ENCOUNTER_BY_TYPE_ID = "Encounter?identifier=%s|%s&subject=%s&_sort=-_id&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s" +
             "&_count=1";
+    public static final String GET_LATEST_ENCOUNTER_WITH_VISIT_COUNT = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&participant=%s" +
+            "&_count=1&identifier=%s|%s";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
     public static final String ID_WHERE = "&_id=%s";

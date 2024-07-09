@@ -20,6 +20,8 @@ public class ObservationDTO {
 
     private Double height;
 
+    private BirthHistoryDTO birthHistoryDTO;
+
     private String type;
 
     private Double systolic;

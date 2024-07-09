@@ -20,6 +20,8 @@ public class PregnancyInfo {
 
     private Double weight;
 
+    private Boolean isChildHaveBreathingIssues;
+
     private Date lastMenstrualPeriod;
 
     private Date estimatedDeliveryDate;
@@ -31,6 +33,8 @@ public class PregnancyInfo {
     private Integer noOfNeonates;
 
     private Integer childVisitNo;
+
+    private Integer gestationalAge;
 
     private Integer ancMedicalReviewVisitNo;
 

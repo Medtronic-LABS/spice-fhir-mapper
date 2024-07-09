@@ -291,6 +291,6 @@ public class MedicalReviewController {
      */
     @PostMapping("/birth-history")
     public BirthHistoryDTO getBirthHistory(@RequestBody RequestDTO requestDTO) {
-        return labourService.getBirthHistory(requestDTO.getMemberId(), requestDTO.getMotherPatientId());
+        return labourService.getBirthHistory(requestDTO.getMemberId());
     }
 }

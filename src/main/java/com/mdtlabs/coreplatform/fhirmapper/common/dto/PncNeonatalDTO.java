@@ -16,6 +16,8 @@ public class PncNeonatalDTO {
 
     private Boolean deathOfNewborn;
 
+    private Integer gestationalAge;
+
     private Boolean newbornReferredToSBCU;
 
     private List<String> pncNeonatalSigns;

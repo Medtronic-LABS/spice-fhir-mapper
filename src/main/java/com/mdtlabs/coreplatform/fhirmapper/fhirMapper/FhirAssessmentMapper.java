@@ -955,6 +955,15 @@ public class FhirAssessmentMapper {
         medicationRequest.getDispenseRequest().getValidityPeriod().setEnd(DateUtil.addDate(DateUtil.subtractDates(DateUtil.getCurrentDay(),
                 Constants.ONE), Math.toIntExact(prescriptionRequest.getPrescribedDays())));
         medicationRequest.setIntent(MedicationRequest.MedicationRequestIntent.PROPOSAL);
+        if (Objects.nonNull(prescriptionRequest.getCodeDetails())) {
+            CodeableConcept medicationCodeableConcept = new CodeableConcept();
+            medicationCodeableConcept.addCoding()
+                    .setSystem(prescriptionRequest.getCodeDetails().getUrl())
+                    .setCode(prescriptionRequest.getCodeDetails().getCode())
+                    .setDisplay(prescriptionRequest.getMedicationName());
+            medicationRequest.setMedication(medicationCodeableConcept);
+        }
+
         return medicationRequest;
     }
 

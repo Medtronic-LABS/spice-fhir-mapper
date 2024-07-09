@@ -171,7 +171,7 @@ public class LabourServiceImpl implements LabourService {
             throw new Validation(1006);
         }
         Map<String, List<String>> responseIds = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        response.put(Constants.KEY_ENCOUNTER_ID,
+        response.put("motherId",
                 !Objects.isNull(responseIds.get(String.valueOf(ResourceType.Encounter))) &&
                         !responseIds.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
                         responseIds.get(String.valueOf(ResourceType.Encounter)).getFirst() :
@@ -216,7 +216,7 @@ public class LabourServiceImpl implements LabourService {
         }
 
 
-        fhirAssessmentMapper.createObservationComponent(neonateDTO.getGender(), CodeDetailsConstants.GENDER,
+        fhirAssessmentMapper.createObservationComponent(neonateDTO.getGender().toLowerCase(), CodeDetailsConstants.GENDER,
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getGestationalAge(),
                 CodeDetailsConstants.GESTATIONAL_AGE, observation.getComponent());
@@ -266,7 +266,7 @@ public class LabourServiceImpl implements LabourService {
             throw new Validation(1006);
         }
         Map<String, List<String>> responseIds = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        response.put(Constants.KEY_CHILD_ENCOUNTER_ID,
+        response.put("neonateId",
                 !Objects.isNull(responseIds.get(String.valueOf(ResourceType.Encounter))) &&
                         !responseIds.get(String.valueOf(ResourceType.Encounter)).isEmpty() ?
                         responseIds.get(String.valueOf(ResourceType.Encounter)).getFirst() :
@@ -549,6 +549,15 @@ public class LabourServiceImpl implements LabourService {
         bundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof Observation observation) {
                 setNeonateDetailsFromObservation(observation, neonateDTO);
+                observation.getComponent().stream().forEach(component -> {
+                    String key = component.getCode().getText();
+                    if ((Constants.GENDER).equals(key)){
+                        neonateDTO.setGender(component.getValueCodeableConcept().getText());
+                    }
+                    if (Constants.NEONATE_OUTCOME.equals(key)) {
+                        neonateDTO.setNeonateOutcome(component.getValueCodeableConcept().getText());
+                    }
+                });
             } else if (entry.getResource() instanceof Encounter encounter) {
                 setEncounterDetailsFromEncounter(encounter, neonateDTO.getEncounter());
             } else if (entry.getResource() instanceof Provenance provenance) {
@@ -557,9 +566,13 @@ public class LabourServiceImpl implements LabourService {
                 setEncounterDetailsFromRelatedPerson(relatedPerson, neonateDTO.getEncounter());
             }
         });
-        neonateDTO.setTotal(neonateDTO.getApgarScoreOneMinuteDTO().getOneMinuteTotalScore() +
-                neonateDTO.getApgarScoreFiveMinuteDTO().getFiveMinuteTotalScore() +
-                neonateDTO.getApgarScoreTenMinuteDTO().getTenMinuteTotalScore());
+        if (Objects.nonNull(neonateDTO.getApgarScoreOneMinuteDTO())
+                && Objects.nonNull(neonateDTO.getApgarScoreFiveMinuteDTO())
+                && Objects.nonNull(neonateDTO.getApgarScoreTenMinuteDTO())) {
+            neonateDTO.setTotal(neonateDTO.getApgarScoreOneMinuteDTO().getOneMinuteTotalScore() +
+                    neonateDTO.getApgarScoreFiveMinuteDTO().getFiveMinuteTotalScore() +
+                    neonateDTO.getApgarScoreTenMinuteDTO().getTenMinuteTotalScore());
+        }
     }
 
     /**

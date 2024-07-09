@@ -274,7 +274,7 @@ public class Constants {
     public static final String ID_WHERE = "&_id=%s";
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
     public static final String IDNTIFIER_NOT = "&identifier:not=%s|%s";
-    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter";
+    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=9999";
     public static final String GET_LOCATION_PARAMS = "Location?_id=%s&_count=%s";
     public static final String HOUSEHOLD_MEMBER_LIST = "RelatedPerson?_id=%s&_count=%s";
     public static final String DEVICE_LIST = "Device?_id=%s&_count=%s";

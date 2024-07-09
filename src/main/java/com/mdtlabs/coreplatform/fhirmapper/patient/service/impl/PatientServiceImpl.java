@@ -246,6 +246,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setName(householdMemberDTO.getName());
             patientDetailsDTO.setBirthDate(householdMemberDTO.getDateOfBirth());
             patientDetailsDTO.setPhoneNumber(householdMemberDTO.getPhoneNumber());
+            patientDetailsDTO.setPhoneNumberCategory(householdMemberDTO.getPhoneNumberCategory());
             patientDetailsDTO.setGender(householdMemberDTO.getGender().toLowerCase());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
@@ -261,6 +262,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setName(patientDTO.getName());
             patientDetailsDTO.setBirthDate(patientDTO.getBirthDate());
             patientDetailsDTO.setPhoneNumber(patientDTO.getPhoneNumber());
+            patientDetailsDTO.setPhoneNumberCategory(householdMemberDTO.getPhoneNumberCategory());
             patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
             patientDetailsDTO.setId(patientDTO.getId());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());

@@ -16,6 +16,8 @@ public class PncMotherMedicalReviewDTO {
 
     private int visitNumber;
 
+    private String patientReference;
+
     private String patientStatus;
 
     private Boolean isMotherAlive;

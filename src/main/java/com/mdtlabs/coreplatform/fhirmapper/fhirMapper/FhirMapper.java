@@ -200,7 +200,7 @@ public class FhirMapper {
         }
 
         relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(
-                !Objects.isNull(member.getGender()) ? member.getGender() : relatedPerson.getGender()
+                !Objects.isNull(member.getGender()) ? member.getGender().toLowerCase() : relatedPerson.getGender()
                         .toString()
                         .toLowerCase()));
         relatedPerson.setActive(true);

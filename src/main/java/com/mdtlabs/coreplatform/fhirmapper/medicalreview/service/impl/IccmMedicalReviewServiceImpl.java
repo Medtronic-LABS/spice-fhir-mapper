@@ -365,6 +365,10 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 CodeDetailsConstants.SUCKLING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getNoFeedingProblem(),
                 CodeDetailsConstants.NO_FEEDING_PROBLEM, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getUnderweight(),
+                CodeDetailsConstants.UNDER_WEIGHT, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getMouthUlcersOrThrush(),
+                CodeDetailsConstants.MOUTH_ULCER_OR_THRUSH, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -419,6 +423,8 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 CodeDetailsConstants.LOW_WEIGHT_FOR_AGE, componentComponents);
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getThrush(),
                 CodeDetailsConstants.THRUSH, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getUseOfFeedingBottle(),
+                CodeDetailsConstants.USE_OF_FEEDING_BOTTLE, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }

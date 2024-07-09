@@ -52,4 +52,6 @@ public class PatientDetailsDTO {
 
     private PregnancyDetailsDTO pregnancyDetails;
 
+    private String phoneNumberCategory;
+
 }

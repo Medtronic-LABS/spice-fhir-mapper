@@ -247,7 +247,6 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             requestDTO.setProvenance(summaryDTO.getProvenance());
             patientService.updateStatusOfServiceRequest(requestDTO);
         }
-
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
         referralDetailsDTO.setPatientStatus(summaryDTO.getPatientStatus());
         referralDetailsDTO.setProvenance(summaryDTO.getProvenance());

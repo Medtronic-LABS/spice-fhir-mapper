@@ -509,7 +509,7 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(encounterDetailsDTO.getId())) {
             observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
         }
-        observation.getEffectiveDateTimeType().setValue(encounterDetailsDTO.getProvenance().getCreatedAt());
+        observation.getEffectiveDateTimeType().setValue(encounterDetailsDTO.getProvenance().getModifiedDate());
         if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
             observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
         }
@@ -769,7 +769,7 @@ public class FhirAssessmentMapper {
             }
         });
         Practitioner practitioner = userService.getUserById(
-                provenanceMap.get(serviceRequest.getIdPart()).getAgent().getFirst().getWho().getReference());
+                        provenanceMap.get(serviceRequest.getIdPart()).getAgent().getFirst().getWho().getReference());
         referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getText());
         practitioner.getTelecom().forEach(teleCom -> {
             if (Constants.PHONE_FHIR.equals(String.valueOf(teleCom.getSystem()))) {
@@ -869,7 +869,7 @@ public class FhirAssessmentMapper {
         serviceRequest.addIdentifier()
                 .setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
                 .setValue(category);
-        serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getCreatedAt());
+        serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getModifiedDate());
         serviceRequest.setPatientInstruction(referralDetailsDTO.getReferredReason());
         serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));
         serviceRequest.setOccurrence(new DateTimeType(referralDetailsDTO.getNextVisitDate()));

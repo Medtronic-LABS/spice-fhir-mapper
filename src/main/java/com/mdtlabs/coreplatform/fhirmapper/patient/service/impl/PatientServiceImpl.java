@@ -745,7 +745,7 @@ public class PatientServiceImpl implements PatientService {
             ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
             currentServiceRequest.setAuthoredOn(
                     !Objects.isNull(serviceRequest.getAuthoredOn()) ? serviceRequest.getAuthoredOn() :
-                            referralDetailsDTO.getProvenance().getCreatedAt());
+                            referralDetailsDTO.getProvenance().getModifiedDate());
             serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.ROUTINE);
             String id = serviceRequest.getIdPart();
             String url = StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH,

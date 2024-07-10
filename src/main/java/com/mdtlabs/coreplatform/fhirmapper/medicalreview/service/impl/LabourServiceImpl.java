@@ -515,7 +515,7 @@ public class LabourServiceImpl implements LabourService {
      */
     private void setProvenanceDetailsFromProvenance(Provenance provenance, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(provenance)) {
-            provenanceDTO.setCreatedAt(provenance.getRecorded());
+            provenanceDTO.setModifiedDate(provenance.getRecorded());
         }
     }
 

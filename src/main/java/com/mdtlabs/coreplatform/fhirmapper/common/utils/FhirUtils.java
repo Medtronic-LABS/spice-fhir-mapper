@@ -179,7 +179,7 @@ public class FhirUtils {
                         .setCode(code.getCode()).setDisplay(code.getDisplay()).setSystem(code.getSystem()));
             });
         }
-        provenance.setRecorded(provenanceDetails.getCreatedAt());
+        provenance.setRecorded(provenanceDetails.getModifiedDate());
         provenance.addTarget(new Reference(url));
         provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId())))

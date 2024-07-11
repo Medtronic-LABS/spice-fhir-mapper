@@ -172,7 +172,7 @@ public class PatientController {
      */
     @PostMapping("/referral-tickets/update")
     public void updateReferralTicketByMemberId(@RequestBody RequestDTO request) {
-        patientService.updateReferralTicketByMemberId(request);
+        patientService.updateReferralTicketByMemberId(request, null);
     }
 
 

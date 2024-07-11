@@ -245,8 +245,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             requestDTO.setType(Constants.MEDICAL_REVIEW);
             requestDTO.setTicketType(summaryDTO.getReferralTicketType());
             requestDTO.setProvenance(summaryDTO.getProvenance());
-            patientService.updateStatusOfServiceRequest(requestDTO);
+            requestDTO.setEncounterId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+                    summaryDTO.getId()));
+            requestDTO.setReason(null);
+            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         }
+
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
         referralDetailsDTO.setPatientStatus(summaryDTO.getPatientStatus());
         referralDetailsDTO.setProvenance(summaryDTO.getProvenance());

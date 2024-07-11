@@ -32,6 +32,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -714,16 +715,22 @@ public class PatientServiceImpl implements PatientService {
      * @param referralTicketDTO referralTicket Details
      */
     public ReferralDetailsDTO createReferralTicketForMedicalReview(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
-                                                     boolean createRecord, boolean updatePrevious) {
+                                                                   boolean createRecord, boolean updatePrevious) {
         RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setPatientStatus(Constants.REFERRED);
         requestDTO.setMemberId(referralTicketDTO.getMemberId());
         requestDTO.setType(Constants.MEDICAL_REVIEW);
         requestDTO.setTicketType(referralTicketDTO.getCategory());
         requestDTO.setProvenance(referralTicketDTO.getProvenance());
-        updateStatusOfServiceRequest(requestDTO);
-        fhirAssessmentMapper.updateEncounterStatusDetails(fhirUtils.getIdFromResourceUrl(referralTicketDTO.getEncounterId()),
-                referralTicketDTO.getProvenance(), Constants.REFERRED, bundle);
+        requestDTO.setReason(null);
+        requestDTO.setEncounterId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+                referralTicketDTO.getEncounterId()));
+        requestDTO.setCloseReferralTicket(Boolean.TRUE);
+        //requestDTO.
+        updateReferralTicketByMemberId(requestDTO, bundle);
+        fhirAssessmentMapper.updateEncounterStatusDetails(
+                fhirUtils.getIdFromResourceUrl(referralTicketDTO.getEncounterId()), referralTicketDTO.getProvenance(),
+                Constants.REFERRED, bundle);
         return createReferralTicket(referralTicketDTO, bundle, createRecord, updatePrevious, null);
     }
 
@@ -739,7 +746,7 @@ public class PatientServiceImpl implements PatientService {
         String requestUrl = String.format(Constants.PREVIOUS_SERVICE_REQUEST,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 referralDetailsDTO.getCategory(), FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL,
-                referralDetailsDTO.getType(), referralDetailsDTO.getPatientReference());
+                referralDetailsDTO.getType(), referralDetailsDTO.getMemberId());
         Bundle bundleEncounter = restApiUtil.getBatchRequest(requestUrl);
         bundleEncounter.getEntry().forEach(entry -> {
             ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
@@ -1174,30 +1181,46 @@ public class PatientServiceImpl implements PatientService {
     /**
      * {@inheritDoc}
      */
-    public void updateReferralTicketByMemberId(RequestDTO requestDTO) {
-        Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
+    public void updateReferralTicketByMemberId(RequestDTO requestDTO, Bundle bundle) {
+        Bundle referralBundle = Objects.isNull(bundle) ?  new Bundle().setType(BundleType.TRANSACTION): bundle;
         Bundle serviceRequestBundle = getActiveServiceRequestByMemberId(requestDTO);
-        serviceRequestBundle.getEntry().stream().forEach(entry -> {
+        serviceRequestBundle.getEntry().forEach(entry -> {
             ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
             String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
             String instructions = serviceRequest.getPatientInstruction();
             if (Objects.nonNull(requestDTO.getReason())) {
-                List<String> reasons = Arrays.stream(requestDTO.getReason().split(Constants.COMMA)).map(String::trim).sorted().toList();
-                if (Objects.nonNull(instructions) && !reasons.equals(Arrays.stream(instructions.split(Constants.COMMA))
-                        .map(String::trim).sorted().toList())) {
+                List<String> reasons = Arrays.stream(requestDTO.getReason().split(Constants.COMMA)).map(String::trim)
+                        .sorted().toList();
+                if (Objects.nonNull(instructions) && !reasons.equals(
+                        Arrays.stream(instructions.split(Constants.COMMA)).map(String::trim).sorted().toList())) {
                     return;
                 }
             }
-            serviceRequest.getIdentifier().stream().filter(identifier ->
-                            FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()))
+            serviceRequest.getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL.equals(
+                            identifier.getSystem()))
                     .forEach(identifier -> identifier.setValue(requestDTO.getPatientStatus()));
-            if (Constants.RECOVERED.equals(requestDTO.getPatientStatus()) || Boolean.TRUE.equals(requestDTO.getCloseReferralTicket())) {
+            if (requestDTO.getPatientStatus().toLowerCase().contains(Constants.RECOVERED.toLowerCase()) ||
+                    Boolean.TRUE.equals(requestDTO.getCloseReferralTicket())) {
                 serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
+                serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.ROUTINE);
             }
-            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
-                    StringUtil.concatString(Constants.FHIR_BASE_URL, id),
-                    Bundle.HTTPVerb.PUT, serviceRequest, bundle, requestDTO.getProvenance());
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+
+            if (!Objects.isNull(requestDTO.getEncounterId())) {
+                serviceRequest.setSupportingInfo(List.of(new Reference(
+                        !requestDTO.getEncounterId().contains(ResourceType.Encounter.toString()) ?
+                                StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+                                        requestDTO.getEncounterId()) : requestDTO.getEncounterId())));
+            }
+
+            fhirUtils.setBundle(
+                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, id), Bundle.HTTPVerb.PUT, serviceRequest, referralBundle,
+                    requestDTO.getProvenance());
+            if(Objects.nonNull(bundle)) {
+                return;
+            }
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(referralBundle));
         });
     }
 }

@@ -152,7 +152,7 @@ public interface PatientService {
      *
      * @param request - RequestDTO Entity
      */
-    void updateReferralTicketByMemberId(RequestDTO request);
+    void updateReferralTicketByMemberId(RequestDTO request, Bundle bundle);
 
     /**
      * Fetches a Patient resource from the FHIR server using the patient's ID.

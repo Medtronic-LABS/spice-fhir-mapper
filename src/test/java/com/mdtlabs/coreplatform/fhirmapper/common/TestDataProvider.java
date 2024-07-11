@@ -637,7 +637,7 @@ public class TestDataProvider {
         underFiveIccmDTO.setId(TestConstants.ONE_TWO_THREE);
         underFiveIccmDTO.setClinicalSummaryAndSigns(getClinicalSummaryAndSignsData());
         underFiveIccmDTO.setClinicalNotes(TestConstants.STRING_VALUE);
-        underFiveIccmDTO.setPresentingcomplaints(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setPresentingComplaints(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setSystemicExamination(Arrays.asList(TestConstants.STRING_VALUE,TestConstants.STRING_VALUE));
         underFiveIccmDTO.setSystemicExaminationNotes(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setPatientId(TestConstants.STRING_VALUE);

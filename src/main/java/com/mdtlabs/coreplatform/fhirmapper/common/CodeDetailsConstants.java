@@ -152,7 +152,7 @@ public class CodeDetailsConstants {
     public static final String OBSERVATION_BREAST_FEEDING_PROBLEM = "breastfeedingProblem";
     public static final String OBSERVATION_NON_BREAST_FEEDING_PROBLEM = "nonBreastfeedingProblem";
     public static final String OBSERVATION_HIV_INFECTION = "hivInfection";
-    public static final String OBSERVATION_PRESENTING_COMPLAINTS = "presentingcomplaints";
+    public static final String OBSERVATION_PRESENTING_COMPLAINTS = "presentingComplaints";
     public static final String OBSERVATION_CLINICAL_NOTES = "clinicalNotes";
     public static final String OBSERVATION_SYSTEMIC_EXAMINATION = "systemicExamination";
     public static final String OBSERVATION_TEMPERATURE = "temperature";
@@ -201,8 +201,7 @@ public class CodeDetailsConstants {
     public static final List<String> UNDER_5_YEARS_EXAMINATION = List.of(OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_COUGH, OBSERVATION_DIARRHOEA,
                 OBSERVATION_FEVER, OBSERVATION_EAR_PROBLEM, OBSERVATION_ANAEMIA, OBSERVATION_HIV_RDT);
 
-    public static final List<String> UNDER_5_SIGNS = List.of(OBSERVATION_ANAEMIA_SIGNS, OBSERVATION_FEVER_SIGNS, OBSERVATION_DIARRHOEA_SIGNS);
-
+    public static final Map<String, String> UNDER_5_SIGNS = Map.of(OBSERVATION_ANAEMIA_SIGNS, OBSERVATION_ANAEMIA, OBSERVATION_FEVER_SIGNS, OBSERVATION_FEVER, OBSERVATION_DIARRHOEA_SIGNS, OBSERVATION_DIARRHOEA);
     public static Map<String, Map<String, String>> QUESTIONS_MAP = new HashMap<>();
 
     public static final Map<String, String> JAUNDICE = Map.of(YELLOW_SKIN_LESS_TNAN24, "Yellow skin or face less than 24 hrs", YELLOW_PALMS_AND_SOLES, "Yellow palms and soles at any age",

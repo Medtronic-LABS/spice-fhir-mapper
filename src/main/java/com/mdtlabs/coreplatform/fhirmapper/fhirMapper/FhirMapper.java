@@ -694,7 +694,8 @@ public class FhirMapper {
             prescriptionDTO.setDiscontinuedDate(annotation.getTime());
         }
         prescriptionDTO.setEncounterId(fhirUtils.getIdFromReference(medicationRequest.getEncounter().getReference()));
-        prescriptionDTO.setMedicationName(medicationRequest.getMedicationReference().getDisplay());
+        prescriptionDTO.setMedicationName(medicationRequest.getMedication() instanceof Reference ?
+                medicationRequest.getMedicationReference().getDisplay() : medicationRequest.getMedicationCodeableConcept().getText());
         prescriptionDTO.setPrescribedSince(medicationRequest.getDispenseRequest().getValidityPeriod().getStart());
         prescriptionDTO.setEndDate(medicationRequest.getDispenseRequest().getValidityPeriod().getEnd());
         prescriptionDTO.setFrequency(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getFrequency());

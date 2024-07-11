@@ -990,6 +990,7 @@ public class FhirAssessmentMapper {
         medicationRequest.setIntent(MedicationRequest.MedicationRequestIntent.PROPOSAL);
         if (Objects.nonNull(prescriptionRequest.getCodeDetails())) {
             CodeableConcept medicationCodeableConcept = new CodeableConcept();
+            medicationCodeableConcept.setText(prescriptionRequest.getMedicationName());
             medicationCodeableConcept.addCoding()
                     .setSystem(prescriptionRequest.getCodeDetails().getUrl())
                     .setCode(prescriptionRequest.getCodeDetails().getCode())

@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,6 +20,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
@@ -31,8 +33,6 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
-
-import org.springframework.web.bind.annotation.PathVariable;
 
 /**
  * <p>
@@ -145,6 +145,23 @@ public class MedicalReviewController {
     public GeneralMedicalReviewSummaryDTO createSummaryDetails(@RequestBody GeneralMedicalReviewSummaryDTO requestDTO) {
         return generalMedicalReviewService.saveSummaryDetails(requestDTO);
     }
+
+    /**
+     * create Medical Review ICCM general Summary for mother and Neonate.
+     *
+     * @param token auth Token
+     * @param client auth Client
+     * @param requestDTO List of Medical Review Details
+     * @return List of MedicalReviewSummaryDTO
+     *
+     */
+    @PostMapping("/medical-review/mother-neonate/summary-create")
+    public MotherAndNeonateSummaryDTO createMotherAndNeonateMedicalReviewSummary(
+            @RequestHeader("Authorization") String token, @RequestHeader("client") String client,
+            @RequestBody MotherAndNeonateSummaryDTO requestDTO) {
+        return generalMedicalReviewService.saveMotherAndNeonateSummaryCreate(requestDTO);
+    }
+
 
     /**
      * Get History of Medical Review

@@ -29,7 +29,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -301,4 +301,17 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         }
     }
 
+    /**
+     * To save both mother and neonate summary details.
+     *
+     * @param requestDTO List of medical summary details.
+     * @return motherAndNeonateSummaryDetails
+     */
+    public MotherAndNeonateSummaryDTO saveMotherAndNeonateSummaryCreate(
+            MotherAndNeonateSummaryDTO requestDTO) {
+        MotherAndNeonateSummaryDTO response =new MotherAndNeonateSummaryDTO();
+        response.setMotherDTO(saveSummaryDetails(requestDTO.getMotherDTO()));
+        response.setNeonateDTO(saveSummaryDetails(requestDTO.getNeonateDTO()));
+        return response;
+    }
 }

@@ -5,6 +5,7 @@ import java.util.Map;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 
 /**
  * <p>
@@ -40,4 +41,12 @@ public interface GeneralMedicalReviewService {
      */
     GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO);
 
+    /**
+     * create General Medical Review summary ot both mother and neonate
+     *
+     * @param requestDTO List of medical summary details.
+     * @return List of Medical Summary Details.
+     */
+    MotherAndNeonateSummaryDTO saveMotherAndNeonateSummaryCreate(
+            MotherAndNeonateSummaryDTO requestDTO);
 }

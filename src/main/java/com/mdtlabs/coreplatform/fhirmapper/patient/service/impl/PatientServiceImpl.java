@@ -6,9 +6,11 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -135,12 +137,10 @@ public class PatientServiceImpl implements PatientService {
                     String.join(Constants.COMMA, existsIds)));
         }
         String filterUrl = constructUrlWithFilter(patientRequestDTO);
-        if (!Constants.EMPTY_STRING.equals(filterUrl)) {
-            url = StringUtil.concatString(url, filterUrl);
-        } else {
-            String basicFilter = String.format(Constants.PATIENT_STATUS_FILTER_PARAM, Constants.ACTIVE);
-            url = StringUtil.concatString(url, basicFilter);
-        }
+        url = !Constants.EMPTY_STRING.equals(filterUrl)
+                ? StringUtil.concatString(url, filterUrl)
+                : StringUtil.concatString(url, String.format(Constants.PATIENT_STATUS_FILTER_PARAM,
+                        String.join(Constants.COMMA, Constants.ACTIVE, Constants.ON_HOLD)));
         Bundle bundle = new Bundle();
         Map<String, Object> responseMap = new HashMap<>();
         patientSearchWithFilter(url, patientRequestDTO, bundle);
@@ -152,9 +152,48 @@ public class PatientServiceImpl implements PatientService {
                 patientList.add(fhirMapper.toPatient(patient, patientDTO));
             }
         });
+        if (Constants.ZERO == patientRequestDTO.getSkip()) {
+            responseMap.put(Constants.TOTAL_COUNT, getPatientCount(patientRequestDTO, existsIds, filterUrl));
+        }
         responseMap.put(Constants.PATIENT_LIST, patientList);
         responseMap.put(Constants.REFERENCE_PATIENT_ID, patientList.isEmpty() ? null : patientList.getLast().getId());
         return responseMap;
+    }
+
+    /**
+     * <p>
+     * This method retrieves the total count of patients based on the given criteria.
+     * </p>
+     *
+     * @param patientRequestDTO Contains the request parameters for filtering patients.
+     * @param existsIds A list of existing patient IDs to exclude from the count.
+     * @param filterUrl An optional URL for additional filtering of patients.
+     * @return The total count of patients based on the given criteria.
+     */
+    private Integer getPatientCount(PatientRequestDTO patientRequestDTO, List<String> existsIds, String filterUrl) {
+        String url = String.format(Constants.PATIENT_TOTAL_PARAMS, Constants.MEDICAL_REVIEW);
+        if (!existsIds.isEmpty()) {
+            url = StringUtil.concatString(url, String.format(Constants.PATIENT_REFERENCE_FILTER_PARAM,
+                    String.join(Constants.COMMA, existsIds)));
+        }
+        url = !Constants.EMPTY_STRING.equals(filterUrl)
+                ? StringUtil.concatString(url, filterUrl)
+                : StringUtil.concatString(url, String.format(Constants.PATIENT_STATUS_FILTER_PARAM,
+                        String.join(Constants.COMMA, Constants.ACTIVE, Constants.ON_HOLD)));
+        Bundle bundle = new Bundle();
+        for (String village : patientRequestDTO.getVillageIds()) {
+            String finalUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
+                    StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                            village)));
+            patientSearchWithFilter(finalUrl, patientRequestDTO, bundle);
+        }
+        Set<String> patientList = new HashSet<>();
+        bundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof ServiceRequest serviceRequest) {
+                patientList.add(serviceRequest.getSubject().getReference());
+            }
+        });
+        return patientList.size();
     }
 
     /**

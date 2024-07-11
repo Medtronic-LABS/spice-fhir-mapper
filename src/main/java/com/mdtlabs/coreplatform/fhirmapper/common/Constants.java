@@ -237,6 +237,8 @@ public class Constants {
     //Query Params
     public static final String PATIENT_LIST_PARAMS = "ServiceRequest?_include=ServiceRequest" +
             ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s&_sort=-subject";
+    public static final String PATIENT_TOTAL_PARAMS = "ServiceRequest?priority=urgent&_elements=subject" +
+            "&_count=99999&requisition=%s";
     public static final String PATIENT_SUBJECT_IDENTIFIER = "&subject.identifier=%s";
     public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
     public static final String PATIENT_REFERENCE_FILTER_PARAM = "&_id:not=%s";

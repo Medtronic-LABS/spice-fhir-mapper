@@ -30,6 +30,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
@@ -531,6 +532,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         fhirUtils.initiateCodesMap();
         IccmResponseDTO response = new IccmResponseDTO();
         response.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getEncounterId(), request.getPatientReference()));
+        response.setDiagnosis(patientService.getPatientDiagnosis(new RequestDTO(request.getPatientReference(), request.getType()), false));
         if (!Objects.isNull(request.getEncounterId())) {
             Bundle bundle = restApiUtil.getBatchRequest(
                     String.format(Constants.MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY, request.getPatientReference(),
@@ -752,8 +754,10 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     public IccmResponseDTO getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request) {
         IccmResponseDTO response = null;
         if (Constants.ICCM_ABOVE_2M_5Y.equals(request.getAssessmentName())) {
+            request.setType(Constants.MR_UNDER_FIVE_YEARS);
             response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMINATION);
         } else if (Constants.ICCM_UNDER_2M.equals(request.getAssessmentName())) {
+            request.setType(Constants.MR_UNDER_TWO_MONTHS);
             response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION);
         }
         return response;

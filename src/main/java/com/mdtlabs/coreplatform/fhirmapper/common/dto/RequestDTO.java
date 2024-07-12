@@ -81,4 +81,11 @@ public class RequestDTO {
 
     private String motherPatientId;
 
+    public RequestDTO() {}
+
+    public RequestDTO(String patientReference, String type) {
+        this.patientReference = patientReference;
+        this.type = type;
+    }
+
 }

@@ -330,6 +330,8 @@ public class Constants {
     public static final String PRESCRIBED = "Prescribed";
     public static final String EVERYTHING = "$everything";
     public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
+    public static final String MR_UNDER_FIVE_YEARS = "UnderFiveYears";
+    public static final String MR_UNDER_TWO_MONTHS = "UnderTwoMonths";
     private Constants() {
 
     }

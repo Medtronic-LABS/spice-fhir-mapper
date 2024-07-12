@@ -674,8 +674,7 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(isPregnant)) {
             HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
                     referralTicketDTO.getMemberId());
-            if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender()) &&
-                    Boolean.TRUE.equals(householdMemberDTO.getIsPregnant())) {
+            if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender())) {
                 Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
                         List.of(householdMemberDTO.getId()), null);
                 PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());

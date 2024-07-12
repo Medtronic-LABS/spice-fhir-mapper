@@ -147,12 +147,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                     skipPreviousUpdate = updatePregnancyDetails(assessmentDTO, bundle, Boolean.FALSE);
                     createANCObservation(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
-                    if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
+                    if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE && !skipPreviousUpdate) {
                         closePncDetails(assessmentDTO, bundle);
                         skipPreviousUpdate = Boolean.TRUE;
                     }
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
-                    createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate);
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate, Boolean.TRUE);
                 }
                 break;
             case Constants.PNC_MOTHER:
@@ -169,7 +169,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                         skipPreviousUpdate = Boolean.TRUE;
                     }
                     createSummary(assessmentDTO, bundle);
-                    createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate);
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate, Boolean.FALSE);
                 }
                 break;
             case Constants.PNC_NEONATE:
@@ -180,7 +180,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     fhirAssessmentMapper.createBirthHistory(pncNeonatalDTO.getPncNeonatalSigns(), null,
                             pncNeonatalDTO.getGestationalAge(), assessmentDTO.getEncounter(), bundle);
                     createSummary(assessmentDTO, bundle);
-                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE);
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE, null);
                 }
                 break;
             case Constants.CHILDHOOD_VISIT:
@@ -191,7 +191,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.ICCM);
-                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE);
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE, null);
                 }
                 break;
         }
@@ -312,13 +312,13 @@ public class AssessmentServiceImpl implements AssessmentService {
                     assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         } else if (Constants.ON_TREATMENT.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            createReferralTicketForAssessment(assessmentDTO, bundle);
+            createReferralTicketForAssessment(assessmentDTO, bundle, null);
         } else if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
                     assessmentDTO.getReferredReasons(), assessmentDTO.getEncounter().getMemberId(),
                     assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-            createReferralTicketForAssessment(assessmentDTO, bundle);
+            createReferralTicketForAssessment(assessmentDTO, bundle, null);
         }
     }
 
@@ -328,9 +328,10 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param assessmentDTO Assessment Details
      * @param bundle        FHIR bundle Object
      */
-    private void createReferralTicketForRMNCH(AssessmentDTO assessmentDTO, Bundle bundle, Boolean skipPreviousUpdate) {
+    private void createReferralTicketForRMNCH(AssessmentDTO assessmentDTO, Bundle bundle, Boolean skipPreviousUpdate,
+                                              Boolean isPregnant) {
         if (assessmentDTO.getEncounter().getVisitNumber() > Constants.ZERO) {
-            if (Boolean.TRUE.equals(skipPreviousUpdate)) {
+            if (!Boolean.TRUE.equals(skipPreviousUpdate)) {
                 RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
                         null, assessmentDTO.getEncounter().getMemberId(),
                         assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
@@ -341,11 +342,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                             String.valueOf(assessmentDTO.getEncounter().getVisitNumber())), Constants.ASSESSMENT,
                     Constants.RMNCH);
             referralDetailsDTO.setReferred(Boolean.FALSE);
-            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+            referralDetailsDTO.setPatientStatus(Constants.ON_TREATMENT);
+            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, isPregnant);
         }
 
         if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            createReferralTicketForAssessment(assessmentDTO, bundle);
+            createReferralTicketForAssessment(assessmentDTO, bundle, isPregnant);
         }
     }
 
@@ -375,12 +377,10 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param assessmentDTO Assessment Details
      * @param bundle Bundle object
      */
-    private void createReferralTicketForAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
+    private void createReferralTicketForAssessment(AssessmentDTO assessmentDTO, Bundle bundle, Boolean pregnant) {
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO, null,
                 assessmentDTO.getEncounter().isReferred() ? Constants.MEDICAL_REVIEW : Constants.ASSESSMENT,
                 assessmentDTO.getReferralTicketType());
-        Boolean pregnant = Constants.ANC.equals(assessmentDTO.getAssessmentType()) ? Boolean.TRUE :
-                (Constants.PNC_MOTHER.equals(assessmentDTO.getAssessmentType()) ? Boolean.FALSE : null);
         patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, pregnant);
     }
 

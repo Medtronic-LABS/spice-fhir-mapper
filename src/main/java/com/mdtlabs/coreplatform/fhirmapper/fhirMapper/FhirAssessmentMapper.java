@@ -13,6 +13,7 @@ import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -58,6 +59,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
@@ -67,6 +69,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
@@ -183,7 +187,7 @@ public class FhirAssessmentMapper {
      * @param id id
      * @return Bundle Object
      */
-    private Bundle getEncounterDetails(String id, boolean includeObservation) {
+    public Bundle getEncounterDetails(String id, boolean includeObservation) {
         String url = String.format(Constants.GET_ENCOUNTER_ID, id);
         if (includeObservation) {
             url = StringUtil.concatString(url, Constants.REV_INCLUDE_ENCOUNTER_OBSERVATION);
@@ -493,6 +497,50 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Set Diagnosis values to the encounter
+     *
+     * @param encounter encounter object
+     * @param patientReference patient Reference
+     * @param type encounterType
+     */
+    public void setDiagnosis(Encounter encounter, String patientReference, String type) {
+        if (!Objects.isNull(patientReference) && !patientReference.contains(Constants.FHIR_BASE_URL)) {
+            Bundle bundle = restApiUtil.getBatchRequest(
+                    String.format(Constants.CONDITION_QUERY, fhirUtils.getIdFromResourceUrl(patientReference), type));
+            List<Encounter.DiagnosisComponent> diagnosisList = new ArrayList<>();
+            bundle.getEntry().forEach(condition -> {
+                Encounter.DiagnosisComponent component = new Encounter.DiagnosisComponent();
+                component.setCondition(new Reference(
+                        StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
+                                condition.getResource().getIdPart())));
+                diagnosisList.add(component);
+            });
+            if (!diagnosisList.isEmpty()) {
+                encounter.setDiagnosis(diagnosisList);
+            }
+        }
+    }
+
+    /**
+     * Map Condition o diagnosis
+     *
+     * @param condition              Condition object
+     * @param isMedicalReviewSummary util conversion
+     * @param type                   type of the review
+     * @return DiseaseDTO object
+     */
+    public DiagnosisDTO.DiseaseDTO mapToDiagnosis(Condition condition, boolean isMedicalReviewSummary, String type) {
+        DiagnosisDTO.DiseaseDTO disease = new DiagnosisDTO.DiseaseDTO();
+        disease.setDiseaseCategory(
+                isMedicalReviewSummary ? fhirUtils.getText(condition.getCategory().getFirst().getText()) :
+                        condition.getCategory().getFirst().getText());
+        disease.setDiseaseCondition(isMedicalReviewSummary ? fhirUtils.getText(condition.getCode().getText()) :
+                condition.getCode().getText());
+        disease.setType(type);
+        return disease;
+    }
+
+    /**
      * Set Observation Resource using Reference values
      *
      * @param encounterDetailsDTO encounterDetails
@@ -540,6 +588,21 @@ public class FhirAssessmentMapper {
         } else if (!Objects.isNull(date)) {
             observation.getValueDateTimeType().setValue(date);
         }
+    }
+
+    /**
+     * Creates notes mapping.
+     *
+     * @param title Notes Title
+     * @param notes Notes Value
+     * @return Observation
+     */
+    public Observation createNotes(String title, String notes, EncounterDetailsDTO encounterDetailsDTO) {
+        Observation observation = setObservation(encounterDetailsDTO, title, title);
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.setText(notes);
+        observation.setValue(codeableConcept);
+        return observation;
     }
 
     /**

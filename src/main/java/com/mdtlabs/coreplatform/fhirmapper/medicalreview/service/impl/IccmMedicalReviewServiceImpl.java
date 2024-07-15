@@ -12,6 +12,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Condition.ConditionStageComponent;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Quantity;
@@ -27,6 +28,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
@@ -88,6 +90,12 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 request.getEncounter(), request.getAssessmentName(), null, bundle);
         request.setId(encounterId);
         createAssessment(request, bundle);
+        bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
+                        resource -> fhirAssessmentMapper.setDiagnosis((Encounter) resource,
+                                request.getEncounter().getPatientReference(),
+                                request.getAssessmentName().equals(Constants.ICCM_UNDER_2M) ?
+                                        Constants.UNDER_TWO_MONTHS_DIAGNOSIS : Constants.UNDER_FIVE_YEARS_DIAGNOSIS));
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
@@ -528,51 +536,57 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      * {@inheritDoc}
      */
     public IccmResponseDTO getMedicalReviewSummaryByEncounter(MedicalReviewRequestDTO request,
-                                                              List<String> examinationNames) {
+                                                              List<String> examinationNames, String diagnosisType) {
         fhirUtils.initiateCodesMap();
         IccmResponseDTO response = new IccmResponseDTO();
+        List<DiagnosisDTO.DiseaseDTO> diseases = new ArrayList<>();
         response.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getEncounterId(), request.getPatientReference()));
-        response.setDiagnosis(patientService.getPatientDiagnosis(new RequestDTO(request.getPatientReference(), request.getType()), false));
         if (!Objects.isNull(request.getEncounterId())) {
-            Bundle bundle = restApiUtil.getBatchRequest(
-                    String.format(Constants.MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY, request.getPatientReference(),
-                            request.getEncounterId()));
+            Bundle bundle = fhirAssessmentMapper.getEncounterDetails(request.getEncounterId(), Boolean.TRUE);
             if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
                 bundle.getEntry().forEach(resource -> {
-                    Observation observation = (Observation) resource.getResource();
-                    String keyName = observation.getCode().getText();
-                    if (keyName.equals(CodeDetailsConstants.OBSERVATION_PRESENTING_COMPLAINTS)) {
-                        response.setPresentingComplaints(observation.getValueCodeableConcept().getText());
-                    } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_CLINICAL_NOTES)) {
-                        response.setClinicalNotes(observation.getValueCodeableConcept().getText());
-                    } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION)) {
-                        response.setSystemicExamination(observation.getComponent().stream().map(component
-                                        -> fhirUtils.getText(component.getCode().getText()))
-                                        .collect(Collectors.toList()));
-                        response.setSystemicExaminationNotes(observation.getValueCodeableConcept().getText());
-                    } else if (examinationNames.contains(keyName)) {
-                        if (Objects.isNull(response.getExamination())) {
-                            response.setExamination(new HashMap<>());
+                    if (ResourceType.Observation.equals(resource.getResource().getResourceType())) {
+                        Observation observation = (Observation) resource.getResource();
+                        String keyName = observation.getCode().getText();
+                        if (keyName.equals(CodeDetailsConstants.OBSERVATION_PRESENTING_COMPLAINTS)) {
+                            response.setPresentingComplaints(observation.getValueCodeableConcept().getText());
+                        } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_CLINICAL_NOTES)) {
+                            response.setClinicalNotes(observation.getValueCodeableConcept().getText());
+                        } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION)) {
+                            response.setSystemicExamination(observation.getComponent().stream()
+                                    .map(component -> fhirUtils.getText(component.getCode().getText()))
+                                    .collect(Collectors.toList()));
+                            response.setSystemicExaminationNotes(observation.getValueCodeableConcept().getText());
+                        } else if (examinationNames.contains(keyName)) {
+                            if (Objects.isNull(response.getExamination())) {
+                                response.setExamination(new HashMap<>());
+                            }
+                            if (!response.getExamination().containsKey(keyName)) {
+                                response.getExamination().put(keyName, new ArrayList<>());
+                            }
+                            response.getExamination().get(keyName)
+                                    .addAll(setObservationComponent(observation.getComponent()));
+                        } else if (CodeDetailsConstants.UNDER_5_SIGNS.containsKey(keyName)) {
+                            String signKeyName = CodeDetailsConstants.UNDER_5_SIGNS.get(keyName);
+                            if (!response.getExamination().containsKey(signKeyName)) {
+                                response.getExamination().put(signKeyName, new ArrayList<>());
+                            }
+                            List<String> signs = observation.getComponent().stream()
+                                    .map(component -> fhirUtils.getText(component.getCode().getText())).toList();
+                            IccmResponseDTO.ExaminationQA examinationQA = new IccmResponseDTO.ExaminationQA();
+                            examinationQA.setTitle(Constants.SIGNS);
+                            examinationQA.setValue(signs);
+                            response.getExamination().get(signKeyName).add(examinationQA);
                         }
-                        if (!response.getExamination().containsKey(keyName)) {
-                            response.getExamination().put(keyName, new ArrayList<>());
-                        }
-                        response.getExamination().get(keyName).addAll(setObservationComponent(observation.getComponent()));
-                    } else if (CodeDetailsConstants.UNDER_5_SIGNS.containsKey(keyName)) {
-                        String signKeyName = CodeDetailsConstants.UNDER_5_SIGNS.get(keyName);
-                        if (!response.getExamination().containsKey(signKeyName)) {
-                            response.getExamination().put(signKeyName, new ArrayList<>());
-                        }
-                        List<String> signs = observation.getComponent().stream().map(component -> fhirUtils.getText(component.getCode().getText()))
-                                .toList();
-                        IccmResponseDTO.ExaminationQA examinationQA = new IccmResponseDTO.ExaminationQA();
-                        examinationQA.setTitle(Constants.SIGNS);
-                        examinationQA.setValue(signs);
-                        response.getExamination().get(signKeyName).add(examinationQA);
+                    } else if (ResourceType.Condition.equals(resource.getResource().getResourceType())) {
+                        diseases.add(
+                                fhirAssessmentMapper.mapToDiagnosis((Condition) resource.getResource(), Boolean.TRUE,
+                                        diagnosisType));
                     }
                 });
             }
         }
+        response.setDiagnosis(diseases);
         return response;
     }
 
@@ -754,11 +768,11 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     public IccmResponseDTO getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request) {
         IccmResponseDTO response = null;
         if (Constants.ICCM_ABOVE_2M_5Y.equals(request.getAssessmentName())) {
-            request.setType(Constants.MR_UNDER_FIVE_YEARS);
-            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMINATION);
+            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMINATION,
+                    Constants.UNDER_FIVE_YEARS_DIAGNOSIS);
         } else if (Constants.ICCM_UNDER_2M.equals(request.getAssessmentName())) {
-            request.setType(Constants.MR_UNDER_TWO_MONTHS);
-            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION);
+            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION,
+                    Constants.UNDER_TWO_MONTHS_DIAGNOSIS);
         }
         return response;
     }

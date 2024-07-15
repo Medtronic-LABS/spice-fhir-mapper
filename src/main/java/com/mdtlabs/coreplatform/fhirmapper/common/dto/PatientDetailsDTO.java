@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
+import java.util.List;
 
 import lombok.Data;
 
@@ -53,5 +54,7 @@ public class PatientDetailsDTO {
     private PregnancyDetailsDTO pregnancyDetails;
 
     private String phoneNumberCategory;
+
+    private List<DiagnosisDTO.DiseaseDTO> diagnosis;
 
 }

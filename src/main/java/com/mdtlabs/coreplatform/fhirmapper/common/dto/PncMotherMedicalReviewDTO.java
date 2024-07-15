@@ -22,6 +22,8 @@ public class PncMotherMedicalReviewDTO {
 
     private Boolean isMotherAlive;
 
+    private List<DiagnosisDTO.DiseaseDTO> diagnosis;
+
     private String breastCondition;
 
     private String breastConditionNotes;

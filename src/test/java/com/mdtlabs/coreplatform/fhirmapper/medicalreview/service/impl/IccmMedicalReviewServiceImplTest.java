@@ -115,7 +115,7 @@ class IccmMedicalReviewServiceImplTest {
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
 
         IccmResponseDTO response = iccmMedicalReviewService.getMedicalReviewSummaryByEncounter(
-                new MedicalReviewRequestDTO(), List.of());
+                new MedicalReviewRequestDTO(), List.of(), null);
         Assertions.assertNotNull(response);
         TestDataProvider.cleanUp();
     }

@@ -115,7 +115,7 @@ public class Constants {
     public static final String CORD_EXAMINATION = "CordExamination";
     public static final String BREAST_FEEDING = "BreastFeeding";
     public static final String EXCLUSIVE_BREAST_FEEDING = "ExclusiveBreastFeeding";
-    public static final String CLINICAL_NOTES = "ClinicalNotes";
+    public static final String CLINICAL_NOTES = "clinicalNotes";
     public static final String BMI = "bmi";
     public static final String SUMMARY = "Summary";
     public static final String PHONE = "phone";
@@ -284,7 +284,7 @@ public class Constants {
     public static final String ID_WHERE = "&_id=%s";
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
     public static final String IDNTIFIER_NOT = "&identifier:not=%s|%s";
-    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=9999";
+    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=9999&_include=Encounter:diagnosis";
     public static final String GET_LOCATION_PARAMS = "Location?_id=%s&_count=%s";
     public static final String HOUSEHOLD_MEMBER_LIST = "RelatedPerson?_id=%s&_count=%s";
     public static final String DEVICE_LIST = "Device?_id=%s&_count=%s";
@@ -302,8 +302,13 @@ public class Constants {
     public static final String UNDER_TWO_MONTHS = "under2months";
     public static final String TITLE = "title";
     public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
+    public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
+            "&clinical-status:code=active&_count=9999";
+
     public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY =  "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=9999";
     public static final String ICCM_UNDER_2M = "iccm-under-2M";
+    public static final String UNDER_TWO_MONTHS_DIAGNOSIS = "UnderTwoMonths";
+    public static final String UNDER_FIVE_YEARS_DIAGNOSIS = "UnderFiveYears";
     public static final String ICCM_ABOVE_2M_5Y = "iccm-2M-5Y";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
     public static final String KEY_CHILD_ENCOUNTER_ID = "childEncounterId";

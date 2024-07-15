@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Money;
 import org.hl7.fhir.r4.model.Observation;
@@ -24,6 +26,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
@@ -82,15 +85,14 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         generalMedicalReviewDTO.setId(encounterId);
         String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL);
-        Observation observation = fhirAssessmentMapper.setObservation(generalMedicalReviewDTO.getEncounter(),
-                Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW,  Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
+        Observation observation = fhirAssessmentMapper.createNotes(Constants.CLINICAL_NOTES,
+                generalMedicalReviewDTO.getClinicalNotes(), generalMedicalReviewDTO.getEncounter());
 
         Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(generalMedicalReviewDTO.getPresentingComplaints(), generalMedicalReviewDTO.getEncounter(),
                 Constants.PRESENTING_COMPLAINTS, generalMedicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplains)) {
             String presentingComplainsRef = fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
                     generalMedicalReviewDTO.getEncounter().getProvenance());
-            observation.addHasMember(new Reference(presentingComplainsRef));
         }
 
         Observation systemicExamination =  fhirAssessmentMapper.createSignsObservation(generalMedicalReviewDTO.getSystemicExaminations(),
@@ -99,11 +101,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         if (!Objects.isNull(systemicExamination)) {
             String systemicExaminationRef = fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
                     generalMedicalReviewDTO.getEncounter().getProvenance());
-            observation.addHasMember(new Reference(systemicExaminationRef));
         }
-
-        fhirAssessmentMapper.createObservationComponent(generalMedicalReviewDTO.getClinicalNotes(),
-                Constants.CLINICAL_NOTES, observation.getComponent());
+        
+        bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
+                        resource -> fhirAssessmentMapper.setDiagnosis((Encounter) resource,
+                                generalMedicalReviewDTO.getEncounter().getPatientReference(), Constants.ABOVE_FIVE_YEARS));
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL),
                 Bundle.HTTPVerb.POST,
                 observation,
@@ -134,57 +137,47 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     @Override
     public GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id, String patientReference) {
         fhirUtils.initiateCodesMap();
-        Bundle bundle = getEncounterDetails(id, Boolean.TRUE);
-        RequestDTO requestDTO = new RequestDTO();
+        Bundle bundle = fhirAssessmentMapper.getEncounterDetails(id, Boolean.TRUE);
+        List<DiagnosisDTO.DiseaseDTO> diseases = new ArrayList<>();
         GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewDTO = new GeneralMedicalReviewSummaryDetailsDTO();
         generalMedicalReviewDTO.setId(fhirUtils.getIdFromHistoryUrl(id));
         bundle.getEntry().forEach(entry -> {
-            String resourceType = String.valueOf(entry.getResource().getResourceType());
-            if (String.valueOf(ResourceType.Encounter).equals(resourceType)) {
+            ResourceType resourceType = entry.getResource().getResourceType();
+            if (ResourceType.Encounter.equals(resourceType)) {
                 Encounter encounter = (Encounter) entry.getResource();
                 encounter.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                         generalMedicalReviewDTO.setPatientStatus(identifier.getValue());
                     }
                 });
-            }
-            if (String.valueOf(ResourceType.Observation).equals(resourceType)) {
+            } else if (ResourceType.Observation.equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
                 observation.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
-
                         if (Constants.PRESENTING_COMPLAINTS.equals(identifier.getValue())) {
-                            generalMedicalReviewDTO.setPresentingComplaints(
-                                    getSignsFromObservation(observation));
+                            generalMedicalReviewDTO.setPresentingComplaints(getSignsFromObservation(observation));
                             generalMedicalReviewDTO.setPresentingComplaintsNotes(
                                     !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                             null);
                         }
-
                         if (Constants.SYSTEMIC_EXAMINATIONS.equals(identifier.getValue())) {
-                            generalMedicalReviewDTO.setSystemicExaminations(
-                                    getSignsFromObservation(observation));
+                            generalMedicalReviewDTO.setSystemicExaminations(getSignsFromObservation(observation));
                             generalMedicalReviewDTO.setSystemicExaminationsNotes(
                                     !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                             null);
                         }
-
-                        if (Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW.equals(identifier.getValue())) {
-                            observation.getComponent().forEach(component -> {
-                                if (Constants.CLINICAL_NOTES.equals(component.getCode().getText())) {
-                                    generalMedicalReviewDTO.setClinicalNotes(component.getValueCodeableConcept().getText());
-                                }
-                            });
+                        if (Constants.CLINICAL_NOTES.equals(identifier.getValue())) {
+                            generalMedicalReviewDTO.setClinicalNotes(observation.getValueCodeableConcept().getText());
                         }
                     }
                 });
-
+            } else if (ResourceType.Condition.equals(resourceType)) {
+                diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
+                        Constants.ABOVE_FIVE_YEARS));
             }
         });
-        requestDTO.setPatientReference(patientReference);
-        requestDTO.setType(Constants.ABOVE_FIVE_YEARS);
+        generalMedicalReviewDTO.setDiagnosis(diseases);
         generalMedicalReviewDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id, patientReference));
-        generalMedicalReviewDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, true));
         return generalMedicalReviewDTO;
     }
 
@@ -198,19 +191,6 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 .stream()
                 .map(component -> fhirUtils.getText(component.getCode().getText()))
                 .collect(Collectors.toList());
-    }
-
-    /**
-     * Get Encounter using EncounterId
-     * @param id id
-     * @return Bundle Object
-     */
-    private Bundle getEncounterDetails(String id, boolean includeObservation) {
-        String url = String.format(Constants.GET_ENCOUNTER_ID, id);
-        if (includeObservation) {
-            url = StringUtil.concatString(url, Constants.REV_INCLUDE_ENCOUNTER_OBSERVATION);
-        }
-        return restApiUtil.getBatchRequest(url);
     }
 
     /**

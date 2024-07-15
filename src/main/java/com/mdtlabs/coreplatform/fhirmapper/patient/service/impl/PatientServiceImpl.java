@@ -308,6 +308,9 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
+            requestDTO.setPatientReference(patientDTO.getId());
+            requestDTO.setType(null);
+            patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
         }
         patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
         patientDetailsDTO.setMotherPatientId(householdMemberDTO.getMotherPatientId());
@@ -766,9 +769,11 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setCloseReferralTicket(Boolean.TRUE);
         //requestDTO.
         updateReferralTicketByMemberId(requestDTO, bundle);
-        fhirAssessmentMapper.updateEncounterStatusDetails(
-                fhirUtils.getIdFromResourceUrl(referralTicketDTO.getEncounterId()), referralTicketDTO.getProvenance(),
-                Constants.REFERRED, bundle);
+        if (!Objects.isNull(referralTicketDTO.getEncounterId())) {
+            fhirAssessmentMapper.updateEncounterStatusDetails(
+                    fhirUtils.getIdFromResourceUrl(referralTicketDTO.getEncounterId()),
+                    referralTicketDTO.getProvenance(), Constants.REFERRED, bundle);
+        }
         return createReferralTicket(referralTicketDTO, bundle, createRecord, updatePrevious, null);
     }
 
@@ -928,24 +933,25 @@ public class PatientServiceImpl implements PatientService {
     /*
      * {@inheritDoc}
      */
-    public List<DiseaseDTO> getPatientDiagnosis(RequestDTO request, Boolean isMedicalReviewSummary) {
+    public List<DiseaseDTO> getPatientDiagnosis(RequestDTO request, Boolean isMedicalReviewSummary,
+                                                boolean includeAllCategories) {
         if (Objects.isNull(request.getPatientReference())) {
             return new ArrayList<>();
         }
         fhirUtils.initiateCodesMap();
-        Bundle bundle =  restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()));
-        List<DiseaseDTO> diseases = new ArrayList<>();
+        Bundle bundle = restApiUtil.getBatchRequest(!Objects.isNull(request.getType()) ?
+                String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()) :
+                String.format(Constants.CONDITION_QUERY_WITHOUT_TYPE, request.getPatientReference()));
+        List<DiagnosisDTO.DiseaseDTO> diseases = new ArrayList<>();
+        Set<String> diseaseCategory = new HashSet<>();
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
-                DiseaseDTO disease = new DiseaseDTO();
-                Condition condition = (Condition) resource.getResource();
-                disease.setDiseaseCategory(isMedicalReviewSummary
-                        ? fhirUtils.getText(condition.getCategory().getFirst().getText())
-                        : condition.getCategory().getFirst().getText());
-                disease.setDiseaseCondition(isMedicalReviewSummary
-                        ? fhirUtils.getText(condition.getCode().getText()) : condition.getCode().getText());
-                disease.setType(request.getType());
-                diseases.add(disease);
+                DiseaseDTO diseaseDTO = fhirAssessmentMapper.mapToDiagnosis((Condition) resource.getResource(),
+                        isMedicalReviewSummary, request.getType());
+                if (includeAllCategories || !diseaseCategory.contains(diseaseDTO.getDiseaseCategory())) {
+                    diseaseCategory.add(diseaseDTO.getDiseaseCategory());
+                    diseases.add(diseaseDTO);
+                }
             });
         }
         return diseases;

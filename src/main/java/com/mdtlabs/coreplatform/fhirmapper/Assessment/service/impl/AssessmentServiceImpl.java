@@ -338,8 +338,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             }
             ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO,
-                    StringUtil.concatString(assessmentDTO.getAssessmentType(), Constants.HIGHFIN,
-                            String.valueOf(assessmentDTO.getEncounter().getVisitNumber())), Constants.ASSESSMENT,
+                    String.format(Constants.RMNCH_VISIT_REASON, Constants.RMNCH_VISIT_MAPPING.get(assessmentDTO.getAssessmentType()),
+                            assessmentDTO.getEncounter().getVisitNumber()), Constants.ASSESSMENT,
                     Constants.RMNCH);
             referralDetailsDTO.setReferred(Boolean.FALSE);
             referralDetailsDTO.setPatientStatus(Constants.ON_TREATMENT);

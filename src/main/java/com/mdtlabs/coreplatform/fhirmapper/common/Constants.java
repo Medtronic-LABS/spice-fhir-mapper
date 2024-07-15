@@ -129,6 +129,7 @@ public class Constants {
     public static final String ON_HOLD = "on-hold";
     public static final String RECOVERED = "Recovered";
     public static final String REFERRED = "Referred";
+    public static final String CHILDHOOD = "Childhood";
     public static final String STATUS = "status";
     public static final String ASSESSMENT_TYPE = "assessmentType";
     public static final String IS_EDITABLE = "is_editable";
@@ -332,6 +333,9 @@ public class Constants {
     public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
     public static final String MR_UNDER_FIVE_YEARS = "UnderFiveYears";
     public static final String MR_UNDER_TWO_MONTHS = "UnderTwoMonths";
+    public static final String RMNCH_VISIT_REASON = "%s Visit %s";
+    public static final Map<String, String> RMNCH_VISIT_MAPPING = Map.of(ANC, ANC, PNC_MOTHER, PNC,
+            PNC_NEONATE, PNC, CHILDHOOD_VISIT, CHILDHOOD);
     private Constants() {
 
     }

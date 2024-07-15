@@ -372,7 +372,9 @@ public class FhirAssessmentMapper {
             List<String> symptomsByCategory = valuesMap.get(Constants.SYMPTOM).stream()
                     .filter(metaData -> Constants.BREATHING.equalsIgnoreCase(metaData.getDiseaseType())).map(MetaDataDTO::getName)
                     .toList();
-            birthHistoryDTO.setHaveBreathingProblem(signs.stream().anyMatch(symptomsByCategory::contains));
+            if(Objects.nonNull(signs)) {
+                birthHistoryDTO.setHaveBreathingProblem(signs.stream().anyMatch(symptomsByCategory::contains));
+            }
         }
         birthHistoryDTO.setBirthWeight(weight);
         birthHistoryDTO.setGestationalAge(gestationalAge);
@@ -980,6 +982,7 @@ public class FhirAssessmentMapper {
         timing.getRepeat().setFrequency(prescriptionRequest.getFrequency());
         timing.getRepeat().setPeriod(prescriptionRequest.getPrescribedDays());
         dosage.setTiming(timing);
+        dosage.setText(prescriptionRequest.getFrequencyName());
         medicationRequest.addDosageInstruction(dosage);
         List<Dosage> dosages = new ArrayList<>();
         dosages.add(dosage);

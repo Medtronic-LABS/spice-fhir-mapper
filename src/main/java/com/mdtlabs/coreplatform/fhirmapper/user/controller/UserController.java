@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
@@ -118,4 +119,35 @@ public class UserController {
     public void deleteUsers(@RequestBody List<String> userIds) {
         userService.deleteUsers(userIds);
     }
+
+    /**
+     * <p>
+     * This method is used to activate or deactivate an user of the given list of user ids.
+     * </p>
+     *
+     * @param userIds {@link List<Long>} The list of userIds that belongs to the users which to
+     *                  be activated or deactivated is given
+     * @param isActivate  {@link Boolean} Active status of the organization is given
+     * @return {@link Boolean} Returns true if the users are activated or deactivated otherwise false
+     */
+    @PostMapping("/users/activate-deactivate")
+    public void activateDeactivateUsers(@RequestBody List<String> userIds, @RequestParam Boolean isActivate) {
+        userService.activateDeactivateUsers(userIds, isActivate);
+    }
+
+    /**
+     * <p>
+     * This method is used to activate or deactivate an organization of the given list of tenant ids.
+     * </p>
+     *
+     * @param orgIds {@link List<Long>} The list of orgIds that belongs to the organizations which to
+     *                  be activated or deactivated is given
+     * @param isActivate  {@link Boolean} Active status of the organization is given
+     * @return {@link Boolean} Returns true if the organizations are activated or deactivated otherwise false
+     */
+    @PostMapping("/organization/activate-deactivate")
+    public void activateDeactivateOrganization(@RequestBody List<String> orgIds,  @RequestParam Boolean isActivate) {
+        userService.activateDeactivateOrganizations(orgIds, isActivate);
+    }
+
 }

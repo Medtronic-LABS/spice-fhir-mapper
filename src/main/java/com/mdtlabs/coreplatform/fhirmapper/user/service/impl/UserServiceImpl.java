@@ -300,4 +300,46 @@ public class UserServiceImpl implements UserService {
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public void activateDeactivateUsers(List<String> userIds, Boolean isActivate) {
+        Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS,
+                String.join(Constants.COMMA, userIds)));
+        Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        if (!Objects.isNull(responseBundle) && !responseBundle.getEntry().isEmpty()) {
+            responseBundle.getEntry().forEach(resource -> {
+                Practitioner practitioner = (Practitioner) resource.getResource();
+                practitioner.setActive(isActivate);
+                String url =
+                        String.valueOf(ResourceType.Practitioner).concat(Constants.FORWARD_SLASH)
+                                .concat(practitioner.getIdPart());
+                fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, requestBundle);
+            });
+        }
+
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void activateDeactivateOrganizations(List<String> orgIds, Boolean isActivate) {
+        Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS,
+                String.join(Constants.COMMA, orgIds)));
+        Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        if (!Objects.isNull(responseBundle) && !responseBundle.getEntry().isEmpty()) {
+            responseBundle.getEntry().forEach(resource -> {
+                Organization organization = (Organization) resource.getResource();
+                organization.setActive(isActivate);
+                String url =
+                        String.valueOf(ResourceType.Organization).concat(Constants.FORWARD_SLASH)
+                                .concat(organization.getIdPart());
+                fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, organization, requestBundle);
+            });
+        }
+
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
+    }
+
 }

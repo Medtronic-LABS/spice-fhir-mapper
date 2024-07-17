@@ -101,9 +101,30 @@ public interface UserService {
      * This method fetches a user's details from the FHIR server based on the provided user ID. It returns a
      * {@link Practitioner} object containing the user's details.
      * </p>
+     * <p>
+     * This method is used to activate or deactivate the users from fhir
+     * </p>
+     *
+     * @param userIds  {@link List<String>} The data required to activate or deactivate the user
+     * @param isActivate {@link Boolean} It contains the county active and inactive status
+     */
+    void activateDeactivateUsers(List<String> userIds, Boolean isActivate);
+
+    /**
+     * get user by userId
      *
      * @param userId The ID of the user to retrieve.
      * @return The details of the retrieved user.
      */
     Practitioner getUserById(String userId);
-}
+
+    /**
+     * <p>
+     * This method is used to activate or deactivate the organization from fhir
+     * </p>
+     *
+     * @param orgIds  {@link List<String>} The data required to activate or deactivate the organization
+     * @param isActivate {@link Boolean} It contains the county active and inactive status
+     */
+    void activateDeactivateOrganizations(List<String> orgIds, Boolean isActivate);
+    }

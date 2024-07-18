@@ -15,6 +15,8 @@ public class FhirIdentifierConstants {
     public static final String OBSERVATION_TYPE_SYSTEM_URL = "http://mdtlabs.com/observation-type";
     public static final String VISIT_NUMBER_SYSTEM_URL = "http://mdtlabs.com/visit-count";
     public static final String ENCOUNTER_TYPE_SYSTEM_URL = "http://mdtlabs.com/EncounterType";
+    public static final String VITALS_TYPE_SYSTEM_URL = "http://mdtlabs.com/vitalsType";
+    public static final String TYPE_SYSTEM_URL = "http://mdtlabs.com/Type";
     public static final String PRESCRIPTION_STATUS_SYSTEM_URL = "http://mdtlabs.com/prescription-status";
     public static final String MEDICATION_ID_SYSTEM_URL = "http://mdtlabs.com/mediaction/id";
     public static final String RELATIONSHIP_SYSTEM_URL = "http://mdtlabs.com/relationship-system";

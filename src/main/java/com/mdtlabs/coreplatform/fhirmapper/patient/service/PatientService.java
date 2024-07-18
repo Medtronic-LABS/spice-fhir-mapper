@@ -4,6 +4,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
@@ -183,6 +184,13 @@ public interface PatientService {
     void updatePregnancyStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
                                String patientId);
 
+    /**
+     * Get Patient details by Patient FHIR id
+     *
+     * @param id patientId value
+     * @return Bundle Object
+     */
+    public Bundle getPatientDetailsByPatientReference(String id);
 
     /**
      * Get Patient Pregnancy Details

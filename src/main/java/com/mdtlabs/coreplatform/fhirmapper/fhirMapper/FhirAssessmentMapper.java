@@ -368,7 +368,7 @@ public class FhirAssessmentMapper {
      * @param encounterDetailsDTO EncounterDetails
      * @param bundle Bundle Object
      */
-    public void createBirthHistory(List<String> signs, Double weight, int gestationalAge,
+    public void createBirthHistory(List<String> signs, Double weight, Integer gestationalAge,
                                    EncounterDetailsDTO encounterDetailsDTO, Bundle bundle) {
         Map<String, List<MetaDataDTO>> valuesMap = redisTemplate.opsForValue().get(Constants.META);
         BirthHistoryDTO birthHistoryDTO = new BirthHistoryDTO();
@@ -380,8 +380,17 @@ public class FhirAssessmentMapper {
                 birthHistoryDTO.setHaveBreathingProblem(signs.stream().anyMatch(symptomsByCategory::contains));
             }
         }
-        birthHistoryDTO.setBirthWeight(weight);
-        birthHistoryDTO.setGestationalAge(gestationalAge);
+        if (!Objects.isNull(weight)) {
+            birthHistoryDTO.setBirthWeight(weight);
+            birthHistoryDTO.setBirthWeightCategory(
+                    weight < Constants.NORMAL_BIRTH_WEIGHT_VALUE ? Constants.LOW_BIRTH_WEIGHT : null);
+        }
+
+        if (!Objects.isNull(gestationalAge)) {
+            birthHistoryDTO.setGestationalAge(gestationalAge);
+            birthHistoryDTO.setGestationalAgeCategory(
+                    gestationalAge < Constants.NORMAL_GESTATIONAL_AGE ? Constants.PREMATURE : null);
+        }
         createVitalObservation(bundle, encounterDetailsDTO, Constants.BIRTH_HISTORY, birthHistoryDTO,
                 encounterDetailsDTO.getPatientReference());
     }
@@ -632,7 +641,6 @@ public class FhirAssessmentMapper {
      */
     public void setQuantityToObservation(Observation observation, double quantity,
                                          String question) {
-
         if (!Objects.isNull(quantity)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question);
             observationComponent.setValue(new Quantity().setValue(quantity).setUnit(CodeDetailsConstants.UNIT));
@@ -1073,7 +1081,7 @@ public class FhirAssessmentMapper {
      * @param observationDto Observation Details
      * @param bundle         Bundle Value
      */
-    public void createValueObservation(ObservationDTO observationDto, Bundle bundle) {
+    public Boolean createValueObservation(ObservationDTO observationDto, Bundle bundle) {
         // Create a new bundle for transaction
         Bundle.HTTPVerb verb = Bundle.HTTPVerb.PUT;
         Observation observation;
@@ -1090,13 +1098,28 @@ public class FhirAssessmentMapper {
             observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             id = fhirUtils.getIdFromHistoryUrl(observation.getId());
             url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, id);
+            if (Constants.BIRTH_HISTORY.equalsIgnoreCase(observationDto.getType())) {
+                for (Identifier identifier : observation.getIdentifier()) {
+                    if (identifier.getSystem().equals(FhirIdentifierConstants.TYPE_SYSTEM_URL)) {
+                        if (identifier.getValue().equals(Constants.MEDICAL_REVIEW)) {
+                            return Boolean.FALSE;
+                        } else if (observationDto.getEncounter().getType().equalsIgnoreCase(Constants.MEDICAL_REVIEW) &&
+                                identifier.getValue().equals(Constants.ASSESSMENT)) {
+                            identifier.setValue(Constants.MEDICAL_REVIEW);
+                        }
+                    }
+                }
+            }
         } else {
             verb = Bundle.HTTPVerb.POST;
             observation = setObservation(observationDto.getEncounter(), observationDto.getType(),
                     Constants.PATIENT_VITAL_INFORMATION);
+            observation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(observationDto.getType());
+            observation.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(observationDto.getEncounter().getType());
         }
         setValuesToObservation(observationDto, observation);
         fhirUtils.setBundle(url, fullUrl, verb, observation, bundle);
+        return Boolean.TRUE;
     }
 
     /**
@@ -1193,7 +1216,11 @@ public class FhirAssessmentMapper {
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
         BirthHistoryDTO birthHistoryDTO = observationDTO.getBirthHistoryDTO();
         createObservationComponent(birthHistoryDTO.getBirthWeight(), Constants.BIRTHWEIGHT, components);
+        createObservationComponent(birthHistoryDTO.getBirthWeightCategory(), Constants.BIRTHWEIGHT_CATEGORY,
+                components);
         createObservationComponent(birthHistoryDTO.getGestationalAge(), Constants.GESTATIONAL_AGE, components);
+        createObservationComponent(birthHistoryDTO.getGestationalAgeCategory(), Constants.GESTATIONAL_AGE_CATEGORY,
+                components);
         createObservationComponent(birthHistoryDTO.getHaveBreathingProblem(), Constants.HAVE_BREATHING_PROBLEMS,
                 components);
         observation.setComponent(components);

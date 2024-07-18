@@ -22,6 +22,8 @@ public class IccmResponseDTO {
 
     private String systemicExaminationNotes;
 
+    private Map<String, String> examinationDisplayNames;
+
     private List<DiagnosisDTO.DiseaseDTO> diagnosis;
 
     private Map<String, List<ExaminationQA>> examination = new HashMap<>();

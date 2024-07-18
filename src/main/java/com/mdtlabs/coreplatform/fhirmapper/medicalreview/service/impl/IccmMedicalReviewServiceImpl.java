@@ -27,6 +27,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -84,6 +85,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     public Map<String, String> createMedicalReviewForUnder5years(UnderFiveIccmDTO request) {
         fhirUtils.initiateCodesMap();
+        request.getEncounter().setType(Constants.MEDICAL_REVIEW);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(request.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(request.getId(),
@@ -582,6 +584,13 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                         diseases.add(
                                 fhirAssessmentMapper.mapToDiagnosis((Condition) resource.getResource(), Boolean.TRUE,
                                         diagnosisType));
+                    } else if (ResourceType.Encounter.equals(resource.getResource().getResourceType())) {
+                        Encounter encounter = (Encounter) resource.getResource();
+                        encounter.getIdentifier().forEach(identifier -> {
+                            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
+                                response.setPatientStatus(identifier.getValue());
+                            }
+                        });
                     }
                 });
             }
@@ -770,9 +779,11 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         if (Constants.ICCM_ABOVE_2M_5Y.equals(request.getAssessmentName())) {
             response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMINATION,
                     Constants.UNDER_FIVE_YEARS_DIAGNOSIS);
+            response.setExaminationDisplayNames(CodeDetailsConstants.UNDER_5_YEARS_EXAMINATION_DISPLAY_NAMES);
         } else if (Constants.ICCM_UNDER_2M.equals(request.getAssessmentName())) {
             response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION,
                     Constants.UNDER_TWO_MONTHS_DIAGNOSIS);
+            response.setExaminationDisplayNames(CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION_DISPLAY_NAMES_MAP);
         }
         return response;
     }

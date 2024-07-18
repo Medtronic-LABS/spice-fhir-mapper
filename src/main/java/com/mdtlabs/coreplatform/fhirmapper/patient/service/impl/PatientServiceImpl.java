@@ -385,6 +385,16 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * Get Patient details by Identifier patientId
+     *
+     * @param id patientId value
+     * @return Bundle Object
+     */
+    public Bundle getPatientDetailsByPatientReference(String id) {
+        return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id));
+    }
+
+    /**
      * search Patient
      *
      * @param patientRequestDTO patientRequestDTO
@@ -1261,7 +1271,7 @@ public class PatientServiceImpl implements PatientService {
                     StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
                     StringUtil.concatString(Constants.FHIR_BASE_URL, id), Bundle.HTTPVerb.PUT, serviceRequest, referralBundle,
                     requestDTO.getProvenance());
-            if(Objects.nonNull(bundle)) {
+            if (Objects.nonNull(bundle)) {
                 return;
             }
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(referralBundle));

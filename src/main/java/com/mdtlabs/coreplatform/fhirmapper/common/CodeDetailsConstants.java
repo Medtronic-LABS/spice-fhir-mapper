@@ -158,27 +158,42 @@ public class CodeDetailsConstants {
     public static final String OBSERVATION_TEMPERATURE = "temperature";
     public static final String OBSERVATION_CLINICAL_SUMMARY = "clinicalSummaryAndSigns";
 
+    public static final String OBSERVATION_JAUNDICE_DISPLAY_NAME = "Jaundice";
+    public static final String OBSERVATION_VERY_RARE_DISEASE_DISPLAY_NAME = "Very Severe Disease (PSBI)";
+    public static final String OBSERVATION_DIARRHOEA_DISPLAY_NAME = "Diarrhoea";
+    public static final String OBSERVATION_BREAST_FEEDING_PROBLEM_DISPLAY_NAME = "Feeding Problem (For all Breastfeeding)";
+    public static final String OBSERVATION_NON_BREAST_FEEDING_PROBLEM_DISPLAY_NAME = "Feeding Problem (For all Non-Breastfeeding)";
+    public static final String OBSERVATION_HIV_INFECTION_DISPLAY_NAME = "Check for HIV Infection";
+
     public static final String OBSERVATION_COUGH = "cough";
+    public static final String OBSERVATION_COUGH_DISPLAY_NAME = "Cough / Difficult Breathing";
+
     public static final String OBSERVATION_FEVER = "fever";
+    public static final String OBSERVATION_FEVER_DISPLAY_NAME = "Fever";
+
     public static final String OBSERVATION_ANAEMIA = "anaemia";
     public static final String OBSERVATION_EAR_PROBLEM = "earProblem";
+    public static final String OBSERVATION_EAR_PROBLEM_DISPLAY_NAME = "Ear Problem";
+
     public static final String OBSERVATION_GENERAL_DANGER_SIGNS = "generalDangerSigns";
+    public static final String OBSERVATION_GENERAL_DANGER_SIGNS_DISPLAY_NAME = "General Danger Signs";
+
     public static final String OBSERVATION_FEVER_SIGNS = "feverSigns";
     public static final String OBSERVATION_DIARRHOEA_SIGNS = "diarrhoeaSigns";
     public static final String OBSERVATION_ANAEMIA_SIGNS = "anaemiaSigns";
     public static final String OBSERVATION_HIV_RDT = "hivRDT";
+    public static final String OBSERVATION_ANAEMIA_DISPLAY_NAME= "Malnutrition / Anaemia";
+    public static final String OBSERVATION_HIV_RDT_DISPLAY_NAME = "HIV / AIDS  RDT";
 
     public static final String UNABLE_TO_DRINK_OR_BREASTFEED = "unableToDrinkOrBreastfeed";
     public static final String VOMITING_EVERYTHING = "vomitingEverything";
     public static final String HISTORY_OF_CONVULSION = "historyOfConvulsion";
     public static final String CONVULSING_NOW = "convulsingNow";
     public static final String LETHARGIC_OR_UNCONSCIOUS = "lethargicOrUnconscious";
-
     public static final String COUGH_OR_DIFFICULT_BREATHING = "coughOrDifficultBreathing";
     public static final String NUMBER_OF_DAYS_OF_COUGH = "numberOfDaysOfCough";
     public static final String CHEST_INDRAWING = "chestIndrawing";
     public static final String STRIDOR = "stridor";
-
     public static final String HAS_FEVER = "hasFever";
     public static final String NO_OF_DAYS = "noOfDays";
     public static final String HAS_DIARRHOEA = "HasDiarrhoea";
@@ -200,6 +215,18 @@ public class CodeDetailsConstants {
                 OBSERVATION_BREAST_FEEDING_PROBLEM, OBSERVATION_NON_BREAST_FEEDING_PROBLEM, OBSERVATION_HIV_INFECTION);
     public static final List<String> UNDER_5_YEARS_EXAMINATION = List.of(OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_COUGH, OBSERVATION_DIARRHOEA,
                 OBSERVATION_FEVER, OBSERVATION_EAR_PROBLEM, OBSERVATION_ANAEMIA, OBSERVATION_HIV_RDT);
+    public static final Map<String, String> UNDER_2_MONTHS_EXAMINATION_DISPLAY_NAMES_MAP = Map.of(OBSERVATION_JAUNDICE,
+            OBSERVATION_JAUNDICE_DISPLAY_NAME, OBSERVATION_VERY_RARE_DISEASE,
+            OBSERVATION_VERY_RARE_DISEASE_DISPLAY_NAME, OBSERVATION_DIARRHOEA, OBSERVATION_DIARRHOEA_DISPLAY_NAME,
+            OBSERVATION_BREAST_FEEDING_PROBLEM, OBSERVATION_BREAST_FEEDING_PROBLEM_DISPLAY_NAME,
+            OBSERVATION_NON_BREAST_FEEDING_PROBLEM, OBSERVATION_NON_BREAST_FEEDING_PROBLEM_DISPLAY_NAME,
+            OBSERVATION_HIV_INFECTION, OBSERVATION_HIV_INFECTION_DISPLAY_NAME);
+    public static final Map<String, String> UNDER_5_YEARS_EXAMINATION_DISPLAY_NAMES = Map.of(
+            OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_GENERAL_DANGER_SIGNS_DISPLAY_NAME, OBSERVATION_COUGH,
+            OBSERVATION_COUGH_DISPLAY_NAME, OBSERVATION_DIARRHOEA, OBSERVATION_DIARRHOEA_DISPLAY_NAME,
+            OBSERVATION_FEVER, OBSERVATION_FEVER_DISPLAY_NAME, OBSERVATION_EAR_PROBLEM,
+            OBSERVATION_EAR_PROBLEM_DISPLAY_NAME, OBSERVATION_ANAEMIA, OBSERVATION_ANAEMIA_DISPLAY_NAME,
+            OBSERVATION_HIV_RDT, OBSERVATION_HIV_RDT_DISPLAY_NAME);
 
     public static final Map<String, String> UNDER_5_SIGNS = Map.of(OBSERVATION_ANAEMIA_SIGNS, OBSERVATION_ANAEMIA, OBSERVATION_FEVER_SIGNS, OBSERVATION_FEVER, OBSERVATION_DIARRHOEA_SIGNS, OBSERVATION_DIARRHOEA);
     public static Map<String, Map<String, String>> QUESTIONS_MAP = new HashMap<>();

@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import ca.uhn.fhir.rest.gclient.ICriterion;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
@@ -33,6 +36,7 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 /**
  * <p>
@@ -66,6 +70,9 @@ public class HistoryServiceImpl implements HistoryService {
     @Autowired
     private LabourServiceImpl labourService;
 
+    @Autowired
+    private PatientService patientService;
+
     /**
      * {@inheritDoc}
      */
@@ -90,9 +97,12 @@ public class HistoryServiceImpl implements HistoryService {
      * @return A MedicalReviewHistoryDTO object containing the history of medical reviews.
      */
     private MedicalReviewHistoryDTO getHistory(MedicalReviewRequestDTO requestDTO, boolean isPncHistory) {
-        validateRequest(requestDTO);
-        Bundle bundle = getMedicalReviewBundle(requestDTO, isPncHistory);
-        return bundleToHistoryDTO(new MedicalReviewHistoryDTO(), bundle, requestDTO, isPncHistory);
+        MedicalReviewHistoryDTO medicalReviewHistoryDTO = validateRequest(requestDTO, isPncHistory);
+        if (!Objects.isNull(medicalReviewHistoryDTO)) {
+            Bundle bundle = getMedicalReviewBundle(requestDTO, isPncHistory);
+            bundleToHistoryDTO(medicalReviewHistoryDTO, bundle, requestDTO, isPncHistory);
+        }
+        return medicalReviewHistoryDTO;
     }
 
     /**
@@ -103,10 +113,18 @@ public class HistoryServiceImpl implements HistoryService {
      * @param requestDTO The request data transfer object to be validated.
      * @throws DataNotFoundException if both the patient reference and encounter id in the request are null.
      */
-    private void validateRequest(MedicalReviewRequestDTO requestDTO) {
-        if(Objects.isNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getEncounterId())) {
+    private MedicalReviewHistoryDTO validateRequest(MedicalReviewRequestDTO requestDTO, boolean isPncHistory) {
+        if (Objects.isNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getEncounterId())) {
             throw new DataNotFoundException(3001);
         }
+        if (isPncHistory) {
+            Bundle bundle = patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference());
+            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+            if (Constants.SIXTY > DateUtil.daysSincePast(patient.getBirthDate())) {
+                return null;
+            }
+        }
+        return new MedicalReviewHistoryDTO();
     }
 
     /**

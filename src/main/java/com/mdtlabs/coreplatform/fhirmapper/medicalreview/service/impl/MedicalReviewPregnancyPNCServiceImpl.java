@@ -95,6 +95,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      */
     private Map<String, String> createPncMotherReview(PncMotherMedicalReviewDTO pncMedicalReviewDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        pncMedicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
         patientService.setPatientReferenceInEncounterDetails(pncMedicalReviewDTO.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(pncMedicalReviewDTO.getId(),
                 pncMedicalReviewDTO.getEncounter(), Constants.PNC_MOTHER_MEDICAL_REVIEW, null, bundle);
@@ -197,6 +198,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      */
     private void createPncChildReview(PncChildMedicalReviewDTO pncMedicalReviewDTO, String motherEncounterId, Map<String, String> responseMap) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        pncMedicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
         //Create Patient
         pncMedicalReviewDTO.setVisitNumber(pncMedicalReviewDTO.getEncounter().getVisitNumber());
         patientService.setPatientReferenceInEncounterDetails(pncMedicalReviewDTO.getEncounter(), bundle);

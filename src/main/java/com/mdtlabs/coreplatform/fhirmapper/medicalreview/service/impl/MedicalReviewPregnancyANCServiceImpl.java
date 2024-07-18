@@ -173,6 +173,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, String> createMedicalReview(MedicalReviewPregnancyDTO medicalReviewDTO) {
         fhirUtils.initiateCodesMap();
+        medicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(medicalReviewDTO.getEncounter(), bundle);
         // medicalReviewDTO.setVisitNumber(medicalReviewDTO.getEncounter().getVisitNumber());

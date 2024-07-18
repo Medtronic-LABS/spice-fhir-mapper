@@ -88,6 +88,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())) {
             patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
         }
+        assessmentDTO.getEncounter().setType(Constants.ASSESSMENT);
         String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
                 bundle, assessmentDTO.getAssessmentType(), null);
         assessmentDTO.setId(encounterId);

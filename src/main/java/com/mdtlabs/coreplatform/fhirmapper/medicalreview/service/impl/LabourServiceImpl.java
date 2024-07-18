@@ -128,6 +128,7 @@ public class LabourServiceImpl implements LabourService {
      */
     public void createMotherMedicalReview(MotherDTO motherDTO, Map<String, String> response) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        motherDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
         patientService.setPatientReferenceInEncounterDetails(motherDTO.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(motherDTO.getId(),
                 motherDTO.getEncounter(), Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW, null, bundle);
@@ -194,6 +195,7 @@ public class LabourServiceImpl implements LabourService {
      */
     public void createNeonateMedicalReview(NeonateDTO neonateDTO, Map<String, String> response) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        neonateDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
         patientService.setPatientReferenceInEncounterDetails(neonateDTO.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(neonateDTO.getId(),
                 neonateDTO.getEncounter(), Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, null, bundle);
@@ -692,37 +694,14 @@ public class LabourServiceImpl implements LabourService {
                 } else if (Constants.HAVE_BREATHING_PROBLEMS.equals(component.getCode().getText())) {
                     birthHistoryDTO.setHaveBreathingProblem(
                             Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
+                } else if (Constants.BIRTHWEIGHT_CATEGORY.equals(component.getCode().getText())) {
+                    birthHistoryDTO.setBirthWeightCategory(component.getValueCodeableConcept().getText());
+                } else if (Constants.GESTATIONAL_AGE_CATEGORY.equals(component.getCode().getText())) {
+                    birthHistoryDTO.setGestationalAgeCategory(component.getValueCodeableConcept().getText());
                 }
             });
         }
         return birthHistoryDTO;
-    }
-
-    /**
-     * Get Breathing problems Details
-     *
-     * @param observation Observation
-     * @return List<String>
-     */
-    private List<String> getBreathingProblemsFromObservation(Observation observation) {
-
-        return observation.getComponent().stream().map(component -> component.getCode().getText())
-                .filter(signs -> signs.equals(Constants.DIFFICULTY_BREATHING) ||
-                        signs.equals(Constants.RESCUSSITATED_PROBLEM)).collect(Collectors.toList());
-    }
-
-    /**
-     * Get Encounter using EncounterId
-     *
-     * @param id id
-     * @return Bundle Object
-     */
-    private Bundle getEncounterDetails(String id, boolean includeObservation) {
-        String url = String.format(Constants.GET_ENCOUNTER_ID, id);
-        if (includeObservation) {
-            url = StringUtil.concatString(url, Constants.REV_INCLUDE_ENCOUNTER_OBSERVATION);
-        }
-        return restApiUtil.getBatchRequest(url);
     }
 
     /**

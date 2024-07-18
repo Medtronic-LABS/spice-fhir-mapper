@@ -17,5 +17,11 @@ public class BirthHistoryDTO {
 
     private Integer gestationalAge;
 
+    private String type;
+
+    private String birthWeightCategory;
+
+    private String gestationalAgeCategory;
+
     private Boolean haveBreathingProblem;
 }

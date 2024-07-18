@@ -24,7 +24,10 @@ public class Constants {
     public static final String VERTICAL_BAR = "|";
     public static final String HIGHFIN = "-";
     public static final int ZERO = 0;
+    public static final int SIXTY = 60;
     public static final int TWO = 2;
+    public static final double NORMAL_BIRTH_WEIGHT_VALUE = 2.5;
+    public static final int NORMAL_GESTATIONAL_AGE = 37;
     public static final long SEVEN = 7;
     public static final long SIXTEEN = 16;
     public static final int THREE = 3;
@@ -38,8 +41,10 @@ public class Constants {
     public static final String LABOUR_DETAILS = "LabourDetails";
     public static final String MOTHER = "Mother";
     public static final String BIRTHWEIGHT = "BirthWeight";
+    public static final String BIRTHWEIGHT_CATEGORY = "birthWeightCategory";
     public static final String BIRTH_HISTORY = "BirthHistory";
     public static final String GESTATIONAL_AGE = "gestationalAge";
+    public static final String GESTATIONAL_AGE_CATEGORY = "gestationalAgeCategory";
     public static final String TOTAL = "total";
     public static final String STATE_OF_BABY = "stateOfBaby";
     public static final String GENERAL_CONDITION_OF_MOTHER = "generalConditionOfMother";
@@ -191,6 +196,8 @@ public class Constants {
     public static final Map<String, List<FhirCodeDTO>> CODES = new HashMap<>();
     public static final String CLINIC = "Clinic";
     public static final String LOINC_URL = "http://loinc.org";
+    public static final String LOW_BIRTH_WEIGHT = "Low birth weight";
+    public static final String PREMATURE = "Premature";
     public static final String EMPTY_SPACE = " ";
     public static final String EMPTY_STRING = "";
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
@@ -280,6 +287,7 @@ public class Constants {
     public static final String GET_LATEST_ENCOUNTER_WITH_VISIT_COUNT = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&participant=%s" +
             "&_count=1&identifier=%s|%s";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
+    public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
     public static final String ID_WHERE = "&_id=%s";
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";

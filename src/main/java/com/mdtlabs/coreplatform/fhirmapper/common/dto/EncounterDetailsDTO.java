@@ -18,6 +18,8 @@ public class EncounterDetailsDTO {
 
     private String patientReference;
 
+    private String type;
+
     private boolean referred;
 
     private String patientId;

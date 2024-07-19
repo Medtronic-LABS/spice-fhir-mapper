@@ -178,8 +178,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                 if (Objects.nonNull(pncNeonatalDTO)) {
                     createPNCNeonatalObservation(assessmentDTO, bundle);
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
-                    fhirAssessmentMapper.createBirthHistory(pncNeonatalDTO.getPncNeonatalSigns(), null,
-                            pncNeonatalDTO.getGestationalAge(), assessmentDTO.getEncounter(), bundle);
+                    if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
+                        fhirAssessmentMapper.createBirthHistory(pncNeonatalDTO.getPncNeonatalSigns(), null,
+                                pncNeonatalDTO.getGestationalAge(), assessmentDTO.getEncounter(), bundle);
+                    }
                     createSummary(assessmentDTO, bundle);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE, null);
                 }

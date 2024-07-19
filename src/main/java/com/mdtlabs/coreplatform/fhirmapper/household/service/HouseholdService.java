@@ -150,4 +150,12 @@ public interface HouseholdService {
      * @return The RelatedPerson resource fetched from the FHIR server.
      */
     RelatedPerson getRelatedPersonByPatientId(String patientId);
+
+    /**
+     * Get Household by Id
+     *
+     * @param id - Household Id
+     * @return - HouseholdDTO
+     */
+    HouseholdDTO getHouseholdById(String id);
 }

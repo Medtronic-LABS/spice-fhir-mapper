@@ -30,6 +30,8 @@ public class PatientDTO {
 
     private String phoneNumber;
 
+    private String phoneNumberCategory;
+
     private Long age;
 
     private String Performer;

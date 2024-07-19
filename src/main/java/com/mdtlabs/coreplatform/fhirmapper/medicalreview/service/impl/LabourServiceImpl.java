@@ -8,7 +8,6 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.IQuery;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.IdType;
@@ -22,13 +21,11 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -39,11 +36,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -64,22 +59,22 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 public class LabourServiceImpl implements LabourService {
 
     @Autowired
-    FhirAssessmentMapper fhirAssessmentMapper;
+    private FhirAssessmentMapper fhirAssessmentMapper;
 
     @Autowired
-    FhirUtils fhirUtils;
+    private FhirUtils fhirUtils;
 
     @Autowired
-    HouseholdService householdService;
+    private HouseholdService householdService;
 
     @Autowired
-    RelationshipAlgorithm relationshipAlgoritham;
+    private RelationshipAlgorithm relationshipAlgoritham;
 
     @Autowired
-    RestApiUtil restApiUtil;
+    private RestApiUtil restApiUtil;
 
     @Autowired
-    PatientService patientService;
+    private PatientService patientService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
@@ -289,9 +284,9 @@ public class LabourServiceImpl implements LabourService {
     @Override
     public Map<String, String> createLabourMotherAndNeonateMedicalReview(MotherNeonateDTO motherNeonateDTO) {
         fhirUtils.initiateCodesMap();
+        Map<String, String> responseMap = new HashMap<>();
         HouseholdMemberDTO householdMemberDTO = createChild(motherNeonateDTO);
         motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
-        Map<String, String> responseMap = new HashMap<>();
         createMotherMedicalReview(motherNeonateDTO.getMotherDTO(), responseMap);
         createNeonateMedicalReview(motherNeonateDTO.getNeonateDTO(), responseMap);
         return responseMap;
@@ -307,7 +302,10 @@ public class LabourServiceImpl implements LabourService {
         HouseholdMemberDTO householdMemberDTO = motherNeonateDTO.getChild();
         householdMemberDTO.setHouseholdHeadRelationship(
                 relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
-        return householdService.createHouseholdMember(householdMemberDTO);
+        householdMemberDTO.setHouseholdId(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId());
+        householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
+        motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
+        return householdMemberDTO;
     }
 
     /**

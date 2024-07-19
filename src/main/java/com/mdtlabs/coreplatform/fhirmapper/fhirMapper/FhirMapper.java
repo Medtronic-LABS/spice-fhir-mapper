@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import jakarta.validation.constraints.NotNull;
+
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
@@ -458,6 +459,7 @@ public class FhirMapper {
         }
         if (null != patient.getTelecom() && null != patient.getTelecom().getFirst()) {
             patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
+            patientDTO.setPhoneNumber(getPhoneNumberCategory(patient.getTelecom().getFirst().getUse()));
         }
         if (null != patient.getBirthDate()) {
             patientDTO.setBirthDate(patient.getBirthDate());
@@ -546,6 +548,10 @@ public class FhirMapper {
                 && null != relatedPerson.getAddress().getFirst().getCity()) {
             patientDTO.setVillage(relatedPerson.getAddress().getFirst().getCity());
         }
+        if (!Objects.isNull(relatedPerson.getTelecom()) && !relatedPerson.getTelecom().isEmpty()) {
+            patientDTO.setPhoneNumber(getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()));
+        }
+
         setPregnancyExtension(relatedPerson, patientDTO);
         return patientDTO;
     }

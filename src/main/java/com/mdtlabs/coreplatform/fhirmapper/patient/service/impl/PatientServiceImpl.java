@@ -273,13 +273,10 @@ public class PatientServiceImpl implements PatientService {
     public PatientDetailsDTO getPatientDetails(RequestDTO requestDTO) {
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         Bundle bundle = getPatientDetailsByPatientId(requestDTO.getPatientId());
-        HouseholdDTO householdDTO = householdService.getHouseholdByMemberPatientId(requestDTO.getPatientId(),
-                List.of(String.valueOf(ResourceType.Location), String.valueOf(ResourceType.RelatedPerson)));
-        if (Objects.isNull(householdDTO) || Objects.isNull(householdDTO.getHouseholdMembers()) ||
-                householdDTO.getHouseholdMembers().isEmpty()) {
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId());
+        if (Objects.isNull(householdMemberDTO)) {
             throw new DataNotFoundException(1007);
         }
-        HouseholdMemberDTO householdMemberDTO = householdDTO.getHouseholdMembers().getFirst();
         if (Constants.ZERO == bundle.getTotal()) {
             //Set patient Details
             patientDetailsDTO.setPatientId(householdMemberDTO.getPatientId());
@@ -314,10 +311,14 @@ public class PatientServiceImpl implements PatientService {
         }
         patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
         patientDetailsDTO.setMotherPatientId(householdMemberDTO.getMotherPatientId());
-        patientDetailsDTO.setHouseHoldId(householdDTO.getId());
-        patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
-        patientDetailsDTO.setVillage(householdDTO.getVillage());
-        patientDetailsDTO.setLandmark(householdDTO.getLandmark());
+        if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
+            HouseholdDTO householdDTO =
+                    householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
+            patientDetailsDTO.setHouseHoldId(householdDTO.getId());
+            patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
+            patientDetailsDTO.setVillage(householdDTO.getVillage());
+            patientDetailsDTO.setLandmark(householdDTO.getLandmark());
+        }
         if (patientDetailsDTO.getGender().equalsIgnoreCase(Constants.FEMALE)) {
             patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
                     patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
@@ -722,6 +723,11 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
                                                    boolean createRecord, boolean updatePrevious, Boolean isPregnant) {
+        if (Constants.REFERRED.equalsIgnoreCase(referralTicketDTO.getPatientStatus()) && !Objects.isNull(
+                referralTicketDTO.getPatientId())) {
+            createPatient(referralTicketDTO.getPatientId(), bundle, referralTicketDTO.getProvenance());
+        }
+
         String uuidServiceRequest = fhirUtils.getUniqueId();
         if (Objects.isNull(isPregnant)) {
             HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(

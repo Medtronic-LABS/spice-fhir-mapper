@@ -2,10 +2,10 @@ package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
@@ -47,10 +47,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
@@ -62,15 +59,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
@@ -90,7 +84,6 @@ public class FhirAssessmentMapper {
 
     @Autowired
     private UserService userService;
-
 
     @Autowired
     private RedisTemplate<String, Map<String, List<MetaDataDTO>>> redisTemplate;
@@ -115,6 +108,7 @@ public class FhirAssessmentMapper {
         patient.setBirthDate(householdMemberDTO.getDateOfBirth());
         ContactPoint contactPoint = new ContactPoint();
         contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
+        contactPoint.setUse(getContactPointUse(householdMemberDTO.getPhoneNumberCategory()));
         contactPoint.setValue(householdMemberDTO.getPhoneNumber());
         patient.setTelecom(List.of(contactPoint));
         patient.setAddress(List.of(address));
@@ -159,6 +153,22 @@ public class FhirAssessmentMapper {
             setPregnancyStatus(householdMemberDTO.getIsPregnant(), patient);
         }
         return patient;
+    }
+
+    /**
+     * Maps a given phone number category to a corresponding
+     * ContactPointUse enum value.
+     *
+     * @param phoneNumberCategory The `phoneNumberCategory` parameter is a string that represents the
+     *                            category of a phone number. It can have values like "PERSONAL", "FAMILY_MEMBER", or "FRIEND".
+     * @return Returns the ContactPointUse enum value associated with the given phoneNumberCategory.
+     */
+    private ContactPoint.ContactPointUse getContactPointUse(String phoneNumberCategory) {
+        Map<String, ContactPoint.ContactPointUse> map = new HashMap<>();
+        map.put(Constants.PERSONAL, ContactPoint.ContactPointUse.MOBILE);
+        map.put(Constants.FAMILY_MEMBER, ContactPoint.ContactPointUse.HOME);
+        map.put(Constants.FRIEND, ContactPoint.ContactPointUse.TEMP);
+        return map.get(phoneNumberCategory);
     }
 
     /**

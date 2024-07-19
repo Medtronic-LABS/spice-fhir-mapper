@@ -259,7 +259,7 @@ public class Constants {
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
-    public static final String PATIENT_PARAMS_NAME = "&name=%s";
+    public static final String PATIENT_PARAMS_NAME = "&name:contains=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";
     public static final String PATIENT_PARAMS_PATIENT_ID = "&patient-id-search=%s";
     public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
@@ -349,6 +349,9 @@ public class Constants {
     public static final String RMNCH_VISIT_REASON = "%s Visit %s";
     public static final Map<String, String> RMNCH_VISIT_MAPPING = Map.of(ANC, ANC, PNC_MOTHER, PNC,
             PNC_NEONATE, PNC, CHILDHOOD_VISIT, CHILDHOOD);
+
+    public static final String THREE_DIGIT_FORMAT_SPECIFIER = "%03d";
+    public static final String FOUR_DIGIT_FORMAT_SPECIFIER = "%04d";
     private Constants() {
 
     }

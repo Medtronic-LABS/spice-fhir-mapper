@@ -81,6 +81,8 @@ public class RequestDTO {
 
     private String motherPatientId;
 
+    private String fhirId;
+
     public RequestDTO() {}
 
     public RequestDTO(String patientReference, String type) {

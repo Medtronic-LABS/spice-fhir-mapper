@@ -3,7 +3,6 @@ package com.mdtlabs.coreplatform.fhirmapper.household.service.impl;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,9 +22,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -54,6 +57,9 @@ public class HouseholdServiceImpl implements HouseholdService {
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
+
+    @Autowired
+    private AdminServiceApiInterface adminServiceApiInterface;
 
     @Autowired
     private FhirMapper fhirMapper;
@@ -174,20 +180,30 @@ public class HouseholdServiceImpl implements HouseholdService {
                 ? response.get(resource).getFirst() : null;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()));
-        groupValue.getEntry().forEach(entry -> {
-            Group group = (Group) entry.getResource();
-            String memberUrl = postBundleHouseholdMember(householdMemberDTO, bundle);
+        if (Objects.isNull(householdMemberDTO.getPatientId())) {
+            setPatientId(householdMemberDTO);
+        }
+        if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
+            Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()));
+            groupValue.getEntry().forEach(entry -> {
+                Group group = (Group) entry.getResource();
+                String memberUrl = postBundleHouseholdMember(householdMemberDTO, bundle);
 
-            fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, householdMemberDTO);
-            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Group), Constants.FORWARD_SLASH,
-                            householdMemberDTO.getHouseholdId()),
-                    StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getHouseholdId()),
-                    Bundle.HTTPVerb.PUT, group, bundle, householdMemberDTO.getProvenance());
-        });
+                fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, householdMemberDTO);
+                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Group), Constants.FORWARD_SLASH,
+                                householdMemberDTO.getHouseholdId()),
+                        StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getHouseholdId()),
+                        Bundle.HTTPVerb.PUT, group, bundle, householdMemberDTO.getProvenance());
+            });
+        } else {
+            postBundleHouseholdMember(householdMemberDTO, bundle);
+        }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
@@ -196,6 +212,42 @@ public class HouseholdServiceImpl implements HouseholdService {
         householdMemberDTO.setId(getIdFromFhirResponse(responseEntity.getBody(),
                 String.valueOf(ResourceType.RelatedPerson)));
         return householdMemberDTO;
+    }
+
+    /**
+     * Set Patient Id for household member
+     *
+     * @param householdMemberDTO Household Member Details
+     */
+    private void setPatientId(HouseholdMemberDTO householdMemberDTO) {
+        RequestDTO healthFacilityRequest = new RequestDTO();
+        healthFacilityRequest.setFhirId(householdMemberDTO.getProvenance().getOrganizationId());
+        RequestDTO sequenceRequest = new RequestDTO();
+        sequenceRequest.setVillageId(householdMemberDTO.getVillageId());
+        HealthFacilityRequestDTO healthFacilityDTO =
+                adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
+                        CommonUtil.getClient(), healthFacilityRequest);
+        householdMemberDTO.setPatientId(generatePatientId(Integer.parseInt(healthFacilityDTO.getChiefdom().getCode()),
+                Integer.parseInt(householdMemberDTO.getVillageId()),
+                householdMemberDTO.getProvenance().getSpiceUserId(),
+                !getHouseholdMemberSequenceByVillage(sequenceRequest).isEmpty() ?
+                        getHouseholdMemberSequenceByVillage(sequenceRequest).getFirst().getSequence() : 0));
+    }
+
+    /**
+     * Generate Patient Id
+     *
+     * @param chiefdomCode    Chiefdom Code
+     * @param villageCode     Village Code
+     * @param userId          User Id
+     * @param sequenceNumber  Sequence Number
+     * @return Patient Id
+     */
+    private String generatePatientId(int chiefdomCode, int villageCode, Long userId, Long sequenceNumber) {
+        return StringUtil.concatString(String.format(Constants.THREE_DIGIT_FORMAT_SPECIFIER, chiefdomCode),
+                String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, villageCode),
+                String.valueOf(userId),
+                String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, sequenceNumber + 1));
     }
 
     /**
@@ -796,6 +848,19 @@ public class HouseholdServiceImpl implements HouseholdService {
                 mapLocationToHouseholds(List.of(householdDTO), householdReference);
                 mapMembersToHouseholds(List.of(householdDTO), householdReference);
             }
+        });
+        return householdDTO;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public HouseholdDTO getHouseholdById(String id) {
+        Bundle bundle = getHouseholdByIds(List.of(id));
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        bundle.getEntry().forEach(entry -> {
+            Group group = (Group) entry.getResource();
+            fhirMapper.toHousehold(group, householdDTO);
         });
         return householdDTO;
     }

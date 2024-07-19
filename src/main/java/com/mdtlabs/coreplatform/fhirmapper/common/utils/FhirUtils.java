@@ -388,4 +388,14 @@ public class FhirUtils {
         codeableConcept.setText(mapName);
         return codeableConcept;
     }
+
+    /**
+     * Converts pregnancy type Boolean to String.
+     *
+     * @param status    The pregnancy status to be converted. It is a Boolean value.
+     * @return Returns the String value based on the pregnancy status.
+     */
+    public String convertPregnancyType(Boolean status) {
+        return Boolean.TRUE.equals(status) ? Constants.YES : Boolean.FALSE.equals(status) ? Constants.NO : Constants.NA;
+    }
  }

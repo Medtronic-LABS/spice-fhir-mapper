@@ -149,9 +149,8 @@ public class FhirAssessmentMapper {
             });
         }
 
-        if (Objects.nonNull(householdMemberDTO.getIsPregnant())) {
-            setPregnancyStatus(householdMemberDTO.getIsPregnant(), patient);
-        }
+        setPregnancyStatus(householdMemberDTO.getIsPregnant(), patient);
+
         return patient;
     }
 
@@ -220,13 +219,13 @@ public class FhirAssessmentMapper {
             List<Extension> extensions = resource.getExtension();
             for (Extension extension : extensions) {
                 if (FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL.equals(extension.getUrl())) {
-                    extension.setValue(new BooleanType(status));
+                    extension.setValue(new StringType(fhirUtils.convertPregnancyType(status)));
                     hasPregnantExtension = true;
                 }
             }
             if (!hasPregnantExtension) {
                 Extension extension = createIsPregnantExtension();
-                extension.setValue(new BooleanType(status));
+                extension.setValue(new StringType(fhirUtils.convertPregnancyType(status)));
                 resource.addExtension(extension);
             }
         }

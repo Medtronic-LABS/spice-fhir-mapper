@@ -58,6 +58,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
@@ -986,6 +987,14 @@ public class TestDataProvider {
         dto.setDeliveryKit(true);
         dto.setEncounter(getEncounterDetailsData());
         return dto;
+    }
+
+    public static PatientRequestDTO getPatientRequestDTO() {
+        PatientRequestDTO patientRequestDTO = new PatientRequestDTO();
+        patientRequestDTO.setVillageIds(List.of("1L"));
+        patientRequestDTO.setSkip(0);
+        patientRequestDTO.setLimit(10);
+        return patientRequestDTO;
     }
 
 

@@ -31,6 +31,7 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -258,9 +259,7 @@ public class FhirMapper {
             relatedPerson.setAddress(List.of(new Address().setCity(member.getVillage())));
         }
 
-        if (Objects.nonNull(member.getIsPregnant())) {
-            setPregnancyStatus(member.getIsPregnant(), relatedPerson);
-        }
+        setPregnancyStatus(member.getIsPregnant(), relatedPerson);
 
         return relatedPerson;
     }
@@ -308,17 +307,28 @@ public class FhirMapper {
      */
     public void setPregnancyStatus(Boolean status, RelatedPerson resource) {
         boolean hasPregnantExtension = false;
+        String value = fhirUtils.convertPregnancyType(status);
         for (Extension extension : resource.getExtension()) {
             if (FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL.equals(extension.getUrl())) {
-                extension.setValue(new BooleanType(status));
+                extension.setValue(new StringType(value));
                 hasPregnantExtension = true;
             }
         }
         if (!hasPregnantExtension) {
             Extension extension = createIsPregnantExtension();
-            extension.setValue(new BooleanType(status));
+            extension.setValue(new StringType(value));
             resource.addExtension(extension);
         }
+    }
+
+    /**
+     * Converts pregnancy type String to Boolean.
+     *
+     * @param value    The pregnancy value to be converted. It is a String value.
+     * @return Returns the Boolean value based on the pregnancy vale.
+     */
+    private Boolean convertPregnancyType(String value) {
+        return Constants.YES.equals(value) ? Boolean.TRUE : Constants.NO.equals(value) ? Boolean.FALSE : null;
     }
 
     /**
@@ -496,9 +506,9 @@ public class FhirMapper {
                 resource.getExtension().forEach(extension -> {
                     if (extension.getUrl().equals(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL)) {
                         if (object instanceof PatientDTO) {
-                            ((PatientDTO) object).setIsPregnant(((BooleanType) extension.getValue()).booleanValue());
+                            ((PatientDTO) object).setIsPregnant(convertPregnancyType(((StringType) extension.getValue()).getValue()));
                         } else {
-                            ((HouseholdMemberDTO) object).setIsPregnant(((BooleanType) extension.getValue()).booleanValue());
+                            ((HouseholdMemberDTO) object).setIsPregnant(convertPregnancyType(((StringType) extension.getValue()).getValue()));
                         }
                     }
                 });

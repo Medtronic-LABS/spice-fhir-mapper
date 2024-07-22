@@ -89,6 +89,8 @@ public class AssessmentServiceImpl implements AssessmentService {
             patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
         }
         assessmentDTO.getEncounter().setType(Constants.ASSESSMENT);
+        assessmentDTO.getEncounter().setFollowUpId(Objects.nonNull(assessmentDTO.getFollowUp()) ?
+                assessmentDTO.getFollowUp().getId() : null);
         String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
                 bundle, assessmentDTO.getAssessmentType(), null);
         assessmentDTO.setId(encounterId);
@@ -313,6 +315,10 @@ public class AssessmentServiceImpl implements AssessmentService {
             RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
                     assessmentDTO.getReferredReasons(), assessmentDTO.getEncounter().getMemberId(),
                     assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+            if (Objects.nonNull(assessmentDTO.getFollowUp()) &&
+                    assessmentDTO.getFollowUp().getEncounterType().equals(assessmentDTO.getReferralTicketType())) {
+                requestDTO.setReason(assessmentDTO.getFollowUp().getReason());
+            }
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         } else if (Constants.ON_TREATMENT.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             createReferralTicketForAssessment(assessmentDTO, bundle, null);

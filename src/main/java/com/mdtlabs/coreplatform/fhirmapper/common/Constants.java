@@ -204,6 +204,7 @@ public class Constants {
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
     public static final String PATIENT_LIST = "patientList";
     public static final String TOTAL_COUNT = "totalCount";
+    public static final String IDENTIFIER = "identifier";
     public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
     public static final String SYMPTOMS = "Symptoms";
     public static final String SYMPTOM = "symptom";
@@ -264,6 +265,8 @@ public class Constants {
             Constants.ON_TREATMENT, Constants.ON_HOLD);
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s";
+    public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "RelatedPerson?identifier=%s&_has:Observation:" +
+            "performer:identifier=%s&_getpagesoffset=%s&_count=%s&_sort=_id";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
     public static final String PATIENT_PARAMS_NAME = "&name:contains=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";
@@ -309,8 +312,12 @@ public class Constants {
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
             "&requisition=%s|%s&performer=%s" ;
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s";
-    public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=ge%s";
+    public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
+    public static final String LAST_SYNC_OBSERVATION_QUERY_PARAMS = "_has:Observation:performer:_lastUpdated=gt%s";
+    public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
+    public static final String CURRENT_SYNC_OBSERVATION_QUERY_PARAMS = "_has:Observation:performer:_lastUpdated=le%s";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
+    public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
     public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
     public static final String UNDER_TWO_MONTHS = "under2months";

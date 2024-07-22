@@ -34,6 +34,8 @@ public class EncounterDetailsDTO {
 
     private String householdId;
 
+    private Long followUpId;
+
     private ProvenanceDTO provenance;
 
     private Double latitude;

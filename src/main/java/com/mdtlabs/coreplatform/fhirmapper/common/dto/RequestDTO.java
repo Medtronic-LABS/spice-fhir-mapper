@@ -53,9 +53,9 @@ public class RequestDTO {
 
     private ProvenanceDTO provenance;
 
-    private Date lastSyncedTime;
+    private Date currentSyncTime;
 
-    private UserDTO lastSyncedUser;
+    private Date lastSyncTime;
 
     private String type;
 

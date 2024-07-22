@@ -24,6 +24,8 @@ public class AssessmentDTO {
 
     private String referredReasons;
 
+    private FollowUpDTO followUp;
+
     private SummaryDTO summary;
 
     private EncounterDetailsDTO encounter;

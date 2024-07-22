@@ -132,15 +132,18 @@ public interface HouseholdService {
     HouseholdDTO getHouseholdByMemberPatientId(String patientId, List<String> includes);
 
     /**
-     * Get Household member by villages
+     * Get Household member by villages that has patient vitals
      *
-     * @param villages       - List of villages
-     * @param lastSyncedTime - Last Synced time
-     * @param skip           - skip
-     * @param limit          - limit
+     * @param villages        - List of villages
+     * @param lastSyncTime    - Last Sync time
+     * @param currentSyncTime - Current Sync time
+     * @param projections     - List of elements to project
+     * @param skip            - skip
+     * @param limit           - limit
      * @return - Household member bundle Object
      */
-    Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit);
+    Bundle getHouseholdMemberByVillagesWithPatientVitals(List<String> villages, Date lastSyncTime,
+                                                         Date currentSyncTime, List<String> projections, int skip, int limit);
 
     /**
      * Retrieves a RelatedPerson resource from the FHIR server using the patient's ID.

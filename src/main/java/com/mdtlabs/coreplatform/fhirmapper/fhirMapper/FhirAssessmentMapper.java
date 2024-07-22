@@ -473,6 +473,11 @@ public class FhirAssessmentMapper {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.PRESCRIBED);
             }
         }
+        if (Objects.nonNull(encounterDetails.getFollowUpId())) {
+            if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.FOLLOW_UP_ID_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.FOLLOW_UP_ID_SYSTEM_URL).setValue(String.valueOf(encounterDetails.getFollowUpId()));
+            }
+        }
         if (encounterDetails.getVisitNumber() != Constants.ZERO) {
             encounter.addIdentifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL).setValue(
                     String.valueOf(encounterDetails.getVisitNumber()));

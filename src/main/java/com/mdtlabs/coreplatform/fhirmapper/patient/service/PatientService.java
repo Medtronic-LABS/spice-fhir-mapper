@@ -197,6 +197,6 @@ public interface PatientService {
       * @param memberIds
      * @return
      */
-    Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds, Date lastSyncedTime);
+    Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds);
 
 }

@@ -563,19 +563,30 @@ public class HouseholdServiceImpl implements HouseholdService {
     /**
      * Get Household by villages
      *
-     * @param villages       - List of villages
-     * @param lastSyncedTime - Last Synced time
-     * @param skip           - skip
-     * @param limit          - limit
+     * @param villages        - List of villages
+     * @param lastSyncTime    - Last Sync time
+     * @param currentSyncTime - Current Sync time
+     * @param projections     - List of elements to project
+     * @param skip            - skip
+     * @param limit           - limit
      * @return - Household bundle Object
      */
-    private Bundle getHouseholdByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit) {
+    private Bundle getHouseholdByVillages(List<String> villages, Date lastSyncTime,
+                                          Date currentSyncTime, List<String> projections, int skip, int limit) {
         List<String> villageIdentifiers = villages.stream().map(village ->
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
         String url = String.format(Constants.HOUSEHOLD_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers), skip, limit);
-        if (Objects.nonNull(lastSyncedTime)) {
+        if (Objects.nonNull(lastSyncTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
-                    lastSyncedTime.toInstant().toString()));
+                    lastSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(currentSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
+                    currentSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(projections) && !projections.isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
+                    String.join(Constants.COMMA, projections)));
         }
         return restApiUtil.getBatchRequest(url);
     }
@@ -583,19 +594,65 @@ public class HouseholdServiceImpl implements HouseholdService {
     /**
      * Get Household member by villages
      *
-     * @param villages       - List of villages
-     * @param lastSyncedTime - Last Synced time
-     * @param skip           - skip
-     * @param limit
+     * @param villages        - List of villages
+     * @param lastSyncTime    - Last Sync time
+     * @param currentSyncTime - Current Sync time
+     * @param projections     - List of elements to project
+     * @param skip            - skip
+     * @param limit           -limit
      * @return - Household member bundle Object
      */
-    public Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncedTime, int skip, int limit) {
+    public Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncTime,
+                                               Date currentSyncTime, List<String> projections, int skip, int limit) {
         List<String> villageIdentifiers = villages.stream().map(village ->
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
         String url = String.format(Constants.HOUSEHOLD_MEMBER_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers), skip, limit);
-        if (Objects.nonNull(lastSyncedTime)) {
+        if (Objects.nonNull(lastSyncTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
-                    lastSyncedTime.toInstant().toString()));
+                    lastSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(currentSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
+                    currentSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(projections) && !projections.isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
+                    String.join(Constants.COMMA, projections)));
+        }
+        return restApiUtil.getBatchRequest(url);
+    }
+
+    /**
+     * Get Household member by villages that has patient vitals
+     *
+     * @param villages        - List of villages
+     * @param lastSyncTime    - Last Sync time
+     * @param currentSyncTime - Current Sync time
+     * @param projections     - List of elements to project
+     * @param skip            - skip
+     * @param limit           -limit
+     * @return - Household member bundle Object
+     */
+    public Bundle getHouseholdMemberByVillagesWithPatientVitals(List<String> villages, Date lastSyncTime,
+                                                                Date currentSyncTime, List<String> projections, int skip, int limit) {
+        List<String> villageIdentifiers = villages.stream().map(village ->
+                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        List<String> patientVitalsIdentifier = List.of(Constants.ANC_VISIT_NUMBER, Constants.LAST_MENSTRUAL_PERIOD,
+                Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.NO_OF_NEONATES, Constants.CHILDHOOD_VISIT_NUMBER).stream().map(patientVital ->
+                StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(patientVital))).toList();
+        String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers),
+                String.join(Constants.COMMA, patientVitalsIdentifier), skip, limit);
+        if (Objects.nonNull(lastSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_OBSERVATION_QUERY_PARAMS,
+                    lastSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(currentSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_OBSERVATION_QUERY_PARAMS,
+                    currentSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(projections) && !projections.isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
+                    String.join(Constants.COMMA, projections)));
         }
         return restApiUtil.getBatchRequest(url);
     }
@@ -618,8 +675,8 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public List<HouseholdMemberDTO> getHouseholdMemberList(RequestDTO request) {
         List<HouseholdMemberDTO> householdMemberList = new ArrayList<>();
-        Bundle bundle = getHouseholdMemberByVillages(request.getVillageIds(),
-                request.getLastSyncedTime(), request.getSkip(), request.getLimit());
+        Bundle bundle = getHouseholdMemberByVillages(request.getVillageIds(), request.getLastSyncTime(),
+                request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof RelatedPerson)
@@ -638,7 +695,8 @@ public class HouseholdServiceImpl implements HouseholdService {
     public HouseholdSequenceDTO getHouseholdSequenceByVillage(RequestDTO request) {
         HouseholdSequenceDTO householdSequence = new HouseholdSequenceDTO();
         AtomicReference<Long> maxSequence = new AtomicReference<>(Long.valueOf(Constants.ZERO));
-        Bundle bundle = getHouseholdByVillages(List.of(request.getVillageId()), null, Constants.ZERO, Constants.MAX_LIMIT);
+        Bundle bundle = getHouseholdByVillages(List.of(request.getVillageId()), null, null,
+                List.of(Constants.IDENTIFIER), Constants.ZERO, Constants.MAX_LIMIT);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Group)
@@ -663,7 +721,8 @@ public class HouseholdServiceImpl implements HouseholdService {
     public List<HouseholdMemberSequenceDTO> getHouseholdMemberSequenceByVillage(RequestDTO request) {
         List<HouseholdMemberSequenceDTO> sequenceList = new ArrayList<>();
         Map<String, Long> sequenceMap = new HashMap<>();
-        Bundle bundle = getHouseholdMemberByVillages(List.of(request.getVillageId()), null, Constants.ZERO, Constants.MAX_LIMIT);
+        Bundle bundle = getHouseholdMemberByVillages(List.of(request.getVillageId()), null, null,
+                List.of(Constants.IDENTIFIER), Constants.ZERO, Constants.MAX_LIMIT);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof RelatedPerson)
@@ -708,7 +767,8 @@ public class HouseholdServiceImpl implements HouseholdService {
         HouseholdReferenceDTO householdReference = new HouseholdReferenceDTO();
         Map<String, String> location = new HashMap<>();
         Map<String, String> device = new HashMap<>();
-        Bundle bundle = getHouseholdByVillages(request.getVillageIds(), request.getLastSyncedTime(), request.getSkip(), request.getLimit());
+        Bundle bundle = getHouseholdByVillages(request.getVillageIds(), request.getLastSyncTime(),
+                request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Group)

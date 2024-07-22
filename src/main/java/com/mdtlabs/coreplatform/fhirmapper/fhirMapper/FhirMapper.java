@@ -576,6 +576,8 @@ public class FhirMapper {
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setName((!Objects.isNull(relatedPerson.getName()) && !relatedPerson.getName().isEmpty())
                 ? relatedPerson.getName().getFirst().getText() : null);
+        householdMemberDTO.setVersion(relatedPerson.getMeta().getVersionId());
+        householdMemberDTO.setLastUpdated(relatedPerson.getMeta().getLastUpdated());
         householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
         householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
         householdMemberDTO.setPhoneNumberCategory((!Objects.isNull(relatedPerson.getTelecom())
@@ -660,6 +662,8 @@ public class FhirMapper {
         String householdId = fhirUtils.getIdFromHistoryUrl(group.getId());
         householdDTO.setId(householdId);
         householdDTO.setName(group.getName());
+        householdDTO.setVersion(group.getMeta().getVersionId());
+        householdDTO.setLastUpdated(group.getMeta().getLastUpdated());
         householdDTO.setNoOfPeople(group.getQuantity());
         group.getIdentifier().forEach(identifier -> {
             if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)) {

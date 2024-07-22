@@ -46,4 +46,6 @@ public class EncounterDetailsDTO {
 
     private boolean isPrescribed;
 
+    private String villageId;
+
 }

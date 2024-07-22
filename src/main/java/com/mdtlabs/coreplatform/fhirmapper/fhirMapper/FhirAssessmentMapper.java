@@ -482,6 +482,15 @@ public class FhirAssessmentMapper {
             encounter.addIdentifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL).setValue(
                     String.valueOf(encounterDetails.getVisitNumber()));
         }
+
+        if (Objects.nonNull(encounterDetails.getVillageId())) {
+            if (!encounter.getIdentifier().stream().anyMatch(
+                    identifier -> identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                        .setValue(encounterDetails.getVillageId());
+            }
+        }
+
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
@@ -606,6 +615,7 @@ public class FhirAssessmentMapper {
                     .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
                     .setCode((answer ? Constants.YES_CODE : Constants.NO_CODE))
                     .setDisplay(answer ? Constants.YES : Constants.NO);
+            observation.getValueCodeableConcept().setText(answer ? Constants.YES : Constants.NO);
         } else if (!Objects.isNull(valueString)) {
             observation.getValueStringType().setValue(valueString);
         } else if (!Objects.isNull(date)) {
@@ -724,7 +734,7 @@ public class FhirAssessmentMapper {
                     .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
                     .setCode((value ? Constants.YES_CODE : Constants.NO_CODE))
                     .setDisplay(value ? Constants.YES : Constants.NO);
-            observationComponent.getValueCodeableConcept().setText(value ? "Yes" : "No");
+            observationComponent.getValueCodeableConcept().setText(value ? Constants.YES : Constants.NO);
             components.add(observationComponent);
         }
     }

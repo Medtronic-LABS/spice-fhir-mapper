@@ -32,4 +32,6 @@ public class AssessmentDTO {
 
     private String ancContactDetails;
 
+    private String villageId;
+
 }

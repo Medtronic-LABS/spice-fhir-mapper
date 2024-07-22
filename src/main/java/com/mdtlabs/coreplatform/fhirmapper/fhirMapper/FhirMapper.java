@@ -91,14 +91,17 @@ public class FhirMapper {
                             .equals(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
                         characteristicComponent.getValueCodeableConcept()
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedHandWashingFacilityWithSoap())));
+                        characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedHandWashingFacilityWithSoap() ? Constants.YES : Constants.NO);
                     } else if (characteristicComponent.getCode().getText()
                             .equals(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE)) {
                         characteristicComponent.getValueCodeableConcept()
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedAnImprovedLatrine())));
+                        characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedAnImprovedLatrine() ? Constants.YES : Constants.NO);
                     } else if (characteristicComponent.getCode().getText()
                             .equals(CodeDetailsConstants.OWNED_TREATED_BED_NET)) {
                         characteristicComponent.getValueCodeableConcept()
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedTreatedBedNet())));
+                        characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedTreatedBedNet() ? Constants.YES : Constants.NO);
                     }
                 }
             });
@@ -391,6 +394,7 @@ public class FhirMapper {
                 .addCoding(new Coding(FhirIdentifierConstants.FHIR_YES_NO_CODE,
                         value ? Constants.YES_CODE : Constants.NO_CODE,
                         value ? Constants.YES : Constants.NO));
+        groupCharacteristicComponent.getValueCodeableConcept().setText(value ? Constants.YES : Constants.NO);
         return groupCharacteristicComponent;
     }
 
@@ -469,7 +473,7 @@ public class FhirMapper {
         }
         if (null != patient.getTelecom() && null != patient.getTelecom().getFirst()) {
             patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
-            patientDTO.setPhoneNumber(getPhoneNumberCategory(patient.getTelecom().getFirst().getUse()));
+            patientDTO.setPhoneNumberCategory(getPhoneNumberCategory(patient.getTelecom().getFirst().getUse()));
         }
         if (null != patient.getBirthDate()) {
             patientDTO.setBirthDate(patient.getBirthDate());
@@ -559,7 +563,7 @@ public class FhirMapper {
             patientDTO.setVillage(relatedPerson.getAddress().getFirst().getCity());
         }
         if (!Objects.isNull(relatedPerson.getTelecom()) && !relatedPerson.getTelecom().isEmpty()) {
-            patientDTO.setPhoneNumber(getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()));
+            patientDTO.setPhoneNumberCategory(getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()));
         }
 
         setPregnancyExtension(relatedPerson, patientDTO);

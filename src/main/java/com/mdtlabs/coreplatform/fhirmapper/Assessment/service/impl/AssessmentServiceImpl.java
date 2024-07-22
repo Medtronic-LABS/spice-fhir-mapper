@@ -91,6 +91,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         assessmentDTO.getEncounter().setType(Constants.ASSESSMENT);
         assessmentDTO.getEncounter().setFollowUpId(Objects.nonNull(assessmentDTO.getFollowUp()) ?
                 assessmentDTO.getFollowUp().getId() : null);
+        assessmentDTO.getEncounter().setVillageId(assessmentDTO.getVillageId());
         String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
                 bundle, assessmentDTO.getAssessmentType(), null);
         assessmentDTO.setId(encounterId);

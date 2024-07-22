@@ -153,10 +153,11 @@ public class PatientServiceImpl implements PatientService {
             if (Constants.ZERO == patientRequestDTO.getSkip()) {
                 responseMap.put(Constants.TOTAL_COUNT, pregnantCount + patientTotalCount);
             }
-            if (!responseMap.isEmpty()) {
+            if (bundle.getTotal() > Constants.ZERO) {
                 return responseMap;
             } else {
-                int count = ((pregnantCount/patientRequestDTO.getLimit()) + Constants.ONE) * patientRequestDTO.getLimit();
+                int count = (pregnantCount == Constants.ZERO) ? Constants.ZERO :
+                        (pregnantCount / patientRequestDTO.getLimit() + Constants.ONE) * patientRequestDTO.getLimit();
                 patientRequestDTO.setSkip(patientRequestDTO.getSkip() - count);
                 if (Constants.ZERO == patientRequestDTO.getSkip()) {
                     patientRequestDTO.setReferencePatientId(String.valueOf(Constants.ZERO));
@@ -348,9 +349,11 @@ public class PatientServiceImpl implements PatientService {
         patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
         patientDetailsDTO.setMotherPatientId(householdMemberDTO.getMotherPatientId());
         if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
+            RequestDTO householdRequestDTO = new RequestDTO();
+            householdRequestDTO.setId(householdMemberDTO.getHouseholdId());
             HouseholdDTO householdDTO =
-                    householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
-            patientDetailsDTO.setHouseHoldId(householdDTO.getId());
+                    householdService.getHouseholdList(householdRequestDTO).stream().findFirst().orElse(null);
+            patientDetailsDTO.setHouseHoldId(householdMemberDTO.getHouseholdId());
             patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
             patientDetailsDTO.setVillage(householdDTO.getVillage());
             patientDetailsDTO.setLandmark(householdDTO.getLandmark());

@@ -767,8 +767,11 @@ public class HouseholdServiceImpl implements HouseholdService {
         HouseholdReferenceDTO householdReference = new HouseholdReferenceDTO();
         Map<String, String> location = new HashMap<>();
         Map<String, String> device = new HashMap<>();
-        Bundle bundle = getHouseholdByVillages(request.getVillageIds(), request.getLastSyncTime(),
-                request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
+        Bundle bundle = Objects.nonNull(request.getId()) ?
+                getHouseholdByIds(List.of(request.getId())) :
+                getHouseholdByVillages(request.getVillageIds(),
+                request.getLastSyncTime(), request.getCurrentSyncTime(), null,
+                        request.getSkip(), request.getLimit());
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Group)

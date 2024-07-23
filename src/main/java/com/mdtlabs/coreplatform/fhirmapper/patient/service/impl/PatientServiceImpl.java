@@ -121,74 +121,64 @@ public class PatientServiceImpl implements PatientService {
     public Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO) {
         Bundle bundle = new Bundle();
         Map<String, Object> responseMap = new HashMap<>();
-        Integer patientTotalCount = Constants.ZERO;
         String url = String.format(Constants.PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
                 patientRequestDTO.getSkip(), Constants.MEDICAL_REVIEW);
         List<String> villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
-
-        String pregnancyUrl = String.format(Constants.PREGNANT_PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
-                patientRequestDTO.getSkip());
-        pregnancyUrl = StringUtil.concatString(pregnancyUrl, String.format(Constants.PATIENT_IDENTIFIER,
-                String.join(Constants.COMMA, villageIdentifiers)), Constants.PATIENT_ACTIVE_STATUS);
         url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
-        List<String> existsIds = new ArrayList<>();
+        List<String> excludedServiceRequestList = new ArrayList<>();
         if (!Objects.isNull(patientRequestDTO.getReferencePatientId())) {
-            Bundle serviceRequestBundle = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null,
-                    Boolean.FALSE, null, Boolean.FALSE);
-            serviceRequestBundle.getEntry().forEach(entry -> {
-                existsIds.add(entry.getResource().getIdPart());
-            });
+            excludedServiceRequestList = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null, false, null, false)
+                    .getEntry().stream()
+                    .map(entry -> entry.getResource().getIdPart())
+                    .collect(Collectors.toList());
             url = StringUtil.concatString(url, String.format(Constants.PATIENT_REFERENCE_FILTER_PARAM,
-                    String.join(Constants.COMMA, existsIds)));
+                    String.join(Constants.COMMA, excludedServiceRequestList)));
         }
         String filterUrl = constructUrlWithFilter(patientRequestDTO);
         if (Constants.ZERO == patientRequestDTO.getSkip()) {
-            patientTotalCount = getPatientCount(patientRequestDTO, existsIds, filterUrl);
-            responseMap.put(Constants.TOTAL_COUNT, patientTotalCount);
+            responseMap.put(Constants.TOTAL_COUNT, getPatientCount(patientRequestDTO, excludedServiceRequestList, filterUrl));
         }
         if (Objects.isNull(patientRequestDTO.getFilter())) {
-            responseMap = getPregnantPatients(pregnancyUrl, bundle);
+            String pregnancyUrl = String.format(Constants.PREGNANT_PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
+                    patientRequestDTO.getSkip());
+            pregnancyUrl = StringUtil.concatString(pregnancyUrl, String.format(Constants.PATIENT_IDENTIFIER,
+                    String.join(Constants.COMMA, villageIdentifiers)), Constants.PATIENT_ACTIVE_STATUS);
+            List<PatientDTO> pregnantPatientList = getPregnantPatients(pregnancyUrl);
             Integer pregnantCount = getPregnantPatientCount(villageIdentifiers);
             if (Constants.ZERO == patientRequestDTO.getSkip()) {
-                responseMap.put(Constants.TOTAL_COUNT, pregnantCount + patientTotalCount);
+                responseMap.put(Constants.TOTAL_COUNT, (Integer)responseMap.get(Constants.TOTAL_COUNT) + pregnantCount);
             }
-            if (bundle.getTotal() > Constants.ZERO) {
+            if (pregnantPatientList.size() > Constants.ZERO) {
+                responseMap.put(Constants.PATIENT_LIST, pregnantPatientList);
+                responseMap.put(Constants.REFERENCE_PATIENT_ID, null);
                 return responseMap;
             } else {
-                int count = (pregnantCount == Constants.ZERO) ? Constants.ZERO :
-                        (pregnantCount / patientRequestDTO.getLimit() + Constants.ONE) * patientRequestDTO.getLimit();
-                patientRequestDTO.setSkip(patientRequestDTO.getSkip() - count);
-                if (Constants.ZERO == patientRequestDTO.getSkip()) {
-                    patientRequestDTO.setReferencePatientId(String.valueOf(Constants.ZERO));
-                }
+                double limit = patientRequestDTO.getLimit();
+                patientRequestDTO.setSkip(patientRequestDTO.getSkip() - (int) ((Math.ceil(pregnantCount / limit)) * limit));
                 url = String.format(Constants.PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
                         patientRequestDTO.getSkip(), Constants.MEDICAL_REVIEW);
-                url = StringUtil.concatString(url, Constants.PREGNANT_SEARCH_PARAM, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
+                url = StringUtil.concatString(url, Constants.PREGNANT_SEARCH_PARAM, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
+                        String.join(Constants.COMMA, villageIdentifiers)));
                 if (!Objects.isNull(patientRequestDTO.getReferencePatientId())) {
-                    Bundle serviceRequestBundle = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null,
-                            Boolean.FALSE, null, Boolean.FALSE);
-                    serviceRequestBundle.getEntry().forEach(entry -> {
-                        existsIds.add(entry.getResource().getIdPart());
-                    });
                     url = StringUtil.concatString(url, String.format(Constants.PATIENT_REFERENCE_FILTER_PARAM,
-                            String.join(Constants.COMMA, existsIds)));
+                            String.join(Constants.COMMA, excludedServiceRequestList)));
                 }
             }
         }
         url = !Constants.EMPTY_STRING.equals(filterUrl)
                 ? StringUtil.concatString(url, filterUrl)
                 : StringUtil.concatString(url, String.format(Constants.PATIENT_STATUS_FILTER_PARAM,
-                        String.join(Constants.COMMA, Constants.ACTIVE, Constants.ON_HOLD)));
+                String.join(Constants.COMMA, Constants.ACTIVE, Constants.ON_HOLD)));
         patientSearchWithFilter(url, patientRequestDTO, bundle);
-        List<PatientDTO> patientList = new ArrayList<>();
-        bundle.getEntry().forEach(entry -> {
-            if (ResourceType.Patient.equals(entry.getResource().getResourceType())) {
-                PatientDTO patientDTO = new PatientDTO();
-                Patient patient = (Patient) entry.getResource();
-                patientList.add(fhirMapper.toPatient(patient, patientDTO));
-            }
-        });
+        List<PatientDTO> patientList = bundle.getEntry().stream()
+                .filter(entry -> ResourceType.Patient.equals(entry.getResource().getResourceType()))
+                .map(entry -> {
+                    PatientDTO patientDTO = new PatientDTO();
+                    Patient patient = (Patient) entry.getResource();
+                    return fhirMapper.toPatient(patient, patientDTO);
+                })
+                .collect(Collectors.toList());
         responseMap.put(Constants.PATIENT_LIST, patientList);
         responseMap.put(Constants.REFERENCE_PATIENT_ID, patientList.isEmpty() ? null : patientList.getLast().getId());
         return responseMap;
@@ -1316,30 +1306,16 @@ public class PatientServiceImpl implements PatientService {
      * Gets pregnant patients from related person.
      *
      * @param pregnancyUrl url of pregnant patients.
-     * @param bundle
-     * @return Returns Map of pregnant patients.
+     * @return Returns List of pregnant patients.
      */
-    private Map<String, Object> getPregnantPatients(String pregnancyUrl, Bundle bundle) {
-        List<PatientDTO> patientList = new ArrayList<>();
-        Map<String, Object> responseMap = new HashMap<>();
-        getMergedBundle(getPatientListByUrl(pregnancyUrl), bundle);
-
-        // Check if the total number of entries is not equal to zero
-        if (bundle.getEntry().isEmpty()) {
-            return new HashMap<>();
-        }
-
-        bundle.getEntry().forEach(entry -> {
-            if (ResourceType.RelatedPerson.equals(entry.getResource().getResourceType())) {
-                PatientDTO patientDTO = new PatientDTO();
-                RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
-                fhirMapper.relatedPersonToPatient(relatedPerson, patientDTO);
-                patientList.add(fhirMapper.relatedPersonToPatient(relatedPerson, patientDTO));
-            }
-        });
-        responseMap.put(Constants.PATIENT_LIST, patientList);
-        responseMap.put(Constants.REFERENCE_PATIENT_ID, patientList.isEmpty() ? null : patientList.getLast().getId());
-        return responseMap;
+    private List<PatientDTO> getPregnantPatients(String pregnancyUrl) {
+        return getPatientListByUrl(pregnancyUrl).getEntry().stream()
+                .filter(entry -> ResourceType.RelatedPerson.equals(entry.getResource().getResourceType()))
+                .map(entry -> {
+                    RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
+                    return fhirMapper.relatedPersonToPatient(relatedPerson, new PatientDTO());
+                })
+                .collect(Collectors.toList());
     }
 
     /**

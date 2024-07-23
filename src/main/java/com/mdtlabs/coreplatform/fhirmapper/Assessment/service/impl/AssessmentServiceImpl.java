@@ -196,7 +196,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
-                    assessmentDTO.setReferralTicketType(Constants.ICCM);
+                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE, null);
                 }
                 break;

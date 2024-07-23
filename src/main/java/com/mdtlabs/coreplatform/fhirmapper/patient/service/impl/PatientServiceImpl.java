@@ -751,9 +751,9 @@ public class PatientServiceImpl implements PatientService {
                                                    boolean createRecord, boolean updatePrevious, Boolean isPregnant) {
         if (Constants.REFERRED.equalsIgnoreCase(referralTicketDTO.getPatientStatus()) && !Objects.isNull(
                 referralTicketDTO.getPatientId())) {
-            createPatient(referralTicketDTO.getPatientId(), bundle, referralTicketDTO.getProvenance());
+            Map<String, String> patientRefDetails = createPatient(referralTicketDTO.getPatientId(), bundle, referralTicketDTO.getProvenance());
+            referralTicketDTO.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         }
-
         String uuidServiceRequest = fhirUtils.getUniqueId();
         if (Objects.isNull(isPregnant)) {
             HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(

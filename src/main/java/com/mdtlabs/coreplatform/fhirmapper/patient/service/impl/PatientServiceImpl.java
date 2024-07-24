@@ -555,18 +555,15 @@ public class PatientServiceImpl implements PatientService {
         }
 
         if (Boolean.TRUE.equals(isPregnant)) {
-            if (Objects.isNull(dateValue) && !status.contains(Constants.PREGNANCY)) {
+            if (Objects.isNull(dateValue)) {
                 status = setIccmStatus(iccmStatus, Constants.PREGNANCY);
-            } else if (iccmStatus.isEmpty()) {
-                status = Constants.PREGNANCY;
             }
         } else {
             long weeks = DateUtil.daysSincePastInWeeks(dateValue);
-            if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN && !status.contains(Constants.POSTPARTUM)) {
+            if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN) {
                 status = setIccmStatus(iccmStatus, Constants.POSTPARTUM);
             } else if (!Objects.isNull(dateValue) && weeks > Constants.SEVEN &&
-                    DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN &&
-                    !status.contains(Constants.LACTATING)) {
+                    DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN) {
                 status = setIccmStatus(iccmStatus, Constants.LACTATING);
             } else {
                 status = iccmStatus;

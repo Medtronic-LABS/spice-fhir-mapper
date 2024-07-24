@@ -47,6 +47,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -391,14 +392,12 @@ public class FhirAssessmentMapper {
         }
         if (!Objects.isNull(weight)) {
             birthHistoryDTO.setBirthWeight(weight);
-            birthHistoryDTO.setBirthWeightCategory(
-                    weight < Constants.NORMAL_BIRTH_WEIGHT_VALUE ? Constants.LOW_BIRTH_WEIGHT : null);
+            birthHistoryDTO.setBirthWeightCategory(CommonUtil.birthWeight(weight));
         }
 
         if (!Objects.isNull(gestationalAge)) {
             birthHistoryDTO.setGestationalAge(gestationalAge);
-            birthHistoryDTO.setGestationalAgeCategory(
-                    gestationalAge < Constants.NORMAL_GESTATIONAL_AGE ? Constants.PREMATURE : null);
+            birthHistoryDTO.setGestationalAgeCategory(CommonUtil.gestationalAge(gestationalAge));
         }
         createVitalObservation(bundle, encounterDetailsDTO, Constants.BIRTH_HISTORY, birthHistoryDTO,
                 encounterDetailsDTO.getPatientReference());

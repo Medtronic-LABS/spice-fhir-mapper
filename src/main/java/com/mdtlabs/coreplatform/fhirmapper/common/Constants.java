@@ -24,6 +24,7 @@ public class Constants {
     public static final String VERTICAL_BAR = "|";
     public static final String HIGHFIN = "-";
     public static final int ZERO = 0;
+    public static final Long ZERO_LONG = 0L;
     public static final int SIXTY = 60;
     public static final int TWO = 2;
     public static final double NORMAL_BIRTH_WEIGHT_VALUE = 2.5;

@@ -338,6 +338,7 @@ public class PatientServiceImpl implements PatientService {
             requestDTO.setType(null);
             patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
         }
+        patientDetailsDTO.setVillage(householdMemberDTO.getVillage());
         patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
         patientDetailsDTO.setMotherPatientId(householdMemberDTO.getMotherPatientId());
         if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
@@ -347,7 +348,6 @@ public class PatientServiceImpl implements PatientService {
                     householdService.getHouseholdList(householdRequestDTO).stream().findFirst().orElse(null);
             patientDetailsDTO.setHouseHoldId(householdMemberDTO.getHouseholdId());
             patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
-            patientDetailsDTO.setVillage(householdDTO.getVillage());
             patientDetailsDTO.setLandmark(householdDTO.getLandmark());
         }
         if (patientDetailsDTO.getGender().equalsIgnoreCase(Constants.FEMALE)) {

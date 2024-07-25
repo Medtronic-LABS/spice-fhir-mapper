@@ -227,11 +227,17 @@ public class HouseholdServiceImpl implements HouseholdService {
         HealthFacilityRequestDTO healthFacilityDTO =
                 adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
                         CommonUtil.getClient(), healthFacilityRequest);
+        Long sequence = Constants.ZERO_LONG;
+        for (HouseholdMemberSequenceDTO sequenceDTO: getHouseholdMemberSequenceByVillage(sequenceRequest)) {
+            if (sequenceDTO.getUserId().equals(householdMemberDTO.getProvenance().getSpiceUserId().toString())) {
+                sequence = sequenceDTO.getSequence();
+                break;
+            }
+        }
         householdMemberDTO.setPatientId(generatePatientId(Integer.parseInt(healthFacilityDTO.getChiefdom().getCode()),
                 Integer.parseInt(householdMemberDTO.getVillageId()),
                 householdMemberDTO.getProvenance().getSpiceUserId(),
-                !getHouseholdMemberSequenceByVillage(sequenceRequest).isEmpty() ?
-                        getHouseholdMemberSequenceByVillage(sequenceRequest).getFirst().getSequence() : 0));
+                sequence));
     }
 
     /**

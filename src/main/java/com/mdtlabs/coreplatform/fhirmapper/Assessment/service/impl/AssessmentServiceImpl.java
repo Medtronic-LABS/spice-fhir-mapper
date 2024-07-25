@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -152,8 +153,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createANCObservation(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
                     if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE && !skipPreviousUpdate) {
-                        closePncDetails(assessmentDTO, bundle);
-                        skipPreviousUpdate = Boolean.TRUE;
+                        PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
+                        if (Objects.nonNull(pregnancyInfo.getPncVisitNo())
+                                || Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo())) {
+                            closeAncDetails(assessmentDTO, bundle);
+                            skipPreviousUpdate = Boolean.TRUE;
+                        }
                     }
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate, Boolean.TRUE);
@@ -169,8 +174,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                             assessmentDTO.getEncounter().getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
                     if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
-                        closeAncDetails(assessmentDTO, bundle);
-                        skipPreviousUpdate = Boolean.TRUE;
+                        PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
+                        if (Objects.nonNull(pregnancyInfo.getAncVisitNo())
+                                || Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo())) {
+                            closeAncDetails(assessmentDTO, bundle);
+                            skipPreviousUpdate = Boolean.TRUE;
+                        }
                     }
                     createSummary(assessmentDTO, bundle);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate, Boolean.FALSE);
@@ -1061,6 +1070,18 @@ public class AssessmentServiceImpl implements AssessmentService {
                 CodeDetailsConstants.SLEEPS_UNDER_BED_NET,
                 componentComponents);
         return componentComponents;
+    }
+
+    /**
+     * Get patient vitals information from member
+     *
+     * @param memberId - member Id
+     * @return Pregnancy Info map
+     */
+    private PregnancyInfo getPatientVitals(String memberId) {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId(memberId);
+        return patientService.getPatientVitals(request);
     }
 
 }

@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -197,8 +198,12 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     medicalReviewDTO.getPregnancyDetails().getWeight(), medicalReviewDTO.getEncounter().getPatientReference());
         }
 
-        if (medicalReviewDTO.getEncounter().getVisitNumber() == 1) {
-            closePncDetails(medicalReviewDTO, bundle);
+        if (medicalReviewDTO.getEncounter().getVisitNumber() == Constants.ONE) {
+            PregnancyInfo pregnancyInfo = getPatientVitals(medicalReviewDTO.getEncounter().getMemberId());
+            if (Objects.nonNull(pregnancyInfo.getPncVisitNo())
+                    || Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo())) {
+                closePncDetails(medicalReviewDTO, bundle);
+            }
         }
 
         if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getHeight())) {
@@ -484,6 +489,19 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             pregnancySummary.setDateOfReview(encounter.getPeriod().getStart());
         }
         return pregnancySummary;
+    }
+
+
+    /**
+     * Get patient vitals information from member
+     *
+     * @param memberId - member Id
+     * @return Pregnancy Info map
+     */
+    private PregnancyInfo getPatientVitals(String memberId) {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId(memberId);
+        return patientService.getPatientVitals(request);
     }
 
 }

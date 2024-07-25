@@ -229,5 +229,15 @@ public class PatientController {
         patientService.updateReferralTicketByMemberId(request, null);
     }
 
+    /**
+     * Get patient vitals information from member
+     *
+     * @param request - request data
+     * @return Pregnancy Info map
+     */
+    @PostMapping("/get-patient-vitals")
+    public PregnancyInfo getPatientVitals(@RequestBody RequestDTO request) {
+        return patientService.getPatientVitals(request);
+    }
 
 }

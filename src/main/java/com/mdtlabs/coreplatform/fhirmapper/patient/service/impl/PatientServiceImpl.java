@@ -1101,6 +1101,17 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * Get patient vitals information from member
+     *
+     * @param request - request data
+     * @return Pregnancy Info map
+     */
+    public PregnancyInfo getPatientVitals(RequestDTO request) {
+        Map<String, PregnancyInfo> pregnancyInfo = getPregnancyInfoFromPatientVitals(List.of(request.getMemberId()));
+        return pregnancyInfo.get(request.getMemberId());
+    }
+
+    /**
      * Get pregnancy information from patient vital observations
      *
      * @param memberIds List of member Ids

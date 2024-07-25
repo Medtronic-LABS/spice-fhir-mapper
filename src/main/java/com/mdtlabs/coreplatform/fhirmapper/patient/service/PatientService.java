@@ -1,10 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
@@ -198,8 +196,16 @@ public interface PatientService {
      * Get Patient Pregnancy Details
      *
      * @param memberIds
-     * @return
+     * @return Map of PregnancyInfo
      */
     Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds);
+
+    /**
+     * Get patient vitals information from member
+     *
+     * @param request - request data
+     * @return Pregnancy Info map
+     */
+    PregnancyInfo getPatientVitals(RequestDTO request);
 
 }

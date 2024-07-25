@@ -63,7 +63,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     /**
      * Get Signs from Observation
      *
-     * @param observation   Observation Object
+     * @param observation Observation Object
      * @return List of signs
      */
     private List<String> getSignsFromObservation(Observation observation) {
@@ -120,16 +120,16 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.PRESENTING_COMPLAINTS,
                 pncMedicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplains)) {
-                fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
-                        pncMedicalReviewDTO.getEncounter().getProvenance());
+            fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
+                    pncMedicalReviewDTO.getEncounter().getProvenance());
         }
         Observation systemicExamination = fhirAssessmentMapper.createSignsObservation(
                 pncMedicalReviewDTO.getSystemicExaminations(), pncMedicalReviewDTO.getEncounter(),
                 Constants.SYSTEMIC_EXAMINATIONS,
                 pncMedicalReviewDTO.getSystemicExaminationsNotes());
         if (!Objects.isNull(systemicExamination)) {
-                fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
-                        pncMedicalReviewDTO.getEncounter().getProvenance());
+            fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
+                    pncMedicalReviewDTO.getEncounter().getProvenance());
         }
         if (!Objects.isNull(pncMedicalReviewDTO.getBreastCondition()) ||
                 !Objects.isNull(pncMedicalReviewDTO.getInvolutionsOfTheUterus())) {
@@ -226,8 +226,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.PRESENTING_COMPLAINTS,
                 pncMedicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplains)) {
-                fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
-                        pncMedicalReviewDTO.getEncounter().getProvenance());
+            fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
+                    pncMedicalReviewDTO.getEncounter().getProvenance());
         }
 
         Observation systemicExamination = fhirAssessmentMapper.createSignsObservation(
@@ -284,7 +284,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.CONGENITAL_DETECT, observationPncSystem.getComponent());
         fhirAssessmentMapper.createObservationComponent(pncMedicalReviewDTO.getCordExamination(),
                 Constants.CORD_EXAMINATION, observationPncSystem.getComponent());
-                fhirAssessmentMapper.addObservationToBundle(observationPncSystem, bundle,
+        fhirAssessmentMapper.addObservationToBundle(observationPncSystem, bundle,
                 pncMedicalReviewDTO.getEncounter().getProvenance());
     }
 

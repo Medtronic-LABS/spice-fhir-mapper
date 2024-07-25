@@ -84,7 +84,7 @@ public class Constants {
     public static final String RMNCH = "RMNCH";
     public static final String RMNCH_VISIT_DATE = "RMNCHVisitDate";
     public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
-    public static final String ANC_MEDICAL_REVIEW= "AncMedicalReview";
+    public static final String ANC_MEDICAL_REVIEW = "AncMedicalReview";
     public static final String PNC_MEDICAL_REVIEW = "PncMedicalReview";
     public static final String PNC_MOTHER_MEDICAL_REVIEW = "PncMotherMedicalReview";
     public static final String MOTHER_ALIVE = "MotherAlive";
@@ -310,7 +310,7 @@ public class Constants {
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
             "&status=preliminary&_count=9999";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
-            "&requisition=%s|%s&performer=%s" ;
+            "&requisition=%s|%s&performer=%s";
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s";
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String LAST_SYNC_OBSERVATION_QUERY_PARAMS = "_has:Observation:performer:_lastUpdated=gt%s";
@@ -326,7 +326,7 @@ public class Constants {
     public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
             "&clinical-status:code=active&_count=9999";
 
-    public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY =  "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=9999";
+    public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY = "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=9999";
     public static final String ICCM_UNDER_2M = "iccm-under-2M";
     public static final String UNDER_TWO_MONTHS_DIAGNOSIS = "UnderTwoMonths";
     public static final String UNDER_FIVE_YEARS_DIAGNOSIS = "UnderFiveYears";
@@ -346,8 +346,8 @@ public class Constants {
     public static final String TYPE = "type";
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
     public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
-    public static final String GET_PRESCRIPTION_BY_ENCOUNTER_QUERY  = "MedicationRequest?encounter=Encounter/%s&status=%s&_count=9999&_sort=-_id";
-    public static final String MEDICATION_REQUEST_HISTORY  = "MedicationRequest/%s/_history?_count=9999";
+    public static final String GET_PRESCRIPTION_BY_ENCOUNTER_QUERY = "MedicationRequest?encounter=Encounter/%s&status=%s&_count=9999&_sort=-_id";
+    public static final String MEDICATION_REQUEST_HISTORY = "MedicationRequest/%s/_history?_count=9999";
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
@@ -365,6 +365,7 @@ public class Constants {
 
     public static final String THREE_DIGIT_FORMAT_SPECIFIER = "%03d";
     public static final String FOUR_DIGIT_FORMAT_SPECIFIER = "%04d";
+
     private Constants() {
 
     }

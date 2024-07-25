@@ -27,7 +27,7 @@ public class PatientRequestDTO {
     private String status;
 
     private String villageId;
-    
+
     private int page;
 
     private int count;

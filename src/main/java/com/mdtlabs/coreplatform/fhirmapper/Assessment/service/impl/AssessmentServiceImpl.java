@@ -240,8 +240,9 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     /**
      * Close previous PNC details
+     *
      * @param assessmentDTO Assessment Details
-     * @param bundle Bundle object
+     * @param bundle        Bundle object
      */
     private void closePncDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
         fhirAssessmentMapper.updateVitalObservationsStatus(
@@ -363,14 +364,15 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     /**
      * Update Previous EncounterDetails
-     * @param category Ticket Category
-     * @param reason Ticket reason
-     * @param memberId member
+     *
+     * @param category      Ticket Category
+     * @param reason        Ticket reason
+     * @param memberId      member
      * @param provenanceDTO Provenance Details
-     * @param encounterId patient Status
+     * @param encounterId   patient Status
      */
     private RequestDTO getRequestDto(String category, String reason, String memberId,
-                                                ProvenanceDTO provenanceDTO, String encounterId) {
+                                     ProvenanceDTO provenanceDTO, String encounterId) {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setCategory(category);
         requestDTO.setMemberId(memberId);
@@ -384,8 +386,9 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     /**
      * Create referral Ticket for assessment
+     *
      * @param assessmentDTO Assessment Details
-     * @param bundle Bundle object
+     * @param bundle        Bundle object
      */
     private void createReferralTicketForAssessment(AssessmentDTO assessmentDTO, Bundle bundle, Boolean pregnant) {
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO, null,

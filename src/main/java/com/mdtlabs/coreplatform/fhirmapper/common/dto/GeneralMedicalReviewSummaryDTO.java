@@ -36,7 +36,7 @@ public class GeneralMedicalReviewSummaryDTO {
     private ProvenanceDTO provenance;
 
     public EncounterDetailsDTO getEncounter() {
-        EncounterDetailsDTO  encounterDetailsDTO = new EncounterDetailsDTO();
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
         encounterDetailsDTO.setId(this.id);
         encounterDetailsDTO.setProvenance(this.provenance);
         encounterDetailsDTO.setMemberId(this.memberId);

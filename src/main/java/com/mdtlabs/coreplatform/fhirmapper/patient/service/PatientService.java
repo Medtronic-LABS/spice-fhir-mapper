@@ -38,7 +38,7 @@ public interface PatientService {
      *
      * @param patientRequestDTO A PatientRequestDTO objects.
      * @return The method is returning a List of PatientDTO object.
-    */
+     */
     Map<String, Object> searchPatient(PatientRequestDTO patientRequestDTO);
 
     /**
@@ -51,6 +51,7 @@ public interface PatientService {
 
     /**
      * Get Patient status by PatientId
+     *
      * @param requestDTO patient Id
      * @return List of Status
      */
@@ -58,6 +59,7 @@ public interface PatientService {
 
     /**
      * Update Patient Status by PatientId
+     *
      * @param requestDTO patient id and Details
      * @return FHIR response object
      */
@@ -67,17 +69,17 @@ public interface PatientService {
      * Create new Patient FHIR
      *
      * @param patientId member Details
-     * @param bundle Bundle Object
-     *
+     * @param bundle    Bundle Object
      * @return Patient reference
      */
     public Map<String, String> createPatient(String patientId, Bundle bundle, ProvenanceDTO provenanceDTO);
 
     /**
      * Get Patient Referral Ticket by PatientId
-     * @param patientId patient Id
+     *
+     * @param patientId        patient Id
      * @param serviceRequestId service Request Id
-     * @param type type of the Ticket
+     * @param type             type of the Ticket
      * @return List of Tickets
      */
     public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId, String type,
@@ -101,18 +103,18 @@ public interface PatientService {
      * @return List of Tickets
      */
     public ReferralDetailsDTO createReferralTicketForMedicalReview(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
-                                                   boolean createRecord, boolean updatePrevious);
+                                                                   boolean createRecord, boolean updatePrevious);
 
     /**
      * Creates patient diagnosis.
-     * 
+     *
      * @param diagnosis
      */
     void createDiagnosis(DiagnosisDTO diagnosis);
 
     /**
      * Gets a patient diagnosis.
-     * 
+     *
      * @param request
      * @return
      */
@@ -176,10 +178,10 @@ public interface PatientService {
      * If the Patient resource is not found in the Bundle, it fetches the Patient from the FHIR server using the patient's ID.
      * It also updates the pregnancy status of a RelatedPerson resource associated with the patient.
      *
-     * @param bundle The FHIR Bundle in which the Patient resource's pregnancy status is to be updated.
+     * @param bundle          The FHIR Bundle in which the Patient resource's pregnancy status is to be updated.
      * @param pregnancyStatus The new pregnancy status to be set.
-     * @param provenanceDTO The Provenance data to be associated with the update operation.
-     * @param patientId The ID of the patient whose pregnancy status is to be updated.
+     * @param provenanceDTO   The Provenance data to be associated with the update operation.
+     * @param patientId       The ID of the patient whose pregnancy status is to be updated.
      */
     void updatePregnancyStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
                                String patientId);
@@ -194,7 +196,8 @@ public interface PatientService {
 
     /**
      * Get Patient Pregnancy Details
-      * @param memberIds
+     *
+     * @param memberIds
      * @return
      */
     Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds);

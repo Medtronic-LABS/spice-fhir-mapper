@@ -39,7 +39,7 @@ public interface MedicalReviewPregnancyANCService {
      * @param medicalReviewDTO The medical review DTO containing the data for setting observations.
      * @return ResponseEntity containing the response DTO indicating the result of the operation.
      */
-     Map<String, String> createMedicalReview(@RequestBody MedicalReviewPregnancyDTO medicalReviewDTO);
+    Map<String, String> createMedicalReview(@RequestBody MedicalReviewPregnancyDTO medicalReviewDTO);
 
 
     /**
@@ -55,6 +55,7 @@ public interface MedicalReviewPregnancyANCService {
 
     /**
      * get Patient Latest Weight
+     *
      * @param requestDTO Request Details
      * @return weight
      */
@@ -62,6 +63,7 @@ public interface MedicalReviewPregnancyANCService {
 
     /**
      * get Patient Latest Bp values
+     *
      * @param requestDTO Request Details
      * @return Bp values
      */
@@ -69,7 +71,7 @@ public interface MedicalReviewPregnancyANCService {
 
     /**
      * Gets Last encounter details.
-     * 
+     *
      * @param request
      * @return MedicalReviewPregnancySummaryDetailsDTO
      */

@@ -46,7 +46,7 @@ public interface PrescriptionRequestService {
 
     /**
      * Get prescription history by prescriptionId.
-     * 
+     *
      * @param request
      * @return List<PrescriptionDTO> list of PrescriptionDTO
      */

@@ -13,7 +13,7 @@ import java.util.List;
  * @author Nanthinee sugumar Created on April 24, 2024.
  */
 @Data
-public class  MotherDTO {
+public class MotherDTO {
 
     private String id;
 

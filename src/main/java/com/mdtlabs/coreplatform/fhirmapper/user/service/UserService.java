@@ -8,8 +8,11 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityReq
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
 
 /**
+ * Interface for user-related operations in a FHIR server context.
  * <p>
- * Interface that contains methods which are related to Mobile Users
+ * Provides methods for creating, updating, and deleting user and organization records within a FHIR server.
+ * This includes operations for both individual users and health facility organizations, allowing for the management
+ * of user data and associated health facilities in compliance with FHIR standards.
  * </p>
  *
  * @author Ragul Venkatesan
@@ -63,30 +66,44 @@ public interface UserService {
     HealthFacilityRequestDTO updateOrganization(HealthFacilityRequestDTO healthFacilityRequestDTO);
 
     /**
-     * Deactivate a user in the FHIR server.
+     * Deactivates a user in the FHIR server.
+     * <p>
+     * This method deactivates a user's record in the FHIR server based on the provided user ID.
+     * </p>
      *
      * @param userId The ID of the user to be deactivated.
      */
     void deleteUser(String userId);
 
     /**
-     * Deactivate an organization in the FHIR server.
+     * Deactivates an organization in the FHIR server.
+     * <p>
+     * This method deactivates an organization's record in the FHIR server based on the provided organization ID.
+     * </p>
      *
      * @param organizationId The ID of the organization to be deactivated.
      */
     void deleteOrganization(String organizationId);
 
     /**
-     * Deactivate a list user in the FHIR server.
-     * 
-     * @param userIds
+     * Deactivates a list of users in the FHIR server.
+     * <p>
+     * This method deactivates multiple user records in the FHIR server based on the provided list of user IDs.
+     * </p>
+     *
+     * @param userIds The list of user IDs to be deactivated.
      */
     void deleteUsers(List<String> userIds);
 
     /**
-     * get user by userId
+     * Retrieves a user by their ID from the FHIR server.
+     * <p>
+     * This method fetches a user's details from the FHIR server based on the provided user ID. It returns a
+     * {@link Practitioner} object containing the user's details.
+     * </p>
      *
-     * @param userId
+     * @param userId The ID of the user to retrieve.
+     * @return The details of the retrieved user.
      */
     Practitioner getUserById(String userId);
 }

@@ -66,10 +66,13 @@ public class MedicalReviewController {
     private HistoryService historyService;
 
     /**
-     * create medical Review
+     * Creates a general medical review.
+     * <p>
+     * This endpoint accepts a DTO containing patient information and creates a general medical review.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReviewId
+     * @param requestDTO DTO containing patient information.
+     * @return A map containing the ID of the created medical review.
      */
     @PostMapping("/iccm-general/create")
     public Map<String, String> createGeneralMedicalReview(@RequestBody GeneralMedicalReviewDTO requestDTO) {
@@ -77,10 +80,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Retrieves the details of a general medical review based on the provided request data.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the patient's ID and reference,
+     * and returns a {@link GeneralMedicalReviewSummaryDetailsDTO} containing the details of the general medical review.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID and reference.
+     * @return A {@link GeneralMedicalReviewSummaryDetailsDTO} with the details of the general medical review.
      */
     @PostMapping("/iccm-general/details")
     public GeneralMedicalReviewSummaryDetailsDTO getMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
@@ -88,10 +95,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * create medical Review.
+     * Creates a medical review for patients under 2 months old.
+     * <p>
+     * This endpoint accepts a {@link UnderFiveIccmDTO} containing patient details and assessment name,
+     * and creates a medical review specifically for patients under 2 months old.
+     * </p>
      *
-     * @param iccmdto patient id and Details
-     * @return MedicalReviewId
+     * @param iccmdto The {@link UnderFiveIccmDTO} containing patient details and the assessment name.
+     * @return A {@link Map} containing the ID of the created medical review.
      */
     @PostMapping("/iccm-under-2months/create")
     public Map<String, String> createICCMUnder2months(@RequestBody UnderFiveIccmDTO iccmdto) {
@@ -100,10 +111,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Retrieves the summary details of a medical review for patients under 2 months old.
+     * <p>
+     * This endpoint processes a POST request containing a {@link MedicalReviewRequestDTO} with the patient's ID,
+     * and returns an {@link IccmResponseDTO} containing the summary details of the medical review for patients under 2 months old.
+     * </p>
      *
-     * @param request patient id and Details
-     * @return MedicalReview Details
+     * @param request The {@link MedicalReviewRequestDTO} containing the patient's ID and assessment name.
+     * @return An {@link IccmResponseDTO} with the summary details of the medical review.
      */
     @PostMapping("/iccm-under-2months/details")
     public IccmResponseDTO getIccmUnder2MSummary(@RequestBody MedicalReviewRequestDTO request) {
@@ -112,10 +127,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * create medical Review.
+     * Creates a medical review for patients under 5 years old.
+     * <p>
+     * This endpoint accepts a {@link UnderFiveIccmDTO} containing patient details and assessment name,
+     * and creates a medical review specifically for patients under 5 years old.
+     * </p>
      *
-     * @param iccmdto patient id and Details
-     * @return MedicalReviewId
+     * @param iccmdto The {@link UnderFiveIccmDTO} containing patient details and the assessment name.
+     * @return A {@link Map} containing the ID of the created medical review.
      */
     @PostMapping("/iccm-under-5years/create")
     public Map<String, String> createICCMUnder5Years(@RequestBody UnderFiveIccmDTO iccmdto) {
@@ -124,10 +143,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Retrieves the summary details of a medical review for patients under 5 years old.
+     * <p>
+     * This endpoint processes a POST request containing a {@link MedicalReviewRequestDTO} with the patient's ID,
+     * and returns an {@link IccmResponseDTO} containing the summary details of the medical review for patients under 5 years old.
+     * </p>
      *
-     * @param request patient id and Details
-     * @return MedicalReview Details
+     * @param request The {@link MedicalReviewRequestDTO} containing the patient's ID and assessment name.
+     * @return An {@link IccmResponseDTO} with the summary details of the medical review.
      */
     @PostMapping("/iccm-under-5years/details")
     public IccmResponseDTO getIccmUnder2YSummary(@RequestBody MedicalReviewRequestDTO request) {
@@ -136,10 +159,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Creates summary details for a general medical review.
+     * <p>
+     * This endpoint processes a POST request containing a {@link GeneralMedicalReviewSummaryDTO},
+     * and saves the summary details for a general medical review.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param requestDTO The {@link GeneralMedicalReviewSummaryDTO} containing the summary details to be saved.
+     * @return A {@link GeneralMedicalReviewSummaryDTO} containing the saved summary details.
      */
     @PostMapping("/summary-create")
     public GeneralMedicalReviewSummaryDTO createSummaryDetails(@RequestBody GeneralMedicalReviewSummaryDTO requestDTO) {
@@ -147,13 +174,17 @@ public class MedicalReviewController {
     }
 
     /**
-     * create Medical Review ICCM general Summary for mother and Neonate.
+     * Creates a medical review summary for a mother and neonate.
+     * <p>
+     * This endpoint processes a POST request containing a {@link MotherAndNeonateSummaryDTO} with medical review details,
+     * and creates a summary for a mother and neonate medical review. It requires authentication and client information
+     * provided via headers.
+     * </p>
      *
-     * @param token auth Token
-     * @param client auth Client
-     * @param requestDTO List of Medical Review Details
-     * @return List of MedicalReviewSummaryDTO
-     *
+     * @param token      The authentication token provided in the "Authorization" header.
+     * @param client     The client information provided in the "client" header.
+     * @param requestDTO The {@link MotherAndNeonateSummaryDTO} containing the list of medical review details.
+     * @return A {@link MotherAndNeonateSummaryDTO} containing the details of the created summary.
      */
     @PostMapping("/medical-review/mother-neonate/summary-create")
     public MotherAndNeonateSummaryDTO createMotherAndNeonateMedicalReviewSummary(
@@ -164,10 +195,14 @@ public class MedicalReviewController {
 
 
     /**
-     * Get History of Medical Review
+     * Retrieves the history of medical reviews based on the provided request data.
+     * <p>
+     * This endpoint processes a POST request containing a {@link MedicalReviewRequestDTO} with the patient's ID and details,
+     * and returns a {@link MedicalReviewHistoryDTO} containing the history of medical reviews.
+     * </p>
      *
-     * @param medicalReviewRequestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param medicalReviewRequestDTO The {@link MedicalReviewRequestDTO} containing the patient's ID and details.
+     * @return A {@link MedicalReviewHistoryDTO} with the history of medical reviews.
      */
     @PostMapping("/history")
     public MedicalReviewHistoryDTO getMedicalReviewHistory(@RequestBody MedicalReviewRequestDTO medicalReviewRequestDTO) {
@@ -175,10 +210,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get PNC History of Medical Review of Child
+     * Retrieves the postnatal care (PNC) history of medical reviews for a child.
+     * <p>
+     * This endpoint processes a POST request containing a {@link MedicalReviewRequestDTO} with the patient's ID and details,
+     * and returns a {@link MedicalReviewHistoryDTO} containing the PNC history of medical reviews for the child.
+     * </p>
      *
-     * @param medicalReviewRequestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param medicalReviewRequestDTO The {@link MedicalReviewRequestDTO} containing the patient's ID and details.
+     * @return A {@link MedicalReviewHistoryDTO} with the PNC history of medical reviews for the child.
      */
     @PostMapping("/pnc-history")
     public MedicalReviewHistoryDTO getMedicalReviewPncHistory(@RequestBody MedicalReviewRequestDTO medicalReviewRequestDTO) {
@@ -186,12 +225,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Endpoint for saving medical review data.
-     * This method handles HTTP POST requests to save medical review data.
-     * It receives a medical review DTO containing the medical review data in the request body.
+     * Creates a medical review for antenatal care pregnancy.
+     * <p>
+     * This endpoint processes a POST request containing a {@link MedicalReviewPregnancyDTO} with the medical review data,
+     * and creates a medical review for antenatal care pregnancy.
+     * </p>
      *
-     * @param requestDTO The medical review DTO containing the medical review data to be saved.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
+     * @param requestDTO The {@link MedicalReviewPregnancyDTO} containing the medical review data to be saved.
+     * @return A {@link Map} indicating the result of the operation.
      */
     @PostMapping("/anc-pregnancy/create")
     public Map<String, String> createGeneralMedicalReview(@RequestBody MedicalReviewPregnancyDTO requestDTO) {
@@ -199,10 +240,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * POST endpoint to retrieve pregnancy summary details for antenatal care.
+     * Retrieves pregnancy summary details for antenatal care.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the unique identifier for the medical review,
+     * and returns a {@link MedicalReviewPregnancySummaryDetailsDTO} containing pregnancy summary details for antenatal care.
+     * </p>
      *
-     * @param requestDTO The unique identifier for the medical review.
-     * @return MedicalReviewPregnancySummaryDetailsDTO containing pregnancy summary details.
+     * @param requestDTO The {@link RequestDTO} containing the unique identifier for the medical review.
+     * @return A {@link MedicalReviewPregnancySummaryDetailsDTO} containing pregnancy summary details.
      */
     @PostMapping("/anc-pregnancy/details")
     public MedicalReviewPregnancySummaryDetailsDTO getPregnancyMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
@@ -213,10 +258,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Creates a postnatal care (PNC) medical review.
+     * <p>
+     * This endpoint processes a POST request containing a {@link PncMedicalReviewDTO} with the PNC medical review data,
+     * and creates a PNC medical review.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param requestDTO The {@link PncMedicalReviewDTO} containing the PNC medical review data to be saved.
+     * @return A {@link Map} indicating the result of the operation.
      */
     @PostMapping("/pnc/create")
     public Map<String, String> createPnc(@RequestBody PncMedicalReviewDTO requestDTO) {
@@ -224,10 +273,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Retrieves details of a postnatal care (PNC) medical review.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the patient's ID and child's ID,
+     * and returns a {@link PncMedicalReviewDTO} containing the details of the PNC medical review.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID and child's ID.
+     * @return A {@link PncMedicalReviewDTO} with the details of the PNC medical review.
      */
     @PostMapping("/pnc/details")
     public PncMedicalReviewDTO getPncDetails(@RequestBody RequestDTO requestDTO) {
@@ -236,27 +289,44 @@ public class MedicalReviewController {
     }
 
     /**
-     * Handles POST requests to create a new record for a mother and neonate.
+     * Creates a new record for a mother and neonate.
+     * <p>
+     * This endpoint processes a POST request containing a {@link MotherNeonateDTO} with data about the mother and neonate,
+     * and creates a new record for them.
+     * </p>
      *
-     * @param requestDTO The DTO containing data about the mother and neonate.
-     * @return A DTO representing the newly created record.
+     * @param requestDTO The {@link MotherNeonateDTO} containing data about the mother and neonate.
+     * @return A {@link Map} representing the newly created record.
      */
     @PostMapping("/labour-mother-neonate/create")
     public Map<String, String> createLabourMotherAndNeonateMedicalReview(@RequestBody MotherNeonateDTO requestDTO) {
         return labourService.createLabourMotherAndNeonateMedicalReview(requestDTO);
     }
 
-
+    /**
+     * Retrieves details of a record for a mother and neonate.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the request data,
+     * and returns a {@link MotherNeonateDTO} containing the details of the record for the mother and neonate.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the request data.
+     * @return A {@link MotherNeonateDTO} with the details of the record for the mother and neonate.
+     */
     @PostMapping("/labour-mother-neonate/details")
-    MotherNeonateDTO getLabourMotherAndNeonateDetails(@RequestBody RequestDTO requestDTO){
+    MotherNeonateDTO getLabourMotherAndNeonateDetails(@RequestBody RequestDTO requestDTO) {
         return labourService.getLabourMotherAndNeonateDetails(requestDTO);
     }
 
     /**
-     * Get medical Review Details
+     * Creates a blood pressure observation.
+     * <p>
+     * This endpoint processes a POST request containing an {@link ObservationDTO} with the blood pressure data,
+     * and creates a blood pressure observation.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param requestDTO The {@link ObservationDTO} containing the blood pressure data.
+     * @return An {@link ObservationDTO} indicating the result of the operation.
      */
     @PostMapping("/bp/create")
     public ObservationDTO createBp(@RequestBody ObservationDTO requestDTO) {
@@ -265,10 +335,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Creates a weight observation.
+     * <p>
+     * This endpoint processes a POST request containing an {@link ObservationDTO} with the weight data,
+     * and creates a weight observation.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param requestDTO The {@link ObservationDTO} containing the weight data.
+     * @return An {@link ObservationDTO} indicating the result of the operation.
      */
     @PostMapping("/weight/create")
     public ObservationDTO createWeight(@RequestBody ObservationDTO requestDTO) {
@@ -277,10 +351,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Retrieves the weight of a patient.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the patient's ID,
+     * and returns a {@link Map} containing the weight of the patient.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A {@link Map} containing the weight of the patient.
      */
     @PostMapping("/weight")
     public Map<String, Double> getWeight(@RequestBody RequestDTO requestDTO) {
@@ -289,10 +367,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get medical Review Details
+     * Retrieves the blood pressure of a patient.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the patient's ID,
+     * and returns a {@link Map} containing the blood pressure of the patient.
+     * </p>
      *
-     * @param requestDTO patient id and Details
-     * @return MedicalReview Details
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A {@link Map} containing the blood pressure of the patient.
      */
     @PostMapping("/bp")
     public Map<String, Double> getBp(@RequestBody RequestDTO requestDTO) {
@@ -301,10 +383,14 @@ public class MedicalReviewController {
     }
 
     /**
-     * Get Birth-History Details
+     * Retrieves the birth history details based on the provided encounter ID.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the encounter ID,
+     * and returns a {@link BirthHistoryDTO} containing the birth history details.
+     * </p>
      *
-     * @param requestDTO encounter id
-     * @return BirthHistoryDTO Details
+     * @param requestDTO The {@link RequestDTO} containing the encounter ID.
+     * @return A {@link BirthHistoryDTO} with the birth history details.
      */
     @PostMapping("/birth-history")
     public BirthHistoryDTO getBirthHistory(@RequestBody RequestDTO requestDTO) {

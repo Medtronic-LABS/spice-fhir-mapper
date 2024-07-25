@@ -18,7 +18,7 @@ public interface IccmMedicalReviewService {
 
     /**
      * Creates iccm under two months assessment data.
-     * 
+     *
      * @param request
      * @return Map<String, String>
      */
@@ -26,10 +26,10 @@ public interface IccmMedicalReviewService {
 
     /**
      * Summarize the List observations performed in medical review.
-     * 
+     *
      * @param request
      * @return IccmResponseDTO
      */
     IccmResponseDTO getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request);
-    
+
 }

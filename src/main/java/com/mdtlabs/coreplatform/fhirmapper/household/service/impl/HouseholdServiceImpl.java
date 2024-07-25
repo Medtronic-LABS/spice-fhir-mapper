@@ -237,10 +237,10 @@ public class HouseholdServiceImpl implements HouseholdService {
     /**
      * Generate Patient Id
      *
-     * @param chiefdomCode    Chiefdom Code
-     * @param villageCode     Village Code
-     * @param userId          User Id
-     * @param sequenceNumber  Sequence Number
+     * @param chiefdomCode   Chiefdom Code
+     * @param villageCode    Village Code
+     * @param userId         User Id
+     * @param sequenceNumber Sequence Number
      * @return Patient Id
      */
     private String generatePatientId(int chiefdomCode, int villageCode, Long userId, Long sequenceNumber) {
@@ -415,9 +415,9 @@ public class HouseholdServiceImpl implements HouseholdService {
     /**
      * update patient details based on household member
      *
-     * @param id idPart
+     * @param id                 idPart
      * @param householdMemberDTO member details
-     * @param bundle Bundle object
+     * @param bundle             Bundle object
      */
     private void updatePatient(String id, HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
         Bundle patientBundle = getPatientDetailsByPatientId(id);
@@ -770,7 +770,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         Bundle bundle = Objects.nonNull(request.getId()) ?
                 getHouseholdByIds(List.of(request.getId())) :
                 getHouseholdByVillages(request.getVillageIds(),
-                request.getLastSyncTime(), request.getCurrentSyncTime(), null,
+                        request.getLastSyncTime(), request.getCurrentSyncTime(), null,
                         request.getSkip(), request.getLimit());
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
@@ -905,7 +905,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                         }
                     }
                 });
-                Map<String, List<String>>  memberMap = new HashMap<>();
+                Map<String, List<String>> memberMap = new HashMap<>();
                 memberMap.put(householdDTO.getId(), memberIds);
                 householdReference.setHouseholdMembers(memberMap);
                 mapLocationToHouseholds(List.of(householdDTO), householdReference);
@@ -932,7 +932,6 @@ public class HouseholdServiceImpl implements HouseholdService {
      * Get Household by url
      *
      * @param url url to get resources
-     *
      * @return - Bundle Object
      */
     private Bundle getHouseHoldByCharacteristicText(String url) {

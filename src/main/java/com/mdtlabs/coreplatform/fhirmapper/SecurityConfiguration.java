@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper;
 
-
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -27,43 +26,60 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import com.mdtlabs.coreplatform.commonservice.AuthenticationFilter;
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 
+/**
+ * Security configuration for the FHIR Mapper application.
+ * <p>
+ * This configuration class sets up security filters, CORS policies, and Swagger API documentation settings.
+ * It enables web security and configures HTTP security settings to secure the application endpoints.
+ * </p>
+ */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfiguration {
 
     /**
-     * This method is used  to filter request.
+     * Configures the security filter chain for the application.
+     * <p>
+     * This method sets up the application's security filters, including CORS configuration, request authorization,
+     * session management, CSRF protection, and basic authentication. It also integrates a custom authentication filter
+     * for additional security measures.
+     * </p>
      *
-     * @param http - http request
-     * @return SecurityFilterChain - security filter chain
-     * @throws Exception - exception
+     * @param http                 The {@link HttpSecurity} object to be configured.
+     * @param authenticationFilter The custom authentication filter to be applied to incoming requests.
+     * @return The configured {@link SecurityFilterChain} object.
+     * @throws Exception if an error occurs during the configuration.
      */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, AuthenticationFilter authenticationFilter) throws Exception {
         authenticationFilter.setServiceName(Constants.FHIR_MAPPER_SERVICE);
         http.cors(cors -> cors.configurationSource(r -> {
-			CorsConfiguration configuration = new CorsConfiguration();
-			configuration.setAllowedOrigins(Arrays.asList("*"));
-			configuration.setAllowedMethods(Arrays.asList("*"));
-			configuration.setAllowedHeaders(Arrays.asList("*"));
-			return configuration;
-		}))
-		.authorizeHttpRequests((requests) -> requests.anyRequest().authenticated())
-		.addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class)
-		.exceptionHandling((exception) -> exception
-				.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))).sessionManagement((session) -> {
-					session.sessionCreationPolicy(SessionCreationPolicy.STATELESS);
-				}
-		).csrf((csrf) -> {
-			csrf.disable();
-		}).httpBasic(Customizer.withDefaults());
+                    CorsConfiguration configuration = new CorsConfiguration();
+                    configuration.setAllowedOrigins(Arrays.asList("*"));
+                    configuration.setAllowedMethods(Arrays.asList("*"));
+                    configuration.setAllowedHeaders(Arrays.asList("*"));
+                    return configuration;
+                }))
+                .authorizeHttpRequests((requests) -> requests.anyRequest().authenticated())
+                .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .exceptionHandling((exception) -> exception
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))).sessionManagement((session) -> {
+                            session.sessionCreationPolicy(SessionCreationPolicy.STATELESS);
+                        }
+                ).csrf((csrf) -> {
+                    csrf.disable();
+                }).httpBasic(Customizer.withDefaults());
         return http.build();
     }
 
     /**
-     * This method is used to define custom definition for api Swagger.
+     * Configures Swagger API documentation for the application.
+     * <p>
+     * This method sets up the OpenAPI configuration for Swagger, including application information and security schemes.
+     * It defines API key security schemes for tenant identification and authorization headers.
+     * </p>
      *
-     * @return OpenApi configuration
+     * @return The {@link OpenAPI} configuration object for Swagger documentation.
      */
     @Bean
     public OpenAPI customOpenAPI() {

@@ -5,6 +5,13 @@ import lombok.Data;
 import java.util.Date;
 import java.util.List;
 
+/**
+ * <p>
+ * This is a DTO class for Medical Review Pregnancy Summary Details.
+ * </p>
+ *
+ * @author Nanthinee sugumar Created on Mar 27, 2024.
+ */
 @Data
 public class MedicalReviewPregnancySummaryDetailsDTO {
 
@@ -17,7 +24,7 @@ public class MedicalReviewPregnancySummaryDetailsDTO {
     private List<String> obstetricExaminations;
 
     private String obstetricExaminationNotes;
-    
+
     private int visitNumber;
 
     private String patientStatus;

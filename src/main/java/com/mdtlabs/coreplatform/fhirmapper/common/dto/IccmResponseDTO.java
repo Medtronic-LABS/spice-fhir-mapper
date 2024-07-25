@@ -8,7 +8,7 @@ import lombok.Data;
 
 /**
  * This is a response DTO class for under five years ICCM.
- * 
+ *
  * @author Karthick M created on Mar 15, 2024
  */
 @Data
@@ -39,5 +39,5 @@ public class IccmResponseDTO {
 
         private Object value;
     }
-    
+
 }

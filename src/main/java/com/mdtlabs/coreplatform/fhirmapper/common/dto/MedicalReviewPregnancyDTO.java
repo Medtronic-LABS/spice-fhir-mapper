@@ -6,7 +6,7 @@ import lombok.Data;
 
 /**
  * <p>
- * This is a DTO class for GeneralMedical Details.
+ * This is a DTO class for Medical Review Pregnancy Details.
  * </p>
  *
  * @author Nanthinee sugumar Created on Mar 27, 2024.

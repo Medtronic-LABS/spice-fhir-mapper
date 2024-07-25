@@ -355,7 +355,7 @@ public class LabourServiceImpl implements LabourService {
      * </p>
      *
      * @param observation The Observation object containing mother details.
-     * @param motherDTO The MotherDTO object to which mother details will be set.
+     * @param motherDTO   The MotherDTO object to which mother details will be set.
      */
     private void setMotherDetailsFromObservation(Observation observation, MotherDTO motherDTO) {
         observation.getIdentifier().forEach(identifier -> {
@@ -398,7 +398,7 @@ public class LabourServiceImpl implements LabourService {
      * </p>
      *
      * @param observation The Observation object containing mother details.
-     * @param motherDTO The MotherDTO object to which mother details will be set.
+     * @param motherDTO   The MotherDTO object to which mother details will be set.
      */
     private void setMotherDetailsFromObservationComponent(Observation observation, MotherDTO motherDTO) {
         observation.getComponent().forEach(component -> {
@@ -420,7 +420,7 @@ public class LabourServiceImpl implements LabourService {
      * </p>
      *
      * @param observation The Observation object containing labour details.
-     * @param labourDTO The LabourDTO object to which labour details will be set.
+     * @param labourDTO   The LabourDTO object to which labour details will be set.
      */
     private void setLabourDetails(Observation observation, LabourDTO labourDTO) {
         observation.getComponent().forEach(component -> {
@@ -447,7 +447,7 @@ public class LabourServiceImpl implements LabourService {
      * Sets the encounter details from an FHIR Encounter object to an EncounterDetailsDTO object.
      * </p>
      *
-     * @param encounter The Encounter object containing mother details.
+     * @param encounter           The Encounter object containing mother details.
      * @param encounterDetailsDTO The EncounterDetailsDTO object to which mother details will be set.
      */
     private void setEncounterDetailsFromEncounter(Encounter encounter, EncounterDetailsDTO encounterDetailsDTO) {
@@ -491,11 +491,11 @@ public class LabourServiceImpl implements LabourService {
      * Sets the latitude and longitude from an FHIR Location object to an EncounterDetailsDTO object.
      * </p>
      *
-     * @param locationComponents The Location Components object containing latitude and longitude details.
+     * @param locationComponents  The Location Components object containing latitude and longitude details.
      * @param encounterDetailsDTO The EncounterDetailsDTO object to which latitude and longitude details will be set.
      */
     private void setEncounterDetailsFromLocation(List<Encounter.EncounterLocationComponent> locationComponents,
-            EncounterDetailsDTO encounterDetailsDTO) {
+                                                 EncounterDetailsDTO encounterDetailsDTO) {
         locationComponents.forEach(encounterLocationComponent -> {
             if (Objects.nonNull(encounterLocationComponent.getLocation())) {
                 Location location = (Location) encounterLocationComponent.getLocation().getResource();
@@ -510,7 +510,7 @@ public class LabourServiceImpl implements LabourService {
      * Sets the provenance details from an FHIR Provenance object to a ProvenanceDTO object.
      * </p>
      *
-     * @param provenance The Provenance object containing provenance details.
+     * @param provenance    The Provenance object containing provenance details.
      * @param provenanceDTO The ProvenanceDTO object to which provenance details will be set.
      */
     private void setProvenanceDetailsFromProvenance(Provenance provenance, ProvenanceDTO provenanceDTO) {
@@ -524,11 +524,11 @@ public class LabourServiceImpl implements LabourService {
      * This method sets the encounter details from an FHIR RelatedPerson object to an EncounterDetailsDTO object.
      * </p>
      *
-     * @param relatedPerson The RelatedPerson object containing patient and household details.
+     * @param relatedPerson       The RelatedPerson object containing patient and household details.
      * @param encounterDetailsDTO The EncounterDetailsDTO object to which patient and household details will be set.
      */
     private void setEncounterDetailsFromRelatedPerson(RelatedPerson relatedPerson,
-            EncounterDetailsDTO encounterDetailsDTO) {
+                                                      EncounterDetailsDTO encounterDetailsDTO) {
         if (relatedPerson.hasIdentifier()) {
             relatedPerson.getIdentifier().forEach(identifier -> {
                 if (FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -543,7 +543,7 @@ public class LabourServiceImpl implements LabourService {
     /**
      * Sets the neonate details from a FHIR Bundle object to a NeonateDTO object.
      *
-     * @param bundle The FHIR Bundle object containing neonate details.
+     * @param bundle     The FHIR Bundle object containing neonate details.
      * @param neonateDTO The NeonateDTO object to which neonate details will be set.
      */
     public void setNeonateDetails(Bundle bundle, NeonateDTO neonateDTO) {
@@ -554,7 +554,7 @@ public class LabourServiceImpl implements LabourService {
                 setNeonateDetailsFromObservation(observation, neonateDTO);
                 observation.getComponent().stream().forEach(component -> {
                     String key = component.getCode().getText();
-                    if ((Constants.GENDER).equals(key)){
+                    if ((Constants.GENDER).equals(key)) {
                         neonateDTO.setGender(component.getValueCodeableConcept().getText());
                     }
                     if (Constants.NEONATE_OUTCOME.equals(key)) {
@@ -584,7 +584,7 @@ public class LabourServiceImpl implements LabourService {
      * </p>
      *
      * @param observation The Observation object containing neonate details.
-     * @param neonateDTO The NeonateDTO object to which neonate details will be set.
+     * @param neonateDTO  The NeonateDTO object to which neonate details will be set.
      */
     private void setNeonateDetailsFromObservation(Observation observation, NeonateDTO neonateDTO) {
         observation.getIdentifier().forEach(identifier -> {
@@ -610,7 +610,7 @@ public class LabourServiceImpl implements LabourService {
      * </p>
      *
      * @param observation The Observation object containing neonate details.
-     * @param neonateDTO The NeonateDTO object to which neonate details will be set.
+     * @param neonateDTO  The NeonateDTO object to which neonate details will be set.
      */
     private void setNeonateDetailsFromObservationComponent(Observation observation, NeonateDTO neonateDTO) {
         observation.getComponent().forEach(component -> {
@@ -634,7 +634,7 @@ public class LabourServiceImpl implements LabourService {
      * </p>
      *
      * @param observation The Observation object containing APGAR Score details.
-     * @param min The min for which the APGAR Score is being set (1, 5, or 10 minutes).
+     * @param min         The min for which the APGAR Score is being set (1, 5, or 10 minutes).
      * @return The APGAR Score details.
      */
     private APGARScoreDTO getAPGARScoreFromObservation(Observation observation, Integer min) {

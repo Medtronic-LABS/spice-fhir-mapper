@@ -17,9 +17,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
+ * Controller for handling assessment-related operations.
  * <p>
- * This class is a controller class to perform operation on Assessment
- * operations.
+ * This controller provides endpoints for creating assessments and managing TB workflows.
+ * It leverages the {@link AssessmentService} for the business logic associated with each operation.
  * </p>
  *
  * @author Nandhakumar karthikeyan created on Feb 12, 2024
@@ -33,27 +34,33 @@ public class AssessmentController {
     AssessmentService assessmentService;
 
     /**
-     * Create Assessment For the patient
+     * Endpoint for creating a new assessment for a patient.
+     * <p>
+     * Accepts assessment details in the form of {@link AssessmentDTO} and delegates to
+     * {@link AssessmentService#createAssessment(AssessmentDTO)} for processing.
+     * </p>
      *
-     * @param assessmentDTO assessment Details
-     * @return AssessmentResponse
+     * @param assessmentDTO The assessment details.
+     * @return The created {@link AssessmentDTO} with populated identifiers and status.
      */
     @PostMapping("/create")
     public AssessmentDTO createAssessment(@RequestBody AssessmentDTO assessmentDTO) {
         return assessmentService.createAssessment(assessmentDTO);
     }
-    
-	/**
-	 * <p>
-	 * To save TB workflow.
-	 * </p>
-	 *
-	 * @param assessmentDTO
-	 * @return ResponseEntity
-	 */
-	@PostMapping("/tb/create")
-	public ResponseEntity createTB(@RequestBody AssessmentDTO assessmentDTO) {
-		return assessmentService.createTB(assessmentDTO);
-	}
+
+    /**
+     * Endpoint for saving TB workflow information.
+     * <p>
+     * Accepts TB assessment details and delegates to {@link AssessmentService#createTB(AssessmentDTO)}
+     * for creation and management of TB-specific workflows.
+     * </p>
+     *
+     * @param assessmentDTO The TB assessment details.
+     * @return A {@link ResponseEntity} indicating the outcome of the operation.
+     */
+    @PostMapping("/tb/create")
+    public ResponseEntity createTB(@RequestBody AssessmentDTO assessmentDTO) {
+        return assessmentService.createTB(assessmentDTO);
+    }
 
 }

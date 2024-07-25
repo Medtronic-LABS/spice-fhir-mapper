@@ -92,7 +92,7 @@ public class HistoryServiceImpl implements HistoryService {
      * It first validates the request, then retrieves a Bundle of medical reviews,
      * and finally converts the Bundle to a MedicalReviewHistoryDTO.
      *
-     * @param requestDTO The request data transfer object containing the details for the search operation.
+     * @param requestDTO   The request data transfer object containing the details for the search operation.
      * @param isPncHistory A boolean flag indicating whether the history is for PNC or not.
      * @return A MedicalReviewHistoryDTO object containing the history of medical reviews.
      */
@@ -131,9 +131,9 @@ public class HistoryServiceImpl implements HistoryService {
      * Convert a Bundle of medical reviews to a MedicalReviewHistoryDTO.
      *
      * @param medicalReviewHistory The MedicalReviewHistoryDTO where the history will be set.
-     * @param bundle The Bundle of medical reviews to be converted.
-     * @param requestDTO The request data transfer object containing additional details for setting the child id.
-     * @param isPncHistory A boolean flag indicating whether the history is for PNC or not.
+     * @param bundle               The Bundle of medical reviews to be converted.
+     * @param requestDTO           The request data transfer object containing additional details for setting the child id.
+     * @param isPncHistory         A boolean flag indicating whether the history is for PNC or not.
      * @return The MedicalReviewHistoryDTO with the history set.
      */
     private MedicalReviewHistoryDTO bundleToHistoryDTO(MedicalReviewHistoryDTO medicalReviewHistory, Bundle bundle
@@ -378,17 +378,17 @@ public class HistoryServiceImpl implements HistoryService {
     /**
      * Retrieves the details of an Encounter from the FHIR server based on the provided id.
      *
-     * @param id                 The id of the Encounter to retrieve.
+     * @param id The id of the Encounter to retrieve.
      * @return A Bundle containing the details of the Encounter. If no matching Encounter is found, this method returns an empty Bundle.
      */
     private Bundle getEncounterDetails(String id) {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.search()
-                        .forResource(Encounter.class)
-                        .where(Encounter.RES_ID.exactly().identifier(id))
-                        .revInclude(ServiceRequest.INCLUDE_ENCOUNTER)
-                        .revInclude(Encounter.INCLUDE_PART_OF)
-                        .returnBundle(Bundle.class).execute();
+                .forResource(Encounter.class)
+                .where(Encounter.RES_ID.exactly().identifier(id))
+                .revInclude(ServiceRequest.INCLUDE_ENCOUNTER)
+                .revInclude(Encounter.INCLUDE_PART_OF)
+                .returnBundle(Bundle.class).execute();
     }
 
 }

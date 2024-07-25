@@ -19,7 +19,7 @@ import lombok.Data;
 
 /**
  * This is a Request DTO class for under five years ICCM.
- * 
+ *
  * @author Karthick M created on Mar 15, 2024
  */
 @Data
@@ -30,7 +30,7 @@ public class UnderFiveIccmDTO {
     private ClinicalSummaryAndSignsDTO clinicalSummaryAndSigns;
 
     private Examination examination;
-    
+
     private String clinicalNotes;
 
     private String presentingComplaints;
@@ -49,7 +49,7 @@ public class UnderFiveIccmDTO {
     public static class Examination {
 
         private VerySevereDiseaseDTO verySevereDisease;
-    
+
         private JaundiceDTO jaundice;
 
         private DiarrhoeaDTO diarrhoea;
@@ -71,6 +71,6 @@ public class UnderFiveIccmDTO {
         private AnaemiaDTO anaemia;
 
         private HivRdtTestDTO hivRDT;
-        
+
     }
 }

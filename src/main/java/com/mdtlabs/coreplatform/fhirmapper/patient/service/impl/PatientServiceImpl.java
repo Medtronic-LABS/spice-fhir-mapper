@@ -190,8 +190,8 @@ public class PatientServiceImpl implements PatientService {
      * </p>
      *
      * @param patientRequestDTO Contains the request parameters for filtering patients.
-     * @param existsIds A list of existing patient IDs to exclude from the count.
-     * @param filterUrl An optional URL for additional filtering of patients.
+     * @param existsIds         A list of existing patient IDs to exclude from the count.
+     * @param filterUrl         An optional URL for additional filtering of patients.
      * @return The total count of patients based on the given criteria.
      */
     private Integer getPatientCount(PatientRequestDTO patientRequestDTO, List<String> existsIds, String filterUrl) {
@@ -206,7 +206,7 @@ public class PatientServiceImpl implements PatientService {
         url = !Constants.EMPTY_STRING.equals(filterUrl)
                 ? StringUtil.concatString(url, filterUrl)
                 : StringUtil.concatString(url, String.format(Constants.PATIENT_STATUS_FILTER_PARAM,
-                        String.join(Constants.COMMA, Constants.ACTIVE, Constants.ON_HOLD)));
+                String.join(Constants.COMMA, Constants.ACTIVE, Constants.ON_HOLD)));
         Bundle bundle = new Bundle();
         for (String village : patientRequestDTO.getVillageIds()) {
             String finalUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
@@ -225,9 +225,10 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * GET Patient In FHIR based on searchText and status
-     * @param url Server Url
+     *
+     * @param url               Server Url
      * @param patientRequestDTO request Details
-     * @param bundle Bundle Object
+     * @param bundle            Bundle Object
      */
     private void patientSearchWithFilter(String url, PatientRequestDTO patientRequestDTO, Bundle bundle) {
         if (!Objects.isNull(patientRequestDTO.getSearchText())) {
@@ -251,6 +252,7 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Add Filter to patientList Query
+     *
      * @param patientRequestDTO RequestDetails
      * @return Url to search
      */
@@ -388,14 +390,15 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Get VisitNumber From Encounter
+     *
      * @param encounter Encounter Details
      * @return VisitNumber
      */
     private Long getVisitNumber(Encounter encounter) {
         Long visitNumber = null;
-        for (Identifier identifier: encounter.getIdentifier()) {
+        for (Identifier identifier : encounter.getIdentifier()) {
             if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
-                visitNumber =  Long.parseLong(identifier.getValue());
+                visitNumber = Long.parseLong(identifier.getValue());
                 break;
             }
         }
@@ -472,7 +475,7 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Merge a bundle
      *
-     * @param bundleValue bundle
+     * @param bundleValue  bundle
      * @param mergedBundle bundle
      */
     public void getMergedBundle(Bundle bundleValue, Bundle mergedBundle) {
@@ -515,10 +518,11 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Update ServiceRequest values
+     *
      * @param serviceRequest ServiceRequest
-     * @param status status
-     * @param currentStatus currentStatus
-     * @param requestDTO RequestDto values
+     * @param status         status
+     * @param currentStatus  currentStatus
+     * @param requestDTO     RequestDto values
      */
     private void updateServiceRequest(ServiceRequest serviceRequest, String status, String currentStatus,
                                       ProvenanceDTO requestDTO) {
@@ -576,8 +580,9 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Concat Both Iccmstatus and regular status
+     *
      * @param iccmStatus IccmStatus
-     * @param status Regular status
+     * @param status     Regular status
      * @return status
      */
     private String setIccmStatus(String iccmStatus, String status) {
@@ -587,6 +592,7 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Get ICCM status from current status
+     *
      * @param status status
      * @return currentIccm status
      */
@@ -614,7 +620,7 @@ public class PatientServiceImpl implements PatientService {
             if (String.valueOf(ResourceType.ServiceRequest).equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
                 String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
-                serviceRequest.getIdentifier().forEach(identifier ->  {
+                serviceRequest.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                         identifier.setValue(requestDTO.getPatientStatus());
                     }
@@ -637,8 +643,8 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Create New patient in FHIR
      *
-     * @param patientId  patientId Details
-     * @param bundle     Bundle Object
+     * @param patientId patientId Details
+     * @param bundle    Bundle Object
      * @return String Patient Reference
      */
     public Map<String, String> createPatient(String patientId, Bundle bundle, ProvenanceDTO provenance) {
@@ -741,6 +747,7 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Create Referral Ticket For Patient
+     *
      * @param referralTicketDTO referralTicket Details
      */
     @Override
@@ -771,7 +778,7 @@ public class PatientServiceImpl implements PatientService {
                     Boolean.FALSE, Boolean.FALSE);
             referralTicketDTO.setPatientStatus(status);
         }
-        
+
         String id = StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuidServiceRequest);
         ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralTicketDTO,
@@ -817,11 +824,12 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Update Previous ServiceRequest status and authored on
-     * @param referralDetailsDTO ticket Details
+     *
+     * @param referralDetailsDTO    ticket Details
      * @param currentServiceRequest new ServiceRequest
      */
     private ResponseEntity updatePreviousServiceRequest(ReferralDetailsDTO referralDetailsDTO,
-                                              ServiceRequest currentServiceRequest) {
+                                                        ServiceRequest currentServiceRequest) {
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
         String requestUrl = String.format(Constants.PREVIOUS_SERVICE_REQUEST,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
@@ -883,7 +891,7 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Return ServiceRequest Based on patientId and req Id
      *
-     * @param patientFhirId    patient FHIR id
+     * @param patientFhirId patient FHIR id
      * @return Bundle Object
      */
     private Bundle getServiceRequestByPatientId(String patientFhirId, String category, String type, String status,
@@ -914,7 +922,7 @@ public class PatientServiceImpl implements PatientService {
      */
     public void createDiagnosis(DiagnosisDTO diagnosis) {
         fhirUtils.initiateCodesMap();
-        if(Objects.isNull(diagnosis.getPatientId())) {
+        if (Objects.isNull(diagnosis.getPatientId())) {
             throw new SpiceValidation(2002);
         }
 
@@ -932,7 +940,7 @@ public class PatientServiceImpl implements PatientService {
         List<String> dieasesList = new ArrayList<>();
         for (DiseaseDTO diseaseCondition : diagnosis.getDiseases()) {
             String diseaseName = StringUtils.isEmpty(diseaseCondition.getDiseaseCondition()) ? diseaseCondition.getDiseaseCategory()
-                                    : diseaseCondition.getDiseaseCondition();
+                    : diseaseCondition.getDiseaseCondition();
             if (!patientConditions.containsKey(diseaseName)) {
                 Condition condition = new Condition();
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL).setValue("diagnosis");
@@ -950,23 +958,23 @@ public class PatientServiceImpl implements PatientService {
                     annotation.setText(diagnosis.getOtherNotes());
                     condition.setNote(List.of(annotation));
                 }
-    
+
                 String uuid = fhirUtils.getUniqueId();
                 String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
                 String url = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
                 fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, diagnosis.getProvenance());
-            } 
+            }
             dieasesList.add(diseaseName);
         }
 
         for (Map.Entry<String, Condition> entry : patientConditions.entrySet()) {
             if (!dieasesList.contains(entry.getKey())) {
                 updateDiagnosisStatus(entry.getValue(), diagnosis, bundle);
-            }  
+            }
         }
         restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
     }
-   
+
     /*
      * {@inheritDoc}
      */
@@ -996,16 +1004,16 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Gets patient conditions.
-     * 
+     *
      * @param patientId
      * @return Map<String, Condition>
      */
     private Map<String, Condition> getPatientConditions(String patientId, String type) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY, patientId, type));
         Map<String, Condition> patientConditions = new HashMap<>();
-        if(!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+        if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
-                Condition condition = (Condition) resource.getResource(); 
+                Condition condition = (Condition) resource.getResource();
                 patientConditions.put(condition.getCode().getText(), condition);
             });
         }
@@ -1049,7 +1057,7 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Updates diagnosis status.
-     * 
+     *
      * @param condition
      * @param diagnosis
      * @param bundle
@@ -1197,7 +1205,7 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public void updatePregnancyStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
-                                       String patientId) {
+                                      String patientId) {
         Patient patient = null;
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (entry.getResource() instanceof Patient) {
@@ -1207,7 +1215,7 @@ public class PatientServiceImpl implements PatientService {
         }
         if (Objects.isNull(patient)) {
             patient = getPatientById(patientId);
-            if( Objects.nonNull(patient)) {
+            if (Objects.nonNull(patient)) {
                 Patient patientWithPregnancy = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus,
                         patient);
                 fhirUtils.setBundleUsingId(patientWithPregnancy.getIdPart(),
@@ -1257,7 +1265,7 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public void updateReferralTicketByMemberId(RequestDTO requestDTO, Bundle bundle) {
-        Bundle referralBundle = Objects.isNull(bundle) ?  new Bundle().setType(BundleType.TRANSACTION): bundle;
+        Bundle referralBundle = Objects.isNull(bundle) ? new Bundle().setType(BundleType.TRANSACTION) : bundle;
         Bundle serviceRequestBundle = getActiveServiceRequestByMemberId(requestDTO);
         serviceRequestBundle.getEntry().forEach(entry -> {
             ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();

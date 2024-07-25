@@ -19,11 +19,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
-
 /**
+ * Controller for managing prescription requests.
  * <p>
- * Controller class for managing medication request.
- * This controller is responsible for handling HTTP requests related to medication request.
+ * This controller handles operations related to managing prescriptions, including
+ * listing, updating, removing prescriptions, and retrieving prescription details and history.
  * </p>
  *
  * @author Yogeshwaran Mohan created on Apr 17, 2024
@@ -37,11 +37,14 @@ public class PrescriptionRequestController {
     PrescriptionRequestService prescriptionRequestService;
 
     /**
-     * Endpoint for listing prescriptions
-     * This method handles HTTP POST requests to Create MedicationRequest.
+     * Retrieves a list of prescriptions based on the provided criteria.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing search criteria and returns
+     * a list of {@link PrescriptionDTO} that match the criteria.
+     * </p>
      *
-     * @param requestDTO The list of prescription DTO containing Prescription details to be saved.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
+     * @param requestDTO The {@link RequestDTO} containing the search criteria.
+     * @return A list of {@link PrescriptionDTO} matching the criteria.
      */
     @PostMapping("/list")
     public List<PrescriptionDTO> getPrescriptions(@RequestBody RequestDTO requestDTO) {
@@ -50,11 +53,14 @@ public class PrescriptionRequestController {
 
 
     /**
-     * Endpoint for updating Medication request
-     * This method handles HTTP POST requests to Create MedicationRequest.
+     * Creates or updates a prescription request.
+     * <p>
+     * This endpoint accepts a {@link PrescriptionRequestDTO} containing prescription details
+     * and either creates a new prescription or updates an existing one based on the provided details.
+     * </p>
      *
-     * @param prescriptionRequestDTO The list of prescription DTO containing Prescription details to be saved.
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
+     * @param prescriptionRequestDTO The {@link PrescriptionRequestDTO} containing prescription details.
+     * @return A {@link Map} indicating the result of the operation.
      */
     @PostMapping("/update")
     public Map<String, String> createOrUpdatePrescriptionRequest(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
@@ -62,9 +68,13 @@ public class PrescriptionRequestController {
     }
 
     /**
-     * Remove prescription by id
+     * Removes a prescription based on the provided criteria.
+     * <p>
+     * This endpoint accepts a {@link PrescriptionRequestDTO} containing the ID of the prescription
+     * to be removed and performs the removal operation.
+     * </p>
      *
-     * @param prescriptionRequestDTO - PrescriptionRequestDTO
+     * @param prescriptionRequestDTO The {@link PrescriptionRequestDTO} containing the ID of the prescription to be removed.
      */
     @PostMapping("/remove")
     public void removePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
@@ -72,10 +82,14 @@ public class PrescriptionRequestController {
     }
 
     /**
-     * Get Patient's prescription data
-     * 
-     * @param requestDTO
-     * @return PrescriptionRequestDTO 
+     * Retrieves prescribed details for a patient.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the ID of the patient and returns
+     * a {@link PrescriptionHistoryDTO} containing the prescribed details for the patient.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A {@link PrescriptionHistoryDTO} containing the prescribed details for the patient.
      */
     @PostMapping("/prescribed-details")
     public PrescriptionHistoryDTO getPrescribedDetails(@RequestBody RequestDTO requestDTO) {
@@ -83,10 +97,14 @@ public class PrescriptionRequestController {
     }
 
     /**
-     * Get prescription history by prescriptionId.
+     * Retrieves the prescription history for a patient based on the prescription ID.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the prescription ID and returns
+     * a list of {@link PrescriptionDTO} representing the prescription history for the patient.
+     * </p>
      *
-     * @param requestDTO
-     * @return PrescriptionHistoryDTO
+     * @param requestDTO The {@link RequestDTO} containing the prescription ID.
+     * @return A list of {@link PrescriptionDTO} representing the prescription history.
      */
     @PostMapping("/history-list")
     public List<PrescriptionDTO> getPrescriptionHistory(@RequestBody RequestDTO requestDTO) {

@@ -74,12 +74,12 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     @Autowired
     private PatientService patientService;
 
-    @Autowired 
+    @Autowired
     private RestApiUtil restApiUtil;
 
     @Autowired
     private PrescriptionRequestService prescriptionService;
-   
+
     /**
      * {@inheritDoc}
      */
@@ -105,21 +105,22 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         Map<String, String> response = new HashMap<>();
         Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         response.put(Constants.KEY_ENCOUNTER_ID, !Objects.isNull(fhirResponse.get(String.valueOf(ResourceType.Encounter)))
-                    && !fhirResponse.get(String.valueOf(ResourceType.Encounter)).isEmpty()
-                    ? fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst()
-                    : fhirUtils.getIdFromReference(request.getId()));
+                && !fhirResponse.get(String.valueOf(ResourceType.Encounter)).isEmpty()
+                ? fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst()
+                : fhirUtils.getIdFromReference(request.getId()));
 
         response.put(Constants.KEY_PATIENT_REFERENCE, !Objects.isNull(fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT)) &&
-                    !fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
-                    fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
-                    fhirUtils.getIdFromReference(request.getEncounter().getPatientReference()));
+                !fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+                fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                fhirUtils.getIdFromReference(request.getEncounter().getPatientReference()));
         return response;
     }
 
     /**
      * Creates assessment for under5.
+     *
      * @param assessment assessment Details
-     * @param bundle Bundle Object
+     * @param bundle     Bundle Object
      */
     private void createAssessment(UnderFiveIccmDTO assessment, Bundle bundle) {
         if (!Objects.isNull(assessment.getClinicalSummaryAndSigns())) {
@@ -141,19 +142,19 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         if (!Objects.isNull(assessment.getSystemicExamination())) {
             Observation observation = createNotes(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION,
                     assessment.getSystemicExaminationNotes(), assessment);
-			for (String sign : assessment.getSystemicExamination()) {
-				observation.getComponent().add(fhirAssessmentMapper.createObservationComponent(sign));
-			}
+            for (String sign : assessment.getSystemicExamination()) {
+                observation.getComponent().add(fhirAssessmentMapper.createObservationComponent(sign));
+            }
             addObservationToBundle(observation, bundle, assessment);
         }
     }
 
     /**
      * Adds a observation to the bundle.
-     * 
+     *
      * @param observation Observation Deatils
-     * @param assessment assessment Details
-     * @param bundle Bundle Object
+     * @param assessment  assessment Details
+     * @param bundle      Bundle Object
      * @return String
      */
     private String addObservationToBundle(Observation observation, Bundle bundle, UnderFiveIccmDTO assessment) {
@@ -170,7 +171,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      * Creates a Examination.
      *
      * @param assessment assessment Details
-     * @param bundle Bundle Object
+     * @param bundle     Bundle Object
      */
     private void createExamination(UnderFiveIccmDTO assessment, Bundle bundle) {
         UnderFiveIccmDTO.Examination examination = assessment.getExamination();
@@ -244,7 +245,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for hiv infection observation.
-     * 
+     *
      * @param hivInfection HIV Details
      * @return Observation Object
      */
@@ -268,7 +269,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for jaundice observation.
-     * 
+     *
      * @param jaundice jaundice Details
      * @return Observation Object
      */
@@ -292,7 +293,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for verySevereDisease observation.
-     * 
+     *
      * @param verySevereDisease verySevereDisease Details
      * @return Observation object
      */
@@ -320,7 +321,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for diarrhoea observation.
-     * 
+     *
      * @param diarrhoea diarrhoea Details
      * @return Observation object
      */
@@ -352,7 +353,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for breastfeedingProblem observation.
-     * 
+     *
      * @param breastfeedingProblem breastfeedingProblem Details
      * @return Observation object
      */
@@ -390,18 +391,18 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Create condition for diagnosis.
-     * 
-     * @param diagnosis diagnosis Details
+     *
+     * @param diagnosis     diagnosis Details
      * @param assessmentUrl Assessment Url
-     * @param assessment Assessment Details
-     * @param bundle Bundle Object
+     * @param assessment    Assessment Details
+     * @param bundle        Bundle Object
      */
     private void createCondition(String diagnosis, String assessmentUrl, UnderFiveIccmDTO assessment, Bundle bundle) {
         Condition condition = new Condition();
         condition.setSubject(new Reference(assessment.getEncounter().getPatientReference()));
         condition.setEncounter(new Reference(assessment.getId()));
         condition.getRecordedDateElement().setValue(new Date());
-        condition.setRecorder(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH,assessment.getEncounter().getProvenance().getUserId()))); // user
+        condition.setRecorder(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH, assessment.getEncounter().getProvenance().getUserId()))); // user
         ConditionStageComponent conditionStageComponent = new ConditionStageComponent();
         conditionStageComponent.setAssessment(List.of(new Reference(assessmentUrl)));
         condition.setStage(List.of(conditionStageComponent));
@@ -414,12 +415,12 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for breastfeedingProblem observation.
-     * 
+     *
      * @param nonBreastfeedingProblem nonBreastfeedingProblem Object
      * @return Observation Object
      */
     private Observation createNonBreastfeedingProblem(NonBreastfeedingProblemDTO nonBreastfeedingProblem,
-                                                      UnderFiveIccmDTO  assessment) {
+                                                      UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 CodeDetailsConstants.OBSERVATION_NON_BREAST_FEEDING_PROBLEM,
                 CodeDetailsConstants.OBSERVATION_NON_BREAST_FEEDING_PROBLEM);
@@ -446,7 +447,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Creates notes mapping.
-     * 
+     *
      * @param title Notes Title
      * @param notes Notes Value
      * @return Observation
@@ -460,10 +461,10 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     }
 
     /**
-     * Creates a clinical 
-     * 
+     * Creates a clinical
+     *
      * @param assessment Assessment Details
-     * @param bundle Bundle Object
+     * @param bundle     Bundle Object
      */
     private void createClinicalSummary(UnderFiveIccmDTO assessment, Bundle bundle) {
         ClinicalSummaryAndSignsDTO clinicalSummaryAndSigns = assessment.getClinicalSummaryAndSigns();
@@ -504,7 +505,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             addObservationToBundle(weightObservation, bundle, assessment);
         }
 
-        if(!Objects.isNull(clinicalSummaryAndSigns.getTemperature())) {
+        if (!Objects.isNull(clinicalSummaryAndSigns.getTemperature())) {
             Observation temperatureObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                     CodeDetailsConstants.OBSERVATION_TEMPERATURE, CodeDetailsConstants.OBSERVATION_TEMPERATURE);
             Quantity temperatureQuantity = new Quantity(null, clinicalSummaryAndSigns.getTemperature(), null, null, clinicalSummaryAndSigns.getTemperatureUnit());
@@ -514,13 +515,13 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         Observation signsObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 CodeDetailsConstants.OBSERVATION_CLINICAL_SUMMARY, CodeDetailsConstants.OBSERVATION_CLINICAL_SUMMARY);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getAlbendazole(), CodeDetailsConstants.ALBENDAZOLE , componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getAlbendazole(), CodeDetailsConstants.ALBENDAZOLE, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), CodeDetailsConstants.IMMUNISATION_STATUS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getVitAForMother(), CodeDetailsConstants.VIT_A_FOR_MOTHER, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), CodeDetailsConstants.IMMUNISATION_STATUS , componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getBreastFeeding(), CodeDetailsConstants.BREAST_FEEDING , componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getExclusiveBreastFeeding(), CodeDetailsConstants.EXCLUSIVELY_BREASTFEEDING , componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getMuac(), CodeDetailsConstants.MUAC , componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), CodeDetailsConstants.IMMUNISATION_STATUS, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getBreastFeeding(), CodeDetailsConstants.BREAST_FEEDING, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getExclusiveBreastFeeding(), CodeDetailsConstants.EXCLUSIVELY_BREASTFEEDING, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getMuac(), CodeDetailsConstants.MUAC, componentComponents);
 
         if (!Objects.isNull(clinicalSummaryAndSigns.getRespirationRate())) {
             for (Double rate : clinicalSummaryAndSigns.getRespirationRate()) {
@@ -531,7 +532,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             }
         }
         signsObservation.setComponent(componentComponents);
-        addObservationToBundle(signsObservation, bundle, assessment);   
+        addObservationToBundle(signsObservation, bundle, assessment);
     }
 
     /**
@@ -601,9 +602,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Sets a observation Components from observation resource.
-     * 
+     *
      * @param componentComponents Observation Components
-     * @return List<Map<String, Object>>
+     * @return List<Map < String, Object>>
      */
     private List<IccmResponseDTO.ExaminationQA> setObservationComponent(List<ObservationComponentComponent> componentComponents) {
         List<IccmResponseDTO.ExaminationQA> componentResponse = new ArrayList<>();
@@ -615,7 +616,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 value = component.getValueCodeableConcept().getText();
                 if (Constants.YES.equals(value) || Constants.NO.equals(value)) {
                     value = Constants.YES.equals(value);
-                } 
+                }
             } else if (component.getValue() instanceof Quantity) {
                 Quantity quantity = component.getValueQuantity();
                 value = quantity.getValueElement().asStringValue();
@@ -633,7 +634,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for general danger signs observation.
-     * 
+     *
      * @param generalDangerSigns DangerSigns List
      * @return Observation Object
      */
@@ -657,7 +658,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for cough observation.
-     * 
+     *
      * @param cough cough Details
      * @return Observation object
      */
@@ -680,7 +681,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for fever observation.
-     * 
+     *
      * @param fever Fever Details
      * @return Observation object
      */
@@ -702,7 +703,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for ear problem observation.
-     * 
+     *
      * @param earProblem earProblem Details
      * @return Observation Object
      */
@@ -722,7 +723,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping for anaemia observation.
-     * 
+     *
      * @param anaemia anaemia Details
      * @return Observation Object
      */
@@ -738,10 +739,10 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     /**
      * Mapping signs.
-     * 
-     * @param signs List of signs
+     *
+     * @param signs           List of signs
      * @param observationName Observation Name
-     * @param refUrl reference Url
+     * @param refUrl          reference Url
      * @return Observation Object
      */
     private Observation createSigns(List<String> signs, String observationName, String refUrl,
@@ -749,15 +750,15 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 observationName, observationName);
         observation.addHasMember(new Reference(refUrl));
-		for (String sign : signs) {
+        for (String sign : signs) {
             observation.getComponent().add(fhirAssessmentMapper.createObservationComponent(sign));
         }
-		return observation;
+        return observation;
     }
 
     /**
      * Creates hiv rdt test observation.
-     * 
+     *
      * @param hivrdt hivrdt Details
      * @return observation
      */

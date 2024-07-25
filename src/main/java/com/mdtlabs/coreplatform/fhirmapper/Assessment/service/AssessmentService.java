@@ -10,9 +10,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
 
 /**
+ * Service interface for managing assessments and TB workflows.
  * <p>
- * This class is a service class to perform operation on Assessment
- * operations.
+ * Provides functionality for creating assessments for patients and managing TB (Tuberculosis) specific workflows.
+ * This includes operations to create new assessments and TB workflows based on the provided assessment details.
  * </p>
  *
  * @author Nandhakumar karthikeyan created on Feb 05, 2024
@@ -20,21 +21,28 @@ import org.springframework.web.bind.annotation.RequestBody;
 public interface AssessmentService {
 
     /**
-     * Create Assessment For the patient
+     * Creates a new assessment for a patient.
+     * <p>
+     * This method takes assessment details encapsulated in an {@link AssessmentDTO} and processes it to create
+     * a new assessment. The process may involve validation, persistence, and other business logic specific to
+     * the assessment creation.
+     * </p>
      *
-     * @param assessmentDTO assessment Details
-     * @return AssessmentResponse
+     * @param assessmentDTO The assessment details provided by the client.
+     * @return The created {@link AssessmentDTO} with identifiers and status populated, indicating the result of the creation process.
      */
     public AssessmentDTO createAssessment(@RequestBody AssessmentDTO assessmentDTO);
 
     /**
+     * Creates a TB workflow based on assessment details.
      * <p>
-     * To create TB workflow
+     * This method is responsible for creating and managing TB-specific workflows. It takes an {@link AssessmentDTO}
+     * containing assessment details relevant to TB management and processes it according to the defined TB workflow logic.
      * </p>
      *
-     * @param assessmentDto assessment Details
-     * @return ResponseEntity - FhirResponseDTO
+     * @param assessmentDto The assessment details relevant to TB management.
+     * @return A {@link ResponseEntity} containing a {@link FhirResponseDTO}, which encapsulates the outcome of the TB workflow creation process.
      */
-     public ResponseEntity<FhirResponseDTO> createTB(AssessmentDTO assessmentDto);
+    public ResponseEntity<FhirResponseDTO> createTB(AssessmentDTO assessmentDto);
 
 }

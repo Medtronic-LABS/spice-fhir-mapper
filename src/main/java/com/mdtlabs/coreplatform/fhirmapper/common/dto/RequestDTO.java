@@ -10,7 +10,6 @@ import java.util.List;
  * <p>
  * This is a DTO class for Request entity.
  * </p>
- *
  */
 @Data
 public class RequestDTO {
@@ -38,7 +37,7 @@ public class RequestDTO {
     private String category;
 
     private String reason;
-    
+
     private String assessmentId;
 
     private String visitType;
@@ -66,7 +65,7 @@ public class RequestDTO {
     private String encounterId;
 
     private String memberId;
-    
+
     private String childId;
 
     private String neonateId;
@@ -74,7 +73,7 @@ public class RequestDTO {
     private String labourId;
 
     private String motherId;
-    
+
     private String prescriptionId;
 
     private boolean isPreviousHistory;
@@ -83,7 +82,8 @@ public class RequestDTO {
 
     private String fhirId;
 
-    public RequestDTO() {}
+    public RequestDTO() {
+    }
 
     public RequestDTO(String patientReference, String type) {
         this.patientReference = patientReference;

@@ -3,13 +3,13 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 import lombok.Data;
 
 /**
- * This a request DTO for medical review details.
- * 
+ * This a request DTO for medical review Request details.
+ *
  * @author Karthick M created on Mar 15, 2024
  */
 @Data
 public class MedicalReviewRequestDTO {
-    
+
     private boolean isLatestRequired;
 
     private String patientId;

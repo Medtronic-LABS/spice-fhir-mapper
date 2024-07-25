@@ -194,6 +194,7 @@ public class FhirAssessmentMapper {
 
     /**
      * Get Encounter using EncounterId
+     *
      * @param id id
      * @return Bundle Object
      */
@@ -210,7 +211,7 @@ public class FhirAssessmentMapper {
      * It checks if the resource already has a pregnancy status extension. If it does, it updates the value.
      * If it doesn't, it creates a new extension and adds it to the resource.
      *
-     * @param status The pregnancy status to be set. It is a Boolean value.
+     * @param status   The pregnancy status to be set. It is a Boolean value.
      * @param resource The FHIR resource (Patient or RelatedPerson) to which the pregnancy status is to be set.
      * @return The FHIR resource with the pregnancy status set.
      */
@@ -278,7 +279,7 @@ public class FhirAssessmentMapper {
      */
     public void updateEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String encounterType,
                                 String partOfEncounter) {
-        String url = String.format(Constants.GET_ENCOUNTER_ID, encounterDetailsDTO.getId());                        
+        String url = String.format(Constants.GET_ENCOUNTER_ID, encounterDetailsDTO.getId());
         Bundle encounterBundle = restApiUtil.getBatchRequest(url);
         encounterBundle.getEntry().stream().forEach(resource -> {
             Encounter encounter = (Encounter) resource.getResource();
@@ -372,11 +373,12 @@ public class FhirAssessmentMapper {
 
     /**
      * Create Birth History for child
-     * @param signs  List of signs
-     * @param weight Weight Value
-     * @param gestationalAge Age
+     *
+     * @param signs               List of signs
+     * @param weight              Weight Value
+     * @param gestationalAge      Age
      * @param encounterDetailsDTO EncounterDetails
-     * @param bundle Bundle Object
+     * @param bundle              Bundle Object
      */
     public void createBirthHistory(List<String> signs, Double weight, Integer gestationalAge,
                                    EncounterDetailsDTO encounterDetailsDTO, Bundle bundle) {
@@ -386,7 +388,7 @@ public class FhirAssessmentMapper {
             List<String> symptomsByCategory = valuesMap.get(Constants.SYMPTOM).stream()
                     .filter(metaData -> Constants.BREATHING.equalsIgnoreCase(metaData.getDiseaseType())).map(MetaDataDTO::getName)
                     .toList();
-            if(Objects.nonNull(signs)) {
+            if (Objects.nonNull(signs)) {
                 birthHistoryDTO.setHaveBreathingProblem(signs.stream().anyMatch(symptomsByCategory::contains));
             }
         }
@@ -530,9 +532,9 @@ public class FhirAssessmentMapper {
     /**
      * Set Diagnosis values to the encounter
      *
-     * @param encounter encounter object
+     * @param encounter        encounter object
      * @param patientReference patient Reference
-     * @param type encounterType
+     * @param type             encounterType
      */
     public void setDiagnosis(Encounter encounter, String patientReference, String type) {
         if (!Objects.isNull(patientReference) && !patientReference.contains(Constants.FHIR_BASE_URL)) {
@@ -865,7 +867,7 @@ public class FhirAssessmentMapper {
             }
         });
         Practitioner practitioner = userService.getUserById(
-                        provenanceMap.get(serviceRequest.getIdPart()).getAgent().getFirst().getWho().getReference());
+                provenanceMap.get(serviceRequest.getIdPart()).getAgent().getFirst().getWho().getReference());
         referralTicketDTO.setReferredBy(practitioner.getName().getFirst().getText());
         practitioner.getTelecom().forEach(teleCom -> {
             if (Constants.PHONE_FHIR.equals(String.valueOf(teleCom.getSystem()))) {
@@ -885,10 +887,10 @@ public class FhirAssessmentMapper {
     /**
      * Set Signs into observation
      *
-     * @param signs              List of signs
+     * @param signs               List of signs
      * @param encounterDetailsDTO Reference
-     * @param identifier         unique value
-     * @param note               sign note
+     * @param identifier          unique value
+     * @param note                sign note
      * @return Observation Object
      */
     public Observation createSignsObservation(List<String> signs, EncounterDetailsDTO encounterDetailsDTO,
@@ -927,8 +929,8 @@ public class FhirAssessmentMapper {
      * @return An Observation object representing the APGAR score at one minute, or null if the apgarComponents list is empty.
      */
     public Observation createApgarObservationComponent(APGARScoreDTO apgarScoreDTO,
-                                                                EncounterDetailsDTO encounterDetailsDTO,
-                                                                String identifier) {
+                                                       EncounterDetailsDTO encounterDetailsDTO,
+                                                       String identifier) {
         Observation observation = setObservation(encounterDetailsDTO, identifier, identifier);
         observation.setValue(new Quantity(apgarScoreDTO.getOneMinuteTotalScore()));
         createObservationComponent(apgarScoreDTO.getActivity(), CodeDetailsConstants.ACTIVITY,
@@ -1147,9 +1149,10 @@ public class FhirAssessmentMapper {
 
     /**
      * Update Vital Observation status to finished
-     * @param types type of the assessment
-     * @param bundle Bundle object
-     * @param memberId Member value
+     *
+     * @param types         type of the assessment
+     * @param bundle        Bundle object
+     * @param memberId      Member value
      * @param provenanceDTO Object
      */
     public void updateVitalObservationsStatus(List<String> types, Bundle bundle, String memberId,
@@ -1172,7 +1175,7 @@ public class FhirAssessmentMapper {
      * @param observation    observation
      */
     private void setValuesToObservation(ObservationDTO observationDto, Observation observation) {
-        if (Constants.WEIGHT.equals(observationDto.getType()) || Constants.BIRTHWEIGHT.equals(observationDto.getType()) ) {
+        if (Constants.WEIGHT.equals(observationDto.getType()) || Constants.BIRTHWEIGHT.equals(observationDto.getType())) {
             observation.setValue(new Quantity(observationDto.getWeight()));
         } else if (Constants.BP.equals(observationDto.getType())) {
             setBpValues(observationDto, observation);
@@ -1180,9 +1183,11 @@ public class FhirAssessmentMapper {
             observation.getValueDateTimeType().setValue(observationDto.getDateValue());
         } else if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationDto.getType())) {
             observation.getValueIntegerType().setValue(observationDto.getNumberValue());
-        } if (CodeDetailsConstants.HEIGHT.equals(observationDto.getType())) {
+        }
+        if (CodeDetailsConstants.HEIGHT.equals(observationDto.getType())) {
             observation.setValue(new Quantity(observationDto.getHeight()));
-        } if (Constants.BIRTH_HISTORY.equals(observationDto.getType())) {
+        }
+        if (Constants.BIRTH_HISTORY.equals(observationDto.getType())) {
             setBirthHistory(observationDto, observation);
         }
     }
@@ -1191,7 +1196,7 @@ public class FhirAssessmentMapper {
      * Get Patient Basic Details
      *
      * @param memberId memberId
-     * @param types category
+     * @param types    category
      * @return Observation
      */
     public Bundle getPatientBasicDetails(String memberId, List<String> types) {
@@ -1205,7 +1210,7 @@ public class FhirAssessmentMapper {
      * Get Patient Basic Details
      *
      * @param patientReference patientReference
-     * @param types category
+     * @param types            category
      * @return Observation
      */
     public Bundle getPatientBasicDetails(List<String> types, String patientReference) {

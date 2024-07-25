@@ -29,9 +29,11 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
+ * Controller for managing patient-related operations.
  * <p>
- * This class is a controller class to perform operation on Patient
- * operations.
+ * This controller provides endpoints for creating and managing patient data, including
+ * creating patients, retrieving patient details, updating patient status, and managing
+ * referral tickets and diagnoses.
  * </p>
  *
  * @author Nanthinee sugumar created on Feb 28, 2024
@@ -44,10 +46,15 @@ public class PatientController {
     private PatientService patientService;
 
     /**
-     * Creates a Patient resource in a FHIR Bundle by using patient id.
+     * Creates a new patient resource in the FHIR server.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing patient information and uses it
+     * to create a new patient resource in the FHIR server. The ID of the newly created patient
+     * resource is returned.
+     * </p>
      *
-     * @param request The RequestDTO object containing the Patient data.
-     * @return The ID of the created Patient resource.
+     * @param request The {@link RequestDTO} containing the patient information.
+     * @return The ID of the newly created patient resource.
      */
     @PostMapping("/create")
     public String createPatientByPatientId(@RequestBody RequestDTO request) {
@@ -55,10 +62,14 @@ public class PatientController {
     }
 
     /**
-     * Get a patientRequestDTO form FHIR DB.
+     * Retrieves a list of patients based on the provided criteria.
+     * <p>
+     * This endpoint accepts a {@link PatientRequestDTO} containing search criteria and returns
+     * a list of patients that match the criteria.
+     * </p>
      *
-     * @param patientRequestDTO - patientRequestDTO dto
-     * @return patientRequestDTO Entity
+     * @param patientRequestDTO The search criteria for retrieving patients.
+     * @return A {@link Map} containing the list of patients that match the criteria.
      */
     @PostMapping("/list")
     public Map<String, Object> getPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
@@ -66,10 +77,14 @@ public class PatientController {
     }
 
     /**
-     * Get a patientDTO form FHIR DB.
+     * Retrieves detailed information for a specific patient.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the ID of the patient and returns
+     * detailed information about the patient.
+     * </p>
      *
-     * @param requestDTO - patientDTO dto
-     * @return patientDTO Entity
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A {@link PatientDetailsDTO} containing detailed information about the patient.
      */
     @PostMapping("/patientDetails")
     public PatientDetailsDTO getPatientDetails(@RequestBody RequestDTO requestDTO) {
@@ -77,10 +92,15 @@ public class PatientController {
     }
 
     /**
-     * search a patientRequestDTO form FHIR DB.
+     * Searches for patients based on the provided criteria.
+     * <p>
+     * This endpoint accepts a {@link PatientRequestDTO} containing search criteria and returns
+     * a list of patients that match the criteria. If a filter is provided, it performs a more
+     * specific search based on the filter.
+     * </p>
      *
-     * @param patientRequestDTO - patientRequestDTO dto
-     * @return success response of patientDTO Entity
+     * @param patientRequestDTO The search criteria for finding patients.
+     * @return A {@link Map} containing the list of patients that match the criteria.
      */
     @PostMapping("/search")
     public Map<String, Object> searchPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
@@ -89,9 +109,14 @@ public class PatientController {
     }
 
     /**
-     * Get Patient Status by PatientId
-     * @param requestDTO patient Id
-     * @return List of Patient Status
+     * Retrieves the status of a patient based on their ID.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the patient's ID and returns
+     * the status of the patient.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A {@link Map} containing the status of the patient.
      */
     @PostMapping("/patient-status")
     public Map<String, Object> getPatientStatus(@RequestBody RequestDTO requestDTO) {
@@ -100,20 +125,29 @@ public class PatientController {
     }
 
     /**
-     * Update Patient Status by PatientId
-     * @param requestDTO patient id and Details
-     * @return FHIR response object
+     * Updates the status of a patient based on their ID.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the patient's ID and the new status
+     * information, and updates the patient's status accordingly.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID and new status information.
+     * @return A {@link ResponseEntity} containing a {@link FhirResponseDTO} with the result of the update operation.
      */
     @PostMapping("/update-patient-status")
     public ResponseEntity<FhirResponseDTO> updatePatientStatus(@RequestBody RequestDTO requestDTO) {
-         return patientService.updateStatusOfServiceRequest(requestDTO);
+        return patientService.updateStatusOfServiceRequest(requestDTO);
     }
 
     /**
-     * Create Patient Referral Ticket by PatientId
+     * Creates a referral ticket for a patient based on their ID.
+     * <p>
+     * This endpoint accepts a {@link ReferralDetailsDTO} containing the patient's ID and creates
+     * a referral ticket for medical review.
+     * </p>
      *
-     * @param referralTicketDTO patient Id
-     * @return List of Tickets
+     * @param referralTicketDTO The {@link ReferralDetailsDTO} containing the patient's ID.
+     * @return A {@link ReferralDetailsDTO} containing the details of the created referral ticket.
      */
     @PostMapping("/referral-tickets/create")
     public ReferralDetailsDTO createReferralTicket(@RequestBody ReferralDetailsDTO referralTicketDTO) {
@@ -122,21 +156,29 @@ public class PatientController {
     }
 
     /**
-     * Get Patient Referral Ticket by PatientId
-     * @param requestDTO patient Id
-     * @return List of Tickets
+     * Retrieves referral tickets for a patient based on their ID.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the patient's ID and returns a list
+     * of referral tickets associated with the patient.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A list of {@link ReferralTicketDTO} containing the referral tickets for the patient.
      */
     @PostMapping("/referral-tickets")
     public List<ReferralTicketDTO> getReferralTicket(@RequestBody RequestDTO requestDTO) {
         return patientService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getTicketId(),
                 requestDTO.getType(), requestDTO.getTicketType());
     }
-    
+
     /**
-     * Creates patient Diagnosis.
-     * 
-     * @param diagnosis
-     * @return
+     * Updates the diagnosis for a patient.
+     * <p>
+     * This endpoint accepts a {@link DiagnosisDTO} containing the diagnosis information and updates
+     * the patient's diagnosis accordingly.
+     * </p>
+     *
+     * @param diagnosis The {@link DiagnosisDTO} containing the diagnosis information.
      */
     @PostMapping("/confirm-diagnosis")
     public void updatePatientDiagnosis(@RequestBody DiagnosisDTO diagnosis) {
@@ -144,10 +186,14 @@ public class PatientController {
     }
 
     /**
-     * Gets patient Diagnosis.
-     * 
-     * @param request
-     * @return
+     * Retrieves the diagnosis details for a patient.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the patient's ID and returns a list
+     * of diagnosis details for the patient.
+     * </p>
+     *
+     * @param request The {@link RequestDTO} containing the patient's ID.
+     * @return A list of {@link DiseaseDTO} containing the diagnosis details for the patient.
      */
     @PostMapping("/diagnosis-details")
     public List<DiseaseDTO> getPatientDiagnosis(@RequestBody RequestDTO request) {
@@ -155,10 +201,14 @@ public class PatientController {
     }
 
     /**
-     * Get patient pregnancy information by villages
+     * Retrieves pregnancy information for patients by village.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the village information and returns
+     * a list of pregnancy information for patients in the specified village.
+     * </p>
      *
-     * @param request - RequestDTO Entity
-     * @return PregnancyInfo list
+     * @param request The {@link RequestDTO} containing the village information.
+     * @return A list of {@link PregnancyInfo} containing the pregnancy information for patients.
      */
     @PostMapping("/pregnancy/info")
     public List<PregnancyInfo> getPregnancyInfoByVillages(@RequestBody RequestDTO request) {
@@ -166,9 +216,13 @@ public class PatientController {
     }
 
     /**
-     * Update referral ticket by member id
+     * Updates a referral ticket based on the member ID.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the member ID and updates the referral
+     * ticket for the specified member.
+     * </p>
      *
-     * @param request - RequestDTO Entity
+     * @param request The {@link RequestDTO} containing the member ID.
      */
     @PostMapping("/referral-tickets/update")
     public void updateReferralTicketByMemberId(@RequestBody RequestDTO request) {

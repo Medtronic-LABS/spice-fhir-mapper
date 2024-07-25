@@ -327,7 +327,7 @@ public class FhirMapper {
     /**
      * Converts pregnancy type String to Boolean.
      *
-     * @param value    The pregnancy value to be converted. It is a String value.
+     * @param value The pregnancy value to be converted. It is a String value.
      * @return Returns the Boolean value based on the pregnancy vale.
      */
     private Boolean convertPregnancyType(String value) {
@@ -456,7 +456,7 @@ public class FhirMapper {
      * bundle
      * Map group FHIR Object to Patient Object
      *
-     * @param patient Fhir bundle
+     * @param patient    Fhir bundle
      * @param patientDTO details
      * @return Patient object
      */
@@ -502,7 +502,7 @@ public class FhirMapper {
      * to a given object (PatientDTO or HouseholdMemberDTO).
      *
      * @param resource The FHIR resource (Patient or RelatedPerson) from which to retrieve the extension.
-     * @param object The object (PatientDTO or HouseholdMemberDTO) to which to set the isPregnant property.
+     * @param object   The object (PatientDTO or HouseholdMemberDTO) to which to set the isPregnant property.
      */
     private void setPregnancyExtension(DomainResource resource, Object object) {
         if (resource instanceof Patient || resource instanceof RelatedPerson) {
@@ -632,7 +632,7 @@ public class FhirMapper {
      * Map HouseholdHead Phonenumber from Device(FHIR) resource
      *
      * @param householdDTO - HouseholdDTO
-     * @param device - Device FHIR Resource
+     * @param device       - Device FHIR Resource
      */
     public void mapHousehold(HouseholdDTO householdDTO, Device device) {
         device.getIdentifier().forEach(identifier -> {
@@ -646,7 +646,7 @@ public class FhirMapper {
      * Map Household's Village, Landmark, Latitude, Longitude from Location(FHIR) resource
      *
      * @param householdDTO - HouseholdDTO
-     * @param location - Location FHIR Resource
+     * @param location     - Location FHIR Resource
      */
     public void mapHousehold(HouseholdDTO householdDTO, Location location) {
         householdDTO.setVillage(location.getAddress().getCity());
@@ -660,7 +660,7 @@ public class FhirMapper {
      * from Group(FHIR) resource
      *
      * @param householdDTO - HouseholdDTO
-     * @param group - Group FHIR Resource
+     * @param group        - Group FHIR Resource
      */
     public void mapHousehold(HouseholdDTO householdDTO, Group group) {
         String householdId = fhirUtils.getIdFromHistoryUrl(group.getId());

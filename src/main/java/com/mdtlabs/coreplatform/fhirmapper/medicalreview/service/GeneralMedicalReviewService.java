@@ -8,9 +8,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummar
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 
 /**
+ * Service interface for managing general medical reviews.
  * <p>
- * This class is a service class to perform operation on GeneralMedicalReview
- * operations.
+ * Defines operations for creating and retrieving general medical reviews and summaries,
+ * including specialized summaries for mother and neonate. This interface abstracts the
+ * underlying data access and business logic for general medical review management.
  * </p>
  *
  * @author Nandhakumar Karthikeyan created on Mar 20, 2024
@@ -18,34 +20,55 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO
 public interface GeneralMedicalReviewService {
 
     /**
-     * Create General Medical Review
+     * Creates a new general medical review.
+     * <p>
+     * This method accepts a {@link GeneralMedicalReviewDTO} object containing the details
+     * of the medical review to be created. It returns a map containing the ID of the newly
+     * created medical review.
+     * </p>
      *
-     * @param generalMedicalReviewDTO Medical Review Details
-     * @return GeneralMedicalReviewDTO
+     * @param generalMedicalReviewDTO the DTO containing the details of the general medical review to be created.
+     * @return a map containing the ID of the created general medical review.
      */
     Map<String, String> createGeneralMedicalReview(GeneralMedicalReviewDTO generalMedicalReviewDTO);
 
     /**
-     * Get Medical Review Summary
+     * Retrieves the details of a general medical review.
+     * <p>
+     * Given an encounter ID and a patient reference, this method fetches the detailed summary
+     * of the specified general medical review. It returns a {@link GeneralMedicalReviewSummaryDetailsDTO}
+     * object containing the summary details.
+     * </p>
      *
-     * @param id EncounterId
-     * @return Summary Details
+     * @param id               the encounter ID of the general medical review.
+     * @param patientReference the patient reference associated with the medical review.
+     * @return a {@link GeneralMedicalReviewSummaryDetailsDTO} containing the summary details of the medical review.
      */
     GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewDetails(String id, String patientReference);
 
     /**
-     * Create General Medical Review summary
+     * Creates a summary for a general medical review.
+     * <p>
+     * This method accepts a {@link GeneralMedicalReviewSummaryDTO} object containing the summary
+     * details to be saved. It returns a {@link GeneralMedicalReviewSummaryDTO} object containing
+     * the details of the created summary.
+     * </p>
      *
-     * @param summaryDTO Medical Review Details
-     * @return GeneralMedicalReviewDTO
+     * @param summaryDTO the DTO containing the summary details to be saved.
+     * @return a {@link GeneralMedicalReviewSummaryDTO} containing the details of the created summary.
      */
     GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO);
 
     /**
-     * create General Medical Review summary ot both mother and neonate
+     * Creates a summary for both mother and neonate following a general medical review.
+     * <p>
+     * This method accepts a {@link MotherAndNeonateSummaryDTO} object containing the list of medical
+     * summary details for both mother and neonate. It returns a {@link MotherAndNeonateSummaryDTO}
+     * object containing the details of the created summaries.
+     * </p>
      *
-     * @param requestDTO List of medical summary details.
-     * @return List of Medical Summary Details.
+     * @param requestDTO the DTO containing the list of medical summary details for mother and neonate.
+     * @return a {@link MotherAndNeonateSummaryDTO} containing the details of the created summaries.
      */
     MotherAndNeonateSummaryDTO saveMotherAndNeonateSummaryCreate(
             MotherAndNeonateSummaryDTO requestDTO);

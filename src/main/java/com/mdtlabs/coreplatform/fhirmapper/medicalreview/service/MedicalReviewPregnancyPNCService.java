@@ -16,6 +16,7 @@ public interface MedicalReviewPregnancyPNCService {
 
     /**
      * Save Pnc Medical Review Details
+     *
      * @param pncMedicalReviewDTO Pnc Medical Review Details
      * @return Dto
      */
@@ -23,8 +24,9 @@ public interface MedicalReviewPregnancyPNCService {
 
     /**
      * Get Medical Review Details
+     *
      * @param motherId MotherId
-     * @param childId ChildId
+     * @param childId  ChildId
      * @return PncMedicalReviewDTO
      */
     PncMedicalReviewDTO getPNCMedicalReviewDetails(String motherId, String childId);

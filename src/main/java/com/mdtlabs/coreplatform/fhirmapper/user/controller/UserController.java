@@ -104,9 +104,15 @@ public class UserController {
     }
 
     /**
-     * Deactivate a user in the FHIR server.
+     * Endpoint to deactivate multiple users in the FHIR server.
+     * <p>
+     * This method accepts a list of user IDs and deactivates each user in the system. It leverages the
+     * {@link UserService#deleteUsers(List<String>)} method to perform the deactivation process. The user IDs are
+     * provided in the request body as a JSON array.
+     * </p>
      *
-     * @param userId The ID of the user to be deactivated.
+     * @param userIds A list of user IDs to be deactivated. The {@link RequestBody} annotation ensures that
+     *                the list is automatically populated from the JSON array provided in the request body.
      */
     @PostMapping("/users/delete")
     public void deleteUsers(@RequestBody List<String> userIds) {

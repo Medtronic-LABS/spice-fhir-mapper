@@ -96,14 +96,14 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     generalMedicalReviewDTO.getEncounter().getProvenance());
         }
 
-        Observation systemicExamination =  fhirAssessmentMapper.createSignsObservation(generalMedicalReviewDTO.getSystemicExaminations(),
+        Observation systemicExamination = fhirAssessmentMapper.createSignsObservation(generalMedicalReviewDTO.getSystemicExaminations(),
                 generalMedicalReviewDTO.getEncounter(),
                 Constants.SYSTEMIC_EXAMINATIONS, generalMedicalReviewDTO.getSystemicExaminationsNotes());
         if (!Objects.isNull(systemicExamination)) {
             String systemicExaminationRef = fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
                     generalMedicalReviewDTO.getEncounter().getProvenance());
         }
-        
+
         bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
                         resource -> fhirAssessmentMapper.setDiagnosis((Encounter) resource,
@@ -125,10 +125,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 ? response.get(String.valueOf(ResourceType.Encounter)).getFirst()
                 : fhirUtils.getIdFromReference(generalMedicalReviewDTO.getId()));
         responseMap.put(Constants.KEY_PATIENT_REFERENCE,
-            !Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
-                    !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
-                    response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
-                    fhirUtils.getIdFromReference(generalMedicalReviewDTO.getEncounter().getPatientReference()));
+                !Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+                        !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+                        response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                        fhirUtils.getIdFromReference(generalMedicalReviewDTO.getEncounter().getPatientReference()));
         return responseMap;
     }
 
@@ -184,6 +184,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
     /**
      * Get Signs from Observation
+     *
      * @param observation Observation Object
      * @return List of signs
      */
@@ -196,6 +197,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
     /**
      * Save summary Details
+     *
      * @param summaryDTO summary Details
      * @return Summary Object
      */
@@ -253,9 +255,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
     /**
      * Create Payment Notice For the cost
-     * @param summaryDTO Summary Details
+     *
+     * @param summaryDTO     Summary Details
      * @param observationRef reference
-     * @param bundle Bundle Object
+     * @param bundle         Bundle Object
      */
     private void createPaymentNotice(GeneralMedicalReviewSummaryDTO summaryDTO, String observationRef, Bundle bundle) {
         if (!Objects.isNull(summaryDTO.getCost())) {
@@ -290,7 +293,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      */
     public MotherAndNeonateSummaryDTO saveMotherAndNeonateSummaryCreate(
             MotherAndNeonateSummaryDTO requestDTO) {
-        MotherAndNeonateSummaryDTO response =new MotherAndNeonateSummaryDTO();
+        MotherAndNeonateSummaryDTO response = new MotherAndNeonateSummaryDTO();
         response.setMotherDTO(saveSummaryDetails(requestDTO.getMotherDTO()));
         response.setNeonateDTO(saveSummaryDetails(requestDTO.getNeonateDTO()));
         return response;

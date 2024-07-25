@@ -10,17 +10,32 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityReq
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
+ * Interface for admin-service communication.
  * <p>
- *    This interface is used to communicate with the admin-service.
+ * This interface facilitates the interaction with the admin-service, specifically for operations
+ * related to health facilities. It defines methods for fetching health facility details based on
+ * FHIR ID. The {@link FeignClient} annotation is used to specify the service name and URL, which
+ * are dynamically resolved from the application's configuration.
  * </p>
  *
  * @author Ragul Venkatesan
  * @since Jul 18, 2024
  */
-
 @FeignClient(name = "admin-service", url = "${app.admin-service}")
 public interface AdminServiceApiInterface {
 
+    /**
+     * Fetches health facility details by FHIR ID.
+     * <p>
+     * Sends a POST request to the admin-service to retrieve details of a health facility identified
+     * by its FHIR ID. Requires authorization and client headers for authentication and context.
+     * </p>
+     *
+     * @param authorization The authorization token.
+     * @param client        The client identifier.
+     * @param requestDTO    The request containing the FHIR ID.
+     * @return The {@link HealthFacilityRequestDTO} containing health facility details.
+     */
     @PostMapping("/healthfacility/details-by-fhir-id")
     HealthFacilityRequestDTO getHealthFacilityByFhirId(@RequestHeader(Constants.AUTHORIZATION) String authorization,
                                                        @RequestHeader(Constants.CLIENT) String client,

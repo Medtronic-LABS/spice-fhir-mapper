@@ -67,7 +67,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
     @Autowired
     private PrescriptionRequestService prescriptionService;
-    
+
     @Value("${app.smart-anc}")
     private Boolean isSmartAnc;
 
@@ -200,7 +200,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         if (medicalReviewDTO.getEncounter().getVisitNumber() == 1) {
             closePncDetails(medicalReviewDTO, bundle);
         }
-        
+
         if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getHeight())) {
             fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(),
                     CodeDetailsConstants.HEIGHT, medicalReviewDTO.getPregnancyDetails().getHeight(),
@@ -298,8 +298,9 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
     /**
      * Close previous PNC details
+     *
      * @param assessmentDTO Assessment Details
-     * @param bundle Bundle object
+     * @param bundle        Bundle object
      */
     private void closePncDetails(MedicalReviewPregnancyDTO assessmentDTO, Bundle bundle) {
         fhirAssessmentMapper.updateVitalObservationsStatus(
@@ -418,7 +419,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
                         if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(identifier.getValue())) {
                             observation.getComponent().forEach(component -> {
-                               if (Constants.BMI.equals(component.getCode().getText())) {
+                                if (Constants.BMI.equals(component.getCode().getText())) {
                                     medicalReviewPregnancySummaryDetailsDTO.setBmi(
                                             component.getValueQuantity().getValue().doubleValue());
                                 } else if (Constants.FUNDAL_HEIGHT.equals(component.getCode().getText())) {
@@ -458,7 +459,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     /**
      * Get Signs from Observation
      *
-     * @param observation   Observation Object
+     * @param observation Observation Object
      * @return List of signs
      */
     private List<String> getSignsFromObservation(Observation observation) {

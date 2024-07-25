@@ -203,7 +203,7 @@ public class UserServiceImpl implements UserService {
      * It sets the name, gender, phone number, and email of the practitioner.
      *
      * @param practitioner The Practitioner object to which the details are to be mapped.
-     * @param userDTO The UserRequestDTO object from which the details are to be extracted.
+     * @param userDTO      The UserRequestDTO object from which the details are to be extracted.
      * @return The updated Practitioner object.
      */
     private Practitioner mapPractitioner(Practitioner practitioner, UserRequestDTO userDTO) {
@@ -253,7 +253,7 @@ public class UserServiceImpl implements UserService {
      * Map the details from a HealthFacilityRequestDTO object to an Organization object.
      * It sets the name of the organization, and creates or updates the telecom and address details of the organization.
      *
-     * @param organization The Organization object to which the details are to be mapped.
+     * @param organization             The Organization object to which the details are to be mapped.
      * @param healthFacilityRequestDTO The HealthFacilityRequestDTO object from which the details are to be extracted.
      * @return The updated Organization object.
      */

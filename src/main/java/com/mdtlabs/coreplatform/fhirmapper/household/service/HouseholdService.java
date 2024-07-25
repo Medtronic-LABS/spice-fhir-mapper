@@ -12,7 +12,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
-
 /**
  * <p>
  * This class is a service class to perform operation on Household
@@ -22,7 +21,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
  * @author Nandhakumar karthikeyan created on Feb 05, 2024
  */
 public interface HouseholdService {
-
 
     /**
      * The function creates a household using a list of household DTOs and returns a ResponseEntity with a
@@ -126,7 +124,7 @@ public interface HouseholdService {
      * get Household Details ny PatientId
      *
      * @param patientId patient Id
-     * @param includes List of include resources
+     * @param includes  List of include resources
      * @return Household Object
      */
     HouseholdDTO getHouseholdByMemberPatientId(String patientId, List<String> includes);

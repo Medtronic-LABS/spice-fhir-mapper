@@ -18,8 +18,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
 /**
+ * Utility class for interacting with external REST APIs, specifically for FHIR server communications.
  * <p>
- * Common utils for common operations.
+ * This class provides methods to send batch requests to a FHIR server and to construct HTTP entities
+ * for these requests. It uses Spring's {@link RestTemplate} for HTTP operations and HAPI FHIR's {@link FhirContext}
+ * for FHIR resource parsing.
  * </p>
  *
  * @author Nandhakumar Karthikeyan created on Feb 05, 2024
@@ -34,21 +37,31 @@ public class RestApiUtil {
     private String fhirServerUrl;
 
     /**
-     * Request External API
+     * Sends a POST request to the specified URL with the given request entity and returns the response.
+     * <p>
+     * This method is used to send batch requests to the FHIR server. It expects the URL of the FHIR server
+     * endpoint and an {@link HttpEntity} containing the request details. The response is wrapped in a
+     * {@link ResponseEntity} with a generic type of {@link FhirResponseDTO}.
+     * </p>
      *
-     * @param url           API URL
-     * @param requestEntity Request Details
-     * @return ResponseEntity
+     * @param url           The URL of the FHIR server endpoint.
+     * @param requestEntity The request details wrapped in an {@link HttpEntity}.
+     * @return A {@link ResponseEntity} containing the response from the FHIR server.
      */
     public ResponseEntity<FhirResponseDTO> postBatchRequest(String url, HttpEntity requestEntity) {
         return restTemplate.postForEntity(url, requestEntity, FhirResponseDTO.class);
     }
 
     /**
-     * Request External API
+     * Sends a GET request to the specified URL and returns a {@link Bundle} object containing the response.
+     * <p>
+     * This method constructs a GET request to the FHIR server, appending the provided URL to the base FHIR server URL.
+     * It uses {@link StringUtil} to concatenate the URLs. The response is parsed into a {@link Bundle} object using
+     * HAPI FHIR's context and parser.
+     * </p>
      *
-     * @param url  API URL
-     * @return ResponseEntity
+     * @param url The URL of the FHIR server endpoint, appended to the base FHIR server URL.
+     * @return A {@link Bundle} object containing the response from the FHIR server.
      */
     public Bundle getBatchRequest(String url) {
         HttpEntity<String> res = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, url), HttpMethod.GET, constructRequestEntityWithoutBundle(),
@@ -59,9 +72,14 @@ public class RestApiUtil {
     }
 
     /**
-     * Construct HttpEntity for request
+     * Constructs an {@link HttpEntity} without a body, containing only headers necessary for the request.
+     * <p>
+     * This method prepares an {@link HttpEntity} with headers including client identification and authorization token,
+     * both retrieved from {@link CommonUtil}, and sets the content type to JSON. This entity can be used for GET requests
+     * where a request body is not required.
+     * </p>
      *
-     * @return HttpEntity Objects
+     * @return An {@link HttpEntity} with necessary headers and no body.
      */
     public HttpEntity constructRequestEntityWithoutBundle() {
         HttpHeaders headers = new HttpHeaders();
@@ -72,10 +90,17 @@ public class RestApiUtil {
     }
 
     /**
-     * Construct HttpEntity for request
+     * Constructs an {@link HttpEntity} with a FHIR {@link Bundle} as the body and necessary headers.
+     * <p>
+     * This method serializes a FHIR {@link Bundle} into a JSON string using HAPI FHIR's {@link IParser}.
+     * It then constructs an {@link HttpEntity} object containing this JSON string as the body and sets
+     * the necessary HTTP headers, including client identification and authorization token (retrieved from
+     * {@link CommonUtil}), and sets the content type to JSON. This {@link HttpEntity} is suitable for
+     * sending FHIR resources to a server via POST requests.
+     * </p>
      *
-     * @param bundle Bundle Object
-     * @return HttpEntity Objects
+     * @param bundle The FHIR {@link Bundle} to be serialized and sent in the request body.
+     * @return An {@link HttpEntity} containing the serialized FHIR {@link Bundle} and necessary headers.
      */
     public HttpEntity constructRequestEntity(Bundle bundle) {
         FhirContext fhirContext = FhirContext.forR4();

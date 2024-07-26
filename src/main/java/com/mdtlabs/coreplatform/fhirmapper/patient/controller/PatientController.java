@@ -120,7 +120,8 @@ public class PatientController {
      */
     @PostMapping("/patient-status")
     public Map<String, Object> getPatientStatus(@RequestBody RequestDTO requestDTO) {
-        requestDTO.setTicketType(Constants.ICCM);
+        requestDTO.setCategory(Constants.ICCM);
+        requestDTO.setTicketType(requestDTO.getType());
         return patientService.getPatientStatus(requestDTO);
     }
 

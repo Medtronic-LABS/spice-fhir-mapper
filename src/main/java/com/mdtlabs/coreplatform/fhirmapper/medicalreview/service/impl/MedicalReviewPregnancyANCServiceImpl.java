@@ -200,9 +200,10 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
         if (medicalReviewDTO.getEncounter().getVisitNumber() == Constants.ONE) {
             PregnancyInfo pregnancyInfo = getPatientVitals(medicalReviewDTO.getEncounter().getMemberId());
-            if (Objects.nonNull(pregnancyInfo.getPncVisitNo())
-                    || Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo())) {
-                closePncDetails(medicalReviewDTO, bundle);
+            if (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
+                    Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo())) {
+                patientService.closePncDetails(bundle, medicalReviewDTO.getEncounter().getMemberId(),
+                        medicalReviewDTO.getEncounter().getId(), medicalReviewDTO.getEncounter().getProvenance());
             }
         }
 
@@ -298,29 +299,6 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     CommonUtil.getClient());
         }
         return responseMap;
-    }
-
-
-    /**
-     * Close previous PNC details
-     *
-     * @param assessmentDTO Assessment Details
-     * @param bundle        Bundle object
-     */
-    private void closePncDetails(MedicalReviewPregnancyDTO assessmentDTO, Bundle bundle) {
-        fhirAssessmentMapper.updateVitalObservationsStatus(
-                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES),
-                bundle, assessmentDTO.getEncounter().getMemberId(), assessmentDTO.getEncounter().getProvenance());
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setCategory(Constants.RMNCH);
-        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
-        requestDTO.setReason(null);
-        requestDTO.setPatientStatus(Constants.RECOVERED);
-        requestDTO.setTicketType(
-                StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
-        requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
-        requestDTO.setEncounterId(assessmentDTO.getId());
-        patientService.updateReferralTicketByMemberId(requestDTO, bundle);
     }
 
     /**

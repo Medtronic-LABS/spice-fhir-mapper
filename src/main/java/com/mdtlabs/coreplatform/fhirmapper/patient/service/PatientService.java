@@ -2,7 +2,9 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
@@ -11,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
@@ -207,5 +210,29 @@ public interface PatientService {
      * @return Pregnancy Info map
      */
     PregnancyInfo getPatientVitals(RequestDTO request);
+
+    /**
+     * Close previous PNC details
+     *
+     * @param memberId Assessment Details
+     * @param bundle        Bundle object
+     */
+    Boolean closePncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+
+    /**
+     * Close previous ANC details
+     *
+     * @param memberId Assessment Details
+     * @param bundle   Bundle object
+     */
+    Boolean closeAncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+
+    /**
+     * Close previous PNC details
+     *
+     * @param memberId Assessment Details
+     * @param bundle   Bundle object
+     */
+    Boolean closeRmnchDetailsByDays(String memberId, Bundle bundle, String encounterId, ProvenanceDTO provenanceDTO);
 
 }

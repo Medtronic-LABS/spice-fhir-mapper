@@ -21,9 +21,11 @@ public class GeneralMedicalReviewSummaryDTO {
 
     private String memberId;
 
+    private String encounterType;
+
     private String cost;
 
-    private String referralTicketType;
+    private String category;
 
     private Date nextVisitDate;
 

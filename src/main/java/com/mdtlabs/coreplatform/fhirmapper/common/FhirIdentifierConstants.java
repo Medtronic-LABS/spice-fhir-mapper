@@ -27,6 +27,7 @@ public class FhirIdentifierConstants {
     public static final String HOUSEHOLD_NO_SYSTEM_URL = "http://mdtlabs.com/household/number";
     public static final String HOUSEHOLD_ID_SYSTEM_URL = "http://mdtlabs.com/household/id";
     public static final String TICKET_TYPE_SYSTEM_URL = "http://mdtlabs.com/ticket-type";
+    public static final String TICKET_CATEGORY_SYSTEM_URL = "http://mdtlabs.com/category";
     public static final String USER_SYSTEM_URL = "http://mdtlabs.com/user";
     public static final String ORGANIZATION_SYSTEM_URL = "http://mdtlabs.com/organization";
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";

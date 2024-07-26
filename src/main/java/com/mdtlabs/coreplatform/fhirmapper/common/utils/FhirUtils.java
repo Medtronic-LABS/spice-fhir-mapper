@@ -508,4 +508,5 @@ public class FhirUtils {
     public String convertPregnancyType(Boolean status) {
         return Boolean.TRUE.equals(status) ? Constants.YES : Boolean.FALSE.equals(status) ? Constants.NO : Constants.NA;
     }
+
 }

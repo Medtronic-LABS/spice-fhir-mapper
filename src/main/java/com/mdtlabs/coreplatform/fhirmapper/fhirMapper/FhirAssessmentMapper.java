@@ -66,6 +66,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
@@ -474,6 +475,13 @@ public class FhirAssessmentMapper {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.PRESCRIBED);
             }
         }
+
+        if (!Objects.isNull(encounterDetails.getType())) {
+            if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.TYPE_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(encounterDetails.getType());
+            }
+        }
+
         if (Objects.nonNull(encounterDetails.getFollowUpId())) {
             if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.FOLLOW_UP_ID_SYSTEM_URL))) {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.FOLLOW_UP_ID_SYSTEM_URL).setValue(String.valueOf(encounterDetails.getFollowUpId()));
@@ -949,11 +957,9 @@ public class FhirAssessmentMapper {
      * create Referral Ticket for a patient
      *
      * @param referralDetailsDTO Ticket Details
-     * @param serviceType        ServiceType
      * @return ServiceRequest Object
      */
-    public ServiceRequest createReferralTicket(ReferralDetailsDTO referralDetailsDTO,
-                                               String serviceType, String category) {
+    public ServiceRequest createReferralTicket(ReferralDetailsDTO referralDetailsDTO) {
         boolean isRecoveredPatient =
                 referralDetailsDTO.getPatientStatus().toLowerCase().contains(Constants.RECOVERED.toLowerCase());
         ServiceRequest serviceRequest = new ServiceRequest();
@@ -964,9 +970,10 @@ public class FhirAssessmentMapper {
                 .setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL)
                 .setValue(Objects.isNull(referralDetailsDTO.getCurrentPatientStatus()) ?
                         referralDetailsDTO.getPatientStatus() : referralDetailsDTO.getCurrentPatientStatus());
-        serviceRequest.addIdentifier()
-                .setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
-                .setValue(category);
+        serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL)
+                .setValue(referralDetailsDTO.getCategory());
+        serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(referralDetailsDTO.getEncounterType());
         serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getModifiedDate());
         serviceRequest.setPatientInstruction(referralDetailsDTO.getReferredReason());
         serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));
@@ -996,7 +1003,7 @@ public class FhirAssessmentMapper {
                             ServiceRequest.ServiceRequestStatus.COMPLETED : ServiceRequest.ServiceRequestStatus.ONHOLD);
             serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                     Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
-            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(serviceType));
+            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(referralDetailsDTO.getType()));
         }
         if (!Objects.isNull(referralDetailsDTO.getPatientReference())) {
             serviceRequest.setSubject(new Reference(referralDetailsDTO.getPatientReference()));
@@ -1358,5 +1365,6 @@ public class FhirAssessmentMapper {
             createValueObservation(observationDTO, bundle);
         }
     }
+
 }
 

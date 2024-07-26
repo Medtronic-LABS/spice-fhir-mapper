@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import lombok.Data;
 
 import java.util.Date;
@@ -33,6 +32,8 @@ public class RequestDTO {
     private List<String> assessmentType;
 
     private String ticketType;
+
+    private String encounterType;
 
     private String category;
 

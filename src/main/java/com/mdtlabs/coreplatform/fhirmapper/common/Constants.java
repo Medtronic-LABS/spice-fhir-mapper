@@ -366,7 +366,8 @@ public class Constants {
 
     public static final String THREE_DIGIT_FORMAT_SPECIFIER = "%03d";
     public static final String FOUR_DIGIT_FORMAT_SPECIFIER = "%04d";
-
+    public static final int PNC_VISIT_CLOSE_DAYS = 15;
+    public static final int CHILD_VISIT_HOOD_CLOSE_DAYS = 450;
     private Constants() {
 
     }

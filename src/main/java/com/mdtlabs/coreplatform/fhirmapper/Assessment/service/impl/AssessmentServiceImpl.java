@@ -1,12 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.Assessment.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -141,6 +144,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 break;
             case Constants.OTHER_SYMPTOMS:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getOtherSymptoms())) {
+                    patientService.closeRmnchDetailsByDays(assessmentDTO.getEncounter().getMemberId(), bundle,
+                            assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
                     createOtherSymptoms(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
                     assessmentDTO.setReferralTicketType(Constants.ICCM);
@@ -156,7 +161,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                         PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
                         if (Objects.nonNull(pregnancyInfo.getPncVisitNo())
                                 || Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo())) {
-                            closeAncDetails(assessmentDTO, bundle);
+                            patientService.closePncDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
+                                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
                             skipPreviousUpdate = Boolean.TRUE;
                         }
                     }
@@ -177,7 +183,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                         PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
                         if (Objects.nonNull(pregnancyInfo.getAncVisitNo())
                                 || Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo())) {
-                            closeAncDetails(assessmentDTO, bundle);
+                            patientService.closeAncDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
+                                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
                             skipPreviousUpdate = Boolean.TRUE;
                         }
                     }
@@ -224,13 +231,13 @@ public class AssessmentServiceImpl implements AssessmentService {
         patientService.updatePregnancyStatus(bundle, pregnancyStatus, assessmentDTO.getEncounter().getProvenance(),
                 assessmentDTO.getEncounter().getPatientId());
         if (Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
-            closeAncDetails(assessmentDTO, bundle);
+            patientService.closeAncDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
+                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
             skipPreviousUpdate = Boolean.TRUE;
         } else {
             fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                     Constants.ANC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                     assessmentDTO.getEncounter().getPatientReference());
-
             if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod())) {
                 fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                         Constants.LAST_MENSTRUAL_PERIOD,
@@ -245,52 +252,6 @@ public class AssessmentServiceImpl implements AssessmentService {
             }
         }
         return skipPreviousUpdate;
-    }
-
-    /**
-     * Close previous PNC details
-     *
-     * @param assessmentDTO Assessment Details
-     * @param bundle        Bundle object
-     */
-    private void closePncDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
-        fhirAssessmentMapper.updateVitalObservationsStatus(
-                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW,
-                        Constants.NO_OF_NEONATES), bundle, assessmentDTO.getEncounter().getMemberId(),
-                assessmentDTO.getEncounter().getProvenance());
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setCategory(Constants.RMNCH);
-        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
-        requestDTO.setReason(null);
-        requestDTO.setPatientStatus(Constants.RECOVERED);
-        requestDTO.setTicketType(
-                StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
-        requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
-        requestDTO.setEncounterId(assessmentDTO.getId());
-        patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-    }
-
-    /**
-     * Close previous ANC details
-     *
-     * @param assessmentDTO Assessment Details
-     * @param bundle        Bundle object
-     */
-    private void closeAncDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
-        fhirAssessmentMapper.updateVitalObservationsStatus(
-                List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
-                        Constants.PREGNANCY_ANC_MEDICAL_REVIEW), bundle, assessmentDTO.getEncounter().getMemberId(),
-                assessmentDTO.getEncounter().getProvenance());
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setCategory(Constants.RMNCH);
-        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
-        requestDTO.setReason(null);
-        requestDTO.setPatientStatus(Constants.RECOVERED);
-        requestDTO.setTicketType(
-                StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
-        requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
-        requestDTO.setEncounterId(assessmentDTO.getId());
-        patientService.updateReferralTicketByMemberId(requestDTO, bundle);
     }
 
     /**
@@ -361,6 +322,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     String.format(Constants.RMNCH_VISIT_REASON, Constants.RMNCH_VISIT_MAPPING.get(assessmentDTO.getAssessmentType()),
                             assessmentDTO.getEncounter().getVisitNumber()), Constants.ASSESSMENT,
                     Constants.RMNCH);
+            referralDetailsDTO.setEncounterType(assessmentDTO.getAssessmentType());
             referralDetailsDTO.setReferred(Boolean.FALSE);
             referralDetailsDTO.setPatientStatus(Constants.ON_TREATMENT);
             patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, isPregnant);
@@ -403,6 +365,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO, null,
                 assessmentDTO.getEncounter().isReferred() ? Constants.MEDICAL_REVIEW : Constants.ASSESSMENT,
                 assessmentDTO.getReferralTicketType());
+        referralDetailsDTO.setEncounterType(assessmentDTO.getAssessmentType());
         patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, pregnant);
     }
 

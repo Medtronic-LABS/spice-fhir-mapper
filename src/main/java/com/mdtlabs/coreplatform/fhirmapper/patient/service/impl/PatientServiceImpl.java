@@ -50,6 +50,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
@@ -389,23 +390,6 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Get VisitNumber From Encounter
-     *
-     * @param encounter Encounter Details
-     * @return VisitNumber
-     */
-    private Long getVisitNumber(Encounter encounter) {
-        Long visitNumber = null;
-        for (Identifier identifier : encounter.getIdentifier()) {
-            if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
-                visitNumber = Long.parseLong(identifier.getValue());
-                break;
-            }
-        }
-        return visitNumber;
-    }
-
-    /**
      * Get Patient details by Identifier patientId
      *
      * @param id patientId value
@@ -487,8 +471,8 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Map<String, Object> getPatientStatus(RequestDTO requestDTO) {
-        Bundle bundle = getServiceRequestByPatientId(null, requestDTO.getTicketType(),
-                requestDTO.getType(), null, requestDTO.getMemberId());
+        Bundle bundle = getServiceRequestByPatientId(null, requestDTO.getCategory(),
+                requestDTO.getTicketType(), null, requestDTO.getMemberId());
         Map<String, Object> responseMap = new HashMap<>();
         String existingStatus = Constants.EMPTY_STRING;
         ServiceRequest serviceRequest = null;
@@ -614,8 +598,8 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public ResponseEntity<FhirResponseDTO> updateStatusOfServiceRequest(RequestDTO requestDTO) {
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
-        Bundle responseBundle = getServiceRequestByPatientId(null, requestDTO.getTicketType(),
-                requestDTO.getType(), Constants.COMPLETED_SMALLER_CASE, requestDTO.getMemberId());
+        Bundle responseBundle = getServiceRequestByPatientId(null, requestDTO.getCategory(),
+                requestDTO.getTicketType(), Constants.COMPLETED_SMALLER_CASE, requestDTO.getMemberId());
         responseBundle.getEntry().forEach(entry -> {
             if (String.valueOf(ResourceType.ServiceRequest).equals(String.valueOf(entry.getResource().getResourceType()))) {
                 ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
@@ -781,8 +765,7 @@ public class PatientServiceImpl implements PatientService {
 
         String id = StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuidServiceRequest);
-        ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralTicketDTO,
-                referralTicketDTO.getType(), referralTicketDTO.getCategory());
+        ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralTicketDTO);
         if (updatePrevious) {
             updatePreviousServiceRequest(referralTicketDTO, serviceRequest);
         }
@@ -804,8 +787,8 @@ public class PatientServiceImpl implements PatientService {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientStatus(Constants.REFERRED);
         requestDTO.setMemberId(referralTicketDTO.getMemberId());
-        requestDTO.setType(Constants.MEDICAL_REVIEW);
-        requestDTO.setTicketType(referralTicketDTO.getCategory());
+        requestDTO.setTicketType(Constants.MEDICAL_REVIEW);
+        requestDTO.setCategory(referralTicketDTO.getCategory());
         requestDTO.setProvenance(referralTicketDTO.getProvenance());
         requestDTO.setReason(null);
         requestDTO.setEncounterId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
@@ -832,7 +815,7 @@ public class PatientServiceImpl implements PatientService {
                                                         ServiceRequest currentServiceRequest) {
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
         String requestUrl = String.format(Constants.PREVIOUS_SERVICE_REQUEST,
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL,
                 referralDetailsDTO.getCategory(), FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL,
                 referralDetailsDTO.getType(), referralDetailsDTO.getMemberId());
         Bundle bundleEncounter = restApiUtil.getBatchRequest(requestUrl);
@@ -907,7 +890,7 @@ public class PatientServiceImpl implements PatientService {
 
         if (!Objects.isNull(category)) {
             url = StringUtil.concatString(url, String.format(Constants.SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY,
-                    FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, category));
+                    FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL, category));
         }
 
         if (!Objects.isNull(type)) {
@@ -1266,8 +1249,13 @@ public class PatientServiceImpl implements PatientService {
         }
         if (Objects.nonNull(requestDTO.getCategory())) {
             url = StringUtil.concatString(url,
-                    String.format(Constants.IDNTIFIER_WHERE, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                    String.format(Constants.IDNTIFIER_WHERE, FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL,
                             requestDTO.getCategory()));
+        }
+        if (Objects.nonNull(requestDTO.getEncounterType())) {
+            url = StringUtil.concatString(url,
+                    String.format(Constants.IDNTIFIER_WHERE, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                            requestDTO.getEncounterType()));
         }
         return restApiUtil.getBatchRequest(url);
     }
@@ -1346,4 +1334,90 @@ public class PatientServiceImpl implements PatientService {
         Bundle bundle = getPatientListByUrl(url);
         return bundle.getTotal();
     }
+
+    /**
+     * Close previous PNC details
+     *
+     * @param memberId Assessment Details
+     * @param bundle   Bundle object
+     */
+    public Boolean closePncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
+        fhirAssessmentMapper.updateVitalObservationsStatus(
+                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW,
+                        Constants.NO_OF_NEONATES), bundle, memberId, provenanceDTO);
+        closeRmnchReferralTickets(memberId, encounterId, provenanceDTO, bundle);
+        return Boolean.TRUE;
+    }
+
+    /**
+     * Close previous ANC details
+     *
+     * @param memberId Assessment Details
+     * @param bundle   Bundle object
+     */
+    public Boolean closeAncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
+        fhirAssessmentMapper.updateVitalObservationsStatus(
+                List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
+                        Constants.PREGNANCY_ANC_MEDICAL_REVIEW), bundle, memberId, provenanceDTO);
+        closeRmnchReferralTickets(memberId, encounterId, provenanceDTO, bundle);
+        return Boolean.TRUE;
+    }
+
+    /**
+     * Close RMNCH referral Ticket by memberId
+     *
+     * @param memberId
+     * @param encounterId
+     * @param provenanceDTO
+     * @param bundle
+     */
+    private Boolean closeRmnchReferralTickets(String memberId, String encounterId, ProvenanceDTO provenanceDTO,
+                                           Bundle bundle) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setCategory(Constants.RMNCH);
+        requestDTO.setMemberId(memberId);
+        requestDTO.setReason(null);
+        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setTicketType(
+                StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
+        requestDTO.setProvenance(provenanceDTO);
+        requestDTO.setEncounterId(encounterId);
+        updateReferralTicketByMemberId(requestDTO, bundle);
+        return Boolean.TRUE;
+    }
+
+    /**
+     * Close previous PNC details
+     *
+     * @param memberId Assessment Details
+     * @param bundle   Bundle object
+     */
+    public Boolean closeRmnchDetailsByDays(String memberId, Bundle bundle, String encounterId,
+                                           ProvenanceDTO provenanceDTO) {
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(memberId);
+        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                Constants.CHILD_VISIT_HOOD_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+            RequestDTO requestDTO = new RequestDTO();
+            requestDTO.setCategory(Constants.RMNCH);
+            requestDTO.setEncounterType(Constants.CHILDHOOD_VISIT);
+            requestDTO.setMemberId(memberId);
+            requestDTO.setReason(null);
+            requestDTO.setPatientStatus(Constants.RECOVERED);
+            requestDTO.setTicketType(
+                    StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
+            requestDTO.setProvenance(provenanceDTO);
+            requestDTO.setEncounterId(encounterId);
+            updateReferralTicketByMemberId(requestDTO, bundle);
+        }
+
+        RequestDTO requestDto = new RequestDTO();
+        requestDto.setMemberId(memberId);
+        PregnancyInfo pregnancyInfo = getPatientVitals(requestDto);
+        if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
+            closePncDetails(bundle, memberId, encounterId, provenanceDTO);
+        }
+        return Boolean.TRUE;
+    }
+
 }

@@ -18,7 +18,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import org.apache.commons.lang3.StringUtils;
-import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -908,7 +907,12 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(diagnosis.getPatientId())) {
             throw new SpiceValidation(2002);
         }
-
+        if(!Objects.isNull(diagnosis.getOtherNotes())) {
+            DiseaseDTO diseaseDTO = new DiseaseDTO();
+            diseaseDTO.setDiseaseCategory(Constants.OTHER_NOTES);
+            diseaseDTO.setDiseaseCondition(diagnosis.getOtherNotes());
+            diagnosis.getDiseases().add(diseaseDTO);
+        }
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
         String patientId;
         Map<String, Condition> patientConditions = new HashMap<>();
@@ -936,11 +940,6 @@ public class PatientServiceImpl implements PatientService {
                 condition.setClinicalStatus(codeableConcept);
                 condition.setRecordedDate(new Date());
                 condition.setSubject(new Reference(patientId));
-                if (!Objects.isNull(diagnosis.getOtherNotes())) {
-                    Annotation annotation = new Annotation();
-                    annotation.setText(diagnosis.getOtherNotes());
-                    condition.setNote(List.of(annotation));
-                }
 
                 String uuid = fhirUtils.getUniqueId();
                 String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);

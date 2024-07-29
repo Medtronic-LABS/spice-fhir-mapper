@@ -572,11 +572,11 @@ public class FhirAssessmentMapper {
      */
     public DiagnosisDTO.DiseaseDTO mapToDiagnosis(Condition condition, boolean isMedicalReviewSummary, String type) {
         DiagnosisDTO.DiseaseDTO disease = new DiagnosisDTO.DiseaseDTO();
-        disease.setDiseaseCategory(
-                isMedicalReviewSummary ? fhirUtils.getText(condition.getCategory().getFirst().getText()) :
-                        condition.getCategory().getFirst().getText());
-        disease.setDiseaseCondition(isMedicalReviewSummary ? fhirUtils.getText(condition.getCode().getText()) :
-                condition.getCode().getText());
+        disease.setDiseaseCategory(isMedicalReviewSummary ? (Objects.isNull(fhirUtils.getText(condition.getCategory().getFirst().getText())) ?
+                condition.getCategory().getFirst().getText() : fhirUtils.getText(condition.getCategory().getFirst().getText())) : condition.getCategory().getFirst().getText());
+
+        disease.setDiseaseCondition(isMedicalReviewSummary ? (Objects.isNull(fhirUtils.getText(condition.getCode().getText())) ?
+                condition.getCode().getText() : fhirUtils.getText(condition.getCode().getText())) : condition.getCode().getText());
         disease.setType(type);
         return disease;
     }

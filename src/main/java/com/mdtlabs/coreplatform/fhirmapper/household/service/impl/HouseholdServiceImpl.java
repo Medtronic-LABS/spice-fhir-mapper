@@ -3,9 +3,11 @@ package com.mdtlabs.coreplatform.fhirmapper.household.service.impl;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -13,6 +15,7 @@ import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
@@ -637,30 +640,39 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param projections     - List of elements to project
      * @param skip            - skip
      * @param limit           -limit
-     * @return - Household member bundle Object
+     * @return - List of member Ids
      */
-    public Bundle getHouseholdMemberByVillagesWithPatientVitals(List<String> villages, Date lastSyncTime,
-                                                                Date currentSyncTime, List<String> projections, int skip, int limit) {
+    public List<String> getHouseholdMemberByVillagesWithPatientVitals(List<String> villages, Date lastSyncTime,
+                                                                      Date currentSyncTime, List<String> projections, int skip, int limit) {
         List<String> villageIdentifiers = villages.stream().map(village ->
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
         List<String> patientVitalsIdentifier = List.of(Constants.ANC_VISIT_NUMBER, Constants.LAST_MENSTRUAL_PERIOD,
                 Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.NO_OF_NEONATES, Constants.CHILDHOOD_VISIT_NUMBER).stream().map(patientVital ->
                 StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(patientVital))).toList();
+        List<String> status = Objects.isNull(lastSyncTime) ? List.of(Constants.PRELIMINARY) : List.of(Constants.PRELIMINARY, Constants.FINAl);
         String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers),
-                String.join(Constants.COMMA, patientVitalsIdentifier), skip, limit);
+                String.join(Constants.COMMA, patientVitalsIdentifier), String.join(Constants.COMMA, status), skip, limit);
         if (Objects.nonNull(lastSyncTime)) {
-            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_OBSERVATION_QUERY_PARAMS,
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncTime.toInstant().toString()));
         }
         if (Objects.nonNull(currentSyncTime)) {
-            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_OBSERVATION_QUERY_PARAMS,
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
                     currentSyncTime.toInstant().toString()));
         }
-        if (Objects.nonNull(projections) && !projections.isEmpty()) {
-            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
-                    String.join(Constants.COMMA, projections)));
-        }
-        return restApiUtil.getBatchRequest(url);
+        Set<String> memberIds = new HashSet<>();
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Observation)
+                .map(resource -> (Observation) resource)
+                .forEach(observation -> {
+                    observation.getPerformer().stream().filter(performer ->
+                                    performer.getReference().startsWith(String.valueOf(ResourceType.RelatedPerson)))
+                            .forEach(performer ->
+                                    memberIds.add(fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference())));
+                });
+        return memberIds.stream().toList();
     }
 
     /**

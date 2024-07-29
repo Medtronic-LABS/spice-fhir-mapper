@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -68,6 +70,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     private PatientService patientService;
 
     @Autowired
+    private HouseholdService householdService;
+
+    @Autowired
     private PrescriptionRequestService prescriptionService;
 
     @Value("${app.fhir-server-url}")
@@ -106,10 +111,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     generalMedicalReviewDTO.getEncounter().getProvenance());
         }
 
-        //close Pnc Details
-        patientService.closeRmnchDetailsByDays(generalMedicalReviewDTO.getEncounter().getMemberId(), bundle,
-                generalMedicalReviewDTO.getId(),
-                generalMedicalReviewDTO.getEncounter().getProvenance());
+        checkAndCloseRmnchDetails(generalMedicalReviewDTO, bundle);
 
         bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
@@ -242,6 +244,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         }
 
+        if (Constants.RECOVERED.equals(summaryDTO.getPatientStatus()) && Constants.ICCM.equals(summaryDTO.getCategory())) {
+            patientService.closeChildhoodDetails(bundle, summaryDTO.getMemberId(),
+                    summaryDTO.getId(),
+                    summaryDTO.getEncounter().getProvenance());
+        }
+
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
                 summaryDTO);
         //update Existing Ticket Status
@@ -319,5 +327,39 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         response.setMotherDTO(saveSummaryDetails(requestDTO.getMotherDTO()));
         response.setNeonateDTO(saveSummaryDetails(requestDTO.getNeonateDTO()));
         return response;
+    }
+
+    /**
+     * Check and close RMNCH details
+     *
+     * @param generalMedicalReviewDTO General medical review Details
+     * @param bundle                  Bundle object
+     */
+    public void checkAndCloseRmnchDetails(GeneralMedicalReviewDTO generalMedicalReviewDTO, Bundle bundle) {
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(generalMedicalReviewDTO.getEncounter().getMemberId());
+        PregnancyInfo pregnancyInfo = getPatientVitals(generalMedicalReviewDTO.getEncounter().getMemberId());
+        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+            patientService.closeChildhoodDetails(bundle, generalMedicalReviewDTO.getEncounter().getMemberId(),
+                    generalMedicalReviewDTO.getId(),
+                    generalMedicalReviewDTO.getEncounter().getProvenance());
+        }
+        if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
+            patientService.closePncDetails(bundle, generalMedicalReviewDTO.getEncounter().getMemberId(),
+                    generalMedicalReviewDTO.getId(), generalMedicalReviewDTO.getEncounter().getProvenance());
+        }
+    }
+
+    /**
+     * Get patient vitals information from member
+     *
+     * @param memberId - member Id
+     * @return Pregnancy Info map
+     */
+    private PregnancyInfo getPatientVitals(String memberId) {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId(memberId);
+        return patientService.getPatientVitals(request);
     }
 }

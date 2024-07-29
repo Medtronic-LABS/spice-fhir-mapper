@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -78,6 +80,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     private PatientService patientService;
 
     @Autowired
+    private HouseholdService householdService;
+
+    @Autowired
     private RestApiUtil restApiUtil;
 
     @Autowired
@@ -95,9 +100,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 request.getEncounter(), request.getAssessmentName(), null, bundle);
         request.setId(encounterId);
 
-        //close Pnc Details
-        patientService.closeRmnchDetailsByDays(request.getEncounter().getMemberId(), bundle, request.getId(),
-                request.getEncounter().getProvenance());
+        checkAndCloseRmnchDetails(request, bundle);
 
         createAssessment(request, bundle);
         bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
@@ -795,5 +798,39 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             response.setExaminationDisplayNames(CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION_DISPLAY_NAMES_MAP);
         }
         return response;
+    }
+
+    /**
+     * Check and close RMNCH details
+     *
+     * @param underFiveIccmDTO Under five medical review Details
+     * @param bundle           Bundle object
+     */
+    public void checkAndCloseRmnchDetails(UnderFiveIccmDTO underFiveIccmDTO, Bundle bundle) {
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(underFiveIccmDTO.getEncounter().getMemberId());
+        PregnancyInfo pregnancyInfo = getPatientVitals(underFiveIccmDTO.getEncounter().getMemberId());
+        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+            patientService.closeChildhoodDetails(bundle, underFiveIccmDTO.getEncounter().getMemberId(),
+                    underFiveIccmDTO.getId(),
+                    underFiveIccmDTO.getEncounter().getProvenance());
+        }
+        if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
+            patientService.closePncDetails(bundle, underFiveIccmDTO.getEncounter().getMemberId(),
+                    underFiveIccmDTO.getId(), underFiveIccmDTO.getEncounter().getProvenance());
+        }
+    }
+
+    /**
+     * Get patient vitals information from member
+     *
+     * @param memberId - member Id
+     * @return Pregnancy Info map
+     */
+    private PregnancyInfo getPatientVitals(String memberId) {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId(memberId);
+        return patientService.getPatientVitals(request);
     }
 }

@@ -62,6 +62,8 @@ public class Constants {
     public static final String LABOUR = "labour";
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
+    public static final String PRELIMINARY = "preliminary";
+    public static final String FINAl = "final";
     public static final String DRAFT = "draft";
     public static final String META = "meta";
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
@@ -266,8 +268,8 @@ public class Constants {
             Constants.ON_TREATMENT, Constants.ON_HOLD);
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s";
-    public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "RelatedPerson?identifier=%s&_has:Observation:" +
-            "performer:identifier=%s&_getpagesoffset=%s&_count=%s&_sort=_id";
+    public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
+            "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
     public static final String PATIENT_PARAMS_NAME = "&name:contains=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";
@@ -314,9 +316,7 @@ public class Constants {
             "&requisition=%s|%s&performer=%s";
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s";
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
-    public static final String LAST_SYNC_OBSERVATION_QUERY_PARAMS = "_has:Observation:performer:_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
-    public static final String CURRENT_SYNC_OBSERVATION_QUERY_PARAMS = "_has:Observation:performer:_lastUpdated=le%s";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
@@ -367,9 +367,8 @@ public class Constants {
     public static final String THREE_DIGIT_FORMAT_SPECIFIER = "%03d";
     public static final String FOUR_DIGIT_FORMAT_SPECIFIER = "%04d";
     public static final int PNC_VISIT_CLOSE_DAYS = 15;
-    public static final int CHILD_VISIT_HOOD_CLOSE_DAYS = 450;
     public static final String OTHER_NOTES = "otherNotes";
-
+    public static final int CHILD_VISIT_CLOSE_DAYS = 456;
     private Constants() {
 
     }

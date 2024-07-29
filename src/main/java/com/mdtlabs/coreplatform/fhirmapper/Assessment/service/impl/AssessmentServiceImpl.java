@@ -1,7 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.Assessment.service.impl;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -10,7 +9,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -75,6 +76,9 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Autowired
     private PatientService patientService;
 
+    @Autowired
+    private HouseholdService householdService;
+
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
@@ -136,6 +140,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         switch (assessmentDTO.getAssessmentType()) {
             case Constants.ICCM:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getIccm())) {
+                    checkAndCloseRmnchDetails(assessmentDTO, bundle);
                     createIccmAssessment(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
                     assessmentDTO.setReferralTicketType(Constants.ICCM);
@@ -144,8 +149,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 break;
             case Constants.OTHER_SYMPTOMS:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getOtherSymptoms())) {
-                    patientService.closeRmnchDetailsByDays(assessmentDTO.getEncounter().getMemberId(), bundle,
-                            assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+                    checkAndCloseRmnchDetails(assessmentDTO, bundle);
                     createOtherSymptoms(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
                     assessmentDTO.setReferralTicketType(Constants.ICCM);
@@ -166,8 +170,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                             skipPreviousUpdate = Boolean.TRUE;
                         }
                     }
-                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
-                    createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate, Boolean.TRUE);
+                    if (Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
+                        assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
+                        assessmentDTO.setReferralTicketType(Constants.ICCM);
+                        createReferralTicketForICCM(assessmentDTO, bundle);
+                    } else {
+                        assessmentDTO.setReferralTicketType(Constants.RMNCH);
+                        createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate, Boolean.TRUE);
+                    }
                 }
                 break;
             case Constants.PNC_MOTHER:
@@ -1033,6 +1043,27 @@ public class AssessmentServiceImpl implements AssessmentService {
                 CodeDetailsConstants.SLEEPS_UNDER_BED_NET,
                 componentComponents);
         return componentComponents;
+    }
+
+    /**
+     * Check and close RMNCH details
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle object
+     */
+    public void checkAndCloseRmnchDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId());
+        PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
+        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+            patientService.closeChildhoodDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
+                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+        }
+        if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
+            patientService.closePncDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
+                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+        }
     }
 
     /**

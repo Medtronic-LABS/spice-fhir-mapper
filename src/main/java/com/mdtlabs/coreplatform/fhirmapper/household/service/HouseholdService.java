@@ -138,10 +138,10 @@ public interface HouseholdService {
      * @param projections     - List of elements to project
      * @param skip            - skip
      * @param limit           - limit
-     * @return - Household member bundle Object
+     * @return - List of member Ids
      */
-    Bundle getHouseholdMemberByVillagesWithPatientVitals(List<String> villages, Date lastSyncTime,
-                                                         Date currentSyncTime, List<String> projections, int skip, int limit);
+    List<String> getHouseholdMemberByVillagesWithPatientVitals(List<String> villages, Date lastSyncTime,
+                                                               Date currentSyncTime, List<String> projections, int skip, int limit);
 
     /**
      * Retrieves a RelatedPerson resource from the FHIR server using the patient's ID.

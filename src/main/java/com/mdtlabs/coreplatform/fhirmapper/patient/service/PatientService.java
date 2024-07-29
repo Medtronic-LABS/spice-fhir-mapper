@@ -228,11 +228,11 @@ public interface PatientService {
     Boolean closeAncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
 
     /**
-     * Close previous PNC details
+     * Close previous childhood details
      *
      * @param memberId Assessment Details
      * @param bundle   Bundle object
      */
-    Boolean closeRmnchDetailsByDays(String memberId, Bundle bundle, String encounterId, ProvenanceDTO provenanceDTO);
+    Boolean closeChildhoodDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
 
 }

@@ -911,10 +911,11 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(diagnosis.getPatientId())) {
             throw new SpiceValidation(2002);
         }
-        if(!Objects.isNull(diagnosis.getOtherNotes())) {
+        if(StringUtils.isNotBlank(diagnosis.getOtherNotes())) {
             DiseaseDTO diseaseDTO = new DiseaseDTO();
             diseaseDTO.setDiseaseCategory(Constants.OTHER_NOTES);
             diseaseDTO.setDiseaseCondition(diagnosis.getOtherNotes());
+            diseaseDTO.setType(diagnosis.getType());
             diagnosis.getDiseases().add(diseaseDTO);
         }
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);

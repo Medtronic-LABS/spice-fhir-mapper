@@ -1336,11 +1336,10 @@ public class PatientServiceImpl implements PatientService {
      * @param memberId Assessment Details
      * @param bundle   Bundle object
      */
-    public Boolean closeChildhoodDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
+    public void closeChildhoodDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(
                 List.of(Constants.CHILDHOOD_VISIT_NUMBER), bundle, memberId, provenanceDTO);
-        closeRmnchReferralTickets(memberId, encounterId, Constants.CHILDHOOD_VISIT, provenanceDTO, bundle);
-        return Boolean.TRUE;
+        closeRmnchReferralTickets(memberId, encounterId, Constants.CHILDHOOD_VISIT, null, provenanceDTO, bundle);
     }
 
     /**
@@ -1349,12 +1348,21 @@ public class PatientServiceImpl implements PatientService {
      * @param memberId Assessment Details
      * @param bundle   Bundle object
      */
-    public Boolean closePncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
+    public void closePncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(
                 List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW,
                         Constants.NO_OF_NEONATES), bundle, memberId, provenanceDTO);
-        closeRmnchReferralTickets(memberId, encounterId, null, provenanceDTO, bundle);
-        return Boolean.TRUE;
+        closeRmnchReferralTickets(memberId, encounterId, Constants.RMNCH, null, provenanceDTO, bundle);
+    }
+
+    /**
+     * Close previous PNC Neonate details
+     *
+     * @param memberId Assessment Details
+     * @param bundle   Bundle object
+     */
+    public void closePncNeonateDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
+        closeRmnchReferralTickets(memberId, encounterId, Constants.RMNCH, Constants.PNC_NEONATE, provenanceDTO, bundle);
     }
 
     /**
@@ -1363,12 +1371,11 @@ public class PatientServiceImpl implements PatientService {
      * @param memberId Assessment Details
      * @param bundle   Bundle object
      */
-    public Boolean closeAncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
+    public void closeAncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(
                 List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
                         Constants.PREGNANCY_ANC_MEDICAL_REVIEW), bundle, memberId, provenanceDTO);
-        closeRmnchReferralTickets(memberId, encounterId, null, provenanceDTO, bundle);
-        return Boolean.TRUE;
+        closeRmnchReferralTickets(memberId, encounterId, Constants.RMNCH, null, provenanceDTO, bundle);
     }
 
     /**
@@ -1376,13 +1383,15 @@ public class PatientServiceImpl implements PatientService {
      *
      * @param memberId
      * @param encounterId
+     * @param category
+     * @param encounterType
      * @param provenanceDTO
      * @param bundle
      */
-    private Boolean closeRmnchReferralTickets(String memberId, String encounterId, String encounterType,
-                                              ProvenanceDTO provenanceDTO, Bundle bundle) {
+    private void closeRmnchReferralTickets(String memberId, String encounterId,  String category,String encounterType,
+                                           ProvenanceDTO provenanceDTO, Bundle bundle) {
         RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setCategory(Constants.RMNCH);
+        requestDTO.setCategory(category);
         requestDTO.setMemberId(memberId);
         requestDTO.setReason(null);
         requestDTO.setPatientStatus(Constants.RECOVERED);
@@ -1392,6 +1401,5 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setProvenance(provenanceDTO);
         requestDTO.setEncounterId(encounterId);
         updateReferralTicketByMemberId(requestDTO, bundle);
-        return Boolean.TRUE;
     }
 }

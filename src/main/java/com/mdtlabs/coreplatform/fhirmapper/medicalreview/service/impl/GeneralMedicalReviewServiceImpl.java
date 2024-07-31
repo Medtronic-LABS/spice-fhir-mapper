@@ -344,6 +344,11 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     generalMedicalReviewDTO.getId(),
                     generalMedicalReviewDTO.getEncounter().getProvenance());
         }
+        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+            patientService.closePncNeonateDetails(bundle, generalMedicalReviewDTO.getEncounter().getMemberId(),
+                    generalMedicalReviewDTO.getEncounter().getId(), generalMedicalReviewDTO.getEncounter().getProvenance());
+        }
         if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
             patientService.closePncDetails(bundle, generalMedicalReviewDTO.getEncounter().getMemberId(),

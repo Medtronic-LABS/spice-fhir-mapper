@@ -217,7 +217,15 @@ public interface PatientService {
      * @param memberId Assessment Details
      * @param bundle        Bundle object
      */
-    Boolean closePncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+    void closePncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+
+    /**
+     * Close previous PNC Neonate details
+     *
+     * @param memberId Assessment Details
+     * @param bundle        Bundle object
+     */
+    void closePncNeonateDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
 
     /**
      * Close previous ANC details
@@ -225,7 +233,7 @@ public interface PatientService {
      * @param memberId Assessment Details
      * @param bundle   Bundle object
      */
-    Boolean closeAncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+    void closeAncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
 
     /**
      * Close previous childhood details
@@ -233,6 +241,6 @@ public interface PatientService {
      * @param memberId Assessment Details
      * @param bundle   Bundle object
      */
-    Boolean closeChildhoodDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+    void closeChildhoodDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
 
 }

@@ -217,12 +217,18 @@ public class AssessmentServiceImpl implements AssessmentService {
                 break;
             case Constants.CHILDHOOD_VISIT:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild())) {
+                    HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId());
+                    if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                            Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+                        patientService.closePncNeonateDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
+                                assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+                    }
                     createPNCChildObservation(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
-                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
+                    assessmentDTO.setReferralTicketType(Constants.CHILDHOOD_VISIT);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE, null);
                 }
                 break;
@@ -331,7 +337,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO,
                     String.format(Constants.RMNCH_VISIT_REASON, Constants.RMNCH_VISIT_MAPPING.get(assessmentDTO.getAssessmentType()),
                             assessmentDTO.getEncounter().getVisitNumber()), Constants.ASSESSMENT,
-                    Constants.RMNCH);
+                    assessmentDTO.getReferralTicketType());
             referralDetailsDTO.setEncounterType(assessmentDTO.getAssessmentType());
             referralDetailsDTO.setReferred(Boolean.FALSE);
             referralDetailsDTO.setPatientStatus(Constants.ON_TREATMENT);
@@ -1057,6 +1063,11 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
             patientService.closeChildhoodDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
+                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+        }
+        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+            patientService.closePncNeonateDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
                     assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
         }
         if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&

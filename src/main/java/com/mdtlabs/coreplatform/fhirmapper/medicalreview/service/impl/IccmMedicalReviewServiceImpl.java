@@ -815,6 +815,11 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                     underFiveIccmDTO.getId(),
                     underFiveIccmDTO.getEncounter().getProvenance());
         }
+        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+            patientService.closePncNeonateDetails(bundle, underFiveIccmDTO.getEncounter().getMemberId(),
+                    underFiveIccmDTO.getEncounter().getId(), underFiveIccmDTO.getEncounter().getProvenance());
+        }
         if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
             patientService.closePncDetails(bundle, underFiveIccmDTO.getEncounter().getMemberId(),

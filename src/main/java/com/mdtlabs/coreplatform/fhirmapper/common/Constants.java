@@ -90,6 +90,9 @@ public class Constants {
     public static final String ANC_MEDICAL_REVIEW = "AncMedicalReview";
     public static final String PNC_MEDICAL_REVIEW = "PncMedicalReview";
     public static final String PNC_MOTHER_MEDICAL_REVIEW = "PncMotherMedicalReview";
+
+    public static final String PNC_MOTHER_MEDICAL_REVIEW_DIGANOSIS = "PNC-Mother";
+
     public static final String MOTHER_ALIVE = "MotherAlive";
     public static final String CHILD_ALIVE = "ChildAlive";
     public static final String PNC_MOTHER_SYSTEMIC_EXAMINATION = "PncMotherSystemicExamination";

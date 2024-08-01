@@ -186,7 +186,7 @@ public class MedicalReviewController {
      * @param requestDTO The {@link MotherAndNeonateSummaryDTO} containing the list of medical review details.
      * @return A {@link MotherAndNeonateSummaryDTO} containing the details of the created summary.
      */
-    @PostMapping("/medical-review/mother-neonate/summary-create")
+    @PostMapping("/mother-neonate/summary-create")
     public MotherAndNeonateSummaryDTO createMotherAndNeonateMedicalReviewSummary(
             @RequestHeader("Authorization") String token, @RequestHeader("client") String client,
             @RequestBody MotherAndNeonateSummaryDTO requestDTO) {
@@ -285,7 +285,7 @@ public class MedicalReviewController {
     @PostMapping("/pnc/details")
     public PncMedicalReviewDTO getPncDetails(@RequestBody RequestDTO requestDTO) {
         return medicalPncReviewService.getPNCMedicalReviewDetails(requestDTO.getId(),
-                requestDTO.getChildId());
+                requestDTO.getChildId(), requestDTO.getPatientReference());
     }
 
     /**

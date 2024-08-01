@@ -215,7 +215,7 @@ class MedicalReviewPregnancyPNCServiceImplTest {
         when(resourcePerson.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         PncMedicalReviewDTO pncMedicalReviewDTO = medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(
-                TestConstants.PATIENT_ID, TestConstants.PATIENT_ID);
+                TestConstants.PATIENT_ID, TestConstants.PATIENT_ID, TestConstants.PATIENT_REFERENCE);
         Assertions.assertNotNull(pncMedicalReviewDTO);
         TestDataProvider.cleanUp();
     }

@@ -29,6 +29,6 @@ public interface MedicalReviewPregnancyPNCService {
      * @param childId  ChildId
      * @return PncMedicalReviewDTO
      */
-    PncMedicalReviewDTO getPNCMedicalReviewDetails(String motherId, String childId);
+    PncMedicalReviewDTO getPNCMedicalReviewDetails(String motherId, String childId, String patientReference);
 
 }

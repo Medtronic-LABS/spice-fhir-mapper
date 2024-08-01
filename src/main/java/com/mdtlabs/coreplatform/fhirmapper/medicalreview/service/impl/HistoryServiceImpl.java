@@ -367,7 +367,7 @@ public class HistoryServiceImpl implements HistoryService {
             }
         }
         return medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(requestDTO.getMotherId(),
-                requestDTO.getChildId());
+                requestDTO.getChildId(), null);
     }
 
     /**

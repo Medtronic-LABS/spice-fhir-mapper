@@ -383,7 +383,7 @@ public class PatientServiceImpl implements PatientService {
         pregnancyDetailsDTO.setEstimatedDeliveryDate(pregnancyInfo.get(memberId).getEstimatedDeliveryDate());
         pregnancyDetailsDTO.setAncVisitMedicalReview(pregnancyInfo.get(memberId).getAncMedicalReviewVisitNo());
         pregnancyDetailsDTO.setPncVisitMedicalReview(pregnancyInfo.get(memberId).getPncMotherMedicalReviewVisitNo());
-
+        pregnancyDetailsDTO.setDateOfDelivery(pregnancyInfo.get(memberId).getDateOfDelivery());
         return pregnancyDetailsDTO;
     }
 

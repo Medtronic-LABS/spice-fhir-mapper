@@ -35,6 +35,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 /**
  * Implementation of the MedicalReviewService interface.
@@ -59,6 +60,9 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
 
     @Autowired
     private PatientService patientService;
+
+    @Autowired
+    private PrescriptionRequestService prescriptionService;
 
     /**
      * Get Signs from Observation
@@ -147,7 +151,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
                         resource -> fhirAssessmentMapper.setDiagnosis((Encounter) resource,
-                                pncMedicalReviewDTO.getEncounter().getPatientReference(), Constants.PNC_MOTHER_MEDICAL_REVIEW));
+                                pncMedicalReviewDTO.getEncounter().getPatientReference(), Constants.PNC_MOTHER_MEDICAL_REVIEW_DIGANOSIS));
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
@@ -292,14 +296,14 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * {@inheritDoc}
      */
     @Override
-    public PncMedicalReviewDTO getPNCMedicalReviewDetails(String motherId, String childId) {
+    public PncMedicalReviewDTO getPNCMedicalReviewDetails(String motherId, String childId, String motherPatientReference) {
         fhirUtils.initiateCodesMap();
         Bundle bundleMother = fhirAssessmentMapper.getEncounterDetails(motherId, Boolean.TRUE);
         Bundle bundleChild = fhirAssessmentMapper.getEncounterDetails(childId, Boolean.TRUE);
         PncMedicalReviewDTO pncMedicalReviewDTO = new PncMedicalReviewDTO();
         PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO = new PncMotherMedicalReviewDTO();
         PncChildMedicalReviewDTO pncChildMedicalReviewDTO = new PncChildMedicalReviewDTO();
-        setPncMotherReviewDetails(bundleMother, pncMotherMedicalReviewDTO);
+        setPncMotherReviewDetails(bundleMother, pncMotherMedicalReviewDTO, motherId, motherPatientReference);
         setPncChildReviewDetails(bundleChild, pncChildMedicalReviewDTO);
         pncMedicalReviewDTO.setPncChild(pncChildMedicalReviewDTO);
         pncMedicalReviewDTO.setPncMother(pncMotherMedicalReviewDTO);
@@ -312,7 +316,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * @param bundle                    Bundle Object
      * @param pncMotherMedicalReviewDTO Details DTO
      */
-    private void setPncMotherReviewDetails(Bundle bundle, PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO) {
+    private void setPncMotherReviewDetails(Bundle bundle, PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO,
+            String motherId, String patientReference) {
         List<DiagnosisDTO.DiseaseDTO> diseases = new ArrayList<>();
         bundle.getEntry().forEach(entry -> {
             ResourceType resourceType = entry.getResource().getResourceType();
@@ -356,10 +361,14 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 });
             } else if (ResourceType.Condition.equals(resourceType)) {
                 diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
-                        Constants.PNC_MOTHER_MEDICAL_REVIEW));
+                        Constants.PNC_MOTHER_MEDICAL_REVIEW_DIGANOSIS));
             }
         });
         pncMotherMedicalReviewDTO.setDiagnosis(diseases);
+        if (!Objects.isNull(patientReference)) {
+            pncMotherMedicalReviewDTO.setPrescriptions(
+                    prescriptionService.getPrescriptionsByEncounter(motherId, patientReference));
+        }
     }
 
     /**

@@ -1,7 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +28,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
@@ -187,6 +188,8 @@ public class HistoryServiceImpl implements HistoryService {
                             Constants.ICCM_UNDER_2M,
                             Constants.ICCM_ABOVE_2M_5Y,
                             Constants.PREGNANCY_ANC_MEDICAL_REVIEW,
+                            Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW,
+                            Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW,
                             Constants.PNC_CHILD_MEDICAL_REVIEW,
                             Constants.PNC_MOTHER_MEDICAL_REVIEW);
             return client.search()
@@ -299,6 +302,15 @@ public class HistoryServiceImpl implements HistoryService {
             case Constants.PNC_CHILD_MEDICAL_REVIEW:
             case Constants.PNC_MOTHER_MEDICAL_REVIEW:
                 setPncMedicalReviewDetails(medicalReviewHistory, identifier, encounter, requestDTO, isPncHistory);
+                break;
+            case Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW:
+                RequestDTO tempRequest = new RequestDTO();
+                tempRequest.setMotherId(Objects.nonNull(requestDTO.getEncounterId()) ? requestDTO.getEncounterId() :
+                        medicalReviewHistory.getId());
+                tempRequest.setPatientReference(requestDTO.getPatientReference());
+                MotherDTO motherDTO = labourService.getLabourMotherAndNeonateDetails(tempRequest).getMotherDTO();
+                medicalReviewHistory.setReviewDetails(motherDTO);
+                medicalReviewHistory.setType(identifier.getValue());
                 break;
         }
     }

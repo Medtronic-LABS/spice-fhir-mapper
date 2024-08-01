@@ -39,4 +39,6 @@ public class MotherDTO {
 
     private LabourDTO labourDTO;
 
+    private List<PrescriptionDTO> prescriptions;
+
 }

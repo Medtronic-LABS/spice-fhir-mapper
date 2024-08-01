@@ -319,7 +319,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getLowBodyTemperature(),
                 CodeDetailsConstants.LOW_BODY_TEMPERATURE, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getMovementOnStimulation(),
-                CodeDetailsConstants.MOVEMENT_ON_STIMULATION, componentComponents);
+                CodeDetailsConstants.MOVEMENT_ON_STIMULATION_OR_NO_MOVEMENT_ON_STIMULATION, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getSkinPustules(),
                 CodeDetailsConstants.SKIN_PUSTULES, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getUmbilicusRedOrDrainingPus(),

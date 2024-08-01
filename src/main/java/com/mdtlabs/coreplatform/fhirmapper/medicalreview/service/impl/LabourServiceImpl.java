@@ -48,6 +48,7 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 /**
  * Implementation of the {@code LabourService} interface.
@@ -75,6 +76,9 @@ public class LabourServiceImpl implements LabourService {
 
     @Autowired
     private PatientService patientService;
+
+    @Autowired
+    private PrescriptionRequestService prescriptionRequestService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
@@ -315,14 +319,18 @@ public class LabourServiceImpl implements LabourService {
     public MotherNeonateDTO getLabourMotherAndNeonateDetails(RequestDTO requestDTO) {
         fhirUtils.initiateCodesMap();
         Bundle bundleMother = getEncounterDetailsEverything(requestDTO.getMotherId());
-        Bundle bundleNeonate = getEncounterDetailsEverything(requestDTO.getNeonateId());
         MotherNeonateDTO motherNeonateDTO = new MotherNeonateDTO();
         MotherDTO motherDTO = new MotherDTO();
-        NeonateDTO neonateDTO = new NeonateDTO();
         setMotherDetails(bundleMother, motherDTO);
-        setNeonateDetails(bundleNeonate, neonateDTO);
+        if (Objects.nonNull(requestDTO.getNeonateId())) {
+            Bundle bundleNeonate = getEncounterDetailsEverything(requestDTO.getNeonateId());
+            NeonateDTO neonateDTO = new NeonateDTO();
+            setNeonateDetails(bundleNeonate, neonateDTO);
+            motherNeonateDTO.setNeonateDTO(neonateDTO);
+        }
+        motherDTO.setPrescriptions(prescriptionRequestService.getPrescriptionsByEncounter(requestDTO.getMotherId(),
+                requestDTO.getPatientReference()));
         motherNeonateDTO.setMotherDTO(motherDTO);
-        motherNeonateDTO.setNeonateDTO(neonateDTO);
         return motherNeonateDTO;
     }
 

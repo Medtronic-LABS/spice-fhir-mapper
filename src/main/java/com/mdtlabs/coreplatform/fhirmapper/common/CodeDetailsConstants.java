@@ -92,6 +92,7 @@ public class CodeDetailsConstants {
     public static final String CONVULSIONS = "convulsions";
     public static final String SEVERE_CHEST_INDRAWING = "severeChestIndrawing";
     public static final String MOVEMENT_ON_STIMULATION = "movementOnStimulation";
+    public static final String MOVEMENT_ON_STIMULATION_OR_NO_MOVEMENT_ON_STIMULATION = "movementOnStimulationOrNoMovementOnStimulation";
     public static final String LOW_BODY_TEMPERATURE = "lowBodyTemperature";
     public static final String UNBILICUS_RED_OR_DRAINING_PUS = "umbilicusRedOrDrainingPus";
     public static final String SKIN_PUSTULES = "skinPustules";

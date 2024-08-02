@@ -134,6 +134,7 @@ public class Constants {
     public static final String RESPONSE = "response";
     public static final String ON_TREATMENT = "OnTreatment";
     public static final String URGENT = "urgent";
+    public static final String ROUTINE = "routine";
     public static final String ON_HOLD = "on-hold";
     public static final String RECOVERED = "Recovered";
     public static final String REFERRED = "Referred";
@@ -283,7 +284,7 @@ public class Constants {
             "&status=preliminary";
     public static final String UPDATE_ENCOUNTER_PARAMS = "Encounter?identifier=%s|%s&status=in-progress&subject=%s";
     public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_count=9999&_sort=-_id&subject=%s";
-    public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s";
+    public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s&priority=urgent";
     public static final String SERVICE_REQUEST_STATUS_NOT_COMPLETE_QUERY = "&status=on-hold,active";
     public static final String SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY = "&identifier=%s|%s";
     public static final String IDENTIFIER_QUERY = "&identifier=%s";
@@ -303,6 +304,7 @@ public class Constants {
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
     public static final String ID_WHERE = "&_id=%s";
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
+    public static final String PRIORITY_QUERY_PARAMS = "&priority=%s";
     public static final String IDNTIFIER_NOT = "&identifier:not=%s|%s";
     public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=9999&_include=Encounter:diagnosis";
     public static final String GET_LOCATION_PARAMS = "Location?_id=%s&_count=%s";
@@ -314,7 +316,7 @@ public class Constants {
             "&status=preliminary&_count=9999";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
             "&requisition=%s|%s&performer=%s";
-    public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s";
+    public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s&_sort=-_lastUpdated";
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
@@ -357,6 +359,7 @@ public class Constants {
     public static final String RESCUSSITATED_PROBLEM = "Rescussitated (only shown if delayed and/or difficult breathing present)";
     public static final String PRESCRIBED = "Prescribed";
     public static final String EVERYTHING = "$everything";
+    public static final String MUAC_UPPER_CASE = "MUAC";
     public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
     public static final String MR_UNDER_FIVE_YEARS = "UnderFiveYears";
     public static final String MR_UNDER_TWO_MONTHS = "UnderTwoMonths";

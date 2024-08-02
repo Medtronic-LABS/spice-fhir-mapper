@@ -33,6 +33,8 @@ public class RequestDTO {
 
     private String ticketType;
 
+    private List<String> ticketStatuses;
+
     private String encounterType;
 
     private String category;
@@ -80,6 +82,10 @@ public class RequestDTO {
     private boolean isPreviousHistory;
 
     private String motherPatientId;
+
+    private Boolean updatePriorityStatus;
+
+    private String priority;
 
     private String fhirId;
 

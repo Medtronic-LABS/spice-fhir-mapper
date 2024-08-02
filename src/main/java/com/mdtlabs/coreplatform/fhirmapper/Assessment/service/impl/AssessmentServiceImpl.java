@@ -301,19 +301,28 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void createReferralTicketForICCM(AssessmentDTO assessmentDTO, Bundle bundle) {
         if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                    assessmentDTO.getReferredReasons(), assessmentDTO.getEncounter().getMemberId(),
-                    assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+                    Constants.MUAC_UPPER_CASE, assessmentDTO.getEncounter().getMemberId(), Constants.MEDICAL_REVIEW,
+                    List.of(Constants.ACTIVE), assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+            requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
+            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             if (Objects.nonNull(assessmentDTO.getFollowUp()) &&
                     assessmentDTO.getFollowUp().getEncounterType().equals(assessmentDTO.getReferralTicketType())) {
-                requestDTO.setReason(assessmentDTO.getFollowUp().getReason());
+                requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
+                        assessmentDTO.getFollowUp().getReason(), assessmentDTO.getEncounter().getMemberId(), Constants.ASSESSMENT,
+                        null, assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+                requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
+                        assessmentDTO.getFollowUp().getReason(), assessmentDTO.getEncounter().getMemberId(), Constants.MEDICAL_REVIEW,
+                        List.of(Constants.ACTIVE), assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+                requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
+                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             }
-            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         } else if (Constants.ON_TREATMENT.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         } else if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                    assessmentDTO.getReferredReasons(), assessmentDTO.getEncounter().getMemberId(),
-                    assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+                    assessmentDTO.getReferredReasons(), assessmentDTO.getEncounter().getMemberId(), Constants.ASSESSMENT,
+                    null, assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         }
@@ -329,10 +338,18 @@ public class AssessmentServiceImpl implements AssessmentService {
                                               Boolean isPregnant) {
         if (assessmentDTO.getEncounter().getVisitNumber() > Constants.ZERO) {
             if (!Boolean.TRUE.equals(skipPreviousUpdate)) {
+                boolean isRecovered = Constants.RECOVERED.equals(assessmentDTO.getPatientStatus());
                 RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                        null, assessmentDTO.getEncounter().getMemberId(),
-                        assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+                        null, assessmentDTO.getEncounter().getMemberId(), Constants.ASSESSMENT,
+                        null, assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
                 patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+                if (isRecovered) {
+                    requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
+                            null, assessmentDTO.getEncounter().getMemberId(), Constants.MEDICAL_REVIEW,
+                            List.of(Constants.ACTIVE), assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+                    requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
+                    patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+                }
             }
             ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO,
                     String.format(Constants.RMNCH_VISIT_REASON, Constants.RMNCH_VISIT_MAPPING.get(assessmentDTO.getAssessmentType()),
@@ -355,17 +372,19 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param category      Ticket Category
      * @param reason        Ticket reason
      * @param memberId      member
+     * @param ticketType    Ticket Type
      * @param provenanceDTO Provenance Details
      * @param encounterId   patient Status
      */
-    private RequestDTO getRequestDto(String category, String reason, String memberId,
+    private RequestDTO getRequestDto(String category, String reason, String memberId, String ticketType, List<String> ticketStatuses,
                                      ProvenanceDTO provenanceDTO, String encounterId) {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setCategory(category);
         requestDTO.setMemberId(memberId);
         requestDTO.setReason(reason);
         requestDTO.setPatientStatus(Constants.RECOVERED);
-        requestDTO.setTicketType(Constants.ASSESSMENT);
+        requestDTO.setTicketType(ticketType);
+        requestDTO.setTicketStatuses(ticketStatuses);
         requestDTO.setProvenance(provenanceDTO);
         requestDTO.setEncounterId(encounterId);
         return requestDTO;

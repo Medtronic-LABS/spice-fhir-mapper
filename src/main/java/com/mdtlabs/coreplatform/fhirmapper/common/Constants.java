@@ -372,6 +372,21 @@ public class Constants {
     public static final int PNC_VISIT_CLOSE_DAYS = 15;
     public static final String OTHER_NOTES = "otherNotes";
     public static final int CHILD_VISIT_CLOSE_DAYS = 456;
+
+    public static final String LATE_PRETERM = "Late Preterm";
+    public static final String MODERATE_PRETERM = "Moderate Preterm";
+    public static final String VERY_PRETERM = "Very Preterm";
+    public static final String EXTREMELY_PRETERM = "Extremely Preterm";
+    public static final String EARLY_TERM = "Early Term";
+    public static final String FULL_TERM = "Full Term";
+    public static final String LATE_TERM = "Late Term";
+    public static final String POST_TERM = "Post Term";
+    public static final String LBW = "Low Birth Weight";
+    public static final String VLBW = "Very Low Birth Weight";
+    public static final String ELBW = "Extremely Low Birth Weight";
+    public static final String NBW = "Normal Birth Weight";
+    public static final String HBW = "High Birth Weight";
+
     private Constants() {
 
     }

@@ -1267,6 +1267,7 @@ public class PatientServiceImpl implements PatientService {
      */
     public void updateReferralTicketByMemberId(RequestDTO requestDTO, Bundle bundle) {
         Bundle referralBundle = Objects.isNull(bundle) ? new Bundle().setType(BundleType.TRANSACTION) : bundle;
+        String uuid = fhirUtils.getUniqueId();
         Bundle serviceRequestBundle = getActiveServiceRequestByMemberId(requestDTO);
         AtomicBoolean isPreviousStatus = new AtomicBoolean(Boolean.FALSE);
         serviceRequestBundle.getEntry().forEach(entry -> {
@@ -1306,7 +1307,7 @@ public class PatientServiceImpl implements PatientService {
 
             fhirUtils.setBundle(
                     StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
-                    StringUtil.concatString(Constants.FHIR_BASE_URL, id), Bundle.HTTPVerb.PUT, serviceRequest, referralBundle,
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, uuid, id), Bundle.HTTPVerb.PUT, serviceRequest, referralBundle,
                     requestDTO.getProvenance());
             if (Objects.nonNull(bundle)) {
                 return;
@@ -1335,6 +1336,7 @@ public class PatientServiceImpl implements PatientService {
         Bundle serviceBundle = getActiveServiceRequestByMemberId(requestDTO);
         ServiceRequest serviceRequest = !serviceBundle.getEntry().isEmpty() ? (ServiceRequest) serviceBundle.getEntry().getFirst().getResource() : null;
         if (Objects.nonNull(serviceRequest)) {
+            String uuid = fhirUtils.getUniqueId();
             String id = fhirUtils.getIdFromHistoryUrl(serviceRequest.getId());
             serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.URGENT);
             Identifier patientStatusIdentifier = serviceRequest.getIdentifier().stream()
@@ -1348,7 +1350,7 @@ public class PatientServiceImpl implements PatientService {
             }
             fhirUtils.setBundle(
                     StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, id),
-                    StringUtil.concatString(Constants.FHIR_BASE_URL, id), Bundle.HTTPVerb.PUT, serviceRequest, bundle,
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, uuid, id), Bundle.HTTPVerb.PUT, serviceRequest, bundle,
                     requestDTO.getProvenance());
         }
     }

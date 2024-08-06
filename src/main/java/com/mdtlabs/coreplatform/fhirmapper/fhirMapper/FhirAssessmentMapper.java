@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -64,7 +65,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
@@ -393,12 +393,12 @@ public class FhirAssessmentMapper {
         }
         if (!Objects.isNull(weight)) {
             birthHistoryDTO.setBirthWeight(weight);
-            birthHistoryDTO.setBirthWeightCategory(CommonUtil.birthWeight(weight));
+            birthHistoryDTO.setBirthWeightCategory(CommonUtils.birthWeight(weight));
         }
 
         if (!Objects.isNull(gestationalAge)) {
             birthHistoryDTO.setGestationalAge(gestationalAge);
-            birthHistoryDTO.setGestationalAgeCategory(CommonUtil.gestationalAge(gestationalAge));
+            birthHistoryDTO.setGestationalAgeCategory(CommonUtils.gestationalAge(gestationalAge));
         }
         createVitalObservation(bundle, encounterDetailsDTO, Constants.BIRTH_HISTORY, birthHistoryDTO,
                 encounterDetailsDTO.getPatientReference());

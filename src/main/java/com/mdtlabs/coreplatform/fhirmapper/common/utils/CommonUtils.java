@@ -13,7 +13,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
  * @author JohnKennedy A created on Aug 05, 2024
  */
 @Component
-public class CommonUtil {
+public class CommonUtils {
 
     public static String gestationalAge(Integer age) {
         return switch (age) {

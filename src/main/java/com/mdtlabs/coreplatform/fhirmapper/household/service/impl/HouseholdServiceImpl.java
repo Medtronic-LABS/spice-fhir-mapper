@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Group;
@@ -750,20 +751,25 @@ public class HouseholdServiceImpl implements HouseholdService {
                             .filter(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL))
                             .map(Identifier::getValue)
                             .forEach(value -> {
-                                String chiefdomCode = value.substring(Constants.ZERO, Constants.THREE);
-                                String villageCode = value.substring(Constants.THREE, Constants.THREE + Constants.FOUR);
-                                String userId = value.substring(Constants.THREE + Constants.FOUR, value.length() - Constants.FOUR);
-                                Long sequence = Long.valueOf(value.substring(value.length() - Constants.FOUR));
-                                String key = StringUtil.concatString(chiefdomCode, Constants.VERTICAL_BAR, villageCode, Constants.VERTICAL_BAR, userId);
-                                if (!sequenceMap.containsKey(key)) {
-                                    sequenceMap.put(key, Long.valueOf(Constants.ZERO));
-                                    HouseholdMemberSequenceDTO householdMemberSequence = new HouseholdMemberSequenceDTO();
-                                    householdMemberSequence.setChiefdomCode(chiefdomCode);
-                                    householdMemberSequence.setVillageCode(villageCode);
-                                    householdMemberSequence.setUserId(userId);
-                                    sequenceList.add(householdMemberSequence);
+                                try {
+                                    String chiefdomCode = value.substring(Constants.ZERO, Constants.THREE);
+                                    String villageCode = value.substring(Constants.THREE, Constants.THREE + Constants.FOUR);
+                                    String userId = value.substring(Constants.THREE + Constants.FOUR, value.length() - Constants.FOUR);
+                                    Long sequence = Long.valueOf(value.substring(value.length() - Constants.FOUR));
+                                    String key = StringUtil.concatString(chiefdomCode, Constants.VERTICAL_BAR, villageCode, Constants.VERTICAL_BAR, userId);
+                                    if (!sequenceMap.containsKey(key)) {
+                                        sequenceMap.put(key, Long.valueOf(Constants.ZERO));
+                                        HouseholdMemberSequenceDTO householdMemberSequence = new HouseholdMemberSequenceDTO();
+                                        householdMemberSequence.setChiefdomCode(chiefdomCode);
+                                        householdMemberSequence.setVillageCode(villageCode);
+                                        householdMemberSequence.setUserId(userId);
+                                        sequenceList.add(householdMemberSequence);
+                                    }
+                                    sequenceMap.put(key, Math.max(sequenceMap.get(key), sequence));
+                                } catch (Exception ex) {
+                                    Logger.logInfo("Error while parsing household member sequence");
+                                    Logger.logError(ex.getMessage());
                                 }
-                                sequenceMap.put(key, Math.max(sequenceMap.get(key), sequence));
                             });
                 });
         sequenceList.forEach(sequence -> {

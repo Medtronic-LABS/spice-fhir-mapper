@@ -372,9 +372,7 @@ public class Constants {
 
     public static final String THREE_DIGIT_FORMAT_SPECIFIER = "%03d";
     public static final String FOUR_DIGIT_FORMAT_SPECIFIER = "%04d";
-    public static final int PNC_VISIT_CLOSE_DAYS = 15;
     public static final String OTHER_NOTES = "otherNotes";
-    public static final int CHILD_VISIT_CLOSE_DAYS = 456;
 
     public static final String LATE_PRETERM = "Late Preterm";
     public static final String MODERATE_PRETERM = "Moderate Preterm";
@@ -389,6 +387,15 @@ public class Constants {
     public static final String ELBW = "Extremely Low Birth Weight";
     public static final String NBW = "Normal Birth Weight";
     public static final String HBW = "High Birth Weight";
+
+    public static final int PNC_VISIT_CLOSE_DAYS = 15;
+    public static final int CHILD_VISIT_CLOSE_DAYS = 456;
+    public static final String AUTO_CLOSE_CHILHOOD_REASON = "Auto Close(Child visit More than 456 Days)";
+    public static final String AUTO_CLOSE_PNC_MOTHER_REASON = "Auto Close(PNC More than 15 Days)";
+    public static final String AUTO_CLOSE_PNC_CHILD_REASON = "Auto Close(PNC More than 15 Days)";
+    public static final String AUTO_CLOSE_ANC_REASON = "Auto Close(Due to PNC visit start)";
+    public static final String AUTO_CLOSE_PNC_REASON = "Auto Close(Due to ANC visit start)";
+    public static final String AUTO_CLOSE_LABOUR_REASON = "Auto Close(Due to Labour visit start)";
 
     private Constants() {
 

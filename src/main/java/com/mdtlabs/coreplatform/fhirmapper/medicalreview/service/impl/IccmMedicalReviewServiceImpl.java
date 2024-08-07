@@ -809,21 +809,25 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     public void checkAndCloseRmnchDetails(UnderFiveIccmDTO underFiveIccmDTO, Bundle bundle) {
         HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(underFiveIccmDTO.getEncounter().getMemberId());
         PregnancyInfo pregnancyInfo = getPatientVitals(underFiveIccmDTO.getEncounter().getMemberId());
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setProvenance(underFiveIccmDTO.getEncounter().getProvenance());
+        requestDTO.setMemberId(underFiveIccmDTO.getEncounter().getMemberId());
+        requestDTO.setEncounterId(underFiveIccmDTO.getEncounter().getId());
+        requestDTO.setClosedEncounterType(underFiveIccmDTO.getAssessmentName());
         if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
-            patientService.closeChildhoodDetails(bundle, underFiveIccmDTO.getEncounter().getMemberId(),
-                    underFiveIccmDTO.getId(),
-                    underFiveIccmDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_CHILHOOD_REASON);
+            patientService.closeChildhoodDetails(bundle, requestDTO);
         }
         if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
-            patientService.closePncNeonateDetails(bundle, underFiveIccmDTO.getEncounter().getMemberId(),
-                    underFiveIccmDTO.getEncounter().getId(), underFiveIccmDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
+            patientService.closePncNeonateDetails(bundle, requestDTO);
         }
         if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
-            patientService.closePncDetails(bundle, underFiveIccmDTO.getEncounter().getMemberId(),
-                    underFiveIccmDTO.getId(), underFiveIccmDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_MOTHER_REASON);
+            patientService.closePncDetails(bundle, requestDTO);
         }
     }
 

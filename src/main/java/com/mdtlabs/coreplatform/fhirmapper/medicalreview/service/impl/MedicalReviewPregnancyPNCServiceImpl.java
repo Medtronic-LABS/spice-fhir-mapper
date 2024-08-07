@@ -30,6 +30,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -117,6 +119,20 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     pncMedicalReviewDTO.getClinicalNotes(), pncMedicalReviewDTO.getEncounter());
             fhirAssessmentMapper.addObservationToBundle(observationNotes, bundle,
                     pncMedicalReviewDTO.getEncounter().getProvenance());
+        }
+
+        if (pncMedicalReviewDTO.getEncounter().getVisitNumber() == Constants.ONE) {
+            PregnancyInfo pregnancyInfo = getPatientVitals(pncMedicalReviewDTO.getEncounter().getMemberId());
+            if ((Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
+                    Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo()))) {
+                RequestDTO requestDTO = new RequestDTO();
+                requestDTO.setMemberId(pncMedicalReviewDTO.getEncounter().getMemberId());
+                requestDTO.setEncounterId(encounterId);
+                requestDTO.setProvenance(pncMedicalReviewDTO.getEncounter().getProvenance());
+                requestDTO.setClosedEncounterType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
+                requestDTO.setClosedReason(Constants.AUTO_CLOSE_ANC_REASON);
+                patientService.closeAncDetails(bundle, requestDTO);
+            }
         }
 
         Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(
@@ -446,6 +462,18 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 }
             });
         }
+    }
+
+    /**
+     * Get patient vitals information from member
+     *
+     * @param memberId - member Id
+     * @return Pregnancy Info map
+     */
+    private PregnancyInfo getPatientVitals(String memberId) {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId(memberId);
+        return patientService.getPatientVitals(request);
     }
 
     /**

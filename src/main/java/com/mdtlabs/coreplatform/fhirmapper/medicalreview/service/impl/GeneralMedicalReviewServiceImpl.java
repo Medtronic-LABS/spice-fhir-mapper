@@ -240,20 +240,28 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             requestDTO.setCloseReferralTicket(Constants.RMNCH.equalsIgnoreCase(summaryDTO.getCategory()));
             requestDTO.setEncounterId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
                     summaryDTO.getId()));
+            requestDTO.setClosedEncounterType(summaryDTO.getEncounterType());
+            requestDTO.setClosedReason(Constants.MEDICAL_REVIEW);
             requestDTO.setReason(null);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         }
 
-        if (Constants.RECOVERED.equals(summaryDTO.getPatientStatus()) && Constants.ICCM.equals(summaryDTO.getCategory())) {
-            patientService.closeChildhoodDetails(bundle, summaryDTO.getMemberId(),
-                    summaryDTO.getId(),
-                    summaryDTO.getEncounter().getProvenance());
+        if (Constants.RECOVERED.equals(summaryDTO.getPatientStatus()) &&
+                Constants.ICCM.equals(summaryDTO.getCategory())) {
+            RequestDTO requestDTO = new RequestDTO();
+            requestDTO.setProvenance(summaryDTO.getEncounter().getProvenance());
+            requestDTO.setMemberId(summaryDTO.getEncounter().getMemberId());
+            requestDTO.setEncounterId(summaryDTO.getId());
+            requestDTO.setClosedEncounterType(summaryDTO.getEncounterType());
+            requestDTO.setClosedReason(Constants.RECOVERED);
+            patientService.closeChildhoodDetails(bundle, requestDTO);
         }
 
-        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
-                summaryDTO);
-        //update Existing Ticket Status
-        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+        if (Objects.isNull(summaryDTO.getNextVisitDate())) {
+            ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO);
+            //update Existing Ticket Status
+            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+        }
         restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         return summaryDTO;
@@ -336,23 +344,28 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @param bundle                  Bundle object
      */
     public void checkAndCloseRmnchDetails(GeneralMedicalReviewDTO generalMedicalReviewDTO, Bundle bundle) {
-        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(generalMedicalReviewDTO.getEncounter().getMemberId());
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
+                generalMedicalReviewDTO.getEncounter().getMemberId());
         PregnancyInfo pregnancyInfo = getPatientVitals(generalMedicalReviewDTO.getEncounter().getMemberId());
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setProvenance(generalMedicalReviewDTO.getEncounter().getProvenance());
+        requestDTO.setMemberId(generalMedicalReviewDTO.getEncounter().getMemberId());
+        requestDTO.setEncounterId(generalMedicalReviewDTO.getEncounter().getId());
+        requestDTO.setClosedEncounterType(Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
         if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
-            patientService.closeChildhoodDetails(bundle, generalMedicalReviewDTO.getEncounter().getMemberId(),
-                    generalMedicalReviewDTO.getId(),
-                    generalMedicalReviewDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_CHILHOOD_REASON);
+            patientService.closeChildhoodDetails(bundle, requestDTO);
         }
         if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
-            patientService.closePncNeonateDetails(bundle, generalMedicalReviewDTO.getEncounter().getMemberId(),
-                    generalMedicalReviewDTO.getEncounter().getId(), generalMedicalReviewDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
+            patientService.closePncNeonateDetails(bundle, requestDTO);
         }
         if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
-            patientService.closePncDetails(bundle, generalMedicalReviewDTO.getEncounter().getMemberId(),
-                    generalMedicalReviewDTO.getId(), generalMedicalReviewDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_MOTHER_REASON);
+            patientService.closePncDetails(bundle, requestDTO);
         }
     }
 

@@ -39,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -143,6 +144,21 @@ public class LabourServiceImpl implements LabourService {
                     motherDTO.getEncounter().getProvenance());
             observation.addHasMember(new Reference(signsRef));
         }
+
+        if (motherDTO.getEncounter().getVisitNumber() == Constants.ONE) {
+            PregnancyInfo pregnancyInfo = getPatientVitals(motherDTO.getEncounter().getMemberId());
+            if ((Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
+                    Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo()))) {
+                RequestDTO requestDTO = new RequestDTO();
+                requestDTO.setMemberId(motherDTO.getEncounter().getMemberId());
+                requestDTO.setEncounterId(encounterId);
+                requestDTO.setProvenance(motherDTO.getEncounter().getProvenance());
+                requestDTO.setClosedEncounterType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
+                requestDTO.setClosedReason(Constants.AUTO_CLOSE_LABOUR_REASON);
+                patientService.closeAncDetails(bundle, requestDTO);
+            }
+        }
+
         observation.addHasMember(new Reference(createLabourMedicalReview(motherDTO, bundle)));
         fhirAssessmentMapper.createObservationComponent(motherDTO.getGeneralConditions(),
                 CodeDetailsConstants.GENERAL_CONDITION_OF_MOTHER, observation.getComponent());
@@ -726,5 +742,17 @@ public class LabourServiceImpl implements LabourService {
                 .withNoParameters(Parameters.class)
                 .returnResourceType(Bundle.class)
                 .execute();
+    }
+
+    /**
+     * Get patient vitals information from member
+     *
+     * @param memberId - member Id
+     * @return Pregnancy Info map
+     */
+    private PregnancyInfo getPatientVitals(String memberId) {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId(memberId);
+        return patientService.getPatientVitals(request);
     }
 }

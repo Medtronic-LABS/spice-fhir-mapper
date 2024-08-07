@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -65,6 +64,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
@@ -280,7 +280,7 @@ public class FhirAssessmentMapper {
                                 String partOfEncounter) {
         String url = String.format(Constants.GET_ENCOUNTER_ID, encounterDetailsDTO.getId());
         Bundle encounterBundle = restApiUtil.getBatchRequest(url);
-        encounterBundle.getEntry().stream().forEach(resource -> {
+        encounterBundle.getEntry().forEach(resource -> {
             Encounter encounter = (Encounter) resource.getResource();
             encounter = setEncounter(encounter, encounterDetailsDTO, encounterType, Boolean.FALSE);
             if (!Objects.isNull(partOfEncounter)) {
@@ -290,6 +290,8 @@ public class FhirAssessmentMapper {
                     StringUtil.concatString(Constants.FHIR_BASE_URL, encounterDetailsDTO.getId()),
                     Bundle.HTTPVerb.PUT, encounter, bundle, encounterDetailsDTO.getProvenance());
         });
+
+
     }
 
     /**
@@ -974,8 +976,12 @@ public class FhirAssessmentMapper {
                 .setValue(referralDetailsDTO.getEncounterType());
         serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getModifiedDate());
         serviceRequest.setPatientInstruction(referralDetailsDTO.getReferredReason());
-        serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));
-        serviceRequest.setOccurrence(new DateTimeType(referralDetailsDTO.getNextVisitDate()));
+        if (!Objects.isNull(referralDetailsDTO.getEncounterId())) {
+            serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));
+        }
+        if (!Objects.isNull(referralDetailsDTO.getNextVisitDate())) {
+            serviceRequest.setOccurrence(new DateTimeType(referralDetailsDTO.getNextVisitDate()));
+        }
 
         //Add current organization
         serviceRequest.setRequester(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),

@@ -214,33 +214,33 @@ public interface PatientService {
     /**
      * Close previous PNC details
      *
-     * @param memberId Assessment Details
+     * @param requestDTO Assessment Details
      * @param bundle        Bundle object
      */
-    void closePncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+    void closePncDetails(Bundle bundle, RequestDTO requestDTO);
 
     /**
      * Close previous PNC Neonate details
      *
-     * @param memberId Assessment Details
+     * @param requestDTO Assessment Details
      * @param bundle        Bundle object
      */
-    void closePncNeonateDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+    void closePncNeonateDetails(Bundle bundle, RequestDTO requestDTO);
 
     /**
      * Close previous ANC details
      *
-     * @param memberId Assessment Details
+     * @param requestDTO Assessment Details
      * @param bundle   Bundle object
      */
-    void closeAncDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+    void closeAncDetails(Bundle bundle, RequestDTO requestDTO);
 
     /**
      * Close previous childhood details
      *
-     * @param memberId Assessment Details
+     * @param requestDTO Assessment Details
      * @param bundle   Bundle object
      */
-    void closeChildhoodDetails(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenanceDTO);
+    void closeChildhoodDetails(Bundle bundle, RequestDTO requestDTO);
 
 }

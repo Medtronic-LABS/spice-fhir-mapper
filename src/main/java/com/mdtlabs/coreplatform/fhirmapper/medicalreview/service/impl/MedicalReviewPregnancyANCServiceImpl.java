@@ -202,8 +202,13 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             PregnancyInfo pregnancyInfo = getPatientVitals(medicalReviewDTO.getEncounter().getMemberId());
             if (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
                     Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo())) {
-                patientService.closePncDetails(bundle, medicalReviewDTO.getEncounter().getMemberId(),
-                        medicalReviewDTO.getEncounter().getId(), medicalReviewDTO.getEncounter().getProvenance());
+                RequestDTO requestDTO = new RequestDTO();
+                requestDTO.setMemberId(medicalReviewDTO.getEncounter().getMemberId());
+                requestDTO.setEncounterId(encounterId);
+                requestDTO.setProvenance(medicalReviewDTO.getEncounter().getProvenance());
+                requestDTO.setClosedEncounterType(Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
+                requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_REASON);
+                patientService.closePncDetails(bundle, requestDTO);
             }
         }
 

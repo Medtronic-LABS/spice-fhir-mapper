@@ -9,6 +9,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
@@ -105,7 +106,6 @@ public class AssessmentServiceImpl implements AssessmentService {
         assessmentDTO.setId(encounterId);
         assessmentDTO.getEncounter().setId(encounterId);
         createAssessment(assessmentDTO, bundle);
-        //createReferralTicket(assessmentDTO, bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
@@ -136,7 +136,6 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle Object
      */
     private void createAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
-        boolean skipPreviousUpdate = Boolean.FALSE;
         switch (assessmentDTO.getAssessmentType()) {
             case Constants.ICCM:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getIccm())) {
@@ -158,26 +157,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                 break;
             case Constants.ANC:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc())) {
-                    skipPreviousUpdate = updatePregnancyDetails(assessmentDTO, bundle, Boolean.FALSE);
+                    updatePregnancyDetails(assessmentDTO, bundle);
                     createANCObservation(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
-                    if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE && !skipPreviousUpdate) {
-                        PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
-                        if (Objects.nonNull(pregnancyInfo.getPncVisitNo())
-                                || Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo())) {
-                            patientService.closePncDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
-                                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
-                            skipPreviousUpdate = Boolean.TRUE;
-                        }
-                    }
-                    if (Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
-                        assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
-                        assessmentDTO.setReferralTicketType(Constants.ICCM);
-                        createReferralTicketForICCM(assessmentDTO, bundle);
-                    } else {
-                        assessmentDTO.setReferralTicketType(Constants.RMNCH);
-                        createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate, Boolean.TRUE);
-                    }
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.TRUE);
                 }
                 break;
             case Constants.PNC_MOTHER:
@@ -189,17 +172,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                             Constants.PNC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
-                    if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
-                        PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
-                        if (Objects.nonNull(pregnancyInfo.getAncVisitNo())
-                                || Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo())) {
-                            patientService.closeAncDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
-                                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
-                            skipPreviousUpdate = Boolean.TRUE;
-                        }
-                    }
                     createSummary(assessmentDTO, bundle);
-                    createReferralTicketForRMNCH(assessmentDTO, bundle, skipPreviousUpdate, Boolean.FALSE);
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE);
                 }
                 break;
             case Constants.PNC_NEONATE:
@@ -212,16 +186,22 @@ public class AssessmentServiceImpl implements AssessmentService {
                                 pncNeonatalDTO.getGestationalAge(), assessmentDTO.getEncounter(), bundle);
                     }
                     createSummary(assessmentDTO, bundle);
-                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE, null);
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, null);
                 }
                 break;
             case Constants.CHILDHOOD_VISIT:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild())) {
-                    HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId());
-                    if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
-                            Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
-                        patientService.closePncNeonateDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
-                                assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+                    HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
+                            assessmentDTO.getEncounter().getMemberId());
+                    if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) && Constants.PNC_VISIT_CLOSE_DAYS <
+                            DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+                        RequestDTO requestDTO = new RequestDTO();
+                        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+                        requestDTO.setEncounterId(assessmentDTO.getEncounter().getId());
+                        requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
+                        requestDTO.setClosedEncounterType(assessmentDTO.getAssessmentType());
+                        requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
+                        patientService.closePncNeonateDetails(bundle, requestDTO);
                     }
                     createPNCChildObservation(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
@@ -229,7 +209,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.CHILDHOOD_VISIT);
-                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE, null);
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, null);
                 }
                 break;
         }
@@ -241,16 +221,12 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param assessmentDTO Assessment Details
      * @param bundle        Bundle Object
      */
-    private Boolean updatePregnancyDetails(AssessmentDTO assessmentDTO, Bundle bundle, Boolean skipPreviousUpdate) {
+    private void updatePregnancyDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
         boolean pregnancyStatus = Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage()) ||
                 !assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage();
         patientService.updatePregnancyStatus(bundle, pregnancyStatus, assessmentDTO.getEncounter().getProvenance(),
                 assessmentDTO.getEncounter().getPatientId());
-        if (Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
-            patientService.closeAncDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
-                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
-            skipPreviousUpdate = Boolean.TRUE;
-        } else {
+        if (Boolean.FALSE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                     Constants.ANC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                     assessmentDTO.getEncounter().getPatientReference());
@@ -267,7 +243,6 @@ public class AssessmentServiceImpl implements AssessmentService {
                         assessmentDTO.getEncounter().getPatientReference());
             }
         }
-        return skipPreviousUpdate;
     }
 
     /**
@@ -300,29 +275,30 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createReferralTicketForICCM(AssessmentDTO assessmentDTO, Bundle bundle) {
         if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                    Constants.MUAC_UPPER_CASE, assessmentDTO.getEncounter().getMemberId(), Constants.MEDICAL_REVIEW,
-                    List.of(Constants.ACTIVE), assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+            RequestDTO requestDTO = getRequestDto(assessmentDTO, Constants.MUAC_UPPER_CASE, Constants.MEDICAL_REVIEW,
+                    List.of(Constants.ACTIVE), Constants.RECOVERED);
             requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
+            requestDTO.setClosedReason(Constants.RECOVERED);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             if (Objects.nonNull(assessmentDTO.getFollowUp()) &&
                     assessmentDTO.getFollowUp().getEncounterType().equals(assessmentDTO.getReferralTicketType())) {
-                requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                        assessmentDTO.getFollowUp().getReason(), assessmentDTO.getEncounter().getMemberId(), Constants.ASSESSMENT,
-                        null, assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+                requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(), Constants.ASSESSMENT,
+                        null, Constants.RECOVERED);
+                requestDTO.setClosedReason(Constants.RECOVERED);
                 patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-                requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                        assessmentDTO.getFollowUp().getReason(), assessmentDTO.getEncounter().getMemberId(), Constants.MEDICAL_REVIEW,
-                        List.of(Constants.ACTIVE), assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+                requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(),
+                        Constants.MEDICAL_REVIEW, List.of(Constants.ACTIVE), Constants.RECOVERED);
+                requestDTO.setClosedReason(Constants.RECOVERED);
                 requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
                 patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             }
         } else if (Constants.ON_TREATMENT.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         } else if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                    assessmentDTO.getReferredReasons(), assessmentDTO.getEncounter().getMemberId(), Constants.ASSESSMENT,
-                    null, assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
+            RequestDTO requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getReferredReasons(),
+                    Constants.ASSESSMENT, null, Constants.REFERRED);
+            requestDTO.setCloseReferralTicket(Boolean.TRUE);
+            requestDTO.setClosedReason(Constants.REFERRED);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         }
@@ -334,59 +310,148 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param assessmentDTO Assessment Details
      * @param bundle        FHIR bundle Object
      */
-    private void createReferralTicketForRMNCH(AssessmentDTO assessmentDTO, Bundle bundle, Boolean skipPreviousUpdate,
-                                              Boolean isPregnant) {
-        if (assessmentDTO.getEncounter().getVisitNumber() > Constants.ZERO) {
-            if (!Boolean.TRUE.equals(skipPreviousUpdate)) {
-                boolean isRecovered = Constants.RECOVERED.equals(assessmentDTO.getPatientStatus());
-                RequestDTO requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                        null, assessmentDTO.getEncounter().getMemberId(), Constants.ASSESSMENT,
-                        null, assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
-                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-                if (isRecovered) {
-                    requestDTO = getRequestDto(assessmentDTO.getReferralTicketType(),
-                            null, assessmentDTO.getEncounter().getMemberId(), Constants.MEDICAL_REVIEW,
-                            List.of(Constants.ACTIVE), assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getId());
-                    requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
-                    patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-                }
+    private void createReferralTicketForRMNCH(AssessmentDTO assessmentDTO, Bundle bundle, Boolean isPregnant) {
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        String memberId = encounter.getMemberId();
+        String encounterId = encounter.getId();
+        ProvenanceDTO provenance = encounter.getProvenance();
+        String assessmentType = assessmentDTO.getAssessmentType();
+        int visitNumber = encounter.getVisitNumber();
+
+        if (Constants.ANC.equals(assessmentType) &&
+                Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
+            handleMiscarriage(assessmentDTO, bundle, memberId, encounterId, provenance);
+        } else if (visitNumber == Constants.ONE) {
+            handleFirstVisit(bundle, memberId, encounterId, provenance, assessmentType);
+        } else {
+            handleSubsequentVisit(assessmentDTO, bundle, isPregnant, visitNumber, assessmentType);
+            if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
+                createReferralTicketForAssessment(assessmentDTO, bundle, isPregnant);
             }
-            ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO,
-                    String.format(Constants.RMNCH_VISIT_REASON, Constants.RMNCH_VISIT_MAPPING.get(assessmentDTO.getAssessmentType()),
-                            assessmentDTO.getEncounter().getVisitNumber()), Constants.ASSESSMENT,
-                    assessmentDTO.getReferralTicketType());
-            referralDetailsDTO.setEncounterType(assessmentDTO.getAssessmentType());
-            referralDetailsDTO.setReferred(Boolean.FALSE);
-            referralDetailsDTO.setPatientStatus(Constants.ON_TREATMENT);
-            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, isPregnant);
+        }
+    }
+
+    /**
+     * Close ANC details and create referral Ticket for referral
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle Object
+     * @param memberId      MemberId
+     * @param encounterId   EncounterId
+     * @param provenance    provenanceDetails
+     */
+    private void handleMiscarriage(AssessmentDTO assessmentDTO, Bundle bundle, String memberId, String encounterId,
+                                   ProvenanceDTO provenance) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(memberId);
+        requestDTO.setEncounterId(encounterId);
+        requestDTO.setProvenance(provenance);
+        requestDTO.setClosedEncounterType(assessmentDTO.getAssessmentType());
+        requestDTO.setClosedReason(CodeDetailsConstants.MISCARRIAGE);
+        patientService.closeAncDetails(bundle, requestDTO);
+        assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
+        assessmentDTO.setReferralTicketType(Constants.ICCM);
+        createReferralTicketForICCM(assessmentDTO, bundle);
+    }
+
+    /**
+     * Close Pnc visits in ANC first Visit and Close
+     * Anc visits in PNC first visit
+     *
+     * @param assessmentType Assessment Type
+     * @param bundle         Bundle Object
+     * @param memberId       MemberId
+     * @param encounterId    EncounterId
+     * @param provenance     provenanceDetails
+     */
+    private void handleFirstVisit(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenance,
+                                  String assessmentType) {
+        PregnancyInfo pregnancyInfo = getPatientVitals(memberId);
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(memberId);
+        requestDTO.setEncounterId(encounterId);
+        requestDTO.setProvenance(provenance);
+        requestDTO.setClosedEncounterType(assessmentType);
+        if (Constants.ANC.equals(assessmentType) && (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
+                Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo()))) {
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_REASON);
+            patientService.closePncDetails(bundle, requestDTO);
         }
 
-        if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            createReferralTicketForAssessment(assessmentDTO, bundle, isPregnant);
+        if (Constants.PNC_MOTHER.equals(assessmentType) && (Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
+                Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo()))) {
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_ANC_REASON);
+            patientService.closeAncDetails(bundle, requestDTO);
         }
+    }
+
+    /**
+     * Close Anc previous visit details and create
+     * Referral Ticket
+     *
+     * @param assessmentType Assessment Type
+     * @param bundle         Bundle Object
+     * @param isPregnant     Pregnant Details
+     * @param visitNumber    Visit count
+     */
+    private void handleSubsequentVisit(AssessmentDTO assessmentDTO, Bundle bundle, Boolean isPregnant, int visitNumber,
+                                       String assessmentType) {
+        if (visitNumber > Constants.ZERO) {
+            boolean isRecovered = Constants.RECOVERED.equals(assessmentDTO.getPatientStatus());
+            RequestDTO requestDTO = getRequestDto(assessmentDTO, null, Constants.ASSESSMENT, null, Constants.RECOVERED);
+            requestDTO.setClosedReason(Constants.RECOVERED);
+            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            if (isRecovered) {
+                requestDTO = getRequestDto(assessmentDTO, null, Constants.MEDICAL_REVIEW, List.of(Constants.ACTIVE),
+                        Constants.RECOVERED);
+                requestDTO.setClosedReason(Constants.RECOVERED);
+                requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
+                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            }
+            ReferralDetailsDTO referralDetailsDTO = createReferralDetailsDTO(assessmentDTO, visitNumber,
+                    assessmentType);
+            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, isPregnant);
+        }
+    }
+
+    /**
+     * Construct ReferralDetailsDTO for create new Ticket
+     *
+     * @param assessmentDTO  Assessment Details
+     * @param visitNumber    VisitNumber
+     * @param assessmentType AssessmentType
+     * @return ReferralDetailsDTO
+     */
+    private ReferralDetailsDTO createReferralDetailsDTO(AssessmentDTO assessmentDTO, int visitNumber,
+                                                        String assessmentType) {
+        String visitReason = String.format(Constants.RMNCH_VISIT_REASON,
+                Constants.RMNCH_VISIT_MAPPING.get(assessmentType), visitNumber);
+        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO, visitReason, Constants.ASSESSMENT,
+                assessmentDTO.getReferralTicketType());
+        referralDetailsDTO.setEncounterType(assessmentType);
+        referralDetailsDTO.setReferred(Boolean.FALSE);
+        referralDetailsDTO.setPatientStatus(Constants.ON_TREATMENT);
+        return referralDetailsDTO;
     }
 
     /**
      * Update Previous EncounterDetails
      *
-     * @param category      Ticket Category
      * @param reason        Ticket reason
-     * @param memberId      member
      * @param ticketType    Ticket Type
-     * @param provenanceDTO Provenance Details
-     * @param encounterId   patient Status
      */
-    private RequestDTO getRequestDto(String category, String reason, String memberId, String ticketType, List<String> ticketStatuses,
-                                     ProvenanceDTO provenanceDTO, String encounterId) {
+    private RequestDTO getRequestDto(AssessmentDTO assessmentDTO, String reason, String ticketType,
+                                     List<String> ticketStatuses, String patientStatus) {
         RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setCategory(category);
-        requestDTO.setMemberId(memberId);
+        requestDTO.setCategory(assessmentDTO.getReferralTicketType());
+        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
         requestDTO.setReason(reason);
-        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setPatientStatus(patientStatus);
+        requestDTO.setClosedEncounterType(assessmentDTO.getAssessmentType());
         requestDTO.setTicketType(ticketType);
         requestDTO.setTicketStatuses(ticketStatuses);
-        requestDTO.setProvenance(provenanceDTO);
-        requestDTO.setEncounterId(encounterId);
+        requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
+        requestDTO.setEncounterId(assessmentDTO.getId());
         return requestDTO;
     }
 
@@ -405,7 +470,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Set ReferralTicket Details
+     * Set ReferralTicket Details Based on assessment Details
      *
      * @param assessmentDTO Assessment Details
      * @return ReferralDetailsDTO
@@ -1079,20 +1144,25 @@ public class AssessmentServiceImpl implements AssessmentService {
     public void checkAndCloseRmnchDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
         HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId());
         PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
+        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+        requestDTO.setEncounterId(assessmentDTO.getEncounter().getId());
+        requestDTO.setClosedEncounterType(assessmentDTO.getAssessmentType());
         if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
-            patientService.closeChildhoodDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
-                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_CHILHOOD_REASON);
+            patientService.closeChildhoodDetails(bundle, requestDTO);
         }
         if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
-            patientService.closePncNeonateDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
-                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
+            patientService.closePncNeonateDetails(bundle, requestDTO);
         }
         if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
-            patientService.closePncDetails(bundle, assessmentDTO.getEncounter().getMemberId(),
-                    assessmentDTO.getEncounter().getId(), assessmentDTO.getEncounter().getProvenance());
+            requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_MOTHER_REASON);
+            patientService.closePncDetails(bundle, requestDTO);
         }
     }
 

@@ -41,6 +41,10 @@ public class RequestDTO {
 
     private String reason;
 
+    private String closedReason;
+
+    private String closedEncounterType;
+
     private String assessmentId;
 
     private String visitType;

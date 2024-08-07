@@ -1,0 +1,91 @@
+package com.mdtlabs.coreplatform.fhirmapper.converter;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.util.Date;
+import java.util.Objects;
+
+/**
+ * <p>
+ * Converts to FHIR Related Person based on given related person details
+ * </p>
+ *
+ * @author Gokul
+ * @version 1.0
+ * @since 2024-08-12
+ */
+@Component
+public class RelatedPersonConverter {
+    private final CommonConverter commonConverter;
+
+    @Autowired
+    public RelatedPersonConverter(CommonConverter commonConverter) {
+        this.commonConverter = commonConverter;
+    }
+
+    /**
+     * Converts to FHIR Related Person entity based on given patient details
+     *
+     * @param relatedPerson     The related person details to convert
+     * @param bioDataDTO        The related person bio data details
+     * @param bioMetricsDTO     The related person biometrics details
+     * @param dateOfBirth       The related person date of birth
+     * @param status            The related person status
+     *
+     * @return Converted FHIR  Related Person entity.
+     */
+    public RelatedPerson createRelatedPerson(RelatedPerson relatedPerson,
+                                             BioDataDTO bioDataDTO,
+                                             BioMetricsDTO bioMetricsDTO,
+                                             Date dateOfBirth, String status) {
+        if (Objects.isNull(relatedPerson)) {
+            relatedPerson = new RelatedPerson();
+            relatedPerson.addIdentifier()
+                    .setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
+                    .setValue(bioDataDTO.getIdentityValue());
+            relatedPerson.addIdentifier()
+                    .setSystem(FhirConstants.STATUS)
+                    .setValue(status);
+        }
+
+        if (Objects.nonNull(bioDataDTO.getLastName())) {
+            relatedPerson.addName()
+                    .setFamily(bioDataDTO.getLastName());
+        }
+        if (Objects.nonNull(bioDataDTO.getFirstName())) {
+            relatedPerson.addName()
+                    .addGiven(bioDataDTO.getFirstName());
+        }
+        if (Objects.nonNull((bioDataDTO.getMiddleName()))) {
+            relatedPerson.addName().addGiven(bioDataDTO.getMiddleName());
+        }
+        if (Objects.nonNull(bioDataDTO.getPhoneNumber())) {
+            relatedPerson.addTelecom()
+                    .setSystem(ContactPoint.ContactPointSystem.PHONE)
+                    .setValue(bioDataDTO.getPhoneNumber())
+                    .setUse(ContactPoint.ContactPointUse.HOME);
+        }
+
+        if (Objects.nonNull(bioMetricsDTO.getGender())) {
+            Enumerations.AdministrativeGender gender = FhirConstants.GENDER_LIST.contains(bioMetricsDTO.getGender().toUpperCase())
+                    ? Enumerations.AdministrativeGender.valueOf(bioMetricsDTO.getGender().toUpperCase())
+                    : Enumerations.AdministrativeGender.OTHER;
+            relatedPerson.setGender(gender);
+        }
+
+        if (Objects.nonNull(dateOfBirth)) {
+            relatedPerson.setBirthDate(dateOfBirth);
+        } else {
+            relatedPerson.setBirthDate(commonConverter.calculateBirthDate(new Date(), bioMetricsDTO.getAge().intValue()));
+        }
+        return relatedPerson;
+    }
+}

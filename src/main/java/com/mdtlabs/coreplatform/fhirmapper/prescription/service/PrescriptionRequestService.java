@@ -1,13 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.service;
 
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
-
-import com.mdtlabs.coreplatform.commonservice.common.message.SuccessResponse;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;

@@ -1,0 +1,85 @@
+package com.mdtlabs.coreplatform.fhirmapper.converter;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Patient;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.util.Date;
+import java.util.Objects;
+
+/**
+ * <p>
+ * Converts to FHIR Patient based on given patient details
+ * </p>
+ *
+ * @author Gokul
+ * @version 1.0
+ * @since 2024-08-12
+ */
+@Component
+public class PatientConverter {
+    private final CommonConverter commonConverter;
+
+    @Autowired
+    public PatientConverter(CommonConverter commonConverter) {
+        this.commonConverter = commonConverter;
+    }
+
+    /**
+     * Converts to FHIR Patient entity based on given patient details
+     *
+     * @param patient       The patient details to convert
+     * @param bioDataDTO    The patient bio data details
+     * @param bioMetricsDTO The patient biometrics details
+     * @param dateOfBirth   The patient date of birth
+     * @param status        The patient status
+     *
+     * @return Converted FHIR Patient entity.
+     */
+    public Patient createPatient(Patient patient, BioDataDTO bioDataDTO,
+                                  BioMetricsDTO bioMetricsDTO,
+                                  Date dateOfBirth, String status) {
+        if (Objects.isNull(patient)) {
+            patient = new Patient();
+            patient.addIdentifier()
+                    .setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
+                    .setValue(bioDataDTO.getIdentityValue());
+            patient.addIdentifier()
+                    .setSystem(FhirConstants.STATUS)
+                    .setValue(status);
+        }
+        if (Objects.nonNull(bioDataDTO.getLastName())) {
+            patient.addName().setFamily(bioDataDTO.getLastName());
+        }
+        if (Objects.nonNull(bioDataDTO.getFirstName())) {
+            patient.addName().addGiven(bioDataDTO.getFirstName());
+        }
+        if (Objects.nonNull((bioDataDTO.getMiddleName()))) {
+            patient.addName().addGiven(bioDataDTO.getMiddleName());
+        }
+        if (Objects.nonNull(bioDataDTO.getPhoneNumber())) {
+            patient.addTelecom()
+                    .setSystem(ContactPoint.ContactPointSystem.PHONE)
+                    .setValue(bioDataDTO.getPhoneNumber())
+                    .setUse(ContactPoint.ContactPointUse.HOME);
+        }
+        if (Objects.nonNull(bioMetricsDTO.getGender())) {
+            Enumerations.AdministrativeGender gender = FhirConstants.GENDER_LIST.contains(bioMetricsDTO.getGender().toUpperCase())
+                    ? Enumerations.AdministrativeGender.valueOf(bioMetricsDTO.getGender().toUpperCase())
+                    : Enumerations.AdministrativeGender.OTHER;
+            patient.setGender(gender);
+        }
+        if (Objects.nonNull(dateOfBirth)) {
+            patient.setBirthDate(dateOfBirth);
+        } else {
+            patient.setBirthDate(commonConverter.calculateBirthDate(new Date(), bioMetricsDTO.getAge().intValue()));
+        }
+        return patient;
+    }
+}

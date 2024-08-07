@@ -1,0 +1,72 @@
+package com.mdtlabs.coreplatform.fhirmapper.common.constants;
+
+import java.util.List;
+
+/**
+ * <p>
+ *   This FHIR constants used for fhir mapping purpose
+ * </p>
+ *
+ * @author Gokul
+ * @version 1.0
+ * @since 2024-08-12
+ */
+public class FhirConstants {
+    public static final String NATIONAL_ID_SYSTEM_URL = "http://mdtlabs.org/national-id";
+    public static final String PATIENT_IDENTIFIER_URL = "urn:uuid:patient";
+    public static final String ENCOUNTER_IDENTIFIER_URL = "urn:uuid:encounter";
+    public static final String RELATED_PERSON_IDENTIFIER_URL = "urn:uuid:related-person";
+    public static final String BLOOD_PRESSURE_IDENTIFIER_URL = "urn:uuid:bp-log";
+    public static final String BLOOD_SUGAR_IDENTIFIER_URL = "urn:uuid:glucose-log";
+    public static final String HEIGHT_IDENTIFIER_URL = "urn:uuid:height";
+    public static final String WEIGHT_IDENTIFIER_URL = "urn:uuid:weight";
+    public static final String BMI_IDENTIFIER_URL = "urn:uuid:bmi";
+    public static final String SUICIDE_SCREENER_IDENTIFIER_URL = "urn:uuid:suicide-screener";
+    public static final String SUBSTANCE_ABUSE_IDENTIFIER_URL = "urn:uuid:substance-abuse";
+    public static final String REGULAR_SMOKER_IDENTIFIER_URL = "urn:uuid:regular-smoker";
+    public static final String COMMON_IDENTIFIER_URL = "urn:uuid:common";
+    public static final String LOCATION_IDENTIFIER_URL = "urn:uuid:location";
+    public static final String QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:questionnaire-response";
+
+    // resource type
+    public static final String PATIENT = "Patient";
+    public static final String PATIENT_ID = "Patient/%s";
+    public static final String ENCOUNTER = "Encounter";
+    public static final String ENCOUNTER_ID = "Encounter/%s";
+    public static final String ORGANIZATION_ID = "Organization/%s";
+    public static final String OBSERVATION = "Observation";
+    public static final String QUESTIONNAIRE_RESPONSE = "QuestionnaireResponse";
+    public static final String RELATED_PERSON = "RelatedPerson";
+    public static final String RELATED_PERSON_ID = "RelatedPerson/%s";
+    public static final String LOCATION = "Location";
+    public static final String LOCATION_ID = "Location/%s";
+    public static final String BLOOD_PRESSURE = "Blood Pressure";
+    public static final String BLOOD_GLUCOSE = "Blood Glucose";
+
+    //ORG Urls
+    public static final String UNIT_SOFT_MEASURE_ORG_URL = "http://unitsofmeasure.org";
+    public static final String LIONIC_ORG_URL = "http://loinc.org";
+
+    public static final String HEIGHT = "Height";
+    public static final String WEIGHT = "Weight";
+    public static final String REGULAR_SMOKER = "Regular Smoker";
+    public static final String BMI = "BMI";
+
+    public static final String FBS = "fbs";
+    public static final String RBS = "rbs";
+    public static final String FBS_LOINC_CODE = "1558-6";
+    public static final String RBS_LOINC_CODE = "2345-7";
+
+    public static final String CM_CODE = "cm";
+    public static final String KG_CODE = "kg";
+    public static final String KG_PER_M2_CODE = "kg/m^2";
+    public static final String BLOOD_PRESSURE_UNIT = "mmHg";
+    public static final String BLOOD_PRESSURE_UNIT_CODE = "mm[Hg]";
+    public static final String PULSE_UNIT = "BPM";
+    public static final String STATUS = "status";
+    public static final String SCREENED = "SCREENED";
+    public static final String ENROLLED = "ENROLLED";
+
+    // gender
+    public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");
+}

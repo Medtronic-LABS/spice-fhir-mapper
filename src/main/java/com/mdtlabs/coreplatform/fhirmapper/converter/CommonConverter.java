@@ -1,0 +1,490 @@
+package com.mdtlabs.coreplatform.fhirmapper.converter;
+
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Narrative;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.StringType;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * <p>
+ * This common converter helps to convert common FHIR entity's like component
+ * codeableConcept, dateTimeType and value quantity.
+ * Helps to add all FHIR entity's in specified FHIR Bundle resource
+ * </p>
+ *
+ * @author Gokul
+ * @version 1.0
+ * @since 2024-08-12
+ */
+@Component
+public class CommonConverter {
+    private final FhirUtils fhirUtils;
+
+    @Autowired
+    public CommonConverter(FhirUtils fhirUtils) {
+        this.fhirUtils = fhirUtils;
+    }
+
+    /**
+     * Converts to FHIR Basic Observations like height, weight, bmi based on
+     * given bio data and biometrics details
+     *
+     * @param bioMetricsDTO   The biometrics details of the patient.
+     * @param date            The observation recorded date.
+     * @param type            type of the observation.
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    public Observation createBasicObservation(BioMetricsDTO bioMetricsDTO,
+                                         Date date, String type) {
+        Observation observation = new Observation();
+        observation.setStatus(Observation.ObservationStatus.FINAL);
+
+        switch (type) {
+            case FhirConstants.HEIGHT -> {
+                observation.setCode(fhirUtils.setCodes(MetaCodeConstants.HEIGHT_KEY));
+                Quantity heightQuantity = new Quantity();
+                heightQuantity.setValue(bioMetricsDTO.getHeight());
+                heightQuantity.setUnit(FhirConstants.CM_CODE);
+                observation.setValue(heightQuantity);
+            }
+            case FhirConstants.WEIGHT -> {
+                observation.setCode(fhirUtils.setCodes(MetaCodeConstants.WEIGHT_KEY));
+                Quantity weightQuantity = new Quantity();
+                weightQuantity.setValue(bioMetricsDTO.getWeight());
+                weightQuantity.setUnit(FhirConstants.KG_CODE);
+                observation.setValue(weightQuantity);
+            }
+            case FhirConstants.BMI -> {
+                observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BMI_KEY));
+                Quantity bmiQuantity = new Quantity();
+                bmiQuantity.setValue(bioMetricsDTO.getBmi());
+                bmiQuantity.setUnit(FhirConstants.KG_PER_M2_CODE);
+                observation.setValue(bmiQuantity);
+            }
+            default -> Logger.logInfo(type);
+        }
+
+        if (Objects.nonNull(date)) {
+            observation.setEffective(new DateTimeType(date));
+        } else {
+            observation.setEffective(new DateTimeType());
+        }
+        return observation;
+    }
+
+    /**
+     * Converts to FHIR Observation based on given regular smoker details
+     *
+     * @param isRegularSmoker The boolean value represents whether
+     *                        the patient is regular smoker or not
+     * @param date            The observation recorded date.
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    public Observation createRegularSokerObservation(Boolean isRegularSmoker, Date date) {
+        Observation observation = new Observation();
+        observation.setStatus(Observation.ObservationStatus.FINAL);
+
+        if (Boolean.TRUE.equals(isRegularSmoker)) {
+            observation.setCode(
+                    fhirUtils.setCodes(MetaCodeConstants.REGULAR_SMOKER_KEY));
+        }
+        if (Objects.nonNull(date)) {
+            observation.setEffective(new DateTimeType(date));
+        } else {
+            observation.setEffective(new DateTimeType());
+        }
+        return observation;
+    }
+
+    /**
+     * Converts to FHIR Observation based on given suicide screener details
+     *
+     * @param suicideScreener The suicide screener questions and answers.
+     * @param date            The observation recorded date.
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    public Observation createSuicideScreenerObservation(
+                                               Map<String, String> suicideScreener,
+                                               Date date) {
+        Observation suicideScreenerObservation = new Observation();
+        suicideScreenerObservation.setStatus(Observation.ObservationStatus.FINAL);
+        suicideScreenerObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.SUICIDAL_SCREENER_KEY));
+
+        for (Map.Entry<String, String> entry : suicideScreener.entrySet()) {
+            Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+            component.setCode(new CodeableConcept());
+            component.getCode().setText(entry.getKey());
+            component.setValue(new StringType(entry.getValue()));
+        }
+        if (Objects.nonNull(date)) {
+            suicideScreenerObservation.setEffective(new DateTimeType(date));
+        } else {
+            suicideScreenerObservation.setEffective(new DateTimeType());
+        }
+        return suicideScreenerObservation;
+    }
+
+    /**
+     * Converts to FHIR Observation based on given substance abuse details
+     *
+     * @param substanceAbuse The substance abuse questions and answers.
+     * @param date           The observation recorded date.
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    public Observation createSubstanceAbuseObservation(
+            Map<String, String> substanceAbuse,
+            Date date) {
+        Observation substanceAbuseObservation = new Observation();
+        substanceAbuseObservation.setStatus(Observation.ObservationStatus.FINAL);
+        substanceAbuseObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.SUBSTANCE_ABUSE_KEY));
+
+        for (Map.Entry<String, String> entry : substanceAbuse.entrySet()) {
+            Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+            component.setCode(new CodeableConcept());
+            component.getCode().setText(entry.getKey());
+            component.setValue(new StringType(entry.getValue()));
+        }
+        if (Objects.nonNull(date)) {
+            substanceAbuseObservation.setEffective(new DateTimeType(date));
+        } else {
+            substanceAbuseObservation.setEffective(new DateTimeType());
+        }
+        return substanceAbuseObservation;
+    }
+
+    /**
+     * Sets patient managing organization details based on given organization
+     *
+     * @param patient      The FHIR Patient entity.
+     * @param organization The FHIR Organization entity.
+     *
+     */
+    public void setPatientOrganization(Patient patient, Organization organization) {
+        if (Objects.nonNull(organization) && Objects.nonNull(organization.getIdPart())) {
+            patient.setManagingOrganization(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID, organization.getIdPart())));
+        }
+    }
+
+    /**
+     * Sets encounter organization details based on given organization
+     *
+     * @param encounter     The FHIR Encounter entity.
+     * @param organization  The FHIR Organization entity.
+     *
+     */
+    public void setEncounterOrganization(Encounter encounter, Organization organization) {
+        if (Objects.nonNull(organization) && Objects.nonNull(organization.getIdPart())) {
+            encounter.setServiceProvider(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID, organization.getIdPart())));
+        }
+    }
+
+    /**
+     * Sets location organization details based on given organization
+     *
+     * @param location      The FHIR Location entity.
+     * @param organization  The FHIR Organization entity.
+     *
+     */
+    public void setLocationOrganization(Location location, Organization organization) {
+        if (Objects.nonNull(organization) && Objects.nonNull(organization.getIdPart())) {
+            location.setManagingOrganization(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID, organization.getIdPart())));
+        }
+    }
+
+    /**
+     * Sets Questionnaire Response organization details based on given organization
+     *
+     * @param questionnaireResponse      The FHIR Questionnaire Response entity.
+     * @param organization               The FHIR Organization entity.
+     *
+     */
+    public void setQuestionnaireResponseOrganization(QuestionnaireResponse questionnaireResponse,
+                                                Organization organization) {
+        if (Objects.nonNull(organization) && Objects.nonNull(organization.getIdPart())) {
+            questionnaireResponse.setAuthor(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID, organization.getIdPart())));
+        }
+    }
+
+    /**
+     * Sets Observation encounter & organization details based on given organization
+     * & encounter details
+     *
+     * @param observation      The FHIR Questionnaire Response entity.
+     * @param organization     The FHIR Organization entity.
+     * @param encounter        The FHIR Encounter entity.
+     *
+     */
+    public void setObservationEncounterAndOrganization(Observation observation, Organization organization,
+                                        Encounter encounter) {
+        if (Objects.nonNull(organization) && Objects.nonNull(organization.getIdPart())) {
+            observation.addPerformer(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID, organization.getIdPart())));
+        }
+
+        if (Objects.nonNull(encounter) && Objects.nonNull(encounter.getIdPart())) {
+            observation.setEncounter(new Reference(
+                    String.format(FhirConstants.ENCOUNTER_IDENTIFIER_URL, encounter.getIdPart())));
+        } else if (Objects.nonNull(encounter)) {
+            observation.setEncounter(new Reference(FhirConstants.ENCOUNTER_IDENTIFIER_URL));
+        }
+    }
+
+    /**
+     * Sets Observation reference details based on given patient
+     * & related person details
+     *
+     * @param observation    The FHIR Observation entity.
+     * @param patient        The FHIR Patient entity.
+     * @param relatedPerson  The FHIR Related Person entity.
+     *
+     */
+    public void setObservationReference(Observation observation, Patient patient,
+                                      RelatedPerson relatedPerson) {
+        if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
+            observation.setSubject(new Reference(
+                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+        } else if (Objects.nonNull(patient)) {
+            observation.setSubject(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
+        }
+        if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
+            observation.addPerformer(new Reference(
+                    String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
+        } else if (Objects.nonNull(relatedPerson)){
+            observation.addPerformer(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
+        }
+    }
+
+    /**
+     * Sets Observation details in given bundle using
+     * observation identifier
+     *
+     * @param bundle         The FHIR bundle entity.
+     * @param observation    The FHIR Observation entity.
+     * @param identifier     The Observation identifier.
+     *
+     */
+    public void setObservationDetailsInBundle(Bundle bundle, Observation observation,
+                                            String identifier) {
+        if (Objects.nonNull(observation)) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(observation)
+                    .getRequest()
+                    .setUrl(FhirConstants.OBSERVATION)
+                    .setMethod(Bundle.HTTPVerb.POST);
+        }
+    }
+
+    /**
+     * Sets Location details in given bundle using
+     * location identifier
+     *
+     * @param bundle         The FHIR bundle entity.
+     * @param location       The FHIR Location entity.
+     * @param identifier     The Location identifier.
+     *
+     */
+    public void setLocationDetailsInBundle(Bundle bundle, Location location,
+                                            String identifier) {
+        if (Objects.nonNull(location)) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(location)
+                    .getRequest()
+                    .setUrl(FhirConstants.LOCATION)
+                    .setMethod(Bundle.HTTPVerb.POST);
+        }
+    }
+
+    /**
+     * Sets patient details in given bundle using
+     * patient identifier
+     *
+     * @param bundle         The FHIR bundle entity.
+     * @param patient        The FHIR patient entity.
+     * @param identifier     The patient identifier.
+     *
+     */
+    public void setPatientDetailsInBundle(Bundle bundle, Patient patient,
+                                            String identifier) {
+        if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(patient)
+                    .getRequest()
+                    .setUrl(FhirConstants.PATIENT)
+                    .setMethod(Bundle.HTTPVerb.PUT);
+        } else if (Objects.nonNull(patient)) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(patient)
+                    .getRequest()
+                    .setUrl(FhirConstants.PATIENT)
+                    .setMethod(Bundle.HTTPVerb.POST);
+        }
+    }
+
+    /**
+     * Sets related person details in given bundle using
+     * related person identifier
+     *
+     * @param bundle         The FHIR bundle entity.
+     * @param relatedPerson  The FHIR related person entity.
+     * @param identifier     The related person identifier.
+     *
+     */
+    public void setRelatedPersonDetailsInBundle(Bundle bundle, RelatedPerson relatedPerson,
+                                            String identifier) {
+        if (Objects.nonNull(relatedPerson)
+                && Objects.nonNull(relatedPerson.getIdPart())) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(relatedPerson)
+                    .getRequest()
+                    .setUrl(FhirConstants.RELATED_PERSON)
+                    .setMethod(Bundle.HTTPVerb.PUT);
+        } else if (Objects.nonNull(relatedPerson)) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(relatedPerson)
+                    .getRequest()
+                    .setUrl(FhirConstants.RELATED_PERSON)
+                    .setMethod(Bundle.HTTPVerb.POST);
+        }
+    }
+
+    /**
+     * Sets encounter details in given bundle using
+     * encounter identifier
+     *
+     * @param bundle         The FHIR bundle entity.
+     * @param encounter      The FHIR encounter entity.
+     * @param identifier     The patient identifier.
+     *
+     */
+    public void setEncounterDetailsInBundle(Bundle bundle, Encounter encounter,
+                                            String identifier) {
+        if (Objects.nonNull(encounter)) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(encounter)
+                    .getRequest()
+                    .setUrl(FhirConstants.ENCOUNTER)
+                    .setMethod(Bundle.HTTPVerb.POST);
+        }
+    }
+
+    /**
+     * Sets Questionnaire Response details in given bundle using
+     * questionnaire response identifier
+     *
+     * @param bundle                  The FHIR bundle entity.
+     * @param questionnaireResponse   The FHIR questionnaire response entity.
+     * @param identifier              The questionnaire response identifier.
+     *
+     */
+    public void setQuestionnarieDetailsInBundle(Bundle bundle,
+                                                QuestionnaireResponse questionnaireResponse,
+                                                String identifier) {
+        if (Objects.nonNull(questionnaireResponse)) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(questionnaireResponse)
+                    .getRequest()
+                    .setUrl(FhirConstants.QUESTIONNAIRE_RESPONSE)
+                    .setMethod(Bundle.HTTPVerb.POST);
+        }
+    }
+
+
+    /**
+     * Sets observation text details using given text
+     *
+     * @param observation  The FHIR Observation entity.
+     * @param text         The observation text details
+     *
+     */
+    public void setObservationText(Observation observation, String text) {
+        Narrative narrative = new Narrative();
+        narrative.setStatus(Narrative.NarrativeStatus.GENERATED);
+        narrative.setDivAsString("<div xmlns=\"http://www.w3.org/1999/xhtml\">" + text + "</div>");
+        observation.setText(narrative);
+    }
+
+    /**
+     * Calculate the date of birth based on given age and created date
+     *
+     * @param recordedAt   The age recorded date and time
+     * @param age         The age used to created date of birth
+     *
+     */
+    public Date calculateBirthDate(Date recordedAt, Integer age) {
+        Date birthDate = null;
+        SimpleDateFormat simpleDateFormat = new SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy");
+
+        try {
+            Date date = simpleDateFormat.parse(recordedAt.toString());
+
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTime(date);
+            calendar.add(Calendar.YEAR, Integer.parseInt("-" + age));
+            birthDate = calendar.getTime();
+        } catch (ParseException e) {
+            Logger.logInfo("Invalid date format");
+        }
+        return birthDate;
+    }
+
+    /**
+     * Sets patient link component details in patient based
+     * on given related person details
+     *
+     * @param patient          The FHIR Patient entity.
+     * @param relatedPerson    The FHIR Related Person entity.
+     *
+     */
+    public void setPatientLinkComponentReference(Patient patient,
+                                                 RelatedPerson relatedPerson) {
+        Patient.PatientLinkComponent patientLinkComponent = new Patient.PatientLinkComponent();
+        if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
+            patientLinkComponent.setOther(new Reference(
+                    String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
+        } else if (Objects.nonNull(relatedPerson)) {
+            patientLinkComponent.setOther(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
+        }
+        patient.addLink(patientLinkComponent);
+    }
+}

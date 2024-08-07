@@ -1,0 +1,147 @@
+package com.mdtlabs.coreplatform.fhirmapper.converter;
+
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Quantity;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.util.Date;
+import java.util.Objects;
+
+/**
+ * <p>
+ * Converts GlucoseLogDTO to FHIR Observation entity for Blood Glucose observations.
+ * </p>
+ *
+ * @author Gokul
+ * @version 1.0
+ * @since 2024-08-12
+ */
+@Component
+public class BloodGlucoseConverter {
+    private final FhirUtils fhirUtils;
+
+    @Autowired
+    public BloodGlucoseConverter(FhirUtils fhirUtils) {
+        this.fhirUtils = fhirUtils;
+    }
+
+
+    /**
+     * Converts GlucoseLogDTO to FHIR Observation entity.
+     *
+     * @param glucoseLogDTO   The glucose log details to convert.
+     *
+     * @return The FHIR Observation entity representing the Blood Glucose observation.
+     */
+    public Observation createBloodGlucoseObservation(GlucoseLogDTO glucoseLogDTO) {
+        Observation glucoseLogObservation = new Observation();
+        glucoseLogObservation.setStatus(Observation.ObservationStatus.FINAL);
+        DateTimeType effectiveDateTime;
+        String loincCode = null;
+
+        if (FhirConstants.FBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
+            loincCode = FhirConstants.FBS_LOINC_CODE;
+        }
+        if (FhirConstants.RBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
+            loincCode = FhirConstants.RBS_LOINC_CODE;
+        }
+        glucoseLogObservation.getCode().addCoding()
+                .setSystem(FhirConstants.LIONIC_ORG_URL)
+                .setCode(loincCode)
+                .setDisplay(glucoseLogDTO.getGlucoseType());
+        glucoseLogObservation.getCode().addCoding(
+                fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE).getCoding().get(0));
+        Quantity glucoseQuantity = new Quantity();
+        glucoseQuantity.setValue(glucoseLogDTO.getGlucoseValue());
+        glucoseQuantity.setUnit(glucoseLogDTO.getGlucoseUnit());
+        glucoseLogObservation.setValue(glucoseQuantity);
+
+        if (Objects.nonNull(glucoseLogDTO.getGlucoseDateTime())) {
+            effectiveDateTime = new DateTimeType(glucoseLogDTO.getGlucoseDateTime());
+        } else {
+            effectiveDateTime = new DateTimeType(new Date());
+        }
+
+        if (Objects.nonNull(glucoseLogDTO.getLastMealTime())) {
+            Observation.ObservationComponentComponent lastMealTimeObservation =
+                    new Observation.ObservationComponentComponent();
+            DateTimeType lastMealTime = new DateTimeType(glucoseLogDTO.getLastMealTime());
+
+            lastMealTimeObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.LAST_MEAL_TIME_KEY));
+            lastMealTimeObservation.setValue(lastMealTime);
+            glucoseLogObservation.addComponent(lastMealTimeObservation);
+        }
+
+        if (Boolean.TRUE.equals(glucoseLogDTO.getIsBeforeDiabetesDiagnosis())) {
+            glucoseLogObservation.getCode().addCoding(new Coding()
+                    .setDisplay(MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY));
+        }
+
+        if (Objects.nonNull(glucoseLogDTO.getDiabetes())) {
+            setDiabetesSymptoms(glucoseLogObservation, glucoseLogDTO);
+        }
+
+        glucoseLogObservation.setEffective(effectiveDateTime);
+        return glucoseLogObservation;
+    }
+
+    /**
+     * Set diabetes symptoms to FHIR observation entity using glucose log details.
+     *
+     * @param observation     The FHIR Observation entity.
+     * @param glucoseLogDTO   The blood glucose log details.
+     *
+     */
+    private void setDiabetesSymptoms(Observation observation,
+                                    GlucoseLogDTO glucoseLogDTO) {
+        for (DiabetesDTO diabetesDTO: glucoseLogDTO.getDiabetes()) {
+            Observation.ObservationComponentComponent symptomComponent =
+                    new Observation.ObservationComponentComponent();
+
+            switch (diabetesDTO.getName()) {
+                case MetaCodeConstants.FREQUENT_URINATION ->
+                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.FREQUENT_URINATION_KEY));
+
+                case MetaCodeConstants.EXCESSIVE_THIRST ->
+                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.EXCESSIVE_THIRST_KEY));
+
+                case MetaCodeConstants.SIGNIFICANT_HUNGER ->
+                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.SIGNIFICANT_HUNGER_KEY));
+
+                case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY));
+
+                case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY));
+
+                case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY));
+
+                case MetaCodeConstants.UNPLANNED_WEIGHT_LOSS ->
+                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY));
+
+                case MetaCodeConstants.NO_SYMPTOMS ->
+                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.NO_SYMPTOMS_KEY));
+
+                case MetaCodeConstants.OTHER ->
+                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.OTHER_KEY));
+
+                default -> Logger.logInfo(diabetesDTO.getName());
+            }
+            observation.addComponent(symptomComponent);
+        }
+    }
+}

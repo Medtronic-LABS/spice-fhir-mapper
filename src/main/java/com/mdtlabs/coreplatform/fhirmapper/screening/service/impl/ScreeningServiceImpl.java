@@ -1,0 +1,467 @@
+package com.mdtlabs.coreplatform.fhirmapper.screening.service.impl;
+
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.LocationConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
+
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * <p>
+ *   Service implementation for handling screening related operations.
+ * </p>
+ *
+ * @author Gokul
+ * @version 1.0
+ * @since 2024-08-12
+ */
+@Service
+public class ScreeningServiceImpl implements ScreeningService {
+    @Value("${app.fhir-server-url}")
+    private String fhirServerUrl;
+    private final FhirUtils fhirUtils;
+    private final RestApiUtil restApiUtil;
+    private final RelatedPersonConverter relatedPersonConverter;
+    private final PatientConverter patientConverter;
+    private final QuestionnaireResponseConverter questionnaireResponseConverter;
+    private final BloodPressureConverter bloodPressureConverter;
+    private final BloodGlucoseConverter bloodGlucoseConverter;
+    private final EncounterConverter encounterConverter;
+    private final LocationConverter locationConverter;
+    private final CommonConverter commonConverter;
+
+    @Autowired
+    public ScreeningServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil,
+                                RelatedPersonConverter relatedPersonConverter, PatientConverter patientConverter,
+                                QuestionnaireResponseConverter questionnaireResponseConverter,
+                                BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
+                                EncounterConverter encounterConverter, LocationConverter locationConverter,
+                                CommonConverter commonConverter) {
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+        this.relatedPersonConverter = relatedPersonConverter;
+        this.patientConverter = patientConverter;
+        this.questionnaireResponseConverter = questionnaireResponseConverter;
+        this.bloodPressureConverter = bloodPressureConverter;
+        this.bloodGlucoseConverter = bloodGlucoseConverter;
+        this.encounterConverter = encounterConverter;
+        this.locationConverter = locationConverter;
+        this.commonConverter = commonConverter;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Map<String, List<String>> processScreeningLog(ScreeningLogRequestDTO request) {
+        fhirUtils.initiateCodesMap();
+        Organization organization = null;
+        Patient patient = null;
+        RelatedPerson relatedPerson = null;
+        String identifier = request.getBioData().getIdentityValue();
+        String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
+                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + identifier);
+//        Bundle responseBundle = restApiUtil.getBatchRequest(relatedPersonSearch);
+//
+//        for (Bundle.BundleEntryComponent entry : responseBundle.getEntry()) {
+//            if (entry.getResource() instanceof Patient patientResource) {
+//                patient = patientResource;
+//                Logger.logInfo("Screened patient already exist in FHIR server");
+//            } else if (entry.getResource() instanceof RelatedPerson relatedPersonResource) {
+//                Logger.logInfo("Screened patient - related person already exist in FHIR server");
+//                relatedPerson = relatedPersonResource;
+//            }
+//        }
+
+        Location location = createLocation(request, organization);
+        patient = createPatient(request, patient, organization);
+        relatedPerson = createRelatedPerson(request, patient, relatedPerson);
+        Encounter encounter = createEncounter(patient, relatedPerson, location, organization, request);
+        Observation bpLogObservation = createBpLogObservation(request, encounter, organization);
+        Observation glucoseLogObservation = createGlucoseLogObservation(request, encounter, organization);
+        Observation heightObservation = createHeightObservation(request, encounter, organization);
+        Observation weightObservation = createWeightObservation(request, encounter, organization);
+        Observation bmiObservation = createBmiObservation(request, encounter, organization);
+        Observation suicideScreener = createSuicideObservation(request, encounter, organization);
+        Observation substanceAbuse = createSubstanceAbuseObservation(request, encounter, organization);
+        Observation regularSmoker = createRegularSmokerObservation(request, encounter, organization);
+        QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(request, organization,
+                patient, relatedPerson);
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        ResponseEntity<FhirResponseDTO> responseEntity;
+        Map<String, List<String>> responseWithFhirIds;
+
+        commonConverter.setPatientDetailsInBundle(bundle, patient,
+                FhirConstants.PATIENT_IDENTIFIER_URL);
+        commonConverter.setLocationDetailsInBundle(bundle, location,
+                FhirConstants.LOCATION_IDENTIFIER_URL);
+        commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPerson,
+                FhirConstants.RELATED_PERSON_IDENTIFIER_URL);
+        commonConverter.setEncounterDetailsInBundle(bundle, encounter,
+                FhirConstants.ENCOUNTER_IDENTIFIER_URL);
+        commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
+                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL);
+        setObservationDetails(bundle, patient, relatedPerson, bpLogObservation,
+                FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL);
+        setObservationDetails(bundle, patient, relatedPerson, glucoseLogObservation,
+                FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL);
+        setObservationDetails(bundle, patient, relatedPerson, heightObservation,
+                FhirConstants.HEIGHT_IDENTIFIER_URL);
+        setObservationDetails(bundle, patient, relatedPerson, weightObservation,
+                FhirConstants.WEIGHT_IDENTIFIER_URL);
+        setObservationDetails(bundle, patient, relatedPerson, bmiObservation,
+                FhirConstants.BMI_IDENTIFIER_URL);
+        setObservationDetails(bundle, patient, relatedPerson, suicideScreener,
+                FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL);
+        setObservationDetails(bundle, patient, relatedPerson, substanceAbuse,
+                FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL);
+        setObservationDetails(bundle, patient, relatedPerson, regularSmoker,
+                FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL);
+        responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        responseWithFhirIds = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        return responseWithFhirIds;
+    }
+
+    /**
+     * Process and create FHIR Location entity based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param organization  The FHIR organization entity
+     *
+     * @return Converted FHIR Location entity.
+     */
+    private Location createLocation(ScreeningLogRequestDTO requestDTO, Organization organization) {
+        Location location = null;
+        if (Objects.nonNull(requestDTO.getBioData().getLandmark())) {
+            location = locationConverter.createLocation(requestDTO.getBioData().getLandmark(),
+                    requestDTO.getLongitude(), requestDTO.getLatitude());
+            commonConverter.setLocationOrganization(location, organization);
+        }
+        return location;
+    }
+
+    /**
+     * Process and create FHIR Patient entity based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param patient      The FHIR Patient entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Patient entity.
+     */
+    private Patient createPatient(ScreeningLogRequestDTO requestDTO, Patient patient,
+                                  Organization organization) {
+        if (Boolean.TRUE.equals(requestDTO.getIsReferAssessment())) {
+            patient = patientConverter.createPatient(patient, requestDTO.getBioData(),
+                    requestDTO.getBioMetrics(), requestDTO.getDateOfBirth(), FhirConstants.SCREENED);
+            commonConverter.setPatientOrganization(patient, organization);
+        }
+        return patient;
+    }
+
+    /**
+     * Process and create FHIR Related Person entity based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param patient       The FHIR Patient entity
+     * @param relatedPerson The FHIR Related Person entity
+     *
+     * @return Converted FHIR Patient entity.
+     */
+    private RelatedPerson createRelatedPerson(ScreeningLogRequestDTO requestDTO, Patient patient,
+                                              RelatedPerson relatedPerson) {
+        relatedPerson = relatedPersonConverter.createRelatedPerson(relatedPerson,
+                requestDTO.getBioData(),
+                requestDTO.getBioMetrics(), requestDTO.getDateOfBirth(), FhirConstants.SCREENED);
+        if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()) ) {
+            relatedPerson.setPatient(new Reference(
+                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+        } else if (Objects.nonNull(patient)) {
+            relatedPerson.setPatient(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
+        }
+        if (Objects.nonNull(patient)) {
+            commonConverter.setPatientLinkComponentReference(patient, relatedPerson);
+        }
+        return relatedPerson;
+    }
+
+    /**
+     * Process and create FHIR Encounter entity based on given
+     * screening log details
+     *
+     * @param patient       The FHIR Patient entity
+     * @param relatedPerson The FHIR Related Person entity
+     * @param location      The FHIR Location entity
+     * @param organization  The FHIR Organization entity
+     * @param requestDTO    The screening log details
+     *
+     * @return Converted FHIR Encounter entity.
+     */
+    private Encounter createEncounter(Patient patient, RelatedPerson relatedPerson,
+                                      Location location, Organization organization,
+                                      ScreeningLogRequestDTO requestDTO) {
+        Encounter encounter =  encounterConverter.createEncounter(patient, relatedPerson, location,
+                requestDTO.getCategory(), requestDTO.getScreeningDateTime());
+        encounterConverter.setEncounterClassHistory(encounter, requestDTO.getType());
+        commonConverter.setEncounterOrganization(encounter, organization);
+        return encounter;
+    }
+
+    /**
+     * Process and create FHIR bp log observation based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createBpLogObservation(ScreeningLogRequestDTO requestDTO,
+                                               Encounter encounter, Organization organization) {
+        Observation observation =  null;
+        if (Objects.nonNull(requestDTO.getBpLog())) {
+            observation = bloodPressureConverter
+                    .createBloodPressureObservation(requestDTO.getBpLog(), requestDTO.getScreeningDateTime());
+            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.BLOOD_PRESSURE);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR glucose log observation based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createGlucoseLogObservation(ScreeningLogRequestDTO requestDTO,
+                                                    Encounter encounter, Organization organization) {
+        Observation observation = null;
+        if (Objects.nonNull(requestDTO.getGlucoseLog())) {
+            observation = bloodGlucoseConverter
+                    .createBloodGlucoseObservation(requestDTO.getGlucoseLog());
+            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.BLOOD_GLUCOSE);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR height observation based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createHeightObservation(ScreeningLogRequestDTO requestDTO,
+                                                Encounter encounter, Organization organization) {
+        Observation observation = null;
+        if (Objects.nonNull(requestDTO.getBioMetrics().getHeight())) {
+            observation = commonConverter
+                    .createBasicObservation(requestDTO.getBioMetrics(),
+                            requestDTO.getScreeningDateTime(), FhirConstants.HEIGHT);
+            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.HEIGHT);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR weight observation based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createWeightObservation(ScreeningLogRequestDTO requestDTO,
+                                                Encounter encounter, Organization organization) {
+        Observation observation = null;
+        if (Objects.nonNull(requestDTO.getBioMetrics().getWeight())) {
+            observation = commonConverter
+                    .createBasicObservation(requestDTO.getBioMetrics(),
+                            requestDTO.getScreeningDateTime(), FhirConstants.WEIGHT);
+            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.WEIGHT);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR BMI observation based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createBmiObservation(ScreeningLogRequestDTO requestDTO,
+                                             Encounter encounter, Organization organization) {
+        Observation observation = null;
+        if (Objects.nonNull(requestDTO.getBioMetrics().getBmi())) {
+            observation = commonConverter
+                    .createBasicObservation(requestDTO.getBioMetrics(),
+                            requestDTO.getScreeningDateTime(), FhirConstants.BMI);
+            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.BMI);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR regular smoker observation based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createRegularSmokerObservation(ScreeningLogRequestDTO requestDTO,
+                                                       Encounter encounter, Organization organization) {
+        Observation observation = null;
+        if (Objects.nonNull(requestDTO.getBioMetrics())) {
+            observation = commonConverter.createRegularSokerObservation(requestDTO.getBioMetrics().getIsRegularSmoker(),
+                    requestDTO.getScreeningDateTime());
+            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.REGULAR_SMOKER);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR substance abuse observation based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createSubstanceAbuseObservation(ScreeningLogRequestDTO requestDTO,
+                                                        Encounter encounter, Organization organization) {
+        Observation observation = null;
+        if (Objects.nonNull(requestDTO.getSubstanceAbuse()) && !requestDTO.getSubstanceAbuse().isEmpty()) {
+            observation = commonConverter.createSubstanceAbuseObservation(requestDTO.getSubstanceAbuse(),
+                    requestDTO.getScreeningDateTime());
+            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+            commonConverter.setObservationText(observation, MetaCodeConstants.SUBSTANCE_ABUSE);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR suicide screener observation based on given
+     * screening log details
+     *
+     * @param requestDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     * @param organization  The FHIR Organization entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createSuicideObservation(ScreeningLogRequestDTO requestDTO,
+                                                 Encounter encounter,
+                                                 Organization organization) {
+        Observation observation = null;
+        if (Objects.nonNull(requestDTO.getSuicideScreener()) && !requestDTO.getSuicideScreener().isEmpty()) {
+            observation = commonConverter.createSuicideScreenerObservation(requestDTO.getSuicideScreener(),
+                    requestDTO.getScreeningDateTime());
+            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+            commonConverter.setObservationText(observation, MetaCodeConstants.SUICIDAL_SCREENER);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR questionnaire response based on given
+     * screening log details
+     *
+     * @param requestDTO      The screening log details
+     * @param organization    The FHIR Organization entity
+     * @param patient         The FHIR Patient entity
+     * @param relatedPerson   The FHIR Related Person entity
+     *
+     * @return Converted FHIR Questionnaire Response entity.
+     */
+    private QuestionnaireResponse createQuestionnaireResponse(ScreeningLogRequestDTO requestDTO,
+                                                              Organization organization, Patient patient,
+                                                              RelatedPerson relatedPerson) {
+        QuestionnaireResponse questionnaireResponse = null;
+        if (Objects.nonNull(requestDTO.getPhq4())) {
+            questionnaireResponse = questionnaireResponseConverter
+                    .createQuestionnaireResponse(requestDTO.getPhq4(), requestDTO.getScreeningDateTime());
+            questionnaireResponseConverter.setReference(questionnaireResponse, patient, relatedPerson);
+            commonConverter.setQuestionnaireResponseOrganization(questionnaireResponse, organization);
+        }
+        return  questionnaireResponse;
+    }
+
+    /**
+     * Set observation details in FHIR bundle resource
+     *
+     * @param bundle          The FHIR bundle resource
+     * @param patient         The FHIR Patient entity
+     * @param relatedPerson   The FHIR Related Person entity
+     * @param observation     The FHIR Observation entity
+     * @param identifierUrl   The Observation identifier url
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private void setObservationDetails(Bundle bundle, Patient patient,
+                                       RelatedPerson relatedPerson,
+                                       Observation observation,
+                                       String identifierUrl) {
+        if (Objects.nonNull(observation)) {
+            commonConverter.setObservationReference(observation, patient, relatedPerson);
+            commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl);
+        }
+    }
+}

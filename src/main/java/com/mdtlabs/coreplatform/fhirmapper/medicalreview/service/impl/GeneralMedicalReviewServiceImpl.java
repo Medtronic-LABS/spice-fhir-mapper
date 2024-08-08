@@ -257,7 +257,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             patientService.closeChildhoodDetails(bundle, requestDTO);
         }
 
-        if (Objects.isNull(summaryDTO.getNextVisitDate())) {
+        if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
             ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO);
             //update Existing Ticket Status
             patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);

@@ -408,7 +408,7 @@ public class Constants {
     public static final String INTEGER_NAME = "Integer";
     public static final String DECIMAL_NAME = "Decimal";
     public static final String FINAL_STATUS = "final";
-    public static final String REGISTERED_STATUS = "registered"
+    public static final String REGISTERED_STATUS = "registered";
 
     private Constants() {
 

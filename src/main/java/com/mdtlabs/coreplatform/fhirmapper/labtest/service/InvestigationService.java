@@ -1,0 +1,69 @@
+package com.mdtlabs.coreplatform.fhirmapper.labtest.service;
+
+import java.util.List;
+import java.util.Map;
+
+import org.hl7.fhir.r4.model.Bundle;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+
+/**
+ * <p>
+ *  This is an interface of InvestigationService.
+ *  This class provides methods to handle investigation request-related operations
+ * </p>
+ *
+ * @author Jaganathan R created on Jul 30, 2024.
+ */
+public interface InvestigationService {
+
+    /**
+     *<p>
+     *    To create the investigation details.
+     *</p>
+     *
+     * @param labTestRequestDTO investigation details
+     * @return response of investigation details
+     */
+    Map<String, String> createOrUpdateInvestigation(LabTestRequestDTO labTestRequestDTO);
+
+    /**
+     *<p>
+     *  To update the investigation information with result.
+     *</p>
+     *
+     * @param labTestDTO investigation details
+     * @param bundle bundle reference
+     * @param encounterId encounter identifier
+     * @param provenance provenance information
+     * @param response response reference
+     * @return response of the investigation details
+     */
+    Map<String, String> updateInvestigationRequest(LabTestDTO labTestDTO, Bundle bundle, String encounterId,
+                                                   ProvenanceDTO provenance, Map<String, String> response);
+
+    /**
+     * <p>
+     *  To remove or delete the investigation details by using investigation id.
+     * </p>
+     *
+     * @param id identifier of the investigation
+     * @param provenance provenance details
+     * @return id of labTest.
+     */
+    Map<String, String> removeInvestigation(String id, ProvenanceDTO provenance);
+
+    /**
+     *  <p>
+     *      This method to get the list of the investigatedDetails.
+     *  </p>
+     *
+     * @param requestDTO request details
+     * @return list of the investigatedDetails
+     */
+    List<LabTestDTO> getListOfInvestigatedDetails(RequestDTO requestDTO);
+
+}

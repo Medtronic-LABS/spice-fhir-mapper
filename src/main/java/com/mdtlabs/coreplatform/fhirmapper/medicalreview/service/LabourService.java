@@ -1,13 +1,12 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
-import java.util.List;
 import java.util.Map;
+
+import org.springframework.web.bind.annotation.RequestBody;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-
-import org.springframework.web.bind.annotation.RequestBody;
 
 /**
  * Service interface for handling labor and delivery related operations.

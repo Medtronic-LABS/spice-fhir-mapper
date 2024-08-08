@@ -48,4 +48,6 @@ public class EncounterDetailsDTO {
 
     private String villageId;
 
+    private boolean isLabTest;
+
 }

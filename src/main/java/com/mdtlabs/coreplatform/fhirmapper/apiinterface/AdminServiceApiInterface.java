@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestCustomizationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
@@ -41,4 +43,19 @@ public interface AdminServiceApiInterface {
                                                        @RequestHeader(Constants.CLIENT) String client,
                                                        @RequestBody RequestDTO requestDTO);
 
+    /**
+     * <p>
+     *  Sends a POST request to the admin-service to retrieve details of a labTest Customization details
+     *  by its name. Requires authorization and client headers for authentication and context.
+     * </p>
+     *
+     * @param authorization The authorization token
+     * @param client The client identifier
+     * @param requestDTO The request containing the name.
+     * @return The {@link LabTestCustomizationDTO} containing labTestCustomization details.
+     */
+    @PostMapping("lab-test-customization/search")
+    LabTestCustomizationDTO getLabTestCustomizationByName(@RequestHeader(Constants.AUTHORIZATION) String authorization,
+                                                          @RequestHeader(Constants.CLIENT) String client,
+                                                          @RequestBody SearchRequestDTO requestDTO);
 }

@@ -331,7 +331,9 @@ public class Constants {
     public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
     public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
             "&clinical-status:code=active&_count=9999";
-
+    public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
+    public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?subject=Patient/%s&status=%s&_count=9999";
+    public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s&subject=%s&_count=9999&_sort=-_id";
     public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY = "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=9999";
     public static final String ICCM_UNDER_2M = "iccm-under-2M";
     public static final String UNDER_TWO_MONTHS_DIAGNOSIS = "UnderTwoMonths";
@@ -361,6 +363,7 @@ public class Constants {
     public static final String DIFFICULTY_BREATHING = "Difficulty breathing";
     public static final String RESCUSSITATED_PROBLEM = "Rescussitated (only shown if delayed and/or difficult breathing present)";
     public static final String PRESCRIBED = "Prescribed";
+    public static final String INVESTIGATED = "Investigated";
     public static final String EVERYTHING = "$everything";
     public static final String MUAC_UPPER_CASE = "MUAC";
     public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
@@ -369,11 +372,9 @@ public class Constants {
     public static final String RMNCH_VISIT_REASON = "%s Visit %s";
     public static final Map<String, String> RMNCH_VISIT_MAPPING = Map.of(ANC, ANC, PNC_MOTHER, PNC,
             PNC_NEONATE, PNC, CHILDHOOD_VISIT, CHILDHOOD);
-
     public static final String THREE_DIGIT_FORMAT_SPECIFIER = "%03d";
     public static final String FOUR_DIGIT_FORMAT_SPECIFIER = "%04d";
     public static final String OTHER_NOTES = "otherNotes";
-
     public static final String LATE_PRETERM = "Late Preterm";
     public static final String MODERATE_PRETERM = "Moderate Preterm";
     public static final String VERY_PRETERM = "Very Preterm";
@@ -387,6 +388,9 @@ public class Constants {
     public static final String ELBW = "Extremely Low Birth Weight";
     public static final String NBW = "Normal Birth Weight";
     public static final String HBW = "High Birth Weight";
+    public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
+    public static final String FHIR_RESOURCE_OBSERVATION = "Observation";
+    public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
 
     public static final int PNC_VISIT_CLOSE_DAYS = 15;
     public static final int CHILD_VISIT_CLOSE_DAYS = 456;
@@ -396,6 +400,15 @@ public class Constants {
     public static final String AUTO_CLOSE_ANC_REASON = "Auto Close(Due to PNC visit start)";
     public static final String AUTO_CLOSE_PNC_REASON = "Auto Close(Due to ANC visit start)";
     public static final String AUTO_CLOSE_LABOUR_REASON = "Auto Close(Due to Labour visit start)";
+    public static final String STRING_NAME = "String";
+    public static final String DATE_NAME = "Date";
+    public static final String CODE_NAME = "Code";
+    public static final String QUANTITY_NAME = "Quantity";
+    public static final String BOOLEAN_NAME = "Boolean";
+    public static final String INTEGER_NAME = "Integer";
+    public static final String DECIMAL_NAME = "Decimal";
+    public static final String FINAL_STATUS = "final";
+    public static final String REGISTERED_STATUS = "registered"
 
     private Constants() {
 

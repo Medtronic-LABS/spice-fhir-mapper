@@ -18,6 +18,7 @@ public class FhirIdentifierConstants {
     public static final String VITALS_TYPE_SYSTEM_URL = "http://mdtlabs.com/vitalsType";
     public static final String TYPE_SYSTEM_URL = "http://mdtlabs.com/Type";
     public static final String PRESCRIPTION_STATUS_SYSTEM_URL = "http://mdtlabs.com/prescription-status";
+    public static final String INVESTIGATION_STATUS_SYSTEM_URL = "http://mdtlabs.com/investigation-status";
     public static final String FOLLOW_UP_ID_SYSTEM_URL = "http://mdtlabs.com/follow-up-id";
     public static final String MEDICATION_ID_SYSTEM_URL = "http://mdtlabs.com/mediaction/id";
     public static final String RELATIONSHIP_SYSTEM_URL = "http://mdtlabs.com/relationship-system";
@@ -35,4 +36,6 @@ public class FhirIdentifierConstants {
     public static final String CONDITION_DISEASE_URL = "http//mdtlabs.com/diseaseId";
     public static final String IS_PREGNANT_EXTENSION_URL = "http://mdtlabs.com/fhir/StructureDefinition/ExtensionIsPregnantYesorNo";
     public static final String CONDITION_DIEASETYPE_URL = "http://mdtlabs.com/diseaseType";
+    public static final String LAB_TEST_KEY_NAME_URL = "http://mdtlabs.com/lab-test-name";
+
 }

@@ -1,0 +1,73 @@
+package com.mdtlabs.coreplatform.fhirmapper.labtest.controller;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
+
+/**
+ * <p>
+ *     Controller class for InvestigationDetails.
+ * </p>
+ *
+ * @author Jaganathan R Jul 30, 2024
+ */
+@RestController
+@RequestMapping("/investigation")
+public class InvestigationController {
+
+    private final InvestigationService investigationService;
+
+    @Autowired
+    public InvestigationController(InvestigationService labTestService) {
+        this.investigationService = labTestService;
+    }
+
+    /**
+     * <p>
+     *  This method to create or update the investigation details with and without the investigation results.
+     * </p>
+     *
+     * @param labTestRequestDTO investigation details
+     * @return response of the investigation ids wrapped in Map
+     */
+    @PostMapping("/create")
+    public Map<String, String> createOrUpdateInvestigation(@RequestBody LabTestRequestDTO labTestRequestDTO) {
+        return investigationService.createOrUpdateInvestigation(labTestRequestDTO);
+    }
+
+    /**
+     * <p>
+     *   To get or retrieve the investigation details by using the encounter and patient information.
+     * </p>
+     *
+     * @param requestDTO request details
+     * @return list of investigation details
+     */
+    @PostMapping("/list")
+    public List<LabTestDTO> getListOfInvestigatedDetails(@RequestBody RequestDTO requestDTO) {
+        return investigationService.getListOfInvestigatedDetails(requestDTO);
+    }
+
+    /**
+     * <p>
+     *  To remove or delete the investigation details by using id.
+     * </p>
+     *
+     * @param requestDTO request details
+     * @return id
+     */
+    @PostMapping("/remove")
+    public Map<String, String> removeInvestigatedDetails(@RequestBody RequestDTO requestDTO) {
+        return investigationService.removeInvestigation(requestDTO.getId(), requestDTO.getProvenance());
+    }
+}

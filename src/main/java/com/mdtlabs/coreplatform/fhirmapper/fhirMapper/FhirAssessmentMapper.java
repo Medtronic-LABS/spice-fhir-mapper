@@ -476,6 +476,12 @@ public class FhirAssessmentMapper {
             }
         }
 
+        if (encounterDetails.isLabTest()) {
+            if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL).setValue(Constants.INVESTIGATED);
+            }
+        }
+
         if (!Objects.isNull(encounterDetails.getType())) {
             if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.TYPE_SYSTEM_URL))) {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(encounterDetails.getType());

@@ -59,17 +59,4 @@ public interface GeneralMedicalReviewService {
      */
     GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO);
 
-    /**
-     * Creates a summary for both mother and neonate following a general medical review.
-     * <p>
-     * This method accepts a {@link MotherAndNeonateSummaryDTO} object containing the list of medical
-     * summary details for both mother and neonate. It returns a {@link MotherAndNeonateSummaryDTO}
-     * object containing the details of the created summaries.
-     * </p>
-     *
-     * @param requestDTO the DTO containing the list of medical summary details for mother and neonate.
-     * @return a {@link MotherAndNeonateSummaryDTO} containing the details of the created summaries.
-     */
-    MotherAndNeonateSummaryDTO saveMotherAndNeonateSummaryCreate(
-            MotherAndNeonateSummaryDTO requestDTO);
 }

@@ -174,27 +174,6 @@ public class MedicalReviewController {
     }
 
     /**
-     * Creates a medical review summary for a mother and neonate.
-     * <p>
-     * This endpoint processes a POST request containing a {@link MotherAndNeonateSummaryDTO} with medical review details,
-     * and creates a summary for a mother and neonate medical review. It requires authentication and client information
-     * provided via headers.
-     * </p>
-     *
-     * @param token      The authentication token provided in the "Authorization" header.
-     * @param client     The client information provided in the "client" header.
-     * @param requestDTO The {@link MotherAndNeonateSummaryDTO} containing the list of medical review details.
-     * @return A {@link MotherAndNeonateSummaryDTO} containing the details of the created summary.
-     */
-    @PostMapping("/mother-neonate/summary-create")
-    public MotherAndNeonateSummaryDTO createMotherAndNeonateMedicalReviewSummary(
-            @RequestHeader("Authorization") String token, @RequestHeader("client") String client,
-            @RequestBody MotherAndNeonateSummaryDTO requestDTO) {
-        return generalMedicalReviewService.saveMotherAndNeonateSummaryCreate(requestDTO);
-    }
-
-
-    /**
      * Retrieves the history of medical reviews based on the provided request data.
      * <p>
      * This endpoint processes a POST request containing a {@link MedicalReviewRequestDTO} with the patient's ID and details,

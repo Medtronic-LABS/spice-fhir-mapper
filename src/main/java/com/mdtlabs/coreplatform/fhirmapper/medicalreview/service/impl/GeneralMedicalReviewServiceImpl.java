@@ -324,20 +324,6 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     }
 
     /**
-     * To save both mother and neonate summary details.
-     *
-     * @param requestDTO List of medical summary details.
-     * @return motherAndNeonateSummaryDetails
-     */
-    public MotherAndNeonateSummaryDTO saveMotherAndNeonateSummaryCreate(
-            MotherAndNeonateSummaryDTO requestDTO) {
-        MotherAndNeonateSummaryDTO response = new MotherAndNeonateSummaryDTO();
-        response.setMotherDTO(saveSummaryDetails(requestDTO.getMotherDTO()));
-        response.setNeonateDTO(saveSummaryDetails(requestDTO.getNeonateDTO()));
-        return response;
-    }
-
-    /**
      * Check and close RMNCH details
      *
      * @param generalMedicalReviewDTO General medical review Details

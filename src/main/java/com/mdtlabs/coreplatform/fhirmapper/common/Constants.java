@@ -409,6 +409,31 @@ public class Constants {
     public static final String DECIMAL_NAME = "Decimal";
     public static final String FINAL_STATUS = "final";
     public static final String REGISTERED_STATUS = "registered";
+    public static final String PRACTITIONER = "Practitioner";
+    public static final String HOUSEHOLD_COUNT = "Group?_has:Provenance:target:agent=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
+    public static final String PATIENT_COUNT = "Patient?_has:Provenance:target:agent=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
+    public static final String ICCM_RMNCH_COUNT = "Encounter?_has:Provenance:target:agent=%s&patient.identifier=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
+    public static final String SERVICE_REQUEST_COUNT = "ServiceRequest?_has:Provenance:target:agent=%s&patient.identifier=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
+    public static final String SERVICE_REQUEST_COUNT_WORSENED = "ServiceRequest?_has:Provenance:target:agent=%s&patient.identifier=%s&identifier=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
+    public static final String HOUSEHOLD = "Household";
+    public static final String HOUSEHOLD_MEMBER = "HouseholdMember";
+    public static final String PATIENT = "Patient";
+    public static final String WORSENED = "Worsened";
+    public static final String PATIENT_STATUS = "PatientStatus";
+
+    //Performance Constants
+    public static final List<String> ASSESSMENTS = List.of(ANC, PNC_MOTHER, PNC_NEONATE, CHILDHOOD_VISIT,
+            OTHER_SYMPTOMS, ICCM);
+    public static final List<String> RMNCH_ASSESSMENTS = List.of(ANC, PNC_MOTHER, PNC_NEONATE, CHILDHOOD_VISIT);
+    public static final int PERFORMANCE_SEARCH_LIMIT_VALUE = 499;
+    public static final String PERFORMANCE_QUERY_ENCOUNTER = "Provenance?agent=%s&_include=Provenance:target&target:Encounter.identifier=%s&agent-role=TRANS";
+    public static final String PERFORMANCE_QUERY_LIMIT_SKIP = "&_count=%s&_getpagesoffset=%s";
+    public static final String PERFORMANCE_QUERY_GROUP = "Provenance?agent=%s&_include=Provenance:target&target:Group.identifier=%s&agent-role=TRANS";
+    public static final String PERFORMANCE_QUERY_HOUSEHOLD_MEMBER = "Provenance?agent=%s&_include=Provenance:target&target:RelatedPerson.identifier=%s&agent-role=TRANS";
+    public static final String PERFORMANCE_QUERY_SERVICE_REQUEST = "Provenance?agent=%s&_include=Provenance:target" +
+            "&target:ServiceRequest.performer.identifier=%s&agent-role=TRANS";
+    public static final String PERFORMANCE_QUERY_DATE_FILTER = "&recorded=ge%s&recorded=le%s";
+    public static final String PERFORMANCE_QUERY_RELATED_PERSON = "RelatedPerson?_id=%s";
 
     private Constants() {
 

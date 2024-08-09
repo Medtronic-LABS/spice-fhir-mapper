@@ -70,6 +70,7 @@ public class Constants {
     public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
+    public static final String POSTNATAL = "Postnatal";
     public static final String POST = "POST";
     public static final String LACTATING = "Lactating";
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,

@@ -473,33 +473,59 @@ public class PatientServiceImpl implements PatientService {
                 requestDTO.getTicketType(), null, requestDTO.getMemberId());
         Map<String, Object> responseMap = new HashMap<>();
         String existingStatus = Constants.EMPTY_STRING;
-        ServiceRequest serviceRequest = null;
+        Set<String> statuses = new HashSet<>();
         if (bundle.getTotal() > Constants.ZERO) {
-            serviceRequest = (ServiceRequest) bundle.getEntry().getFirst().getResource();
-            String id = serviceRequest.getIdPart();
-            responseMap.put(Constants.ID, id);
-            for (Identifier identifier : serviceRequest.getIdentifier()) {
-                if (!responseMap.containsKey(Constants.STATUS) &&
-                        identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL)) {
-                    existingStatus = identifier.getValue();
-                    responseMap.put(Constants.STATUS, identifier.getValue());
-                    break;
+            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+                List<Identifier> identifiers = ((ServiceRequest) entry.getResource()).getIdentifier();
+                for (Identifier identifier : identifiers) {
+                    if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL)) {
+                        statuses.add(getIccmStatus(identifier.getValue()));
+                        break;
+                    }
                 }
             }
+            existingStatus = getHighPriorityStatus(statuses);
+            responseMap.put(Constants.STATUS, existingStatus);
         }
-        if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender())) {
+
+        if (!Objects.isNull(requestDTO.getEncounterType()) && requestDTO.getEncounterType().equals(Constants.ANC)) {
+            responseMap.put(Constants.STATUS, setIccmStatus(existingStatus, Constants.PREGNANCY));
+        } else if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(List.of(requestDTO.getMemberId()));
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
-            String status = getPregnancyDetails(pregnancyInfo.getDateOfDelivery(), existingStatus, requestDTO.getIsPregnant(),
-                    Boolean.TRUE);
-            updateServiceRequest(serviceRequest, status, existingStatus, requestDTO.getProvenance());
+            String status = getPregnancyDetails(pregnancyInfo.getDateOfDelivery(), existingStatus, requestDTO.getIsPregnant());
             responseMap.put(Constants.STATUS, status);
         }
-        if (Objects.nonNull(responseMap.get(Constants.STATUS)) && ((String) responseMap.get(Constants.STATUS)).contains(Constants.RECOVERED)) {
+        if (Objects.nonNull(responseMap.get(Constants.STATUS))) {
             responseMap.put(Constants.STATUS, Arrays.stream(((String) responseMap.get(Constants.STATUS)).split(Constants.COMMA)).map(String::trim)
-                    .filter(str -> !str.equals(Constants.RECOVERED)).collect(Collectors.joining(StringUtil.concatString(Constants.COMMA, Constants.EMPTY_SPACE))));
+                .filter(str -> !str.equals(Constants.RECOVERED) 
+                && !str.equals(Constants.POSTNATAL))
+                .collect(Collectors.joining(StringUtil.concatString(Constants.COMMA, Constants.EMPTY_SPACE))));
         }
         return responseMap;
+    }
+
+    /**
+     * <p>
+     * Get Higher priority Patient Medical Review status from the list of patient's various medical
+     * reviews.
+     * </p>
+     *
+     * @param statuses {@link List<String>} - List of patient status
+     * @return {@link String} - Priority Status
+     */
+    private String getHighPriorityStatus(Set<String> statuses) {
+        String existingStatus;
+        if (Constants.ONE == statuses.size()) {
+            existingStatus = statuses.stream().findFirst().orElse(Constants.EMPTY_STRING);
+        } else if (statuses.contains(Constants.REFERRED)) {
+            existingStatus = Constants.REFERRED;
+        } else if (statuses.contains(Constants.ON_TREATMENT)) {
+            existingStatus = Constants.ON_TREATMENT;
+        } else {
+            existingStatus = Constants.RECOVERED;
+        }
+        return existingStatus;
     }
 
     /**
@@ -535,14 +561,8 @@ public class PatientServiceImpl implements PatientService {
      * @param status    Current Status
      * @return Status
      */
-    private String getPregnancyDetails(Date dateValue, String status, Boolean isPregnant,
-                                       Boolean skipRecovered) {
+    private String getPregnancyDetails(Date dateValue, String status, Boolean isPregnant) {
         String iccmStatus = getIccmStatus(status);
-        if (Boolean.TRUE.equals(skipRecovered) && Objects.nonNull(iccmStatus) &&
-                iccmStatus.contains(Constants.RECOVERED)) {
-            iccmStatus = Arrays.stream(iccmStatus.split(",")).map(String::trim)
-                    .filter(str -> !str.equals(Constants.RECOVERED)).collect(Collectors.joining(", "));
-        }
 
         if (Boolean.TRUE.equals(isPregnant)) {
             if (Objects.isNull(dateValue)) {
@@ -559,9 +579,7 @@ public class PatientServiceImpl implements PatientService {
                 status = iccmStatus;
             }
         }
-        return Objects.nonNull(status) ? (Boolean.TRUE.equals(skipRecovered) ?
-                Arrays.stream(status.split(",")).map(String::trim).filter(str -> !str.equals(Constants.RECOVERED))
-                        .collect(Collectors.joining(", ")) : status) : Constants.EMPTY_STRING;
+        return status;
     }
 
     /**
@@ -752,7 +770,7 @@ public class PatientServiceImpl implements PatientService {
                 Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(List.of(householdMemberDTO.getId()));
                 PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());
                 String status = getPregnancyDetails(pregnancyInfo.getDateOfDelivery(), referralTicketDTO.getPatientStatus(),
-                        householdMemberDTO.getIsPregnant(), Boolean.FALSE);
+                        householdMemberDTO.getIsPregnant());
                 referralTicketDTO.setPatientStatus(status);
             }
         } else if (Boolean.TRUE.equals(isPregnant)) {
@@ -761,7 +779,7 @@ public class PatientServiceImpl implements PatientService {
                             Constants.EMPTY_SPACE, Constants.PREGNANCY));
         } else {
             String status = getPregnancyDetails(referralTicketDTO.getDateOfDelivery(), referralTicketDTO.getPatientStatus(),
-                    Boolean.FALSE, Boolean.FALSE);
+                    Boolean.FALSE);
             referralTicketDTO.setPatientStatus(status);
         }
 

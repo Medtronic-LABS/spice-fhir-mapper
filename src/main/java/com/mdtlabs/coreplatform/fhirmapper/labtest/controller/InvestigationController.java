@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
@@ -69,5 +70,18 @@ public class InvestigationController {
     @PostMapping("/remove")
     public Map<String, String> removeInvestigatedDetails(@RequestBody RequestDTO requestDTO) {
         return investigationService.removeInvestigation(requestDTO.getId(), requestDTO.getProvenance());
+    }
+
+    /**
+     * <p>
+     *   To get history list of investigated details.
+     * </p>
+     *
+     * @param requestDTO request with patient reference
+     * @return list of investigated details
+     */
+    @PostMapping("/history-list")
+    public LabTestHistoryDTO getInvestigatedDetails(@RequestBody RequestDTO requestDTO) {
+        return investigationService.getInvestigatedDetails(requestDTO);
     }
 }

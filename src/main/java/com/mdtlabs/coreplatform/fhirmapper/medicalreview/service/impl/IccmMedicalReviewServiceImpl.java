@@ -55,6 +55,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.VerySevereD
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -87,6 +88,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     @Autowired
     private PrescriptionRequestService prescriptionService;
+
+    @Autowired
+    private InvestigationService investigationService;
 
     /**
      * {@inheritDoc}
@@ -554,8 +558,11 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         fhirUtils.initiateCodesMap();
         IccmResponseDTO response = new IccmResponseDTO();
         List<DiagnosisDTO.DiseaseDTO> diseases = new ArrayList<>();
-        response.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getEncounterId(), request.getPatientReference()));
         if (!Objects.isNull(request.getEncounterId())) {
+            response.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getEncounterId(),
+                    request.getPatientReference()));
+            response.setInvestigations(investigationService.getInvestigationsByEncounter(request.getEncounterId(),
+                    request.getPatientReference()));
             Bundle bundle = fhirAssessmentMapper.getEncounterDetails(request.getEncounterId(), Boolean.TRUE);
             if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
                 bundle.getEntry().forEach(resource -> {

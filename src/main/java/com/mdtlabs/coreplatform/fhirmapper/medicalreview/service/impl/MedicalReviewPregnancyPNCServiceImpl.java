@@ -35,6 +35,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -65,6 +66,9 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
 
     @Autowired
     private PrescriptionRequestService prescriptionService;
+
+    @Autowired
+    private InvestigationService investigationService;
 
     /**
      * Get Signs from Observation
@@ -384,6 +388,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         if (!Objects.isNull(patientReference)) {
             pncMotherMedicalReviewDTO.setPrescriptions(
                     prescriptionService.getPrescriptionsByEncounter(motherId, patientReference));
+            pncMotherMedicalReviewDTO.setInvestigations(
+                    investigationService.getInvestigationsByEncounter(motherId, patientReference));
         }
     }
 

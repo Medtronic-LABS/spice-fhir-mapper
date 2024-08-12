@@ -46,6 +46,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -79,6 +80,9 @@ public class LabourServiceImpl implements LabourService {
 
     @Autowired
     private PrescriptionRequestService prescriptionRequestService;
+
+    @Autowired
+    private InvestigationService investigationService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
@@ -338,6 +342,8 @@ public class LabourServiceImpl implements LabourService {
             motherNeonateDTO.setNeonateDTO(neonateDTO);
         }
         motherDTO.setPrescriptions(prescriptionRequestService.getPrescriptionsByEncounter(requestDTO.getMotherId(),
+                requestDTO.getPatientReference()));
+        motherDTO.setInvestigations(investigationService.getInvestigationsByEncounter(requestDTO.getMotherId(),
                 requestDTO.getPatientReference()));
         motherNeonateDTO.setMotherDTO(motherDTO);
         return motherNeonateDTO;

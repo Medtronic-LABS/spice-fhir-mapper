@@ -6,6 +6,7 @@ import java.util.Map;
 import org.hl7.fhir.r4.model.Bundle;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -65,5 +66,25 @@ public interface InvestigationService {
      * @return list of the investigatedDetails
      */
     List<LabTestDTO> getListOfInvestigatedDetails(RequestDTO requestDTO);
+
+    /**
+     * <p>
+     *     This method to get the list of the investigated details.
+     * </p>
+     * @param request request with patient reference and encounter details.
+     * @return list of the investigatedDetails.
+     */
+    LabTestHistoryDTO getInvestigatedDetails(RequestDTO request);
+
+    /**
+     * <p>
+     *      This method to get the list of the investigated details by using encounterId.
+     * </p>
+     *
+     * @param encounterId encounter id
+     * @param patientReference patient reference
+     * @return list of the investigatedDetails
+     */
+    List<LabTestDTO> getInvestigationsByEncounter(String encounterId, String patientReference);
 
 }

@@ -54,6 +54,8 @@ public class MedicalReviewPregnancySummaryDetailsDTO {
     private Date dateOfReview;
 
     private List<PrescriptionDTO> prescriptions;
+
+    private List<LabTestDTO> investigations;
 }
 
 

@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -74,6 +75,9 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
     @Autowired
     private CqlApiInterface cqlApiInterface;
+
+    @Autowired
+    private InvestigationService investigationService;
 
     /**
      * Creates a new value observation in the FHIR database.
@@ -440,6 +444,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         });
         medicalReviewPregnancySummaryDetailsDTO.setHeight(getHeight(patientReference));
         medicalReviewPregnancySummaryDetailsDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id, patientReference));
+        medicalReviewPregnancySummaryDetailsDTO.setInvestigations(investigationService.getInvestigationsByEncounter(id, patientReference));
         medicalReviewPregnancySummaryDetailsDTO.setDiagnosis(diseases);
         return medicalReviewPregnancySummaryDetailsDTO;
     }

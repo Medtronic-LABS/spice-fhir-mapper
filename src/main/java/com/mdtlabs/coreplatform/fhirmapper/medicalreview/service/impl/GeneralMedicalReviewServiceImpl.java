@@ -42,6 +42,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -74,6 +75,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
     @Autowired
     private PrescriptionRequestService prescriptionService;
+
+    @Autowired
+    private InvestigationService investigationService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
@@ -188,6 +192,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         });
         generalMedicalReviewDTO.setDiagnosis(diseases);
         generalMedicalReviewDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id, patientReference));
+        generalMedicalReviewDTO.setInvestigations(investigationService.getInvestigationsByEncounter(id, patientReference));
         return generalMedicalReviewDTO;
     }
 

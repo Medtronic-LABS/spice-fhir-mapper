@@ -38,4 +38,10 @@ public class FhirIdentifierConstants {
     public static final String IS_PREGNANT_EXTENSION_URL = "http://mdtlabs.com/fhir/StructureDefinition/pregnant-status";
 
 
+    public static final String CONDITION_DISEASE_URL = "http//mdtlabs.com/diseaseId";
+    public static final String IS_PREGNANT_EXTENSION_URL = "http://mdtlabs.com/fhir/StructureDefinition/ExtensionIsPregnantYesorNo";
+
+    public static final String IDENTITY_TYPE_SYSTEM_URL =  "http://mdtlabs.com/identityType";
+    public static final String IDENTITY_VALUE_SYSTEM_URL = "http://mdtlabs.com/identityValue";
+    public static final String VIRTUAL_ID_SYSTEM_URL = "http://mdtlabs.com/virtualId";
 }

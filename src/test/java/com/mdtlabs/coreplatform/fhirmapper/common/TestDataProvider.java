@@ -48,6 +48,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
@@ -70,6 +71,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
@@ -995,6 +999,66 @@ public class TestDataProvider {
         patientRequestDTO.setSkip(0);
         patientRequestDTO.setLimit(10);
         return patientRequestDTO;
+    }
+    
+    public static EnrollmentRequestDTO getEnrollmentRequestDTO() {
+        EnrollmentRequestDTO request = new EnrollmentRequestDTO();
+        request.setBioData(BioDataDTO());
+        request.setBioMetrics(getBioMetricsDTO());
+        request.setHealthFacilityFhirId("54");
+        request.setHealthFacilityId(1l);
+        request.setQrCode("TISSM92701");
+        request.setProvenance(getProvenance());
+        request.setTenantId(4l);
+
+        return request;
+    } 
+
+    public static BioDataDTO BioDataDTO() {
+        BioDataDTO bioData = new BioDataDTO();
+        DataDTO dataDTO = new DataDTO(); 
+        dataDTO.setId(1L);
+        dataDTO.setName("Kenya");
+        bioData.setCountry(dataDTO);
+        dataDTO = new DataDTO(); 
+        dataDTO.setId(1L);
+        dataDTO.setName("Nakuru");
+        bioData.setCounty(dataDTO);
+        dataDTO = new DataDTO(); 
+        dataDTO.setId(1L);
+        dataDTO.setName("Molo");
+        bioData.setSubCounty(dataDTO);
+        dataDTO = new DataDTO(); 
+        dataDTO.setId(1L);
+        dataDTO.setName("Molo");
+        bioData.setVillage(dataDTO);
+        dataDTO = new DataDTO(); 
+        dataDTO.setId(1L);
+        dataDTO.setName("Afya Dumu");
+        bioData.setProgram(dataDTO);
+        bioData.setFirstName("William");
+        bioData.setLastName("S");
+        bioData.setMiddleName(null);
+        bioData.setIdentityType(null);
+        bioData.setIdentityValue("101201301");
+        bioData.setInitial("y");
+        bioData.setLandmark("Near Church");
+        bioData.setOccupation("Employed");
+        bioData.setInsuranceId("65sdf67");
+        bioData.setInsuranceStatus(true);
+        bioData.setInsuranceType("NHIF");
+        bioData.setPhoneNumber("87654567");
+        bioData.setPhoneNumberCategory("Family Memeber");
+        bioData.setLevelOfEducation("No formal Schooling");
+        return bioData;
+    }
+
+    public static BioMetricsDTO getBioMetricsDTO() {
+        BioMetricsDTO bioMetrics = new BioMetricsDTO();
+        bioMetrics.setDateOfBirth(new Date());
+        bioMetrics.setGender("male");
+        bioMetrics.setAge(45);
+        return bioMetrics;
     }
 
 

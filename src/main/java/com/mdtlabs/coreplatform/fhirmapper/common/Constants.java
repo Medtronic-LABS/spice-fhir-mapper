@@ -610,6 +610,8 @@ public class Constants {
     public static final List<String> SKIP_STATUS_CATEGORY = new ArrayList<>(
             List.of(Constants.RMNCH_VISIT, Constants.CHILD_VISIT));
     public static final String CHILD_VISIT = "CHILD_VISIT";
+    public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
+    public static final String ENROLLED = "ENROLLED";
     private Constants() {
 
     }

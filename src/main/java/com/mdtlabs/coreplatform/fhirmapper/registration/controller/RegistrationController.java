@@ -1,0 +1,41 @@
+package com.mdtlabs.coreplatform.fhirmapper.registration.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationService;
+
+/**
+ * <p>
+ * This class is a controller class to perform operation on Registration. 
+ * </p>
+ *
+ * @author Karthick M created on Aug 05, 2024
+ */
+@RestController 
+@RequestMapping("/patient")
+public class RegistrationController {
+
+    private final RegistrationService registrationService;
+
+    @Autowired
+    public RegistrationController(RegistrationService registrationService) {
+        this.registrationService = registrationService;
+    }
+    
+    /** 
+     * Registers patient and member.
+     * 
+     * @param request
+     * @return EnrollmentResponseDTO
+     */
+    @PostMapping("/register")
+    public EnrollmentResponseDTO registerPatientAndMember(@RequestBody EnrollmentRequestDTO request) {
+        return registrationService.registerPatientAndMember(request);
+    }
+}

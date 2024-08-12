@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -400,6 +401,10 @@ public class Constants {
     public static final String AUTO_CLOSE_ANC_REASON = "Auto Close(Due to PNC visit start)";
     public static final String AUTO_CLOSE_PNC_REASON = "Auto Close(Due to ANC visit start)";
     public static final String AUTO_CLOSE_LABOUR_REASON = "Auto Close(Due to Labour visit start)";
+    public static final List<String> AUTO_CLOSE_REASONS = new ArrayList<>(
+            List.of(AUTO_CLOSE_CHILHOOD_REASON, AUTO_CLOSE_PNC_MOTHER_REASON, AUTO_CLOSE_PNC_CHILD_REASON,
+                    AUTO_CLOSE_ANC_REASON, AUTO_CLOSE_PNC_REASON, AUTO_CLOSE_LABOUR_REASON));
+
     public static final String STRING_NAME = "String";
     public static final String DATE_NAME = "Date";
     public static final String CODE_NAME = "Code";

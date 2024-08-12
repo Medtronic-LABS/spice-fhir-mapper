@@ -1324,6 +1324,10 @@ public class PatientServiceImpl implements PatientService {
                 }
                 serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
                 serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.ROUTINE);
+                serviceRequest.getIdentifier().stream()
+                        .filter(identifier -> FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON.equals(
+                                identifier.getSystem()))
+                        .forEach(identifier -> identifier.setValue(requestDTO.getClosedReason()));
                 if (!Objects.isNull(requestDTO.getEncounterId())) {
                     serviceRequest.addSupportingInfo(new Reference(
                             !requestDTO.getEncounterId().contains(ResourceType.Encounter.toString()) ?

@@ -121,7 +121,7 @@ public class HistoryServiceImpl implements HistoryService {
         if (isPncHistory) {
             Bundle bundle = patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference());
             Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
-            if (Constants.SIXTY > DateUtil.daysSincePast(patient.getBirthDate())) {
+            if (Constants.SIXTY <= DateUtil.daysSincePast(patient.getBirthDate())) {
                 return null;
             }
         }
@@ -190,7 +190,6 @@ public class HistoryServiceImpl implements HistoryService {
                             Constants.PREGNANCY_ANC_MEDICAL_REVIEW,
                             Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW,
                             Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW,
-                            Constants.PNC_CHILD_MEDICAL_REVIEW,
                             Constants.PNC_MOTHER_MEDICAL_REVIEW);
             return client.search()
                     .forResource(Encounter.class)

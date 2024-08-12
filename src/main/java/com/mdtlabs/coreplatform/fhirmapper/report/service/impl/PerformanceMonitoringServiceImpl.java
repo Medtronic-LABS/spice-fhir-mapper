@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
@@ -151,10 +152,8 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
         bundle.getEntry().forEach(entry -> {
             if (ResourceType.Encounter.equals(entry.getResource().getResourceType())) {
                 Encounter encounter = (Encounter) entry.getResource();
-                String encounterType = extractIdentifierValue(encounter.getIdentifier(),
-                        FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL);
-                String villageId = extractIdentifierValue(encounter.getIdentifier(),
-                        FhirIdentifierConstants.VILLAGE_SYSTEM_URL);
+                String encounterType = extractIdentifierValue(encounter.getIdentifier()).get(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL);
+                String villageId = extractIdentifierValue(encounter.getIdentifier()).get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL);
 
                 if (!Objects.isNull(villageId) && !Objects.isNull(providenceResourceMap.get(encounter.getIdPart()))) {
                     setValue(reports, villageId, Constants.ASSESSMENT, encounterType,
@@ -232,55 +231,77 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
         Map<String, String> villageMap = new HashMap<>();
         Map<String, String> providenceResourceMap = new HashMap<>();
         List<String> relatedPersonIds = new ArrayList<>();
-        Map<String, List<ServiceRequest>> serviceResourceMap = new HashMap<>();
+        Map<String, Map<String, ServiceRequest>> serviceResourceMap = new HashMap<>();
         constructResourceMap(bundle, villageMap, providenceResourceMap, serviceResourceMap, relatedPersonIds);
-        if (!Objects.isNull(serviceResourceMap)) {
-            serviceResourceMap.keySet().forEach(key -> {
-                Set<String> patientStatusSet = new HashSet<>();
-                for (ServiceRequest serviceRequest : serviceResourceMap.get(key)) {
-                    Date lastUpdatedTime = serviceRequest.getMeta().getLastUpdated();
-                    boolean isCurrentServiceRequest = (Objects.isNull(fromDate) && Objects.isNull(toDate)) ||
-                            (lastUpdatedTime.after(fromDate) && lastUpdatedTime.before(toDate));
-                    String value = "";
-                    String status = extractIdentifierValue(serviceRequest.getIdentifier(),
-                            FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL);
-                    String currentStatus = extractIdentifierValue(serviceRequest.getIdentifier(),
-                            FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL);
-                    boolean containsOnTreatment = status.toLowerCase().contains(Constants.ON_TREATMENT.toLowerCase());
-                    value = containsOnTreatment ? Constants.ON_TREATMENT : null;
-                    if (containsOnTreatment && currentStatus.toLowerCase().contains(Constants.REFERRED.toLowerCase()) &&
-                            isCurrentServiceRequest) {
-                        value = Constants.WORSENED;
-                    } else if (containsOnTreatment &&
-                            currentStatus.toLowerCase().contains(Constants.RECOVERED.toLowerCase()) &&
-                            isCurrentServiceRequest) {
-                        value = Constants.RECOVERED;
-                    } else if (status.toLowerCase().contains(Constants.REFERRED.toLowerCase())) {
-                        value = Constants.REFERRED;
-                    }
-                    String relatedPerson = extractRelatedPersonReference(serviceRequest);
-                    String villageId = villageMap.get(relatedPerson);
-                    if (patientStatusSet.add(value) && !Objects.isNull(villageId) &&
-                            !Objects.isNull(providenceResourceMap.get(serviceRequest.getIdPart()))) {
+        serviceResourceMap.keySet().forEach(key -> {
+            Set<String> patientStatusSet = new HashSet<>();
+            for (ServiceRequest serviceRequest : serviceResourceMap.get(key).values()) {
+                String villageId = villageMap.get(key);
+                Map<String, String> identifiers = extractIdentifierValue(serviceRequest.getIdentifier());
+                String status = identifiers.get(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL);
+                String currentStatus = identifiers.get(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL);
+                String closedReason = identifiers.get(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON);
+
+                Date lastUpdatedTime = serviceRequest.getMeta().getLastUpdated();
+                boolean isCurrentServiceRequest = isInDateRange(lastUpdatedTime, fromDate, toDate);
+                boolean containsOnTreatment = status.toLowerCase().contains(Constants.ON_TREATMENT.toLowerCase());
+                String value = containsOnTreatment ? Constants.ON_TREATMENT : null;
+
+                if (containsOnTreatment && patientStatusSet.add(value)) {
+                    if (!Objects.isNull(providenceResourceMap.get(serviceRequest.getIdPart()))) {
                         setValue(reports, villageId, Constants.PATIENT_STATUS, value,
                                 providenceResourceMap.get(serviceRequest.getIdPart()));
                     }
-                    if (patientStatusSet.size() == Constants.THREE) break;
                 }
-            });
-        }
+
+                if (status.toLowerCase().contains(Constants.REFERRED.toLowerCase())) {
+                    value = Constants.REFERRED;
+                } else if (containsOnTreatment &&
+                        currentStatus.toLowerCase().contains(Constants.REFERRED.toLowerCase()) &&
+                        isCurrentServiceRequest && !Constants.AUTO_CLOSE_REASONS.contains(closedReason)) {
+                    value = Constants.WORSENED;
+                } else if (containsOnTreatment &&
+                        currentStatus.toLowerCase().contains(Constants.RECOVERED.toLowerCase()) &&
+                        isCurrentServiceRequest && !Constants.AUTO_CLOSE_REASONS.contains(closedReason)) {
+                    value = Constants.RECOVERED;
+                }
+
+                if (!Objects.isNull(value) && patientStatusSet.add(value) && !Objects.isNull(villageId) &&
+                        !Objects.isNull(providenceResourceMap.get(serviceRequest.getIdPart()))) {
+                    setValue(reports, villageId, Constants.PATIENT_STATUS, value,
+                            providenceResourceMap.get(serviceRequest.getIdPart()));
+                }
+                if (patientStatusSet.size() == Constants.THREE) break;
+            }
+        });
+    }
+
+    /**
+     * Checks if the last updated time is within the date range.
+     *
+     * @param lastUpdatedTime the last updated time
+     * @param fromDate        the start date
+     * @param toDate          the end date
+     * @return true if the last updated time is within the date range, false otherwise
+     */
+    private boolean isInDateRange(Date lastUpdatedTime, Date fromDate, Date toDate) {
+        return (fromDate == null && toDate == null) ||
+                (lastUpdatedTime.after(fromDate) && lastUpdatedTime.before(toDate));
     }
 
     /**
      * Extracts the identifier value from a list of identifiers based on the system URL.
      *
      * @param identifiers the list of identifiers
-     * @param systemUrl   the system URL to match
      * @return the identifier value, or an empty string if not found
      */
-    private String extractIdentifierValue(List<Identifier> identifiers, String systemUrl) {
-        return identifiers.stream().filter(identifier -> systemUrl.equals(identifier.getSystem()))
-                .map(Identifier::getValue).findFirst().orElse(Constants.EMPTY_STRING);
+    private Map<String, String> extractIdentifierValue(List<Identifier> identifiers) {
+        return identifiers.stream()
+                .filter(identifier -> identifier.getSystem() != null) // Filter out identifiers with null system
+                .collect(Collectors.toMap(Identifier::getSystem,
+                        identifier -> identifier.getValue() != null ? identifier.getValue() : Constants.EMPTY_STRING
+                        // Handle null values for values
+                ));
     }
 
     /**
@@ -328,7 +349,7 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
      */
     private void constructResourceMap(Bundle bundle, Map<String, String> villageMap,
                                       Map<String, String> providenceResourceMap,
-                                      Map<String, List<ServiceRequest>> serviceRequestByMember,
+                                      Map<String,  Map<String, ServiceRequest>> serviceRequestByMember,
                                       List<String> relatedPersonIds) {
         bundle.getEntry().forEach(entry -> {
             ResourceType resourceType = entry.getResource().getResourceType();
@@ -402,13 +423,15 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
      * @param relatedPersonIds       the list to store related person IDs
      */
     private void handleServiceRequest(ServiceRequest serviceRequest,
-                                      Map<String, List<ServiceRequest>> serviceRequestByMember,
+                                      Map<String,  Map<String, ServiceRequest>> serviceRequestByMember,
                                       List<String> relatedPersonIds) {
         String relatedPerson = serviceRequest.getPerformer().stream().map(Reference::getReference)
                 .filter(reference -> reference.contains(String.valueOf(ResourceType.RelatedPerson))).findFirst()
                 .orElse(null);
         relatedPersonIds.add(fhirUtils.getIdFromResourceUrl(relatedPerson));
-        serviceRequestByMember.computeIfAbsent(relatedPerson, k -> new ArrayList<>());
-        serviceRequestByMember.get(relatedPerson).add(serviceRequest);
+        serviceRequestByMember.computeIfAbsent(relatedPerson, k -> new HashMap<>());
+        serviceRequestByMember.get(relatedPerson)
+                .put(StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH,
+                        serviceRequest.getIdPart()), serviceRequest);
     }
 }

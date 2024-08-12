@@ -2,9 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
-import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
@@ -13,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
@@ -175,7 +172,7 @@ public interface PatientService {
     String createPatientByPatientId(RequestDTO request);
 
     /**
-     * Updates the pregnancy status of a Patient resource in a FHIR Bundle.
+     * Updates the patient status of a Patient resource in a FHIR Bundle.
      * If the Patient resource is not found in the Bundle, it fetches the Patient from the FHIR server using the patient's ID.
      * It also updates the pregnancy status of a RelatedPerson resource associated with the patient.
      *
@@ -184,8 +181,8 @@ public interface PatientService {
      * @param provenanceDTO   The Provenance data to be associated with the update operation.
      * @param patientId       The ID of the patient whose pregnancy status is to be updated.
      */
-    void updatePregnancyStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
-                               String patientId);
+    void updatePatientStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
+                               String patientId, Boolean isActive);
 
     /**
      * Get Patient details by Patient FHIR id
@@ -242,5 +239,17 @@ public interface PatientService {
      * @param bundle   Bundle object
      */
     void closeChildhoodDetails(Bundle bundle, RequestDTO requestDTO);
+
+    /**
+     * Close All referral tickets
+     *
+     * @param bundle          Bundle Object
+     * @param memberId        MemberId
+     * @param encounterId     EncounterId
+     * @param provenance      provenanceDetails
+     * @param assessmentType  assessmentType
+     */
+    void handlePatientDeath(String assessmentType, Bundle bundle, String memberId, String encounterId,
+                                    ProvenanceDTO provenance);
 
 }

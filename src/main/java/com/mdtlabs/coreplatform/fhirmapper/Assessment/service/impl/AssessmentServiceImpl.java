@@ -21,8 +21,10 @@ import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -166,8 +168,8 @@ public class AssessmentServiceImpl implements AssessmentService {
             case Constants.PNC_MOTHER:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother())) {
                     createPNCMotherObservation(assessmentDTO, bundle);
-                    patientService.updatePregnancyStatus(bundle, Boolean.FALSE,
-                            assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId());
+                    patientService.updatePatientStatus(bundle, Boolean.FALSE,
+                            assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), null);
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.PNC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
@@ -184,6 +186,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                     if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
                         fhirAssessmentMapper.createBirthHistory(pncNeonatalDTO.getPncNeonatalSigns(), null,
                                 pncNeonatalDTO.getGestationalAge(), assessmentDTO.getEncounter(), bundle);
+                    }
+                    if (Boolean.TRUE.equals(pncNeonatalDTO.getDeathOfNewborn())) {
+                        patientService.updatePatientStatus(bundle, null,
+                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), Boolean.FALSE);
                     }
                     createSummary(assessmentDTO, bundle);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, null);
@@ -204,6 +210,11 @@ public class AssessmentServiceImpl implements AssessmentService {
                         patientService.closePncNeonateDetails(bundle, requestDTO);
                     }
                     createPNCChildObservation(assessmentDTO, bundle);
+                    boolean isChildDead = assessmentDTO.getAssessmentDetails().getPncChild().getDeathOfBaby();
+                    if (isChildDead) {
+                        patientService.updatePatientStatus(bundle, null,
+                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), Boolean.FALSE);
+                    }
                     createSummary(assessmentDTO, bundle);
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
@@ -224,8 +235,9 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void updatePregnancyDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
         boolean pregnancyStatus = Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage()) ||
                 !assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage();
-        patientService.updatePregnancyStatus(bundle, pregnancyStatus, assessmentDTO.getEncounter().getProvenance(),
-                assessmentDTO.getEncounter().getPatientId());
+        boolean isMotherDead = Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getDeathOfMother());
+        patientService.updatePatientStatus(bundle, pregnancyStatus, assessmentDTO.getEncounter().getProvenance(),
+                assessmentDTO.getEncounter().getPatientId(), isMotherDead ? Boolean.FALSE : null);
         if (Boolean.FALSE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                     Constants.ANC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
@@ -317,8 +329,15 @@ public class AssessmentServiceImpl implements AssessmentService {
         ProvenanceDTO provenance = encounter.getProvenance();
         String assessmentType = assessmentDTO.getAssessmentType();
         int visitNumber = encounter.getVisitNumber();
-
-        if (Constants.ANC.equals(assessmentType) &&
+        boolean isMotherDead = (Constants.ANC.equals(assessmentType) &&
+                Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getDeathOfMother()));
+        boolean isPncChildDead = (Constants.CHILDHOOD_VISIT.equals(assessmentType) &&
+                Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getPncChild().getDeathOfBaby()));
+        boolean isPncNeonateChildDead = (Constants.PNC_NEONATE.equals(assessmentType) &&
+                assessmentDTO.getAssessmentDetails().getPncNeonatal().getDeathOfNewborn());
+        if (isMotherDead || isPncChildDead || isPncNeonateChildDead) {
+            patientService.handlePatientDeath(assessmentDTO.getAssessmentType(), bundle, memberId, encounterId, provenance);
+        } else if (Constants.ANC.equals(assessmentType) &&
                 Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
             handleMiscarriage(assessmentDTO, bundle, memberId, encounterId, provenance);
         } else if (visitNumber == Constants.ONE) {
@@ -928,6 +947,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(anc.getMiscarriage(),
                 CodeDetailsConstants.MISCARRIAGE,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(anc.getDeathOfMother(),
+                CodeDetailsConstants.DEATH_OF_MOTHER,
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(anc.getPlaceOfDelivery(),
                 CodeDetailsConstants.PLACE_OF_DELIVERY,

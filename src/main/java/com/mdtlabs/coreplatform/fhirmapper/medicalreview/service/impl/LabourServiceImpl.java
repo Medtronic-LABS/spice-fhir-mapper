@@ -124,8 +124,8 @@ public class LabourServiceImpl implements LabourService {
                 CodeDetailsConstants.DELIVERY_STATUS, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getNoOfNeoNates(),
                 CodeDetailsConstants.NO_OF_NEONATES, observation.getComponent());
-        patientService.updatePregnancyStatus(bundle, Boolean.FALSE, motherDTO.getEncounter().getProvenance(),
-                motherDTO.getEncounter().getPatientId());
+        patientService.updatePatientStatus(bundle, Boolean.FALSE, motherDTO.getEncounter().getProvenance(),
+                motherDTO.getEncounter().getPatientId(), null);
         return fhirAssessmentMapper.addObservationToBundle(observation, bundle,
                 motherDTO.getEncounter().getProvenance());
     }

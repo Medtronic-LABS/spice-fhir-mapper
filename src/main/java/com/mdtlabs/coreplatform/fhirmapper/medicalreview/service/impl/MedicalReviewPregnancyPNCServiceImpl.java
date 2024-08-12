@@ -31,6 +31,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -125,7 +126,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     pncMedicalReviewDTO.getEncounter().getProvenance());
         }
 
-        if (pncMedicalReviewDTO.getEncounter().getVisitNumber() == Constants.ONE) {
+        if (!Boolean.FALSE.equals(pncMedicalReviewDTO.getIsMotherAlive())) {
+            patientService.handlePatientDeath(Constants.PNC_MOTHER_MEDICAL_REVIEW, bundle, pncMedicalReviewDTO.getEncounter().getMemberId(),
+                    encounterId, pncMedicalReviewDTO.getEncounter().getProvenance());
+        } else if (pncMedicalReviewDTO.getEncounter().getVisitNumber() == Constants.ONE) {
             PregnancyInfo pregnancyInfo = getPatientVitals(pncMedicalReviewDTO.getEncounter().getMemberId());
             if ((Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
                     Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo()))) {
@@ -137,6 +141,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 requestDTO.setClosedReason(Constants.AUTO_CLOSE_ANC_REASON);
                 patientService.closeAncDetails(bundle, requestDTO);
             }
+
         }
 
         Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(
@@ -159,10 +164,11 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 !Objects.isNull(pncMedicalReviewDTO.getInvolutionsOfTheUterus())) {
             createSystemicExaminationQuestion(pncMedicalReviewDTO, observation, bundle);
         }
-        patientService.updatePregnancyStatus(bundle,
+        patientService.updatePatientStatus(bundle,
                 Boolean.FALSE,
                 pncMedicalReviewDTO.getEncounter().getProvenance(),
-                pncMedicalReviewDTO.getEncounter().getPatientId());
+                pncMedicalReviewDTO.getEncounter().getPatientId(),
+                Boolean.FALSE.equals(pncMedicalReviewDTO.getIsMotherAlive()) ? Boolean.FALSE : null);
 
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, pncMedicalReviewDTO.getEncounter().getProvenance());
@@ -286,6 +292,16 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
                         response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(pncMedicalReviewDTO.getEncounter().getPatientReference()));
+        if (Boolean.FALSE.equals(pncMedicalReviewDTO.getIsChildAlive())) {
+            patientService.updatePatientStatus(bundle,
+                    null,
+                    pncMedicalReviewDTO.getEncounter().getProvenance(),
+                    pncMedicalReviewDTO.getEncounter().getPatientId(),
+                    Boolean.FALSE);
+            patientService.handlePatientDeath(Constants.PNC_CHILD_MEDICAL_REVIEW, bundle, pncMedicalReviewDTO.getEncounter().getMemberId(),
+                    encounterId, pncMedicalReviewDTO.getEncounter().getProvenance());
+        }
+
     }
 
 

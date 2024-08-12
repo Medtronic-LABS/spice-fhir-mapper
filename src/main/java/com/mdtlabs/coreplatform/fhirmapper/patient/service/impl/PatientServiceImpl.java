@@ -316,6 +316,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
+            patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
         } else {
             PatientDTO patientDTO = new PatientDTO();
             bundle.getEntry().forEach(entry -> {
@@ -333,6 +334,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
+            patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
             requestDTO.setPatientReference(patientDTO.getId());
             requestDTO.setType(null);
             patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
@@ -1213,31 +1215,29 @@ public class PatientServiceImpl implements PatientService {
     /**
      * {@inheritDoc}
      */
-    public void updatePregnancyStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
-                                      String patientId) {
-        Patient patient = null;
-        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-            if (entry.getResource() instanceof Patient) {
-                patient = (Patient) entry.getResource();
-                fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
-            }
+    public void updatePatientStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
+                                    String patientId, Boolean isActive) {
+        Patient patient = getPatientById(patientId);
+        if (Objects.nonNull(pregnancyStatus)) {
+            patient = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
         }
-        if (Objects.isNull(patient)) {
-            patient = getPatientById(patientId);
-            if (Objects.nonNull(patient)) {
-                Patient patientWithPregnancy = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus,
-                        patient);
-                fhirUtils.setBundleUsingId(patientWithPregnancy.getIdPart(),
-                        Constants.EMPTY_SPACE,
-                        Bundle.HTTPVerb.PUT,
-                        patientWithPregnancy,
-                        bundle,
-                        provenanceDTO);
-            }
+        if (Objects.nonNull(isActive)) {
+            patient.setActive(isActive);
         }
-        RelatedPerson relatedPerson = (RelatedPerson) fhirAssessmentMapper.setPregnancyStatus(
-                pregnancyStatus,
-                householdService.getRelatedPersonByPatientId(patientId));
+        fhirUtils.setBundleUsingId(patient.getIdPart(),
+                Constants.EMPTY_SPACE,
+                Bundle.HTTPVerb.PUT,
+                patient,
+                bundle,
+                provenanceDTO);
+
+        RelatedPerson relatedPerson = householdService.getRelatedPersonByPatientId(patientId);
+        if (Objects.nonNull(pregnancyStatus)) {
+            relatedPerson = (RelatedPerson) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, relatedPerson);
+        }
+        if (Objects.nonNull(isActive)) {
+            relatedPerson.setActive(isActive);
+        }
         fhirUtils.setBundleUsingId(relatedPerson.getIdPart(),
                 Constants.EMPTY_SPACE,
                 Bundle.HTTPVerb.PUT,
@@ -1502,5 +1502,36 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setTicketType(
                 StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
         updateReferralTicketByMemberId(requestDTO, bundle);
+    }
+
+    /**
+     * Close All referral tickets
+     *
+     * @param bundle          Bundle Object
+     * @param memberId        MemberId
+     * @param encounterId     EncounterId
+     * @param provenance      provenanceDetails
+     * @param assessmentType  assessmentType
+     */
+    public void handlePatientDeath(String assessmentType, Bundle bundle, String memberId, String encounterId,
+                                    ProvenanceDTO provenance) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(memberId);
+        requestDTO.setEncounterId(encounterId);
+        requestDTO.setProvenance(provenance);
+        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.ICCM,
+                Constants.COMMA, Constants.CHILDHOOD_VISIT));
+        requestDTO.setTicketType(
+                StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
+        requestDTO.setClosedEncounterType(assessmentType);
+        requestDTO.setClosedReason(Constants.PATIENT_DEAD);
+        requestDTO.setCloseReferralTicket(Boolean.TRUE);
+        updateReferralTicketByMemberId(requestDTO, bundle);
+        fhirAssessmentMapper.updateVitalObservationsStatus(
+                List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
+                        Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW,
+                        Constants.NO_OF_NEONATES, Constants.NEONATE_PATIENT_ID, Constants.CHILDHOOD_VISIT_NUMBER), bundle, requestDTO.getMemberId(),
+                requestDTO.getProvenance());
     }
 }

@@ -51,6 +51,7 @@ public class CodeDetailsConstants {
     public static final String PRIORITY_PREGNANCY = "priorityPregnancy";
     public static final String PARITY = "parity";
     public static final String MISCARRIAGE = "miscarriage";
+    public static final String DEATH_OF_MOTHER = "deathOfMother";
     public static final String PLACE_OF_DELIVERY = "placeOfDelivery";
     public static final String PATIENT_BLOOD_GROUP = "patientBloodGroup";
     public static final String EATS_4GROUP_IRON_VITA_RICH_FOODS = "eats4GroupIronVitARichFoods";

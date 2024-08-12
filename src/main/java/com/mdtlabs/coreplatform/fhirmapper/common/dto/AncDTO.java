@@ -47,4 +47,6 @@ public class AncDTO {
 
     private long visitNo;
 
+    private Boolean deathOfMother;
+
 }

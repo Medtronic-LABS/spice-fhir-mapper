@@ -269,10 +269,10 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 CodeDetailsConstants.FETAL_HEART_RATE,
                 observation.getComponent());
 
-        patientService.updatePregnancyStatus(bundle,
+        patientService.updatePatientStatus(bundle,
                 Boolean.TRUE,
                 medicalReviewDTO.getEncounter().getProvenance(),
-                medicalReviewDTO.getEncounter().getPatientId());
+                medicalReviewDTO.getEncounter().getPatientId(), null);
 
         bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(

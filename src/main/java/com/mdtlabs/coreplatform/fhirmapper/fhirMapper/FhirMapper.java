@@ -465,6 +465,7 @@ public class FhirMapper {
                 && null != patient.getName().getFirst().getText()) {
             patientDTO.setName(patient.getName().getFirst().getText());
         }
+        patientDTO.setIsActive(patient.getActive());
         if (!StringUtils.isBlank(patient.getId())) {
             patientDTO.setId(fhirUtils.getIdFromHistoryUrl(patient.getId()));
         }
@@ -533,6 +534,7 @@ public class FhirMapper {
                 && null != relatedPerson.getName().getFirst().getText()) {
             patientDTO.setName(relatedPerson.getName().getFirst().getText());
         }
+        patientDTO.setIsActive(relatedPerson.getActive());
         if (!StringUtils.isBlank(relatedPerson.getId())) {
             patientDTO.setId(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
         }
@@ -578,6 +580,7 @@ public class FhirMapper {
      */
     public HouseholdMemberDTO toHouseholdMember(RelatedPerson relatedPerson) {
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+        householdMemberDTO.setIsActive(relatedPerson.getActive());
         householdMemberDTO.setName((!Objects.isNull(relatedPerson.getName()) && !relatedPerson.getName().isEmpty())
                 ? relatedPerson.getName().getFirst().getText() : null);
         householdMemberDTO.setVersion(relatedPerson.getMeta().getVersionId());

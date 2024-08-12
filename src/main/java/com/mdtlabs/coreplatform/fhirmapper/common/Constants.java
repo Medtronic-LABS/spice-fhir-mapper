@@ -257,7 +257,7 @@ public class Constants {
 
     //Query Params
     public static final String PATIENT_LIST_PARAMS = "ServiceRequest?_include=ServiceRequest" +
-            ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s&_sort=-subject";
+            ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s&subject.active=true&_sort=-subject";
     public static final String PATIENT_TOTAL_PARAMS = "ServiceRequest?priority=urgent&_elements=subject" +
             "&_count=99999&requisition=%s";
     public static final String PREGNANT_SEARCH_PARAM = "&subject.pregnancy-extension-search=NO,NA";
@@ -275,7 +275,7 @@ public class Constants {
     public static final Map<String, String> PATIENT_STATUS_FHIR_FILTER_MAPPING = Map.of(Constants.REFERRED, Constants.ACTIVE,
             Constants.ON_TREATMENT, Constants.ON_HOLD);
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
-    public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s";
+    public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true";
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
@@ -432,7 +432,7 @@ public class Constants {
     public static final String WORSENED = "Worsened";
     public static final String PATIENT_STATUS = "PatientStatus";
     public static final String FOLLOW_UP_COND_VISIT = "FOllowUpCondVisit";
-
+    public static final String PATIENT_DEAD = "Patient Dead";
 
     //Performance Constants
     public static final List<String> ASSESSMENTS = List.of(ANC, PNC_MOTHER, PNC_NEONATE, CHILDHOOD_VISIT,

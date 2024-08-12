@@ -144,19 +144,13 @@ public class LabourServiceImpl implements LabourService {
             observation.addHasMember(new Reference(signsRef));
         }
 
-        if (motherDTO.getEncounter().getVisitNumber() == Constants.ONE) {
-            PregnancyInfo pregnancyInfo = getPatientVitals(motherDTO.getEncounter().getMemberId());
-            if ((Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
-                    Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo()))) {
-                RequestDTO requestDTO = new RequestDTO();
-                requestDTO.setMemberId(motherDTO.getEncounter().getMemberId());
-                requestDTO.setEncounterId(encounterId);
-                requestDTO.setProvenance(motherDTO.getEncounter().getProvenance());
-                requestDTO.setClosedEncounterType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
-                requestDTO.setClosedReason(Constants.AUTO_CLOSE_LABOUR_REASON);
-                patientService.closeAncDetails(bundle, requestDTO);
-            }
-        }
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(motherDTO.getEncounter().getMemberId());
+        requestDTO.setEncounterId(encounterId);
+        requestDTO.setProvenance(motherDTO.getEncounter().getProvenance());
+        requestDTO.setClosedEncounterType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
+        requestDTO.setClosedReason(Constants.AUTO_CLOSE_LABOUR_REASON);
+        patientService.closeAncDetails(bundle, requestDTO);
 
         observation.addHasMember(new Reference(createLabourMedicalReview(motherDTO, bundle)));
         fhirAssessmentMapper.createObservationComponent(motherDTO.getGeneralConditions(),

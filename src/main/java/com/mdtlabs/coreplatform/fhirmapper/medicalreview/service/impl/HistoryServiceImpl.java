@@ -195,6 +195,7 @@ public class HistoryServiceImpl implements HistoryService {
                     .forResource(Encounter.class)
                     .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
                     .where(criterion)
+                    .revInclude(ServiceRequest.INCLUDE_ENCOUNTER)
                     .sort()
                     .descending(Encounter.DATE)
                     .returnBundle(Bundle.class)

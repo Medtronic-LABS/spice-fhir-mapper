@@ -98,6 +98,8 @@ public class LabourServiceImpl implements LabourService {
                 Constants.LABOUR_DETAILS, Constants.LABOUR_DETAILS);
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDateAndTimeOfDelivery(),
                 CodeDetailsConstants.DATE_AND_TIME_OF_DELIVERY, observation.getComponent());
+        fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.PNC_VISIT_NUMBER,
+                Constants.ONE, motherDTO.getEncounter().getPatientReference());
         if (!Objects.isNull(labourDTO.getDateAndTimeOfDelivery())) {
             fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.DATE_OF_DELIVERY,
                     labourDTO.getDateAndTimeOfDelivery(), motherDTO.getEncounter().getPatientReference());
@@ -155,6 +157,7 @@ public class LabourServiceImpl implements LabourService {
         requestDTO.setClosedEncounterType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
         requestDTO.setClosedReason(Constants.AUTO_CLOSE_LABOUR_REASON);
         patientService.closeAncDetails(bundle, requestDTO);
+        patientService.closePncDetails(bundle, requestDTO);
 
         observation.addHasMember(new Reference(createLabourMedicalReview(motherDTO, bundle)));
         fhirAssessmentMapper.createObservationComponent(motherDTO.getGeneralConditions(),

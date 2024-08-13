@@ -19,7 +19,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -109,14 +108,12 @@ public class HistoryServiceImpl implements HistoryService {
     /**
      * Validate the provided request
      * whether both the patient reference and encounter id in the request are null,
-     * and if so, throws a DataNotFoundException.
      *
      * @param requestDTO The request data transfer object to be validated.
-     * @throws DataNotFoundException if both the patient reference and encounter id in the request are null.
      */
     private MedicalReviewHistoryDTO validateRequest(MedicalReviewRequestDTO requestDTO, boolean isPncHistory) {
         if (Objects.isNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getEncounterId())) {
-            throw new DataNotFoundException(3001);
+            return null;
         }
         if (isPncHistory) {
             Bundle bundle = patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference());

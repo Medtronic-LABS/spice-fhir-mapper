@@ -325,9 +325,9 @@ public class AssessmentServiceImpl implements AssessmentService {
             handleFirstVisit(bundle, memberId, encounterId, provenance, assessmentType);
         } else {
             handleSubsequentVisit(assessmentDTO, bundle, isPregnant, visitNumber, assessmentType);
-            if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-                createReferralTicketForAssessment(assessmentDTO, bundle, isPregnant);
-            }
+        }
+        if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
+            createReferralTicketForAssessment(assessmentDTO, bundle, isPregnant);
         }
     }
 

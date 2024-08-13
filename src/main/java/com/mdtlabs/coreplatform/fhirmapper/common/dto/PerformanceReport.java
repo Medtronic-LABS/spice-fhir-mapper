@@ -36,11 +36,23 @@ public class PerformanceReport {
 
     private int worsened;
 
-    public void setHousehold() {
+    private int followUpDueVisit;
+
+    private int followUpDueCalls;
+
+    private int followUpCondVisit;
+
+    private int followUpCondCalls;
+
+    public void incrementFollowUpCondVisit() {
+        this.followUpCondVisit++;
+    }
+    
+    public void incrementHousehold() {
         this.household++;
     }
 
-    public void setEncounterType(String encounterType) {
+    public void incrementEncounterType(String encounterType) {
         if (Constants.ICCM.equals(encounterType)) {
             this.iccm++;
         } else if (Constants.OTHER_SYMPTOMS.equals(encounterType)) {
@@ -50,7 +62,7 @@ public class PerformanceReport {
         }
     }
 
-    public void setTicketStatus(String status) {
+    public void incrementTicketStatus(String status) {
         if (Constants.REFERRED.equals(status)) {
             this.referred++;
         } else if (Constants.ON_TREATMENT.equals(status)) {
@@ -62,23 +74,8 @@ public class PerformanceReport {
         }
     }
 
-    public void setHouseholdMember() {
+    public void incrementHouseholdMember() {
         this.householdMember++;
     }
 
-    public void setReferred() {
-        this.referred++;
-    }
-
-    public void setRecovered() {
-        this.recovered++;
-    }
-
-    public void setOnTreatment() {
-        this.onTreatment++;
-    }
-
-    public void setWorsened() {
-        this.worsened++;
-    }
 }

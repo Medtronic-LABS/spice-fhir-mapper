@@ -2,7 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.report.service;
 
 import java.util.Map;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.FilterRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FilterRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PerformanceReport;
 
 /**

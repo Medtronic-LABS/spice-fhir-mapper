@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.FilterRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FilterRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PerformanceReport;
 import com.mdtlabs.coreplatform.fhirmapper.report.service.PerformanceMonitoringService;
 

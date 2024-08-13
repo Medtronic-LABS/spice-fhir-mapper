@@ -431,6 +431,8 @@ public class Constants {
     public static final String PATIENT = "Patient";
     public static final String WORSENED = "Worsened";
     public static final String PATIENT_STATUS = "PatientStatus";
+    public static final String FOLLOW_UP_COND_VISIT = "FOllowUpCondVisit";
+
 
     //Performance Constants
     public static final List<String> ASSESSMENTS = List.of(ANC, PNC_MOTHER, PNC_NEONATE, CHILDHOOD_VISIT,

@@ -24,10 +24,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.FilterRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FilterRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PerformanceReport;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -78,16 +78,8 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
                 String.format(Constants.PERFORMANCE_QUERY_GROUP, String.join(Constants.COMMA, request.getFhirIds()),
                         String.join(Constants.COMMA, villageIdentifiers)), Constants.HOUSEHOLD, reports,
                 request.getFromDate(), request.getToDate());
-        String villages = null;
-        for (Long village : request.getVillageIds()) {
-            if (!Objects.isNull(villages)) {
-                villages = StringUtil.concatString(villages, Constants.COMMA, String.valueOf(village));
-            } else {
-                villages = StringUtil.concatString(String.valueOf(village));
-            }
-        }
         requestByUrl(String.format(Constants.PERFORMANCE_QUERY_SERVICE_REQUEST,
-                        String.join(Constants.COMMA, request.getFhirIds()), String.join(Constants.COMMA, villages)),
+                        String.join(Constants.COMMA, request.getFhirIds()), String.join(Constants.COMMA, request.getVillageIds())),
                 Constants.PATIENT_STATUS, reports, request.getFromDate(), request.getToDate());
         return reports;
     }
@@ -148,19 +140,39 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
      */
     private void handleEncounters(Bundle bundle, Map<String, Map<String, PerformanceReport>> reports) {
         Map<String, String> providenceResourceMap = new HashMap<>();
+        Set<String> memberIds = new HashSet<>();
         constructProvenanceResourceMap(bundle, providenceResourceMap);
-        bundle.getEntry().forEach(entry -> {
-            if (ResourceType.Encounter.equals(entry.getResource().getResourceType())) {
-                Encounter encounter = (Encounter) entry.getResource();
-                String encounterType = extractIdentifierValue(encounter.getIdentifier()).get(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL);
-                String villageId = extractIdentifierValue(encounter.getIdentifier()).get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL);
+        bundle.getEntry().stream()
+                .filter(entry -> ResourceType.Encounter.equals(entry.getResource().getResourceType()))
+                .map(entry -> (Encounter) entry.getResource())
+                .forEach(encounter -> processEncounter(encounter, providenceResourceMap, memberIds, reports));
+    }
 
-                if (!Objects.isNull(villageId) && !Objects.isNull(providenceResourceMap.get(encounter.getIdPart()))) {
-                    setValue(reports, villageId, Constants.ASSESSMENT, encounterType,
-                            providenceResourceMap.get(encounter.getIdPart()));
-                }
-            }
-        });
+    /**
+     * Handles the Encounter resources in the FHIR bundle.
+     *
+     * @param encounter            the Encounter object
+     * @param providenceResourceMap the map to store provenance resource IDs
+     * @param memberIds            the set to store member IDs
+     * @param reports              the map to store performance reports
+     */
+    private void processEncounter(Encounter encounter, Map<String, String> providenceResourceMap, Set<String> memberIds,
+                                  Map<String, Map<String, PerformanceReport>> reports) {
+        Map<String, String> identifiers = extractIdentifierValue(encounter.getIdentifier());
+        String encounterType = identifiers.get(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL);
+        String villageId = identifiers.get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL);
+        boolean hasFollowUpId = identifiers.containsKey(FhirIdentifierConstants.FOLLOW_UP_ID_SYSTEM_URL);
+        boolean hasProvenanceResource = providenceResourceMap.containsKey(encounter.getIdPart());
+
+        if (!Objects.isNull(villageId) && hasFollowUpId && hasProvenanceResource) {
+            setValue(reports, villageId, Constants.FOLLOW_UP_COND_VISIT, encounterType,
+                    providenceResourceMap.get(encounter.getIdPart()));
+        }
+
+        if (!Objects.isNull(villageId) && hasProvenanceResource) {
+            setValue(reports, villageId, Constants.ASSESSMENT, encounterType,
+                    providenceResourceMap.get(encounter.getIdPart()));
+        }
     }
 
     /**
@@ -317,6 +329,17 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
     }
 
     /**
+     * Extracts the related person reference from a Encounter.
+     *
+     * @param encounter the ServiceRequest object
+     * @return the related person reference, or null if not found
+     */
+    private String extractRelatedPersonReferenceFromEncounter(Encounter encounter) {
+        return encounter.getParticipant().stream().map(participant -> participant.getIndividual().getReference())
+                .filter(reference -> reference.contains(ResourceType.RelatedPerson.toString())).findFirst().orElse("");
+    }
+
+    /**
      * Sets the value in the performance report map based on the type and value.
      *
      * @param reports   the map to store performance reports
@@ -329,12 +352,12 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
                           String value, String userId) {
         reports.computeIfAbsent(villageId, k -> new HashMap<>()).computeIfAbsent(userId, k -> new PerformanceReport());
         PerformanceReport report = reports.get(villageId).get(userId);
-
         switch (type) {
-            case Constants.HOUSEHOLD_MEMBER -> report.setHouseholdMember();
-            case Constants.PATIENT_STATUS -> report.setTicketStatus(value);
-            case Constants.ASSESSMENT -> report.setEncounterType(value);
-            case Constants.HOUSEHOLD -> report.setHousehold();
+            case Constants.HOUSEHOLD_MEMBER -> report.incrementHouseholdMember();
+            case Constants.PATIENT_STATUS -> report.incrementTicketStatus(value);
+            case Constants.ASSESSMENT -> report.incrementEncounterType(value);
+            case Constants.HOUSEHOLD -> report.incrementHousehold();
+            case Constants.FOLLOW_UP_COND_VISIT -> report.incrementFollowUpCondVisit();
         }
     }
 

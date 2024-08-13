@@ -387,7 +387,7 @@ public class FhirAssessmentMapper {
         BirthHistoryDTO birthHistoryDTO = new BirthHistoryDTO();
         if (valuesMap != null) {
             List<String> symptomsByCategory = valuesMap.get(Constants.SYMPTOM).stream()
-                    .filter(metaData -> Constants.BREATHING.equalsIgnoreCase(metaData.getDiseaseType())).map(MetaDataDTO::getName)
+                    .filter(metaData -> Constants.BREATHING.equalsIgnoreCase(metaData.getDiseaseType())).map(MetaDataDTO::getValue)
                     .toList();
             if (Objects.nonNull(signs)) {
                 birthHistoryDTO.setHaveBreathingProblem(signs.stream().anyMatch(symptomsByCategory::contains));

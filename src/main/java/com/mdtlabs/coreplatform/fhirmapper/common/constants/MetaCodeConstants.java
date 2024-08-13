@@ -22,8 +22,6 @@ public class MetaCodeConstants {
     public static final String AVERAGE_SYSTOLIC_BLOOD_PRESSURE = "Average Systolic Blood Pressure";
     public static final String SUICIDAL_SCREENER = "Suicide Screener";
     public static final String SUBSTANCE_ABUSE = "Substance Abuse";
-    public static final String SUICIDAL_SCREENER_KEY = "suicideScreener";
-    public static final String SUBSTANCE_ABUSE_KEY = "substanceAbuse";
     public static final String PULSE = "Pulse";
     public static final String PULSE_KEY = "pulse";
     public static final String BLOOD_GLUCOSE = "bloodGlucose";
@@ -36,10 +34,38 @@ public class MetaCodeConstants {
     public static final String FOOT_NUMBNESS_TINGLING_AND_OR_PAIN = "Foot numbness, tingling, and/ or pain";
     public static final String SIGNIFICANT_FATIGUE_OR_WEAKNESS = "Significant fatigue or weakness";
     public static final String UNPLANNED_WEIGHT_LOSS = "Unplanned weight loss";
+
+    // Pregnancy symptoms
+    public static final String VAGINAL_BLEEDING = "Vaginal bleeding";
+    public static final String CONVULSIONS = "Convulsions";
+    public static final String HEADACHE = "Headache";
+    public static final String BLURRED_VISION_DIFFICULTY_SEEING_CLEARLY = "Blurred vision/difficulty seeing clearly";
+    public static final String REDUCED_ABSENT_BABY_MOVEMENTS = "Reduced/absent baby movements";
+    public static final String FATIGUE_FEELING_TIRED_FEELING_ILL_WEAK = "Fatigue/feeling tired/feeling ill/weak";
+    public static final String DIFFICULTY_BREATHING_FAST_BREATHING_COUGH_CHEST_PAIN = "Difficulty breathing/fast breathing/cough/chest pain";
+    public static final String BREAKING_OF_WATER = "Breaking of water";
+    public static final String PAIN_IN_THE_ABDOMEN = "Pain in the abdomen";
+    public static final String FEVER_HOTNESS_OF_BODY = "Fever/hotness of body";
+    public static final String SWELLING_OF_THE_LEGS_HANDS_FACE = "Swelling of the legs/hands/face";
+    public static final String PAINFUL_BURNING_FEELING_WHEN_PASSING_URINE = "Painful/burning feeling when passing urine";
+    public static final String VAGINAL_DISCHARGE_ITCHINESS = "Vaginal discharge/itchiness";
+
+    // Suicide questions
+    public static final String IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN = "If Yes, have you ever attempted or had a plan to go ahead with it?";
+    public static final String HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING = "Have you thought of/contemplated ending your life or not worth living?";
+
+    // Substance Abuse questions
+    public static final String DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE = "Do you take alcohol or any other substance?";
+    public static final String HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE = "Have you ever felt you ought to cut down on your drinking or drug use?";
+    public static final String HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE = "Have you felt bad or guilty about your drinking or drug use?";
+    public static final String HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE = "Have people annoyed you by criticizing your drinking or drug use?";
+    public static final String HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING = "Have you ever had a drink or used drugs first thing in the morning to steady your nerves or to get rid of a hangover (eye-opener)?";
+
+    // Common symptom values
     public static final String NO_SYMPTOMS = "No symptoms";
     public static final String OTHER = "Other";
 
-    //Diabetes symptom keys
+    // Diabetes symptom keys
     public static final String FREQUENT_URINATION_KEY = "frequentUrination";
     public static final String EXCESSIVE_THIRST_KEY = "excessiveThirst";
     public static final String SIGNIFICANT_HUNGER_KEY = "significantHunger";
@@ -47,9 +73,48 @@ public class MetaCodeConstants {
     public static final String FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY = "footNumbnessTinglingAndOrPain";
     public static final String SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY = "significantFatigueOrWeakness";
     public static final String UNPLANNED_WEIGHT_LOSS_KEY = "unplannedWeightLoss";
+
+    // Pregnancy symptom keys
+    public static final String VAGINAL_BLEEDING_KEY = "vaginalBleeding";
+    public static final String CONVULSIONS_KEY = "convulsions";
+    public static final String HEADACHE_KEY = "headache";
+    public static final String BLURRED_VISION_DIFFICULTY_SEEING_CLEARLY_KEY = "blurredVisionDifficultySeeingClearly";
+    public static final String REDUCED_ABSENT_BABY_MOVEMENTS_KEY = "reducedAbsentBabyMovements";
+    public static final String FATIGUE_FEELING_TIRED_FEELING_ILL_WEAK_KEY = "fatigueFeelingTiredFeelingIllWeak";
+    public static final String DIFFICULTY_BREATHING_FAST_BREATHING_COUGH_CHEST_PAIN_KEY = "difficultyBreathingFastBreathingCoughChestPain";
+    public static final String BREAKING_OF_WATER_KEY = "breakingOfWater";
+    public static final String PAIN_IN_THE_ABDOMEN_KEY = "painInTheAbdomen";
+    public static final String FEVER_HOTNESS_OF_BODY_KEY = "feverHotnessOfBody";
+    public static final String SWELLING_OF_THE_LEGS_HANDS_FACE_KEY = "swellingOfTheLegsHandsFace";
+    public static final String PAINFUL_BURNING_FEELING_WHEN_PASSING_URINE_KEY = "painfulBurningFeelingWhenPassingUrine";
+    public static final String VAGINAL_DISCHARGE_ITCHINESS_KEY = "vaginalDischargeItchiness";
+
+    //Pregnancy common keys
+    public static final String GESTATIONAL_PERIOD_KEY = "gestationalPeriod";
+    public static final String ATTENDED_ANC_CLINIC_KEY = "attendedAncClinic";
+    public static final String IS_IRON_FOLATE_PROVIDED_KEY = "isIronFolateProvided";
+    public static final String IS_INTERESTED_TO_ENROLL_KEY = "isInterestedToEnroll";
+    public static final String PREGNANCY_OTHER_SYMPTOMS_KEY = "pregnancyOtherSymptoms";
+    public static final String IS_MOSQUITO_NET_PROVIDED_KEY = "isMosquitoNetProvided";
+    public static final String LAST_MENSTRUAL_PERIOD_DATE_KEY = "lastMenstrualPeriodDate";
+    public static final String IS_IPT_DRUG_PROVIDED_KEY = "isIptDrugProvided";
+    public static final String IS_PREGNANT_KEY = "isPregnant";
+
+    // Suicide question keys
+    public static final String IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN_KEY = "If Yes, have you ever attempted or had a plan to go ahead with it?";
+    public static final String HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING_KEY = "haveYouThoughtOf/ContemplatingEndingYourLifeOrNotWorthLiving?";
+
+    // Substance Abuse question keys
+    public static final String DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE_KEY = "doYouTakeAlcoholOrAnyOtherSubstance?";
+    public static final String HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE_KEY = "haveYouEverFeltYouOughtToCutDownOnYourDrinkingOrDrugUse?";
+    public static final String HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE_KEY = "haveYouFeltBadOrGuiltyAboutYourDrinkingOrDrugUse?";
+    public static final String HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE_KEY = "havePeopleAnnoyedYouByCriticizingYourDrinkingOrDrugUse?";
+    public static final String HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING_KEY
+            = "haveYouEverHadaDrinkOrUsedDrugsFirstThingInTheMorningToSteadyYourNervesOrToGetRidOfaHangover(eye-opener)?";
+
+    //Common symptom keys
     public static final String NO_SYMPTOMS_KEY = "noSymptoms";
     public static final String OTHER_KEY = "other";
-
 
     // mental health
     public static final String FEELING_NERVOUS_ANXIOUS_OR_ON_EDGE = "Feeling nervous, anxious or on edge?";
@@ -57,12 +122,11 @@ public class MetaCodeConstants {
     public static final String LITTLE_INTEREST_OR_PLEASURE_IN_DOING_THINGS = "Little interest or pleasure in doing things?";
     public static final String FEELING_DOWN_DEPRESSED_OR_HOPELESS = "Feeling down, depressed or hopeless?";
 
-    public static final Map<String, String> MENTAL_QUESTION_CODE_MAP = Map.of(
-            FEELING_NERVOUS_ANXIOUS_OR_ON_EDGE, "48694002",
-            NOT_BEING_ABLE_TO_STOP_OR_CONTROL_WORRYING, "79015004",
-            LITTLE_INTEREST_OR_PLEASURE_IN_DOING_THINGS, "28669007",
-            FEELING_DOWN_DEPRESSED_OR_HOPELESS, "35489007"
-    );
+    // mental health keys
+    public static final String FEELING_NERVOUS_ANXIOUS_OR_ON_EDGE_KEY = "feelingNervousAnxiousOrOnEdge";
+    public static final String NOT_BEING_ABLE_TO_STOP_OR_CONTROL_WORRYING_KEY = "notBeingAbleToStopOrControlWorrying";
+    public static final String LITTLE_INTEREST_OR_PLEASURE_IN_DOING_THINGS_KEY= "littleInterestOrPleasureInDoingThings";
+    public static final String FEELING_DOWN_DEPRESSED_OR_HOPELESS_KEY = "feelingDownDepressedOrHopeless";
 
     public static final String HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE =
             "haveYouBeenDiagnosedWithHighBloodPressureOrHypertensionBefore";
@@ -74,5 +138,4 @@ public class MetaCodeConstants {
     public static final String WEIGHT_KEY = "weight";
     public static final String REGULAR_SMOKER_KEY = "areYouaRegularSmokerOrHaveYouBeenaRegularSmokerInThePast12Months";
     public static final String BMI_KEY = "bmi";
-
 }

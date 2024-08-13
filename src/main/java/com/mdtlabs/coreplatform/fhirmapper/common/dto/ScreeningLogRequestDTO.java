@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
+
 import lombok.Data;
 
 import java.util.Date;
@@ -21,6 +23,7 @@ public class ScreeningLogRequestDTO {
         private String suicidalIdeation;
         private String cvdRiskLevel;
         private BioMetricsDTO bioMetrics;
+        private PregnancyAncDTO pregnancyAnc;
         private String cvdRiskScoreDisplay;
         private Boolean isReferAssessment;
         private double deviceInfoId;

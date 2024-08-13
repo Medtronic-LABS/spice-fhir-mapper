@@ -25,6 +25,7 @@ public class BioMetricsDTO {
     private Double weight;
 
     private Double bmi;
+
     private String bmiCategory;
 
     private Boolean isRegularSmoker;

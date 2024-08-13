@@ -10,6 +10,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Objects;
 
@@ -55,7 +56,7 @@ public class RelatedPersonConverter {
                     .setSystem(FhirConstants.STATUS)
                     .setValue(status);
         }
-
+        relatedPerson.setName(new ArrayList<>());
         if (Objects.nonNull(bioDataDTO.getLastName())) {
             relatedPerson.addName()
                     .setFamily(bioDataDTO.getLastName());
@@ -68,10 +69,11 @@ public class RelatedPersonConverter {
             relatedPerson.addName().addGiven(bioDataDTO.getMiddleName());
         }
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())) {
+            relatedPerson.setTelecom(new ArrayList<>());
             relatedPerson.addTelecom()
                     .setSystem(ContactPoint.ContactPointSystem.PHONE)
                     .setValue(bioDataDTO.getPhoneNumber())
-                    .setUse(ContactPoint.ContactPointUse.HOME);
+                    .setUse(ContactPoint.ContactPointUse.MOBILE);
         }
 
         if (Objects.nonNull(bioMetricsDTO.getGender())) {

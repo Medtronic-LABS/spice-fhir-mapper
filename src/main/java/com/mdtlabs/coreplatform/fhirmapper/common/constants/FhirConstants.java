@@ -18,6 +18,7 @@ public class FhirConstants {
     public static final String RELATED_PERSON_IDENTIFIER_URL = "urn:uuid:related-person";
     public static final String BLOOD_PRESSURE_IDENTIFIER_URL = "urn:uuid:bp-log";
     public static final String BLOOD_SUGAR_IDENTIFIER_URL = "urn:uuid:glucose-log";
+    public static final String PREGNANCY_IDENTIFIER_URL = "urn:uuid:pregnancy-anc";
     public static final String HEIGHT_IDENTIFIER_URL = "urn:uuid:height";
     public static final String WEIGHT_IDENTIFIER_URL = "urn:uuid:weight";
     public static final String BMI_IDENTIFIER_URL = "urn:uuid:bmi";
@@ -42,6 +43,7 @@ public class FhirConstants {
     public static final String LOCATION_ID = "Location/%s";
     public static final String BLOOD_PRESSURE = "Blood Pressure";
     public static final String BLOOD_GLUCOSE = "Blood Glucose";
+    public static final String PREGNANCY_ANC = "Pregnancy Anc";
 
     //ORG Urls
     public static final String UNIT_SOFT_MEASURE_ORG_URL = "http://unitsofmeasure.org";

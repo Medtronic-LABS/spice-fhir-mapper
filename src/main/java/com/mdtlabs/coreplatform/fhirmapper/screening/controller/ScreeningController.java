@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.controller;
 
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
@@ -43,6 +45,7 @@ public class ScreeningController {
     @PostMapping("/create")
     public String processScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
         Map<String, List<String>> response = screeningService.processScreeningLog(request);
+        Logger.logInfo(MessageConstants.CREATED_SCREENED_LOG + response.toString());
         return response.toString();
     }
 }

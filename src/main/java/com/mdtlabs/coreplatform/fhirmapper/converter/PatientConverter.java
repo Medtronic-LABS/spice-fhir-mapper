@@ -10,6 +10,7 @@ import org.hl7.fhir.r4.model.Patient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Objects;
 
@@ -38,22 +39,19 @@ public class PatientConverter {
      * @param bioDataDTO    The patient bio data details
      * @param bioMetricsDTO The patient biometrics details
      * @param dateOfBirth   The patient date of birth
-     * @param status        The patient status
      *
      * @return Converted FHIR Patient entity.
      */
     public Patient createPatient(Patient patient, BioDataDTO bioDataDTO,
                                   BioMetricsDTO bioMetricsDTO,
-                                  Date dateOfBirth, String status) {
+                                  Date dateOfBirth) {
         if (Objects.isNull(patient)) {
             patient = new Patient();
             patient.addIdentifier()
                     .setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
                     .setValue(bioDataDTO.getIdentityValue());
-            patient.addIdentifier()
-                    .setSystem(FhirConstants.STATUS)
-                    .setValue(status);
         }
+        patient.setName(new ArrayList<>());
         if (Objects.nonNull(bioDataDTO.getLastName())) {
             patient.addName().setFamily(bioDataDTO.getLastName());
         }
@@ -64,10 +62,11 @@ public class PatientConverter {
             patient.addName().addGiven(bioDataDTO.getMiddleName());
         }
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())) {
+            patient.setTelecom(new ArrayList<>());
             patient.addTelecom()
                     .setSystem(ContactPoint.ContactPointSystem.PHONE)
                     .setValue(bioDataDTO.getPhoneNumber())
-                    .setUse(ContactPoint.ContactPointUse.HOME);
+                    .setUse(ContactPoint.ContactPointUse.MOBILE);
         }
         if (Objects.nonNull(bioMetricsDTO.getGender())) {
             Enumerations.AdministrativeGender gender = FhirConstants.GENDER_LIST.contains(bioMetricsDTO.getGender().toUpperCase())

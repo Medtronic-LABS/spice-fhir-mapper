@@ -16,6 +16,8 @@ import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.Range;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -296,26 +298,15 @@ public class InvestigationServiceImpl implements InvestigationService {
                     observation.setValue(new DateTimeType(labTestResult.getValue()));
                     break;
                 case Constants.QUANTITY_NAME:
-                    observation.setValue(new org.hl7.fhir.r4.model.Quantity()
-                            .setValue(Long.parseLong(labTestResult.getValue()))
-                            .setUnit(labTestResult.getUnit()));
+                    Quantity value = new Quantity(null, Double.valueOf(labTestResult.getValue()),
+                            null, null, labTestResult.getUnit());
+                    observation.setValue(value);
                     break;
                 case Constants.INTEGER_NAME:
                     observation.setValue(new org.hl7.fhir.r4.model
                             .IntegerType(Integer.parseInt(labTestResult.getValue())));
                     break;
-                case Constants.DECIMAL_NAME:
-                    observation.setValue(new org.hl7.fhir.r4.model.TimeType(labTestResult.getValue()));
-                    break;
-                default:
-                    observation.setValue(new org.hl7.fhir.r4.model.Quantity()
-                            .setValue(Long.parseLong(labTestResult.getValue()))
-                            .setUnit(labTestResult.getUnit()));
             }
-        } else {
-            observation.setValue(new org.hl7.fhir.r4.model.Quantity()
-                    .setValue(Long.parseLong(labTestResult.getValue()))
-                    .setUnit(labTestResult.getUnit()));
         }
         String id = StringUtil.concatString(Constants.FHIR_RESOURCE_OBSERVATION,
                 Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
@@ -382,7 +373,13 @@ public class InvestigationServiceImpl implements InvestigationService {
         labTestResult.setPerformedName(observation.getPerformer().getFirst().getDisplay());
         labTestResult.setPerformedBy(fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference()));
         labTestResult.setTestedOn(observation.getIssued());
-        labTestResult.setValue(observation.getValue().primitiveValue());
+        labTestResult.setValue((observation.hasValueQuantity() ? String.valueOf(observation.getValueQuantity().getValue())
+                : (observation.hasValueBooleanType() ? String.valueOf(observation.getValueBooleanType().getValue())
+                : (observation.hasValueIntegerType() ? String.valueOf(observation.getValueIntegerType().getValue())
+                : (observation.hasValueCodeableConcept() ? String.valueOf(observation.getValueCodeableConcept().getCoding().getFirst().getCode())
+                : (observation.hasValueDateTimeType() ? String.valueOf(observation.getValueDateTimeType().getValue())
+                : (observation.hasValueStringType() ? String.valueOf(observation.getValueStringType().getValue())
+                : null)))))));
         labTestResult.setUnit(observation.hasValueQuantity() ? observation.getValueQuantity().getUnit() : null);
         CodeableConcept code = observation.getCode();
         if (Objects.nonNull(code)) {

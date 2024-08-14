@@ -45,7 +45,7 @@ public class TestConstants {
     public static final String COUNTRY_CODE = "+21";
     public static final String COUNTRY = "Sierra Leone";
     public static final String POSTAL_CODE = "1234";
-    public static final String COUNTY = "Bommali";
+    public static final String DISTRICT = "Bommali";
     public static final String PATIENT_REFERENCE = "Patient/urn:uuid:null";
     public static final String ENCOUNTER_REFERENCE = "Encounter/urn:uuid:null";
     public static final String PATIENT_ID = "patientId";

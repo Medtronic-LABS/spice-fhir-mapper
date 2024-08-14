@@ -36,7 +36,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityReq
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.County;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.District;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Role;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
@@ -509,7 +509,7 @@ public class TestDataProvider {
         healthFacilityRequestDTO.setFhirId(TestConstants.ONE_TWO_THREE);
         healthFacilityRequestDTO.setName(TestConstants.NAME);
         healthFacilityRequestDTO.setPhuFocalPersonNumber(TestConstants.PHONE_NUMBER);
-        healthFacilityRequestDTO.setCounty(new County(TestConstants.COUNTY));
+        healthFacilityRequestDTO.setDistrict(new District(TestConstants.DISTRICT));
         healthFacilityRequestDTO.setCountry(new Country(TestConstants.COUNTRY));
         healthFacilityRequestDTO.setPostalCode(TestConstants.POSTAL_CODE);
         healthFacilityRequestDTO.setAddress(TestConstants.ADDRESS);
@@ -1023,11 +1023,11 @@ public class TestDataProvider {
         dataDTO = new DataDTO(); 
         dataDTO.setId(1L);
         dataDTO.setName("Nakuru");
-        bioData.setCounty(dataDTO);
+        bioData.setDistrict(dataDTO);
         dataDTO = new DataDTO(); 
         dataDTO.setId(1L);
         dataDTO.setName("Molo");
-        bioData.setSubCounty(dataDTO);
+        bioData.setChiefdom(dataDTO);
         dataDTO = new DataDTO(); 
         dataDTO.setId(1L);
         dataDTO.setName("Molo");

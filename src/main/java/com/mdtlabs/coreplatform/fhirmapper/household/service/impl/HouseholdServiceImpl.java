@@ -762,7 +762,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                             });
                 });
         sequenceList.forEach(sequence -> {
-            String key = StringUtil.concatString(sequence.getSubCountyCode(), Constants.VERTICAL_BAR,
+            String key = StringUtil.concatString(sequence.getCheifdomCode(), Constants.VERTICAL_BAR,
                     sequence.getVillageCode(), Constants.VERTICAL_BAR, sequence.getUserId());
             sequence.setSequence(sequenceMap.get(key));
         });

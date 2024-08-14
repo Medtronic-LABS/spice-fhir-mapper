@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-<<<<<<< HEAD
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Objects;

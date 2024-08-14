@@ -49,7 +49,7 @@ public interface UserService {
      *
      * @param healthFacilityRequestDTO The `createOrganization` method takes a `HealthFacilityRequestDTO`
      *                                 object as a parameter. This object contains information about a health facility, such as its name,
-     *                                 address, phone number, county, country, postal code, and a list of users associated with the
+     *                                 address, phone number, district, country, postal code, and a list of users associated with the
      *                                 facility.
      * @return `HealthFacilityRequestDTO`
      */
@@ -106,7 +106,7 @@ public interface UserService {
      * </p>
      *
      * @param userIds  {@link List<String>} The data required to activate or deactivate the user
-     * @param isActivate {@link Boolean} It contains the county active and inactive status
+     * @param isActivate {@link Boolean} It contains the district active and inactive status
      */
     void activateDeactivateUsers(List<String> userIds, Boolean isActivate);
 
@@ -124,7 +124,7 @@ public interface UserService {
      * </p>
      *
      * @param orgIds  {@link List<String>} The data required to activate or deactivate the organization
-     * @param isActivate {@link Boolean} It contains the county active and inactive status
+     * @param isActivate {@link Boolean} It contains the district active and inactive status
      */
     void activateDeactivateOrganizations(List<String> orgIds, Boolean isActivate);
     }

@@ -118,8 +118,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private void mapPatient(Patient patient, EnrollmentRequestDTO request) {
         addIdentifiersToPatient(patient, request);
         patient.setName(List.of(createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName())));
-		patient.addAddress(createAddress(request.getBioData().getCountry(), request.getBioData().getCounty(), 
-            request.getBioData().getSubCounty(), request.getBioData().getVillage()));
+		patient.addAddress(createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 
+            request.getBioData().getChiefdom(), request.getBioData().getVillage()));
         
         patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
         patient.setActive(true);
@@ -197,8 +197,8 @@ public class RegistrationServiceImpl implements RegistrationService {
         relatedPerson.setBirthDate(request.getBioMetrics().getDateOfBirth());  // if age given data should be calculated.
         relatedPerson.addTelecom(createContactPoint(request.getBioData().getPhoneNumber(), request.getBioData().getPhoneNumberCategory()));
 
-        relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(), request.getBioData().getCounty(), 
-                    request.getBioData().getSubCounty(), request.getBioData().getVillage())));
+        relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 
+                    request.getBioData().getChiefdom(), request.getBioData().getVillage())));
     }
 
     /**
@@ -263,16 +263,16 @@ public class RegistrationServiceImpl implements RegistrationService {
      * Creates Address where patients address details added.
      * 
      * @param country
-     * @param county
-     * @param subCounty
+     * @param district
+     * @param chiefdom
      * @param village
      * @return
      */
-    private Address createAddress(DataDTO country, DataDTO county, DataDTO subCounty, DataDTO village) {
+    private Address createAddress(DataDTO country, DataDTO district, DataDTO chiefdom, DataDTO village) {
         Address address = new Address();
         address.setCountry(country.getName());
-		address.setDistrict(county.getName());
-		address.setCity(subCounty.getName());
+		address.setDistrict(district.getName());
+		address.setCity(chiefdom.getName());
         address.setText(village.getName());
         return address;
     }

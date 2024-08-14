@@ -500,22 +500,6 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
-     * get Child by using mother patientId
-     *
-     * @param patientId a Mother PatientId.
-     * @return HouseholdMemberDTO object
-     */
-    public HouseholdMemberDTO getChildMemberByMotherId(String patientId) {
-        HouseholdMemberDTO householdMemberDTO = null;
-        List<HouseholdMemberDTO> householdMemberDTOS = fhirMapper.toHouseholdMembers(
-                getRelatedPersonByPatientId(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL, patientId));
-        if (!Objects.isNull(householdMemberDTOS) && !householdMemberDTOS.isEmpty()) {
-            householdMemberDTO = householdMemberDTOS.getFirst();
-        }
-        return householdMemberDTO;
-    }
-
-    /**
      * Get Household by id
      *
      * @param groupIds household ids
@@ -648,7 +632,8 @@ public class HouseholdServiceImpl implements HouseholdService {
         List<String> villageIdentifiers = villages.stream().map(village ->
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
         List<String> patientVitalsIdentifier = List.of(Constants.ANC_VISIT_NUMBER, Constants.LAST_MENSTRUAL_PERIOD,
-                Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.NO_OF_NEONATES, Constants.CHILDHOOD_VISIT_NUMBER).stream().map(patientVital ->
+                Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.NO_OF_NEONATES,
+                Constants.NEONATE_PATIENT_ID, Constants.CHILDHOOD_VISIT_NUMBER).stream().map(patientVital ->
                 StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(patientVital))).toList();
         List<String> status = Objects.isNull(lastSyncTime) ? List.of(Constants.PRELIMINARY) : List.of(Constants.PRELIMINARY, Constants.FINAl);
         String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers),

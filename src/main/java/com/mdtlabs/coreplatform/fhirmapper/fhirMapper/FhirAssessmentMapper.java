@@ -1200,6 +1200,8 @@ public class FhirAssessmentMapper {
             observation.getValueDateTimeType().setValue(observationDto.getDateValue());
         } else if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationDto.getType())) {
             observation.getValueIntegerType().setValue(observationDto.getNumberValue());
+        } else if (Constants.OBSERVATION_STRING_FIELDS.contains(observationDto.getType())) {
+            observation.getValueStringType().setValue(observationDto.getStringValue());
         }
         if (CodeDetailsConstants.HEIGHT.equals(observationDto.getType())) {
             observation.setValue(new Quantity(observationDto.getHeight()));
@@ -1288,6 +1290,27 @@ public class FhirAssessmentMapper {
             observationDTO.setEncounter(encounterDetailsDTO);
             observationDTO.setType(type);
             observationDTO.setNumberValue(value);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
+
+    /**
+     * Create Vital Observation For patient
+     *
+     * @param bundle              Bundle
+     * @param encounterDetailsDTO encounterDetails
+     * @param type                vital type
+     * @param value               vital value
+     * @param patient             patientId
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       String value, String patient) {
+        if (!Objects.isNull(value)) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setStringValue(value);
             createValueObservation(observationDTO, bundle);
         }
     }

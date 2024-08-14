@@ -30,6 +30,8 @@ public class ObservationDTO {
 
     private Date dateValue;
 
+    private String stringValue;
+
     private Double pulse;
 
     private Double diastolic;

@@ -349,14 +349,8 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
             patientDetailsDTO.setLandmark(householdDTO.getLandmark());
         }
-        if (patientDetailsDTO.getGender().equalsIgnoreCase(Constants.FEMALE)) {
-            patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
-                    patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
-            HouseholdMemberDTO childValues = householdService.getChildMemberByMotherId(requestDTO.getPatientId());
-            if (!Objects.isNull(childValues)) {
-                patientDetailsDTO.setChildPatientId(childValues.getPatientId());
-            }
-        }
+        patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
+                patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
         return patientDetailsDTO;
     }
 
@@ -384,6 +378,8 @@ public class PatientServiceImpl implements PatientService {
         pregnancyDetailsDTO.setAncVisitMedicalReview(pregnancyInfo.get(memberId).getAncMedicalReviewVisitNo());
         pregnancyDetailsDTO.setPncVisitMedicalReview(pregnancyInfo.get(memberId).getPncMotherMedicalReviewVisitNo());
         pregnancyDetailsDTO.setDateOfDelivery(pregnancyInfo.get(memberId).getDateOfDelivery());
+        pregnancyDetailsDTO.setNoOfNeonates(pregnancyInfo.get(memberId).getNoOfNeonates());
+        pregnancyDetailsDTO.setNeonatePatientId(pregnancyInfo.get(memberId).getNeonatePatientId());
         return pregnancyDetailsDTO;
     }
 
@@ -1150,6 +1146,9 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.NO_OF_NEONATES:
                             pregnancyInfo.setNoOfNeonates(observation.getValueIntegerType().getValue());
                             break;
+                        case Constants.NEONATE_PATIENT_ID:
+                            pregnancyInfo.setNeonatePatientId(observation.getValueStringType().getValue());
+                            break;
                         case Constants.CHILDHOOD_VISIT_NUMBER:
                             pregnancyInfo.setChildVisitNo(observation.getValueIntegerType().getValue());
                             break;
@@ -1459,7 +1458,7 @@ public class PatientServiceImpl implements PatientService {
     public void closePncDetails(Bundle bundle, RequestDTO requestDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(
                 List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW,
-                        Constants.NO_OF_NEONATES), bundle, requestDTO.getMemberId(), requestDTO.getProvenance());
+                        Constants.NO_OF_NEONATES, Constants.NEONATE_PATIENT_ID), bundle, requestDTO.getMemberId(), requestDTO.getProvenance());
         requestDTO.setCategory(Constants.RMNCH);
         closeRmnchReferralTickets(requestDTO, bundle, null);
     }

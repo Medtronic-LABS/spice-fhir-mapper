@@ -31,4 +31,6 @@ public class LabourDTO {
 
     private Integer noOfNeoNates;
 
+    private String neonatePatientId;
+
 }

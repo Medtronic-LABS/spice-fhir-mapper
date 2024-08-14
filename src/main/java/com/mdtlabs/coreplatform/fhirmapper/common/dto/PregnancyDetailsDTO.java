@@ -56,4 +56,8 @@ public class PregnancyDetailsDTO {
     private String smartAncContactDetails;
 
     private Date dateOfDelivery;
+
+    private Integer noOfNeonates;
+
+    private String neonatePatientId;
 }

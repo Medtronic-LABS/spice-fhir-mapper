@@ -32,6 +32,8 @@ public class PregnancyInfo {
 
     private Integer noOfNeonates;
 
+    private String neonatePatientId;
+
     private Integer childVisitNo;
 
     private Integer gestationalAge;

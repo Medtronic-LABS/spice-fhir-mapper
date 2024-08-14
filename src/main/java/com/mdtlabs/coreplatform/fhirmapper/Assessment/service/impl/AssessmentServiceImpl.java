@@ -967,18 +967,19 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createPNCMotherObservation(AssessmentDTO assessment, Bundle bundle) {
         PncMotherDTO pnc = assessment.getAssessmentDetails().getPncMother();
-        if (!Objects.isNull(pnc.getNoOfNeonates())) {
+        if (assessment.getEncounter().getVisitNumber() == Constants.ONE) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
                     Constants.NO_OF_NEONATES, Integer.parseInt(pnc.getNoOfNeonates()),
                     assessment.getEncounter().getPatientReference());
-        }
 
-        if (!Objects.isNull(pnc.getDateOfDelivery())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
+                    Constants.NEONATE_PATIENT_ID, pnc.getNeonatePatientId(),
+                    assessment.getEncounter().getPatientReference());
+
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
                     Constants.DATE_OF_DELIVERY, pnc.getDateOfDelivery(),
                     assessment.getEncounter().getPatientReference());
         }
-
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 CodeDetailsConstants.PNC, CodeDetailsConstants.PNC);
         pncObservation.setComponent(createComponentsForPncMother(pnc));

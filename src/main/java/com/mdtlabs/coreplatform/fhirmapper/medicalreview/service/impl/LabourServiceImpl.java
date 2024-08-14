@@ -108,6 +108,10 @@ public class LabourServiceImpl implements LabourService {
             fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.NO_OF_NEONATES,
                     labourDTO.getNoOfNeoNates(), motherDTO.getEncounter().getPatientReference());
         }
+        if (!Objects.isNull(labourDTO.getNeonatePatientId())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.NEONATE_PATIENT_ID,
+                    labourDTO.getNeonatePatientId(), motherDTO.getEncounter().getPatientReference());
+        }
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDateAndTimeOfLabourOnset(),
                 CodeDetailsConstants.DATE_AND_TIME_OF_LABOUR_ONSET, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryType(), CodeDetailsConstants.DELIVERY_TYPE,
@@ -306,7 +310,9 @@ public class LabourServiceImpl implements LabourService {
         fhirUtils.initiateCodesMap();
         Map<String, String> responseMap = new HashMap<>();
         HouseholdMemberDTO householdMemberDTO = createChild(motherNeonateDTO);
+        motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
         motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
+        motherNeonateDTO.getMotherDTO().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
         createMotherMedicalReview(motherNeonateDTO.getMotherDTO(), responseMap);
         createNeonateMedicalReview(motherNeonateDTO.getNeonateDTO(), responseMap);
         return responseMap;
@@ -324,7 +330,6 @@ public class LabourServiceImpl implements LabourService {
                 relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
         householdMemberDTO.setHouseholdId(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId());
         householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
-        motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
         return householdMemberDTO;
     }
 

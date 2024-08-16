@@ -8,8 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -28,13 +26,12 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
@@ -55,6 +52,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.VerySevereD
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
@@ -99,8 +97,8 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         fhirUtils.initiateCodesMap();
         request.getEncounter().setType(Constants.MEDICAL_REVIEW);
         request.getEncounter().setDiagnosisType(
-                request.getAssessmentName().equals(Constants.ICCM_UNDER_2M) ? Constants.UNDER_TWO_MONTHS_DIAGNOSIS :
-                        Constants.UNDER_FIVE_YEARS_DIAGNOSIS);
+                request.getAssessmentName().equals(Constants.ICCM_UNDER_2M) ? Constants.ICCM_UNDER_2M :
+                        Constants.ICCM_ABOVE_2M_5Y);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(request.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(request.getId(),
@@ -140,17 +138,17 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             createExamination(assessment, bundle);
         }
         if (!Objects.isNull(assessment.getPresentingComplaints())) {
-            Observation observation = createNotes(CodeDetailsConstants.OBSERVATION_PRESENTING_COMPLAINTS,
+            Observation observation = createNotes(Constants.PRESENTING_COMPLAINTS,
                     assessment.getPresentingComplaints(), assessment);
             addObservationToBundle(observation, bundle, assessment);
         }
         if (!Objects.isNull(assessment.getClinicalNotes())) {
-            Observation observation = createNotes(CodeDetailsConstants.OBSERVATION_CLINICAL_NOTES,
+            Observation observation = createNotes(Constants.CLINICAL_NOTES,
                     assessment.getClinicalNotes(), assessment);
             addObservationToBundle(observation, bundle, assessment);
         }
         if (!Objects.isNull(assessment.getSystemicExamination())) {
-            Observation observation = createNotes(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION,
+            Observation observation = createNotes(Constants.SYSTEMIC_EXAMINATIONS,
                     assessment.getSystemicExaminationNotes(), assessment);
             for (String sign : assessment.getSystemicExamination()) {
                 observation.getComponent().add(fhirAssessmentMapper.createObservationComponent(sign));
@@ -193,10 +191,10 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             Observation breastfeeding = createBreastfeedingProblem(examination.getBreastfeedingProblem(), assessment);
             String url = addObservationToBundle(breastfeeding, bundle, assessment);
             if (Boolean.TRUE.equals(examination.getBreastfeedingProblem().getUnderweight())) {
-                createCondition(CodeDetailsConstants.UNDER_WEIGHT, url, assessment, bundle);
+                createCondition(Constants.UNDER_WEIGHT, url, assessment, bundle);
             }
             if (Boolean.TRUE.equals(examination.getBreastfeedingProblem().getMouthUlcersOrThrush())) {
-                createCondition(CodeDetailsConstants.MOUTH_ULCER_OR_THRUSH, url, assessment, bundle);
+                createCondition(Constants.MOUTH_ULCER_OR_THRUSH, url, assessment, bundle);
             }
         }
         if (!Objects.isNull(examination.getDiarrhoea())) {
@@ -204,7 +202,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                     assessment);
             if (!Objects.isNull(examination.getDiarrhoea().getSigns())) {
                 addObservationToBundle(createSigns(examination.getDiarrhoea().getSigns(),
-                        CodeDetailsConstants.OBSERVATION_DIARRHOEA_SIGNS, url, assessment), bundle, assessment);
+                        Constants.OBSERVATION_DIARRHOEA_SIGNS, url, assessment), bundle, assessment);
             }
         }
         if (!Objects.isNull(examination.getNonBreastfeedingProblem())) {
@@ -232,7 +230,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             String url = addObservationToBundle(createFever(examination.getFever(), assessment), bundle, assessment);
             if (!Objects.isNull(examination.getFever().getSigns())) {
                 addObservationToBundle(
-                        createSigns(examination.getFever().getSigns(), CodeDetailsConstants.OBSERVATION_FEVER_SIGNS,
+                        createSigns(examination.getFever().getSigns(), Constants.OBSERVATION_FEVER_SIGNS,
                                 url, assessment), bundle, assessment);
             }
         }
@@ -244,7 +242,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                     assessment);
             if (!Objects.isNull(examination.getAnaemia().getSigns())) {
                 addObservationToBundle(
-                        createSigns(examination.getAnaemia().getSigns(), CodeDetailsConstants.OBSERVATION_ANAEMIA_SIGNS,
+                        createSigns(examination.getAnaemia().getSigns(), Constants.OBSERVATION_ANAEMIA_SIGNS,
                                 url, assessment), bundle, assessment);
             }
         }
@@ -261,18 +259,18 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createHivInfection(HIVInfectionDTO hivInfection, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_HIV_INFECTION, CodeDetailsConstants.OBSERVATION_HIV_INFECTION);
+                Constants.OBSERVATION_HIV_INFECTION, Constants.OBSERVATION_HIV_INFECTION);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(hivInfection.getHasPositiveVirologicalTestForInfant(),
-                CodeDetailsConstants.POSITIVE_VIROLOGICAL_TEST_INFANT, componentComponents);
+                Constants.POSITIVE_VIROLOGICAL_TEST_INFANT, componentComponents);
         fhirAssessmentMapper.createObservationComponent(hivInfection.getIsMotherPostiveAndChildNegative(),
-                CodeDetailsConstants.MOTHER_POSITIVE_CHILD_NEGATIVE, componentComponents);
+                Constants.IS_MOTHER_POSITIVE_AND_CHILD_NEGATIVE, componentComponents);
         fhirAssessmentMapper.createObservationComponent(hivInfection.getHasPositiveAntibodyTestForInfant(),
-                CodeDetailsConstants.POSITIVE_ANTIBODY_FOR_INFANT, componentComponents);
+                Constants.POSITIVE_ANTIBODY_FOR_INFANT, componentComponents);
         fhirAssessmentMapper.createObservationComponent(hivInfection.getIsMotherPostiveAndInfantNotTested(),
-                CodeDetailsConstants.MOTHER_POSITIVE_AND_INFANT_NOT_TESTED, componentComponents);
+                Constants.IS_MOTHER_POSITIVE_AND_INFANT_NOT_TESTED, componentComponents);
         fhirAssessmentMapper.createObservationComponent(hivInfection.getHasNegativeForMotherAndChild(),
-                CodeDetailsConstants.NEGATIVE_MOTHER_AND_CHILD, componentComponents);
+                Constants.NEGATIVE_MOTHER_AND_CHILD, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -285,18 +283,18 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createJaundice(JaundiceDTO jaundice, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_JAUNDICE, CodeDetailsConstants.OBSERVATION_JAUNDICE);
+                Constants.OBSERVATION_JAUNDICE, Constants.OBSERVATION_JAUNDICE);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(jaundice.getYellowSkinLessThan24hrs(),
-                CodeDetailsConstants.YELLOW_SKIN_LESS_TNAN24, componentComponents);
+                Constants.YELLOW_SKIN_OR_FACE_LESS_THAN_24_HRS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(jaundice.getYellowPalmsAndSoles(),
-                CodeDetailsConstants.YELLOW_PALMS_AND_SOLES, componentComponents);
+                Constants.YELLOW_PALMS_AND_SOLES, componentComponents);
         fhirAssessmentMapper.createObservationComponent(jaundice.getJaundiceAppearing(),
-                CodeDetailsConstants.JAUNDICE_APPEARING, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(jaundice.getNoJaundice(), CodeDetailsConstants.NO_JAUNDICE,
+                Constants.JAUNDICE_APPEARING, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(jaundice.getNoJaundice(), Constants.NO_JAUNDICE,
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(jaundice.getSolesNotYellow(),
-                CodeDetailsConstants.SOLES_NOT_YELLOW, componentComponents);
+                Constants.SOLES_NOT_YELLOW, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -309,22 +307,22 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createVerySevereDisease(VerySevereDiseaseDTO verySevereDisease, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_VERY_RARE_DISEASE, CodeDetailsConstants.OBSERVATION_VERY_RARE_DISEASE);
+                Constants.OBSERVATION_VERY_RARE_DISEASE, Constants.OBSERVATION_VERY_RARE_DISEASE);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getStoppedFeeding(),
-                CodeDetailsConstants.STOPED_FEEDING, componentComponents);
+                Constants.STOPED_FEEDING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getConvulsions(),
-                CodeDetailsConstants.CONVULSIONS, componentComponents);
+                Constants.CONVULSIONS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getLowBodyTemperature(),
-                CodeDetailsConstants.LOW_BODY_TEMPERATURE, componentComponents);
+                Constants.LOW_BODY_TEMPERATURE, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getMovementOnStimulation(),
-                CodeDetailsConstants.MOVEMENT_ON_STIMULATION_OR_NO_MOVEMENT_ON_STIMULATION, componentComponents);
+                Constants.MOVE_ONLY_WHEN_STIMULATED_OR_NO_MOVEMENT_WHEN_STIMULATED, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getSkinPustules(),
-                CodeDetailsConstants.SKIN_PUSTULES, componentComponents);
+                Constants.SKIN_PUSTULES, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getUmbilicusRedOrDrainingPus(),
-                CodeDetailsConstants.UNBILICUS_RED_OR_DRAINING_PUS, componentComponents);
+                Constants.UNBILICUS_RED_OR_DRAINING_PUS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(verySevereDisease.getSevereChestIndrawing(),
-                CodeDetailsConstants.SEVERE_CHEST_INDRAWING, componentComponents);
+                Constants.SEVERE_CHEST_INDRAWING, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -337,26 +335,26 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createDiarrhea(DiarrhoeaDTO diarrhoea, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_DIARRHOEA, CodeDetailsConstants.OBSERVATION_DIARRHOEA);
+                Constants.OBSERVATION_DIARRHOEA, Constants.OBSERVATION_DIARRHOEA);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(diarrhoea.getBloodInStool(),
-                CodeDetailsConstants.BLOOD_IN_STOOL, componentComponents);
+                Constants.BLOOD_IN_STOOL, componentComponents);
         fhirAssessmentMapper.createObservationComponent(diarrhoea.getMovementOnStimulation(),
-                CodeDetailsConstants.MOVEMENT_ON_STIMULATION, componentComponents);
+                Constants.MOVES_WHEN_STIMULATED, componentComponents);
         fhirAssessmentMapper.createObservationComponent(diarrhoea.getNoMovementOnStimulation(),
-                CodeDetailsConstants.NO_MOVEMENT_ON_STIMILATION, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(diarrhoea.getSkinPinch(), CodeDetailsConstants.SKIN_PINCH,
+                Constants.NO_MOVEMENT_ON_STIMILATION, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(diarrhoea.getSkinPinch(), Constants.SKIN_PINCH,
                 componentComponents);
-        fhirAssessmentMapper.createObservationComponent(diarrhoea.getSunkenEyes(), CodeDetailsConstants.SUNKEN_EYES,
+        fhirAssessmentMapper.createObservationComponent(diarrhoea.getSunkenEyes(), Constants.SUNKEN_EYES,
                 componentComponents);
-        fhirAssessmentMapper.createObservationComponent(diarrhoea.getTimePeriod(), CodeDetailsConstants.TIME_PERIOD,
+        fhirAssessmentMapper.createObservationComponent(diarrhoea.getTimePeriod(), Constants.TIME_PERIOD,
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(diarrhoea.getRestlessOrIrritable(),
-                CodeDetailsConstants.RESTLESS_OR_IRRITABLE, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(diarrhoea.getHasDiarrhoea(), CodeDetailsConstants.HAS_DIARRHOEA,
+                Constants.RESTLESS_OR_IRRITABLE, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(diarrhoea.getHasDiarrhoea(), Constants.HAS_DIARRHOEA,
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(diarrhoea.getBloodyDiarrhoea(),
-                CodeDetailsConstants.BLOODY_DIARRHOEA, componentComponents);
+                Constants.BLOODY_DIARRHOEA, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -370,31 +368,31 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     private Observation createBreastfeedingProblem(BreastfeedingProblemDTO breastfeedingProblem,
                                                    UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_BREAST_FEEDING_PROBLEM,
-                CodeDetailsConstants.OBSERVATION_BREAST_FEEDING_PROBLEM);
+                Constants.OBSERVATION_BREAST_FEEDING_PROBLEM,
+                Constants.OBSERVATION_BREAST_FEEDING_PROBLEM);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getAnyBreastfeedingDifficulty(),
-                CodeDetailsConstants.ANY_BREAST_FEEDING_DIFFICULTY, componentComponents);
+                Constants.ANY_BREAST_FEEDING_DIFFICULTY, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getLessThan8BreastfeedIn24hrs(),
-                CodeDetailsConstants.LESS_THNA_8_BREASTFEED_IN_24HRS, componentComponents);
+                Constants.LESS_THAN_8_BREASTFEEDS_IN_24_HRS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getSwitchingBreastFrequently(),
-                CodeDetailsConstants.SWITCHING_BREAST_FREQUENTLY, componentComponents);
+                Constants.SWITCHING_BREAST_FREQUENTLY, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getNotIncreasingBFInIllness(),
-                CodeDetailsConstants.NOT_INCREASING_BF_IN_ILLNESS, componentComponents);
+                Constants.NOT_INCREASING_BF_DURING_ILLNESS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getReceivesOtherFoodsOrDrinks(),
-                CodeDetailsConstants.RECEIVES_OTHER_FOOD_OR_DRINKS, componentComponents);
+                Constants.RECEIVES_OTHER_FOOD_OR_DRINKS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getPositioning(),
-                CodeDetailsConstants.POSITIONING, componentComponents);
+                Constants.POSITIONING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getAttachment(),
-                CodeDetailsConstants.ATTACHMENT, componentComponents);
+                Constants.ATTACHMENT, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getSuckling(),
-                CodeDetailsConstants.SUCKLING, componentComponents);
+                Constants.SUCKLING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getNoFeedingProblem(),
-                CodeDetailsConstants.NO_FEEDING_PROBLEM, componentComponents);
+                Constants.NO_FEEDING_PROBLEM, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getUnderweight(),
-                CodeDetailsConstants.UNDER_WEIGHT, componentComponents);
+                Constants.UNDER_WEIGHT, componentComponents);
         fhirAssessmentMapper.createObservationComponent(breastfeedingProblem.getMouthUlcersOrThrush(),
-                CodeDetailsConstants.MOUTH_ULCER_OR_THRUSH, componentComponents);
+                Constants.MOUTH_ULCER_OR_THRUSH, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -432,25 +430,25 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     private Observation createNonBreastfeedingProblem(NonBreastfeedingProblemDTO nonBreastfeedingProblem,
                                                       UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_NON_BREAST_FEEDING_PROBLEM,
-                CodeDetailsConstants.OBSERVATION_NON_BREAST_FEEDING_PROBLEM);
+                Constants.OBSERVATION_NON_BREAST_FEEDING_PROBLEM,
+                Constants.OBSERVATION_NON_BREAST_FEEDING_PROBLEM);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getIncorrectlyPreparedMilk(),
-                CodeDetailsConstants.INCORRECTLY_PREPARED_MILK, componentComponents);
+                Constants.INCORRECTLY_PREPARED_MILK, componentComponents);
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getInsufficientReplacementFeeds(),
-                CodeDetailsConstants.INSUFFICENT_REPLACEMENT_FEEDS, componentComponents);
+                Constants.INSUFFICENT_REPLACEMENT_FEEDS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getInappropriateReplacementFeeds(),
-                CodeDetailsConstants.INAPPROPRIATE_REPLACEMENT_FEEDS, componentComponents);
+                Constants.INAPPROPRIATE_REPLACEMENT_FEEDS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getBottleFeeding(),
-                CodeDetailsConstants.BOTTLE_FEEDING, componentComponents);
+                Constants.BOTTLE_FEEDING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getFeedFormHIVPositiveMother(),
-                CodeDetailsConstants.FEED_FROM_HIV_POSITIVE_MOTHER, componentComponents);
+                Constants.HIV_MOTHER_MIXING_FEEDS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getLowWeightForAge(),
-                CodeDetailsConstants.LOW_WEIGHT_FOR_AGE, componentComponents);
+                Constants.LOW_WEIGHT_FOR_AGE, componentComponents);
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getThrush(),
-                CodeDetailsConstants.THRUSH, componentComponents);
+                Constants.THRUSH, componentComponents);
         fhirAssessmentMapper.createObservationComponent(nonBreastfeedingProblem.getUseOfFeedingBottle(),
-                CodeDetailsConstants.USE_OF_FEEDING_BOTTLE, componentComponents);
+                Constants.USE_OF_FEEDING_BOTTLE, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -480,7 +478,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         ClinicalSummaryAndSignsDTO clinicalSummaryAndSigns = assessment.getClinicalSummaryAndSigns();
         if (!Objects.isNull(clinicalSummaryAndSigns.getHeight()) || !Objects.isNull(clinicalSummaryAndSigns.getWaz())) {
             Observation heightObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.HEIGHT, CodeDetailsConstants.HEIGHT);
+                    Constants.HEIGHT, Constants.HEIGHT);
             if (!Objects.isNull(clinicalSummaryAndSigns.getHeight())) {
                 Quantity heightQuantity = new Quantity(null, clinicalSummaryAndSigns.getHeight(), null, null,
                         clinicalSummaryAndSigns.getHeightUnit());
@@ -489,7 +487,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
             if (!Objects.isNull(clinicalSummaryAndSigns.getWaz())) {
                 ObservationComponentComponent heightObservationComponent = fhirAssessmentMapper.createObservationComponent(
-                        "WAZ");
+                        Constants.WAZ);
                 heightObservationComponent.setValue(new Quantity(clinicalSummaryAndSigns.getWhz()));
                 heightObservation.getComponent().add(heightObservationComponent);
             }
@@ -499,7 +497,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
         if (!Objects.isNull(clinicalSummaryAndSigns.getWeight()) || !Objects.isNull(clinicalSummaryAndSigns.getWhz())) {
             Observation weightObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.WEIGHT, CodeDetailsConstants.WEIGHT);
+                    Constants.WEIGHT, Constants.WEIGHT);
             if (!Objects.isNull(clinicalSummaryAndSigns.getWeight())) {
                 Quantity weightQuantity = new Quantity(null, clinicalSummaryAndSigns.getWeight(), null, null,
                         clinicalSummaryAndSigns.getWeightUnit());
@@ -508,7 +506,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
             if (!Objects.isNull(clinicalSummaryAndSigns.getWhz())) {
                 ObservationComponentComponent weightObservationComponent = fhirAssessmentMapper.createObservationComponent(
-                        "WHZ");
+                        Constants.WHZ);
                 weightObservationComponent.setValue(new Quantity(clinicalSummaryAndSigns.getWhz()));
                 weightObservation.getComponent().add(weightObservationComponent);
             }
@@ -517,25 +515,25 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
         if (!Objects.isNull(clinicalSummaryAndSigns.getTemperature())) {
             Observation temperatureObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                    CodeDetailsConstants.OBSERVATION_TEMPERATURE, CodeDetailsConstants.OBSERVATION_TEMPERATURE);
+                    Constants.TEMPERATURE, Constants.TEMPERATURE);
             Quantity temperatureQuantity = new Quantity(null, clinicalSummaryAndSigns.getTemperature(), null, null, clinicalSummaryAndSigns.getTemperatureUnit());
             temperatureObservation.setValue(temperatureQuantity);
             addObservationToBundle(temperatureObservation, bundle, assessment);
         }
         Observation signsObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_CLINICAL_SUMMARY, CodeDetailsConstants.OBSERVATION_CLINICAL_SUMMARY);
+                Constants.OBSERVATION_CLINICAL_SUMMARY, Constants.OBSERVATION_CLINICAL_SUMMARY);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getAlbendazole(), CodeDetailsConstants.ALBENDAZOLE, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), CodeDetailsConstants.IMMUNISATION_STATUS, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getVitAForMother(), CodeDetailsConstants.VIT_A_FOR_MOTHER, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), CodeDetailsConstants.IMMUNISATION_STATUS, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getBreastFeeding(), CodeDetailsConstants.BREAST_FEEDING, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getExclusiveBreastFeeding(), CodeDetailsConstants.EXCLUSIVELY_BREASTFEEDING, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getMuac(), CodeDetailsConstants.MUAC, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getAlbendazole(), Constants.ALBENDAZOLE, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), Constants.IMMUNISATION_STATUS, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getVitAForMother(), Constants.VIT_A_FOR_MOTHER, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), Constants.IMMUNISATION_STATUS, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getBreastFeeding(), Constants.BREAST_FEEDING, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getExclusiveBreastFeeding(), Constants.EXCLUSIVELY_BREASTFEEDING, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getMuac(), Constants.MUAC, componentComponents);
 
         if (!Objects.isNull(clinicalSummaryAndSigns.getRespirationRate())) {
             for (Double rate : clinicalSummaryAndSigns.getRespirationRate()) {
-                ObservationComponentComponent observationComponent = fhirAssessmentMapper.createObservationComponent(CodeDetailsConstants.RESPIRATION_RATE);
+                ObservationComponentComponent observationComponent = fhirAssessmentMapper.createObservationComponent(Constants.RESPIRATION_RATE);
                 Quantity respirationQuantity = new Quantity(null, rate, null, null, "min");
                 observationComponent.setValue(respirationQuantity);
                 componentComponents.add(observationComponent);
@@ -564,11 +562,11 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                     if (ResourceType.Observation.equals(resource.getResource().getResourceType())) {
                         Observation observation = (Observation) resource.getResource();
                         String keyName = observation.getCode().getText();
-                        if (keyName.equals(CodeDetailsConstants.OBSERVATION_PRESENTING_COMPLAINTS)) {
+                        if (keyName.equals(Constants.PRESENTING_COMPLAINTS)) {
                             response.setPresentingComplaints(observation.getValueCodeableConcept().getText());
-                        } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_CLINICAL_NOTES)) {
+                        } else if (keyName.equals(Constants.CLINICAL_NOTES)) {
                             response.setClinicalNotes(observation.getValueCodeableConcept().getText());
-                        } else if (keyName.equals(CodeDetailsConstants.OBSERVATION_SYSTEMIC_EXAMINATION)) {
+                        } else if (keyName.equals(Constants.SYSTEMIC_EXAMINATIONS)) {
                             response.setSystemicExamination(observation.getComponent().stream()
                                     .map(component -> fhirUtils.getText(component.getCode().getText()))
                                     .collect(Collectors.toList()));
@@ -582,8 +580,8 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                             }
                             response.getExamination().get(keyName)
                                     .addAll(setObservationComponent(observation.getComponent()));
-                        } else if (CodeDetailsConstants.UNDER_5_SIGNS.containsKey(keyName)) {
-                            String signKeyName = CodeDetailsConstants.UNDER_5_SIGNS.get(keyName);
+                        } else if (Constants.UNDER_5_SIGNS.containsKey(keyName)) {
+                            String signKeyName = Constants.UNDER_5_SIGNS.get(keyName);
                             if (!response.getExamination().containsKey(signKeyName)) {
                                 response.getExamination().put(signKeyName, new ArrayList<>());
                             }
@@ -653,18 +651,18 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createGeneralDangerSigns(GeneralDangerSigns generalDangerSigns, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_GENERAL_DANGER_SIGNS, CodeDetailsConstants.OBSERVATION_GENERAL_DANGER_SIGNS);
+                Constants.OBSERVATION_GENERAL_DANGER_SIGNS, Constants.OBSERVATION_GENERAL_DANGER_SIGNS);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getConvulsingNow(),
-                CodeDetailsConstants.CONVULSING_NOW, componentComponents);
+                Constants.CONVULSING_NOW, componentComponents);
         fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getUnableToDrinkOrBreastfeed(),
-                CodeDetailsConstants.UNABLE_TO_DRINK_OR_BREASTFEED, componentComponents);
+                Constants.UNABLE_TO_DRINK_OR_BREASTFEED, componentComponents);
         fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getVomitingEverything(),
-                CodeDetailsConstants.VOMITING_EVERYTHING, componentComponents);
+                Constants.VOMITING_EVERYTHING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getHistoryOfConvulsion(),
-                CodeDetailsConstants.HISTORY_OF_CONVULSION, componentComponents);
+                Constants.HISTORY_OF_CONVULSION, componentComponents);
         fhirAssessmentMapper.createObservationComponent(generalDangerSigns.getLethargicOrUnconscious(),
-                CodeDetailsConstants.LETHARGIC_OR_UNCONSCIOUS, componentComponents);
+                Constants.LETHARGIC_OR_UNCONSCIOUS, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -677,16 +675,16 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createCough(CoughDTO cough, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_COUGH, CodeDetailsConstants.OBSERVATION_COUGH);
+                Constants.OBSERVATION_COUGH, Constants.OBSERVATION_COUGH);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(cough.getCoughOrDIfficultBreathing(),
-                CodeDetailsConstants.COUGH_OR_DIFFICULT_BREATHING, componentComponents);
+                Constants.COUGH_OR_DIFFICULT_BREATHING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(cough.getNoOfDays(), Constants.DAYS,
-                CodeDetailsConstants.NO_OF_DAYS,
+                Constants.NO_OF_DAYS,
                 componentComponents);
-        fhirAssessmentMapper.createObservationComponent(cough.getChestIndrawing(), CodeDetailsConstants.CHEST_INDRAWING,
+        fhirAssessmentMapper.createObservationComponent(cough.getChestIndrawing(), Constants.CHEST_INDRAWING,
                 componentComponents);
-        fhirAssessmentMapper.createObservationComponent(cough.getStridor(), CodeDetailsConstants.STRIDOR,
+        fhirAssessmentMapper.createObservationComponent(cough.getStridor(), Constants.STRIDOR,
                 componentComponents);
         observation.setComponent(componentComponents);
         return observation;
@@ -700,16 +698,16 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createFever(FeverDTO fever, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_FEVER, CodeDetailsConstants.OBSERVATION_FEVER);
+                Constants.OBSERVATION_FEVER, Constants.OBSERVATION_FEVER);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(fever.getHasFever(), CodeDetailsConstants.HAS_FEVER,
+        fhirAssessmentMapper.createObservationComponent(fever.getHasFever(), Constants.HAS_FEVER,
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(fever.getIsMotherHasFever(),
-                CodeDetailsConstants.IS_MOTHER_HAS_FEVER, componentComponents);
+                Constants.IS_MOTHER_HAS_FEVER, componentComponents);
         fhirAssessmentMapper.createObservationComponent(fever.getNoOfDays(), Constants.DAYS,
-                CodeDetailsConstants.NO_OF_DAYS, componentComponents);
+                Constants.NO_OF_DAYS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(fever.getMicroscopyResult(),
-                CodeDetailsConstants.MICROSCOPY_RESULT, componentComponents);
+                Constants.MICROSCOPY_RESULT, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -722,14 +720,14 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createEarProblem(EarProblemDTO earProblem, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_EAR_PROBLEM, CodeDetailsConstants.OBSERVATION_EAR_PROBLEM);
+                Constants.OBSERVATION_EAR_PROBLEM, Constants.OBSERVATION_EAR_PROBLEM);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(earProblem.getEarDischarge(),
-                CodeDetailsConstants.EAR_DISCHARGE, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(earProblem.getHasEarPain(), CodeDetailsConstants.HAS_EAR_PAIN,
+                Constants.EAR_DISCHARGE, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(earProblem.getHasEarPain(), Constants.HAS_EAR_PAIN,
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(earProblem.getNoOfDays(), Constants.DAYS,
-                CodeDetailsConstants.NO_OF_DAYS, componentComponents);
+                Constants.NO_OF_DAYS, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -742,9 +740,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createAnaemia(AnaemiaDTO anaemia, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_ANAEMIA, CodeDetailsConstants.OBSERVATION_ANAEMIA);
+                Constants.OBSERVATION_ANAEMIA, Constants.OBSERVATION_ANAEMIA);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(anaemia.getAppetiteTest(), CodeDetailsConstants.APPETITE_TEST,
+        fhirAssessmentMapper.createObservationComponent(anaemia.getAppetiteTest(), Constants.APPETITE_TEST,
                 componentComponents);
         observation.setComponent(componentComponents);
         return observation;
@@ -777,10 +775,10 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private Observation createHIVRDT(HivRdtTestDTO hivrdt, UnderFiveIccmDTO assessment) {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                CodeDetailsConstants.OBSERVATION_HIV_RDT, CodeDetailsConstants.OBSERVATION_HIV_RDT);
+                Constants.OBSERVATION_HIV_RDT, Constants.OBSERVATION_HIV_RDT);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(hivrdt.getMother(), CodeDetailsConstants.MOTHER, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(hivrdt.getChild(), CodeDetailsConstants.CHILD, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(hivrdt.getMother(), Constants.MOTHER, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(hivrdt.getChild(), Constants.CHILD, componentComponents);
         observation.setComponent(componentComponents);
         return observation;
     }
@@ -791,13 +789,13 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     public IccmResponseDTO getMedicalReviewDetailsForUnderFive(MedicalReviewRequestDTO request) {
         IccmResponseDTO response = null;
         if (Constants.ICCM_ABOVE_2M_5Y.equals(request.getAssessmentName())) {
-            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_5_YEARS_EXAMINATION,
-                    Constants.UNDER_FIVE_YEARS_DIAGNOSIS);
-            response.setExaminationDisplayNames(CodeDetailsConstants.UNDER_5_YEARS_EXAMINATION_DISPLAY_NAMES);
+            response = getMedicalReviewSummaryByEncounter(request, Constants.UNDER_5_YEARS_EXAMINATION,
+                    Constants.ICCM_ABOVE_2M_5Y);
+            response.setExaminationDisplayNames(Constants.UNDER_5_YEARS_EXAMINATION_DISPLAY_NAMES);
         } else if (Constants.ICCM_UNDER_2M.equals(request.getAssessmentName())) {
-            response = getMedicalReviewSummaryByEncounter(request, CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION,
-                    Constants.UNDER_TWO_MONTHS_DIAGNOSIS);
-            response.setExaminationDisplayNames(CodeDetailsConstants.UNDER_2_MONTHS_EXAMINATION_DISPLAY_NAMES_MAP);
+            response = getMedicalReviewSummaryByEncounter(request, Constants.UNDER_2_MONTHS_EXAMINATION,
+                    Constants.ICCM_UNDER_2M);
+            response.setExaminationDisplayNames(Constants.UNDER_2_MONTHS_EXAMINATION_DISPLAY_NAMES_MAP);
         }
         return response;
     }

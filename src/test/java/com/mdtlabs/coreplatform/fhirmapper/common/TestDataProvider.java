@@ -528,28 +528,28 @@ public class TestDataProvider {
         Coding coding = new Coding(TestConstants.URL, TestConstants.YES_CODE, TestConstants.YES);
         Group.GroupCharacteristicComponent groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
         CodeableConcept codeableConcept = new CodeableConcept();
-        codeableConcept.setText(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
+        codeableConcept.setText(TestConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
         groupCharacteristicComponent.setCode(codeableConcept);
         groupCharacteristicComponent.getValueCodeableConcept().addCoding(coding);
         group.getCharacteristic().add(groupCharacteristicComponent);
 
         groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
         codeableConcept = new CodeableConcept();
-        codeableConcept.setText(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE);
+        codeableConcept.setText(TestConstants.OWNED_AN_IMPROVED_LATRINE);
         groupCharacteristicComponent.setCode(codeableConcept);
         groupCharacteristicComponent.getValueCodeableConcept().addCoding(coding);
         group.getCharacteristic().add(groupCharacteristicComponent);
 
         groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
         codeableConcept = new CodeableConcept();
-        codeableConcept.setText(CodeDetailsConstants.OWNED_TREATED_BED_NET);
+        codeableConcept.setText(TestConstants.OWNED_TREATED_BED_NET);
         groupCharacteristicComponent.setCode(codeableConcept);
         groupCharacteristicComponent.getValueCodeableConcept().addCoding(coding);
         group.getCharacteristic().add(groupCharacteristicComponent);
 
         groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
         codeableConcept = new CodeableConcept();
-        codeableConcept.setText(CodeDetailsConstants.BED_NET_COUNT);
+        codeableConcept.setText(TestConstants.BED_NET_COUNT);
         groupCharacteristicComponent.setCode(codeableConcept);
         groupCharacteristicComponent.setValue(new Quantity(TestConstants.TEN));
         group.getCharacteristic().add(groupCharacteristicComponent);

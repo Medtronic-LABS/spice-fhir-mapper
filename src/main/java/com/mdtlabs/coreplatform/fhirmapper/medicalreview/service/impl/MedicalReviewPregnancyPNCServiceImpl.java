@@ -8,12 +8,10 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -107,7 +105,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     private Map<String, String> createPncMotherReview(PncMotherMedicalReviewDTO pncMedicalReviewDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         pncMedicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
-        pncMedicalReviewDTO.getEncounter().setDiagnosisType(Constants.PNC_MOTHER_MEDICAL_REVIEW_DIGANOSIS);
+        pncMedicalReviewDTO.getEncounter().setDiagnosisType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
         patientService.setPatientReferenceInEncounterDetails(pncMedicalReviewDTO.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(pncMedicalReviewDTO.getId(),
                 pncMedicalReviewDTO.getEncounter(), Constants.PNC_MOTHER_MEDICAL_REVIEW, null, bundle);
@@ -393,7 +391,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 });
             } else if (ResourceType.Condition.equals(resourceType)) {
                 diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
-                        Constants.PNC_MOTHER_MEDICAL_REVIEW_DIGANOSIS));
+                        Constants.PNC_MOTHER_MEDICAL_REVIEW));
             }
         });
         pncMotherMedicalReviewDTO.setDiagnosis(diseases);

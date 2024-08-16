@@ -36,7 +36,7 @@ import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
@@ -89,17 +89,17 @@ public class FhirMapper {
             group.getCharacteristic().forEach(characteristicComponent -> {
                 if (characteristicComponent.getValue() instanceof CodeableConcept || characteristicComponent.getValue() instanceof Quantity) {
                     if (characteristicComponent.getCode().getText()
-                            .equals(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
+                            .equals(Constants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
                         characteristicComponent.getValueCodeableConcept()
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedHandWashingFacilityWithSoap())));
                         characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedHandWashingFacilityWithSoap() ? Constants.YES : Constants.NO);
                     } else if (characteristicComponent.getCode().getText()
-                            .equals(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE)) {
+                            .equals(Constants.OWNED_AN_IMPROVED_LATRINE)) {
                         characteristicComponent.getValueCodeableConcept()
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedAnImprovedLatrine())));
                         characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedAnImprovedLatrine() ? Constants.YES : Constants.NO);
                     } else if (characteristicComponent.getCode().getText()
-                            .equals(CodeDetailsConstants.OWNED_TREATED_BED_NET)) {
+                            .equals(Constants.OWNED_TREATED_BED_NET)) {
                         characteristicComponent.getValueCodeableConcept()
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedTreatedBedNet())));
                         characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedTreatedBedNet() ? Constants.YES : Constants.NO);
@@ -108,11 +108,11 @@ public class FhirMapper {
             });
             Optional<GroupCharacteristicComponent> bedNetComponentOpt = group.getCharacteristic().stream()
                     .filter(characteristicComponent -> characteristicComponent.getValue() instanceof Quantity &&
-                            characteristicComponent.getCode().getText().equals(CodeDetailsConstants.BED_NET_COUNT))
+                            characteristicComponent.getCode().getText().equals(Constants.BED_NET_COUNT))
                     .findFirst();
             if (Objects.nonNull(householdDTO.getBedNetCount())) {
                 bedNetComponentOpt.orElseGet(() -> {
-                    GroupCharacteristicComponent groupComponent = getGroupCharacteristicComponent(CodeDetailsConstants.BED_NET_COUNT, householdDTO.getBedNetCount());
+                    GroupCharacteristicComponent groupComponent = getGroupCharacteristicComponent(Constants.BED_NET_COUNT, householdDTO.getBedNetCount());
                     group.getCharacteristic().add(groupComponent);
                     return groupComponent;
                 }).getValueQuantity().setValue(householdDTO.getBedNetCount());
@@ -153,17 +153,17 @@ public class FhirMapper {
      */
     private void setGroupCharacteristicComponent(HouseholdDTO householdDTO, Group group) {
         group.getCharacteristic()
-                .add(getGroupCharacteristicComponent(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP,
+                .add(getGroupCharacteristicComponent(Constants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP,
                         householdDTO.isOwnedHandWashingFacilityWithSoap()));
         group.getCharacteristic()
-                .add(getGroupCharacteristicComponent(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE,
+                .add(getGroupCharacteristicComponent(Constants.OWNED_AN_IMPROVED_LATRINE,
                         householdDTO.isOwnedAnImprovedLatrine()));
         group.getCharacteristic()
-                .add(getGroupCharacteristicComponent(CodeDetailsConstants.OWNED_TREATED_BED_NET,
+                .add(getGroupCharacteristicComponent(Constants.OWNED_TREATED_BED_NET,
                         householdDTO.isOwnedTreatedBedNet()));
         if (Objects.nonNull(householdDTO.getBedNetCount())) {
             group.getCharacteristic()
-                    .add(getGroupCharacteristicComponent(CodeDetailsConstants.BED_NET_COUNT,
+                    .add(getGroupCharacteristicComponent(Constants.BED_NET_COUNT,
                             householdDTO.getBedNetCount()));
         }
     }
@@ -695,18 +695,18 @@ public class FhirMapper {
         group.getCharacteristic().forEach(characteristicComponent -> {
             if (characteristicComponent.getValue() instanceof CodeableConcept || characteristicComponent.getValue() instanceof Quantity) {
                 if (characteristicComponent.getCode().getText()
-                        .equals(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
+                        .equals(Constants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
                     householdDTO.setOwnedHandWashingFacilityWithSoap(characteristicComponent.getValueCodeableConcept()
                             .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
                 } else if (characteristicComponent.getCode().getText()
-                        .equals(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE)) {
+                        .equals(Constants.OWNED_AN_IMPROVED_LATRINE)) {
                     householdDTO.setOwnedAnImprovedLatrine(characteristicComponent.getValueCodeableConcept()
                             .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
                 } else if (characteristicComponent.getCode().getText()
-                        .equals(CodeDetailsConstants.OWNED_TREATED_BED_NET)) {
+                        .equals(Constants.OWNED_TREATED_BED_NET)) {
                     householdDTO.setOwnedTreatedBedNet(characteristicComponent.getValueCodeableConcept()
                             .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                } else if (characteristicComponent.getCode().getText().equals(CodeDetailsConstants.BED_NET_COUNT)) {
+                } else if (characteristicComponent.getCode().getText().equals(Constants.BED_NET_COUNT)) {
                     householdDTO.setBedNetCount(characteristicComponent.getValueQuantity().getValue().intValue());
                 }
             }

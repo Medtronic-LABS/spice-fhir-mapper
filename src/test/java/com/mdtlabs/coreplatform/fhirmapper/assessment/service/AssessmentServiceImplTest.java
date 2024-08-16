@@ -35,7 +35,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.impl.AssessmentServiceImpl;
-import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
@@ -272,7 +271,7 @@ public class AssessmentServiceImplTest {
         when(resourcePatient.returnBundle(any(Class.class)).execute()).thenReturn(bundlePatient);
         // when()
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                CodeDetailsConstants.ANC, CodeDetailsConstants.ANC)).thenReturn(new Observation());
+                Constants.ANC, Constants.ANC)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
                 new Observation());
         //  when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -340,9 +339,9 @@ public class AssessmentServiceImplTest {
         when(resourcePatient.returnBundle(any(Class.class)).execute()).thenReturn(bundlePatient);
         // when()
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                CodeDetailsConstants.PNC_NEONATAL, CodeDetailsConstants.PNC_NEONATAL)).thenReturn(new Observation());
+                Constants.PNC_NEONATE, Constants.PNC_NEONATE)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                CodeDetailsConstants.PNC_MOTHER, CodeDetailsConstants.PNC_MOTHER)).thenReturn(new Observation());
+                Constants.PNC_MOTHER, Constants.PNC_MOTHER)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
                 new Observation());
         //  when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -405,9 +404,9 @@ public class AssessmentServiceImplTest {
         when(resourcePatient.returnBundle(any(Class.class)).execute()).thenReturn(bundlePatient);
         // when()
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                CodeDetailsConstants.PNC_CHILD, CodeDetailsConstants.PNC_CHILD)).thenReturn(new Observation());
+                Constants.CHILDHOOD_VISIT, Constants.CHILDHOOD_VISIT)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                CodeDetailsConstants.PNC_MOTHER, CodeDetailsConstants.PNC_MOTHER)).thenReturn(new Observation());
+                Constants.PNC_MOTHER, Constants.PNC_MOTHER)).thenReturn(new Observation());
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
                 new Observation());
         //  when(householdService.getHouseholdMemberByPatientId(assessmentDTO.getPatientId())).thenReturn(TestDataProvider.getHouseHoldMember());

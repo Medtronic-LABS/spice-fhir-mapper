@@ -26,7 +26,6 @@ import org.mockito.quality.Strictness;
 
 import static org.mockito.Mockito.when;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
@@ -47,20 +46,20 @@ class FhirMapperTest {
     void setGroup() {
         HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
         CodeableConcept handWashingSoap = new CodeableConcept();
-        handWashingSoap.setText(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
+        handWashingSoap.setText(TestConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
         handWashingSoap.setCoding(List.of(new Coding(TestConstants.BLANK_STRING, TestConstants.BLANK_STRING, TestConstants.BLANK_STRING)));
-        when(fhirUtils.setCodes(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)).thenReturn(handWashingSoap);
+        when(fhirUtils.setCodes(TestConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)).thenReturn(handWashingSoap);
         CodeableConcept improvedLatrine = new CodeableConcept();
-        improvedLatrine.setText(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE);
+        improvedLatrine.setText(TestConstants.OWNED_AN_IMPROVED_LATRINE);
         improvedLatrine.setCoding(List.of(new Coding(TestConstants.BLANK_STRING, TestConstants.BLANK_STRING, TestConstants.BLANK_STRING)));
-        when(fhirUtils.setCodes(CodeDetailsConstants.OWNED_AN_IMPROVED_LATRINE)).thenReturn(improvedLatrine);
+        when(fhirUtils.setCodes(TestConstants.OWNED_AN_IMPROVED_LATRINE)).thenReturn(improvedLatrine);
         CodeableConcept treatedBedNet = new CodeableConcept();
-        treatedBedNet.setText(CodeDetailsConstants.OWNED_TREATED_BED_NET);
+        treatedBedNet.setText(TestConstants.OWNED_TREATED_BED_NET);
         treatedBedNet.setCoding(List.of(new Coding(TestConstants.BLANK_STRING, TestConstants.BLANK_STRING, TestConstants.BLANK_STRING)));
-        when(fhirUtils.setCodes(CodeDetailsConstants.OWNED_TREATED_BED_NET)).thenReturn(treatedBedNet);
+        when(fhirUtils.setCodes(TestConstants.OWNED_TREATED_BED_NET)).thenReturn(treatedBedNet);
         CodeableConcept bedNetCount = new CodeableConcept();
-        bedNetCount.setText(CodeDetailsConstants.BED_NET_COUNT);
-        when(fhirUtils.setCodes(CodeDetailsConstants.BED_NET_COUNT)).thenReturn(bedNetCount);
+        bedNetCount.setText(TestConstants.BED_NET_COUNT);
+        when(fhirUtils.setCodes(TestConstants.BED_NET_COUNT)).thenReturn(bedNetCount);
         Group group = underTest.setGroup(householdDTO, new Group());
         Assertions.assertEquals(householdDTO.getName(), group.getName());
         Assertions.assertEquals(householdDTO.getNoOfPeople(), group.getQuantity());

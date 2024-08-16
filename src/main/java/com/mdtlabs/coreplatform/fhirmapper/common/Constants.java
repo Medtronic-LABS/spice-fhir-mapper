@@ -23,13 +23,9 @@ public class Constants {
     public static final String FORWARD_SLASH = "/";
     public static final String COMMA = ",";
     public static final String VERTICAL_BAR = "|";
-    public static final String HIGHFIN = "-";
     public static final int ZERO = 0;
     public static final Long ZERO_LONG = 0L;
     public static final int SIXTY = 60;
-    public static final int TWO = 2;
-    public static final double NORMAL_BIRTH_WEIGHT_VALUE = 2.5;
-    public static final int NORMAL_GESTATIONAL_AGE = 37;
     public static final long SEVEN = 7;
     public static final long SIXTEEN = 16;
     public static final int THREE = 3;
@@ -38,141 +34,345 @@ public class Constants {
     public static final String DAYS = "days";
     public static final String ID = "id";
     public static final String MEMBER_ID = "memberId";
-    public static final String TTDOSE = "ttdose";
+    public static final String TT_DOSE = "ttDose";
     public static final String RISK_FACTORS = "riskFactors";
-    public static final String LABOUR_DETAILS = "LabourDetails";
-    public static final String MOTHER = "Mother";
-    public static final String BIRTHWEIGHT = "BirthWeight";
-    public static final String BIRTHWEIGHT_CATEGORY = "birthWeightCategory";
-    public static final String BIRTH_HISTORY = "BirthHistory";
-    public static final String GESTATIONAL_AGE = "gestationalAge";
-    public static final String GESTATIONAL_AGE_CATEGORY = "gestationalAgeCategory";
-    public static final String TOTAL = "total";
-    public static final String STATE_OF_BABY = "stateOfBaby";
-    public static final String GENERAL_CONDITION_OF_MOTHER = "generalConditionOfMother";
 
-    public static final String DATE_AND_TIME_OF_DELIVERY = "dateAndTimeOfDelivery";
+    //BirthHistory
+    public static final String BIRTHWEIGHT = "birthWeight";
+    public static final String BIRTHWEIGHT_CATEGORY = "birthWeightCategory";
+    public static final String BIRTH_HISTORY = "birthHistory";
+    public static final String GESTATIONAL_AGE_CATEGORY = "gestationalAgeCategory";
+
+    //HouseHold
+    public static final String OWNED_HAND_WASHING_FACILITY_WITH_SOAP = "ownedHandWashingFacilityWithSoap";
+    public static final String OWNED_TREATED_BED_NET = "ownedTreatedBedNet";
+    public static final String OWNED_AN_IMPROVED_LATRINE = "ownedAnImprovedLatrine";
+    public static final String BED_NET_COUNT = "bedNetCount";
+
+    //Encounter Names
+    //Assessment Types
+    public static final String ICCM = "ICCM";
+    public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
+    public static final String RMNCH = "RMNCH";
+    public static final String ANC = "ANC";
+    public static final String PNC = "PNC";
+    public static final String PNC_MOTHER = "PNC_MOTHER";
+    public static final String PNC_NEONATE = "PNC_NEONATE";
+    public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
+    public static final String ICCM_UNDER_2M = "UNDER_TWO_MONTHS";
+    public static final String ICCM_ABOVE_2M_5Y = "UNDER_FIVE_YEARS";
+    //Medical Review
+    public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "ABOVE_FIVE_YEARS";
+    public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "ANC_REVIEW";
+    public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "MOTHER_DELIVERY_REVIEW";
+    public static final String LABOUR_DETAILS = "MOTHER_LABOUR_DETAILS";
+    public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "NEONATE_BIRTH_REVIEW";
+    public static final String PNC_MOTHER_MEDICAL_REVIEW = "PNC_MOTHER_REVIEW";
+    public static final String PNC_CHILD_MEDICAL_REVIEW = "PNC_CHILD_REVIEW";
+
+    //General Signs
+    public static final String GENERAL_DANGER_SIGNS = "generalDangerSigns";
+    public static final String VOMITING = "vomitingEverything";
+    public static final String BREASTFEED = "breastfeed";
+    public static final String UNUSUAL_SLEEPY = "unusualSleepy";
+    public static final String CONVULSION = "convulsionPastFewDays";
+
+    //nutritional Status
+    public static final String NUTRITIONAL_STATUS = "nutritionalStatus";
+    public static final String OEDEMA_OF_BOTH_FEET = "oedemaOfBothFeet";
+    public static final String MUAC_CODE = "MUAC";
+
+    public static final String FEVER = "fever";
+    public static final String DIARRHOEA = "diarrhoea";
+    public static final String COUGH = "cough";
+
+    //Diarrhoea
+    public static final String BLOODY_DIARRHOEA = "bloodyDiarrhoea";
+    public static final String ZINC = "zinc";
+    public static final String ORS = "ORS";
+
+    //Fever
+    public static final String RDT_TEST = "RDTTest";
+    public static final String ACT = "ACT";
+    public static final String TEMPERATURE = "temperature";
+
+    //Cough
+    public static final String CHEST_DRAWING = "chestInDrawing";
+    public static final String AMOXICILLIN = "amoxicillin";
+    public static final String BREATH_PER_MINUTE = "breathPerMinute";
+
+    //Medication Dispense status
+    public static final String UNKNOWN = "UNKNOWN";
+    public static final String COMPLETED = "COMPLETED";
+    public static final String DISPENSED = "DISPENSED";
+
+    //ANC
+    public static final String TAKES_FANCIDAR_TABLETS = "takesFancidarTablets";
+    public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
+    public static final String ESTIMATED_DELIVERY_DATE = "estimatedDeliveryDate";
+    public static final String IS_MALE_PARTNER_PRESENT = "isMalePartnerPresent";
+    public static final String SLEEPS_UNDER_BED_NET = "sleepsUnderBedNet";
+    public static final String EATS_MORE_THAN_BEFORE = "eatsMoreThanBefore";
+    public static final String TAKES_IRON_FLOAT_TABLETS = "takesIronFolateTablets"; //Need to add medication Dispense
+    public static final String PRIORITY_PREGNANCY = "priorityPregnancy";
+    public static final String MISCARRIAGE = "miscarriageOrStillbirth";
+    public static final String PLACE_OF_DELIVERY = "placeOfDelivery";
+    public static final String EATS_4GROUP_IRON_VITA_RICH_FOODS = "eats4GroupIronAndVitaminARichFoods";
+    public static final String GESTATIONAL_AGE = "gestationalAge";
+    public static final String BIRTH_PLAN_MADE = "birthPlanMade";
+    public static final String DEATH_OF_MOTHER = "deathOfMother";
+
+
+    //PNC
+    public static final String NO_OF_NEONATES = "noOfNeonates";
+    public static final String NEONATE_PATIENT_ID = "neonatePatientId";
+    public static final String DATE_OF_DELIVERY = "dateOfDelivery";
+    public static final String CHLORHEXIDINE = "chlorhexidine";
+    public static final String FATHER_PRESENT = "fatherPresent";
+    public static final String EXCLUSIVELY_BREASTFEEDING = "exclusivelyBreastfeeding";
+    public static final String DEATH_OF_NEW_BORN = "deathOfNewBorn";
+    public static final String LOW_BIRTH_WEIGHT = "lowBirthWeight";
+    public static final String NEWBORN_REFERRED_TO_SBCU = "newBornReferredToSBCU";
+
+    //childHood
+    public static final String MUAC = "MUAC";
+    public static final String DEATH_OF_BABY = "deathOfBaby";
+    public static final String FED_FROM_4FOOD_GROUPS = "fedFrom4FoodGroups";
+    public static final String MOTHER_OR_PARTNER_USING_FAMILY_PLANNING = "motherOrPartnerUsingFamilyPlanning";
+    public static final String TAKING_MINIMUM_MEALS_PER_DAY = "takingMinimumMealsPerDay";
+
+    //Summary
+    public static final String NO_OF_DAYS = "noOfDays";
+    public static final String NO_OF_DAYS_OF_FEVER = "noOfDaysFever";
+    public static final String NO_OF_DAYS_OF_DIARRHOEA = "noOfDaysOfDiarrhoea";
+    public static final String NO_OF_DAYS_OF_COUGH = "noOfDaysOfCough";
+
+    public static final String SIGNS = "signs";
+    public static final String IS_TAKEN_TO_CLINIC = "isTakenToClinic";
+    public static final String NEAREST_PHU_REFERRED_TO = "nearestPHUReferredTo";
+    public static final String NEXT_VISIT_DATE = "nextVisitDate";
+
+    //Meta Data Types
+    public static final String META_UNDER_TWO_MONTHS = "UnderTwoMonths";
+    public static final String META_UNDER_FIVE_YEARS = "UnderFiveYears";
+    public static final String META_ABOVE_FIVE_YEARS = "AboveFiveYears";
+    public static final String META_PNC_MOTHER_MEDICAL_REVIEW = "PNC-Mother";
+
+
+    //ABOVE FIVE YEARS
+    public static final String CLINICAL_NOTES = "clinicalNotes";
+    public static final String PRESENTING_COMPLAINTS = "presentingComplaints";
+    public static final String SYSTEMIC_EXAMINATIONS = "systemicExaminations";
+    public static final String PHYSICAL_EXAMINATIONS = "physicalExaminations";
+    public static final String MEDICAL_SUPPLIES = "medicalSupplies";
+
+    //ZERO TO TWO MONTHS Medical Review
+    public static final String ACTIVITY = "activity";
+    public static final String PULSE = "pulse";
+    public static final String BMI = "bmi";
+    public static final String FUNDAL_HEIGHT = "fundalHeight";
+    public static final String GENDER = "gender";
+    public static final String NEONATE_OUTCOME = "neonateOutcome";
+    public static final String HEIGHT = "height";
+    public static final String WEIGHT = "weight";
+    public static final String WAZ = "WAZ";
+    public static final String WHZ = "WHZ";
+    public static final String SYSTOLIC = "systolic";
+    public static final String DIASTOLIC = "diastolic";
+    public static final String YELLOW_SKIN_OR_FACE_LESS_THAN_24_HRS = "yellowSkinOrFaceLessThan24hrs";
+    public static final String YELLOW_PALMS_AND_SOLES = "yellowPalmsAndSoles";
+    public static final String JAUNDICE_APPEARING = "jaundiceAppearing";
+    public static final String NO_JAUNDICE = "noJaundice";
+    public static final String SOLES_NOT_YELLOW = "solesNotYellow";
+    public static final String STOPED_FEEDING = "stoppedFeeding";
+    public static final String CONVULSIONS = "convulsions";
+    public static final String SEVERE_CHEST_INDRAWING = "severeChestIndrawing";
+    public static final String MOVES_WHEN_STIMULATED = "movesWhenStimulated";
+    public static final String MOVE_ONLY_WHEN_STIMULATED_OR_NO_MOVEMENT_WHEN_STIMULATED =
+            "moveWhenStimulatedOrNoMovementOnStimulation";
+    public static final String LOW_BODY_TEMPERATURE = "lowBodyTemperature";
+    public static final String UNBILICUS_RED_OR_DRAINING_PUS = "umbilicusRedOrDrainingPus";
+    public static final String SKIN_PUSTULES = "skinPustules";
+    public static final String TIME_PERIOD = "timePeriod";
+    public static final String BLOOD_IN_STOOL = "bloodInStool";
+    public static final String NO_MOVEMENT_ON_STIMILATION = "noMovementOnStimulation";
+    public static final String RESTLESS_OR_IRRITABLE = "restlessOrIrritable";
+    public static final String SUNKEN_EYES = "sunkenEyes";
+    public static final String SKIN_PINCH = "skinPinch";
+    public static final String POSITIVE_VIROLOGICAL_TEST_INFANT = "hasPositiveVirologicalTestForInfant";
+    public static final String IS_MOTHER_POSITIVE_AND_CHILD_NEGATIVE = "isMotherPositiveAndChildNegative";
+    public static final String POSITIVE_ANTIBODY_FOR_INFANT = "hasPositiveAntibodyTestForInfant";
+    public static final String IS_MOTHER_POSITIVE_AND_INFANT_NOT_TESTED = "isMotherPositiveAndInfantNotTested";
+    public static final String NEGATIVE_MOTHER_AND_CHILD = "hasNegativeForMotherAndChild";
+    public static final String ANY_BREAST_FEEDING_DIFFICULTY = "anyBreastfeedingDifficulty";
+    public static final String LESS_THAN_8_BREASTFEEDS_IN_24_HRS = "lessThan8BreastfeedsIn24hrs";
+    public static final String SWITCHING_BREAST_FREQUENTLY = "switchingBreastFrequently";
+    public static final String NOT_INCREASING_BF_DURING_ILLNESS = "notIncreasingBFDuringIllness";
+    public static final String RECEIVES_OTHER_FOOD_OR_DRINKS = "receivesOtherFoodsOrDrinks";
+    public static final String MOUTH_ULCER_OR_THRUSH = "mouthUlcersOrThrush";
+    public static final String UNDER_WEIGHT = "underweight";
+    public static final String POSITIONING = "positioning";
+    public static final String ATTACHMENT = "attachment";
+    public static final String SUCKLING = "suckling";
+    public static final String NO_FEEDING_PROBLEM = "noFeedingProblem";
+    public static final String INAPPROPRIATE_REPLACEMENT_FEEDS = "inappropriateReplacementFeeds";
+    public static final String INSUFFICENT_REPLACEMENT_FEEDS = "insufficientReplacementFeeds";
+    public static final String INCORRECTLY_PREPARED_MILK = "incorrectlyPreparedMilk";
+    public static final String USE_OF_FEEDING_BOTTLE = "useOfFeedingBottle";
+    public static final String HIV_MOTHER_MIXING_FEEDS = "HIVMotherMixingFeeds";
+    public static final String BOTTLE_FEEDING = "bottleFeeding";
+    public static final String LOW_WEIGHT_FOR_AGE = "lowWeightForAge";
+    public static final String THRUSH = "thrush";
+    public static final String IMMUNISATION_STATUS = "immunisationStatus";
+    public static final String RESPIRATION_RATE = "respirationRate";
+    public static final String VIT_A_FOR_MOTHER = "vitAForMother";
+    public static final String ALBENDAZOLE = "albendazole";
+    public static final String BREAST_FEEDING = "breastFeeding";
+    public static final String OBSERVATION_JAUNDICE = "jaundice";
+    public static final String OBSERVATION_VERY_RARE_DISEASE = "verySevereDisease";
+    public static final String OBSERVATION_DIARRHOEA = "diarrhoea";
+    public static final String OBSERVATION_BREAST_FEEDING_PROBLEM = "breastfeedingProblem";
+    public static final String OBSERVATION_NON_BREAST_FEEDING_PROBLEM = "nonBreastfeedingProblem";
+    public static final String OBSERVATION_HIV_INFECTION = "hivInfection";
+    public static final String OBSERVATION_CLINICAL_SUMMARY = "clinicalSummaryAndSigns";
+    public static final String OBSERVATION_JAUNDICE_DISPLAY_NAME = "Jaundice";
+    public static final String OBSERVATION_VERY_RARE_DISEASE_DISPLAY_NAME = "Very Severe Disease (PSBI)";
+    public static final String OBSERVATION_DIARRHOEA_DISPLAY_NAME = "Diarrhoea";
+    public static final String OBSERVATION_BREAST_FEEDING_PROBLEM_DISPLAY_NAME = "Feeding Problem (For all Breastfeeding)";
+    public static final String OBSERVATION_NON_BREAST_FEEDING_PROBLEM_DISPLAY_NAME = "Feeding Problem (For all Non-Breastfeeding)";
+    public static final String OBSERVATION_HIV_INFECTION_DISPLAY_NAME = "Check for HIV Infection";
+    public static final String OBSERVATION_COUGH = "cough";
+    public static final String OBSERVATION_COUGH_DISPLAY_NAME = "Cough / Difficult Breathing";
+    public static final String OBSERVATION_FEVER = "fever";
+    public static final String OBSERVATION_FEVER_DISPLAY_NAME = "Fever";
+    public static final String OBSERVATION_ANAEMIA = "anaemia";
+    public static final String OBSERVATION_EAR_PROBLEM = "earProblem";
+    public static final String OBSERVATION_EAR_PROBLEM_DISPLAY_NAME = "Ear Problem";
+    public static final String OBSERVATION_GENERAL_DANGER_SIGNS = "generalDangerSigns";
+    public static final String OBSERVATION_GENERAL_DANGER_SIGNS_DISPLAY_NAME = "General Danger Signs";
+    public static final String OBSERVATION_FEVER_SIGNS = "feverSigns";
+    public static final String OBSERVATION_DIARRHOEA_SIGNS = "diarrhoeaSigns";
+    public static final String OBSERVATION_ANAEMIA_SIGNS = "anaemiaSigns";
+    public static final String OBSERVATION_HIV_RDT = "hivRDT";
+    public static final String OBSERVATION_ANAEMIA_DISPLAY_NAME = "Malnutrition / Anaemia";
+    public static final String OBSERVATION_HIV_RDT_DISPLAY_NAME = "HIV / AIDS  RDT";
+    public static final String UNABLE_TO_DRINK_OR_BREASTFEED = "unableToDrinkOrBreastfeed";
+    public static final String VOMITING_EVERYTHING = "vomitingEverything";
+    public static final String HISTORY_OF_CONVULSION = "historyOfConvulsion";
+    public static final String CONVULSING_NOW = "convulsingNow";
+    public static final String LETHARGIC_OR_UNCONSCIOUS = "lethargicOrUnconscious";
+    public static final String COUGH_OR_DIFFICULT_BREATHING = "coughOrDifficultBreathing";
+    public static final String CHEST_INDRAWING = "chestIndrawing";
+    public static final String STRIDOR = "stridor";
+    public static final String HAS_FEVER = "hasFever";
+    public static final String HAS_DIARRHOEA = "hasDiarrhoea";
+    public static final String IS_MOTHER_HAS_FEVER = "isMotherHasFever";
+    public static final String MICROSCOPY_RESULT = "microscopyResult";
+    public static final String HAS_EAR_PAIN = "hasEarPain";
+    public static final String EAR_DISCHARGE = "earDischarge";
+    public static final String APPETITE_TEST = "appetiteTest";
+    public static final String MOTHER = "mother";
+    public static final String CHILD = "child";
+    public static final List<String> UNDER_2_MONTHS_EXAMINATION = List.of(OBSERVATION_JAUNDICE, OBSERVATION_VERY_RARE_DISEASE, OBSERVATION_DIARRHOEA,
+            OBSERVATION_BREAST_FEEDING_PROBLEM, OBSERVATION_NON_BREAST_FEEDING_PROBLEM, OBSERVATION_HIV_INFECTION);
+    public static final List<String> UNDER_5_YEARS_EXAMINATION = List.of(OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_COUGH, OBSERVATION_DIARRHOEA,
+            OBSERVATION_FEVER, OBSERVATION_EAR_PROBLEM, OBSERVATION_ANAEMIA, OBSERVATION_HIV_RDT);
+    public static final Map<String, String> UNDER_2_MONTHS_EXAMINATION_DISPLAY_NAMES_MAP = Map.of(OBSERVATION_JAUNDICE,
+            OBSERVATION_JAUNDICE_DISPLAY_NAME, OBSERVATION_VERY_RARE_DISEASE,
+            OBSERVATION_VERY_RARE_DISEASE_DISPLAY_NAME, OBSERVATION_DIARRHOEA, OBSERVATION_DIARRHOEA_DISPLAY_NAME,
+            OBSERVATION_BREAST_FEEDING_PROBLEM, OBSERVATION_BREAST_FEEDING_PROBLEM_DISPLAY_NAME,
+            OBSERVATION_NON_BREAST_FEEDING_PROBLEM, OBSERVATION_NON_BREAST_FEEDING_PROBLEM_DISPLAY_NAME,
+            OBSERVATION_HIV_INFECTION, OBSERVATION_HIV_INFECTION_DISPLAY_NAME);
+    public static final Map<String, String> UNDER_5_YEARS_EXAMINATION_DISPLAY_NAMES = Map.of(
+            OBSERVATION_GENERAL_DANGER_SIGNS, OBSERVATION_GENERAL_DANGER_SIGNS_DISPLAY_NAME, OBSERVATION_COUGH,
+            OBSERVATION_COUGH_DISPLAY_NAME, OBSERVATION_DIARRHOEA, OBSERVATION_DIARRHOEA_DISPLAY_NAME,
+            OBSERVATION_FEVER, OBSERVATION_FEVER_DISPLAY_NAME, OBSERVATION_EAR_PROBLEM,
+            OBSERVATION_EAR_PROBLEM_DISPLAY_NAME, OBSERVATION_ANAEMIA, OBSERVATION_ANAEMIA_DISPLAY_NAME,
+            OBSERVATION_HIV_RDT, OBSERVATION_HIV_RDT_DISPLAY_NAME);
+    public static final Map<String, String> UNDER_5_SIGNS = Map.of(OBSERVATION_ANAEMIA_SIGNS, OBSERVATION_ANAEMIA, OBSERVATION_FEVER_SIGNS, OBSERVATION_FEVER, OBSERVATION_DIARRHOEA_SIGNS, OBSERVATION_DIARRHOEA);
+
+
+    public static final String APGAR_SCORE_ONE_MINUTE = "apgarScoreOneMinuteDTO";
+    public static final String APGAR_SCORE_FIVE_MINUTE = "apgarScoreFiveMinuteDTO";
+    public static final String APGAR_SCORE_TEN_MINUTE = "apgarScoreTenMinuteDTO";
+    public static final String OBSTETRIC_EXAMINATION = "obstetricExaminations";
+    public static final String PREGNANCY_HISTORY = "pregnancyHistory";
+    public static final String BP = "bp";
+    public static final String FETAL_HEART_RATE = "fetalHeartRate";
+    public static final String DOES_MOTHER_HAVE_A_DELIVERY_KIT = "doesMotherHaveADeliveryKit";
+
     public static final String DATE_AND_TIME_OF_LABOUR_ONSET = "dateAndTimeOfLabourOnset";
-    public static final String DELIVERY_TYPE = "deliverytype";
+    public static final String DATE_AND_TIME_OF_DELIVERY = "dateAndTimeOfDelivery";
+    public static final String DELIVERY_TYPE = "deliveryType";
+    public static final String DELIVERY_BY = "deliveryBy";
+    public static final String DELIVERY_AT = "deliveryAt";
+    public static final String DELIVERY_STATUS = "deliveryStatus";
+    public static final String DELIVERY_BY_OTHER = "deliveryByOther";
+    public static final String GRIMACE = "grimace";
+    public static final String APPEARANCE = "appearance";
+    public static final String RESPIRATION = "respiration";
+    public static final String NO_OF_FETUS = "noOfFetus";
+    public static final String GENERAL_CONDITION_OF_MOTHER = "generalConditionOfMother";
     public static final String STATE_OF_THE_PERINEUM = "stateOfThePerineum";
     public static final String TEAR = "tear";
-    public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "NeonateDeliveryMedicalReview";
-    public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "MotherDeliveryMedicalReview";
+    public static final String STATE_OF_BABY = "stateOfBaby";
+    public static final String GRAVIDA = "gravida";
+    public static final String PARITY = "parity";
+    public static final String PATIENT_BLOOD_GROUP = "patientBloodGroup";
 
+    public static final String MOTHER_ALIVE = "motherAlive";
+    public static final String CHILD_ALIVE = "childAlive";
+    public static final String PNC_MOTHER_SYSTEMIC_EXAMINATION = "pncMotherSystemicExamination";
+    public static final String PNC_CHILD_PHYSICAL_EXAMINATIONS = "pncMotherPhysicalExaminations";
+    public static final String BREAST_CONDITION = "breastCondition";
+    public static final String HAVE_BREATHING_PROBLEMS = "haveBreathingProblems";
+    public static final String INVOLUTIONS_OF_THE_UTERUS = "involutionsOfTheUterus";
+    public static final String BREAST_CONDITION_NOTES = "breastConditionCondition";
+    public static final String INVOLUTIONS_OF_THE_UTERUS_NOTES = "involutionsOfTheUterusCondition";
+    public static final String CONGENITAL_DETECT = "congenitalDetect";
+    public static final String CORD_EXAMINATION = "cordExamination";
+    public static final String EXCLUSIVE_BREAST_FEEDING = "exclusiveBreastFeeding";
 
-    public static final String LABOUR = "labour";
+    //Patient Status
+    public static final String ON_TREATMENT = "OnTreatment";
+    public static final String RECOVERED = "Recovered";
+    public static final String REFERRED = "Referred";
+    public static final String PREGNANCY = "Pregnant";
+    public static final String POSTPARTUM = "Postpartum";
+    public static final String POSTNATAL = "Postnatal";
+    public static final String LACTATING = "Lactating";
+    public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
+            Constants.LACTATING);
+
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
     public static final String PRELIMINARY = "preliminary";
     public static final String FINAl = "final";
     public static final String DRAFT = "draft";
     public static final String META = "meta";
-    public static final String FHIR_OBSERVATION_ID_CODE = "ObservationIdCode";
-    public static final String PREGNANCY = "Pregnant";
-    public static final String POSTPARTUM = "Postpartum";
-    public static final String POSTNATAL = "Postnatal";
     public static final String POST = "POST";
-    public static final String LACTATING = "Lactating";
-    public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
-            Constants.LACTATING);
     public static final List<String> SKIP_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
             Constants.LACTATING, Constants.POSTNATAL, Constants.RECOVERED);
     public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String PHONE_FHIR = "PHONE";
     public static final String FHIR_CODE_SYSTEM_V3_ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
-    public static final String GENERAL_OBSERVATION = "patientInformation";
-    public static final String FEVER = "Fever";
-    public static final String DIARRHOEA = "Diarrhoea";
-    public static final String HAS_DIARRHOEA = "HasDiarrhoea";
-    public static final String SIGNS = "Signs";
-    public static final String BLOODY_DIARRHOEA = "BloodyDiarrhoea";
-    public static final String IS_TAKEN_TO_CLINIC = "isTakenToClinic";
-    public static final String ICCM = "ICCM";
-    public static final String RMNCH = "RMNCH";
-    public static final String RMNCH_VISIT = "RMNCH_VISIT";
-    public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
-    public static final String ANC_MEDICAL_REVIEW = "AncMedicalReview";
-    public static final String PNC_MEDICAL_REVIEW = "PncMedicalReview";
-    public static final String PNC_MOTHER_MEDICAL_REVIEW = "PncMotherMedicalReview";
-
-    public static final String PNC_MOTHER_MEDICAL_REVIEW_DIGANOSIS = "PNC-Mother";
-
-    public static final String MOTHER_ALIVE = "MotherAlive";
-    public static final String CHILD_ALIVE = "ChildAlive";
-    public static final String PNC_MOTHER_SYSTEMIC_EXAMINATION = "PncMotherSystemicExamination";
-    public static final String PNC_CHILD_PHYSICAL_EXAMINATIONS = "PncMotherPhysicalExaminations";
-    public static final String PNC_CHILD_MEDICAL_REVIEW = "PncChildMedicalReview";
-    public static final String BREAST_CONDITION = "BreastCondition";
-    public static final String HAVE_BREATHING_PROBLEMS = "haveBreathingProblems";
-    public static final String INVOLUTIONS_OF_THE_UTERUS = "InvolutionsOfTheUterus";
-    public static final String BREAST_CONDITION_NOTES = "BreastConditionCondition";
-    public static final String INVOLUTIONS_OF_THE_UTERUS_NOTES = "InvolutionsOfTheUterusCondition";
-    public static final String PRESENTING_COMPLAINTS = "PresentingComplaints";
-    public static final String APGAR_SCORE_ONE_MINUTE = "apgarScoreOneMinuteDTO";
-    public static final String APGAR_SCORE_FIVE_MINUTE = "apgarScoreFiveMinuteDTO";
-    public static final String APGAR_SCORE_TEN_MINUTE = "apgarScoreTenMinuteDTO";
-    public static final String NEONATE_OUTCOME = "neonateOutcome";
-    public static final String OBSTETRIC_EXAMINATION = "ObstetricExaminations";
-    public static final String PREGNANCY_HISTORY = "PregnancyHistory";
-    public static final String FUNDAL_HEIGHT = "FundalHeight";
-    public static final String WEIGHT = "Weight";
-    public static final String VITAL_INFORMATION = "VitalInformation";
-    public static final String SYSTOLIC = "systolic";
-    public static final String DIASTOLIC = "diastolic";
-    public static final String PULSE = "pulse";
 
 
-    public static final String BP = "Bp";
-    public static final String FETAL_HEART_RATE = "FetalHeartRate";
-    public static final String SYSTEMIC_EXAMINATIONS = "SystemicExaminations";
-    public static final String PHYSICAL_EXAMINATIONS = "PhysicalExaminations";
-    public static final String CONGENITAL_DETECT = "CongenitalDetect";
-    public static final String CORD_EXAMINATION = "CordExamination";
-    public static final String BREAST_FEEDING = "BreastFeeding";
-    public static final String EXCLUSIVE_BREAST_FEEDING = "ExclusiveBreastFeeding";
-    public static final String CLINICAL_NOTES = "clinicalNotes";
-    public static final String BMI = "bmi";
-    public static final String SUMMARY = "Summary";
-    public static final String PHONE = "phone";
-    public static final String COUGH = "Cough";
+    public static final String SUMMARY = "summary";
     public static final String ATTRIBUTED_TO = "attributed-to";
-    public static final String PRIMARILY_ATTRIBUTED_TO = "Patients primarily attributed to";
     public static final String CLIENT = "client";
     public static final String RESPONSE = "response";
-    public static final String ON_TREATMENT = "OnTreatment";
     public static final String URGENT = "urgent";
     public static final String ROUTINE = "routine";
     public static final String ON_HOLD = "on-hold";
-    public static final String RECOVERED = "Recovered";
-    public static final String REFERRED = "Referred";
     public static final String CHILDHOOD = "Childhood";
     public static final String STATUS = "status";
-    public static final String ASSESSMENT_TYPE = "assessmentType";
-    public static final String IS_EDITABLE = "is_editable";
-    public static final String QUESTION_MARK = "?";
     public static final String AND = "&";
-    public static final String EQUAL_TO = "=";
     public static final String LOCATION = "location";
     public static final String AUTHORIZATION = "Authorization";
-    public static final String BREASTFEED = "Breastfeed";
-    public static final String UNUSUAL_SLEEPY = "UnusualSleepy";
-    public static final String CONVULSION = "ConvulsionPastFewDays";
-    public static final String OEDEMA_OF_BOTH_FEET = "OedemaOfBothFeet";
-    public static final String NO_OF_DAYS_OF_DIARRHOEA = "NoOfDaysOfDiarrhoea";
-    public static final String NO_OF_DAYS_OF_FEVER = "NoOfDaysOfFever";
-    public static final String NO_OF_DAYS_OF_COUGH = "NoOfDaysOfCough";
-    public static final String RDT_TEST = "RDT_Test";
-    public static final String CHEST_DRAWING = "ChestDrawing";
-    public static final String AMOXICILLIN = "Amoxicillin";
-    public static final String BREATH_PER_MINUTE = "BreathPerMinute";
-    public static final String ACT = "ACT";
-    public static final String TEMPERATURE = "Temperature";
     public static final String TODAY = "today";
     public static final String TOMORROW = "tomorrow";
     public static final String FHIR_SEARCH_DATE_FORMAT = "yyyy-MM-dd";
-    public static final String MUAC_CODE = "MUAC";
-    public static final String ZINC = "ZINC";
-    public static final String ORS = "ORS";
     public static final int ONE = 1;
     public static final int FIVE = 5;
     public static final int TEN = 10;
@@ -182,79 +382,47 @@ public class Constants {
     public static final String YES = "YES";
     public static final String NO = "NO";
     public static final String NA = "NA";
-    public static final String DISPENSED = "DISPENSED";
-    public static final String VOMITING = "Vomiting";
-    public static final String GENERAL_DANGER_SIGNS = "generalDangerSigns";
-    public static final String NUTRITIONAL_STATUS = "NutritionalStatus";
-    public static final String UNIT = "unit";
     public static final String TEMPERATURE_UNIT = "°C";
     public static final String TEMPERATURE_SYSTEM = "http://unitsofmeasure.org";
     public static final String TEMPERATURE_CODE = "Cel";
     public static final String NOTES = "Notes";
-    public static final String NEAREST_PHU_REFERRED_TO = "NearestPHURefferedTo";
-    public static final String NEXT_VISIT_DATE = "NextVisitDate";
-    public static final String SYSTEM = "system";
-    public static final String CODE = "code";
-    public static final String VALUE = "value";
-    public static final String HAS_COUGH = "has_cough";
-    public static final String GENDER = "gender";
-    public static final String IN_PROGRESS = "in-progress";
+    public static final String HAS_COUGH = "hasCough";
     public static final String COUGH_LASTED_THAN_2_WEEKS = "cough_lasted_than_2_weeks";
-    public static final String DRENCHING_SWEATS = "drenching_sweats";
-    public static final String HAS_FEVER = "has_fever";
-    public static final String WEIGHT_LOSS = "weight_loss";
+    public static final String WEIGHT_LOSS = "weightLoss";
     public static final String FHIR_HISTORY_ID_REGEX = "/_history";
     public static final String TB = "TB";
     public static final Map<String, List<FhirCodeDTO>> CODES = new HashMap<>();
     public static final String CLINIC = "Clinic";
     public static final String LOINC_URL = "http://loinc.org";
-    public static final String LOW_BIRTH_WEIGHT = "Low birth weight";
-    public static final String PREMATURE = "Premature";
     public static final String EMPTY_SPACE = " ";
     public static final String EMPTY_STRING = "";
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
     public static final String PATIENT_LIST = "patientList";
     public static final String TOTAL_COUNT = "totalCount";
     public static final String IDENTIFIER = "identifier";
-    public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
     public static final String SYMPTOMS = "Symptoms";
     public static final String SYMPTOM = "symptom";
-    public static final String COMPLETED = "COMPLETED";
     public static final String COMPLETED_SMALLER_CASE = "completed";
-    public static final String UNKNOWN = "UNKNOWN";
-    public static final String ANC = "ANC";
-    public static final String PNC = "PNC";
-    public static final String PNC_MOTHER = "PNC_MOTHER";
-    public static final String PNC_NEONATE = "PNC_NEONATE";
-    public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
     public static final String PERSONAL = "personal";
     public static final String MEDICAL_REVIEW = "medicalReview";
-    public static final String MEDICAL_SUPPLIES = "medicalSupplies";
     public static final String ASSESSMENT = "assessment";
     public static final String FAMILY_MEMBER = "family member";
     public static final String FRIEND = "friend";
     public static final String MALE = "male";
     public static final String FEMALE = "female";
     public static final String NON_BINARY = "non-binary";
-    public static final String LAST_MENSTRUAL_PERIOD = "lastMenstrualPeriod";
-    public static final String ESTIMATED_DELIVERY_DATE = "estimatedDeliveryDate";
-    public static final String DATE_OF_DELIVERY = "dateOfDelivery";
     public static final String BREATHING = "BREATHING";
-    public static final String VISIT_TYPE = "visitType";
-    public static final String VISIT_NUMBER = "visitNumber";
+
+    //VITAL OBSERVATION
     public static final String ANC_VISIT_NUMBER = "ancVisitNumber";
     public static final String PNC_VISIT_NUMBER = "pncVisitNumber";
-    public static final String NO_OF_NEONATES = "noOfNeonates";
-    public static final String NEONATE_PATIENT_ID = "neonatePatientId";
     public static final String CHILDHOOD_VISIT_NUMBER = "childhoodVisitNumber";
-    public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "pregnancyAncMedicalReview";
     public static final List<String> OBSERVATION_INTEGER_FIELDS = List.of(ANC_VISIT_NUMBER, PNC_VISIT_NUMBER,
             CHILDHOOD_VISIT_NUMBER
             , NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
             , DATE_OF_DELIVERY);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID);
-    public static final String NEONATE_MEDICAL_REVIEW = "neonateMedicalReview";
     public static final int MAX_LIMIT = 99999;
 
     //Query Params
@@ -280,12 +448,10 @@ public class Constants {
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true";
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
-    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
     public static final String PATIENT_PARAMS_NAME = "&name:contains=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";
     public static final String PATIENT_PARAMS_PATIENT_ID = "&patient-id-search=%s";
     public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
-    public static final String GET_PATIENT_WITH_OBSERVATION_PARAMS = "Observation?identifier=%s|%s&subject:_id=%s";
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
     public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
             "&status=preliminary";
@@ -303,11 +469,8 @@ public class Constants {
     public static final String GET_HOUSEHOLD_PARAMS = "Group?_id=%s&_count=%s";
     public static final String GET_ENCOUNTER_ID = "Encounter?_id=%s";
     public static final String GET_MEMBER_ID = "RelatedPerson?_id=%s";
-    public static final String GET_ENCOUNTER_BY_TYPE_ID = "Encounter?identifier=%s|%s&subject=%s&_sort=-_id&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s" +
             "&_count=1";
-    public static final String GET_LATEST_ENCOUNTER_WITH_VISIT_COUNT = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&participant=%s" +
-            "&_count=1&identifier=%s|%s";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_PATIENT_BY_MEMBER_ID = "Patient?link=%s";
@@ -333,20 +496,12 @@ public class Constants {
     public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
-    public static final String FHIR_ENCOUNTER_TYPE_ID = "mdtlabs.com/identifier";
-    public static final String UNDER_TWO_MONTHS = "under2months";
-    public static final String TITLE = "title";
     public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
     public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
             "&clinical-status:code=active&_count=9999";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?subject=Patient/%s&status=%s&_count=9999";
     public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s&subject=%s&_count=9999&_sort=-_id";
-    public static final String MEDICAL_REVIEW_UNDER_5_DETAILS_QUERY = "Observation?subject=Patient/%s&encounter=Encounter/%s&_count=9999";
-    public static final String ICCM_UNDER_2M = "iccm-under-2M";
-    public static final String UNDER_TWO_MONTHS_DIAGNOSIS = "UnderTwoMonths";
-    public static final String UNDER_FIVE_YEARS_DIAGNOSIS = "UnderFiveYears";
-    public static final String ICCM_ABOVE_2M_5Y = "iccm-2M-5Y";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
     public static final String KEY_CHILD_ENCOUNTER_ID = "childEncounterId";
     public static final String KEY_CHILD_PATIENT_REFERENCE = "childPatientReference";
@@ -356,29 +511,22 @@ public class Constants {
     public static final String CLINCAL_STATUS_DISPLAY_ACTIVE = "Active";
     public static final String CLINCAL_STATUS_CODE_INACTIVE = "inactive";
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
-    public static final String LATEST_PRESCRIBED_DATE = "Latest Prescribed date";
-    public static final String EXAMPLE_SYSTEM_URL = "http://example.org";
-    public static final String DATE_OF_REVIEW = "dateOfReview";
     public static final String TYPE = "type";
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
     public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
     public static final String GET_INVESTIGATION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
-    public static final String GET_PRESCRIPTION_BY_ENCOUNTER_QUERY = "MedicationRequest?encounter=Encounter/%s&status=%s&_count=9999&_sort=-_id";
     public static final String MEDICATION_REQUEST_HISTORY = "MedicationRequest/%s/_history?_count=9999";
     public static final String INVESTIGATION_HISTORY = "DiagnosticReport/%s/_history?_count=9999";
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
-    public static final String STRING_TRUE = "true";
-    public static final String DIFFICULTY_BREATHING = "Difficulty breathing";
-    public static final String RESCUSSITATED_PROBLEM = "Rescussitated (only shown if delayed and/or difficult breathing present)";
+
     public static final String PRESCRIBED = "Prescribed";
     public static final String INVESTIGATED = "Investigated";
     public static final String EVERYTHING = "$everything";
     public static final String MUAC_UPPER_CASE = "MUAC";
-    public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
-    public static final String MR_UNDER_FIVE_YEARS = "UnderFiveYears";
-    public static final String MR_UNDER_TWO_MONTHS = "UnderTwoMonths";
+
+    public static final String RMNCH_VISIT = "RMNCH_VISIT";
     public static final String RMNCH_VISIT_REASON = "%s Visit %s";
     public static final Map<String, String> RMNCH_VISIT_MAPPING = Map.of(ANC, ANC, PNC_MOTHER, PNC,
             PNC_NEONATE, PNC, CHILDHOOD_VISIT, CHILDHOOD);
@@ -402,6 +550,7 @@ public class Constants {
     public static final String FHIR_RESOURCE_OBSERVATION = "Observation";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
 
+    //AUTO close reasons
     public static final int PNC_VISIT_CLOSE_DAYS = 15;
     public static final int CHILD_VISIT_CLOSE_DAYS = 456;
     public static final String AUTO_CLOSE_CHILHOOD_REASON = "Auto Close(Child visit More than 456 Days)";
@@ -456,8 +605,10 @@ public class Constants {
             "&target:ServiceRequest.performer.identifier=%s&agent-role=TRANS";
     public static final String PERFORMANCE_QUERY_DATE_FILTER = "&recorded=ge%s&recorded=le%s";
     public static final String PERFORMANCE_QUERY_RELATED_PERSON = "RelatedPerson?_id=%s";
+
     public static final List<String> SKIP_STATUS_CATEGORY = new ArrayList<>(
             List.of(Constants.RMNCH_VISIT));
+    
     private Constants() {
 
     }

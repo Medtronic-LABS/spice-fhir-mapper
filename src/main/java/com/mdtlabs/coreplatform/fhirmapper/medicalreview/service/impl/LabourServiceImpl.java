@@ -26,7 +26,6 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
@@ -98,7 +97,7 @@ public class LabourServiceImpl implements LabourService {
         Observation observation = fhirAssessmentMapper.setObservation(motherDTO.getEncounter(),
                 Constants.LABOUR_DETAILS, Constants.LABOUR_DETAILS);
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDateAndTimeOfDelivery(),
-                CodeDetailsConstants.DATE_AND_TIME_OF_DELIVERY, observation.getComponent());
+                Constants.DATE_AND_TIME_OF_DELIVERY, observation.getComponent());
         fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.PNC_VISIT_NUMBER,
                 Constants.ONE, motherDTO.getEncounter().getPatientReference());
         if (!Objects.isNull(labourDTO.getDateAndTimeOfDelivery())) {
@@ -114,21 +113,21 @@ public class LabourServiceImpl implements LabourService {
                     labourDTO.getNeonatePatientId(), motherDTO.getEncounter().getPatientReference());
         }
         if (!Objects.isNull(labourDTO.getDeliveryByOther())) {
-            fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryByOther(), CodeDetailsConstants.DELIVERY_BY_OTHER,
+            fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryByOther(), Constants.DELIVERY_BY_OTHER,
                     observation.getComponent());
         }
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDateAndTimeOfLabourOnset(),
-                CodeDetailsConstants.DATE_AND_TIME_OF_LABOUR_ONSET, observation.getComponent());
-        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryType(), CodeDetailsConstants.DELIVERY_TYPE,
+                Constants.DATE_AND_TIME_OF_LABOUR_ONSET, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryType(), Constants.DELIVERY_TYPE,
                 observation.getComponent());
-        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryBy(), CodeDetailsConstants.DELIVERY_BY,
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryBy(), Constants.DELIVERY_BY,
                 observation.getComponent());
-        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryAt(), CodeDetailsConstants.DELIVERY_AT,
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryAt(), Constants.DELIVERY_AT,
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryStatus(),
-                CodeDetailsConstants.DELIVERY_STATUS, observation.getComponent());
+                Constants.DELIVERY_STATUS, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getNoOfNeoNates(),
-                CodeDetailsConstants.NO_OF_NEONATES, observation.getComponent());
+                Constants.NO_OF_NEONATES, observation.getComponent());
         patientService.updatePatientStatus(bundle, Boolean.FALSE, motherDTO.getEncounter().getProvenance(),
                 motherDTO.getEncounter().getPatientId(), null);
         return fhirAssessmentMapper.addObservationToBundle(observation, bundle,
@@ -170,11 +169,11 @@ public class LabourServiceImpl implements LabourService {
 
         observation.addHasMember(new Reference(createLabourMedicalReview(motherDTO, bundle)));
         fhirAssessmentMapper.createObservationComponent(motherDTO.getGeneralConditions(),
-                CodeDetailsConstants.GENERAL_CONDITION_OF_MOTHER, observation.getComponent());
+                Constants.GENERAL_CONDITION_OF_MOTHER, observation.getComponent());
         fhirAssessmentMapper.setQuantityToObservation(observation, new Quantity(motherDTO.getTtDoseTaken()),
-                Constants.TTDOSE);
+                Constants.TT_DOSE);
         fhirAssessmentMapper.createObservationComponent(motherDTO.getStateOfPerineum(),
-                CodeDetailsConstants.STATE_OF_THE_PERINEUM, observation.getComponent());
+                Constants.STATE_OF_THE_PERINEUM, observation.getComponent());
         Observation riskFactors = fhirAssessmentMapper.createSignsObservation(motherDTO.getRiskFactors(),
                 motherDTO.getEncounter(), Constants.RISK_FACTORS, null);
         if (!Objects.isNull(riskFactors)) {
@@ -189,7 +188,7 @@ public class LabourServiceImpl implements LabourService {
                     motherDTO.getEncounter().getProvenance());
             observation.addHasMember(new Reference(statusRef));
         }
-        fhirAssessmentMapper.createObservationComponent(motherDTO.getTear(), CodeDetailsConstants.TEAR,
+        fhirAssessmentMapper.createObservationComponent(motherDTO.getTear(), Constants.TEAR,
                 observation.getComponent());
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, motherDTO.getEncounter().getProvenance());
@@ -237,18 +236,18 @@ public class LabourServiceImpl implements LabourService {
             observation.addHasMember(new Reference(signsRef));
         }
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getNeonateOutcome(),
-                CodeDetailsConstants.NEONATE_OUTCOME, observation.getComponent());
-        fhirAssessmentMapper.createObservationComponent(neonateDTO.getBirthWeight(), CodeDetailsConstants.BIRTHWEIGHT,
+                Constants.NEONATE_OUTCOME, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(neonateDTO.getBirthWeight(), Constants.BIRTHWEIGHT,
                 observation.getComponent());
         fhirAssessmentMapper.createVitalObservation(bundle, neonateDTO.getEncounter(), Constants.WEIGHT,
                 neonateDTO.getBirthWeight(), neonateDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createBirthHistory(neonateDTO.getSigns(), neonateDTO.getBirthWeight(),
                 neonateDTO.getGestationalAge(), neonateDTO.getEncounter(), bundle);
 
-        fhirAssessmentMapper.createObservationComponent(neonateDTO.getGender().toLowerCase(), CodeDetailsConstants.GENDER,
+        fhirAssessmentMapper.createObservationComponent(neonateDTO.getGender().toLowerCase(), Constants.GENDER,
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getGestationalAge(),
-                CodeDetailsConstants.GESTATIONAL_AGE, observation.getComponent());
+                Constants.GESTATIONAL_AGE, observation.getComponent());
 
         if (!Objects.isNull(neonateDTO.getApgarScoreOneMinuteDTO())) {
             Observation apgarScoreOneMinute = fhirAssessmentMapper.createApgarObservationComponent(
@@ -281,7 +280,7 @@ public class LabourServiceImpl implements LabourService {
             observation.addHasMember(new Reference(apgarScoreRef));
         }
 
-        fhirAssessmentMapper.createObservationComponent(neonateDTO.getStateOfBaby(), CodeDetailsConstants.STATE_OF_BABY,
+        fhirAssessmentMapper.createObservationComponent(neonateDTO.getStateOfBaby(), Constants.STATE_OF_BABY,
                 observation.getComponent());
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, neonateDTO.getEncounter().getProvenance());
@@ -448,13 +447,13 @@ public class LabourServiceImpl implements LabourService {
      */
     private void setMotherDetailsFromObservationComponent(Observation observation, MotherDTO motherDTO) {
         observation.getComponent().forEach(component -> {
-            if (CodeDetailsConstants.TEAR.equals(component.getCode().getText())) {
+            if (Constants.TEAR.equals(component.getCode().getText())) {
                 motherDTO.setTear(component.getValueCodeableConcept().getText());
-            } else if (CodeDetailsConstants.STATE_OF_THE_PERINEUM.equals(component.getCode().getText())) {
+            } else if (Constants.STATE_OF_THE_PERINEUM.equals(component.getCode().getText())) {
                 motherDTO.setStateOfPerineum(component.getValueCodeableConcept().getText());
-            } else if (CodeDetailsConstants.GENERAL_CONDITION_OF_MOTHER.equals(component.getCode().getText())) {
+            } else if (Constants.GENERAL_CONDITION_OF_MOTHER.equals(component.getCode().getText())) {
                 motherDTO.setGeneralConditions(component.getValueCodeableConcept().getText());
-            } else if (Constants.TTDOSE.equals(component.getCode().getText())) {
+            } else if (Constants.TT_DOSE.equals(component.getCode().getText())) {
                 motherDTO.setTtDoseTaken(component.getValueQuantity().getValue().intValue());
             }
         });
@@ -470,21 +469,21 @@ public class LabourServiceImpl implements LabourService {
      */
     private void setLabourDetails(Observation observation, LabourDTO labourDTO) {
         observation.getComponent().forEach(component -> {
-            if (CodeDetailsConstants.DATE_AND_TIME_OF_DELIVERY.equals(component.getCode().getText())) {
+            if (Constants.DATE_AND_TIME_OF_DELIVERY.equals(component.getCode().getText())) {
                 labourDTO.setDateAndTimeOfDelivery(component.getValueDateTimeType().getValue());
-            } else if (CodeDetailsConstants.DATE_AND_TIME_OF_LABOUR_ONSET.equals(component.getCode().getText())) {
+            } else if (Constants.DATE_AND_TIME_OF_LABOUR_ONSET.equals(component.getCode().getText())) {
                 labourDTO.setDateAndTimeOfLabourOnset(component.getValueDateTimeType().getValue());
-            } else if (CodeDetailsConstants.DELIVERY_TYPE.equals(component.getCode().getText())) {
+            } else if (Constants.DELIVERY_TYPE.equals(component.getCode().getText())) {
                 labourDTO.setDeliveryType(component.getValueCodeableConcept().getText());
-            } else if (CodeDetailsConstants.DELIVERY_BY.equals(component.getCode().getText())) {
+            } else if (Constants.DELIVERY_BY.equals(component.getCode().getText())) {
                 labourDTO.setDeliveryBy(component.getValueCodeableConcept().getText());
-            } else if (CodeDetailsConstants.DELIVERY_AT.equals(component.getCode().getText())) {
+            } else if (Constants.DELIVERY_AT.equals(component.getCode().getText())) {
                 labourDTO.setDeliveryAt(component.getValueCodeableConcept().getText());
-            } else if (CodeDetailsConstants.DELIVERY_STATUS.equals(component.getCode().getText())) {
+            } else if (Constants.DELIVERY_STATUS.equals(component.getCode().getText())) {
                 labourDTO.setDeliveryStatus(component.getValueCodeableConcept().getText());
-            } else if (CodeDetailsConstants.NO_OF_NEONATES.equals(component.getCode().getText())) {
+            } else if (Constants.NO_OF_NEONATES.equals(component.getCode().getText())) {
                 labourDTO.setNoOfNeoNates(component.getValueQuantity().getValue().intValue());
-            } else if (CodeDetailsConstants.DELIVERY_BY_OTHER.equals(component.getCode().getText())) {
+            } else if (Constants.DELIVERY_BY_OTHER.equals(component.getCode().getText())) {
                 labourDTO.setDeliveryByOther(component.getValueCodeableConcept().getText());
             }
         });
@@ -662,15 +661,15 @@ public class LabourServiceImpl implements LabourService {
      */
     private void setNeonateDetailsFromObservationComponent(Observation observation, NeonateDTO neonateDTO) {
         observation.getComponent().forEach(component -> {
-            if (CodeDetailsConstants.NEONATE_OUTCOME.equals(component.getCode().getText())) {
+            if (Constants.NEONATE_OUTCOME.equals(component.getCode().getText())) {
                 neonateDTO.setNeonateOutcome(fhirUtils.getText(component.getValueCodeableConcept().getText()));
-            } else if (CodeDetailsConstants.GENDER.equals(component.getCode().getText())) {
+            } else if (Constants.GENDER.equals(component.getCode().getText())) {
                 neonateDTO.setGender(fhirUtils.getText(component.getValueCodeableConcept().getText()));
-            } else if (CodeDetailsConstants.BIRTHWEIGHT.equals(component.getCode().getText())) {
+            } else if (Constants.BIRTHWEIGHT.equals(component.getCode().getText())) {
                 neonateDTO.setBirthWeight(component.getValueQuantity().getValue().doubleValue());
-            } else if (CodeDetailsConstants.STATE_OF_BABY.equals(component.getCode().getText())) {
+            } else if (Constants.STATE_OF_BABY.equals(component.getCode().getText())) {
                 neonateDTO.setStateOfBaby(component.getValueCodeableConcept().getText());
-            } else if (CodeDetailsConstants.GESTATIONAL_AGE.equals(component.getCode().getText())) {
+            } else if (Constants.GESTATIONAL_AGE.equals(component.getCode().getText())) {
                 neonateDTO.setGestationalAge(component.getValueQuantity().getValue().intValue());
             }
         });
@@ -688,15 +687,15 @@ public class LabourServiceImpl implements LabourService {
     private APGARScoreDTO getAPGARScoreFromObservation(Observation observation, Integer min) {
         APGARScoreDTO apgarScoreDTO = new APGARScoreDTO();
         observation.getComponent().forEach(component -> {
-            if (CodeDetailsConstants.ACTIVITY.equals(component.getCode().getText())) {
+            if (Constants.ACTIVITY.equals(component.getCode().getText())) {
                 apgarScoreDTO.setActivity(component.getValueQuantity().getValue().intValue());
-            } else if (CodeDetailsConstants.PULSE.equals(component.getCode().getText())) {
+            } else if (Constants.PULSE.equals(component.getCode().getText())) {
                 apgarScoreDTO.setPulse(component.getValueQuantity().getValue().intValue());
-            } else if (CodeDetailsConstants.GRIMACE.equals(component.getCode().getText())) {
+            } else if (Constants.GRIMACE.equals(component.getCode().getText())) {
                 apgarScoreDTO.setGrimace(component.getValueQuantity().getValue().intValue());
-            } else if (CodeDetailsConstants.APPEARANCE.equals(component.getCode().getText())) {
+            } else if (Constants.APPEARANCE.equals(component.getCode().getText())) {
                 apgarScoreDTO.setAppearance(component.getValueQuantity().getValue().intValue());
-            } else if (CodeDetailsConstants.RESPIRATION.equals(component.getCode().getText())) {
+            } else if (Constants.RESPIRATION.equals(component.getCode().getText())) {
                 apgarScoreDTO.setRespiration(component.getValueQuantity().getValue().intValue());
             }
         });

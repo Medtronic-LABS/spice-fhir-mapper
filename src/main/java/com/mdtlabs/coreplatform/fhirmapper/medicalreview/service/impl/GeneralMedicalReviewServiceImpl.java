@@ -90,7 +90,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     public Map<String, String> createGeneralMedicalReview(GeneralMedicalReviewDTO generalMedicalReviewDTO) {
         fhirUtils.initiateCodesMap();
         generalMedicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
-        generalMedicalReviewDTO.getEncounter().setDiagnosisType(Constants.ABOVE_FIVE_YEARS);
+        generalMedicalReviewDTO.getEncounter().setDiagnosisType(Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //Create Patient
         patientService.setPatientReferenceInEncounterDetails(generalMedicalReviewDTO.getEncounter(), bundle);
@@ -184,7 +184,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 });
             } else if (ResourceType.Condition.equals(resourceType)) {
                 diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
-                        Constants.ABOVE_FIVE_YEARS));
+                        Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW));
             }
         });
         generalMedicalReviewDTO.setDiagnosis(diseases);

@@ -49,7 +49,6 @@ import org.springframework.stereotype.Component;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
@@ -690,7 +689,7 @@ public class FhirAssessmentMapper {
                                          String question) {
         if (!Objects.isNull(quantity)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question);
-            observationComponent.setValue(new Quantity().setValue(quantity).setUnit(CodeDetailsConstants.UNIT));
+            observationComponent.setValue(new Quantity().setValue(quantity));
             observation.addComponent(observationComponent);
         }
     }
@@ -955,14 +954,14 @@ public class FhirAssessmentMapper {
                                                        String identifier) {
         Observation observation = setObservation(encounterDetailsDTO, identifier, identifier);
         observation.setValue(new Quantity(apgarScoreDTO.getOneMinuteTotalScore()));
-        createObservationComponent(apgarScoreDTO.getActivity(), CodeDetailsConstants.ACTIVITY,
+        createObservationComponent(apgarScoreDTO.getActivity(), Constants.ACTIVITY,
                 observation.getComponent());
-        createObservationComponent(apgarScoreDTO.getPulse(), CodeDetailsConstants.PULSE, observation.getComponent());
-        createObservationComponent(apgarScoreDTO.getGrimace(), CodeDetailsConstants.GRIMACE,
+        createObservationComponent(apgarScoreDTO.getPulse(), Constants.PULSE, observation.getComponent());
+        createObservationComponent(apgarScoreDTO.getGrimace(), Constants.GRIMACE,
                 observation.getComponent());
-        createObservationComponent(apgarScoreDTO.getAppearance(), CodeDetailsConstants.APPEARANCE,
+        createObservationComponent(apgarScoreDTO.getAppearance(), Constants.APPEARANCE,
                 observation.getComponent());
-        createObservationComponent(apgarScoreDTO.getRespiration(), CodeDetailsConstants.RESPIRATION,
+        createObservationComponent(apgarScoreDTO.getRespiration(), Constants.RESPIRATION,
                 observation.getComponent());
         return observation;
     }
@@ -1216,7 +1215,7 @@ public class FhirAssessmentMapper {
         } else if (Constants.OBSERVATION_STRING_FIELDS.contains(observationDto.getType())) {
             observation.getValueStringType().setValue(observationDto.getStringValue());
         }
-        if (CodeDetailsConstants.HEIGHT.equals(observationDto.getType())) {
+        if (Constants.HEIGHT.equals(observationDto.getType())) {
             observation.setValue(new Quantity(observationDto.getHeight()));
         }
         if (Constants.BIRTH_HISTORY.equals(observationDto.getType())) {

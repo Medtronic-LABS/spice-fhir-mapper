@@ -9,6 +9,10 @@ package com.mdtlabs.coreplatform.fhirmapper.common;
  */
 public class TestConstants {
 
+    public static final String OWNED_HAND_WASHING_FACILITY_WITH_SOAP = "ownedHandWashingFacilityWithSoap";
+    public static final String OWNED_TREATED_BED_NET = "ownedTreatedBedNet";
+    public static final String OWNED_AN_IMPROVED_LATRINE = "ownedAnImprovedLatrine";
+    public static final String BED_NET_COUNT = "bedNetCount";
     public static final int TEN = 10;
     public static final Long ZERO = 0L;
     public static final Long ONE = 1L;

@@ -277,10 +277,12 @@ public class InvestigationServiceImpl implements InvestigationService {
                 .setReference(Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.FORWARD_SLASH)
                         .concat(labTestResult.getPerformedBy()));
         observation.setSubject(new Reference().setReference(patientId));
-        observation.getCode().setText(labTestResult.getName())
-                .addCoding().setDisplay(labTestResult.getName())
-                .setCode(labTestResult.getCodeDetails().getCode())
-                .setSystem(labTestResult.getCodeDetails().getUrl());
+        if (Objects.nonNull(labTestResult.getCodeDetails())) {
+            observation.getCode().setText(labTestResult.getName())
+                    .addCoding().setDisplay(labTestResult.getName())
+                    .setCode(labTestResult.getCodeDetails().getCode())
+                    .setSystem(labTestResult.getCodeDetails().getUrl());
+        }
         observation.setIssued(labTestResult.getTestedOn());
         if (Objects.nonNull(labTestResult.getResource())) {
             switch (labTestResult.getResource()) {
@@ -382,7 +384,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                 : null)))))));
         labTestResult.setUnit(observation.hasValueQuantity() ? observation.getValueQuantity().getUnit() : null);
         CodeableConcept code = observation.getCode();
-        if (Objects.nonNull(code)) {
+        if (Objects.nonNull(code) && code.hasCoding()) {
             labTestResult.setCodeDetails(new Code(code.getCoding().get(0).getCode(), code.getCoding().get(0).getSystem()));
         }
         return labTestResult;

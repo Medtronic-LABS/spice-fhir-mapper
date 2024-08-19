@@ -75,6 +75,8 @@ public class Constants {
     public static final String LACTATING = "Lactating";
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
             Constants.LACTATING);
+    public static final List<String> SKIP_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
+            Constants.LACTATING, Constants.POSTNATAL, Constants.RECOVERED);
     public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String PHONE_FHIR = "PHONE";
     public static final String FHIR_CODE_SYSTEM_V3_ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
@@ -308,6 +310,7 @@ public class Constants {
             "&_count=1&identifier=%s|%s";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
+    public static final String GET_PATIENT_BY_MEMBER_ID = "Patient?link=%s";
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
     public static final String ID_WHERE = "&_id=%s";
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";

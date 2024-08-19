@@ -89,6 +89,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     public Map<String, String> createGeneralMedicalReview(GeneralMedicalReviewDTO generalMedicalReviewDTO) {
         fhirUtils.initiateCodesMap();
         generalMedicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
+        generalMedicalReviewDTO.getEncounter().setDiagnosisType(Constants.ABOVE_FIVE_YEARS);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //Create Patient
         patientService.setPatientReferenceInEncounterDetails(generalMedicalReviewDTO.getEncounter(), bundle);
@@ -116,11 +117,6 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         }
 
         checkAndCloseRmnchDetails(generalMedicalReviewDTO, bundle);
-
-        bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
-                        resource -> fhirAssessmentMapper.setDiagnosis((Encounter) resource,
-                                generalMedicalReviewDTO.getEncounter().getPatientReference(), Constants.ABOVE_FIVE_YEARS));
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL),
                 Bundle.HTTPVerb.POST,
                 observation,

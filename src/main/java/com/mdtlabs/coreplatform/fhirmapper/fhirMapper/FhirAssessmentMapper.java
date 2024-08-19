@@ -540,6 +540,11 @@ public class FhirAssessmentMapper {
                     Constants.FORWARD_SLASH, encounterDetails.getProvenance().getUserId())));
             encounter.addParticipant(encounterParticipantComponent);
         }
+
+        //Set Diagnosis
+        if (!Objects.isNull(encounterDetails.getDiagnosisType())) {
+            setDiagnosis(encounter, encounterDetails.getPatientReference(), encounterDetails.getDiagnosisType());
+        }
         return encounter;
     }
 

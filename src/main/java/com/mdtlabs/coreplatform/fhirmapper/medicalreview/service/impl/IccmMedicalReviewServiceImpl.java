@@ -98,21 +98,16 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
     public Map<String, String> createMedicalReviewForUnder5years(UnderFiveIccmDTO request) {
         fhirUtils.initiateCodesMap();
         request.getEncounter().setType(Constants.MEDICAL_REVIEW);
+        request.getEncounter().setDiagnosisType(
+                request.getAssessmentName().equals(Constants.ICCM_UNDER_2M) ? Constants.UNDER_TWO_MONTHS_DIAGNOSIS :
+                        Constants.UNDER_FIVE_YEARS_DIAGNOSIS);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(request.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(request.getId(),
                 request.getEncounter(), request.getAssessmentName(), null, bundle);
         request.setId(encounterId);
-
         checkAndCloseRmnchDetails(request, bundle);
-
         createAssessment(request, bundle);
-        bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
-                        resource -> fhirAssessmentMapper.setDiagnosis((Encounter) resource,
-                                request.getEncounter().getPatientReference(),
-                                request.getAssessmentName().equals(Constants.ICCM_UNDER_2M) ?
-                                        Constants.UNDER_TWO_MONTHS_DIAGNOSIS : Constants.UNDER_FIVE_YEARS_DIAGNOSIS));
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);

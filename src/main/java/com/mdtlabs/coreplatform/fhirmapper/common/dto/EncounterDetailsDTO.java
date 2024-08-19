@@ -34,6 +34,8 @@ public class EncounterDetailsDTO {
 
     private String householdId;
 
+    private String diagnosisType;
+
     private Long followUpId;
 
     private ProvenanceDTO provenance;

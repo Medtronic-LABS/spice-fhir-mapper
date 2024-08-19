@@ -179,6 +179,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
     public Map<String, String> createMedicalReview(MedicalReviewPregnancyDTO medicalReviewDTO) {
         fhirUtils.initiateCodesMap();
         medicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
+        medicalReviewDTO.getEncounter().setDiagnosisType(Constants.ANC);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(medicalReviewDTO.getEncounter(), bundle);
         // medicalReviewDTO.setVisitNumber(medicalReviewDTO.getEncounter().getVisitNumber());
@@ -272,13 +273,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         patientService.updatePatientStatus(bundle,
                 Boolean.TRUE,
                 medicalReviewDTO.getEncounter().getProvenance(),
-                medicalReviewDTO.getEncounter().getPatientId(), null);
-
-        bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
-                        resource -> fhirAssessmentMapper.setDiagnosis((Encounter) resource,
-                                medicalReviewDTO.getEncounter().getPatientReference(), Constants.ANC));
-
+                medicalReviewDTO.getEncounter().getPatientId(), Boolean.TRUE);
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, medicalReviewDTO.getEncounter().getProvenance());
         medicalReviewDTO.getEncounter().setPatientReference(

@@ -107,6 +107,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     private Map<String, String> createPncMotherReview(PncMotherMedicalReviewDTO pncMedicalReviewDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         pncMedicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
+        pncMedicalReviewDTO.getEncounter().setDiagnosisType(Constants.PNC_MOTHER_MEDICAL_REVIEW_DIGANOSIS);
         patientService.setPatientReferenceInEncounterDetails(pncMedicalReviewDTO.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(pncMedicalReviewDTO.getId(),
                 pncMedicalReviewDTO.getEncounter(), Constants.PNC_MOTHER_MEDICAL_REVIEW, null, bundle);
@@ -174,10 +175,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 observation, bundle, pncMedicalReviewDTO.getEncounter().getProvenance());
         pncMedicalReviewDTO.getEncounter().setPatientReference(
                 fhirUtils.getIdFromResourceUrl(pncMedicalReviewDTO.getEncounter().getPatientReference()));
-        bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource.getResourceType() == ResourceType.Encounter).forEach(
-                        resource -> fhirAssessmentMapper.setDiagnosis((Encounter) resource,
-                                pncMedicalReviewDTO.getEncounter().getPatientReference(), Constants.PNC_MOTHER_MEDICAL_REVIEW_DIGANOSIS));
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {

@@ -128,6 +128,17 @@ public interface PatientService {
 
 
     /**
+     * Update patient overall status
+     * @param bundle Bundle object
+     * @param patientStatus patientStatus
+     * @param provenanceDTO ProvenanceDTO
+     * @param patientReference patientReference
+     */
+     void updatePatientOverallStatus(Bundle bundle, String patientStatus, ProvenanceDTO provenanceDTO,
+                                           String patientReference);
+
+
+    /**
      * Set patient reference in encounter details
      *
      * @param encounterDetails Encounter details DTO

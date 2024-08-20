@@ -69,6 +69,7 @@ public class CodeDetailsConstants {
     public static final String DEATH_OF_NEW_BORN = "deathOfNewBorn";
     public static final String LOW_BIRTH_WEIGHT = "lowBirthWeight";
     public static final String NEWBORN_REFERRED_TO_SBCU = "newbornReferredToSBCU";
+    public static final String BIRTH_PLAN_MADE = "birthPlanMade";
 
     public static final String MUAC = "MUAC";
     public static final String DEATH_OF_BABY = "deathOfBaby";

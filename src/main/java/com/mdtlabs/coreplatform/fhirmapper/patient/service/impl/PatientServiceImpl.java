@@ -1217,20 +1217,28 @@ public class PatientServiceImpl implements PatientService {
      */
     public void updatePatientStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
                                     String patientId, Boolean isActive) {
-        Patient patient = getPatientById(patientId);
-        if (Objects.nonNull(pregnancyStatus)) {
-            patient = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
+        Patient patient = null;
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof Patient) {
+                patient = (Patient) entry.getResource();
+                fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
+            }
         }
-        if (Objects.nonNull(isActive)) {
-            patient.setActive(isActive);
+        patient = Objects.isNull(patient) ? getPatientById(patientId) : patient;
+        if (Objects.nonNull(patient)) {
+            if (Objects.nonNull(pregnancyStatus)) {
+                patient = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
+            }
+            if (Objects.nonNull(isActive)) {
+                patient.setActive(isActive);
+            }
+            fhirUtils.setBundleUsingId(patient.getIdPart(),
+                    Constants.EMPTY_SPACE,
+                    Bundle.HTTPVerb.PUT,
+                    patient,
+                    bundle,
+                    provenanceDTO);
         }
-        fhirUtils.setBundleUsingId(patient.getIdPart(),
-                Constants.EMPTY_SPACE,
-                Bundle.HTTPVerb.PUT,
-                patient,
-                bundle,
-                provenanceDTO);
-
         RelatedPerson relatedPerson = householdService.getRelatedPersonByPatientId(patientId);
         if (Objects.nonNull(pregnancyStatus)) {
             relatedPerson = (RelatedPerson) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, relatedPerson);

@@ -902,6 +902,11 @@ public class AssessmentServiceImpl implements AssessmentService {
                 CodeDetailsConstants.TAKES_FANCIDAR_TABLETS,
                 assessment,
                 fancidarTabletStatus)));
+        String ironFloatTabletStatus = anc.getTakesIronFloatTablets() ? Constants.COMPLETED : Constants.UNKNOWN;
+        ancObservation.addPartOf(new Reference(createMedicationDispense(bundle,
+                CodeDetailsConstants.TAKES_IRON_FLOAT_TABLETS,
+                assessment,
+                ironFloatTabletStatus)));
         if (!Objects.isNull(anc.getAncSigns()) && !anc.getAncSigns().isEmpty()) {
             Observation observation =
                     fhirAssessmentMapper.createSignsObservation(anc.getAncSigns(),
@@ -959,6 +964,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(anc.getGestationalAge(),
                 CodeDetailsConstants.GESTATIONAL_AGE,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(anc.getBirthPlanMade(),
+                CodeDetailsConstants.BIRTH_PLAN_MADE,
                 componentComponents);
         return componentComponents;
     }

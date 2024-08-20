@@ -1143,6 +1143,10 @@ public class PatientServiceImpl implements PatientService {
                             pregnancyInfo.setPncVisitNo(observation.getValueIntegerType().getValue());
                             break;
                         case Constants.DATE_OF_DELIVERY:
+                            String type = observation.getIdentifier().stream()
+                                    .filter(identifier -> FhirIdentifierConstants.TYPE_SYSTEM_URL.equals(identifier.getSystem()))
+                                    .map(Identifier::getValue).findFirst().orElse(Constants.EMPTY_SPACE);
+                            pregnancyInfo.setIsDeliveryAtHome(Constants.ASSESSMENT.equals(type));
                             pregnancyInfo.setDateOfDelivery(observation.getValueDateTimeType().getValue());
                             break;
                         case Constants.NO_OF_NEONATES:

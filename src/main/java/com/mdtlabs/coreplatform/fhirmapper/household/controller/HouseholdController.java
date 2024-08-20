@@ -186,4 +186,19 @@ public class HouseholdController {
         return householdService.getHouseholdMemberById(request.getMemberId());
     }
 
+    /**
+     * Retrieves a household member by patient ID.
+     * <p>
+     * Given a household member patient ID, this method retrieves the corresponding household member object.
+     * It utilizes the {@link HouseholdService} to fetch the household member data from the database.
+     * </p>
+     *
+     * @param request The patient ID of the household member to retrieve.
+     * @return The {@link HouseholdMemberDTO} object corresponding to the given ID.
+     */
+    @PostMapping("/member/patient-id")
+    public HouseholdMemberDTO getHouseholdMemberByPatientId(@RequestBody RequestDTO request) {
+        return householdService.getHouseholdMemberByPatientId(request.getPatientId());
+    }
+
 }

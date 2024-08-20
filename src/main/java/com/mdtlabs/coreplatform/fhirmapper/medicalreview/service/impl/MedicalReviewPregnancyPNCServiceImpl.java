@@ -126,7 +126,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     pncMedicalReviewDTO.getEncounter().getProvenance());
         }
 
-        if (!Boolean.FALSE.equals(pncMedicalReviewDTO.getIsMotherAlive())) {
+        if (Boolean.FALSE.equals(pncMedicalReviewDTO.getIsMotherAlive())) {
             patientService.handlePatientDeath(Constants.PNC_MOTHER_MEDICAL_REVIEW, bundle, pncMedicalReviewDTO.getEncounter().getMemberId(),
                     encounterId, pncMedicalReviewDTO.getEncounter().getProvenance());
         } else if (pncMedicalReviewDTO.getEncounter().getVisitNumber() == Constants.ONE) {

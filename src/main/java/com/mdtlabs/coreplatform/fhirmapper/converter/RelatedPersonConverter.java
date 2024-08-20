@@ -68,12 +68,14 @@ public class RelatedPersonConverter {
         if (Objects.nonNull((bioDataDTO.getMiddleName()))) {
             relatedPerson.addName().addGiven(bioDataDTO.getMiddleName());
         }
-        if (Objects.nonNull(bioDataDTO.getPhoneNumber())) {
+        if (Objects.nonNull(bioDataDTO.getPhoneNumber())
+                && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
             relatedPerson.setTelecom(new ArrayList<>());
             relatedPerson.addTelecom()
                     .setSystem(ContactPoint.ContactPointSystem.PHONE)
                     .setValue(bioDataDTO.getPhoneNumber())
-                    .setUse(ContactPoint.ContactPointUse.MOBILE);
+                    .setUse(this.commonConverter
+                            .getFhirPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory().toLowerCase()));
         }
 
         if (Objects.nonNull(bioMetricsDTO.getGender())) {
@@ -86,7 +88,7 @@ public class RelatedPersonConverter {
         if (Objects.nonNull(dateOfBirth)) {
             relatedPerson.setBirthDate(dateOfBirth);
         } else {
-            relatedPerson.setBirthDate(commonConverter.calculateBirthDate(new Date(), bioMetricsDTO.getAge().intValue()));
+            relatedPerson.setBirthDate(commonConverter.calculateBirthDate(new Date(), bioMetricsDTO.getAge()));
         }
         return relatedPerson;
     }

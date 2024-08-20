@@ -5,10 +5,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
@@ -88,6 +90,14 @@ public class CommonConverter {
                 bmiQuantity.setValue(bioMetricsDTO.getBmi());
                 bmiQuantity.setUnit(FhirConstants.KG_PER_M2_CODE);
                 observation.setValue(bmiQuantity);
+
+                if (Objects.nonNull(bioMetricsDTO.getBmiCategory())) {
+                    Observation.ObservationComponentComponent
+                            bmiComponent = new Observation.ObservationComponentComponent();
+                    bmiComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.BMI_CATEGORY_KEY));
+                    bmiComponent.setValue(new StringType(bioMetricsDTO.getBmiCategory()));
+                    observation.addComponent(bmiComponent);
+                }
             }
             default -> Logger.logInfo(type);
         }
@@ -126,6 +136,39 @@ public class CommonConverter {
     }
 
     /**
+     * <p>
+     * Converts to FHIR Observation based on given patient risk details
+     * </p>
+     *
+     * @param riskDetailsRequestDTO The patient risk details to convert.
+     * @param date                  The observation recorded date.
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    public Observation createRiskDetailsObservation(
+            RiskDetailsRequestDTO riskDetailsRequestDTO,
+            Date date) {
+        Observation riskObservation = new Observation();
+        riskObservation.setStatus(Observation.ObservationStatus.FINAL);
+        riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_DETAILS_KEY));
+
+        for (Map.Entry<String, String> entry :
+                riskDetailsRequestDTO.getRiskDetails().entrySet()) {
+            Observation.ObservationComponentComponent
+                    riskComponent = new Observation.ObservationComponentComponent();
+            riskComponent.getCode().setText(entry.getKey());
+            riskComponent.setValue(new StringType(entry.getValue()));
+            riskObservation.addComponent(riskComponent);
+        }
+        if (Objects.nonNull(date)) {
+            riskObservation.setEffective(new DateTimeType(date));
+        } else {
+            riskObservation.setEffective(new DateTimeType());
+        }
+        return riskObservation;
+    }
+
+    /**
      * Converts to FHIR Observation based on given suicide screener details
      *
      * @param suicideScreener The suicide screener questions and answers.
@@ -156,15 +199,19 @@ public class CommonConverter {
      * Converts to FHIR Observation based on given substance abuse details
      *
      * @param substanceAbuse The substance abuse questions and answers.
+     * @param cageAid        The used substance id
      * @param date           The observation recorded date.
      *
      * @return Converted FHIR Observation entity.
      */
     public Observation createSubstanceAbuseObservation(
             Map<String, String> substanceAbuse,
+            Double cageAid,
             Date date) {
         Observation substanceAbuseObservation = new Observation();
         substanceAbuseObservation.setStatus(Observation.ObservationStatus.FINAL);
+        substanceAbuseObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.SUBSTANCE_ABUSE_KEY));
+        substanceAbuseObservation.setValue(new StringType(cageAid.toString()));
 
         for (Map.Entry<String, String> entry : substanceAbuse.entrySet()) {
             if (entry.getValue().equalsIgnoreCase(Constants.YES)) {
@@ -576,5 +623,33 @@ public class CommonConverter {
             default -> Logger.logInfo(substanceAbuseQuestion);
         }
         observation.addComponent(component);
+    }
+
+    /**
+     * <p>
+     * Get FHIR Contact Point Use entity based on
+     * given mobile number category
+     * </p>
+     *
+     * @param phoneNumberCategory  The category of the mobile number.
+     * @return  The FHIR ContactPointUse entity
+     *
+     */
+    public ContactPoint.ContactPointUse getFhirPhoneNumberCategory(String phoneNumberCategory) {
+        switch (phoneNumberCategory) {
+            case Constants.PERSONAL -> {
+                return ContactPoint.ContactPointUse.MOBILE;
+            }
+            case Constants.FAMILY_MEMBER -> {
+                return ContactPoint.ContactPointUse.HOME;
+            }
+            case Constants.FRIEND -> {
+                return ContactPoint.ContactPointUse.TEMP;
+            }
+            default -> {
+                Logger.logInfo(phoneNumberCategory);
+                return null;
+            }
+        }
     }
 }

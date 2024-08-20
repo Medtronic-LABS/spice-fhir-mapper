@@ -22,6 +22,7 @@ public class MetaCodeConstants {
     public static final String AVERAGE_SYSTOLIC_BLOOD_PRESSURE = "Average Systolic Blood Pressure";
     public static final String SUICIDAL_SCREENER = "Suicide Screener";
     public static final String SUBSTANCE_ABUSE = "Substance Abuse";
+    public static final String RISK_DETAILS = "Risk Details";
     public static final String PULSE = "Pulse";
     public static final String PULSE_KEY = "pulse";
     public static final String BLOOD_GLUCOSE = "bloodGlucose";
@@ -105,6 +106,7 @@ public class MetaCodeConstants {
     public static final String HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING_KEY = "haveYouThoughtOf/ContemplatingEndingYourLifeOrNotWorthLiving?";
 
     // Substance Abuse question keys
+    public static final String SUBSTANCE_ABUSE_KEY = "substanceAbuse";
     public static final String DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE_KEY = "doYouTakeAlcoholOrAnyOtherSubstance?";
     public static final String HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE_KEY = "haveYouEverFeltYouOughtToCutDownOnYourDrinkingOrDrugUse?";
     public static final String HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE_KEY = "haveYouFeltBadOrGuiltyAboutYourDrinkingOrDrugUse?";
@@ -138,4 +140,6 @@ public class MetaCodeConstants {
     public static final String WEIGHT_KEY = "weight";
     public static final String REGULAR_SMOKER_KEY = "areYouaRegularSmokerOrHaveYouBeenaRegularSmokerInThePast12Months";
     public static final String BMI_KEY = "bmi";
+    public static final String BMI_CATEGORY_KEY = "bmiCategory";
+    public static final String RISK_DETAILS_KEY = "riskDetails";
 }

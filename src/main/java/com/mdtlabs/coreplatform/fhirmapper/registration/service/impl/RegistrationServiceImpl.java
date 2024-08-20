@@ -36,6 +36,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationService;
@@ -52,6 +53,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     private final RestApiUtil restApiUtil;
     private final FhirUtils fhirUtils;
+    private final CommonConverter commonConverter;
 
 
     private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s&identifier=%s|%s";
@@ -59,9 +61,10 @@ public class RegistrationServiceImpl implements RegistrationService {
 
 
     public RegistrationServiceImpl(RestApiUtil restApiUtil,
-                                    FhirUtils fhirUtils) {
+                                    FhirUtils fhirUtils, CommonConverter commonConverter) {
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
+        this.commonConverter = commonConverter;
     }
 
     /**
@@ -233,8 +236,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         ContactPoint contactPoint = new ContactPoint();
         contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
         contactPoint.setValue(phoneNumber);
-        //Add Phone number Category
-        contactPoint.setUse(ContactPoint.ContactPointUse.MOBILE);
+        contactPoint.setUse(commonConverter.getFhirPhoneNumberCategory(phoneNumberCategory.toLowerCase()));
         return contactPoint;
     }
 

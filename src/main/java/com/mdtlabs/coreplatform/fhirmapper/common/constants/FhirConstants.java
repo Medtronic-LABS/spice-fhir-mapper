@@ -25,7 +25,7 @@ public class FhirConstants {
     public static final String SUICIDE_SCREENER_IDENTIFIER_URL = "urn:uuid:suicide-screener";
     public static final String SUBSTANCE_ABUSE_IDENTIFIER_URL = "urn:uuid:substance-abuse";
     public static final String REGULAR_SMOKER_IDENTIFIER_URL = "urn:uuid:regular-smoker";
-    public static final String COMMON_IDENTIFIER_URL = "urn:uuid:common";
+    public static final String RISK_DETAILS_IDENTIFIER_URL = "urn:uuid:risk-details";
     public static final String LOCATION_IDENTIFIER_URL = "urn:uuid:location";
     public static final String QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:questionnaire-response";
 
@@ -68,6 +68,11 @@ public class FhirConstants {
     public static final String STATUS = "status";
     public static final String SCREENED = "SCREENED";
     public static final String ENROLLED = "ENROLLED";
+    public static final String CVD_RISK_LEVEL = "cvdRiskLevel";
+    public static final String CVD_RISK_SCORE_DISPLAY = "cvdRiskScoreDisplay";
+    public static final String CVD_RISK_SCORE = "cvdRiskScore";
+    public static final String PHQ4_RISK_LEVEL = "phq4RiskLevel";
+
 
     // gender
     public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");

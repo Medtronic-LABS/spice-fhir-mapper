@@ -61,12 +61,14 @@ public class PatientConverter {
         if (Objects.nonNull((bioDataDTO.getMiddleName()))) {
             patient.addName().addGiven(bioDataDTO.getMiddleName());
         }
-        if (Objects.nonNull(bioDataDTO.getPhoneNumber())) {
+        if (Objects.nonNull(bioDataDTO.getPhoneNumber())
+                && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
             patient.setTelecom(new ArrayList<>());
             patient.addTelecom()
                     .setSystem(ContactPoint.ContactPointSystem.PHONE)
                     .setValue(bioDataDTO.getPhoneNumber())
-                    .setUse(ContactPoint.ContactPointUse.MOBILE);
+                    .setUse(this.commonConverter
+                            .getFhirPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory().toLowerCase()));
         }
         if (Objects.nonNull(bioMetricsDTO.getGender())) {
             Enumerations.AdministrativeGender gender = FhirConstants.GENDER_LIST.contains(bioMetricsDTO.getGender().toUpperCase())
@@ -77,7 +79,7 @@ public class PatientConverter {
         if (Objects.nonNull(dateOfBirth)) {
             patient.setBirthDate(dateOfBirth);
         } else {
-            patient.setBirthDate(commonConverter.calculateBirthDate(new Date(), bioMetricsDTO.getAge().intValue()));
+            patient.setBirthDate(commonConverter.calculateBirthDate(new Date(), bioMetricsDTO.getAge()));
         }
         return patient;
     }

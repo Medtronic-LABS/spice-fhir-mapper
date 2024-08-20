@@ -43,7 +43,7 @@ public interface InvestigationService {
      * @param response response reference
      * @return response of the investigation details
      */
-    Map<String, String> updateInvestigationRequest(LabTestDTO labTestDTO, Bundle bundle, String encounterId,
+    Bundle updateInvestigationRequest(LabTestDTO labTestDTO, Bundle bundle, String encounterId,
                                                    ProvenanceDTO provenance, Map<String, String> response);
 
     /**

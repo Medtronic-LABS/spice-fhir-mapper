@@ -119,13 +119,16 @@ public class InvestigationServiceImpl implements InvestigationService {
         Map<String, String> response = new HashMap<>();
         for (LabTestDTO labTest : labTestRequest.getLabTests()) {
             labTest.setPatientId(labTestRequest.getEncounter().getPatientReference());
-            response = Objects.isNull(labTest.getId())
+            bundle = Objects.isNull(labTest.getId())
                     ? createInvestigation(labTest, bundle,
                     labTestRequest.getEncounter().getProvenance(), encounterId, response)
                     : updateInvestigationRequest(labTest, bundle,
                     encounterId, labTestRequest.getEncounter().getProvenance(), response);
         }
-        return response;
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
+                restApiUtil.constructRequestEntity(bundle));
+        Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        return mapResponseDetails(fhirResponse, response, encounterId, labTestRequest.getLabTests().getFirst().getPatientId());
     }
 
     /**
@@ -140,7 +143,7 @@ public class InvestigationServiceImpl implements InvestigationService {
      * @param response response object reference
      * @return response of the given investigation details
      */
-    private Map<String, String> createInvestigation(LabTestDTO labTest, Bundle bundle, ProvenanceDTO provenanceDTO,
+    private Bundle createInvestigation(LabTestDTO labTest, Bundle bundle, ProvenanceDTO provenanceDTO,
                                                     String encounterId, Map<String, String> response) {
         String uuid = fhirUtils.getUniqueId();
             String id = StringUtil.concatString( Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT,
@@ -158,12 +161,8 @@ public class InvestigationServiceImpl implements InvestigationService {
                     labTestResult.setId(observationId);
                 }
             }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                restApiUtil.constructRequestEntity(bundle));
-        Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        labTest.setId(fhirResponse.getOrDefault(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT, null).getFirst());
-        return mapResponseDetails(fhirResponse, response, encounterId, labTest.getPatientId());
-    }
+            return bundle;
+        }
 
     /**
      *
@@ -193,7 +192,7 @@ public class InvestigationServiceImpl implements InvestigationService {
      *
      */
     @Override
-    public Map<String, String> updateInvestigationRequest(LabTestDTO labTestDTO, Bundle bundle, String encounterId,
+    public Bundle updateInvestigationRequest(LabTestDTO labTestDTO, Bundle bundle, String encounterId,
                                              ProvenanceDTO provenance, Map<String, String> response){
         if (Objects.isNull(labTestDTO.getLabTestResults()) && labTestDTO.getLabTestResults().isEmpty()) {
             throw new SpiceValidation(1009);
@@ -211,10 +210,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         fhirUtils.setBundle(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT.concat(Constants.FORWARD_SLASH)
                         .concat(labTestDTO.getId()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
                 diagnosticReport, bundle, provenance);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                restApiUtil.constructRequestEntity(bundle));
-        return mapResponseDetails(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody()),
-                response, encounterId, labTestDTO.getPatientId());
+        return bundle;
     }
 
     /**

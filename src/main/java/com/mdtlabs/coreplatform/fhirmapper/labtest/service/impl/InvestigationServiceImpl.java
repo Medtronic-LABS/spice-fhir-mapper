@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -112,12 +113,17 @@ public class InvestigationServiceImpl implements InvestigationService {
      */
     @Override
     public Map<String, String> createOrUpdateInvestigation(LabTestRequestDTO labTestRequest) {
+        List<LabTestDTO> labTests = Objects.nonNull(labTestRequest.getLabTests()) ?
+                labTestRequest.getLabTests() : new ArrayList<>();
+        if (labTests.isEmpty()) {
+            throw new DataNotAcceptableException(1014);
+        }
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(labTestRequest.getEncounter(), bundle);
         createEncounter(labTestRequest.getEncounter(), bundle);
         String encounterId = labTestRequest.getEncounter().getId();
         Map<String, String> response = new HashMap<>();
-        for (LabTestDTO labTest : labTestRequest.getLabTests()) {
+        for (LabTestDTO labTest : labTests) {
             labTest.setPatientId(labTestRequest.getEncounter().getPatientReference());
             bundle = Objects.isNull(labTest.getId())
                     ? createInvestigation(labTest, bundle,
@@ -128,7 +134,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
                 restApiUtil.constructRequestEntity(bundle));
         Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        return mapResponseDetails(fhirResponse, response, encounterId, labTestRequest.getLabTests().getFirst().getPatientId());
+        return mapResponseDetails(fhirResponse, response, encounterId, labTestRequest.getEncounter().getPatientId());
     }
 
     /**
@@ -194,19 +200,20 @@ public class InvestigationServiceImpl implements InvestigationService {
     @Override
     public Bundle updateInvestigationRequest(LabTestDTO labTestDTO, Bundle bundle, String encounterId,
                                              ProvenanceDTO provenance, Map<String, String> response){
-        if (Objects.isNull(labTestDTO.getLabTestResults()) && labTestDTO.getLabTestResults().isEmpty()) {
-            throw new SpiceValidation(1009);
-        }
         Bundle diagnosticReportBundle = restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY,
                 labTestDTO.getId()));
         DiagnosticReport diagnosticReport = (DiagnosticReport) diagnosticReportBundle.getEntryFirstRep().getResource();
-        labTestDTO.getLabTestResults().stream().forEach(labTestResultDTO -> {
-            String observationId = createObservation(labTestResultDTO, encounterId, provenance,
-                    labTestDTO.getPatientId(), bundle);
-            DateTimeType effectiveTime = new DateTimeType(labTestDTO.getTestedOn());
-            diagnosticReport.setEffective(effectiveTime);
-            diagnosticReport.addResult(new Reference(observationId));
-        });
+        diagnosticReport.setSubject(new Reference(labTestDTO.getPatientId()));
+        diagnosticReport.setEncounter(new Reference(encounterId));
+        if (Objects.nonNull(labTestDTO.getLabTestResults()) && !labTestDTO.getLabTestResults().isEmpty()) {
+            labTestDTO.getLabTestResults().forEach(labTestResultDTO -> {
+                String observationId = createObservation(labTestResultDTO, encounterId, provenance,
+                        labTestDTO.getPatientId(), bundle);
+                DateTimeType effectiveTime = new DateTimeType(labTestDTO.getTestedOn());
+                diagnosticReport.setEffective(effectiveTime);
+                diagnosticReport.addResult(new Reference(observationId));
+            });
+        }
         fhirUtils.setBundle(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT.concat(Constants.FORWARD_SLASH)
                         .concat(labTestDTO.getId()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
                 diagnosticReport, bundle, provenance);
@@ -475,12 +482,12 @@ public class InvestigationServiceImpl implements InvestigationService {
         String investigationUrl = String.format(Constants.INVESTIGATION_LIST_PARAMS, requestDTO.getPatientReference(),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
         Bundle investigationBundle = restApiUtil.getBatchRequest(investigationUrl);
-        List<String> medicationIds = investigationBundle.getEntry().stream()
+        List<String> investigationIds = investigationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(DiagnosticReport.class::isInstance)
                 .map(resource -> resource.getIdPart())
                 .collect(Collectors.toList());
-        labTestHistoryDTO.setInvestigations(getInvestigationHistoryByInvestigatedIds(medicationIds, requestDTO.getEncounterId()));
+        labTestHistoryDTO.setInvestigations(getInvestigationHistoryByInvestigatedIds(investigationIds, requestDTO.getEncounterId()));
 
         return labTestHistoryDTO;
     }
@@ -503,7 +510,6 @@ public class InvestigationServiceImpl implements InvestigationService {
                     LabTestDTO labTestDTO = mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.FALSE);
                     investigations.add(labTestDTO);
                 }
-
             }
         }
         return investigations;

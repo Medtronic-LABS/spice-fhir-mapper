@@ -1221,23 +1221,30 @@ public class PatientServiceImpl implements PatientService {
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (entry.getResource() instanceof Patient) {
                 patient = (Patient) entry.getResource();
-                fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
+                if (Objects.nonNull(pregnancyStatus)) {
+                    patient = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
+                }
+                if (Objects.nonNull(isActive)) {
+                    patient.setActive(isActive);
+                }
             }
         }
-        patient = Objects.isNull(patient) ? getPatientById(patientId) : patient;
-        if (Objects.nonNull(patient)) {
-            if (Objects.nonNull(pregnancyStatus)) {
-                patient = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
+        if (Objects.isNull(patient)) {
+            patient = getPatientById(patientId);
+            if (Objects.nonNull(patient)) {
+                if (Objects.nonNull(pregnancyStatus)) {
+                    patient = (Patient) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, patient);
+                }
+                if (Objects.nonNull(isActive)) {
+                    patient.setActive(isActive);
+                }
+                fhirUtils.setBundleUsingId(patient.getIdPart(),
+                        Constants.EMPTY_SPACE,
+                        Bundle.HTTPVerb.PUT,
+                        patient,
+                        bundle,
+                        provenanceDTO);
             }
-            if (Objects.nonNull(isActive)) {
-                patient.setActive(isActive);
-            }
-            fhirUtils.setBundleUsingId(patient.getIdPart(),
-                    Constants.EMPTY_SPACE,
-                    Bundle.HTTPVerb.PUT,
-                    patient,
-                    bundle,
-                    provenanceDTO);
         }
         RelatedPerson relatedPerson = householdService.getRelatedPersonByPatientId(patientId);
         if (Objects.nonNull(pregnancyStatus)) {

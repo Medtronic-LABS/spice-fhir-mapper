@@ -1544,35 +1544,21 @@ public class PatientServiceImpl implements PatientService {
      */
     public void updatePatientOverallStatus(Bundle bundle, String patientStatus, ProvenanceDTO provenanceDTO,
                                            String memberId) {
-
-       Patient patient = findPatientInBundle(bundle);
-
-        if (Objects.isNull(patient)) {
-            patient = fetchPatientByMemberId(memberId);
-        }
-
-        if (Objects.nonNull(patient)) {
-            setPatientOverallStatus(patient.getIdentifier(), patientStatus);
-            fhirUtils.setBundleUsingId(patient.getIdPart(), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, patient, bundle,
-                    provenanceDTO);
-        }
-    }
-
-    /**
-     * Get patient details by patient reference
-     *
-     * @param bundle Bundle object
-     * @return Patient
-     */
-    private Patient findPatientInBundle(Bundle bundle) {
-        if (Objects.nonNull(bundle)) {
-            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-                if (entry.getResource() instanceof Patient) {
-                    return (Patient) entry.getResource();
-                }
+        Patient patient = null;
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof Patient) {
+                patient = (Patient) entry.getResource();
+                setPatientOverallStatus(patient.getIdentifier(), patientStatus);
             }
         }
-        return null;
+        if (Objects.isNull(patient)) {
+            patient = fetchPatientByMemberId(memberId);
+            if (Objects.nonNull(patient)) {
+                setPatientOverallStatus(patient.getIdentifier(), patientStatus);
+                fhirUtils.setBundleUsingId(patient.getIdPart(), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, patient, bundle,
+                        provenanceDTO);
+            }
+        }
     }
 
     /**

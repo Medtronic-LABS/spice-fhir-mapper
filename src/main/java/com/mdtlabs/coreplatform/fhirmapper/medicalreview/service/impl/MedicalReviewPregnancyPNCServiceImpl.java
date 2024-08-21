@@ -269,7 +269,15 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 !Objects.isNull(pncMedicalReviewDTO.getCordExamination())) {
             createPhysicalExaminationQuestion(pncMedicalReviewDTO, observation, bundle);
         }
-
+        if (Boolean.FALSE.equals(pncMedicalReviewDTO.getIsChildAlive())) {
+            patientService.updatePatientStatus(bundle,
+                    null,
+                    pncMedicalReviewDTO.getEncounter().getProvenance(),
+                    pncMedicalReviewDTO.getEncounter().getPatientId(),
+                    Boolean.FALSE);
+            patientService.handlePatientDeath(Constants.PNC_CHILD_MEDICAL_REVIEW, bundle, pncMedicalReviewDTO.getEncounter().getMemberId(),
+                    encounterId, pncMedicalReviewDTO.getEncounter().getProvenance());
+        }
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, pncMedicalReviewDTO.getEncounter().getProvenance());
         pncMedicalReviewDTO.getEncounter().setPatientReference(
@@ -289,15 +297,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
                         response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(pncMedicalReviewDTO.getEncounter().getPatientReference()));
-        if (Boolean.FALSE.equals(pncMedicalReviewDTO.getIsChildAlive())) {
-            patientService.updatePatientStatus(bundle,
-                    null,
-                    pncMedicalReviewDTO.getEncounter().getProvenance(),
-                    pncMedicalReviewDTO.getEncounter().getPatientId(),
-                    Boolean.FALSE);
-            patientService.handlePatientDeath(Constants.PNC_CHILD_MEDICAL_REVIEW, bundle, pncMedicalReviewDTO.getEncounter().getMemberId(),
-                    encounterId, pncMedicalReviewDTO.getEncounter().getProvenance());
-        }
 
     }
 

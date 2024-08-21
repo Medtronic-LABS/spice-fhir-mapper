@@ -34,9 +34,9 @@ public class CommonUtils {
     public static String birthWeight(Double kg) {
         Integer grams = (int) (kg * 1000);
         return switch (grams) {
-            case Integer g when g < 1000 -> Constants.LBW;
+            case Integer g when g < 1000 -> Constants.ELBW;
             case Integer g when g < 1500 -> Constants.VLBW;
-            case Integer g when g < 2500 -> Constants.ELBW;
+            case Integer g when g < 2500 -> Constants.LBW;
             case Integer g when g >= 2500 && g <= 4000 -> Constants.NBW;
             case Integer g when g > 4000 -> Constants.HBW;
             default -> null;

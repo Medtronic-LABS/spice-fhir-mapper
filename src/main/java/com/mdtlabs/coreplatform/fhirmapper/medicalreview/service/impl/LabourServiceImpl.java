@@ -33,6 +33,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
@@ -328,7 +329,16 @@ public class LabourServiceImpl implements LabourService {
         HouseholdMemberDTO householdMemberDTO = motherNeonateDTO.getChild();
         householdMemberDTO.setHouseholdHeadRelationship(
                 relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
-        householdMemberDTO.setHouseholdId(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId());
+        if (Objects.nonNull(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId())) {
+            householdMemberDTO.setHouseholdId(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId());
+
+            HouseholdDTO householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
+            int relatedPersonCount = householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId());
+            if (householdDTO.getNoOfPeople() == relatedPersonCount) {
+                householdDTO.setNoOfPeople(householdDTO.getNoOfPeople() + Constants.ONE);
+                householdService.updateHousehold(householdDTO);
+            }
+        }
         householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
         return householdMemberDTO;
     }

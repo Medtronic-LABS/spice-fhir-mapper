@@ -151,4 +151,12 @@ public interface HouseholdService {
      * @return - HouseholdDTO
      */
     HouseholdDTO getHouseholdById(String id);
+
+    /**
+     * Get RelatedPerson count by Household id
+     *
+     * @param householdId - Household id
+     * @return - RelatedPerson count
+     */
+    int getRelatedPersonCountByHouseholdId(String householdId);
 }

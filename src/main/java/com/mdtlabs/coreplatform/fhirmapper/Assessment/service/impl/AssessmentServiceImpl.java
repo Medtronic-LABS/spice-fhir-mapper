@@ -341,7 +341,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
             handleMiscarriage(assessmentDTO, bundle, memberId, encounterId, provenance);
         } else if (visitNumber == Constants.ONE) {
-            handleFirstVisit(bundle, memberId, encounterId, provenance, assessmentType);
+            handleFirstVisit(bundle, memberId, encounterId, isPregnant, assessmentDTO);
         } else {
             handleSubsequentVisit(assessmentDTO, bundle, isPregnant, visitNumber, assessmentType);
         }
@@ -381,27 +381,30 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle         Bundle Object
      * @param memberId       MemberId
      * @param encounterId    EncounterId
-     * @param provenance     provenanceDetails
+     * @param assessment     provenanceDetails
      */
-    private void handleFirstVisit(Bundle bundle, String memberId, String encounterId, ProvenanceDTO provenance,
-                                  String assessmentType) {
+    private void handleFirstVisit(Bundle bundle, String memberId, String encounterId, Boolean isPregnant,
+                                  AssessmentDTO assessment) {
         PregnancyInfo pregnancyInfo = getPatientVitals(memberId);
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setMemberId(memberId);
         requestDTO.setEncounterId(encounterId);
-        requestDTO.setProvenance(provenance);
-        requestDTO.setClosedEncounterType(assessmentType);
-        if (Constants.ANC.equals(assessmentType) && (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
+        requestDTO.setProvenance(assessment.getEncounter().getProvenance());
+        requestDTO.setClosedEncounterType(assessment.getAssessmentType());
+        if (Constants.ANC.equals(assessment.getAssessmentType()) && (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
                 Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo()))) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_REASON);
             patientService.closePncDetails(bundle, requestDTO);
         }
 
-        if (Constants.PNC_MOTHER.equals(assessmentType) && (Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
+        if (Constants.PNC_MOTHER.equals(assessment.getAssessmentType()) && (Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
                 Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo()))) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_ANC_REASON);
             patientService.closeAncDetails(bundle, requestDTO);
         }
+        ReferralDetailsDTO referralDetailsDTO = createReferralDetailsDTO(assessment, assessment.getEncounter().getVisitNumber(),
+                assessment.getAssessmentType());
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, isPregnant);
     }
 
     /**

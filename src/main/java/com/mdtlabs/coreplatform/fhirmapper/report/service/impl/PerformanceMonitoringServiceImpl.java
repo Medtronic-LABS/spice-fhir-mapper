@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -265,16 +266,23 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
                                 providenceResourceMap.get(serviceRequest.getIdPart()));
                     }
                 }
+                boolean isAutoReferral = serviceRequest.getNote().stream().anyMatch(
+                        note -> !Objects.isNull(note.getText()) &&
+                                note.getText().toLowerCase().contains(Constants.AUTO_REFERRAL.toLowerCase()));
 
-                if (status.toLowerCase().contains(Constants.REFERRED.toLowerCase())) {
+                boolean isAutoClose = serviceRequest.getNote().stream().anyMatch(
+                        note -> !Objects.isNull(note.getText()) &&
+                                note.getText().toLowerCase().contains(Constants.AUTO_CLOSE.toLowerCase()));
+
+                if (status.toLowerCase().contains(Constants.REFERRED.toLowerCase()) && !isAutoReferral) {
                     value = Constants.REFERRED;
                 } else if (containsOnTreatment &&
                         currentStatus.toLowerCase().contains(Constants.REFERRED.toLowerCase()) &&
-                        isCurrentServiceRequest && !Constants.AUTO_CLOSE_REASONS.contains(closedReason)) {
+                        isCurrentServiceRequest && !isAutoClose) {
                     value = Constants.WORSENED;
                 } else if (containsOnTreatment &&
                         currentStatus.toLowerCase().contains(Constants.RECOVERED.toLowerCase()) &&
-                        isCurrentServiceRequest && !Constants.AUTO_CLOSE_REASONS.contains(closedReason)) {
+                        isCurrentServiceRequest && !isAutoClose) {
                     value = Constants.RECOVERED;
                 }
 

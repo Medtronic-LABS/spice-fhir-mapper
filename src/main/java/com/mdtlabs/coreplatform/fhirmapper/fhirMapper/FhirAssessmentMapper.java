@@ -1023,6 +1023,11 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(referralDetailsDTO.getPatientReference())) {
             serviceRequest.setSubject(new Reference(referralDetailsDTO.getPatientReference()));
         }
+
+        if (Boolean.TRUE.equals(referralDetailsDTO.isAutoReferral())) {
+            serviceRequest.addNote(new Annotation().setText(Constants.AUTO_REFERRAL_TICKET)
+                    .setTime(referralDetailsDTO.getProvenance().getModifiedDate()));
+        }
         return serviceRequest;
     }
 

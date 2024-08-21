@@ -19,6 +19,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import org.apache.commons.lang3.StringUtils;
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -1335,6 +1336,10 @@ public class PatientServiceImpl implements PatientService {
                 }
                 serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
                 serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.ROUTINE);
+                if (Constants.AUTO_CLOSE_REASONS.contains(requestDTO.getClosedReason())) {
+                    serviceRequest.getNote().add(new Annotation().setText(Constants.AUTO_ClOSED_TICKET)
+                            .setTime(requestDTO.getProvenance().getModifiedDate()));
+                }
                 serviceRequest.getIdentifier().stream()
                         .filter(identifier -> FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON.equals(
                                 identifier.getSystem()))
@@ -1573,7 +1578,7 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Get patient details by patient reference
      *
-     * @param patientReference patient reference
+     * @param memberId patient reference
      * @return Patient
      */
     private Patient fetchPatientByMemberId(String memberId) {

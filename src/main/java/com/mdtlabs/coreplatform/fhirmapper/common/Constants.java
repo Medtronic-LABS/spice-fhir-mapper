@@ -620,6 +620,58 @@ public class Constants {
     public static final String SCREENING_SEARCH_PARAM = "Observation?code:text=%s&performer=%s&_sort=-_lastUpdated";
     public static final String DOOR_TO_DOOR = "Door to Door";
     public static final String CAMP = "camp";
+
+    public static final Map<String, String>  FREQUNCY_TYPE_VALUE_MAP = new HashMap<>();
+    public static final String FREQUENCY_BP_CHECK = "BP Check";
+    public static final String FREQUENCY_BG_CHECK = "BG Check";
+    public static final String FREQUENCY_MEDICAL_REVIEW = "Medical Review";
+    public static final String FREQUENCY_HBA1C_CHECK = "HbA1c Check";
+    public static final String FREQUENCY_CHO_CHECK = "CHO Check";
+    static {
+        FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
+        FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_HBA1C_CHECK, "hba1c");
+        FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_MEDICAL_REVIEW, "medicalreview");
+        FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BG_CHECK, "diabetes");
+        FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_CHO_CHECK, "prenancyanc");
+
+
+    }
+
+    public static final String BG_PROVISIONAL_FREQUENCY_NAME = "Physician Approval Pending";
+    public static final String MEDICAL_REVIEW_FREQUENCY = "Medical Review Frequency";
+    public static final String BP_CHECK_FREQUENCY = "Blood Pressure Check Frequency";
+    public static final String BG_CHECK_FREQUENCY = "Blood Glucose Check Frequency";
+    public static final String HBA1C_CHECK_FREQUENCY = "HbA1c Check Frequency";
+    public static final String CHO_CHECK_FREQUENCY = "CHO Check Frequency";
+
+    public static final String EVERY_ONE_WEEK = "Every 1 week";
+    public static final String EVERY_TWO_WEEKS = "Every 2 weeks";
+    public static final String EVERY_THREE_WEEKS = "Every 3 weeks";
+    public static final String EVERY_ONE_MONTH = "Every 1 month";
+    public static final String EVERY_TWO_MONTHS = "Every 2 months";
+    public static final String EVERY_THREE_MONTHS = "Every 3 months";
+    public static final String TREATMENT_PLAN_DEFAULT = "default";
+
+    public static final String PROVISIONAL_DM = "DM";
+    public static final String BG_DEFAULT_FREQUENCY = "Every 1 month";
+    public static final String HBA1C_DEFAULT_FREQUENCY = "Every 3 months";
+    public static final String BG_DEFAULT_FREQUENCY_PERIOD = "month";
+    public static final Integer BG_DEFAULT_FRQUENCY_DURATION = 1;
+    public static final String PATIENT_TREATMENT_PLAN_TITLE = "Patient Treatment plan";
+
+
+    public static final Map<String, List<Integer>> PREGNANCY_TREATMENT_PLANS = Map.of(EVERY_ONE_WEEK,
+            List.of(15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 29, 30, 31, 35, 36, 37, 38, 39, 40),
+            EVERY_TWO_WEEKS, List.of(14, 22, 28, 34),
+            EVERY_THREE_WEEKS, List.of(13, 21, 33),
+            EVERY_ONE_MONTH, List.of(9, 10, 11, 12, 20, 32),
+            EVERY_TWO_MONTHS, List.of(5, 6, 7, 8),
+            EVERY_THREE_MONTHS, List.of(4));
+
+
+    public static final String MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE = "medicalreviewvisit";
+
+
     private Constants() {
 
     }

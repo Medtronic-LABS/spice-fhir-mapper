@@ -30,7 +30,7 @@ public class EnrollmentRequestDTO {
 
     private ProvenanceDTO provenance;
 
-    private Date dateOfEnrollment;
+    private Date dateOfEnrollment = new Date();
 
 
     

@@ -102,13 +102,15 @@ public class BloodPressureConverter {
             diastolicComponent.setValue(new Quantity().setValue(Long.parseLong(bpLogDetailsDTO.getDiastolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
                     .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
             observation.addComponent(diastolicComponent);
-
-            Observation.ObservationComponentComponent pulseComponent = new Observation.ObservationComponentComponent();
-            pulseComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.PULSE_KEY));
-            pulseComponent.getCode().setText(MetaCodeConstants.PULSE + " " + index);
-            pulseComponent.setValue(new Quantity().setValue(Long.parseLong(bpLogDetailsDTO.getPulse())).setUnit(FhirConstants.PULSE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
-                    .setCode(FhirConstants.PULSE_UNIT));
-            observation.addComponent(pulseComponent);
+            
+            if (!Objects.isNull(bpLogDetailsDTO.getPulse())) {
+                Observation.ObservationComponentComponent pulseComponent = new Observation.ObservationComponentComponent();
+                pulseComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.PULSE_KEY));
+                pulseComponent.getCode().setText(MetaCodeConstants.PULSE + " " + index);
+                pulseComponent.setValue(new Quantity().setValue(Long.parseLong(bpLogDetailsDTO.getPulse())).setUnit(FhirConstants.PULSE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                        .setCode(FhirConstants.PULSE_UNIT));
+                observation.addComponent(pulseComponent);
+            }
             index ++;
         }
     }

@@ -53,7 +53,7 @@ public class QuestionnaireResponseConverter {
         questionnaireResponse.setAuthoredElement(new DateTimeType(date));
 
         for (Phq4MentalHealthDTO phq4MentalHealthDTO: phq4DTO.getPhq4MentalHealth()) {
-            String question = phq4MentalHealthDTO.getQuestions();
+            String question = phq4MentalHealthDTO.getQuestion();
             Coding coding = getMentalHealthCode(question);
 
             if (Objects.nonNull(coding)) {

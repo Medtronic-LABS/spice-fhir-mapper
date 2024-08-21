@@ -23,6 +23,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConver
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
@@ -472,7 +473,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                                                  Encounter encounter,
                                                  Organization organization) {
         Observation observation = null;
-        if (requestDTO.getSuicidalIdeation().equalsIgnoreCase(Constants.YES)
+        if (!StringUtils.isBlank(requestDTO.getSuicidalIdeation()) && requestDTO.getSuicidalIdeation().equalsIgnoreCase(Constants.YES)
                 && Objects.nonNull(requestDTO.getSuicideScreener())
                 && !requestDTO.getSuicideScreener().isEmpty()) {
             observation = commonConverter.createSuicideScreenerObservation(requestDTO.getSuicideScreener(),

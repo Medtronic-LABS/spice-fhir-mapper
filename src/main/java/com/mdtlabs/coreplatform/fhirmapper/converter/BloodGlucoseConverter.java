@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -65,7 +66,7 @@ public class BloodGlucoseConverter {
         glucoseQuantity.setValue(glucoseLogDTO.getGlucoseValue());
         glucoseQuantity.setUnit(glucoseLogDTO.getGlucoseUnit());
         glucoseLogObservation.setValue(glucoseQuantity);
-
+        setHba1cComponent(glucoseLogDTO, glucoseLogObservation);
         if (Objects.nonNull(glucoseLogDTO.getGlucoseDateTime())) {
             effectiveDateTime = new DateTimeType(glucoseLogDTO.getGlucoseDateTime());
         } else {
@@ -94,6 +95,28 @@ public class BloodGlucoseConverter {
         glucoseLogObservation.setEffective(effectiveDateTime);
         return glucoseLogObservation;
     }
+
+    /**
+     * <p>
+     *     Used to set the hba1c component to glucose observation
+     * <p/>
+     *
+     * @param glucoseLogDTO - Patient glucose log details
+     * @param observation - Patient glucose log observation
+     */
+    private void setHba1cComponent(GlucoseLogDTO glucoseLogDTO, Observation observation) {
+        if (Objects.nonNull(glucoseLogDTO.getHba1c())) {
+            Observation.ObservationComponentComponent hba1cObservation
+                    = new Observation.ObservationComponentComponent();
+            hba1cObservation.getCode().addCoding(fhirUtils.setCodes(MetaCodeConstants.HBA1c).getCoding().getFirst());
+            Quantity hba1cValue = new Quantity();
+            hba1cValue.setValue(glucoseLogDTO.getHba1c());
+            hba1cValue.setUnit(glucoseLogDTO.getHba1cUnit());
+            hba1cObservation.setValue(hba1cValue);
+            observation.addComponent(hba1cObservation);
+        }
+    }
+
 
     /**
      * Set diabetes symptoms to FHIR observation entity using glucose log details.

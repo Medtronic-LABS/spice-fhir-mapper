@@ -13,19 +13,39 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.LocationConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.codesystems.LocationPhysicalType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -91,6 +111,34 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Autowired
     private CqlApiInterface cqlApiInterface;
 
+    private final QuestionnaireResponseConverter questionnaireResponseConverter;
+    private final BloodPressureConverter bloodPressureConverter;
+    private final BloodGlucoseConverter bloodGlucoseConverter;
+    private final EncounterConverter encounterConverter;
+    private final CommonConverter commonConverter;
+    private final PatientConverter patientConverter;
+    private final PregnancyConverter pregnancyConverter;
+    private final SymptomConverter symptomConverter;
+    private final ComplianceConverter complianceConverter;
+
+    public AssessmentServiceImpl(BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
+                                 EncounterConverter encounterConverter,
+                                 CommonConverter commonConverter,
+                                 QuestionnaireResponseConverter questionnaireResponseConverter,
+                                 PatientConverter patientConverter, PregnancyConverter pregnancyConverter,
+                                 SymptomConverter symptomConverter, ComplianceConverter complianceConverter) {
+        this.questionnaireResponseConverter = questionnaireResponseConverter;
+        this.bloodPressureConverter = bloodPressureConverter;
+        this.bloodGlucoseConverter = bloodGlucoseConverter;
+        this.encounterConverter = encounterConverter;
+        this.commonConverter = commonConverter;
+        this.patientConverter = patientConverter;
+        this.pregnancyConverter = pregnancyConverter;
+        this.symptomConverter = symptomConverter;
+        this.complianceConverter = complianceConverter;
+    }
+
+
     @Override
     public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -130,6 +178,408 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         return assessmentDTO;
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    public AssessmentDTO createNcdAssessment(AssessmentDTO assessmentDTO) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        String url = String.format(Constants.GET_MEMBER_ID, assessmentDTO.getRelatedPersonFhirId());
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
+        fhirUtils.initiateCodesMap();
+        Patient patient = null;
+        patient = createPatient(assessmentDTO, patient);
+        Location location = createLocation(assessmentDTO);
+        Encounter encounter = encounterConverter.createEncounter(patient, relatedPerson, location,
+                assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_CATEGORY), assessmentDTO.getAssessmentTakenOn());
+        encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
+        encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                Constants.FORWARD_SLASH, assessmentDTO.getAssessmentOrganizationId())));   //orgId
+        Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
+        Observation glucoseLogObservation = createGlucoseLogObservation(assessmentDTO, encounter);
+        Observation heightObservation = createHeightObservation(assessmentDTO, encounter);
+        Observation weightObservation = createWeightObservation(assessmentDTO, encounter);
+        Observation bmiObservation = createBmiObservation(assessmentDTO, encounter);
+        Observation pregnancyObservation = createPregnancyObservation(assessmentDTO, encounter);
+        Observation suicideScreener = createSuicideObservation(assessmentDTO, encounter);
+        Observation substanceAbuse = createSubstanceAbuseObservation(assessmentDTO, encounter);
+        Observation symptomObservation = createSymptomObservation(assessmentDTO, encounter);
+        Observation complianceObservation = createComplianceObservation(assessmentDTO, encounter);
+        Observation riskObservation = createRiskDetailsObservation(assessmentDTO, encounter);
+        QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(assessmentDTO,
+                patient, relatedPerson, encounter);
+        commonConverter.setPatientDetailsInBundle(bundle, patient,
+                FhirConstants.PATIENT_IDENTIFIER_URL);
+        commonConverter.setEncounterDetailsInBundle(bundle, encounter,
+                FhirConstants.ENCOUNTER_IDENTIFIER_URL);
+        commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
+                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL);
+        setObservationDetails(bundle, bpLogObservation,
+                FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, glucoseLogObservation,
+                FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, heightObservation,
+                FhirConstants.HEIGHT_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, weightObservation,
+                FhirConstants.WEIGHT_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, bmiObservation,
+                FhirConstants.BMI_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, suicideScreener,
+                FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, substanceAbuse,
+                FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, pregnancyObservation,
+                FhirConstants.PREGNANCY_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, symptomObservation,
+                FhirConstants.SYMPTOM_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, complianceObservation,
+                FhirConstants.COMPLIANCE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+        setObservationDetails(bundle, riskObservation, FhirConstants.RISK_DETAILS_IDENTIFIER_URL, assessmentDTO,
+                patient, relatedPerson);
+        commonConverter.setLocationDetailsInBundle(bundle, location,
+                FhirConstants.LOCATION_IDENTIFIER_URL);
+        restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        return assessmentDTO;
+    }
+
+    /**
+     * <p>
+     * Process and create FHIR patient risk details observation based on given
+     * assessment details
+     * </p>
+     *
+     * @param assessmentDTO    The assessment details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createRiskDetailsObservation(AssessmentDTO assessmentDTO,
+                                                     Encounter encounter) {
+        RiskDetailsRequestDTO riskDetailsRequestDTO = new RiskDetailsRequestDTO();
+        Observation observation = null;
+
+        if (Objects.nonNull(assessmentDTO.getRiskLevel())) {
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_LEVEL,
+                    assessmentDTO.getRiskLevel());
+        }
+        if (Objects.nonNull(assessmentDTO.getRiskMessage())) {
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_MESSAGE,
+                    assessmentDTO.getRiskMessage());
+        }
+        if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
+            observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,
+                    assessmentDTO.getAssessmentTakenOn(), MetaCodeConstants.RISK_LEVEL_KEY);
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, MetaCodeConstants.RISK_DETAILS);
+        }
+        return  observation;
+    }
+
+    /**
+     * Create a new symptom observation based on the assessment details
+     *
+     * @param assessmentDTO The assessment details for the given patient
+     * @param encounter     The FHIR Encounter entity
+     * @return {@link Observation} Converted FHIR Observation entity.
+     */
+    private Observation createSymptomObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
+        Observation observation =  null;
+        if (Objects.nonNull(assessmentDTO.getSymptomDTOS())) {
+            observation = symptomConverter.createSymptomObservation(assessmentDTO.getSymptomDTOS(), assessmentDTO.getAssessmentTakenOn());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.SYMPTOM);
+        }
+        return  observation;
+    }
+
+    /**
+     * Create a new compliance observation based on the assessment details
+     *
+     * @param assessmentDTO The assessment details for the given patient
+     * @param encounter     The FHIR Encounter entity
+     * @return {@link Observation} Converted FHIR Observation entity.
+     */
+    private Observation createComplianceObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
+        Observation observation =  null;
+        if (Objects.nonNull(assessmentDTO.getCompliance())) {
+            observation = complianceConverter
+                    .createComplianceObservation(assessmentDTO.getCompliance(), assessmentDTO.getAssessmentTakenOn());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.COMPLIANCE);
+        }
+        return  observation;
+    }
+
+    /**
+     * Create a new pregnancy observation based on the assessment details
+     *
+     * @param assessmentDTO The assessment details for the given patient
+     * @param encounter     The FHIR Encounter entity
+     * @return {@link Observation} Converted FHIR Observation entity.
+     */
+    private Observation createPregnancyObservation(AssessmentDTO assessmentDTO,
+                                                   Encounter encounter) {
+        Observation observation =  null;
+        if (Objects.nonNull(assessmentDTO.getPregnancyAnc())) {
+            observation = pregnancyConverter
+                    .createPregnancyObservation(assessmentDTO.getPregnancyAnc(), assessmentDTO.getAssessmentTakenOn());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY_ANC);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR Location entity based on given
+     * screening log details
+     *
+     * @param assessmentDTO    The assessment details
+     *
+     * @return Converted FHIR Location entity.
+     */
+    private Location createLocation(AssessmentDTO assessmentDTO) {
+        Location location = null;
+        if (!Objects.isNull(assessmentDTO.getAssessmentLocation()) && !assessmentDTO.getAssessmentLocation().isEmpty()) {
+            location = new Location();
+            location.setStatus(Location.LocationStatus.ACTIVE);
+            if (assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_TYPE).equals(Constants.DOOR_TO_DOOR)) {
+                CodeableConcept codeableConcept = new CodeableConcept();
+                Coding coding = new Coding(LocationPhysicalType.HO.getSystem(), LocationPhysicalType.HO.toCode(),
+                        LocationPhysicalType.HO.getDefinition());
+                codeableConcept.addCoding(coding);
+                location.setPhysicalType(codeableConcept);
+            } else if (assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_TYPE).equals(Constants.CAMP)) {
+                CodeableConcept codeableConcept = new CodeableConcept();
+                Coding coding = new Coding(LocationPhysicalType.WA.getSystem(), LocationPhysicalType.WA.toCode(),
+                        LocationPhysicalType.WA.getDefinition());
+                codeableConcept.addCoding(coding);
+                location.setPhysicalType(codeableConcept);
+            }
+            location.setManagingOrganization(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID, assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
+        }
+        return location;
+    }
+
+    /**
+     * Process and create FHIR Patient entity based on given
+     * screening log details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param patient      The FHIR Patient entity
+     *
+     * @return {@link Observation} Converted FHIR Observation entity.
+     */
+    private Patient createPatient(AssessmentDTO assessmentDTO, Patient patient) {
+        if (Boolean.TRUE.equals(assessmentDTO.getIsReferAssessment())) {
+            patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
+                    assessmentDTO.getBioMetrics(), assessmentDTO.getDateOfBirth());
+            patient.setManagingOrganization(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                    assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
+        }
+        return patient;
+    }
+
+    /**
+     * Set observation details in FHIR bundle resource
+     *
+     * @param bundle          The FHIR bundle resource
+     * @param observation     The FHIR Observation entity
+     * @param identifierUrl   The Observation identifier url
+     *
+     */
+    private void setObservationDetails(Bundle bundle,
+                                       Observation observation,
+                                       String identifierUrl, AssessmentDTO assessmentDTO, Patient patient,
+                                       RelatedPerson relatedPerson) {
+        if (Objects.nonNull(observation)) {
+            commonConverter.setObservationReference(observation, patient, relatedPerson);
+            commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl);
+            observation.addPerformer(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID, assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
+        }
+    }
+
+
+    /**
+     * Process and create FHIR bp log observation based on given
+     * assessment details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createBpLogObservation(AssessmentDTO assessmentDTO,
+                                               Encounter encounter) {
+        Observation observation =  null;
+        if (Objects.nonNull(assessmentDTO.getBpLog())) {
+            observation = bloodPressureConverter
+                    .createBloodPressureObservation(assessmentDTO.getBpLog(), assessmentDTO.getAssessmentTakenOn());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.BLOOD_PRESSURE);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR glucose log observation based on given
+     * assessment details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createGlucoseLogObservation(AssessmentDTO assessmentDTO,
+                                                    Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(assessmentDTO.getGlucoseLog())) {
+            observation = bloodGlucoseConverter
+                    .createBloodGlucoseObservation(assessmentDTO.getGlucoseLog());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.BLOOD_GLUCOSE);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR height observation based on given
+     * assessment details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createHeightObservation(AssessmentDTO assessmentDTO,
+                                                Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(assessmentDTO.getBioMetrics().getHeight())) {
+            observation = commonConverter
+                    .createBasicObservation(assessmentDTO.getBioMetrics(),
+                            assessmentDTO.getAssessmentTakenOn(), FhirConstants.HEIGHT);
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.HEIGHT);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR weight observation based on given
+     * assessment details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createWeightObservation(AssessmentDTO assessmentDTO,
+                                                Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(assessmentDTO.getBioMetrics().getWeight())) {
+            observation = commonConverter
+                    .createBasicObservation(assessmentDTO.getBioMetrics(),
+                            assessmentDTO.getAssessmentTakenOn(), FhirConstants.WEIGHT);
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.WEIGHT);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR BMI observation based on given
+     * assessment details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createBmiObservation(AssessmentDTO assessmentDTO,
+                                             Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(assessmentDTO.getBioMetrics().getBmi())) {
+            observation = commonConverter
+                    .createBasicObservation(assessmentDTO.getBioMetrics(),
+                            assessmentDTO.getAssessmentTakenOn(), FhirConstants.BMI);
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.BMI);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR substance abuse observation based on given
+     * assessment details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createSubstanceAbuseObservation(AssessmentDTO assessmentDTO,
+                                                        Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(assessmentDTO.getSubstanceAbuse()) && !assessmentDTO.getSubstanceAbuse().isEmpty()) {
+            observation = commonConverter.createSubstanceAbuseObservation(assessmentDTO.getSubstanceAbuse(),
+                    assessmentDTO.getCageAid(), assessmentDTO.getAssessmentTakenOn());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, MetaCodeConstants.SUBSTANCE_ABUSE);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR suicide screener observation based on given
+     * screening log details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createSuicideObservation(AssessmentDTO assessmentDTO,
+                                                 Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(assessmentDTO.getSuicideScreener()) && !assessmentDTO.getSuicideScreener().isEmpty()) {
+            observation = commonConverter.createSuicideScreenerObservation(assessmentDTO.getSuicideScreener(),
+                    assessmentDTO.getAssessmentTakenOn());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, MetaCodeConstants.SUICIDAL_SCREENER);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR questionnaire response based on given
+     * assessment details
+     *
+     * @param requestDTO      The screening log details
+     * @param patient         The FHIR Patient entity
+     * @param relatedPerson   The FHIR Related Person entity
+     *
+     * @return Converted FHIR Questionnaire Response entity.
+     */
+    private QuestionnaireResponse createQuestionnaireResponse(AssessmentDTO requestDTO,
+                                                              Patient patient,
+                                                              RelatedPerson relatedPerson,
+                                                              Encounter encounter) {
+        QuestionnaireResponse questionnaireResponse = null;
+        if (Objects.nonNull(requestDTO.getPhq4())) {
+            questionnaireResponse = questionnaireResponseConverter
+                    .createQuestionnaireResponse(requestDTO.getPhq4(), requestDTO.getAssessmentTakenOn());
+            questionnaireResponseConverter.setReference(questionnaireResponse, patient, relatedPerson);
+            commonConverter.setQuestionnaireResponseReference(questionnaireResponse, null, encounter);
+            questionnaireResponse.setAuthor(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID, requestDTO.getEncounter().getProvenance().getOrganizationId())));
+        }
+        return  questionnaireResponse;
+    }
+
 
     /**
      * Create Assessment in FHIR Encounter

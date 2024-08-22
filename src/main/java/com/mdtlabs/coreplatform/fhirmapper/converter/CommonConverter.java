@@ -147,10 +147,10 @@ public class CommonConverter {
      */
     public Observation createRiskDetailsObservation(
             RiskDetailsRequestDTO riskDetailsRequestDTO,
-            Date date) {
+            Date date, String key) {
         Observation riskObservation = new Observation();
         riskObservation.setStatus(Observation.ObservationStatus.FINAL);
-        riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_DETAILS_KEY));
+        riskObservation.setCode(fhirUtils.setCodes(key));
 
         for (Map.Entry<String, String> entry :
                 riskDetailsRequestDTO.getRiskDetails().entrySet()) {

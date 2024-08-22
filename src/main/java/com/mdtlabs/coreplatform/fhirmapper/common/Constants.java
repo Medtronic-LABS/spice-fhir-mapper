@@ -369,6 +369,10 @@ public class Constants {
     public static final String ON_HOLD = "on-hold";
     public static final String CHILDHOOD = "Childhood";
     public static final String STATUS = "status";
+    public static final String ASSESSMENT_TYPE = "assessmentType";
+    public static final String ASSESSMENT_CATEGORY = "assessmentCategory";
+    public static final String IS_EDITABLE = "is_editable";
+    public static final String QUESTION_MARK = "?";
     public static final String AND = "&";
     public static final String LOCATION = "location";
     public static final String AUTHORIZATION = "Authorization";
@@ -611,7 +615,11 @@ public class Constants {
             List.of(Constants.RMNCH_VISIT, Constants.CHILD_VISIT));
     public static final String CHILD_VISIT = "CHILD_VISIT";
     public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
+    public static final String NCD = "ncd";
     public static final String ENROLLED = "ENROLLED";
+    public static final String SCREENING_SEARCH_PARAM = "Observation?code:text=%s&performer=%s&_sort=-_lastUpdated";
+    public static final String DOOR_TO_DOOR = "Door to Door";
+    public static final String CAMP = "camp";
     private Constants() {
 
     }

@@ -45,4 +45,14 @@ public interface AssessmentService {
      */
     public ResponseEntity<FhirResponseDTO> createTB(AssessmentDTO assessmentDto);
 
+    /**
+     * <p>
+     * Creates a new assessment based on AssessmentDTO.
+     * </p>
+     *
+     * @param assessmentDTO {@link AssessmentDTO} Object with patient assessment data is given
+     * @return {@link AssessmentDTO} entity is returned
+     */
+    public AssessmentDTO createNcdAssessment(@RequestBody AssessmentDTO assessmentDTO);
+
 }

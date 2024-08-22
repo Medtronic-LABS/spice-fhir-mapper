@@ -1,6 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 import lombok.Data;
+
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -36,4 +41,43 @@ public class AssessmentDTO {
 
     private String villageId;
 
+    private BpLogDTO bpLog;
+
+    private GlucoseLogDTO glucoseLog;
+
+    private String patientId;
+
+    private String assessmentOrganizationId;
+
+    private BioDataDTO bioData;
+
+    private BioMetricsDTO bioMetrics;
+
+    private Date assessmentTakenOn;
+
+    private Map<String, String> suicideScreener;
+
+    private Map<String, String> substanceAbuse;
+
+    private Phq4DTO phq4;
+
+    private Boolean isReferAssessment;
+
+    private Date dateOfBirth;
+
+    private String relatedPersonFhirId;
+
+    private PregnancyAncDTO pregnancyAnc;
+
+    private List<SymptomDTO> symptomDTOS;
+
+    private List<ComplianceDTO> compliance;
+
+    private Map<String, String> assessmentLocation;
+
+    private double cageAid;
+
+    private String riskLevel;
+
+    private String riskMessage;
 }

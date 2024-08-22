@@ -28,6 +28,8 @@ public class FhirConstants {
     public static final String RISK_DETAILS_IDENTIFIER_URL = "urn:uuid:risk-details";
     public static final String LOCATION_IDENTIFIER_URL = "urn:uuid:location";
     public static final String QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:questionnaire-response";
+    public static final String SYMPTOM_IDENTIFIER_URL = "urn:uuid:symptom";
+    public static final String COMPLIANCE_IDENTIFIER_URL = "urn:uuid:compliance";
 
     // resource type
     public static final String PATIENT = "Patient";
@@ -44,6 +46,8 @@ public class FhirConstants {
     public static final String BLOOD_PRESSURE = "Blood Pressure";
     public static final String BLOOD_GLUCOSE = "Blood Glucose";
     public static final String PREGNANCY_ANC = "Pregnancy Anc";
+    public static final String SYMPTOM = "Symptom";
+    public static final String COMPLIANCE = "compliance";
 
     //ORG Urls
     public static final String UNIT_SOFT_MEASURE_ORG_URL = "http://unitsofmeasure.org";
@@ -72,6 +76,8 @@ public class FhirConstants {
     public static final String CVD_RISK_SCORE_DISPLAY = "cvdRiskScoreDisplay";
     public static final String CVD_RISK_SCORE = "cvdRiskScore";
     public static final String PHQ4_RISK_LEVEL = "phq4RiskLevel";
+    public static final String RISK_LEVEL = "riskLevel";
+    public static final String RISK_MESSAGE = "riskMessage";
 
 
     // gender

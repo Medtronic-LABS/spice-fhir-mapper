@@ -26,6 +26,7 @@ public class MetaCodeConstants {
     public static final String PULSE = "Pulse";
     public static final String PULSE_KEY = "pulse";
     public static final String BLOOD_GLUCOSE = "bloodGlucose";
+    public static final String HBA1c = "hba1c";
 
     //Diabetes symptoms
     public static final String FREQUENT_URINATION = "Frequent urination";
@@ -50,6 +51,8 @@ public class MetaCodeConstants {
     public static final String SWELLING_OF_THE_LEGS_HANDS_FACE = "Swelling of the legs/hands/face";
     public static final String PAINFUL_BURNING_FEELING_WHEN_PASSING_URINE = "Painful/burning feeling when passing urine";
     public static final String VAGINAL_DISCHARGE_ITCHINESS = "Vaginal discharge/itchiness";
+    public static final String PREGNANCY_ANC_KEY = "pregnancyAnc";
+    public static final String PREGNANCY_ANC_AND_RISK_LEVEL_KEY = "pregnancyAnc,riskLevelDetails";
 
     // Suicide questions
     public static final String IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN = "If Yes, have you ever attempted or had a plan to go ahead with it?";
@@ -142,4 +145,65 @@ public class MetaCodeConstants {
     public static final String BMI_KEY = "bmi";
     public static final String BMI_CATEGORY_KEY = "bmiCategory";
     public static final String RISK_DETAILS_KEY = "riskDetails";
+
+    public static final String FAINTING = "Fainting";
+    public static final String FAINTING_KEY = "fainting";
+
+    public static final String SEIZURES = "Seizures";
+    public static final String SEIZURES_KEY = "seizures";
+
+    public static final String BLURRY_VISION = "Blurry vision";
+    public static final String BLURRY_VISION_KEY = "blurryVision";
+
+    public static final String SUDDEN_VISION_LOSS = "Sudden vision loss";
+    public static final String SUDDEN_VISION_LOSS_KEY = "suddenVisionLoss";
+
+    public static final String NUMBNESS_ON_SIDE_OF_BODY = "Numbness on side of body/limb";
+    public static final String NUMBNESS_ON_SIDE_OF_BODY_KEY = "numbnessOnSideOfBody";
+
+    public static final String SWELLING_OF_LIMBS = "Swelling of limbs";
+    public static final String SWELLING_OF_LIMBS_KEY = "swellingOfLimbs";
+
+    public static final String DIZZINESS_UPON_STANDING = "Dizziness upon standing up";
+    public static final String DIZZINESS_UPON_STANDING_KEY = "dizzinessUponStanding";
+
+    public static final String CHEST_PAIN_OR_DISCOMFORT = "Chest pain or discomfort";
+    public static final String CHEST_PAIN_OR_DISCOMFORT_KEY = "chestPainOrDiscomfort";
+
+    public static final String SWELLING_OF_TONGUE_OR_LIPS = "Swelling of tongue or lips";
+    public static final String SWELLING_OF_TONGUE_OR_LIPS_KEY = "swellingOfTongueOrLips";
+
+    public static final String PALPITATIONS_OR_IRREGULAR_HEARTBEATS = "Palpitations or irregular heart beats";
+    public static final String PALPITATIONS_OR_IRREGULAR_HEARTBEATS_KEY = "palpitationsOrIrregularHeartbeats";
+
+    public static final String SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES = "Shortness of breath with usual activities";
+    public static final String SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES_KEY = "shortnessOfBreathWithUsualActivities";
+
+    public static final String FOOT_NUMBNESS_TINGLING_OR_PAIN = "Foot numbness, tingling, and/ or pain";
+    public static final String FOOT_NUMBNESS_TINGLING_OR_PAIN_KEY = "footNumbnessTinglingOrPain";
+
+    public static final String RAN_OUT_OF_MEDICATION = "Ran out of medication";
+    public static final String RAN_OUT_OF_MEDICATION_KEY = "ranOutOfMedication";
+
+    public static final String MEDICATION_CAUSED_SIDE_EFFECTS = "Medication caused side effects";
+    public static final String MEDICATION_CAUSED_SIDE_EFFECTS_KEY = "medicationCausedSideEffects";
+
+    public static final String STARTED_TAKING_MEDICATION_BUT_STOPPED = "Started taking medication but stopped";
+    public static final String STARTED_TAKING_MEDICATION_BUT_STOPPED_KEY = "startedTakingMedicationButStopped";
+
+    public static final String TOOK_ALL_MEDICATION = "Took all medication";
+    public static final String TOOK_ALL_MEDICATION_KEY = "tookAllMedication";
+
+    public static final String COULD_NOT_AFFORD_PAY_FOR_MEDICATION = "Could not afford/pay for medication";
+    public static final String COULD_NOT_AFFORD_PAY_FOR_MEDICATION_KEY = "couldNotAffordPayForMedication";
+
+    public static final String NOT_PRESCRIBED_ANY_MEDICATION = "Not prescribed any medication";
+    public static final String NOT_PRESCRIBED_ANY_MEDICATION_KEY = "notPrescribedAnyMedication";
+
+    public static final String MISSED_A_LOT_OF_MEDICATION = "Missed a lot of medication";
+    public static final String MISSED_A_LOT_OF_MEDICATION_KEY = "missedALotOfMedication";
+
+    public static final String DID_NOT_TAKE_ANY_MEDICATION = "Didn’t take any medication";
+    public static final String DID_NOT_TAKE_ANY_MEDICATION_KEY = "didNotTakeAnyMedication";
+    public static final String RISK_LEVEL_KEY = "riskLevelDetails";
 }

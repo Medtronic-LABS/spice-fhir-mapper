@@ -49,6 +49,7 @@ public class PregnancyConverter {
         Observation pregnancyObservation = new Observation();
         pregnancyObservation.setStatus(Observation.ObservationStatus.FINAL);
         DateTimeType effectiveDateTime;
+        pregnancyObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_ANC_KEY));
 
         if (pregnancyAncDTO.getIsPregnant().booleanValue()) {
             pregnancyObservation.getCode().addCoding(fhirUtils.setCodes(

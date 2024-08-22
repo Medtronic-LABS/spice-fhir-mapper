@@ -14,6 +14,7 @@ import java.util.Map;
  */
 @Data
 public class ScreeningLogRequestDTO {
+        private String fhirId;
         private String appVersion;
         private String latitude;
         private double cageAid;
@@ -39,4 +40,5 @@ public class ScreeningLogRequestDTO {
         private String category;
         private GlucoseLogDTO glucoseLog;
         private Date screeningDateTime;
+        private String relatedPersonFhirId;
 }

@@ -1,12 +1,14 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service.impl;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -31,6 +33,7 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +42,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * <p>
@@ -514,7 +518,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         }
         if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
             observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,
-                    requestDTO.getScreeningDateTime());
+                    requestDTO.getScreeningDateTime(), MetaCodeConstants.RISK_DETAILS_KEY);
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
             commonConverter.setObservationText(observation, MetaCodeConstants.RISK_DETAILS);
         }
@@ -566,5 +570,46 @@ public class ScreeningServiceImpl implements ScreeningService {
             commonConverter.setObservationReference(observation, patient, relatedPerson);
             commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public ScreeningLog getScreeningLog(ScreeningLogRequestDTO requestDTO) {
+        ScreeningLog screeningLog = new ScreeningLog();
+        AtomicReference<Observation> riskObservation = new AtomicReference<>();
+        String url = String.format(Constants.GET_MEMBER_ID, requestDTO.getFhirId());
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
+        String observationUrl = String.format(Constants.SCREENING_SEARCH_PARAM, MetaCodeConstants.PREGNANCY_ANC_AND_RISK_LEVEL_KEY,
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
+                        relatedPerson.getIdPart()));
+        Bundle observationBundle = restApiUtil.getBatchRequest(observationUrl);
+        observationBundle.getEntry().forEach(entry -> {
+            Observation observation = (Observation) entry.getResource();
+            if (observation.getCode().getText().equals(MetaCodeConstants.PREGNANCY_ANC_KEY)) {
+                screeningLog.setIsPregnant(true);
+            }
+            if (observation.getCode().getText().equals(MetaCodeConstants.RISK_LEVEL_KEY)) {
+                riskObservation.set(observation);
+            }
+        });
+        if (!Objects.isNull(riskObservation.get())) {
+            riskObservation.get().getComponent().forEach(component -> {
+                if (component.getCode().getText().equals(FhirConstants.RISK_LEVEL)) {
+                    screeningLog.setRiskLevel(component.getValue().toString());
+                }
+                if (component.getCode().getText().equals(FhirConstants.RISK_MESSAGE)) {
+                    screeningLog.setRiskMessage(component.getValue().toString());
+                }
+            });
+        }
+
+        relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirConstants.STATUS.equals(identifier.getSystem()))
+                .findFirst()
+                .ifPresent(identifier -> screeningLog.setPatientStatus(identifier.getValue()));
+
+        return  screeningLog;
     }
 }

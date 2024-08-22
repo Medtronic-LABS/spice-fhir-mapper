@@ -1,9 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.controller;
 
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,5 +48,18 @@ public class ScreeningController {
         Map<String, List<String>> response = screeningService.processScreeningLog(request);
         Logger.logInfo(MessageConstants.CREATED_SCREENED_LOG + response.toString());
         return response.toString();
+    }
+
+    /**
+     * <p>
+     * Method used to get the screening log details for given fhir id.
+     * <p/>
+     *
+     * @param request Patient request DTO
+     * @return {@link ScreeningLog} Patient screening log information.
+     */
+    @PostMapping("/get-by-person-id")
+    public ScreeningLog getScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
+        return screeningService.getScreeningLog(request);
     }
 }

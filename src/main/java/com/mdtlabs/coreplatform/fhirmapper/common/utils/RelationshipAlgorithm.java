@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.util.Objects;
+
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.RelationshipConstants;
@@ -28,9 +30,11 @@ public class RelationshipAlgorithm {
      * @return The predicted child's relationship to the household head as a String.
      */
     public String getChildRelationshipFromMother(String motherRelation) {
+        if (Objects.isNull(motherRelation)) {
+            return RelationshipConstants.SON_DAUGHTER;
+        }
         String relation = RelationshipConstants.CHILD;
         motherRelation = motherRelation.toLowerCase();
-
         if (containsAny(motherRelation, RelationshipConstants.GRANDPARENT_LOWER)) {
             relation = RelationshipConstants.GRANDCHILD;
         } else if (containsAny(motherRelation, RelationshipConstants.BROTHER, RelationshipConstants.SISTER)) {

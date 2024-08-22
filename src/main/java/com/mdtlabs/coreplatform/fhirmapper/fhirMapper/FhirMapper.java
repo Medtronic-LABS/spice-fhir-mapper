@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -194,10 +195,17 @@ public class FhirMapper {
      */
     public RelatedPerson setRelatedPerson(HouseholdMemberDTO member, RelatedPerson relatedPerson) {
 
-        if (!Objects.isNull(member.getName())) {
+        if (Objects.nonNull(member.getName()) || Objects.nonNull(member.getInitial())) {
             HumanName name = new HumanName();
             name.setText(member.getName());
+            name.setPrefix(List.of(new StringType(member.getInitial())));
             relatedPerson.setName(List.of(name));
+        }
+
+        if (Objects.nonNull(member.getSignature())) {
+            Attachment attachment = new Attachment();
+            attachment.setUrl(member.getSignature());
+            relatedPerson.setPhoto(List.of(attachment));
         }
 
         if (!Objects.isNull(member.getPatientReference())) {
@@ -581,8 +589,12 @@ public class FhirMapper {
     public HouseholdMemberDTO toHouseholdMember(RelatedPerson relatedPerson) {
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setIsActive(relatedPerson.getActive());
-        householdMemberDTO.setName((!Objects.isNull(relatedPerson.getName()) && !relatedPerson.getName().isEmpty())
-                ? relatedPerson.getName().getFirst().getText() : null);
+        HumanName name = relatedPerson.getName().getFirst();
+        householdMemberDTO.setName(Objects.nonNull(name) ? name.getText() : null);
+        householdMemberDTO.setInitial(Objects.nonNull(name) && Objects.nonNull(name.getPrefix()) &&
+                !name.getPrefix().isEmpty() ? name.getPrefix().getFirst().getValue() : null);
+        householdMemberDTO.setSignature(Objects.nonNull(relatedPerson.getPhoto()) && !relatedPerson.getPhoto().isEmpty() ?
+                relatedPerson.getPhoto().getFirst().getUrl() : null);
         householdMemberDTO.setVersion(relatedPerson.getMeta().getVersionId());
         householdMemberDTO.setLastUpdated(relatedPerson.getMeta().getLastUpdated());
         householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());

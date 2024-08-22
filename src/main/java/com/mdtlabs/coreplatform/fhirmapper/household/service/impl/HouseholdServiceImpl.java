@@ -354,22 +354,24 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param group        - Group Object
      */
     private void updateLocationInGroup(HouseholdDTO householdDTO, Bundle bundle, Group group) {
-        group.getCharacteristic().forEach(characteristicComponent -> {
-            if (characteristicComponent.getValue() instanceof Reference) {
-                String valueReference = characteristicComponent.getValueReference().getReference();
-                if (valueReference.startsWith(String.valueOf(ResourceType.Location))) {
-                    Bundle locationBundle = getLocationByIds(List.of(fhirUtils.getIdFromReference(valueReference)));
-                    locationBundle.getEntry().forEach(resource -> {
-                        Location location = (Location) resource.getResource();
-                        fhirMapper.setLocation(location, householdDTO);
-                        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Location),
-                                        Constants.FORWARD_SLASH,
-                                        fhirUtils.getIdFromHistoryUrl(location.getId())), Constants.EMPTY_SPACE,
-                                Bundle.HTTPVerb.PUT, location, bundle, householdDTO.getProvenance());
-                    });
+        if (Objects.nonNull(householdDTO.getLatitude()) && Objects.nonNull(householdDTO.getLongitude())) {
+            group.getCharacteristic().forEach(characteristicComponent -> {
+                if (characteristicComponent.getValue() instanceof Reference) {
+                    String valueReference = characteristicComponent.getValueReference().getReference();
+                    if (valueReference.startsWith(String.valueOf(ResourceType.Location))) {
+                        Bundle locationBundle = getLocationByIds(List.of(fhirUtils.getIdFromReference(valueReference)));
+                        locationBundle.getEntry().forEach(resource -> {
+                            Location location = (Location) resource.getResource();
+                            fhirMapper.setLocation(location, householdDTO);
+                            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Location),
+                                            Constants.FORWARD_SLASH,
+                                            fhirUtils.getIdFromHistoryUrl(location.getId())), Constants.EMPTY_SPACE,
+                                    Bundle.HTTPVerb.PUT, location, bundle, householdDTO.getProvenance());
+                        });
+                    }
                 }
-            }
-        });
+            });
+        }
     }
 
     /**
@@ -396,19 +398,21 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param group        - Group Object
      */
     private void updateDeviceInGroup(HouseholdDTO householdDTO, Bundle bundle, Group group) {
-        group.getMember().stream().forEach(groupMemberComponent -> {
-            String valueReference = groupMemberComponent.getEntity().getReference();
-            if (valueReference.startsWith(String.valueOf(ResourceType.Device))) {
-                Bundle deviceBundle = getDeviceByIds(List.of(fhirUtils.getIdFromReference(valueReference)));
-                deviceBundle.getEntry().forEach(resource -> {
-                    Device device = (Device) resource.getResource();
-                    device = fhirMapper.setDeviceEntity(householdDTO, device);
-                    fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Device), Constants.FORWARD_SLASH,
-                                    fhirUtils.getIdFromHistoryUrl(device.getId())), Constants.EMPTY_SPACE,
-                            Bundle.HTTPVerb.PUT, device, bundle, householdDTO.getProvenance());
-                });
-            }
-        });
+        if (Objects.nonNull(householdDTO.getHeadPhoneNumber())) {
+            group.getMember().stream().forEach(groupMemberComponent -> {
+                String valueReference = groupMemberComponent.getEntity().getReference();
+                if (valueReference.startsWith(String.valueOf(ResourceType.Device))) {
+                    Bundle deviceBundle = getDeviceByIds(List.of(fhirUtils.getIdFromReference(valueReference)));
+                    deviceBundle.getEntry().forEach(resource -> {
+                        Device device = (Device) resource.getResource();
+                        device = fhirMapper.setDeviceEntity(householdDTO, device);
+                        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Device), Constants.FORWARD_SLASH,
+                                        fhirUtils.getIdFromHistoryUrl(device.getId())), Constants.EMPTY_SPACE,
+                                Bundle.HTTPVerb.PUT, device, bundle, householdDTO.getProvenance());
+                    });
+                }
+            });
+        }
     }
 
     /**
@@ -932,7 +936,8 @@ public class HouseholdServiceImpl implements HouseholdService {
         HouseholdDTO householdDTO = new HouseholdDTO();
         bundle.getEntry().forEach(entry -> {
             Group group = (Group) entry.getResource();
-            fhirMapper.toHousehold(group, householdDTO);
+            fhirMapper.mapHousehold(householdDTO, group);
+
         });
         return householdDTO;
     }

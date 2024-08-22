@@ -337,6 +337,7 @@ public class LabourServiceImpl implements LabourService {
             householdMemberDTO.setHouseholdId(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId());
 
             HouseholdDTO householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
+            householdDTO.setProvenance(householdMemberDTO.getProvenance());
             int relatedPersonCount = householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId());
             if (householdDTO.getNoOfPeople() == relatedPersonCount) {
                 householdDTO.setNoOfPeople(householdDTO.getNoOfPeople() + Constants.ONE);

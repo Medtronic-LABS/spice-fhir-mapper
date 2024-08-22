@@ -1305,10 +1305,11 @@ public class PatientServiceImpl implements PatientService {
      */
     public void updateReferralTicketByMemberId(RequestDTO requestDTO, Bundle bundle) {
         Bundle referralBundle = Objects.isNull(bundle) ? new Bundle().setType(BundleType.TRANSACTION) : bundle;
-        String recoveredTicketId = Constants.RECOVERED.toLowerCase().contains(requestDTO.getPatientStatus().toLowerCase()) ?
-                        createReferralTicketForRecovered(requestDTO, referralBundle) : null;
         String uuid = fhirUtils.getUniqueId();
         Bundle serviceRequestBundle = getActiveServiceRequestByMemberId(requestDTO);
+        String recoveredTicketId = (!serviceRequestBundle.getEntry().isEmpty() &&
+                Constants.RECOVERED.toLowerCase().contains(requestDTO.getPatientStatus().toLowerCase())) ?
+                createReferralTicketForRecovered(requestDTO, referralBundle) : null;
         AtomicBoolean isPreviousStatus = new AtomicBoolean(Boolean.FALSE);
         serviceRequestBundle.getEntry().forEach(entry -> {
             ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();

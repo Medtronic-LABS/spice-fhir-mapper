@@ -358,14 +358,16 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
      */
     private void setValue(Map<String, Map<String, PerformanceReport>> reports, String villageId, String type,
                           String value, String userId) {
-        reports.computeIfAbsent(villageId, k -> new HashMap<>()).computeIfAbsent(userId, k -> new PerformanceReport());
-        PerformanceReport report = reports.get(villageId).get(userId);
-        switch (type) {
-            case Constants.HOUSEHOLD_MEMBER -> report.incrementHouseholdMember();
-            case Constants.PATIENT_STATUS -> report.incrementTicketStatus(value);
-            case Constants.ASSESSMENT -> report.incrementEncounterType(value);
-            case Constants.HOUSEHOLD -> report.incrementHousehold();
-            case Constants.FOLLOW_UP_COND_VISIT -> report.incrementFollowUpCondVisit();
+        if (Objects.nonNull(villageId)) {
+            reports.computeIfAbsent(villageId, k -> new HashMap<>()).computeIfAbsent(userId, k -> new PerformanceReport());
+            PerformanceReport report = reports.get(villageId).get(userId);
+            switch (type) {
+                case Constants.HOUSEHOLD_MEMBER -> report.incrementHouseholdMember();
+                case Constants.PATIENT_STATUS -> report.incrementTicketStatus(value);
+                case Constants.ASSESSMENT -> report.incrementEncounterType(value);
+                case Constants.HOUSEHOLD -> report.incrementHousehold();
+                case Constants.FOLLOW_UP_COND_VISIT -> report.incrementFollowUpCondVisit();
+            }
         }
     }
 

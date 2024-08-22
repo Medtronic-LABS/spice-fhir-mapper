@@ -113,6 +113,10 @@ public class LabourServiceImpl implements LabourService {
             fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.NEONATE_PATIENT_ID,
                     labourDTO.getNeonatePatientId(), motherDTO.getEncounter().getPatientReference());
         }
+        if (!Objects.isNull(labourDTO.getDeliveryByOther())) {
+            fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryByOther(), CodeDetailsConstants.DELIVERY_BY_OTHER,
+                    observation.getComponent());
+        }
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDateAndTimeOfLabourOnset(),
                 CodeDetailsConstants.DATE_AND_TIME_OF_LABOUR_ONSET, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryType(), CodeDetailsConstants.DELIVERY_TYPE,
@@ -479,6 +483,8 @@ public class LabourServiceImpl implements LabourService {
                 labourDTO.setDeliveryStatus(component.getValueCodeableConcept().getText());
             } else if (CodeDetailsConstants.NO_OF_NEONATES.equals(component.getCode().getText())) {
                 labourDTO.setNoOfNeoNates(component.getValueQuantity().getValue().intValue());
+            } else if (CodeDetailsConstants.DELIVERY_BY_OTHER.equals(component.getCode().getText())) {
+                labourDTO.setDeliveryByOther(component.getValueCodeableConcept().getText());
             }
         });
     }

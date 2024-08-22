@@ -111,7 +111,7 @@ public class CodeDetailsConstants {
     public static final String POSITIVE_ANTIBODY_FOR_INFANT = "hasPositiveAntibodyTestForInfant";
     public static final String MOTHER_POSITIVE_AND_INFANT_NOT_TESTED = "isMotherPostiveAndInfantNotTested";
     public static final String NEGATIVE_MOTHER_AND_CHILD = "hasNegativeForMotherAndChild";
-    public static final String IS_DELIVERY_KIT = "isDeliveryKit";
+    public static final String DOES_MOTHER_HAVE_A_DELIVERY_KIT = "doesMotherHaveADeliveryKit";
     public static final String TIME_OF_DELIVERY = "timeOfDelivery";
     public static final String DATE_AND_TIME_OF_LABOUR_ONSET = "dateAndTimeOfLabourOnset";
     public static final String DATE_AND_TIME_OF_DELIVERY = "dateAndTimeOfDelivery";
@@ -120,6 +120,7 @@ public class CodeDetailsConstants {
     public static final String DELIVERY_BY = "deliveryby";
     public static final String DELIVERY_AT = "deliveryat";
     public static final String DELIVERY_STATUS = "deliverystatus";
+    public static final String DELIVERY_BY_OTHER = "deliveryByOther";
 
 
     public static final String ANY_BREAST_FEEDING_DIFFICULTY = "anyBreastfeedingDifficulty";

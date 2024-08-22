@@ -269,7 +269,9 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         fhirAssessmentMapper.createObservationComponent(medicalReviewDTO.getFetalHeartRate(),
                 CodeDetailsConstants.FETAL_HEART_RATE,
                 observation.getComponent());
-
+        fhirAssessmentMapper.createObservationComponent(medicalReviewDTO.isDeliveryKit(),
+                CodeDetailsConstants.DOES_MOTHER_HAVE_A_DELIVERY_KIT,
+                observation.getComponent());
         patientService.updatePatientStatus(bundle,
                 Boolean.TRUE,
                 medicalReviewDTO.getEncounter().getProvenance(),

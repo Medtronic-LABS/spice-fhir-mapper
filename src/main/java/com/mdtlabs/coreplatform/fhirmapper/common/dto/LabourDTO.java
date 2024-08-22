@@ -33,4 +33,6 @@ public class LabourDTO {
 
     private String neonatePatientId;
 
+    private String deliveryByOther;
+
 }

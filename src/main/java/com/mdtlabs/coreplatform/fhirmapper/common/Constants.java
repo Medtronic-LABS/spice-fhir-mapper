@@ -89,7 +89,7 @@ public class Constants {
     public static final String IS_TAKEN_TO_CLINIC = "isTakenToClinic";
     public static final String ICCM = "ICCM";
     public static final String RMNCH = "RMNCH";
-    public static final String RMNCH_VISIT_DATE = "RMNCHVisitDate";
+    public static final String RMNCH_VISIT = "RMNCH_VISIT";
     public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "Above5MedicalReview";
     public static final String ANC_MEDICAL_REVIEW = "AncMedicalReview";
     public static final String PNC_MEDICAL_REVIEW = "PncMedicalReview";
@@ -412,11 +412,12 @@ public class Constants {
     public static final String AUTO_CLOSE_LABOUR_REASON = "Auto Close(Due to Labour visit start)";
     public static final String AUTO_REFERRAL_TICKET = "Ticket created by our system(AutoReferral).";
     public static final String AUTO_ClOSED_TICKET = "Ticket closed by our system(AutoClose).";
+    public static final String RMNCH_VISIT_COMPLETED = "VISIT COMPLETED";
     public static final String AUTO_REFERRAL = "AutoReferral";
     public static final String AUTO_CLOSE = "AutoClose";
     public static final List<String> AUTO_CLOSE_REASONS = new ArrayList<>(
             List.of(AUTO_CLOSE_CHILHOOD_REASON, AUTO_CLOSE_PNC_MOTHER_REASON, AUTO_CLOSE_PNC_CHILD_REASON,
-                    AUTO_CLOSE_ANC_REASON, AUTO_CLOSE_PNC_REASON, AUTO_CLOSE_LABOUR_REASON));
+                    AUTO_CLOSE_ANC_REASON, AUTO_CLOSE_PNC_REASON, AUTO_CLOSE_LABOUR_REASON, RMNCH_VISIT_COMPLETED));
 
     public static final String STRING_NAME = "String";
     public static final String DATE_NAME = "Date";
@@ -444,6 +445,7 @@ public class Constants {
     //Performance Constants
     public static final List<String> ASSESSMENTS = List.of(ANC, PNC_MOTHER, PNC_NEONATE, CHILDHOOD_VISIT,
             OTHER_SYMPTOMS, ICCM);
+    public static final List<String> PATIENT_STATUS_CATEGORY = List.of(ICCM, RMNCH, CHILDHOOD);
     public static final List<String> RMNCH_ASSESSMENTS = List.of(ANC, PNC_MOTHER, PNC_NEONATE, CHILDHOOD_VISIT);
     public static final int PERFORMANCE_SEARCH_LIMIT_VALUE = 499;
     public static final String PERFORMANCE_QUERY_ENCOUNTER = "Provenance?agent=%s&_include=Provenance:target&target:Encounter.identifier=%s&agent-role=TRANS";
@@ -454,7 +456,8 @@ public class Constants {
             "&target:ServiceRequest.performer.identifier=%s&agent-role=TRANS";
     public static final String PERFORMANCE_QUERY_DATE_FILTER = "&recorded=ge%s&recorded=le%s";
     public static final String PERFORMANCE_QUERY_RELATED_PERSON = "RelatedPerson?_id=%s";
-
+    public static final List<String> SKIP_STATUS_CATEGORY = new ArrayList<>(
+            List.of(Constants.RMNCH_VISIT));
     private Constants() {
 
     }

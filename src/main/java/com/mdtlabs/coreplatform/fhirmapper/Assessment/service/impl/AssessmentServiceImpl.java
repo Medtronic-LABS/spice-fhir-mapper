@@ -377,7 +377,6 @@ public class AssessmentServiceImpl implements AssessmentService {
      * Close Pnc visits in ANC first Visit and Close
      * Anc visits in PNC first visit
      *
-     * @param assessmentType Assessment Type
      * @param bundle         Bundle Object
      * @param memberId       MemberId
      * @param encounterId    EncounterId
@@ -421,7 +420,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (visitNumber > Constants.ZERO) {
             boolean isRecovered = Constants.RECOVERED.equals(assessmentDTO.getPatientStatus());
             RequestDTO requestDTO = getRequestDto(assessmentDTO, null, Constants.ASSESSMENT, null, Constants.RECOVERED);
-            requestDTO.setClosedReason(Constants.RECOVERED);
+            requestDTO.setClosedReason(Constants.RMNCH_VISIT_COMPLETED);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             if (isRecovered) {
                 requestDTO = getRequestDto(assessmentDTO, null, Constants.MEDICAL_REVIEW, List.of(Constants.ACTIVE),
@@ -449,7 +448,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         String visitReason = String.format(Constants.RMNCH_VISIT_REASON,
                 Constants.RMNCH_VISIT_MAPPING.get(assessmentType), visitNumber);
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO, visitReason, Constants.ASSESSMENT,
-                assessmentDTO.getReferralTicketType());
+                Constants.RMNCH_VISIT);
         referralDetailsDTO.setEncounterType(assessmentType);
         referralDetailsDTO.setReferred(Boolean.FALSE);
         referralDetailsDTO.setPatientStatus(Constants.ON_TREATMENT);
@@ -465,7 +464,10 @@ public class AssessmentServiceImpl implements AssessmentService {
     private RequestDTO getRequestDto(AssessmentDTO assessmentDTO, String reason, String ticketType,
                                      List<String> ticketStatuses, String patientStatus) {
         RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setCategory(assessmentDTO.getReferralTicketType());
+        requestDTO.setCategory(
+                Constants.ICCM.equals(assessmentDTO.getReferralTicketType()) ? assessmentDTO.getReferralTicketType() :
+                        StringUtil.concatString(assessmentDTO.getReferralTicketType(), Constants.COMMA,
+                                Constants.RMNCH_VISIT));
         requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
         requestDTO.setReason(reason);
         requestDTO.setPatientStatus(patientStatus);

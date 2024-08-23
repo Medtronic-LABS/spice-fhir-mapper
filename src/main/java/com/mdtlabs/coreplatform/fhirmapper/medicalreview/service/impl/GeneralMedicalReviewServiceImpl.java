@@ -14,6 +14,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Money;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.PaymentNotice;
@@ -218,8 +219,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         encounterDetailsDTO.setPatientReference(
                 StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
                         summaryDTO.getPatientReference()));
-        encounterDetailsDTO.setId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
-                summaryDTO.getId()));
+        encounterDetailsDTO.setId(
+                StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+                        summaryDTO.getId()));
         //setMedical Supplies
         if (!Objects.isNull(summaryDTO.getMedicalSupplies()) && !summaryDTO.getMedicalSupplies().isEmpty()) {
             Observation observation = fhirAssessmentMapper.createSignsObservation(summaryDTO.getMedicalSupplies(),
@@ -228,44 +230,89 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         }
         //set Payment Notice
         createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
+        processReferralTickets(summaryDTO, bundle);
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        return summaryDTO;
+    }
+
+    /**
+     * Process Referral Tickets for medicalReview
+     *
+     * @param summaryDTO Summary Details
+     * @param bundle     Bundle Object
+     */
+    private void processReferralTickets(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle) {
+        String visitIdentifierValue = null;
         if (!Objects.isNull(summaryDTO.getPatientStatus())) {
-            fhirAssessmentMapper.updateEncounterStatusDetails(summaryDTO.getId(), summaryDTO.getProvenance(),
+            Encounter encounter = fhirAssessmentMapper.updateEncounterStatusDetails(summaryDTO.getId(),
+                    summaryDTO.getProvenance(),
                     summaryDTO.getPatientStatus(), bundle);
+            if (!Objects.isNull(encounter)) {
+                visitIdentifierValue = encounter.getIdentifier().stream()
+                        .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
+                        .map(Identifier::getValue).findFirst().orElse(null);
+            }
             //update Existing Ticket Status
-            RequestDTO requestDTO = new RequestDTO();
-            requestDTO.setPatientStatus(summaryDTO.getPatientStatus());
-            requestDTO.setMemberId(summaryDTO.getMemberId());
-            requestDTO.setTicketType(Constants.MEDICAL_REVIEW);
-            requestDTO.setCategory(summaryDTO.getCategory());
-            requestDTO.setProvenance(summaryDTO.getProvenance());
-            requestDTO.setCloseReferralTicket(Constants.RMNCH.equalsIgnoreCase(summaryDTO.getCategory()));
-            requestDTO.setEncounterId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
-                    summaryDTO.getId()));
-            requestDTO.setClosedEncounterType(summaryDTO.getEncounterType());
-            requestDTO.setClosedReason(Constants.MEDICAL_REVIEW);
-            requestDTO.setReason(null);
+            RequestDTO requestDTO = getRequestDto(summaryDTO,
+                    StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
+                            Constants.CHILDHOOD_VISIT), Boolean.FALSE);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         }
 
-        if (Constants.RECOVERED.equals(summaryDTO.getPatientStatus()) &&
-                Constants.ICCM.equals(summaryDTO.getCategory())) {
-            RequestDTO requestDTO = new RequestDTO();
-            requestDTO.setProvenance(summaryDTO.getEncounter().getProvenance());
-            requestDTO.setMemberId(summaryDTO.getEncounter().getMemberId());
-            requestDTO.setEncounterId(summaryDTO.getId());
-            requestDTO.setClosedEncounterType(summaryDTO.getEncounterType());
-            requestDTO.setClosedReason(Constants.RECOVERED);
-            patientService.closeChildhoodDetails(bundle, requestDTO);
-        }
-
-        if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
-            ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO);
-            //update Existing Ticket Status
+        if (summaryDTO.getCategory().equals(Constants.RMNCH)) {
+            processRMNCHTicket(summaryDTO, bundle, visitIdentifierValue);
+        } else if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
+            ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, summaryDTO.getCategory(),
+                    Constants.MEDICAL_REVIEW);
             patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
         }
-        restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
-        return summaryDTO;
+    }
+
+    /**
+     * Get Request DTO
+     *
+     * @param summaryDTO   Summary Details
+     * @param category     Category
+     * @param closeTickets Close Tickets
+     * @return RequestDTO Object
+     */
+    private RequestDTO getRequestDto(GeneralMedicalReviewSummaryDTO summaryDTO, String category, boolean closeTickets) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientStatus(summaryDTO.getPatientStatus());
+        requestDTO.setMemberId(summaryDTO.getMemberId());
+        requestDTO.setTicketType(Constants.MEDICAL_REVIEW);
+        requestDTO.setCategory(category);
+        requestDTO.setProvenance(summaryDTO.getProvenance());
+        requestDTO.setEncounterId(
+                StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+                        summaryDTO.getId()));
+        requestDTO.setClosedEncounterType(summaryDTO.getEncounterType());
+        requestDTO.setCloseReferralTicket(closeTickets);
+        requestDTO.setClosedReason(Constants.MEDICAL_REVIEW);
+        requestDTO.setReason(null);
+        return requestDTO;
+    }
+
+    /**
+     * Process RMNCH Ticket
+     *
+     * @param summaryDTO Summary Details
+     * @param bundle     Bundle Object
+     */
+    private void processRMNCHTicket(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle, String visitIdentifierValue) {
+        //update Existing Ticket Status
+        RequestDTO requestDTO = getRequestDto(summaryDTO, Constants.RMNCH_VISIT, Boolean.TRUE);
+        patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+        String visitReason = Objects.isNull(visitIdentifierValue) ? Constants.MEDICAL_REVIEW :
+                String.format(Constants.RMNCH_VISIT_REASON, summaryDTO.getEncounterType(), visitIdentifierValue);
+        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT,
+                visitReason);
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+        if (summaryDTO.getPatientStatus().equals(Constants.ON_TREATMENT)) {
+            ReferralDetailsDTO referralDetailsDTOForStatus = getReferralDetailsDTO(summaryDTO, Constants.RMNCH,
+                    Constants.MEDICAL_REVIEW);
+            patientService.createReferralTicket(referralDetailsDTOForStatus, bundle, Boolean.FALSE, Boolean.TRUE, null);
+        }
     }
 
     /**
@@ -274,20 +321,21 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @param summaryDTO Assessment Details
      * @return ReferralDetailsDTO
      */
-    private ReferralDetailsDTO getReferralDetailsDTO(GeneralMedicalReviewSummaryDTO summaryDTO) {
+    private ReferralDetailsDTO getReferralDetailsDTO(GeneralMedicalReviewSummaryDTO summaryDTO, String category,
+                                                     String reason) {
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
         referralDetailsDTO.setProvenance(summaryDTO.getProvenance());
         referralDetailsDTO.setPatientReference(summaryDTO.getPatientReference());
         referralDetailsDTO.setReferred(Boolean.FALSE);
         referralDetailsDTO.setNextVisitDate(summaryDTO.getNextVisitDate());
         referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
-        referralDetailsDTO.setReferredReason(Constants.MEDICAL_REVIEW);
+        referralDetailsDTO.setReferredReason(reason);
         referralDetailsDTO.setEncounterId(summaryDTO.getId());
         referralDetailsDTO.setEncounterType(summaryDTO.getEncounterType());
         referralDetailsDTO.setPatientStatus(
                 Constants.RMNCH.equalsIgnoreCase(summaryDTO.getCategory()) ? Constants.ON_TREATMENT :
                         summaryDTO.getPatientStatus());
-        referralDetailsDTO.setCategory(summaryDTO.getCategory());
+        referralDetailsDTO.setCategory(category);
         referralDetailsDTO.setMemberId(summaryDTO.getMemberId());
         return referralDetailsDTO;
     }

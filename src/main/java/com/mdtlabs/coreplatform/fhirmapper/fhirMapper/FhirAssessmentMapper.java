@@ -177,18 +177,21 @@ public class FhirAssessmentMapper {
      * @param provenanceDTO Providence Details
      * @param status        patient Status
      */
-    public void updateEncounterStatusDetails(String id, ProvenanceDTO provenanceDTO, String status,
-                                             Bundle updateBundle) {
+    public Encounter updateEncounterStatusDetails(String id, ProvenanceDTO provenanceDTO, String status,
+                                                  Bundle updateBundle) {
+        Encounter encounter = null;
         Bundle bundle = getEncounterDetails(id, Boolean.FALSE);
-        bundle.getEntry().forEach(entry -> {
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (String.valueOf(ResourceType.Encounter).equals(entry.getResource().getResourceType().toString())) {
-                Encounter encounter = (Encounter) entry.getResource();
+                encounter = (Encounter) entry.getResource();
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(status);
-                String url = StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id);
+                String url = StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+                        id);
                 String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
                 fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.PUT, encounter, updateBundle, provenanceDTO);
             }
-        });
+        }
+        return encounter;
     }
 
     /**

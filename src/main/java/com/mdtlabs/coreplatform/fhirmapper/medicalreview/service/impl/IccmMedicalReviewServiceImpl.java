@@ -524,7 +524,6 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 Constants.OBSERVATION_CLINICAL_SUMMARY, Constants.OBSERVATION_CLINICAL_SUMMARY);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getAlbendazole(), Constants.ALBENDAZOLE, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), Constants.IMMUNISATION_STATUS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getVitAForMother(), Constants.VIT_A_FOR_MOTHER, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), Constants.IMMUNISATION_STATUS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getBreastFeeding(), Constants.BREAST_FEEDING, componentComponents);
@@ -588,7 +587,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                             List<String> signs = observation.getComponent().stream()
                                     .map(component -> fhirUtils.getText(component.getCode().getText())).toList();
                             IccmResponseDTO.ExaminationQA examinationQA = new IccmResponseDTO.ExaminationQA();
-                            examinationQA.setTitle(Constants.SIGNS);
+                            examinationQA.setTitle(Constants.SIGNS_DISPLAY_NAME);
                             examinationQA.setValue(signs);
                             response.getExamination().get(signKeyName).add(examinationQA);
                         }
@@ -700,7 +699,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.OBSERVATION_FEVER, Constants.OBSERVATION_FEVER);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(fever.getHasFever(), Constants.HAS_FEVER,
+        fhirAssessmentMapper.createObservationComponent(fever.getHasFever(), Constants.FEVER,
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(fever.getIsMotherHasFever(),
                 Constants.IS_MOTHER_HAS_FEVER, componentComponents);

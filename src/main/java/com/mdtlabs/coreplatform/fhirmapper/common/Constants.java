@@ -148,6 +148,7 @@ public class Constants {
     public static final String NO_OF_DAYS_OF_COUGH = "noOfDaysOfCough";
 
     public static final String SIGNS = "signs";
+    public static final String SIGNS_DISPLAY_NAME = "Signs";
     public static final String IS_TAKEN_TO_CLINIC = "isTakenToClinic";
     public static final String NEAREST_PHU_REFERRED_TO = "nearestPHUReferredTo";
     public static final String NEXT_VISIT_DATE = "nextVisitDate";
@@ -203,7 +204,7 @@ public class Constants {
     public static final String IS_MOTHER_POSITIVE_AND_CHILD_NEGATIVE = "isMotherPositiveAndChildNegative";
     public static final String POSITIVE_ANTIBODY_FOR_INFANT = "hasPositiveAntibodyTestForInfant";
     public static final String IS_MOTHER_POSITIVE_AND_INFANT_NOT_TESTED = "isMotherPositiveAndInfantNotTested";
-    public static final String NEGATIVE_MOTHER_AND_CHILD = "hasNegativeForMotherAndChild";
+    public static final String NEGATIVE_MOTHER_AND_CHILD = "hasNegativeTestForMotherOrChild";
     public static final String ANY_BREAST_FEEDING_DIFFICULTY = "anyBreastfeedingDifficulty";
     public static final String LESS_THAN_8_BREASTFEEDS_IN_24_HRS = "lessThan8BreastfeedsIn24hrs";
     public static final String SWITCHING_BREAST_FREQUENTLY = "switchingBreastFrequently";
@@ -265,7 +266,7 @@ public class Constants {
     public static final String CHEST_INDRAWING = "chestIndrawing";
     public static final String STRIDOR = "stridor";
     public static final String HAS_FEVER = "hasFever";
-    public static final String HAS_DIARRHOEA = "hasDiarrhoea";
+    public static final String HAS_DIARRHOEA = "diarrhoea";
     public static final String IS_MOTHER_HAS_FEVER = "isMotherHasFever";
     public static final String MICROSCOPY_RESULT = "microscopyResult";
     public static final String HAS_EAR_PAIN = "hasEarPain";

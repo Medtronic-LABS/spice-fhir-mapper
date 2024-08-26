@@ -448,11 +448,11 @@ public class LabourServiceImpl implements LabourService {
     private void setMotherDetailsFromObservationComponent(Observation observation, MotherDTO motherDTO) {
         observation.getComponent().forEach(component -> {
             if (Constants.TEAR.equals(component.getCode().getText())) {
-                motherDTO.setTear(component.getValueCodeableConcept().getText());
+                motherDTO.setTear(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.STATE_OF_THE_PERINEUM.equals(component.getCode().getText())) {
-                motherDTO.setStateOfPerineum(component.getValueCodeableConcept().getText());
+                motherDTO.setStateOfPerineum(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.GENERAL_CONDITION_OF_MOTHER.equals(component.getCode().getText())) {
-                motherDTO.setGeneralConditions(component.getValueCodeableConcept().getText());
+                motherDTO.setGeneralConditions(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.TT_DOSE.equals(component.getCode().getText())) {
                 motherDTO.setTtDoseTaken(component.getValueQuantity().getValue().intValue());
             }
@@ -474,17 +474,17 @@ public class LabourServiceImpl implements LabourService {
             } else if (Constants.DATE_AND_TIME_OF_LABOUR_ONSET.equals(component.getCode().getText())) {
                 labourDTO.setDateAndTimeOfLabourOnset(component.getValueDateTimeType().getValue());
             } else if (Constants.DELIVERY_TYPE.equals(component.getCode().getText())) {
-                labourDTO.setDeliveryType(component.getValueCodeableConcept().getText());
+                labourDTO.setDeliveryType(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.DELIVERY_BY.equals(component.getCode().getText())) {
-                labourDTO.setDeliveryBy(component.getValueCodeableConcept().getText());
+                labourDTO.setDeliveryBy(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.DELIVERY_AT.equals(component.getCode().getText())) {
-                labourDTO.setDeliveryAt(component.getValueCodeableConcept().getText());
+                labourDTO.setDeliveryAt(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.DELIVERY_STATUS.equals(component.getCode().getText())) {
-                labourDTO.setDeliveryStatus(component.getValueCodeableConcept().getText());
+                labourDTO.setDeliveryStatus(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.NO_OF_NEONATES.equals(component.getCode().getText())) {
                 labourDTO.setNoOfNeoNates(component.getValueQuantity().getValue().intValue());
             } else if (Constants.DELIVERY_BY_OTHER.equals(component.getCode().getText())) {
-                labourDTO.setDeliveryByOther(component.getValueCodeableConcept().getText());
+                labourDTO.setDeliveryByOther(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             }
         });
     }
@@ -602,10 +602,10 @@ public class LabourServiceImpl implements LabourService {
                 observation.getComponent().stream().forEach(component -> {
                     String key = component.getCode().getText();
                     if ((Constants.GENDER).equals(key)) {
-                        neonateDTO.setGender(component.getValueCodeableConcept().getText());
+                        neonateDTO.setGender(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     }
                     if (Constants.NEONATE_OUTCOME.equals(key)) {
-                        neonateDTO.setNeonateOutcome(component.getValueCodeableConcept().getText());
+                        neonateDTO.setNeonateOutcome(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     }
                 });
             } else if (entry.getResource() instanceof Encounter encounter) {

@@ -779,7 +779,7 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setMemberId(referralTicketDTO.getMemberId());
         requestDTO.setTicketType(Constants.MEDICAL_REVIEW);
         requestDTO.setProvenance(referralTicketDTO.getProvenance());
-        requestDTO.setCategory(!referralTicketDTO.getEncounterType().equals(Constants.RMNCH) ?
+        requestDTO.setCategory(!referralTicketDTO.getCategory().equals(Constants.RMNCH) ?
                 StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
                         Constants.CHILDHOOD_VISIT) :
                 StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
@@ -789,7 +789,8 @@ public class PatientServiceImpl implements PatientService {
                 referralTicketDTO.getEncounterId()));
         requestDTO.setCloseReferralTicket(Boolean.TRUE);
         requestDTO.setClosedReason(Constants.REFERRED);
-        requestDTO.setClosedEncounterType(referralTicketDTO.getEncounterType());
+        requestDTO.setClosedEncounterType(referralTicketDTO.getAssessmentName());
+        referralTicketDTO.setEncounterType(referralTicketDTO.getAssessmentName());
         updateReferralTicketByMemberId(requestDTO, bundle);
         if (!Objects.isNull(referralTicketDTO.getEncounterId())) {
             fhirAssessmentMapper.updateEncounterStatusDetails(
@@ -1449,7 +1450,7 @@ public class PatientServiceImpl implements PatientService {
     public void closeChildhoodDetails(Bundle bundle, RequestDTO requestDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.CHILDHOOD_VISIT_NUMBER), bundle,
                 requestDTO.getMemberId(), requestDTO.getProvenance());
-        requestDTO.setCategory(StringUtil.concatString(Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT));
+        requestDTO.setCategory(StringUtil.concatString(Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.CHILD_VISIT));
         closeRmnchReferralTickets(requestDTO, bundle, null);
     }
 
@@ -1525,7 +1526,8 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setProvenance(provenance);
         requestDTO.setPatientStatus(Constants.RECOVERED);
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.ICCM,
-                Constants.COMMA, Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT));
+                Constants.COMMA, Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT, Constants.COMMA,
+                Constants.CHILD_VISIT));
         requestDTO.setTicketType(
                 StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
         requestDTO.setClosedEncounterType(assessmentType);

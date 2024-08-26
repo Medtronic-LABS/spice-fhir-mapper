@@ -159,6 +159,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 break;
             case Constants.ANC:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc())) {
+                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
+                    assessmentDTO.setReferralTicketVisitType(Constants.RMNCH_VISIT);
                     updatePregnancyDetails(assessmentDTO, bundle);
                     createANCObservation(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
@@ -174,6 +176,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                             Constants.PNC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
+                    assessmentDTO.setReferralTicketVisitType(Constants.RMNCH_VISIT);
                     createSummary(assessmentDTO, bundle);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE);
                 }
@@ -183,6 +186,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 if (Objects.nonNull(pncNeonatalDTO)) {
                     createPNCNeonatalObservation(assessmentDTO, bundle);
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
+                    assessmentDTO.setReferralTicketVisitType(Constants.RMNCH_VISIT);
                     if (assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
                         fhirAssessmentMapper.createBirthHistory(pncNeonatalDTO.getPncNeonatalSigns(), null,
                                 pncNeonatalDTO.getGestationalAge(), assessmentDTO.getEncounter(), bundle);
@@ -220,6 +224,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
                     assessmentDTO.setReferralTicketType(Constants.CHILDHOOD_VISIT);
+                    assessmentDTO.setReferralTicketVisitType(Constants.CHILD_VISIT);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, null);
                 }
                 break;
@@ -401,7 +406,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_ANC_REASON);
             patientService.closeAncDetails(bundle, requestDTO);
         }
-        ReferralDetailsDTO referralDetailsDTO = createReferralDetailsDTO(assessment, assessment.getEncounter().getVisitNumber(),
+        ReferralDetailsDTO referralDetailsDTO = createReferralDetailsDTOForVisit(assessment, assessment.getEncounter().getVisitNumber(),
                 assessment.getAssessmentType());
         patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, isPregnant);
     }
@@ -429,7 +434,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
                 patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             }
-            ReferralDetailsDTO referralDetailsDTO = createReferralDetailsDTO(assessmentDTO, visitNumber,
+            ReferralDetailsDTO referralDetailsDTO = createReferralDetailsDTOForVisit(assessmentDTO, visitNumber,
                     assessmentType);
             patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, isPregnant);
         }
@@ -443,15 +448,16 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param assessmentType AssessmentType
      * @return ReferralDetailsDTO
      */
-    private ReferralDetailsDTO createReferralDetailsDTO(AssessmentDTO assessmentDTO, int visitNumber,
+    private ReferralDetailsDTO createReferralDetailsDTOForVisit(AssessmentDTO assessmentDTO, int visitNumber,
                                                         String assessmentType) {
         String visitReason = String.format(Constants.RMNCH_VISIT_REASON,
                 Constants.RMNCH_VISIT_MAPPING.get(assessmentType), visitNumber);
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO, visitReason, Constants.ASSESSMENT,
-                Constants.RMNCH_VISIT);
+                assessmentDTO.getReferralTicketVisitType());
         referralDetailsDTO.setEncounterType(assessmentType);
         referralDetailsDTO.setReferred(Boolean.FALSE);
         referralDetailsDTO.setPatientStatus(Constants.ON_TREATMENT);
+        referralDetailsDTO.setCurrentPatientStatus(Constants.ON_TREATMENT);
         return referralDetailsDTO;
     }
 
@@ -467,7 +473,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         requestDTO.setCategory(
                 Constants.ICCM.equals(assessmentDTO.getReferralTicketType()) ? assessmentDTO.getReferralTicketType() :
                         StringUtil.concatString(assessmentDTO.getReferralTicketType(), Constants.COMMA,
-                                Constants.RMNCH_VISIT));
+                                assessmentDTO.getReferralTicketVisitType()));
         requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
         requestDTO.setReason(reason);
         requestDTO.setPatientStatus(patientStatus);

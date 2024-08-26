@@ -22,6 +22,8 @@ public class AssessmentDTO {
 
     private String referralTicketType;
 
+    private String referralTicketVisitType;
+
     private String referredReasons;
 
     private FollowUpDTO followUp;

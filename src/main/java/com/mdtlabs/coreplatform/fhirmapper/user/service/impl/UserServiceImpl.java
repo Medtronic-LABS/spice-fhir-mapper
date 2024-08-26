@@ -56,7 +56,6 @@ public class UserServiceImpl implements UserService {
         String uuid = fhirUtils.getUniqueId();
 
         Practitioner practitioner = new Practitioner();
-        practitioner.addIdentifier().setSystem(FhirIdentifierConstants.USER_SYSTEM_URL);
         practitioner.setActive(Boolean.TRUE);
 
         String fullUrl = Constants.FHIR_BASE_URL.concat(uuid);
@@ -82,7 +81,6 @@ public class UserServiceImpl implements UserService {
         String uuid = fhirUtils.getUniqueId();
 
         Organization organization = new Organization();
-        organization.addIdentifier().setSystem(FhirIdentifierConstants.ORGANIZATION_SYSTEM_URL);
         organization.setActive(Boolean.TRUE);
         organization.addType().addCoding().setCode(Constants.CLINIC).setSystem(Constants.LOINC_URL);
 

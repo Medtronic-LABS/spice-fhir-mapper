@@ -930,7 +930,7 @@ public class PatientServiceImpl implements PatientService {
             if (!patientConditions.containsKey(diseaseName)) {
                 Condition condition = new Condition();
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL).setValue("diagnosis");
-                condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DIEASETYPE_URL).setValue(diagnosis.getType());
+                condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DISEASE_TYPE_URL).setValue(diagnosis.getType());
                 condition.setCategory(List.of(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCategory())));
                 condition.setCode(fhirUtils.createCodeableConcept(diseaseName));
                 CodeableConcept codeableConcept = new CodeableConcept();

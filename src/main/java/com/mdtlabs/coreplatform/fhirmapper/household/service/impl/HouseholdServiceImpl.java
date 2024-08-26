@@ -972,4 +972,14 @@ public class HouseholdServiceImpl implements HouseholdService {
                 FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, householdId), Constants.PATIENT_ACTIVE_STATUS));
         return bundle.getTotal();
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    public HouseholdMemberDTO updateSignature(RequestDTO request) {
+        HouseholdMemberDTO member = getHouseholdMemberById(request.getMemberId());
+        member.setSignature(request.getSignature());
+        member.setProvenance(request.getProvenance());
+        return updateHouseholdMember(member);
+    }
 }

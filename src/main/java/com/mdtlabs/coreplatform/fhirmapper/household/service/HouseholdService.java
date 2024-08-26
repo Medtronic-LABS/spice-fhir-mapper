@@ -159,4 +159,12 @@ public interface HouseholdService {
      * @return - RelatedPerson count
      */
     int getRelatedPersonCountByHouseholdId(String householdId);
+
+    /**
+     * Update Household member signature
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdMemberDTO
+     */
+    HouseholdMemberDTO updateSignature(RequestDTO request);
 }

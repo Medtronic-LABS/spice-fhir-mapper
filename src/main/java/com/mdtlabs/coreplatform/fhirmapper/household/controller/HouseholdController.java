@@ -201,4 +201,15 @@ public class HouseholdController {
         return householdService.getHouseholdMemberByPatientId(request.getPatientId());
     }
 
+    /**
+     * Update Household member signature
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdMemberDTO
+     */
+    @PostMapping("/member/update-signature")
+    public HouseholdMemberDTO updateSignature(@RequestBody RequestDTO request) {
+        return householdService.updateSignature(request);
+    }
+
 }

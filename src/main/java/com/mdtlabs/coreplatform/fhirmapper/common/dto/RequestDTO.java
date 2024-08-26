@@ -93,6 +93,8 @@ public class RequestDTO {
 
     private String fhirId;
 
+    private String signature;
+
     public RequestDTO() {
     }
 

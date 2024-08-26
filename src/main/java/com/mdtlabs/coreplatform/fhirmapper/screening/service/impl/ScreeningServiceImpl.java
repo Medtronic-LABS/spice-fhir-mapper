@@ -269,6 +269,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                                       ScreeningLogRequestDTO requestDTO) {
         Encounter encounter =  encounterConverter.createEncounter(patient, relatedPerson, location,
                 requestDTO.getCategory(), requestDTO.getScreeningDateTime());
+        encounter.addIdentifier().setSystem(FhirConstants.TYPE).setValue(FhirConstants.SCREENING);
         encounterConverter.setEncounterClassHistory(encounter, requestDTO.getType());
         commonConverter.setEncounterOrganization(encounter, organization);
         return encounter;

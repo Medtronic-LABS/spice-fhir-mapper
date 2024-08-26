@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.time.Period;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Objects;
@@ -28,11 +29,11 @@ public class BioMetricsDTO {
 
     private String bmiCategory;
 
-    private Boolean isRegularSmoker;
+    private Boolean isRegularSmoker = false;
 
-    private Boolean isPregnant;
+    private Boolean isPregnant = false;
 
-    private Boolean isphysicallyActive;
+    private Boolean isphysicallyActive = false;
 
     private boolean isFamilyDiabetesHistory;
 
@@ -47,4 +48,15 @@ public class BioMetricsDTO {
         return this.dateOfBirth;
     }
 
+    public Integer getAge() {
+        if (Objects.nonNull(this.dateOfBirth)) {
+            Calendar birthCalendar = Calendar.getInstance();
+            Calendar currentCalendar = Calendar.getInstance();
+            birthCalendar.setTime(this.dateOfBirth);
+            currentCalendar.setTime(new Date());
+            this.age = currentCalendar.get(Calendar.YEAR) -
+                    birthCalendar.get(Calendar.YEAR);
+        }
+        return this.age;
+    }
 }

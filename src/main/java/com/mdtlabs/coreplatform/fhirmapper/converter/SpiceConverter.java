@@ -1,0 +1,550 @@
+package com.mdtlabs.coreplatform.fhirmapper.converter;
+
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.PersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
+
+import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * <p>
+ * This spice converter helps to convert FHIR entity to spice DTO's
+ * </p>
+ *
+ * @author Gokul
+ * @version 1.0
+ * @since 2024-08-21
+ */
+@Component
+public class SpiceConverter {
+
+    /**
+     * <p>
+     * Set patient height details in biometrics DTO using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation          The FHIR Observation entity.
+     * @param bioMetricsDTO        The biometrics DTO
+     *
+     */
+    public void setHeightDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
+        if (Objects.nonNull(observation)) {
+            Quantity quantity = observation.getValueQuantity();
+            if (Objects.nonNull(quantity)) {
+                bioMetricsDTO.setHeight(quantity.getValue().doubleValue());
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient weight details in biometrics DTO using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation          The FHIR Observation entity.
+     * @param bioMetricsDTO        The biometrics DTO
+     *
+     */
+    public void setWeightDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
+        if (Objects.nonNull(observation)) {
+            Quantity quantity = observation.getValueQuantity();
+            if (Objects.nonNull(quantity)) {
+                bioMetricsDTO.setWeight(quantity.getValue().doubleValue());
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient bmi details in biometrics DTO using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation          The FHIR Observation entity.
+     * @param bioMetricsDTO        The biometrics DTO
+     *
+     */
+    public void setBmiDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
+        if (Objects.nonNull(observation)) {
+            Quantity quantity = observation.getValueQuantity();
+            if (Objects.nonNull(quantity)) {
+                bioMetricsDTO.setBmi(quantity.getValue().doubleValue());
+            }
+            if (!observation.getComponent().isEmpty()
+                    && observation.getComponent().get(Constants.ZERO).getCode()
+                    .getText().equals(MetaCodeConstants.BMI_CATEGORY_KEY)) {
+                bioMetricsDTO.setBmiCategory(observation
+                        .getComponent().get(Constants.ZERO).getValue().toString());
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Set smoker details in biometrics DTO using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation          The FHIR Observation entity.
+     * @param bioMetricsDTO        The biometrics DTO
+     *
+     */
+    public void setRegularSmokerDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
+        if (Objects.nonNull(observation) && Objects.nonNull(observation.getCode()) &&
+                !observation.getCode().getCoding().isEmpty()) {
+            bioMetricsDTO.setIsRegularSmoker(true);
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient suicide details using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation          The FHIR Observation entity.
+     * @param suicideDetails       The suicide details map entity
+     *
+     */
+    public void setSuicideScreenerDetails(Observation observation, Map<String, String> suicideDetails) {
+        if (!observation.getComponent().isEmpty()) {
+            for (Observation.ObservationComponentComponent component: observation.getComponent()) {
+                suicideDetails.put(component.getCode().getText(), Constants.YES.toLowerCase());
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient substance abuse details using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation          The FHIR Observation entity.
+     * @param substanceDetails     The substance details map entity
+     *
+     */
+    public void setSubstanceDetails(Observation observation, Map<String, String> substanceDetails) {
+        if (!observation.getComponent().isEmpty()) {
+            for (Observation.ObservationComponentComponent component: observation.getComponent()) {
+                substanceDetails.put(component.getCode().getText(), Constants.YES.toLowerCase());
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient risk details using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation     The FHIR Observation entity.
+     * @param riskDetails     The risk details map entity
+     *
+     */
+    public void setRiskDetails(Observation observation, Map<String, String> riskDetails) {
+        if (!observation.getComponent().isEmpty()) {
+            for (Observation.ObservationComponentComponent component: observation.getComponent()) {
+                riskDetails.put(component.getCode().getText(), component.getValueStringType().getValue());
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient glucose log details using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation        The FHIR Observation entity.
+     * @param glucoseLogDTO      The glucose log entity.
+     *
+     */
+    public void setGlucoseLogDTO(Observation observation, GlucoseLogDTO glucoseLogDTO) {
+        glucoseLogDTO.setIsBeforeDiabetesDiagnosis(false);
+
+        for (Coding coding : observation.getCode().getCoding()) {
+            if (coding.getDisplay().equalsIgnoreCase(FhirConstants.FBS) ||
+                    coding.getDisplay().equalsIgnoreCase(FhirConstants.RBS)) {
+                glucoseLogDTO.setGlucoseType(coding.getDisplay().toLowerCase());
+            }
+            if (coding.getDisplay().equals(
+                    MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY)) {
+                glucoseLogDTO.setIsBeforeDiabetesDiagnosis(true);
+            }
+        }
+        glucoseLogDTO.setGlucose(observation.getValueQuantity().getValue().doubleValue());
+        glucoseLogDTO.setGlucoseUnit(observation.getValueQuantity().getUnit());
+        glucoseLogDTO.setGlucoseDateTime(observation.getEffectiveDateTimeType().getValue());
+
+        List<DiabetesDTO> diabetesDTOS = new ArrayList<>();
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            DiabetesDTO diabetesDTO = getDiabetesSymptom(component, glucoseLogDTO);
+
+            if (Objects.nonNull(diabetesDTO.getName())) {
+                diabetesDTOS.add(diabetesDTO);
+            }
+        }
+        glucoseLogDTO.setDiabetes(diabetesDTOS);
+    }
+
+    /**
+     * <p>
+     * Set patient diabetes details using FHIR Observation component entity.
+     * </p>
+     *
+     * @param component        The FHIR Observation component entity.
+     * @param glucoseLogDTO    The glucose log entity.
+     *
+     */
+    private DiabetesDTO getDiabetesSymptom(Observation.ObservationComponentComponent
+                                     component, GlucoseLogDTO glucoseLogDTO) {
+        DiabetesDTO diabetesDTO = new DiabetesDTO();
+
+        switch (component.getCode().getText()) {
+            case MetaCodeConstants.FREQUENT_URINATION_KEY ->
+                    diabetesDTO.setName(MetaCodeConstants.FREQUENT_URINATION);
+            case MetaCodeConstants.EXCESSIVE_THIRST_KEY ->
+                diabetesDTO.setName(MetaCodeConstants.EXCESSIVE_THIRST);
+            case MetaCodeConstants.SIGNIFICANT_HUNGER_KEY ->
+                diabetesDTO.setName(MetaCodeConstants.SIGNIFICANT_HUNGER);
+            case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY ->
+                diabetesDTO.setName(MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND);
+            case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY ->
+                diabetesDTO.setName(MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN);
+            case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY ->
+                diabetesDTO.setName(MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS);
+            case MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY ->
+                diabetesDTO.setName(MetaCodeConstants.UNPLANNED_WEIGHT_LOSS);
+            case MetaCodeConstants.NO_SYMPTOMS_KEY ->
+                diabetesDTO.setName(MetaCodeConstants.NO_SYMPTOMS);
+            case MetaCodeConstants.OTHER_KEY ->
+                diabetesDTO.setName(MetaCodeConstants.OTHER);
+            case MetaCodeConstants.LAST_MEAL_TIME_KEY ->
+                 glucoseLogDTO.setLastMealTime(component.getValueDateTimeType().getValue());
+            default -> Logger.logInfo(component.getCode().getText());
+        }
+        return diabetesDTO;
+    }
+
+    /**
+     * <p>
+     * Set patient blood pressure log using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation  The FHIR Observation entity.
+     * @param bpLogDTO     The blood pressure log entity.
+     *
+     */
+    public void setBpLogDTO(Observation observation, BpLogDTO bpLogDTO) {
+        if (!observation.getCode().isEmpty()) {
+            bpLogDTO.setIsBeforeHtnDiagnosis(observation.getCode().getText()
+                    .equals(MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE));
+        } else {
+            bpLogDTO.setIsBeforeHtnDiagnosis(false);
+        }
+        if (!observation.getComponent().isEmpty()) {
+            setBpLogDetails(observation, bpLogDTO);
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient blood pressure log details using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation  The FHIR Observation entity.
+     * @param bpLogDTO     The blood pressure log DTO.
+     *
+     */
+    private void setBpLogDetails(Observation observation, BpLogDTO bpLogDTO) {
+        List<BpLogDetailsDTO> bpLogDetailsDTOS = new ArrayList<>();
+        BpLogDetailsDTO bloodPressureOne = new BpLogDetailsDTO();
+        BpLogDetailsDTO bloodPressureTwo = new BpLogDetailsDTO();
+
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            String codeText = component.getCode().getText();
+            Quantity quantity = component.getValueQuantity();
+
+            switch (codeText) {
+                case MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.ONE ->
+                        setSystolic(bloodPressureOne, quantity);
+                case MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.ONE ->
+                        setDiastolic(bloodPressureOne, quantity);
+                case MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.TWO ->
+                        setSystolic(bloodPressureTwo, quantity);
+                case MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.TWO ->
+                        setDiastolic(bloodPressureTwo, quantity);
+                case MetaCodeConstants.PULSE + Constants.EMPTY_SPACE + Constants.ONE ->
+                        setPulse(bloodPressureOne, quantity);
+                case MetaCodeConstants.PULSE + Constants.EMPTY_SPACE + Constants.TWO ->
+                        setPulse(bloodPressureTwo, quantity);
+                case MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE ->
+                        bpLogDTO.setAvgSystolic(quantity.getValue().doubleValue());
+                case MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE ->
+                        bpLogDTO.setAvgDiastolic(quantity.getValue().doubleValue());
+                default -> Logger.logInfo(codeText);
+            }
+        }
+
+        bpLogDetailsDTOS.add(bloodPressureOne);
+        bpLogDetailsDTOS.add(bloodPressureTwo);
+        bpLogDTO.setBpLogDetails(bpLogDetailsDTOS);
+    }
+
+    /**
+     * <p>
+     * Set patient blood pressure systolic details using FHIR Quantity entity.
+     * </p>
+     *
+     * @param quantity         The FHIR Quantity entity.
+     * @param bpLogDetailsDTO  The blood pressure details DTO.
+     *
+     */
+    private void setSystolic(BpLogDetailsDTO bpLogDetailsDTO, Quantity quantity) {
+        bpLogDetailsDTO.setSystolic(quantity.getValue().toString());
+    }
+
+    /**
+     * <p>
+     * Set patient blood pressure diastolic details using FHIR Quantity entity.
+     * </p>
+     *
+     * @param quantity         The FHIR Quantity entity.
+     * @param bpLogDetailsDTO  The blood pressure details DTO.
+     *
+     */
+    private void setDiastolic(BpLogDetailsDTO bpLogDetailsDTO, Quantity quantity) {
+        bpLogDetailsDTO.setDiastolic(quantity.getValue().toString());
+    }
+
+    /**
+     * <p>
+     * Set patient blood pressure pulse details using FHIR Quantity entity.
+     * </p>
+     *
+     * @param quantity         The FHIR Quantity entity.
+     * @param bpLogDetailsDTO  The blood pressure details DTO.
+     *
+     */
+    private void setPulse(BpLogDetailsDTO bpLogDetailsDTO, Quantity quantity) {
+        bpLogDetailsDTO.setPulse(quantity.getValue().toString());
+    }
+
+    /**
+     * <p>
+     * Set patient bio data details using FHIR RelatedPerson entity.
+     * </p>
+     *
+     * @param relatedPerson  The FHIR Quantity entity.
+     * @param bioMetricsDTO  The bioMetrics DTO.
+     * @param bioDataDTO     The bioData DTO.
+     *
+     */
+    public void setBioDataDetails(RelatedPerson relatedPerson,
+                                  BioMetricsDTO bioMetricsDTO,
+                                  BioDataDTO bioDataDTO) {
+        bioMetricsDTO.setGender(Enumerations.AdministrativeGender.MALE.toString());
+        bioDataDTO.setLastName(relatedPerson.getName().getFirst().getFamily());
+
+        if (Objects.nonNull(relatedPerson.getName().get(Constants.ONE))) {
+            bioDataDTO.setFirstName(relatedPerson.getName().get(Constants.ONE).getGivenAsSingleString());
+        }
+        if (Constants.TWO < relatedPerson.getName().size()) {
+            bioDataDTO.setMiddleName(relatedPerson.getName().getLast().getGivenAsSingleString());
+        }
+        bioDataDTO.setPhoneNumber(relatedPerson.getTelecom().get(Constants.ZERO).getValue());
+        bioDataDTO.setPhoneNumberCategory(
+                this.getSpicePhoneNumberCategory(relatedPerson.getTelecom().get(Constants.ZERO).getUse()));
+        bioDataDTO.setIdentityType(FhirConstants.NATIONAL_ID);
+        bioDataDTO.setNationalId(relatedPerson.getIdentifier().get(Constants.ZERO).getValue());
+        bioDataDTO.setIdentityValue(relatedPerson.getIdentifier().get(Constants.ZERO).getValue());
+        bioMetricsDTO.setDateOfBirth(relatedPerson.getBirthDate());
+    }
+
+    /**
+     * <p>
+     * Set patient pregnancy details using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation      The FHIR Observation entity.
+     * @param pregnancyAncDTO  The PregnancyAnc DTO.
+     *
+     */
+    public void setPregnancyDetails(Observation observation, PregnancyAncDTO pregnancyAncDTO) {
+        observation.getCode().getCoding().stream()
+                .filter(coding -> coding.getDisplay() != null)
+                .forEach(coding -> {
+                    if (coding.getDisplay().contains("pregnant")) {
+                        pregnancyAncDTO.setIsPregnant(true);
+                    }  else if (coding.getDisplay().contains("Percuntaneous")) {
+                        pregnancyAncDTO.setIsIptDrugProvided(true);
+                    }  else if (coding.getDisplay().equals("Bedding Support")) {
+                        pregnancyAncDTO.setIsMosquitoNetProvided(true);
+                    }  else if (coding.getDisplay().equals("Prenatal vitamin")) {
+                        pregnancyAncDTO.setIsIronFolateProvided(true);
+                    } else if (coding.getDisplay().equals("Antenatal care")) {
+                        pregnancyAncDTO.setAttendedAncClinic(true);
+                    }
+                });
+        pregnancyAncDTO.setPregnancyOtherSymptoms(String.valueOf(getObservationAnnotation(observation,
+                MetaCodeConstants.PREGNANCY_OTHER_SYMPTOMS_KEY)));
+        pregnancyAncDTO.setIsInterestedToEnroll(Boolean.valueOf(getObservationAnnotation(observation,
+                MetaCodeConstants.IS_INTERESTED_TO_ENROLL_KEY)));
+        setPregnancySymptomDetails(observation, pregnancyAncDTO);
+    }
+
+    /**
+     * <p>
+     * Set patient pregnancy symptom details using FHIR Observation entity.
+     * </p>
+     *
+     * @param observation      The FHIR Observation entity.
+     * @param pregnancyAncDTO  The PregnancyAnc DTO.
+     *
+     */
+    private void setPregnancySymptomDetails(Observation observation, PregnancyAncDTO pregnancyAncDTO) {
+        List<PregnancySymptomDTO> pregnancySymptoms = new ArrayList<>();
+
+        for (Observation.ObservationComponentComponent component: observation.getComponent()) {
+            String text = component.getCode().getText();
+            PregnancySymptomDTO pregnancySymptomDTO = new PregnancySymptomDTO();
+            switch (text) {
+                case MetaCodeConstants.VAGINAL_BLEEDING_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.VAGINAL_BLEEDING);
+                case MetaCodeConstants.CONVULSIONS_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.CONVULSIONS);
+                case MetaCodeConstants.HEADACHE_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.HEADACHE);
+                case MetaCodeConstants.BLURRED_VISION_DIFFICULTY_SEEING_CLEARLY_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.BLURRED_VISION_DIFFICULTY_SEEING_CLEARLY);
+                case MetaCodeConstants.REDUCED_ABSENT_BABY_MOVEMENTS_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.REDUCED_ABSENT_BABY_MOVEMENTS);
+                case MetaCodeConstants.FATIGUE_FEELING_TIRED_FEELING_ILL_WEAK_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.FATIGUE_FEELING_TIRED_FEELING_ILL_WEAK);
+                case MetaCodeConstants.DIFFICULTY_BREATHING_FAST_BREATHING_COUGH_CHEST_PAIN_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.DIFFICULTY_BREATHING_FAST_BREATHING_COUGH_CHEST_PAIN);
+                case MetaCodeConstants.BREAKING_OF_WATER_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.BREAKING_OF_WATER);
+                case MetaCodeConstants.FEVER_HOTNESS_OF_BODY_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.FEVER_HOTNESS_OF_BODY);
+                case MetaCodeConstants.SWELLING_OF_THE_LEGS_HANDS_FACE_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.SWELLING_OF_THE_LEGS_HANDS_FACE);
+                case MetaCodeConstants.PAINFUL_BURNING_FEELING_WHEN_PASSING_URINE_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.PAINFUL_BURNING_FEELING_WHEN_PASSING_URINE);
+                case MetaCodeConstants.VAGINAL_DISCHARGE_ITCHINESS_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.VAGINAL_DISCHARGE_ITCHINESS);
+                case MetaCodeConstants.NO_SYMPTOMS_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.NO_SYMPTOMS);
+                case MetaCodeConstants.OTHER_KEY ->
+                        pregnancySymptomDTO.setName(MetaCodeConstants.OTHER);
+                case MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY ->
+                        pregnancyAncDTO.setLastMenstrualPeriodDate(component.getValueDateTimeType().getValueAsString());
+                case MetaCodeConstants.GESTATIONAL_PERIOD_KEY ->
+                        pregnancyAncDTO.setGestationalPeriod(component.getValueStringType().getValue());
+                default -> Logger.logInfo(text);
+            }
+            if (Objects.nonNull(pregnancySymptomDTO.getName())) {
+                pregnancySymptoms.add(pregnancySymptomDTO);
+            }
+        }
+        pregnancyAncDTO.setPregnancySymptoms(pregnancySymptoms);
+    }
+
+    /**
+     * <p>
+     * Get FHIR Contact Point Use entity based on
+     * given mobile number category
+     * </p>
+     *
+     * @param phoneNumberCategory  The category of the mobile number.
+     * @return  The FHIR ContactPointUse entity
+     *
+     */
+    private String getSpicePhoneNumberCategory(ContactPoint.ContactPointUse phoneNumberCategory) {
+        switch (phoneNumberCategory) {
+            case ContactPoint.ContactPointUse.MOBILE -> {
+                return Constants.PERSONAL;
+            }
+            case ContactPoint.ContactPointUse.HOME -> {
+                return Constants.FAMILY_MEMBER;
+            }
+            case ContactPoint.ContactPointUse.TEMP -> {
+                return Constants.FRIEND;
+            }
+            default -> {
+                Logger.logInfo(phoneNumberCategory.getDisplay());
+                return Constants.FRIEND;
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Get observation annotation details based on provided key
+     * </p>
+     *
+     * @param observation   The FHIR Observation entity.
+     * @param key           key to get specific annotation details from observation
+     *
+     * @return specific annotation details as string
+     */
+    private String getObservationAnnotation(Observation observation, String key) {
+        return observation.getNote().stream()
+                .filter(annotation -> annotation.getText().equals(key + Constants.HIGHFIN))
+                .map(Annotation::getText)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * <p>
+     * Set patient observation details in personDetailsDTO
+     * </p>
+     *
+     * @param observation        The FHIR Observation entity.
+     * @param patientDetailsDTO  The patientDetails DTO.
+     *
+     */
+    public void setObservationDetails(Observation observation, PersonDetailsDTO patientDetailsDTO) {
+        String text = observation.getText().getDivAsString();
+
+        if (text.contains(FhirConstants.BLOOD_PRESSURE)) {
+            patientDetailsDTO.setBpObservation(observation);
+        } else if (text.contains(FhirConstants.BLOOD_GLUCOSE)) {
+            patientDetailsDTO.setBgObservation(observation);
+        } else if (text.contains(FhirConstants.BMI)) {
+            patientDetailsDTO.setBmiObservation(observation);
+        } else if (text.contains(FhirConstants.HEIGHT)) {
+            patientDetailsDTO.setHeightObservation(observation);
+        } else if (text.contains(FhirConstants.WEIGHT)) {
+            patientDetailsDTO.setWeightObservation(observation);
+        } else if (text.contains(MetaCodeConstants.SUICIDAL_SCREENER)) {
+            patientDetailsDTO.setSuicideScreenerObservation(observation);
+        } else if (text.contains(MetaCodeConstants.SUBSTANCE_ABUSE)) {
+            patientDetailsDTO.setSubstanceAbuseObservation(observation);
+        } else if (text.contains(FhirConstants.REGULAR_SMOKER)) {
+            patientDetailsDTO.setRegularSmokerObservation(observation);
+        } else if (text.contains(FhirConstants.PREGNANCY_ANC)) {
+            patientDetailsDTO.setPregnancyObservation(observation);
+        }  else if (text.contains(MetaCodeConstants.RISK_DETAILS)) {
+            patientDetailsDTO.setRiskDetailsObservation(observation);
+        }
+    }
+}

@@ -18,6 +18,16 @@ import java.util.stream.Collectors;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SearchPatientsResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.PersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SearchPatientsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SearchPersonDetailsConverter;
+
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -29,6 +39,7 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
@@ -107,6 +118,12 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private CqlApiInterface cqlApiInterface;
+
+    @Autowired
+    private SearchPersonDetailsConverter searchPersonDetailsConverter;
+
+    @Autowired
+    private SpiceConverter spiceConverter;
 
     @Value("${app.smart-anc}")
     private Boolean isSmartAnc;
@@ -1606,4 +1623,75 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public SearchPatientsResponseDTO searchPatients(SearchPatientsRequestDTO requestDTO) {
+        String searchRelatedPersonDetails = String.format(
+                Constants.SEARCH_RELATED_PERSON_DETAILS,
+                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText());
+        Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
+        SearchPatientsResponseDTO searchPatientsResponseDTO = new SearchPatientsResponseDTO();
+        List<PatientDetailsResponseDTO> searchPersonDetails = new ArrayList<>();
+        PersonDetailsDTO PersonDetailsDTO;
+
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            PersonDetailsDTO = processSearchPatientDetails(bundle);
+            searchPersonDetails.add(
+                    searchPersonDetailsConverter.constructSearchPersonDetails(PersonDetailsDTO, "test"));
+            searchPersonDetails.add(
+                    searchPersonDetailsConverter.constructSearchPersonDetails(PersonDetailsDTO, "test"));
+            searchPatientsResponseDTO.setPatientList(searchPersonDetails);
+        } else {
+            Logger.logInfo("No mapping related person found for search Id" + requestDTO.getSearchText());
+        }
+        return searchPatientsResponseDTO;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public PatientDetailsResponseDTO searchPatientDetails(PatientDetailsRequestDTO requestDTO) {
+        String searchRelatedPersonDetails = String.format(
+                Constants.SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER,
+                requestDTO.getType(),
+                requestDTO.getId());
+        Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
+        PatientDetailsResponseDTO searchPersonDetails = null;
+        PersonDetailsDTO patientDetailsDTO;
+
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            patientDetailsDTO = processSearchPatientDetails(bundle);
+            searchPersonDetails =
+                    searchPersonDetailsConverter.constructSearchPersonDetails(patientDetailsDTO, requestDTO.getType());
+        } else {
+            Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
+        }
+        return searchPersonDetails;
+    }
+
+    /**
+     * Process search patient details bundle and
+     * convert into person details DTO
+     *
+     * @param bundle - Search patient FHIR bundle Entity.
+     * @return converted PersonDetailsDTO entity.
+     */
+    private PersonDetailsDTO processSearchPatientDetails(Bundle bundle) {
+        PersonDetailsDTO personDetailsDTO = new PersonDetailsDTO();
+
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            Resource resource = entry.getResource();
+            if (resource instanceof RelatedPerson relatedPersonResource) {
+                personDetailsDTO.setRelatedPerson(relatedPersonResource);
+            } else if (resource instanceof Observation observationResource) {
+                spiceConverter.setObservationDetails(observationResource, personDetailsDTO);
+            } else if (resource instanceof QuestionnaireResponse questionnaireResponseResource) {
+                personDetailsDTO.setMentalHealth(questionnaireResponseResource);
+            } else if (resource instanceof  Patient patientResource) {
+                personDetailsDTO.setPatient(patientResource);
+            }
+        }
+        return personDetailsDTO;
+    }
 }

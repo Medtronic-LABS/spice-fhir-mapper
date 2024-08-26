@@ -2,7 +2,6 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy;
 
 import lombok.Data;
 
-import java.util.Date;
 import java.util.List;
 
 /**
@@ -14,12 +13,12 @@ import java.util.List;
 public class PregnancyAncDTO {
     private List<PregnancySymptomDTO> pregnancySymptoms;
     private String gestationalPeriod;
-    private Boolean attendedAncClinic;
+    private Boolean attendedAncClinic = false;
     private String pregnancyOtherSymptoms;
-    private Boolean isIronFolateProvided;
-    private Boolean isInterestedToEnroll;
-    private Boolean isMosquitoNetProvided;
-    private Date lastMenstrualPeriodDate;
-    private Boolean isIptDrugProvided;
-    private Boolean isPregnant;
+    private Boolean isIronFolateProvided = false;
+    private Boolean isInterestedToEnroll = false;
+    private Boolean isMosquitoNetProvided = false;
+    private String lastMenstrualPeriodDate;
+    private Boolean isIptDrugProvided = false;
+    private Boolean isPregnant = false;
 }

@@ -12,7 +12,7 @@ import java.util.List;
 @Data
 public class BpLogDTO {
     private double avgSystolic;
-    private Boolean isBeforeHtnDiagnosis;
+    private Boolean isBeforeHtnDiagnosis = false;
     private double avgDiastolic;
     private String avgBloodPressure;
     private List<BpLogDetailsDTO> bpLogDetails;

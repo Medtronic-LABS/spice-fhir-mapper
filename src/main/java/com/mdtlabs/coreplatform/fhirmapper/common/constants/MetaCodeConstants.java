@@ -1,7 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.constants;
 
-import java.util.Map;
-
 /**
  * <p>
  *   This meta code constants class contains keys to
@@ -137,7 +135,7 @@ public class MetaCodeConstants {
             "haveYouBeenDiagnosedWithHighBloodPressureOrHypertensionBefore";
 
     public static final String HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY =
-            "Have you been diagnosed with High Blood Sugar or Diabetes before?";
+            "haveYouBeenDiagnosedWithHighBloodSugarOrDiabetesBefore";
 
     public static final String HEIGHT_KEY = "height";
     public static final String WEIGHT_KEY = "weight";

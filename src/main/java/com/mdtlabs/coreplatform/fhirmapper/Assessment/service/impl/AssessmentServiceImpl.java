@@ -196,6 +196,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, assessmentDTO.getAssessmentOrganizationId())));   //orgId
+        encounter.addIdentifier().setSystem(FhirConstants.TYPE).setValue(Constants.ASSESSMENT);
         Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
         Observation glucoseLogObservation = createGlucoseLogObservation(assessmentDTO, encounter);
         Observation heightObservation = createHeightObservation(assessmentDTO, encounter);

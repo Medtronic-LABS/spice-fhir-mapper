@@ -42,7 +42,7 @@ public class FhirConstants {
     public static final String RELATED_PERSON = "RelatedPerson";
     public static final String RELATED_PERSON_ID = "RelatedPerson/%s";
     public static final String LOCATION = "Location";
-    public static final String LOCATION_ID = "Location/%s";
+    public static final String NATIONAL_ID = "national-id";
     public static final String BLOOD_PRESSURE = "Blood Pressure";
     public static final String BLOOD_GLUCOSE = "Blood Glucose";
     public static final String PREGNANCY_ANC = "Pregnancy Anc";
@@ -70,7 +70,9 @@ public class FhirConstants {
     public static final String BLOOD_PRESSURE_UNIT_CODE = "mm[Hg]";
     public static final String PULSE_UNIT = "BPM";
     public static final String STATUS = "status";
+    public static final String TYPE = "type";
     public static final String SCREENED = "SCREENED";
+    public static final String SCREENING = "screening";
     public static final String ENROLLED = "ENROLLED";
     public static final String CVD_RISK_LEVEL = "cvdRiskLevel";
     public static final String CVD_RISK_SCORE_DISPLAY = "cvdRiskScoreDisplay";

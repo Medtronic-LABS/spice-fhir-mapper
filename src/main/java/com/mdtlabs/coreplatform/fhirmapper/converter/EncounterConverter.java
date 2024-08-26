@@ -57,7 +57,6 @@ public class EncounterConverter {
         fhirUtils.initiateCodesMap();
         Encounter encounter = new Encounter();
         encounter.setStatus(Encounter.EncounterStatus.FINISHED);
-
         if (Objects.nonNull(location)) {
             Encounter.EncounterLocationComponent locationComponent
                     = new Encounter.EncounterLocationComponent();

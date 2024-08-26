@@ -10,6 +10,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
@@ -493,6 +495,21 @@ public class CommonConverter {
         narrative.setStatus(Narrative.NarrativeStatus.GENERATED);
         narrative.setDivAsString("<div xmlns=\"http://www.w3.org/1999/xhtml\">" + text + "</div>");
         observation.setText(narrative);
+    }
+
+    /**
+     * <p>
+     * Sets observation code details using FHIR CodeableConcept
+     * </p>
+     *
+     * @param observation       The FHIR observation entity
+     * @param codeableConcept   The FHIR codeable concept entity
+     *
+     */
+    public void setObservationCode(Observation observation, CodeableConcept codeableConcept) {
+        for (Coding coding: codeableConcept.getCoding()) {
+            observation.getCode().addCoding(coding);
+        }
     }
 
     /**

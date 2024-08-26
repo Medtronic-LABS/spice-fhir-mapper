@@ -52,28 +52,28 @@ public class PregnancyConverter {
         pregnancyObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_ANC_KEY));
 
         if (pregnancyAncDTO.getIsPregnant().booleanValue()) {
-            pregnancyObservation.getCode().addCoding(fhirUtils.setCodes(
-                    MetaCodeConstants.IS_PREGNANT_KEY).getCoding().getFirst());
+            commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
+                    MetaCodeConstants.IS_PREGNANT_KEY));
         }
         if (pregnancyAncDTO.getIsIptDrugProvided().booleanValue()) {
-            pregnancyObservation.getCode().addCoding(fhirUtils.setCodes(
-                    MetaCodeConstants.IS_IPT_DRUG_PROVIDED_KEY).getCoding().getFirst());
+            commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
+                    MetaCodeConstants.IS_IPT_DRUG_PROVIDED_KEY));
         }
         if (pregnancyAncDTO.getIsMosquitoNetProvided().booleanValue()) {
-            pregnancyObservation.getCode().addCoding(fhirUtils.setCodes(
-                    MetaCodeConstants.IS_MOSQUITO_NET_PROVIDED_KEY).getCoding().getFirst());
+            commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
+                    MetaCodeConstants.IS_MOSQUITO_NET_PROVIDED_KEY));
         }
         if (pregnancyAncDTO.getIsInterestedToEnroll().booleanValue()) {
             commonConverter.setObservationNote(pregnancyObservation, MetaCodeConstants.IS_INTERESTED_TO_ENROLL_KEY,
                     pregnancyAncDTO.getIsInterestedToEnroll().toString());
         }
         if (pregnancyAncDTO.getIsIronFolateProvided().booleanValue()) {
-            pregnancyObservation.getCode().addCoding(fhirUtils.setCodes
-                    (MetaCodeConstants.IS_IRON_FOLATE_PROVIDED_KEY).getCoding().getFirst());
+            commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
+                    MetaCodeConstants.IS_IRON_FOLATE_PROVIDED_KEY));
         }
         if (pregnancyAncDTO.getAttendedAncClinic().booleanValue()) {
-            pregnancyObservation.getCode().addCoding(fhirUtils.setCodes(
-                    MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY).getCoding().getFirst());
+            commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
+                    MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY));
         }
 
         if (Objects.nonNull(recorderDate)) {

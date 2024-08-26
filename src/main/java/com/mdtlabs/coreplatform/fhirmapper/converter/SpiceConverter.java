@@ -238,6 +238,10 @@ public class SpiceConverter {
                 diabetesDTO.setName(MetaCodeConstants.OTHER);
             case MetaCodeConstants.LAST_MEAL_TIME_KEY ->
                  glucoseLogDTO.setLastMealTime(component.getValueDateTimeType().getValue());
+            case MetaCodeConstants.HBA1c -> {
+                glucoseLogDTO.setHba1c(component.getValueQuantity().getValue().doubleValue());
+                glucoseLogDTO.setHba1cUnit(component.getValueQuantity().getUnit());
+            }
             default -> Logger.logInfo(component.getCode().getText());
         }
         return diabetesDTO;

@@ -155,6 +155,11 @@ public class SearchPersonDetailsConverter {
         BioDataDTO bioDataDTO = new BioDataDTO();
         boolean isAssessment = type.toLowerCase().equals(Constants.ASSESSMENT);
 
+        spiceConverter.setRegularSmokerDetails(patientDetailsDTO.getRegularSmokerObservation(), bioMetricsDTO);
+        spiceConverter.setBmiDetails(patientDetailsDTO.getBmiObservation(), bioMetricsDTO);
+        spiceConverter.setHeightDetails(patientDetailsDTO.getHeightObservation(), bioMetricsDTO);
+        spiceConverter.setWeightDetails(patientDetailsDTO.getWeightObservation(), bioMetricsDTO);
+
         if (Objects.nonNull(patientDetailsDTO.getRelatedPerson())) {
             spiceConverter.setBioDataDetails(patientDetailsDTO.getRelatedPerson(), bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioDataDetails(patientDetailsResponseDTO, bioMetricsDTO, bioDataDTO);
@@ -175,10 +180,7 @@ public class SearchPersonDetailsConverter {
                 !isEffectiveDateTimeWithinLast24Hours(patientDetailsDTO.getBpObservation())) {
             return patientDetailsResponseDTO;
         }
-        spiceConverter.setRegularSmokerDetails(patientDetailsDTO.getRegularSmokerObservation(), bioMetricsDTO);
-        spiceConverter.setBmiDetails(patientDetailsDTO.getBmiObservation(), bioMetricsDTO);
-        spiceConverter.setHeightDetails(patientDetailsDTO.getHeightObservation(), bioMetricsDTO);
-        spiceConverter.setWeightDetails(patientDetailsDTO.getWeightObservation(), bioMetricsDTO);
+
         this.setBpLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBpObservation());
         this.setGlucoseLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBgObservation());
         this.setPregnancyAncDetails(patientDetailsResponseDTO, patientDetailsDTO.getPregnancyObservation());

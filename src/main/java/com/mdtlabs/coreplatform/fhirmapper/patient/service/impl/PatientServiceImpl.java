@@ -1661,9 +1661,16 @@ public class PatientServiceImpl implements PatientService {
         PersonDetailsDTO patientDetailsDTO;
 
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            String searchRelatedPerson = String.format(
+                    Constants.GET_RELATED_PERSON_BY_ID,
+                    requestDTO.getId());
+            bundle = restApiUtil.getBatchRequest(searchRelatedPerson);
+        }
+
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             patientDetailsDTO = processSearchPatientDetails(bundle);
-            searchPersonDetails =
-                    searchPersonDetailsConverter.constructSearchPersonDetails(patientDetailsDTO, requestDTO.getType());
+            searchPersonDetails = searchPersonDetailsConverter
+                    .constructSearchPersonDetails(patientDetailsDTO, requestDTO.getType());
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }

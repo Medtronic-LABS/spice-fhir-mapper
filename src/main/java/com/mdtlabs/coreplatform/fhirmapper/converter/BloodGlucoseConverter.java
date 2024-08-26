@@ -3,7 +3,6 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -108,7 +107,7 @@ public class BloodGlucoseConverter {
         if (Objects.nonNull(glucoseLogDTO.getHba1c())) {
             Observation.ObservationComponentComponent hba1cObservation
                     = new Observation.ObservationComponentComponent();
-            hba1cObservation.getCode().addCoding(fhirUtils.setCodes(MetaCodeConstants.HBA1c).getCoding().getFirst());
+            hba1cObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.HBA1c));
             Quantity hba1cValue = new Quantity();
             hba1cValue.setValue(glucoseLogDTO.getHba1c());
             hba1cValue.setUnit(glucoseLogDTO.getHba1cUnit());

@@ -448,9 +448,9 @@ public class LabourServiceImpl implements LabourService {
     private void setMotherDetailsFromObservationComponent(Observation observation, MotherDTO motherDTO) {
         observation.getComponent().forEach(component -> {
             if (Constants.TEAR.equals(component.getCode().getText())) {
-                motherDTO.setTear(fhirUtils.getText(component.getValueCodeableConcept().getText()));
+                motherDTO.setTear(component.getValueCodeableConcept().getText());
             } else if (Constants.STATE_OF_THE_PERINEUM.equals(component.getCode().getText())) {
-                motherDTO.setStateOfPerineum(fhirUtils.getText(component.getValueCodeableConcept().getText()));
+                motherDTO.setStateOfPerineum(component.getValueCodeableConcept().getText());
             } else if (Constants.GENERAL_CONDITION_OF_MOTHER.equals(component.getCode().getText())) {
                 motherDTO.setGeneralConditions(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.TT_DOSE.equals(component.getCode().getText())) {
@@ -484,7 +484,7 @@ public class LabourServiceImpl implements LabourService {
             } else if (Constants.NO_OF_NEONATES.equals(component.getCode().getText())) {
                 labourDTO.setNoOfNeoNates(component.getValueQuantity().getValue().intValue());
             } else if (Constants.DELIVERY_BY_OTHER.equals(component.getCode().getText())) {
-                labourDTO.setDeliveryByOther(fhirUtils.getText(component.getValueCodeableConcept().getText()));
+                labourDTO.setDeliveryByOther(component.getValueCodeableConcept().getText());
             }
         });
     }
@@ -602,7 +602,7 @@ public class LabourServiceImpl implements LabourService {
                 observation.getComponent().stream().forEach(component -> {
                     String key = component.getCode().getText();
                     if ((Constants.GENDER).equals(key)) {
-                        neonateDTO.setGender(fhirUtils.getText(component.getValueCodeableConcept().getText()));
+                        neonateDTO.setGender(component.getValueCodeableConcept().getText());
                     }
                     if (Constants.NEONATE_OUTCOME.equals(key)) {
                         neonateDTO.setNeonateOutcome(fhirUtils.getText(component.getValueCodeableConcept().getText()));
@@ -767,15 +767,4 @@ public class LabourServiceImpl implements LabourService {
                 .execute();
     }
 
-    /**
-     * Get patient vitals information from member
-     *
-     * @param memberId - member Id
-     * @return Pregnancy Info map
-     */
-    private PregnancyInfo getPatientVitals(String memberId) {
-        RequestDTO request = new RequestDTO();
-        request.setMemberId(memberId);
-        return patientService.getPatientVitals(request);
-    }
 }

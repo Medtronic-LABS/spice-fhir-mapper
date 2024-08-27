@@ -565,9 +565,10 @@ public class Constants {
     public static final String RMNCH_VISIT_COMPLETED = "VISIT COMPLETED";
     public static final String AUTO_REFERRAL = "AutoReferral";
     public static final String AUTO_CLOSE = "AutoClose";
+    public static final String PATIENT_DEAD = "Patient Dead";
     public static final List<String> AUTO_CLOSE_REASONS = new ArrayList<>(
             List.of(AUTO_CLOSE_CHILHOOD_REASON, AUTO_CLOSE_PNC_MOTHER_REASON, AUTO_CLOSE_PNC_CHILD_REASON,
-                    AUTO_CLOSE_ANC_REASON, AUTO_CLOSE_PNC_REASON, AUTO_CLOSE_LABOUR_REASON, RMNCH_VISIT_COMPLETED));
+                    AUTO_CLOSE_ANC_REASON, AUTO_CLOSE_PNC_REASON, AUTO_CLOSE_LABOUR_REASON, RMNCH_VISIT_COMPLETED, PATIENT_DEAD));
 
     public static final String STRING_NAME = "String";
     public static final String DATE_NAME = "Date";
@@ -590,7 +591,6 @@ public class Constants {
     public static final String WORSENED = "Worsened";
     public static final String PATIENT_STATUS = "PatientStatus";
     public static final String FOLLOW_UP_COND_VISIT = "FOllowUpCondVisit";
-    public static final String PATIENT_DEAD = "Patient Dead";
 
     //Performance Constants
     public static final List<String> ASSESSMENTS = List.of(ANC, PNC_MOTHER, PNC_NEONATE, CHILDHOOD_VISIT,

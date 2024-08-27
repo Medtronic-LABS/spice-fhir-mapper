@@ -340,17 +340,18 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getPncChild().getDeathOfBaby()));
         boolean isPncNeonateChildDead = (Constants.PNC_NEONATE.equals(assessmentType) &&
                 assessmentDTO.getAssessmentDetails().getPncNeonatal().getDeathOfNewborn());
+        boolean miscarriage = (Constants.ANC.equals(assessmentType) &&
+                Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage()));
         if (isMotherDead || isPncChildDead || isPncNeonateChildDead) {
             patientService.handlePatientDeath(assessmentDTO.getAssessmentType(), bundle, memberId, encounterId, provenance);
-        } else if (Constants.ANC.equals(assessmentType) &&
-                Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
+        } else if (miscarriage) {
             handleMiscarriage(assessmentDTO, bundle, memberId, encounterId, provenance);
         } else if (visitNumber == Constants.ONE) {
             handleFirstVisit(bundle, memberId, encounterId, isPregnant, assessmentDTO);
         } else {
             handleSubsequentVisit(assessmentDTO, bundle, isPregnant, visitNumber, assessmentType);
         }
-        if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
+        if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus()) && !miscarriage) {
             createReferralTicketForAssessment(assessmentDTO, bundle, isPregnant);
         }
     }

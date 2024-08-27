@@ -299,16 +299,16 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @param summaryDTO Summary Details
      * @param bundle     Bundle Object
      */
-    private void processRMNCHTicket(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle, String visitIdentifierValue) {
+    private void processRMNCHTicket(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle,
+                                    String visitIdentifierValue) {
         //update Existing Ticket Status
         RequestDTO requestDTO = getRequestDto(summaryDTO, Constants.RMNCH_VISIT, Boolean.TRUE);
         patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         String visitReason = Objects.isNull(visitIdentifierValue) ? Constants.MEDICAL_REVIEW :
                 String.format(Constants.RMNCH_VISIT_REASON, summaryDTO.getEncounterType(), visitIdentifierValue);
-        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT,
-                visitReason);
+        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT, visitReason);
         patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
-        if (summaryDTO.getPatientStatus().equals(Constants.ON_TREATMENT)) {
+        if (summaryDTO.getPatientStatus().toLowerCase().contains(Constants.ON_TREATMENT.toLowerCase())) {
             ReferralDetailsDTO referralDetailsDTOForStatus = getReferralDetailsDTO(summaryDTO, Constants.RMNCH,
                     Constants.MEDICAL_REVIEW);
             patientService.createReferralTicket(referralDetailsDTOForStatus, bundle, Boolean.FALSE, Boolean.TRUE, null);

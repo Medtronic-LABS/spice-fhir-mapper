@@ -405,7 +405,7 @@ public class InvestigationServiceImpl implements InvestigationService {
     public List<LabTestDTO> getListOfInvestigatedDetails(RequestDTO requestDTO) {
        List<LabTestDTO> investigations = new ArrayList<>();
         if (Objects.nonNull(requestDTO.getPatientReference())) {
-            String encounterUrl = String.format(Constants.DIAGNOSTIC_REPORT_QUERY_WITH_STATUS,
+            String encounterUrl = String.format(Constants.DIAGNOSTIC_REPORT_QUERY_WITH_STATUS, FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
                     requestDTO.getPatientReference(), String.join(Constants.COMMA,
                             List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
             Bundle investigationBundle = restApiUtil.getBatchRequest(encounterUrl);
@@ -479,7 +479,8 @@ public class InvestigationServiceImpl implements InvestigationService {
                 labTestHistoryDTO.setPatientReference(encounter.getSubject().getReferenceElement().getIdPart());
             }
         });
-        String investigationUrl = String.format(Constants.INVESTIGATION_LIST_PARAMS, requestDTO.getPatientReference(),
+        String investigationUrl = String.format(Constants.INVESTIGATION_LIST_PARAMS,
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, requestDTO.getPatientReference(),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
         Bundle investigationBundle = restApiUtil.getBatchRequest(investigationUrl);
         List<String> investigationIds = investigationBundle.getEntry().stream()
@@ -509,6 +510,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                         && encounterId.equals(fhirUtils.getIdFromReference(diagnosticReport.getEncounter().getReference()))) {
                     LabTestDTO labTestDTO = mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.FALSE);
                     investigations.add(labTestDTO);
+                break;
                 }
             }
         }
@@ -537,7 +539,8 @@ public class InvestigationServiceImpl implements InvestigationService {
      * {@inheritDoc}
      */
     public List<LabTestDTO> getInvestigationsByEncounter(String encounterId, String patientReference) {
-        String investigationUrl = String.format(Constants.INVESTIGATION_LIST_PARAMS, patientReference,
+        String investigationUrl = String.format(Constants.INVESTIGATION_LIST_PARAMS,
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, patientReference,
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
         Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
         List<String> investigatedIds = investigatedBundle.getEntry().stream()

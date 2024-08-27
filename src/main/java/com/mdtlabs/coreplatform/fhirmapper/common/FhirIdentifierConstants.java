@@ -35,7 +35,7 @@ public class FhirIdentifierConstants {
     public static final String CONDITION_DISEASE_TYPE_URL = "http://mdtlabs.com/disease-type";
 
     //Extension URL
-    public static final String IS_PREGNANT_EXTENSION_URL = "http://mdtlabs.com/fhir/StructureDefinition/ExtensionIsPregnantYesorNo";
+    public static final String IS_PREGNANT_EXTENSION_URL = "http://mdtlabs.com/fhir/StructureDefinition/pregnant-status";
 
 
 }

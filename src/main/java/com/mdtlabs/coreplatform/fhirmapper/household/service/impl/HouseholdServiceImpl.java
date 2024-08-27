@@ -160,7 +160,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                 relatedPerson.getIdentifier().add(identifier);
                 fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, id),
                         StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), id),
-                        Bundle.HTTPVerb.PUT, relatedPerson, bundle);
+                        Bundle.HTTPVerb.PUT, relatedPerson, bundle, householdDTO.getProvenance());
             });
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         }

@@ -136,7 +136,7 @@ public class FhirUtils {
                           Resource resource,
                           Bundle bundle,
                           ProvenanceDTO provenance) {
-        setCreatedBy(url, bundle, provenance, verb);
+        setCreatedBy(url, bundle, provenance, verb, resource.getMeta().getVersionId());
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
     }
 
@@ -159,7 +159,7 @@ public class FhirUtils {
                                  Bundle bundle,
                                  ProvenanceDTO provenance) {
         String url = resource.getResourceType().toString().concat(Constants.FORWARD_SLASH).concat(id);
-        setCreatedBy(url, bundle, provenance, verb);
+        setCreatedBy(url, bundle, provenance, verb, resource.getMeta().getVersionId());
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
     }
 
@@ -189,10 +189,11 @@ public class FhirUtils {
      * @param provenanceDetails The details of the provenance, including modified date, organization ID, and user ID.
      * @param verb              The HTTP verb (e.g., POST, PUT) indicating the action performed on the resource.
      */
-    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails, Bundle.HTTPVerb verb) {
+    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails, Bundle.HTTPVerb verb, String versionId) {
         Provenance provenance = new Provenance();
         String uuid = getUniqueId();
         Map<String, MetaCodeDetails> codes = getCodeDetails();
+        versionId = Objects.isNull(versionId) ? Constants.ZERO_STRING : versionId;
         List<Coding> coding = new ArrayList<>();
         if (!Objects.isNull(codes.get(verb.toString()))) {
             codes.get(verb.toString()).getCodes().forEach(code -> {
@@ -200,6 +201,7 @@ public class FhirUtils {
                         .setCode(code.getCode()).setDisplay(code.getDisplay()).setSystem(code.getSystem()));
             });
         }
+        provenance.getActivity().setText(versionId);
         provenance.setRecorded(provenanceDetails.getModifiedDate());
         provenance.addTarget(new Reference(url));
         provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),

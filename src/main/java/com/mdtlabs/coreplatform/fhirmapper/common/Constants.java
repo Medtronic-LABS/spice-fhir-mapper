@@ -24,6 +24,7 @@ public class Constants {
     public static final String COMMA = ",";
     public static final String VERTICAL_BAR = "|";
     public static final int ZERO = 0;
+    public static final String ZERO_STRING = "0";
     public static final Long ZERO_LONG = 0L;
     public static final int SIXTY = 60;
     public static final long SEVEN = 7;

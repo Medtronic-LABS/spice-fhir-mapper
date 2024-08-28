@@ -5,16 +5,23 @@ import java.util.Date;
 import java.util.List;
 
 import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.Dosage;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Timing;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,11 +33,13 @@ import org.mockito.quality.Strictness;
 
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -157,7 +166,6 @@ class FhirMapperTest {
     void toHouseholdMember() {
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         HouseholdMemberDTO householdMemberDTO = underTest.toHouseholdMember(relatedPerson);
-        relatedPerson.setName(null);
         relatedPerson.setRelationship(null);
         relatedPerson.setIdentifier(null);
         relatedPerson.setAddress(null);
@@ -201,5 +209,51 @@ class FhirMapperTest {
         Assertions.assertEquals(householdDTO.getName(), group.getName());
     }
 
+    @Test
+    void mapPrescriptionDTO() {
+        //given
+        Identifier identifier = new Identifier();
+        Reference reference = new Reference(TestConstants.PATIENT_REFERENCE);
+        MedicationRequest.MedicationRequestDispenseRequestComponent component = new MedicationRequest.MedicationRequestDispenseRequestComponent();
+        Dosage dosage = new Dosage();
+        Timing timing = new Timing();
+        Timing.TimingRepeatComponent timingRepeatComponent = new Timing.TimingRepeatComponent();
+        MedicationRequest medicationRequest = TestDataProvider.getMedicationRequest();
+        identifier.setSystem(FhirIdentifierConstants.MEDICATION_ID_SYSTEM_URL);
+        identifier.setValue(TestConstants.TWO_STR);
+        medicationRequest.setIdentifier(List.of(identifier));
+        medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.ACTIVE);
+        reference.setReference("Reference");
+        reference.setDisplay(TestConstants.TEXT);
+        medicationRequest.setEncounter(reference);
+        medicationRequest.setMedication(reference);
+        component.setValidityPeriod(new Period());
+        medicationRequest.setDispenseRequest(component);
+        timingRepeatComponent.setPeriod(1L);
+        timing.setRepeat(timingRepeatComponent);
+        dosage.setTiming(timing);
+        dosage.setText(TestConstants.TEXT);
+        medicationRequest.setDosageInstruction(List.of(dosage));
+
+        //when
+        when(fhirUtils.getIdFromReference(medicationRequest.getEncounter().getReference())).thenReturn(TestConstants.PATIENT_REFERENCE);
+
+        //then
+        PrescriptionDTO response = underTest.mapPrescriptionDTO(medicationRequest);
+        Assertions.assertNotNull(response);
+
+        //given
+        Annotation annotation = new Annotation();
+        annotation.setText(TestConstants.TEXT);
+        annotation.setTime(new Date());
+        medicationRequest.setNote(List.of(annotation));
+
+        //when
+        when(fhirUtils.getIdFromReference(medicationRequest.getEncounter().getReference())).thenReturn(TestConstants.PATIENT_REFERENCE);
+
+        //then
+        response = underTest.mapPrescriptionDTO(medicationRequest);
+        Assertions.assertNotNull(response);
+    }
 
 }

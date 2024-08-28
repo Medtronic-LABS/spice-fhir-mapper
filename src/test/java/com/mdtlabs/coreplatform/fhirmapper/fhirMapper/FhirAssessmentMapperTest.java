@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.ICriterion;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import ca.uhn.fhir.rest.gclient.IUntypedQuery;
 import org.hl7.fhir.instance.model.api.IBaseBundle;
@@ -23,9 +22,9 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
+import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
-import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
@@ -36,9 +35,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.internal.stubbing.defaultanswers.ReturnsDeepStubs;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -53,16 +51,17 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class FhirAssessmentMapperTest {
 
     @InjectMocks
@@ -70,6 +69,12 @@ class FhirAssessmentMapperTest {
 
     @Mock
     private FhirUtils fhirUtils;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private RestApiUtil restApiUtil;
 
     @Test
     void setPatient() {
@@ -267,6 +272,14 @@ class FhirAssessmentMapperTest {
                 StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                         assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
 
+        Provenance provenance = new Provenance();
+        Provenance.ProvenanceAgentComponent provenanceAgentComponent = new Provenance.ProvenanceAgentComponent();
+        provenanceAgentComponent.setWho(new Reference(TestConstants.TWO_STR));
+        provenanceAgentComponent.setOnBehalfOf(new Reference(TestConstants.TWO_STR));
+        List<Provenance.ProvenanceAgentComponent> provenanceAgentComponents = new ArrayList<>();
+        provenanceAgentComponents.add(provenanceAgentComponent);
+        provenance.setAgent(provenanceAgentComponents);
+
         Map<String, Resource> resourceMap = new HashMap<>();
         Practitioner practitioner = new Practitioner();
         HumanName name = new HumanName();
@@ -282,42 +295,53 @@ class FhirAssessmentMapperTest {
         resourceMap.put(serviceRequest.getPerformer().getFirst().getReference(), practitioner);
         resourceMap.put(StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                 TestConstants.ACTIVE_UPPER), new Organization());
+        Map<String, Provenance> provenanceMap = new HashMap<>();
+        provenanceMap.put(serviceRequest.getId(), provenance);
+
+        //when
+        when(fhirUtils.getIdFromHistoryUrl(serviceRequest.getId())).thenReturn(TestConstants.TWO_STR);
+        when(userService.getUserById(provenanceMap.get(serviceRequest.getIdPart()).getAgent().getFirst().getWho().getReference())).thenReturn(practitioner);
+
+        //then
         ReferralTicketDTO referralTicketDTO = fhirAssessmentMapper.setReferralTicket(serviceRequest,
-                new ReferralTicketDTO(), resourceMap, null);
+                new ReferralTicketDTO(), resourceMap, provenanceMap);
         assertNotNull(referralTicketDTO);
         serviceRequest.setIdentifier(List.of());
         practitioner.setTelecom(List.of());
         ReferralTicketDTO referralTicketDTOTwo = fhirAssessmentMapper.setReferralTicket(serviceRequest,
-                new ReferralTicketDTO(), resourceMap, null);
+                new ReferralTicketDTO(), resourceMap, provenanceMap);
         assertNotNull(referralTicketDTOTwo);
     }
 
     @Test
     void setValuesToObservationTest() {
+        TestDataProvider.init();
         ObservationDTO observationDTO = new ObservationDTO();
         observationDTO.setType(Constants.WEIGHT);
         observationDTO.setWeight(11.2);
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+        encounterDetailsDTO.setMemberId(TestConstants.TWO_STR);
         encounterDetailsDTO.setProvenance(new ProvenanceDTO());
         observationDTO.setEncounter(encounterDetailsDTO);
-
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-
         ReflectionTestUtils.setField(fhirAssessmentMapper, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         // Mock the behavior of the client search
         IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
         Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
+        bundle.setTotal(0);
         IUntypedQuery<IBaseBundle> mockClient = client.search();
         IQuery<IBaseBundle> resource = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
+
+        //when
+        TestDataProvider.getStaticMock();
         when(client.search()).thenReturn((mockClient));
         when(mockClient.byUrl(any())).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.TWO_STR);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
 
-        fhirAssessmentMapper.createValueObservation(observationDTO, new Bundle());
-
+        //then
+        fhirAssessmentMapper.createValueObservation(observationDTO, bundle);
 
         observationDTO.setType(Constants.LAST_MENSTRUAL_PERIOD);
         observationDTO.setDateValue(new Date());
@@ -355,6 +379,7 @@ class FhirAssessmentMapperTest {
         when(mockClient.byUrl(any())).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
 
         fhirAssessmentMapper.createVitalObservation(new Bundle(), encounterDetailsDTO,"", 1,
                 TestConstants.URL);
@@ -367,7 +392,7 @@ class FhirAssessmentMapperTest {
 
     @Test
     void mapMedicationRequest() {
-        MedicationRequest response = fhirAssessmentMapper.mapMedicationRequest(TestDataProvider.createWithTestValues(),
+        MedicationRequest response = fhirAssessmentMapper.mapMedicationRequest(TestDataProvider.getPrescriptionDTO(),
                 new MedicationRequest());
         Assertions.assertNotNull(response);
     }

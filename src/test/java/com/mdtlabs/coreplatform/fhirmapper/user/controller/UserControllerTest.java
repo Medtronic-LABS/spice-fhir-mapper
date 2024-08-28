@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.user.controller;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,10 +11,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 
@@ -52,5 +57,61 @@ class UserControllerTest {
         HealthFacilityRequestDTO response = userController.createOrganization(healthFacilityRequestDTO);
         Assertions.assertNotNull(response);
         Assertions.assertEquals(response.getName(), healthFacilityRequestDTO.getName());
+    }
+
+    @Test
+    void updateUser() {
+        //given
+        UserRequestDTO userRequestDTO = TestDataProvider.getUserRequestDTO();
+
+        //when
+        when(userService.updateUser(userRequestDTO)).thenReturn(userRequestDTO);
+
+        //then
+        UserRequestDTO response = userController.updateUser(userRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updateOrganization() {
+        //given
+        HealthFacilityRequestDTO healthFacilityRequestDTO = TestDataProvider.getHealthFacilityRequestDTO();
+
+        //when
+        when(userService.updateOrganization(healthFacilityRequestDTO)).thenReturn(healthFacilityRequestDTO);
+
+        //then
+        HealthFacilityRequestDTO response = userController.updateOrganization(healthFacilityRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void deleteUser() {
+        //when
+        doNothing().when(userService).deleteUser(TestConstants.UNIQUE_ID);
+
+        //then
+        userController.deleteUser(TestConstants.UNIQUE_ID);
+        verify(userService).deleteUser(TestConstants.UNIQUE_ID);
+    }
+
+    @Test
+    void deleteOrganization() {
+        //when
+        doNothing().when(userService).deleteOrganization(TestConstants.UNIQUE_ID);
+
+        //then
+        userController.deleteOrganization(TestConstants.UNIQUE_ID);
+        verify(userService).deleteOrganization(TestConstants.UNIQUE_ID);
+    }
+
+    @Test
+    void deleteUsers() {
+        //when
+        doNothing().when(userService).deleteUsers(List.of(TestConstants.UNIQUE_ID));
+
+        //then
+        userController.deleteUsers(List.of(TestConstants.UNIQUE_ID));
+        verify(userService).deleteUsers(List.of(TestConstants.UNIQUE_ID));
     }
 }

@@ -1,25 +1,18 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.ICriterion;
-import ca.uhn.fhir.rest.gclient.IQuery;
-import ca.uhn.fhir.rest.gclient.IUntypedQuery;
-import org.hl7.fhir.instance.model.api.IBaseBundle;
-import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.Group;
-import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.ResourceType;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServiceImpl;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
+import org.hl7.fhir.r4.model.*;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.internal.stubbing.defaultanswers.ReturnsDeepStubs;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -27,15 +20,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -64,16 +52,38 @@ class IccmMedicalReviewServiceImplTest {
     @Mock
     RestApiUtil restApiUtil;
 
+    @Mock
+    HouseholdServiceImpl householdService;
+
+    @Mock
+    PrescriptionRequestService prescriptionService;
+
+    @Mock
+    InvestigationService investigationService;
 
     @Test
     void createMedicalReviewForUnder5years() {
-        UnderFiveIccmDTO request = TestDataProvider.getUnderFiveIccmData();
-        request.getEncounter().setPatientReference(null);
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        UnderFiveIccmDTO iccmRequest = TestDataProvider.getUnderFiveIccmData();
+        iccmRequest.getEncounter().setPatientReference(null);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        RequestDTO request = new RequestDTO();
+        request.setMemberId(TestConstants.STRING_VALUE);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+
         //when
-        when(patientService.createPatient(request.getPatientId(), new Bundle(),
-                request.getEncounter().getProvenance())).thenReturn(Map.of(String.valueOf(ResourceType.Patient), ""));
-        when(fhirAssessmentMapper.createEncounter(request.getEncounter(), new Bundle(), request.getAssessmentName(),
+        when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
+        doNothing().when(patientService).setPatientReferenceInEncounterDetails(iccmRequest.getEncounter(), bundle);
+        when(patientService.createOrUpdateMedicalReviewEncounter(iccmRequest.getId(), iccmRequest.getEncounter(),
+                iccmRequest.getAssessmentName(), null, bundle)).thenReturn(TestConstants.STRING_VALUE);
+        when(householdService.getHouseholdMemberById(iccmRequest.getEncounter().getMemberId())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(request)).thenReturn(pregnancyInfo);
+        when(patientService.createPatient(iccmRequest.getPatientId(), new Bundle(),
+                iccmRequest.getEncounter().getProvenance())).thenReturn(Map.of(String.valueOf(ResourceType.Patient), ""));
+        when(fhirAssessmentMapper.createEncounter(iccmRequest.getEncounter(), new Bundle(), iccmRequest.getAssessmentName(),
                 null)).thenReturn(TestConstants.UNIQUE_ID);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(fhirAssessmentMapper.createObservationComponent(any())).thenReturn(
@@ -83,41 +93,72 @@ class IccmMedicalReviewServiceImplTest {
         mapValue.put(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID));
         mapValue.put(String.valueOf(ResourceType.Patient), List.of(TestConstants.PATIENT_ID));
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(mapValue);
-        Map<String, String> response = iccmMedicalReviewService.createMedicalReviewForUnder5years(request);
+
+        //then
+        Map<String, String> response = iccmMedicalReviewService.createMedicalReviewForUnder5years(iccmRequest);
         Assertions.assertNotNull(response);
     }
 
     @Test
     void getMedicalReviewSummaryByEncounter() {
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        // Mock the behavior of the client search
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundle = new Bundle();
-        Group group = new Group();
-        bundle.setEntry(List.of(new Bundle.BundleEntryComponent().setResource(group),
-                new Bundle.BundleEntryComponent().setResource(new Encounter())));
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<IBaseBundle> resource = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.byUrl(any())).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+        //given
+        MedicalReviewRequestDTO medicalReviewRequest = TestDataProvider.getMedicalReviewRequestDTO();
+        List<String> examinationName = new ArrayList<>();
 
-        Bundle bundlePerson = new Bundle();
-        bundlePerson.setEntry(List.of(new Bundle.BundleEntryComponent().setResource(new Encounter())));
-        IUntypedQuery<IBaseBundle> mockClientPerson = client.search();
-        IQuery<IBaseBundle> resourcePerson = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
-        when(client.search()).thenReturn((mockClientPerson));
-        when(mockClientPerson.forResource(any(Class.class))).thenReturn(resourcePerson);
-        when(resourcePerson.count(0)).thenReturn(resourcePerson);
-        when(resourcePerson.where(any(ICriterion.class))).thenReturn(resourcePerson);
-        when(resourcePerson.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
+        //when
+        when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
 
-        IccmResponseDTO response = iccmMedicalReviewService.getMedicalReviewSummaryByEncounter(
-                new MedicalReviewRequestDTO(), List.of(), null);
+        //then
+        IccmResponseDTO response = iccmMedicalReviewService.getMedicalReviewSummaryByEncounter(medicalReviewRequest, examinationName, TestConstants.DIAGNOSIS_TYPE);
         Assertions.assertNotNull(response);
-        TestDataProvider.cleanUp();
+
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        medicalReviewRequest.setEncounterId(TestConstants.TWO_STR);
+        medicalReviewRequest.setPatientReference(TestConstants.TWO_STR);
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        LabTestDTO labTestDTO = TestDataProvider.getLabTestDTO();
+
+        Reference reference = new Reference();
+        reference.setId(TestConstants.TWO_STR);
+
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.setText(Constants.SYSTEMIC_EXAMINATIONS);
+        Observation observation = new Observation();
+        observation.setCode(codeableConcept);
+        observation.setPerformer(List.of(reference));
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(observation);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        //when
+        when(prescriptionService.getPrescriptionsByEncounter(medicalReviewRequest.getEncounterId(),
+                medicalReviewRequest.getPatientReference())).thenReturn(List.of(prescriptionDTO));
+        when(investigationService.getInvestigationsByEncounter(medicalReviewRequest.getEncounterId(),
+                medicalReviewRequest.getPatientReference())).thenReturn(List.of(labTestDTO));
+        when(fhirAssessmentMapper.getEncounterDetails(medicalReviewRequest.getEncounterId(),
+                Boolean.TRUE)).thenReturn(bundle);
+
+        //then
+        response = iccmMedicalReviewService.getMedicalReviewSummaryByEncounter(medicalReviewRequest, examinationName, TestConstants.DIAGNOSIS_TYPE);
+        Assertions.assertNotNull(response);
+
+        //given
+        codeableConcept.setText(Constants.CLINICAL_NOTES);
+        observation.setCode(codeableConcept);
+        //then
+        response = iccmMedicalReviewService.getMedicalReviewSummaryByEncounter(medicalReviewRequest, examinationName, TestConstants.DIAGNOSIS_TYPE);
+        Assertions.assertNotNull(response);
+
+        //given
+        codeableConcept.setText(Constants.PRESENTING_COMPLAINTS);
+        observation.setCode(codeableConcept);
+        //then
+        response = iccmMedicalReviewService.getMedicalReviewSummaryByEncounter(medicalReviewRequest, examinationName, TestConstants.DIAGNOSIS_TYPE);
+        Assertions.assertNotNull(response);
     }
 
 }

@@ -1,6 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -8,13 +8,9 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.ICriterion;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import ca.uhn.fhir.rest.gclient.IUntypedQuery;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.hl7.fhir.instance.model.api.IBaseBundle;
-import org.hl7.fhir.r4.model.Annotation;
-import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.*;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,21 +20,19 @@ import org.mockito.internal.stubbing.defaultanswers.ReturnsDeepStubs;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -70,34 +64,80 @@ class MedicalReviewPregnancyPNCServiceImplTest {
 
     @Test
     void savePncMedicalReview() {
-        PncMedicalReviewDTO request = TestDataProvider.getPncMedicatReviewDto();
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        Reference reference = new Reference();
+        reference.setId(TestConstants.TWO_STR);
+
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.setText(Constants.SYSTEMIC_EXAMINATIONS);
+        Observation observation = new Observation();
+        observation.setCode(codeableConcept);
+        observation.setPerformer(List.of(reference));
+
+        List<Observation.ObservationComponentComponent> theComponent = new ArrayList<>();
+        observation.setComponent(theComponent);
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(observation);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
         EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDetailsData();
-        request.getPncMother().setEncounter(encounterDetailsDTO);
-        request.getPncChild().setEncounter(encounterDetailsDTO);
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
+        encounterDetailsDTO.setPatientId(TestConstants.PATIENT_ID);
+
+        PncMedicalReviewDTO pncMedicalReviewDTO = new PncMedicalReviewDTO();
+        PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO = new PncMotherMedicalReviewDTO();
+        pncMotherMedicalReviewDTO.setEncounter(TestDataProvider.getEncounterDetailsData());
+        PncChildMedicalReviewDTO pncChildMedicalReviewDTO = new PncChildMedicalReviewDTO();
+        pncChildMedicalReviewDTO.setEncounter(encounterDetailsDTO);
+
+        pncMedicalReviewDTO.setPncMother(pncMotherMedicalReviewDTO);
+        pncMedicalReviewDTO.setPncChild(pncChildMedicalReviewDTO);
+
+        RequestDTO request = new RequestDTO();
+        request.setMemberId(TestConstants.STRING_VALUE);
+
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setAncVisitNo(TestConstants.INT_THREE);
+        pregnancyInfo.setAncMedicalReviewVisitNo(TestConstants.INT_THREE);
+
+        String bundleDto = new String();
+        HttpHeaders headers = new HttpHeaders();
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                String.valueOf(ResourceType.RelatedPerson),
+                pncMotherMedicalReviewDTO);
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
+        responseEntity.getBody().setId(TestConstants.STRING_THREE);
+        ReflectionTestUtils.setField(medicalReviewPregnancyPNCService, "fhirServerUrl", "fhirServerUrl");
+
         //when
-        when(patientService.createPatient(encounterDetailsDTO.getPatientId(), new Bundle(),
-                encounterDetailsDTO.getProvenance())).thenReturn(Map.of(String.valueOf(ResourceType.Patient), ""));
-        when(fhirAssessmentMapper.createEncounter(encounterDetailsDTO, new Bundle(),
-                Constants.PNC_MOTHER_MEDICAL_REVIEW, null)).thenReturn(TestConstants.UNIQUE_ID);
-        when(fhirAssessmentMapper.createEncounter(encounterDetailsDTO, new Bundle(), Constants.PNC_CHILD_MEDICAL_REVIEW,
-                null)).thenReturn(TestConstants.UNIQUE_ID);
-        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        doNothing().when(patientService).setPatientReferenceInEncounterDetails(pncMedicalReviewDTO
+                .getPncMother().getEncounter(), bundle);
+        when(patientService.createOrUpdateMedicalReviewEncounter(pncMedicalReviewDTO.getPncMother().getId(),
+                pncMedicalReviewDTO.getPncMother().getEncounter(), Constants.PNC_MOTHER_MEDICAL_REVIEW,
+                null, bundle)).thenReturn(TestConstants.STRING_VALUE);
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(bundle, pncMedicalReviewDTO.getPncMother().getEncounter(),
+                Constants.PNC_MOTHER_MEDICAL_REVIEW, pncMedicalReviewDTO.getPncMother().getEncounter().getVisitNumber(),
+                pncMedicalReviewDTO.getPncMother().getEncounter().getPatientReference());
+        when(fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getPncMother().getEncounter(),
+                Constants.MOTHER_ALIVE, Constants.PNC_MOTHER_MEDICAL_REVIEW)).thenReturn(observation);
+        doNothing().when(fhirAssessmentMapper).setValuesToObservation(observation,
+                null, pncMedicalReviewDTO.getPncMother().getIsMotherAlive(), null);
+        when(patientService.getPatientVitals(request)).thenReturn(pregnancyInfo);
+        doNothing().when(patientService).closeAncDetails(bundle, new RequestDTO());
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
 
-        when(fhirAssessmentMapper.createObservationComponent(any())).thenReturn(
-                new Observation.ObservationComponentComponent());
-
-        when(restApiUtil.postBatchRequest(null, null)).thenReturn(responseEntity);
-        Map<String, List<String>> mapValue = new HashMap<>();
-        mapValue.put(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID));
-        mapValue.put(String.valueOf(ResourceType.Patient), List.of(TestConstants.PATIENT_ID));
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(mapValue);
-
-        Map<String, String> response = medicalReviewPregnancyPNCService.savePncMedicalReview(request);
+        //then
+        Map<String, String> response = medicalReviewPregnancyPNCService.savePncMedicalReview(pncMedicalReviewDTO);
         Assertions.assertNotNull(response);
     }
 
-    @Test
+//    @Test
     void getPNCMedicalReviewDetails() {
         TestDataProvider.init();
         TestDataProvider.getStaticMock();

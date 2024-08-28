@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -17,6 +18,7 @@ import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
@@ -35,42 +37,13 @@ import com.mdtlabs.coreplatform.commonservice.common.contexts.UserTenantsContext
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserResponseDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.District;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Role;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.User;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyAncDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.EarProblemDTO;
@@ -462,7 +435,7 @@ public class TestDataProvider {
      */
     public static HouseholdMemberDTO getHouseHoldMember() {
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
-        householdMemberDTO.setGender(TestConstants.GENDER);
+        householdMemberDTO.setGender(TestConstants.MALE);
         householdMemberDTO.setName(TestConstants.NAME);
         householdMemberDTO.setHouseholdHeadRelationship(TestConstants.NAME);
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
@@ -493,7 +466,7 @@ public class TestDataProvider {
         user.setTenantId(TestConstants.ONE);
         user.setCountryCode(TestConstants.COUNTRY_CODE);
         user.setTimezone(getTimezone());
-        user.setGender(TestConstants.GENDER);
+        user.setGender(TestConstants.MALE);
         user.setFhirId(TestConstants.ONE_TWO_THREE);
         return user;
     }
@@ -642,7 +615,7 @@ public class TestDataProvider {
         underFiveIccmDTO.setSystemicExamination(Arrays.asList(TestConstants.STRING_VALUE,TestConstants.STRING_VALUE));
         underFiveIccmDTO.setSystemicExaminationNotes(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setPatientId(TestConstants.STRING_VALUE);
-        underFiveIccmDTO.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setEncounter(TestDataProvider.getEncounterDetailsData());
         underFiveIccmDTO.setAssessmentName(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setEncounter(getEncounterDetailsData());
 
@@ -896,7 +869,6 @@ public class TestDataProvider {
 
     public static PncChildMedicalReviewDTO getPncChildMedicalReviewData() {
         PncChildMedicalReviewDTO pncChildMedicalReviewDTO = new PncChildMedicalReviewDTO();
-
         pncChildMedicalReviewDTO.setId(TestConstants.STRING_VALUE);
         pncChildMedicalReviewDTO.setVisitNumber(1);
         pncChildMedicalReviewDTO.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
@@ -927,7 +899,7 @@ public class TestDataProvider {
         return pncChildMedicalReviewDTO;
     }
 
-    public static PrescriptionDTO createWithTestValues() {
+    public static PrescriptionDTO getPrescriptionDTO() {
         PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
         prescriptionDTO.setPrescribedDays(7L);
         prescriptionDTO.setMedicationName(TestConstants.STRING_VALUE);
@@ -954,15 +926,18 @@ public class TestDataProvider {
         return observationDTO;
     }
 
-    public static MedicalReviewPregnancyDTO createWithTestValuesAnc() {
+    public static MedicalReviewPregnancyDTO getMedicalReviewPregnancyDTO() {
         MedicalReviewPregnancyDTO dto = new MedicalReviewPregnancyDTO();
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+        encounterDetailsDTO.setId(TestConstants.TWO_STR);
         dto.setId(TestConstants.STRING_VALUE);
         dto.setPresentingComplaints(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
         dto.setPresentingComplaintsNotes(TestConstants.STRING_VALUE);
         dto.setObstetricExaminations(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
         dto.setObstetricExaminationNotes(TestConstants.STRING_VALUE);
         dto.setClinicalNotes(TestConstants.STRING_VALUE);
-        dto.getEncounter()  .setPatientReference(TestConstants.STRING_VALUE);
+        dto.setEncounter(encounterDetailsDTO);
+        dto.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
         dto.setPatientId(TestConstants.STRING_VALUE);
         dto.setVisitNumber(5);
         dto.setFundalHeight(28.0);
@@ -997,5 +972,104 @@ public class TestDataProvider {
         return patientRequestDTO;
     }
 
+    public static RequestDTO getRequestDTO() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setId(TestConstants.TWO_STR);
+        return requestDTO;
+    }
 
+    public static PatientFilterDTO getPatientFilterDTO() {
+        return new PatientFilterDTO();
+    }
+
+    public static ReferralDetailsDTO getReferralDetailsDTO() {
+        return new ReferralDetailsDTO();
+    }
+
+    public static ReferralTicketDTO getReferralTicketDTO() {
+        return new ReferralTicketDTO();
+    }
+
+    public static DiagnosisDTO getDiagnosisDTO() {
+        return new DiagnosisDTO();
+    }
+
+    public static PrescriptionRequestDTO getPrescriptionRequestDTO() {
+        return new PrescriptionRequestDTO();
+    }
+
+    public static PrescriptionHistoryDTO getPrescriptionHistoryDTO() {
+        return new PrescriptionHistoryDTO();
+    }
+
+    public static GeneralMedicalReviewDTO getGeneralMedicalReviewDTO() {
+        return new GeneralMedicalReviewDTO();
+    }
+
+    public static GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewSummaryDetailsDTO() {
+        return new GeneralMedicalReviewSummaryDetailsDTO();
+    }
+
+    public static MedicalReviewRequestDTO getMedicalReviewRequestDTO() {
+        return new MedicalReviewRequestDTO();
+    }
+
+    public static IccmResponseDTO getIccmResponseDTO() {
+        return new IccmResponseDTO();
+    }
+
+    public static GeneralMedicalReviewSummaryDTO getGeneralMedicalReviewSummaryDTO() {
+        return new GeneralMedicalReviewSummaryDTO();
+    }
+
+    public static MotherAndNeonateSummaryDTO getMotherAndNeonateSummaryDTO() {
+        return new MotherAndNeonateSummaryDTO();
+    }
+
+    public static MedicalReviewHistoryDTO getMedicalReviewHistoryDTO() {
+        return new MedicalReviewHistoryDTO();
+    }
+
+    public static MedicalReviewPregnancySummaryDetailsDTO getMedicalReviewPregnancySummaryDetailsDTO() {
+        return new MedicalReviewPregnancySummaryDetailsDTO();
+    }
+
+    public static MotherNeonateDTO getMotherNeonateDTO() {
+        return new MotherNeonateDTO();
+    }
+
+    public static BirthHistoryDTO getBirthHistoryDTO() {
+        return new BirthHistoryDTO();
+    }
+
+    public static MedicationRequest getMedicationRequest() {
+        return new MedicationRequest();
+    }
+
+    public static PregnancyInfo getPregnancyInfo() {
+        return new PregnancyInfo();
+    }
+
+    public static UserResponseDTO getUserResponseDTO() {
+        UserResponseDTO user = new UserResponseDTO();
+        user.setId(TestConstants.ONE);
+        user.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        user.setTenantId(TestConstants.FIVE);
+        user.setCountryCode(Constants.COUNTRY);
+        user.setUsername(Constants.NAME);
+        return user;
+    }
+
+    public static PatientDTO getPatientDTO() {
+        PatientDTO patientDTO = new PatientDTO();
+        patientDTO.setId(TestConstants.TWO_STR);
+        patientDTO.setName(TestConstants.NAME);
+        patientDTO.setBirthDate(new Date());
+        patientDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        return patientDTO;
+    }
+
+    public static LabTestDTO getLabTestDTO() {
+        return new LabTestDTO();
+    }
 }

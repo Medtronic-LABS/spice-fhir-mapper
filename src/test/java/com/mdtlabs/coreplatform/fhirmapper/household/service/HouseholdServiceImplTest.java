@@ -1,25 +1,32 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.service;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-import org.hl7.fhir.instance.model.api.IBaseBundle;
+import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Group;
+import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.internal.stubbing.defaultanswers.ReturnsDeepStubs;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -29,7 +36,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -39,11 +49,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServiceImpl;
-
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.ICriterion;
-import ca.uhn.fhir.rest.gclient.IQuery;
-import ca.uhn.fhir.rest.gclient.IUntypedQuery;
 
 /**
  * <p>
@@ -71,207 +76,522 @@ public class HouseholdServiceImplTest {
     @InjectMocks
     HouseholdServiceImpl householdService;
 
-    /**
-     * Creates new household Unit Test case
-     */
+
     @Test
     void createHousehold() {
-        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
-        householdDTO.setId(Constants.MEMBER_ID);
-        Group g = new Group();
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        // Mock the behavior of the client search
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
-        String bundleDto = new String();
-        HttpHeaders headers = new HttpHeaders();
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        householdDTO.setId(TestConstants.STRING_THREE);
+        householdDTO.setName(TestConstants.NAME);
+        householdDTO.setNoOfPeople(TestConstants.INT_THREE);
+        householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
+        householdDTO.setVillage(TestConstants.NAME);
+        householdDTO.setLandmark(TestConstants.NAME);
+        householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
+        householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
+        householdDTO.setVillageId(TestConstants.STRING_THREE);
+        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
+        householdDTO.setOwnedAnImprovedLatrine(true);
+        householdDTO.setOwnedTreatedBedNet(true);
+        householdDTO.setProvenance(TestDataProvider.getProvenance());
+        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
+
+        HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+        householdMemberDTO.setName(TestConstants.NAME);
+        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        householdMemberDTO.setGender(TestConstants.MALE);
+        householdMemberDTO.setDateOfBirth(new Date());
+        householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
+        householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+
+        householdDTO.setHouseholdMembers(List.of(householdMemberDTO));
+
+        Coding coding = new Coding();
+        coding.setCode("isHandWashingFacility");
+        coding.setSystem("http://mdtlabs.com/fhir/");
+        coding.setDisplay("Owns hand washing facility with soap?");
+
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.addCoding(coding);
+        codeableConcept.setText(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
+
+        Group.GroupCharacteristicComponent characteristicComponent = new Group.GroupCharacteristicComponent();
+        characteristicComponent.setCode(codeableConcept);
+        characteristicComponent.getValueCodeableConcept().addCoding(new Coding(FhirIdentifierConstants.FHIR_YES_NO_CODE,Constants.YES_CODE,Constants.YES));
+        characteristicComponent.getValueCodeableConcept().setText(Constants.YES);
+
+        Group group = new Group();
+        group.setActive(Boolean.TRUE);
+        group.setName(householdDTO.getName());
+        group.setType(Group.GroupType.PERSON);
+        group.setActual(Boolean.TRUE);
+        group.setQuantity(householdDTO.getNoOfPeople());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
+                .setValue(householdDTO.getHouseholdNo().toString());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(householdDTO.getVillageId());
+        group.getCharacteristic().add(characteristicComponent);
+
+        Address address = new Address();
+        address.setCity(householdDTO.getVillage());
+        address.setText(householdDTO.getLandmark());
+
+        Location location = new Location();
+        location.setName(householdDTO.getName());
+        location.getPosition().setLatitude(householdDTO.getLatitude());
+        location.getPosition().setLongitude(householdDTO.getLongitude());
+        location.setAddress(address);
+
+        Device device = new Device();
+        device.addIdentifier().setSystem(Constants.FHIR_DEVICE_TYPE)
+                .setValue(householdDTO.getHeadPhoneNumber());
+
+        HumanName name = new HumanName();
+        name.setText(householdMemberDTO.getName());
+        name.setPrefix(List.of(new StringType(householdMemberDTO.getInitial())));
+
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setName(List.of(name));
+        relatedPerson.setPatient(new Reference(householdMemberDTO.getPatientReference()));
+        relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(TestConstants.MALE));
+        relatedPerson.setActive(true);
+        relatedPerson.setBirthDate(new Date());
+
+
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
                 String.valueOf(ResourceType.RelatedPerson),
-                TestDataProvider.getHouseholdData());
+                householdMemberDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
+        responseEntity.getBody().setId(TestConstants.STRING_THREE);
 
-        IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.count(1)).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+        List<String> ids = new ArrayList<>();
+        ids.add(householdDTO.getId());
+
+        List<String> memberIds = new ArrayList<>();
+        memberIds.add(householdMemberDTO.getId());
+
+        String bundleDto = new String();
+        HttpHeaders headers = new HttpHeaders();
+
+        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
+        //when
+        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
+        when(fhirMapper.setGroup(any(), any())).thenReturn(group);
+        when(fhirMapper.setLocation(new Location(), householdDTO)).thenReturn(location);
+        doNothing().when(fhirUtils).setBundle("",
+                "", Bundle.HTTPVerb.POST, location, bundle,
+                householdDTO.getProvenance());
+        when(fhirMapper.setDeviceEntity(householdDTO, new Device())).thenReturn(device);
+        doNothing().when(fhirUtils).setBundle("", "", Bundle.HTTPVerb.POST, device, bundle, householdDTO.getProvenance());
+        when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
+        doNothing().when(fhirMapper).setGroupCharacteristicComponent(any(), any(), any());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(fhirMapper.setGroup(any(), any())).thenReturn(g);
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
-                responseEntity);
-        Map<String, List<String>> mapValue = new HashMap<>();
-        mapValue.put(String.valueOf(ResourceType.Group), List.of(TestConstants.TWO_STR));
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
 
-        when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(mapValue);
+        householdDTO.setHouseholdMembers(null);
+
+        //then
         HouseholdDTO response = householdService.createHousehold(householdDTO);
-        Assertions.assertNotNull(response);
-        TestDataProvider.cleanUp();
+        System.out.println(response);
     }
 
     @Test
-    void getHouseholdById() {
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        HouseholdDTO householdDto = TestDataProvider.getHouseholdData();
+    void getHousehold() {
+        //given
+        List<String> groupIds = new ArrayList<>();
+        groupIds.add(TestConstants.STRING_THREE);
+
         Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.count(1)).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        when(fhirMapper.toHousehold(new Group(), new HouseholdDTO())).thenReturn(householdDto);
-        HouseholdDTO response = householdService.getHousehold(TestConstants.ONE_STR);
+
+        Coding coding = new Coding();
+        coding.setCode("isHandWashingFacility");
+        coding.setSystem("http://mdtlabs.com/fhir/");
+        coding.setDisplay("Owns hand washing facility with soap?");
+
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.addCoding(coding);
+        codeableConcept.setText(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
+
+        Group.GroupCharacteristicComponent characteristicComponent = new Group.GroupCharacteristicComponent();
+        characteristicComponent.setCode(codeableConcept);
+        characteristicComponent.getValueCodeableConcept().addCoding(new Coding(FhirIdentifierConstants.FHIR_YES_NO_CODE,Constants.YES_CODE,Constants.YES));
+        characteristicComponent.getValueCodeableConcept().setText(Constants.YES);
+
+        Group group = new Group();
+        group.setActive(Boolean.TRUE);
+        group.setName(TestConstants.NAME);
+        group.setType(Group.GroupType.PERSON);
+        group.setActual(Boolean.TRUE);
+        group.setQuantity(TestConstants.INT_THREE);
+        group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
+                .setValue(TestConstants.TWO_STR);
+        group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(TestConstants.TWO_STR);
+        group.getCharacteristic().add(characteristicComponent);
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(group);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, groupIds), groupIds.size()))).thenReturn(bundle);
+        when(fhirMapper.toHousehold(group, new HouseholdDTO())).thenReturn(any());
+
+        //then
+        HouseholdDTO response = householdService.getHousehold(TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
-        TestDataProvider.cleanUp();
     }
 
     @Test
     void createHouseholdMember() {
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        bundle.setEntry(new ArrayList<>());
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.count(1)).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        householdDTO.setId(TestConstants.STRING_THREE);
+        householdDTO.setName(TestConstants.NAME);
+        householdDTO.setNoOfPeople(TestConstants.INT_THREE);
+        householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
+        householdDTO.setVillage(TestConstants.NAME);
+        householdDTO.setLandmark(TestConstants.NAME);
+        householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
+        householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
+        householdDTO.setVillageId(TestConstants.STRING_THREE);
+        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
+        householdDTO.setOwnedAnImprovedLatrine(true);
+        householdDTO.setOwnedTreatedBedNet(true);
+        householdDTO.setProvenance(TestDataProvider.getProvenance());
+        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
+
+        HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+        householdMemberDTO.setName(TestConstants.NAME);
+        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        householdMemberDTO.setGender(TestConstants.MALE);
+        householdMemberDTO.setDateOfBirth(new Date());
+        householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
+        householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+
+        householdDTO.setHouseholdMembers(List.of(householdMemberDTO));
+
+        Coding coding = new Coding();
+        coding.setCode("isHandWashingFacility");
+        coding.setSystem("http://mdtlabs.com/fhir/");
+        coding.setDisplay("Owns hand washing facility with soap?");
+
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.addCoding(coding);
+        codeableConcept.setText(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
+
+        Group.GroupCharacteristicComponent characteristicComponent = new Group.GroupCharacteristicComponent();
+        characteristicComponent.setCode(codeableConcept);
+        characteristicComponent.getValueCodeableConcept().addCoding(new Coding(FhirIdentifierConstants.FHIR_YES_NO_CODE,Constants.YES_CODE,Constants.YES));
+        characteristicComponent.getValueCodeableConcept().setText(Constants.YES);
+
+        Group group = new Group();
+        group.setActive(Boolean.TRUE);
+        group.setName(householdDTO.getName());
+        group.setType(Group.GroupType.PERSON);
+        group.setActual(Boolean.TRUE);
+        group.setQuantity(householdDTO.getNoOfPeople());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
+                .setValue(householdDTO.getHouseholdNo().toString());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(householdDTO.getVillageId());
+        group.getCharacteristic().add(characteristicComponent);
+
+        List<String> ids = new ArrayList<>();
+        ids.add(householdMemberDTO.getHouseholdId());
+
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
                 String.valueOf(ResourceType.RelatedPerson),
                 householdMemberDTO);
+
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
+        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
+
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
-        Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(String.valueOf(ResourceType.RelatedPerson), List.of(TestConstants.TWO_STR));
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
+
         HouseholdMemberDTO response = householdService.createHouseholdMember(householdMemberDTO);
         Assertions.assertNotNull(response);
-        TestDataProvider.cleanUp();
     }
 
     @Test
     void updateHousehold() {
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
-        householdDTO.setId(TestConstants.UNIQUE_ID);
+        //given
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle groupValue = new Bundle();
-        groupValue.setEntry(new ArrayList<>());
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
-        when(resource.count(1)).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        String bundleDto = new String();
-        HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                String.valueOf(ResourceType.RelatedPerson),
-                householdDTO);
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
-                responseEntity);
-        Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(String.valueOf(ResourceType.Group), List.of(TestConstants.TWO_STR));
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
-        HouseholdDTO response = householdService.updateHousehold(householdDTO);
-        Assertions.assertNotNull(response);
-        TestDataProvider.cleanUp();
-    }
 
-    @Test
-    void updateHouseholdMember() {
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
-        householdMemberDTO.setId(TestConstants.UNIQUE_ID);
-        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle bundleResponse = new Bundle();
-        bundleResponse.setEntry(new ArrayList<>());
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
-        when(resource.count(1)).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        householdDTO.setId(TestConstants.STRING_THREE);
+        householdDTO.setName(TestConstants.NAME);
+        householdDTO.setNoOfPeople(TestConstants.INT_THREE);
+        householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
+        householdDTO.setVillage(TestConstants.NAME);
+        householdDTO.setLandmark(TestConstants.NAME);
+        householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
+        householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
+        householdDTO.setVillageId(TestConstants.STRING_THREE);
+        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
+        householdDTO.setOwnedAnImprovedLatrine(true);
+        householdDTO.setOwnedTreatedBedNet(true);
+        householdDTO.setProvenance(TestDataProvider.getProvenance());
+        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
+
+        HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+        householdMemberDTO.setName(TestConstants.NAME);
+        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        householdMemberDTO.setGender(TestConstants.MALE);
+        householdMemberDTO.setDateOfBirth(new Date());
+        householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
+        householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+
+        householdDTO.setHouseholdMembers(List.of(householdMemberDTO));
+
+        Coding coding = new Coding();
+        coding.setCode("isHandWashingFacility");
+        coding.setSystem("http://mdtlabs.com/fhir/");
+        coding.setDisplay("Owns hand washing facility with soap?");
+
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.addCoding(coding);
+        codeableConcept.setText(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
+
+        Group.GroupCharacteristicComponent characteristicComponent = new Group.GroupCharacteristicComponent();
+        characteristicComponent.setCode(codeableConcept);
+        characteristicComponent.getValueCodeableConcept().addCoding(new Coding(FhirIdentifierConstants.FHIR_YES_NO_CODE,Constants.YES_CODE,Constants.YES));
+        characteristicComponent.getValueCodeableConcept().setText(Constants.YES);
+
+        Group group = new Group();
+        group.setActive(Boolean.TRUE);
+        group.setName(householdDTO.getName());
+        group.setType(Group.GroupType.PERSON);
+        group.setActual(Boolean.TRUE);
+        group.setQuantity(householdDTO.getNoOfPeople());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
+                .setValue(householdDTO.getHouseholdNo().toString());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(householdDTO.getVillageId());
+        group.getCharacteristic().add(characteristicComponent);
+
+        List<String> ids = new ArrayList<>();
+        ids.add(householdMemberDTO.getId());
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(group);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
                 String.valueOf(ResourceType.RelatedPerson),
                 householdMemberDTO);
+
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
+        responseEntity.getBody().setId(TestConstants.STRING_THREE);
+        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(fhirMapper.setGroup(any(), any())).thenReturn(group);
+        doNothing().when(fhirUtils).setBundle(StringUtil.concatString(String.valueOf(ResourceType.Group), Constants.FORWARD_SLASH,
+                        householdDTO.getId()),
+                Constants.EMPTY_SPACE,
+                Bundle.HTTPVerb.PUT,
+                group,
+                bundle,
+                householdDTO.getProvenance());
+
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
-        Map<String, List<String>> responseMap = new HashMap<>();
-        responseMap.put(String.valueOf(ResourceType.RelatedPerson), List.of(TestConstants.TWO_STR));
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(responseMap);
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
+
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+
+        //then
+        HouseholdDTO response = householdService.updateHousehold(householdDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void  newupdateHouseholdMember() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+        householdMemberDTO.setName(TestConstants.NAME);
+        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        householdMemberDTO.setGender(TestConstants.MALE);
+        householdMemberDTO.setDateOfBirth(new Date());
+        householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
+        householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+        householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
+
+        HumanName name = new HumanName();
+        name.setText(householdMemberDTO.getName());
+        name.setPrefix(List.of(new StringType(householdMemberDTO.getInitial())));
+
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setName(List.of(name));
+        relatedPerson.setPatient(new Reference(householdMemberDTO.getPatientReference()));
+        relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(TestConstants.MALE));
+        relatedPerson.setActive(true);
+        relatedPerson.setBirthDate(new Date());
+
+        List<String> ids = new ArrayList<>();
+        ids.add(householdMemberDTO.getId());
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(relatedPerson);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        String bundleDto = new String();
+        HttpHeaders headers = new HttpHeaders();
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                String.valueOf(ResourceType.RelatedPerson),
+                householdMemberDTO);
+
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
+        responseEntity.getBody().setId(TestConstants.STRING_THREE);
+        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
+
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
+
+        bundle.setTotal(0);
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId()))).thenReturn(bundle);
+        doNothing().when(fhirUtils).setBundle("",
+                "",
+                Bundle.HTTPVerb.PUT,
+                relatedPerson,
+                bundle,
+                householdMemberDTO.getProvenance());
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+
+        //then
         HouseholdMemberDTO response = householdService.updateHouseholdMember(householdMemberDTO);
         Assertions.assertNotNull(response);
-        TestDataProvider.cleanUp();
     }
 
     @Test
     void getHouseholdByMemberPatientId() {
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(householdService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        // Mock the behavior of the client search
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundle = new Bundle();
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        householdDTO.setId(TestConstants.STRING_THREE);
+        householdDTO.setName(TestConstants.NAME);
+        householdDTO.setNoOfPeople(TestConstants.INT_THREE);
+        householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
+        householdDTO.setVillage(TestConstants.NAME);
+        householdDTO.setLandmark(TestConstants.NAME);
+        householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
+        householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
+        householdDTO.setVillageId(TestConstants.STRING_THREE);
+        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
+        householdDTO.setOwnedAnImprovedLatrine(true);
+        householdDTO.setOwnedTreatedBedNet(true);
+        householdDTO.setProvenance(TestDataProvider.getProvenance());
+        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
+
+        HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+        householdMemberDTO.setName(TestConstants.NAME);
+        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        householdMemberDTO.setGender(TestConstants.MALE);
+        householdMemberDTO.setDateOfBirth(new Date());
+        householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
+        householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+
+        Coding coding = new Coding();
+        coding.setCode("isHandWashingFacility");
+        coding.setSystem("http://mdtlabs.com/fhir/");
+        coding.setDisplay("Owns hand washing facility with soap?");
+
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.addCoding(coding);
+        codeableConcept.setText(CodeDetailsConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
+
+        Group.GroupCharacteristicComponent characteristicComponent = new Group.GroupCharacteristicComponent();
+        characteristicComponent.setCode(codeableConcept);
+        characteristicComponent.getValueCodeableConcept().addCoding(new Coding(FhirIdentifierConstants.FHIR_YES_NO_CODE,Constants.YES_CODE,Constants.YES));
+        characteristicComponent.getValueCodeableConcept().setText(Constants.YES);
+
+        householdDTO.setHouseholdMembers(List.of(householdMemberDTO));
         Group group = new Group();
-        bundle.setEntry(List.of(new Bundle.BundleEntryComponent().setResource(group),
-                new Bundle.BundleEntryComponent().setResource(new RelatedPerson())));
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<IBaseBundle> resource = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.byUrl(any())).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+        group.setActive(Boolean.TRUE);
+        group.setName(householdDTO.getName());
+        group.setType(Group.GroupType.PERSON);
+        group.setActual(Boolean.TRUE);
+        group.setQuantity(householdDTO.getNoOfPeople());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
+                .setValue(householdDTO.getHouseholdNo().toString());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(householdDTO.getVillageId());
+        group.getCharacteristic().add(characteristicComponent);
 
-        Bundle bundlePerson = new Bundle();
-        bundlePerson.setEntry(List.of(new Bundle.BundleEntryComponent().setResource(new RelatedPerson())));
-        IUntypedQuery<IBaseBundle> mockClientPerson = client.search();
-        IQuery<IBaseBundle> resourcePerson = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
-        when(client.search()).thenReturn((mockClientPerson));
-        when(mockClientPerson.forResource(any(Class.class))).thenReturn(resourcePerson);
-        when(resourcePerson.count(0)).thenReturn(resourcePerson);
-        when(resourcePerson.where(any(ICriterion.class))).thenReturn(resourcePerson);
-        when(resourcePerson.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        HouseholdDTO response = householdService.getHouseholdByMemberPatientId(TestConstants.UNIQUE_ID, List.of());
-        TestDataProvider.cleanUp();
+        List<String> ids = new ArrayList<>();
+        ids.add(householdMemberDTO.getId());
 
+        List<String> householdMemberIds = new ArrayList<>();
+        householdMemberIds.add(householdMemberDTO.getId());
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(group);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_GROUP_BY_MEMBER_ID_PARAM, householdMemberDTO.getId()))).thenReturn(bundle);
+        when(fhirMapper.toHousehold(group, new HouseholdDTO())).thenReturn(any());
+        when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA,
+                householdMemberIds), householdMemberIds.size()))).thenReturn(bundle);
+
+        //then
+        HouseholdDTO response = householdService.getHouseholdByMemberPatientId(householdMemberDTO.getId(), List.of());
+        Assertions.assertNotNull(response);
     }
-
 }

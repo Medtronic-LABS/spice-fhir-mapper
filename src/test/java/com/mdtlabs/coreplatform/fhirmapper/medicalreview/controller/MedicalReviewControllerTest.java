@@ -1,0 +1,348 @@
+package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
+
+import java.util.Map;
+
+import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class MedicalReviewControllerTest {
+
+    @InjectMocks
+    MedicalReviewController medicalReviewController;
+
+    @Mock
+    GeneralMedicalReviewServiceImpl generalMedicalReviewService;
+
+    @Mock
+    MedicalReviewPregnancyPNCService medicalPncReviewService;
+
+    @Mock
+    MedicalReviewPregnancyANCService medicalReviewANCService;
+
+    @Mock
+    IccmMedicalReviewService iccmMedicalReviewService;
+
+    @Mock
+    LabourService labourService;
+
+    @Mock
+    HistoryService historyService;
+
+    @Test
+    void createGeneralMedicalReview() {
+        //given
+        GeneralMedicalReviewDTO generalMedicalReviewDTO = TestDataProvider.getGeneralMedicalReviewDTO();
+
+        //when
+        when(generalMedicalReviewService.createGeneralMedicalReview(generalMedicalReviewDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, String> response = medicalReviewController.createGeneralMedicalReview(generalMedicalReviewDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getMedicalReviewDetails() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        GeneralMedicalReviewSummaryDetailsDTO generalMedicalReviewSummaryDetailsDTO = TestDataProvider.getGeneralMedicalReviewSummaryDetailsDTO();
+
+        //when
+        when(generalMedicalReviewService.getGeneralMedicalReviewDetails(requestDTO.getId(), requestDTO.getPatientReference())).thenReturn(generalMedicalReviewSummaryDetailsDTO);
+
+        //then
+        GeneralMedicalReviewSummaryDetailsDTO response = medicalReviewController.getMedicalReviewDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createICCMUnder2months() {
+        //given
+        UnderFiveIccmDTO underFiveIccmDTO = new UnderFiveIccmDTO();
+
+        //when
+        when(iccmMedicalReviewService.createMedicalReviewForUnder5years(underFiveIccmDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, String> response = medicalReviewController.createICCMUnder2months(underFiveIccmDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getIccmUnder2MSummary() {
+        //given
+        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
+        IccmResponseDTO iccmResponseDTO = TestDataProvider.getIccmResponseDTO();
+
+        //when
+        when(iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(medicalReviewRequestDTO)).thenReturn(iccmResponseDTO);
+
+        //then
+        IccmResponseDTO response = medicalReviewController.getIccmUnder2MSummary(medicalReviewRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createICCMUnder5Years() {
+        //given
+        UnderFiveIccmDTO underFiveIccmDTO = new UnderFiveIccmDTO();
+
+        //when
+        when(iccmMedicalReviewService.createMedicalReviewForUnder5years(underFiveIccmDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, String> response = medicalReviewController.createICCMUnder5Years(underFiveIccmDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getIccmUnder2YSummary() {
+        //given
+        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
+        IccmResponseDTO iccmResponseDTO = TestDataProvider.getIccmResponseDTO();
+
+        //when
+        when(iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(medicalReviewRequestDTO)).thenReturn(iccmResponseDTO);
+
+        //then
+        IccmResponseDTO response = medicalReviewController.getIccmUnder2YSummary(medicalReviewRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createSummaryDetails() {
+        //given
+        GeneralMedicalReviewSummaryDTO generalMedicalReviewSummaryDTO = TestDataProvider.getGeneralMedicalReviewSummaryDTO();
+
+        //when
+        when(generalMedicalReviewService.saveSummaryDetails(generalMedicalReviewSummaryDTO)).thenReturn(generalMedicalReviewSummaryDTO);
+
+        //then
+        GeneralMedicalReviewSummaryDTO response = medicalReviewController.createSummaryDetails(generalMedicalReviewSummaryDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getMedicalReviewHistory() {
+        //given
+        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
+        MedicalReviewHistoryDTO medicalReviewHistoryDTO = TestDataProvider.getMedicalReviewHistoryDTO();
+
+        //when
+        when(historyService.getHistory(medicalReviewRequestDTO)).thenReturn(medicalReviewHistoryDTO);
+
+        //then
+        MedicalReviewHistoryDTO response = medicalReviewController.getMedicalReviewHistory(medicalReviewRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getMedicalReviewPncHistory() {
+        //given
+        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
+        MedicalReviewHistoryDTO medicalReviewHistoryDTO = TestDataProvider.getMedicalReviewHistoryDTO();
+
+        //when
+        when(historyService.getPncHistory(medicalReviewRequestDTO)).thenReturn(medicalReviewHistoryDTO);
+
+        //then
+        MedicalReviewHistoryDTO response = medicalReviewController.getMedicalReviewPncHistory(medicalReviewRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createGeneralMedicalReviewANC() {
+        //given
+        MedicalReviewPregnancyDTO medicalReviewPregnancyDTO = TestDataProvider.getMedicalReviewPregnancyDTO();
+
+        //when
+        when(medicalReviewANCService.createMedicalReview(medicalReviewPregnancyDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, String> response = medicalReviewController.createGeneralMedicalReview(medicalReviewPregnancyDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPregnancyMedicalReviewDetails() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setPreviousHistory(Boolean.TRUE);
+        requestDTO.setPatientReference(TestConstants.TWO_STR);
+        MedicalReviewPregnancySummaryDetailsDTO medicalReviewPregnancySummaryDetailsDTO = TestDataProvider.getMedicalReviewPregnancySummaryDetailsDTO();
+
+        //when
+        when(medicalReviewANCService.getLatestEncounter(requestDTO)).thenReturn(medicalReviewPregnancySummaryDetailsDTO);
+
+        //then
+        MedicalReviewPregnancySummaryDetailsDTO response = medicalReviewController.getPregnancyMedicalReviewDetails(requestDTO);
+        Assertions.assertNotNull(response);
+
+        //given
+        requestDTO.setPreviousHistory(Boolean.FALSE);
+
+        //when
+        when(medicalReviewANCService.getPregnancyMedicalReviewDetails(requestDTO.getId(), requestDTO.getPatientReference())).thenReturn(medicalReviewPregnancySummaryDetailsDTO);
+
+        //then
+        response = medicalReviewController.getPregnancyMedicalReviewDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createPnc() {
+        //given
+        PncMedicalReviewDTO pncMedicalReviewDTO = new PncMedicalReviewDTO();
+
+        //when
+        when(medicalPncReviewService.savePncMedicalReview(pncMedicalReviewDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, String> response = medicalReviewController.createPnc(pncMedicalReviewDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPncDetails() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setPatientReference(TestConstants.TWO_STR);
+        requestDTO.setChildId(TestConstants.UNIQUE_ID);
+        PncMedicalReviewDTO pncMedicalReviewDTO = new PncMedicalReviewDTO();
+
+        //when
+        when(medicalPncReviewService.getPNCMedicalReviewDetails(requestDTO.getId(), requestDTO.getChildId(), requestDTO.getPatientReference())).thenReturn(pncMedicalReviewDTO);
+
+        //then
+        PncMedicalReviewDTO response = medicalReviewController.getPncDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createLabourMotherAndNeonateMedicalReview() {
+        //given
+        MotherNeonateDTO motherNeonateDTO = TestDataProvider.getMotherNeonateDTO();
+
+        //when
+        when(labourService.createLabourMotherAndNeonateMedicalReview(motherNeonateDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, String> response = medicalReviewController.createLabourMotherAndNeonateMedicalReview(motherNeonateDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getLabourMotherAndNeonateDetails() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        MotherNeonateDTO motherNeonateDTO = TestDataProvider.getMotherNeonateDTO();
+
+        //when
+        when(labourService.getLabourMotherAndNeonateDetails(requestDTO)).thenReturn(motherNeonateDTO);
+
+        //then
+        MotherNeonateDTO response = medicalReviewController.getLabourMotherAndNeonateDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createBp() {
+        //given
+        ObservationDTO observationDTO = TestDataProvider.getObservationDTO();
+
+        //when
+        when(medicalReviewANCService.createValueObservation(observationDTO)).thenReturn(observationDTO);
+
+        //then
+        ObservationDTO response = medicalReviewController.createBp(observationDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createWeight() {
+        //given
+        ObservationDTO observationDTO = TestDataProvider.getObservationDTO();
+
+        //when
+        when(medicalReviewANCService.createValueObservation(observationDTO)).thenReturn(observationDTO);
+
+        //then
+        ObservationDTO response = medicalReviewController.createWeight(observationDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getWeight() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(medicalReviewANCService.getPatientWeight(requestDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, Double> response = medicalReviewController.getWeight(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getBp() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(medicalReviewANCService.getPatientBp(requestDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, Double> response = medicalReviewController.getBp(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getBirthHistory() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setMemberId(TestConstants.TWO_STR);
+        BirthHistoryDTO birthHistoryDTO = TestDataProvider.getBirthHistoryDTO();
+
+        //when
+        when(labourService.getBirthHistory(requestDTO.getMemberId())).thenReturn(birthHistoryDTO);
+
+        //then
+        BirthHistoryDTO response = medicalReviewController.getBirthHistory(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+}

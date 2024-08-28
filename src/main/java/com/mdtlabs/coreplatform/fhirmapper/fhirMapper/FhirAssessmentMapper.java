@@ -1143,6 +1143,7 @@ public class FhirAssessmentMapper {
         String id = fhirUtils.getUniqueId();
         String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, id);
+
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, url);
         List<String> types = new ArrayList<>();
         types.add(observationDto.getType());
@@ -1172,7 +1173,7 @@ public class FhirAssessmentMapper {
             observation.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(observationDto.getEncounter().getType());
         }
         setValuesToObservation(observationDto, observation);
-        fhirUtils.setBundle(url, fullUrl, verb, observation, bundle, observationDto.getEncounter().getProvenance());
+        fhirUtils.setBundle(url, fullUrl, verb, observation, bundle);
         return Boolean.TRUE;
     }
 

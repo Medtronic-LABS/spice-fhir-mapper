@@ -330,6 +330,7 @@ public class LabourServiceImpl implements LabourService {
      */
     private HouseholdMemberDTO createChild(MotherNeonateDTO motherNeonateDTO) {
         HouseholdMemberDTO householdMemberDTO = motherNeonateDTO.getChild();
+        householdMemberDTO.setPatientId(null);
         householdMemberDTO.setHouseholdHeadRelationship(
                 relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
         if (Objects.nonNull(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId())) {

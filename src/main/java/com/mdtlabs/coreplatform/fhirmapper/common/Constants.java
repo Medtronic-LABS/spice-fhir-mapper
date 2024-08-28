@@ -98,9 +98,9 @@ public class Constants {
     public static final String TEMPERATURE = "temperature";
 
     //Cough
-    public static final String CHEST_DRAWING = "chestInDrawing";
+    public static final String CHEST_DRAWING = "chestIndrawing";
     public static final String AMOXICILLIN = "amoxicillin";
-    public static final String BREATH_PER_MINUTE = "breathPerMinute";
+    public static final String BREATH_PER_MINUTE = "breathsPerMinute";
 
     //Medication Dispense status
     public static final String UNKNOWN = "UNKNOWN";
@@ -144,7 +144,7 @@ public class Constants {
 
     //Summary
     public static final String NO_OF_DAYS = "noOfDays";
-    public static final String NO_OF_DAYS_OF_FEVER = "noOfDaysFever";
+    public static final String NO_OF_DAYS_OF_FEVER = "noOfDaysOfFever";
     public static final String NO_OF_DAYS_OF_DIARRHOEA = "noOfDaysOfDiarrhoea";
     public static final String NO_OF_DAYS_OF_COUGH = "noOfDaysOfCough";
 
@@ -342,6 +342,7 @@ public class Constants {
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
     public static final String POSTNATAL = "Postnatal";
+    public static final String NEONATE = "Neonate";
     public static final String LACTATING = "Lactating";
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
             Constants.LACTATING);

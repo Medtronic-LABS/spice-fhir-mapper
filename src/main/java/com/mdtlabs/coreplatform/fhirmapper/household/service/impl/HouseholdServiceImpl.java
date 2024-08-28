@@ -749,7 +749,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                                     if (!sequenceMap.containsKey(key)) {
                                         sequenceMap.put(key, Long.valueOf(Constants.ZERO));
                                         HouseholdMemberSequenceDTO householdMemberSequence = new HouseholdMemberSequenceDTO();
-                                        householdMemberSequence.setChiefdomCode(chiefdomCode);
+                                        householdMemberSequence.setCheifdomCode(chiefdomCode);
                                         householdMemberSequence.setVillageCode(villageCode);
                                         householdMemberSequence.setUserId(userId);
                                         sequenceList.add(householdMemberSequence);

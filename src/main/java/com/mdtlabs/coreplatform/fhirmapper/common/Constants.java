@@ -23,7 +23,9 @@ public class Constants {
     public static final String FORWARD_SLASH = "/";
     public static final String COMMA = ",";
     public static final String VERTICAL_BAR = "|";
+    public static final String HIGHFIN = "-";
     public static final int ZERO = 0;
+    public static final int TWO = 2;
     public static final String ZERO_STRING = "0";
     public static final Long ZERO_LONG = 0L;
     public static final int SIXTY = 60;
@@ -454,6 +456,12 @@ public class Constants {
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true";
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
+    public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
+    public static final String GET_RELATED_PERSON_BY_ID = "RelatedPerson?_id=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
+    public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
+    public static final String SEARCH_RELATED_PERSON_DETAILS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_revinclude=Observation:performer&_count=1&_revinclude=QuestionnaireResponse:source&_revinclude=Patient:link";
+    public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
+
     public static final String PATIENT_PARAMS_NAME = "&name:contains=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";
     public static final String PATIENT_PARAMS_PATIENT_ID = "&patient-id-search=%s";

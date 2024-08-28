@@ -22,6 +22,7 @@ public class FhirConstants {
     public static final String HEIGHT_IDENTIFIER_URL = "urn:uuid:height";
     public static final String WEIGHT_IDENTIFIER_URL = "urn:uuid:weight";
     public static final String BMI_IDENTIFIER_URL = "urn:uuid:bmi";
+    public static final String TEMPERATURE_IDENTIFIER_URL = "urn:uuid:temperature";
     public static final String SUICIDE_SCREENER_IDENTIFIER_URL = "urn:uuid:suicide-screener";
     public static final String SUBSTANCE_ABUSE_IDENTIFIER_URL = "urn:uuid:substance-abuse";
     public static final String REGULAR_SMOKER_IDENTIFIER_URL = "urn:uuid:regular-smoker";
@@ -63,6 +64,7 @@ public class FhirConstants {
     public static final String FBS_LOINC_CODE = "1558-6";
     public static final String RBS_LOINC_CODE = "2345-7";
 
+    public static final String CELSIUS_CODE = "℃";
     public static final String CM_CODE = "cm";
     public static final String KG_CODE = "kg";
     public static final String KG_PER_M2_CODE = "kg/m^2";
@@ -84,4 +86,5 @@ public class FhirConstants {
 
     // gender
     public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");
+    public static final String TEMPERATURE = "Temperature";
 }

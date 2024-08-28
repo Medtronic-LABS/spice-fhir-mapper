@@ -16,14 +16,11 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.LocationConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
@@ -141,39 +138,43 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Override
     public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
-        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        fhirUtils.initiateCodesMap();
-        //Create Patient Reference
-        if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())) {
-            patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
-        }
-        assessmentDTO.getEncounter().setType(Constants.ASSESSMENT);
-        assessmentDTO.getEncounter().setFollowUpId(Objects.nonNull(assessmentDTO.getFollowUp()) ?
-                assessmentDTO.getFollowUp().getId() : null);
-        assessmentDTO.getEncounter().setVillageId(assessmentDTO.getVillageId());
-        String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
-                bundle, assessmentDTO.getAssessmentType(), null);
-        assessmentDTO.setId(encounterId);
-        assessmentDTO.getEncounter().setId(encounterId);
-        createAssessment(assessmentDTO, bundle);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
-        if (Objects.isNull(responseEntity.getBody())) {
-            throw new Validation(1006);
-        }
-        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        assessmentDTO.setId(response.get(String.valueOf(ResourceType.Encounter)).get(Constants.ZERO));
-        if (Boolean.TRUE.equals(isSmartAnc) && Constants.ANC.equals(assessmentDTO.getAssessmentType()) &&
-                Objects.nonNull(assessmentDTO.getAssessmentDetails()) &&
-                Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc()) &&
-                Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod()) &&
-                Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate()) &&
-                assessmentDTO.getAssessmentDetails().getAnc().getVisitNo() == Constants.ONE) {
-            try {
-                assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(),
-                        CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody()));
-            } catch (JsonProcessingException e) {
-                throw new ServicesException(1005);
+        if (Constants.NCD.equals(assessmentDTO.getAssessmentProcessType())) {
+            createNcdAssessment(assessmentDTO);
+        } else {
+            Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+            fhirUtils.initiateCodesMap();
+            //Create Patient Reference
+            if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())) {
+                patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
+            }
+            assessmentDTO.getEncounter().setType(Constants.ASSESSMENT);
+            assessmentDTO.getEncounter().setFollowUpId(Objects.nonNull(assessmentDTO.getFollowUp()) ?
+                    assessmentDTO.getFollowUp().getId() : null);
+            assessmentDTO.getEncounter().setVillageId(assessmentDTO.getVillageId());
+            String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(),
+                    bundle, assessmentDTO.getAssessmentType(), null);
+            assessmentDTO.setId(encounterId);
+            assessmentDTO.getEncounter().setId(encounterId);
+            createAssessment(assessmentDTO, bundle);
+            ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                    restApiUtil.constructRequestEntity(bundle));
+            if (Objects.isNull(responseEntity.getBody())) {
+                throw new Validation(1006);
+            }
+            Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+            assessmentDTO.setId(response.get(String.valueOf(ResourceType.Encounter)).get(Constants.ZERO));
+            if (Boolean.TRUE.equals(isSmartAnc) && Constants.ANC.equals(assessmentDTO.getAssessmentType()) &&
+                    Objects.nonNull(assessmentDTO.getAssessmentDetails()) &&
+                    Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc()) &&
+                    Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod()) &&
+                    Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate()) &&
+                    assessmentDTO.getAssessmentDetails().getAnc().getVisitNo() == Constants.ONE) {
+                try {
+                    assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(),
+                            CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody()));
+                } catch (JsonProcessingException e) {
+                    throw new ServicesException(1005);
+                }
             }
         }
         return assessmentDTO;
@@ -189,13 +190,22 @@ public class AssessmentServiceImpl implements AssessmentService {
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         fhirUtils.initiateCodesMap();
         Patient patient = null;
-        patient = createPatient(assessmentDTO, patient);
+        if (Objects.isNull(assessmentDTO.getPatientId())) {
+            patient = createPatient(assessmentDTO, patient);
+        } else {
+            patient = restApiUtil.getPatientById(StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT,
+                    Constants.FORWARD_SLASH, assessmentDTO.getPatientId()));
+        }
         Location location = createLocation(assessmentDTO);
+
         Encounter encounter = encounterConverter.createEncounter(patient, relatedPerson, location,
-                assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_CATEGORY), assessmentDTO.getAssessmentTakenOn());
+                Objects.isNull(assessmentDTO.getAssessmentLocation())
+                        ? null : assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_CATEGORY),
+                assessmentDTO.getAssessmentTakenOn());
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, assessmentDTO.getAssessmentOrganizationId())));   //orgId
+
         encounter.addIdentifier().setSystem(FhirConstants.TYPE).setValue(Constants.ASSESSMENT);
         Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
         Observation glucoseLogObservation = createGlucoseLogObservation(assessmentDTO, encounter);
@@ -208,6 +218,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation symptomObservation = createSymptomObservation(assessmentDTO, encounter);
         Observation complianceObservation = createComplianceObservation(assessmentDTO, encounter);
         Observation riskObservation = createRiskDetailsObservation(assessmentDTO, encounter);
+        Observation temperatureObservation = createTemperatureObservation(assessmentDTO, encounter);
         QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(assessmentDTO,
                 patient, relatedPerson, encounter);
         commonConverter.setPatientDetailsInBundle(bundle, patient,
@@ -238,11 +249,41 @@ public class AssessmentServiceImpl implements AssessmentService {
                 FhirConstants.COMPLIANCE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
         setObservationDetails(bundle, riskObservation, FhirConstants.RISK_DETAILS_IDENTIFIER_URL, assessmentDTO,
                 patient, relatedPerson);
+        setObservationDetails(bundle, temperatureObservation,
+                FhirConstants.TEMPERATURE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
         commonConverter.setLocationDetailsInBundle(bundle, location,
                 FhirConstants.LOCATION_IDENTIFIER_URL);
-        restApiUtil.postBatchRequest(fhirServerUrl,
+
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
+
+        setResourceIds(assessmentDTO, responseEntity, relatedPerson);
         return assessmentDTO;
+    }
+
+    /**
+     * Set the resource id of the patient, encounter and related person into the assessmentDto.
+     *
+     * @param assessmentDTO assessmentDTO resource for set the resource id of the patient, encounter and related person
+     * @param responseEntity responseEntity for fetch the resource id of the patient, encounter
+     * @param relatedPerson relatedPerson to fetch the id.
+     */
+    private void setResourceIds(AssessmentDTO assessmentDTO, ResponseEntity<FhirResponseDTO> responseEntity,
+                                RelatedPerson relatedPerson) {
+        if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
+            Map<String, List<String>> fhirIds = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+            List<String> patientIds = fhirIds.get(FhirConstants.PATIENT);
+            if (Objects.nonNull(patientIds) && !patientIds.isEmpty()) {
+                assessmentDTO.setPatientId(patientIds.getFirst());
+            }
+            List<String> encounterIds = fhirIds.get(FhirConstants.ENCOUNTER);
+            if (Objects.nonNull(encounterIds) && !encounterIds.isEmpty()) {
+                assessmentDTO.getEncounter().setId(encounterIds.getFirst());
+            }
+        }
+        if (Objects.nonNull(relatedPerson)) {
+            assessmentDTO.setRelatedPersonFhirId(relatedPerson.getIdPart());
+        }
     }
 
     /**
@@ -269,9 +310,25 @@ public class AssessmentServiceImpl implements AssessmentService {
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_MESSAGE,
                     assessmentDTO.getRiskMessage());
         }
+        if (Objects.nonNull(assessmentDTO.getCvdRiskScore())) {
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.CVD_RISK_SCORE,
+                    String.valueOf(assessmentDTO.getCvdRiskScore()));
+        }
+        if (Objects.nonNull(assessmentDTO.getCvdRiskLevel())) {
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.CVD_RISK_LEVEL,
+                    assessmentDTO.getCvdRiskLevel());
+        }
+        if (Objects.nonNull(assessmentDTO.getCvdRiskScoreDisplay())) {
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.CVD_RISK_SCORE_DISPLAY,
+                    assessmentDTO.getCvdRiskScoreDisplay());
+        }
+        if (Objects.nonNull(assessmentDTO.getPhq4())) {
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_RISK_LEVEL,
+                    assessmentDTO.getPhq4().getPhq4RiskLevel());
+        }
         if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
             observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,
-                    assessmentDTO.getAssessmentTakenOn(), MetaCodeConstants.RISK_LEVEL_KEY);
+                    assessmentDTO.getAssessmentTakenOn(), MetaCodeConstants.RISK_DETAILS_KEY);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, MetaCodeConstants.RISK_DETAILS);
         }
@@ -509,6 +566,25 @@ public class AssessmentServiceImpl implements AssessmentService {
                             assessmentDTO.getAssessmentTakenOn(), FhirConstants.BMI);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.BMI);
+        }
+        return  observation;
+    }
+
+    /**
+     * Process and create FHIR Temperature observation based on given
+     * assessment details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createTemperatureObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(assessmentDTO.getTemperature())) {
+            observation = commonConverter.createTemperatureObservation(assessmentDTO);
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.TEMPERATURE);
         }
         return  observation;
     }

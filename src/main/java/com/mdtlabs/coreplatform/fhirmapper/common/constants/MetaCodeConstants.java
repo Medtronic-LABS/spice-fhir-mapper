@@ -143,6 +143,7 @@ public class MetaCodeConstants {
     public static final String BMI_KEY = "bmi";
     public static final String BMI_CATEGORY_KEY = "bmiCategory";
     public static final String RISK_DETAILS_KEY = "riskDetails";
+    public static final String TEMPERATURE_KEY = "temperature";
 
     public static final String FAINTING = "Fainting";
     public static final String FAINTING_KEY = "fainting";

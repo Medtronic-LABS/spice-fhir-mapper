@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import lombok.Data;
 
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -12,8 +13,27 @@ import java.util.List;
 @Data
 public class BpLogDTO {
     private double avgSystolic;
-    private Boolean isBeforeHtnDiagnosis = false;
+    private Boolean isBeforeHtnDiagnosis;
     private double avgDiastolic;
     private String avgBloodPressure;
     private List<BpLogDetailsDTO> bpLogDetails;
+    private Integer avgPulse;
+    private Double height;
+    private Double weight;
+    private Double bmi;
+    private String bmiCategory;
+    private Double temperature;
+    private String cvdRiskLevel;
+    private Integer cvdRiskScore;
+    private Boolean isRegularSmoker;
+    private String type;
+    private String patientId;
+    private String riskLevel;
+    private String assessmentLandmark;
+    private Date bpTakenOn;
+    private String unitMeasurement;
+    private Date createdAt;
+    private String organizationId;
+    private String relatedPersonFhirId;
+    private String assessmentOrganizationId;
 }

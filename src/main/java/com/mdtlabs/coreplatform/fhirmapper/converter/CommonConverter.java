@@ -4,6 +4,7 @@ import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -106,6 +107,29 @@ public class CommonConverter {
 
         if (Objects.nonNull(date)) {
             observation.setEffective(new DateTimeType(date));
+        } else {
+            observation.setEffective(new DateTimeType());
+        }
+        return observation;
+    }
+
+    /**
+     * Converts to FHIR Temperature Observations
+     *
+     * @param assessmentDTO   The assessment details of the patient.
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    public Observation createTemperatureObservation(AssessmentDTO assessmentDTO) {
+        Observation observation = new Observation();
+        observation.setStatus(Observation.ObservationStatus.FINAL);
+        observation.setCode(fhirUtils.setCodes(MetaCodeConstants.TEMPERATURE_KEY));
+        Quantity quantity = new Quantity();
+        quantity.setValue(assessmentDTO.getTemperature());
+        quantity.setUnit(FhirConstants.CELSIUS_CODE);
+        observation.setValue(quantity);
+        if (Objects.nonNull(assessmentDTO.getAssessmentTakenOn())) {
+            observation.setEffective(new DateTimeType(assessmentDTO.getAssessmentTakenOn()));
         } else {
             observation.setEffective(new DateTimeType());
         }

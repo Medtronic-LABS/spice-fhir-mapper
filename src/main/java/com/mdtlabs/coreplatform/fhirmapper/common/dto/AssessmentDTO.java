@@ -19,6 +19,8 @@ public class AssessmentDTO {
 
     private String id;
 
+    private String assessmentProcessType;
+
     private String assessmentType;
 
     private String patientStatus;
@@ -80,4 +82,12 @@ public class AssessmentDTO {
     private String riskLevel;
 
     private String riskMessage;
+
+    private String cvdRiskLevel;
+
+    private String cvdRiskScoreDisplay;
+
+    private double cvdRiskScore;
+
+    private Double temperature;
 }

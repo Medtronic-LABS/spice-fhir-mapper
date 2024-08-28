@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import java.time.Period;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Objects;
@@ -40,7 +39,7 @@ public class BioMetricsDTO {
     private boolean isBeforeGestationalDiabetes;
 
     public Date getDateOfBirth() {
-        if (Objects.isNull(this.dateOfBirth)) {
+        if (Objects.isNull(this.dateOfBirth) && Objects.nonNull(this.age)) {
             Calendar calendar = Calendar.getInstance();
             calendar.add(Calendar.YEAR, -age);
             return calendar.getTime();
@@ -49,13 +48,12 @@ public class BioMetricsDTO {
     }
 
     public Integer getAge() {
-        if (Objects.nonNull(this.dateOfBirth)) {
+        if (Objects.nonNull(this.age) && Objects.nonNull(this.dateOfBirth)) {
             Calendar birthCalendar = Calendar.getInstance();
             Calendar currentCalendar = Calendar.getInstance();
             birthCalendar.setTime(this.dateOfBirth);
             currentCalendar.setTime(new Date());
-            this.age = currentCalendar.get(Calendar.YEAR) -
-                    birthCalendar.get(Calendar.YEAR);
+            this.age = currentCalendar.get(Calendar.YEAR) - birthCalendar.get(Calendar.YEAR);
         }
         return this.age;
     }

@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Patient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -112,6 +113,25 @@ public class RestApiUtil {
         headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
         headers.setContentType(MediaType.APPLICATION_JSON);
         return new HttpEntity<>(bundleDto, headers);
+    }
+
+    public Patient getPatientById(String url) {
+        // Create HttpHeaders and set the required headers
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(Constants.CLIENT, CommonUtil.getClient());
+        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // Create an HttpEntity object with the headers
+        HttpEntity<Object> entity = new HttpEntity<>(headers);
+
+        // Use the exchange method to send the GET request with headers
+        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
+
+        // Return the body of the response
+        FhirContext ctx = FhirContext.forR4();
+        // Parse the JSON string
+        return ctx.newJsonParser().parseResource(Patient.class, response.getBody());
     }
 
 }

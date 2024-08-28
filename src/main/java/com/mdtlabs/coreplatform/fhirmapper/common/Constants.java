@@ -623,7 +623,7 @@ public class Constants {
             List.of(Constants.RMNCH_VISIT, Constants.CHILD_VISIT));
     public static final String CHILD_VISIT = "CHILD_VISIT";
     public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
-    public static final String NCD = "ncd";
+    public static final String NCD = "NCD";
     public static final String ENROLLED = "ENROLLED";
     public static final String SCREENING_SEARCH_PARAM = "Observation?code:text=%s&performer=%s&_sort=-_lastUpdated";
     public static final String DOOR_TO_DOOR = "Door to Door";

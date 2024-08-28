@@ -209,6 +209,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 requestDTO.setProvenance(medicalReviewDTO.getEncounter().getProvenance());
                 requestDTO.setClosedEncounterType(Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
                 requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_REASON);
+                requestDTO.setAncStarted(Boolean.TRUE);
                 patientService.closePncDetails(bundle, requestDTO);
             }
         }

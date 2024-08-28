@@ -399,6 +399,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Constants.ANC.equals(assessment.getAssessmentType()) && (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
                 Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo()))) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_REASON);
+            requestDTO.setAncStarted(Boolean.TRUE);
             patientService.closePncDetails(bundle, requestDTO);
         }
 

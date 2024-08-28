@@ -242,8 +242,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @param bundle     Bundle Object
      */
     private void processReferralTickets(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle) {
+        boolean labourDelivery = Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW.equals(
+                summaryDTO.getEncounterType());
         String visitIdentifierValue = null;
-        if (!Objects.isNull(summaryDTO.getPatientStatus())) {
+        if (!Objects.isNull(summaryDTO.getPatientStatus()) && !labourDelivery) {
             Encounter encounter = fhirAssessmentMapper.updateEncounterStatusDetails(summaryDTO.getId(),
                     summaryDTO.getProvenance(),
                     summaryDTO.getPatientStatus(), bundle);
@@ -258,12 +260,15 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                             Constants.CHILDHOOD_VISIT), Boolean.FALSE);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         }
-
-        if (summaryDTO.getCategory().equals(Constants.RMNCH)) {
+        if (labourDelivery) {
+            ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT,
+                    String.format(Constants.RMNCH_VISIT_REASON, Constants.PNC, Constants.ONE), Constants.ASSESSMENT);
+            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+        } else if (summaryDTO.getCategory().equals(Constants.RMNCH)) {
             processRMNCHTicket(summaryDTO, bundle, visitIdentifierValue);
         } else if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
             ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, summaryDTO.getCategory(),
-                    Constants.MEDICAL_REVIEW);
+                    Constants.MEDICAL_REVIEW, Constants.MEDICAL_REVIEW);
             patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
         }
     }
@@ -306,11 +311,11 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         String visitReason = Objects.isNull(visitIdentifierValue) ? Constants.MEDICAL_REVIEW :
                 String.format(Constants.RMNCH_VISIT_REASON, summaryDTO.getEncounterType(), visitIdentifierValue);
-        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT, visitReason);
+        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT, visitReason, Constants.MEDICAL_REVIEW);
         patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
         if (summaryDTO.getPatientStatus().toLowerCase().contains(Constants.ON_TREATMENT.toLowerCase())) {
             ReferralDetailsDTO referralDetailsDTOForStatus = getReferralDetailsDTO(summaryDTO, Constants.RMNCH,
-                    Constants.MEDICAL_REVIEW);
+                    Constants.MEDICAL_REVIEW, Constants.MEDICAL_REVIEW);
             patientService.createReferralTicket(referralDetailsDTOForStatus, bundle, Boolean.FALSE, Boolean.TRUE, null);
         }
     }
@@ -322,13 +327,13 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @return ReferralDetailsDTO
      */
     private ReferralDetailsDTO getReferralDetailsDTO(GeneralMedicalReviewSummaryDTO summaryDTO, String category,
-                                                     String reason) {
+                                                     String reason, String type) {
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
         referralDetailsDTO.setProvenance(summaryDTO.getProvenance());
         referralDetailsDTO.setPatientReference(summaryDTO.getPatientReference());
         referralDetailsDTO.setReferred(Boolean.FALSE);
         referralDetailsDTO.setNextVisitDate(summaryDTO.getNextVisitDate());
-        referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
+        referralDetailsDTO.setType(type);
         referralDetailsDTO.setReferredReason(reason);
         referralDetailsDTO.setEncounterId(summaryDTO.getId());
         referralDetailsDTO.setEncounterType(summaryDTO.getEncounterType());

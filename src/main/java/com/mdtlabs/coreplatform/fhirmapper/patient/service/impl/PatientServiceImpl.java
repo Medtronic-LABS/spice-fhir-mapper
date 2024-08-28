@@ -748,7 +748,8 @@ public class PatientServiceImpl implements PatientService {
             referralTicketDTO.setPatientStatus(status);
         }
 
-        if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(referralTicketDTO.getType()) && Constants.PATIENT_STATUS_CATEGORY.contains(referralTicketDTO.getCategory())) {
+        if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(referralTicketDTO.getType()) &&
+                !Constants.SKIP_STATUS_CATEGORY.contains(referralTicketDTO.getCategory())) {
             updatePatientOverallStatus(bundle, referralTicketDTO.getPatientStatus(), referralTicketDTO.getProvenance(),
                     referralTicketDTO.getMemberId());
         }
@@ -1461,9 +1462,12 @@ public class PatientServiceImpl implements PatientService {
      * @param bundle   Bundle object
      */
     public void closePncDetails(Bundle bundle, RequestDTO requestDTO) {
-        fhirAssessmentMapper.updateVitalObservationsStatus(
-                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW,
-                        Constants.NO_OF_NEONATES, Constants.NEONATE_PATIENT_ID), bundle, requestDTO.getMemberId(), requestDTO.getProvenance());
+        fhirAssessmentMapper.updateVitalObservationsStatus(!requestDTO.isAncStarted() ?
+                        List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
+                                Constants.NEONATE_PATIENT_ID) :
+                        List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
+                                Constants.NEONATE_PATIENT_ID, Constants.DATE_OF_DELIVERY), bundle, requestDTO.getMemberId(),
+                requestDTO.getProvenance());
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT));
         closeRmnchReferralTickets(requestDTO, bundle, null);
     }

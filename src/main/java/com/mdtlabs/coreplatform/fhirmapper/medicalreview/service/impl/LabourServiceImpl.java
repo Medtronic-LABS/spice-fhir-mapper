@@ -164,6 +164,7 @@ public class LabourServiceImpl implements LabourService {
         requestDTO.setProvenance(motherDTO.getEncounter().getProvenance());
         requestDTO.setClosedEncounterType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
         requestDTO.setClosedReason(Constants.AUTO_CLOSE_LABOUR_REASON);
+        requestDTO.setAncStarted(Boolean.TRUE);
         patientService.closeAncDetails(bundle, requestDTO);
         patientService.closePncDetails(bundle, requestDTO);
 

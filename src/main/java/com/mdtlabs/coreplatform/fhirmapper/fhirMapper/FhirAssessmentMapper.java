@@ -149,8 +149,65 @@ public class FhirAssessmentMapper {
         }
 
         setPregnancyStatus(householdMemberDTO.getIsPregnant(), patient);
-
+        if (Boolean.TRUE.equals(householdMemberDTO.getIsPregnant())) {
+            setPatientOverallStatus(patient.getIdentifier(), Constants.PREGNANCY);
+        }
         return patient;
+    }
+
+    /**
+     * Get patient details by patient reference
+     *
+     * @param identifiers identifiers
+     * @param patientStatus patient status
+     */
+    private void setPatientOverallStatus(List<Identifier> identifiers, String patientStatus) {
+        if (!identifiers.stream().anyMatch(
+                identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))) {
+            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                    .setValue(patientStatus));
+        } else {
+            if (identifiers != null && patientStatus != null) {
+                for (Identifier identifier : identifiers) {
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
+                        String iccmStatus = !Objects.isNull(identifier.getValue()) ?
+                                getIccmStatus(identifier.getValue(), Constants.PREGNANCY_STATUS) : null;
+                        identifier.setValue(setIccmStatus(iccmStatus, Constants.PREGNANCY));
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Concat Both Iccmstatus and regular status
+     *
+     * @param iccmStatus IccmStatus
+     * @param status     Regular status
+     * @return status
+     */
+    private String setIccmStatus(String iccmStatus, String status) {
+        return !Objects.isNull(iccmStatus) && !iccmStatus.isEmpty() ?
+                StringUtil.concatString(iccmStatus, Constants.COMMA, Constants.EMPTY_SPACE, status) : status;
+    }
+
+
+    /**
+     * Get ICCM status from current status
+     *
+     * @param status status
+     * @return currentIccm status
+     */
+    private String getIccmStatus(String status, List<String> skipStatus) {
+        String[] currentStatus = status.split(Constants.COMMA);
+        String iccmStatus = Constants.EMPTY_STRING;
+        for (String statusValue : currentStatus) {
+            if (!skipStatus.contains(statusValue)) {
+                iccmStatus = statusValue;
+                break;
+            }
+        }
+        return iccmStatus;
     }
 
     /**

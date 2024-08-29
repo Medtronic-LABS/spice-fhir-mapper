@@ -20,6 +20,7 @@ import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Narrative;
 import org.hl7.fhir.r4.model.Observation;
@@ -35,6 +36,7 @@ import org.springframework.stereotype.Component;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -792,4 +794,23 @@ public class CommonConverter {
     }
 
 
+    /* Creates HumanName where patients name details added.
+     *
+     * @param firstName
+     * @param middleName
+     * @param lastName
+     * @return HumanName
+     */
+    public HumanName createHumanName(String firstName, String middleName, String lastName) {
+        HumanName name = new HumanName();
+        name.setText(StringUtil.concatString(firstName, Constants.EMPTY_SPACE, lastName));
+        List<StringType> givenNames = new ArrayList<>();
+        givenNames.add(new StringType(firstName));
+        if (!Objects.isNull(middleName)) {
+            givenNames.add(new StringType(middleName));
+        }
+        givenNames.add(new StringType(lastName));
+        name.setGiven(givenNames);
+        return name;
+    }
 }

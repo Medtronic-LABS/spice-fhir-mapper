@@ -1,0 +1,65 @@
+package com.mdtlabs.coreplatform.fhirmapper.converter;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+
+import org.hl7.fhir.r4.model.Observation;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class BloodGlucoseConverterTest {
+    @Mock
+    FhirUtils fhirUtils;
+
+    @InjectMocks
+    BloodGlucoseConverter bloodGlucoseConverter;
+
+    /**
+     * Creates new blood glucose observation
+     * with glucose type as rbs
+     * Unit Test case
+     */
+    @Test
+    void createBloodGlucoseObservationWithFbs() {
+        GlucoseLogDTO glucoseLogDTO = TestDataProvider.getGlucoseLogRequest();
+        Observation observation = null;
+
+        // when
+        when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
+        observation = bloodGlucoseConverter.createBloodGlucoseObservation(glucoseLogDTO);
+        Assertions.assertNotNull(observation);
+    }
+
+    /**
+     * Creates new blood glucose observation with
+     * glucose type as rbs
+     * Unit Test case
+     */
+    @Test
+    void createBloodGlucoseObservationWithRbs() {
+        GlucoseLogDTO glucoseLogDTO = TestDataProvider.getGlucoseLogRequest();
+        glucoseLogDTO.setGlucoseType(FhirConstants.RBS);
+        glucoseLogDTO.getDiabetes().get(0).setName(TestConstants.TEXT);
+        glucoseLogDTO.setGlucoseDateTime(null);
+        Observation observation = null;
+
+        // when
+        when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
+        observation = bloodGlucoseConverter.createBloodGlucoseObservation(glucoseLogDTO);
+        Assertions.assertNotNull(observation);
+    }
+}

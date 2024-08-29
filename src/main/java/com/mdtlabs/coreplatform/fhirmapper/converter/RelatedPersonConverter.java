@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -56,18 +57,8 @@ public class RelatedPersonConverter {
                     .setSystem(FhirConstants.STATUS)
                     .setValue(status);
         }
-        relatedPerson.setName(new ArrayList<>());
-        if (Objects.nonNull(bioDataDTO.getLastName())) {
-            relatedPerson.addName()
-                    .setFamily(bioDataDTO.getLastName());
-        }
-        if (Objects.nonNull(bioDataDTO.getFirstName())) {
-            relatedPerson.addName()
-                    .addGiven(bioDataDTO.getFirstName());
-        }
-        if (Objects.nonNull((bioDataDTO.getMiddleName()))) {
-            relatedPerson.addName().addGiven(bioDataDTO.getMiddleName());
-        }
+        relatedPerson.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
             relatedPerson.setTelecom(new ArrayList<>());

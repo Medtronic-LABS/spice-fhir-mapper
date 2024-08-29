@@ -83,6 +83,7 @@ public class FhirConstants {
     public static final String CVD_RISK_SCORE_DISPLAY = "cvdRiskScoreDisplay";
     public static final String CVD_RISK_SCORE = "cvdRiskScore";
     public static final String PHQ4_RISK_LEVEL = "phq4RiskLevel";
+    public static final String PHQ4_SCORE = "phq4Score";
     public static final String RISK_LEVEL = "riskLevel";
     public static final String RISK_MESSAGE = "riskMessage";
     public static final String PATIENT_STATUS_DIABETES_SYSTEM_URL = "http://mdtlabs.org/patient-status-diabetes";

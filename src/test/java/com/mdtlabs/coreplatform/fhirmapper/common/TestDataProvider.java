@@ -3,22 +3,42 @@ package com.mdtlabs.coreplatform.fhirmapper.common;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import ca.uhn.fhir.context.FhirContext;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ComplianceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.Phq4DTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.PersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -275,6 +295,68 @@ public class TestDataProvider {
         assessmentDetailsDTO.setIccm(iccmdto);
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
         return assessmentDTO;
+    }
+
+    /**
+     * Set Screening log request Object For Test Data
+     *
+     * @return ScreeningLogRequestDTO Object
+     */
+    public static ScreeningLogRequestDTO getScreeningRequest() {
+        ScreeningLogRequestDTO screeningLogRequestDTO = new ScreeningLogRequestDTO();
+        screeningLogRequestDTO.setBioData(getBioData());
+        screeningLogRequestDTO.setBioMetrics(getBioMetricsDTO());
+        screeningLogRequestDTO.setSuicideScreener(getSuicideScreenerDetails());
+        screeningLogRequestDTO.setSubstanceAbuse(getSubstanceAbuseDetails());
+        screeningLogRequestDTO.setPhq4(getPhq4Request());
+        screeningLogRequestDTO.setPregnancyAnc(getPregnancyAncRequest());
+        screeningLogRequestDTO.setIsReferAssessment(Boolean.TRUE);
+        screeningLogRequestDTO.setCvdRiskScore(TestConstants.ONE_DOUBLE);
+        screeningLogRequestDTO.setCvdRiskLevel(TestConstants.TEXT);
+        screeningLogRequestDTO.setCvdRiskScoreDisplay(TestConstants.TEXT);
+        screeningLogRequestDTO.setLatitude(TestConstants.ONE_TWO_THREE);
+        screeningLogRequestDTO.setLongitude(TestConstants.ONE_TWO_THREE);
+        screeningLogRequestDTO.setBpLog(getBpLogRequest());
+        screeningLogRequestDTO.setGlucoseLog(getGlucoseLogRequest());
+        screeningLogRequestDTO.setCageAid(TestConstants.ONE_DOUBLE);
+        screeningLogRequestDTO.setSuicidalIdeation(TestConstants.YES);
+        screeningLogRequestDTO.setDateOfBirth(new Date());
+        screeningLogRequestDTO.setScreeningDateTime(new Date());
+        screeningLogRequestDTO.setType(TestConstants.INPATIENT);
+        return new ScreeningLogRequestDTO();
+    }
+
+    /**
+     * Set Assessment Object For Test Data
+     *
+     * @return AssessmentDTO Object
+     */
+    public static CodeableConcept getCodeableConceptTest() {
+        CodeableConcept codeableConcept = new CodeableConcept();
+       Coding coding = new Coding();
+       coding.setSystem(TestConstants.SYSTEM);
+       coding.setCode(TestConstants.CODE);
+       coding.setDisplay(TestConstants.DISPLAY);
+       codeableConcept.addCoding(coding);
+       return codeableConcept;
+    }
+
+    /**
+     * Set Assessment Object For Test Data
+     *
+     * @return AssessmentDTO Object
+     */
+    public static GlucoseLogDTO  getDiabetesSymptoms() {
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        glucoseLogDTO.setGlucose(TestConstants.ONE);
+        glucoseLogDTO.setHba1c(TestConstants.ONE.doubleValue());
+        glucoseLogDTO.setGlucoseUnit(TestConstants.TEXT);
+        glucoseLogDTO.setGlucoseType(TestConstants.TEXT);
+        glucoseLogDTO.setGlucoseDateTime(new Date());
+        glucoseLogDTO.setLastMealTime(new Date());
+        glucoseLogDTO.setIsBeforeDiabetesDiagnosis(Boolean.TRUE);
+        glucoseLogDTO.getDiabetes();
+        return glucoseLogDTO;
     }
 
     /**
@@ -1056,10 +1138,648 @@ public class TestDataProvider {
     public static BioMetricsDTO getBioMetricsDTO() {
         BioMetricsDTO bioMetrics = new BioMetricsDTO();
         bioMetrics.setDateOfBirth(new Date());
-        bioMetrics.setGender("male");
-        bioMetrics.setAge(45);
+        bioMetrics.setGender(com.mdtlabs.coreplatform.fhirmapper.common.Constants.FEMALE);
+        bioMetrics.setAge(TestConstants.ONE.intValue());
+        bioMetrics.setHeight(TestConstants.ONE_DOUBLE);
+        bioMetrics.setWeight(TestConstants.ONE_DOUBLE);
+        bioMetrics.setIsPregnant(Boolean.TRUE);
+        bioMetrics.setBmiCategory(TestConstants.TEXT);
+        bioMetrics.setBmi(TestConstants.ONE_DOUBLE);
+        bioMetrics.setIsRegularSmoker(Boolean.TRUE);
         return bioMetrics;
     }
 
+    public static BioDataDTO getBioData() {
+        BioDataDTO bioDataDTO = new BioDataDTO();
+        bioDataDTO.setIdentityValue(FhirConstants.NATIONAL_ID);
+        bioDataDTO.setIdentityType(FhirConstants.NATIONAL_ID);
+        bioDataDTO.setFirstName(TestConstants.TEXT);
+        bioDataDTO.setLandmark(TestConstants.TEXT);
+        bioDataDTO.setLastName(TestConstants.TEXT);
+        bioDataDTO.setMiddleName(TestConstants.TEXT);
+        bioDataDTO.setPhoneNumber(TestConstants.TEXT);
+        bioDataDTO.setPhoneNumberCategory(TestConstants.TEXT);
+        return bioDataDTO;
+    }
+
+    public static ScreeningLogRequestDTO getScreeningLogRequest() {
+       ScreeningLogRequestDTO screeningLogRequestDTO = new ScreeningLogRequestDTO();
+       screeningLogRequestDTO.setBioData(getBioData());
+       screeningLogRequestDTO.setSiteId(TestConstants.ONE_DOUBLE);
+       screeningLogRequestDTO.setReferredSiteId(TestConstants.ONE_DOUBLE);
+       screeningLogRequestDTO.setBioMetrics(getBioMetricsDTO());
+       screeningLogRequestDTO.setBpLog(getBpLogRequest());
+       screeningLogRequestDTO.setGlucoseLog(getGlucoseLogRequest());
+       screeningLogRequestDTO.setPhq4(getPhq4Request());
+       screeningLogRequestDTO.setSuicidalIdeation(TestConstants.YES);
+       screeningLogRequestDTO.setSuicideScreener(getSuicideScreenerDetails());
+       screeningLogRequestDTO.setSubstanceAbuse(getSubstanceAbuseDetails());
+       screeningLogRequestDTO.setLongitude(TestConstants.TEXT);
+       screeningLogRequestDTO.setLatitude(TestConstants.ONE_TWO_THREE);
+       screeningLogRequestDTO.setType(TestConstants.TEXT);
+       screeningLogRequestDTO.setCageAid(TestConstants.ONE_DOUBLE);
+       screeningLogRequestDTO.setCvdRiskLevel(TestConstants.TEXT);
+       screeningLogRequestDTO.setLatitude(TestConstants.LANDMARK);
+       screeningLogRequestDTO.setCvdRiskScore(TestConstants.ONE);
+       screeningLogRequestDTO.setCvdRiskScoreDisplay(TestConstants.ONE_TWO_THREE);
+       screeningLogRequestDTO.setIsReferAssessment(Boolean.TRUE);
+       screeningLogRequestDTO.setPregnancyAnc(getPregnancyAncRequest());
+       screeningLogRequestDTO.setCategory(TestConstants.TEXT);
+       return  screeningLogRequestDTO;
+    }
+
+    public static RiskDetailsRequestDTO getRiskDetailsRequest() {
+        RiskDetailsRequestDTO riskDetailsRequestDTO = new RiskDetailsRequestDTO();
+        Map<String, String> riskDetails = new HashMap<>();
+
+        riskDetails.put(TestConstants.TEXT, TestConstants.TWO_THREE_FOUR_FIVE);
+        riskDetailsRequestDTO.setRiskDetails(riskDetails);
+        return riskDetailsRequestDTO;
+    }
+
+    public static GlucoseLogDTO getGlucoseLogRequest() {
+        try {
+            return new ObjectMapper().readValue(getGlucoseLogJsonString(), GlucoseLogDTO.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static BpLogDTO getBpLogRequest() {
+        try {
+            return new ObjectMapper().readValue(getBpLogJsonString(), BpLogDTO.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static List<ComplianceDTO> getComplianceList() {
+        try {
+            return new ObjectMapper().readValue(getComplianceListJsonString(),
+                    new TypeReference<List<ComplianceDTO>>() {});
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static List<SymptomDTO> getSymptomList() {
+        try {
+            return new ObjectMapper().readValue(getSymptomsJsonString(),
+                    new TypeReference<List<SymptomDTO>>() {});
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static PregnancyAncDTO getPregnancyAncRequest() {
+        try {
+            return new ObjectMapper().readValue(getPregnancyAncJsonString(),
+                    PregnancyAncDTO.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static Phq4DTO getPhq4Request() {
+        try {
+            return new ObjectMapper().readValue(getPhq4JsonString(),
+                    Phq4DTO.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static Map<String, String> getSuicideScreenerDetails() {
+        try {
+            return new ObjectMapper().readValue(getSuicideScreenerJsonString(),
+                    new TypeReference<Map<String, String>>() {});
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static Map<String, String> getSubstanceAbuseDetails() {
+        try {
+            return new ObjectMapper().readValue(getSusbtanceAbuseJsonString(),
+                    new TypeReference<Map<String, String>>() {});
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static String getBpLogJsonString() {
+        return """
+                {
+                "avgSystolic": 199.0,
+                "isBeforeHtnDiagnosis": true,
+                "avgDiastolic": 99.0,
+                "avgBloodPressure": "199/99",
+                "bpLogDetails": [
+                    {
+                        "systolic": "199",
+                        "diastolic": "99",
+                        "pulse": "55"
+                    },
+                    {
+                        "systolic": "199",
+                        "diastolic": "99",
+                        "pulse": "55"
+                    }
+                ]
+            }
+        """;
+    }
+
+    public static String getComplianceListJsonString() {
+      return """
+              [
+              {
+                 "id": 1,
+                 "name": "Ran out of medication"
+              },
+               {
+                 "id": 2,
+                 "name": "Medication caused side effects"
+              },
+               {
+                 "id": 3,
+                 "name": "Started taking medication but stopped"
+              },
+               {
+                 "id": 4,
+                 "name": "Took all medication"
+              },
+               {
+                 "id": 5,
+                 "name": "Could not afford/pay for medication"
+              },
+              {  "id": 6,
+                 "name": "Not prescribed any medication"
+              },
+              {
+                 "id": 7,
+                 "name": "Missed a lot of medication"
+              },
+              {
+                 "id": 8,
+                 "name": "Didn’t take any medication"
+              },
+              {
+                 "id": 9,
+                 "name": "Other"
+              }
+              ]
+              """;
+    }
+
+    public static String getGlucoseLogJsonString() {
+        return """ 
+        {
+          "glucoseUnit": "mmol/L",
+          "glucose": 24.0,
+          "glucoseDateTime": "2024-08-14T11:21:01+05:30",
+          "glucoseType": "fbs",
+          "diabetes": [
+           {
+             "name": "Frequent urination",
+             "id": 23.0
+            },
+            {
+              "name": "Excessive thirst",
+              "id": 24.0
+            },
+           {
+              "name": "Significant hunger",
+              "id": 36.0
+           },
+           {
+             "name": "Slow healing or infected foot wound",
+             "id": 32.0
+           },
+           {
+             "name": "Foot numbness, tingling, and/ or pain",
+              "id": 34.0
+           },
+           {
+            "name": "Significant fatigue or weakness",
+            "id": 26.0
+           },
+           {
+            "name": "Unplanned weight loss",
+            "id": 26.0
+           },
+           {
+            "name": "No symptoms",
+            "id": 26.0
+           },
+           {
+            "name": "Other",
+            "id": 26.0
+           }
+       ],
+       "glucoseValue": 25.0,
+       "hba1c": 23.0,
+       "hba1cUnit": "%",
+       "isBeforeDiabetesDiagnosis": true,
+       "lastMealTime": "2024-08-07T08:30:00+05:30"
+      }""";
+    }
+
+    public static String getPregnancyAncJsonString() {
+        return """
+                   {
+                        "pregnancySymptoms": [
+                            {
+                                "name": "Vaginal bleeding",
+                                "id": 1.0
+                            },
+                            {
+                                "name": "Convulsions",
+                                "id": 2.0
+                            },
+                            {
+                                "name": "Headache",
+                                "id": 3.0
+                            },
+                            {
+                                "name": "Blurred vision/difficulty seeing clearly",
+                                "id": 4.0
+                            },
+                            {
+                                "name": "Reduced/absent baby movements",
+                                "id": 5.0
+                            },
+                            {
+                                "name": "Fatigue/feeling tired/feeling ill/weak",
+                                "id": 6.0
+                            },
+                            {
+                                "name": "Difficulty breathing/fast breathing/cough/chest pain",
+                                "id": 7.0
+                            },
+                            {
+                                "name": "Breaking of water",
+                                "id": 8.0
+                            },
+                            {
+                                "name": "Pain in the abdomen",
+                                "id": 9.0
+                            },
+                            {
+                                "name": "Fever/hotness of body",
+                                "id": 10.0
+                            },
+                            {
+                                "name": "Swelling of the legs/hands/face",
+                                "id": 11.0
+                            },
+                            {
+                                "name": "Painful/burning feeling when passing urine",
+                                "id": 12.0
+                            },
+                            {
+                                "name": "Vaginal discharge/itchiness",
+                                "id": 13.0
+                            },
+                            {
+                                "name": "Other",
+                                "id": 15.0
+                            }
+                        ],
+                        "gestationalPeriod": "8 weeks",
+                        "attendedAncClinic": true,
+                        "pregnancyOtherSymptoms": "Vomiting",
+                        "isIronFolateProvided": true,
+                        "isInterestedToEnroll": true,
+                        "isMosquitoNetProvided": true,
+                        "lastMenstrualPeriodDate": "2024-06-13",
+                        "isIptDrugProvided": true,
+                        "isPregnant": true
+                   }
+                """;
+    }
+
+    public static String getPhq4JsonString() {
+        return """
+                {
+                        "phq4Score": 2.0,
+                        "phq4MentalHealth": [
+                            {
+                                "answerId": 325.0,
+                                "score": 1.0,
+                                "questionId": 1.0,
+                                "answer": "Several days",
+                                "question": "Feeling down, depressed or hopeless?",
+                                "displayOrder": 4.0
+                            },
+                            {
+                                "answerId": 1.0,
+                                "score": 0.0,
+                                "questionId": 114.0,
+                                "answer": "Not at all",
+                                "question": "Feeling nervous, anxious or on edge?",
+                                "displayOrder": 1.0
+                            },
+                            {
+                                "answerId": 4.0,
+                                "score": 0.0,
+                                "questionId": 35.0,
+                                "answer": "Not at all",
+                                "question": "Little interest or pleasure in doing things?",
+                                "displayOrder": 3.0
+                            },
+                            {
+                                "answerId": 327.0,
+                                "score": 1.0,
+                                "questionId": 111.0,
+                                "answer": "Several days",
+                                "question": "Not being able to stop or control worrying?",
+                                "displayOrder": 2.0
+                            }
+                        ],
+                        "phq4RiskLevel": "Normal"
+                    }
+                """;
+    }
+
+    public static String getSymptomsJsonString() {
+        return """
+                [
+           {
+             "name": "Frequent urination",
+             "id": 23.0
+            },
+            {
+             "name": "Fainting",
+             "id": 23.0
+            },
+            {
+              "name": "Excessive thirst",
+              "id": 24.0
+            },
+            {
+              "name": "Seizures",
+              "id": 36.0
+           },
+           {
+              "name": "Blurry vision",
+              "id": 36.0
+           },
+           {
+             "name": "Sudden vision loss",
+             "id": 32.0
+           },
+           {
+             "name": "Numbness on side of body/limb",
+              "id": 34.0
+           },
+           {
+            "name": "Swelling of limbs",
+            "id": 26.0
+           },
+           {
+            "name": "Dizziness upon standing up",
+            "id": 26.0
+           },
+           {
+            "name": "Chest pain or discomfort",
+            "id": 26.0
+           },
+           {
+            "name": "Swelling of tongue or lips",
+            "id": 26.0
+           }
+           ,
+           {
+            "name": "Palpitations or irregular heart beats",
+            "id": 26.0
+           }
+           ,
+           {
+            "name": "Shortness of breath with usual activities",
+            "id": 26.0
+           }
+           ,
+           {
+            "name": "Excessive thirst",
+            "id": 26.0
+           },
+            {
+              "name": "Significant hunger",
+              "id": 36.0
+           },
+           {
+             "name": "Slow healing or infected foot wound",
+             "id": 32.0
+           },
+           {
+             "name": "Foot numbness, tingling, and/ or pain",
+              "id": 34.0
+           },
+           {
+            "name": "Significant fatigue or weakness",
+            "id": 26.0
+           },
+           {
+            "name": "Unplanned weight loss",
+            "id": 26.0
+           },
+           {
+            "name": "No symptoms",
+            "id": 26.0
+           },
+           {
+            "name": "Other",
+            "id": 26.0
+           }
+       ]
+        """;
+    }
+
+    public static String getSuicideScreenerJsonString() {
+        return """
+                {
+                   "If Yes, have you ever attempted or had a plan to go ahead with it?": "Yes",
+                   "Have you thought of/contemplated ending your life or not worth living?": "Yes"
+                }
+               """;
+    }
+
+    public static String getSusbtanceAbuseJsonString() {
+        return """
+                {
+                     "Do you take alcohol or any other substance?": "Yes",
+                     "Have you ever felt you ought to cut down on your drinking or drug use?": "Yes",
+                     "Have you felt bad or guilty about your drinking or drug use?": "Yes",
+                     "Have people annoyed you by criticizing your drinking or drug use?": "Yes",
+                     "Have you ever had a drink or used drugs first thing in the morning to steady your nerves or to get rid of a hangover (eye-opener)?": "Yes"
+                }
+                """;
+    }
+
+    public static PersonDetailsDTO getPersonDetailsDTO() {
+        PersonDetailsDTO personDetailsDTO = new PersonDetailsDTO();
+        personDetailsDTO.setPatient(getPatient());
+        personDetailsDTO.setRelatedPerson(getFhirRelatedPerson());
+        personDetailsDTO.setRiskDetailsObservation(getRiskDetailsObservation());
+        personDetailsDTO.setSubstanceAbuseObservation(getSubstanceAbuseObservation());
+        personDetailsDTO.setSuicideScreenerObservation(getSuicideScreenerObservation());
+        personDetailsDTO.setRegularSmokerObservation(getRegularSmokerObservation());
+        personDetailsDTO.setBmiObservation(getBmiObservation());
+        personDetailsDTO.setHeightObservation(getHeightObservation());
+        personDetailsDTO.setWeightObservation(getWeightObservation());
+        personDetailsDTO.setBgObservation(getBloodGlucoseObservation());
+        personDetailsDTO.setBpObservation(getBloodPressureObservation());
+        personDetailsDTO.setPregnancyObservation(getPregnancyAncObservation());
+        personDetailsDTO.setMentalHealth(getQuestionnaireResponse());
+        return personDetailsDTO;
+    }
+
+    public static Observation getRegularSmokerObservation() {
+        return getObservation(getRegularSmokerObservationJsonString());
+    }
+
+    public static Observation getRiskDetailsObservation() {
+        return getObservation(getRiskDetailsObservationJsonString());
+    }
+
+    public static Observation getSubstanceAbuseObservation() {
+        return getObservation(getSubstanceAbuseObservationJsonString());
+    }
+
+    public static Observation getSuicideScreenerObservation() {
+        return getObservation(getSuicideScreenerObservationJsonString());
+    }
+
+    public static Observation getHeightObservation() {
+        return getObservation(getHeightObservationJsonString());
+    }
+
+    public static Observation getWeightObservation() {
+        return getObservation(getWeightObservationJsonString());
+    }
+
+    public static Observation getBmiObservation() {
+        return getObservation(getBmiObservationJsonString());
+    }
+
+    public static Observation getPregnancyAncObservation() {
+        return getObservation(getPregnancyAncObservationJsonString());
+    }
+
+    public static Observation getBloodPressureObservation() {
+        return getObservation(getBloodPressureObservationJsonString());
+    }
+
+    public static Observation getBloodGlucoseObservation() {
+        return getObservation(getBloodGlucoseObservationJsonString());
+    }
+
+    public static Observation getObservation(String observationJson) {
+        return FhirContext.forR4().newJsonParser().parseResource(Observation.class, observationJson);
+    }
+
+    public static QuestionnaireResponse getQuestionnaireResponse() {
+        return FhirContext.forR4().newJsonParser().parseResource(QuestionnaireResponse.class, getQuestionnaireResponseJsonString());
+    }
+
+    public static Location getFhirLocation() {
+        return FhirContext.forR4().newJsonParser().parseResource(Location.class, getLocationJsonString());
+    }
+
+    public static Encounter getEncounter() {
+        return FhirContext.forR4().newJsonParser().parseResource(Encounter.class, getEncounterJsonString());
+    }
+
+    public static RelatedPerson getFhirRelatedPerson() {
+        return FhirContext.forR4().newJsonParser().parseResource(RelatedPerson.class, getRelatedPersonJsonString());
+    }
+
+    public static Patient getFhirPatient() {
+        return FhirContext.forR4().newJsonParser().parseResource(Patient.class, getPatientJsonString());
+    }
+
+    public static Bundle getRelatedPersonBundle() {
+        Patient patient = TestDataProvider.getFhirPatient();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl(patient.getId())
+                .setResource(patient)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        return bundle;
+    }
+
+    public static String getRegularSmokerObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Regular Smoker</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"83539-7\",\"display\":\"Cardiology Risk assessment and screening note\"}],\"text\":\"riskDetails\"}, \"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}]}";
+    }
+
+    public static String getRiskDetailsObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Risk Details</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"83539-7\",\"display\":\"Cardiology Risk assessment and screening note\"}],\"text\":\"riskDetails\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"component\":[{\"code\":{\"text\":\"cvdRiskLevel\"},\"valueString\":\"Low risk\"},{\"code\":{\"text\":\"cvdRiskScore\"},\"valueString\":\"4.0\"},{\"code\":{\"text\":\"cvdRiskScoreDisplay\"},\"valueString\":\"4% - Low risk\"},{\"code\":{\"text\":\"phq4RiskLevel\"},\"valueString\":\"Normal\"}]}";
+    }
+
+    public static String getSubstanceAbuseObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Substance Abuse</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"74013-4\",\"display\":\"CAGE-AID substance abuse screening\"}],\"text\":\"substanceAbuse\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"valueString\":\"4.0\",\"component\":[{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"428211000000000\",\"display\":\"Assessment of substance use\"}],\"text\":\"doYouTakeAlcoholOrAnyOtherSubstance?\"}},{\"code\":{\"text\":\"haveYouEverFeltYouOughtToCutDownOnYourDrinkingOrDrugUse?\"}},{\"code\":{\"text\":\"haveYouFeltBadOrGuiltyAboutYourDrinkingOrDrugUse?\"}},{\"code\":{\"text\":\"havePeopleAnnoyedYouByCriticizingYourDrinkingOrDrugUse?\"}},{\"code\":{\"text\":\"haveYouEverHadaDrinkOrUsedDrugsFirstThingInTheMorningToSteadyYourNervesOrToGetRidOfaHangover(eye-opener)?\"}}]}";
+    }
+
+    public static String getSuicideScreenerObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Suicide Screener</div>\"},\"status\":\"final\",\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"component\":[{\"code\":{\"text\":\"If Yes, have you ever attempted or had a plan to go ahead with it?\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"6471006\",\"display\":\"Suicidal thoughts\"}],\"text\":\"haveYouThoughtOf/ContemplatingEndingYourLifeOrNotWorthLiving?\"}}]}";
+    }
+
+    public static String getBmiObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">BMI</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"39156-5\",\"display\":\"Body mass index (BMI) [Ratio]\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"60621009\",\"display\":\"Body mass index (observable entity)\"}],\"text\":\"bmi\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"valueQuantity\":{\"value\":24.49,\"unit\":\"kg/m^2\"},\"component\":[{\"code\":{\"text\":\"bmiCategory\"},\"valueString\":\"Normal Weight\"}]}";
+    }
+
+    public static String getWeightObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Weight</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"29463-7\",\"display\":\"Body weight\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"107647005\",\"display\":\"Weight finding\"}],\"text\":\"weight\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"valueQuantity\":{\"value\":75.0,\"unit\":\"kg\"}}";
+    }
+
+    public static String getHeightObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Height</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"8302-2\",\"display\":\"Body height\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"365714001\",\"display\":\"Height / growth finding\"}],\"text\":\"height\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"valueQuantity\":{\"value\":190.0,\"unit\":\"cm\"}}";
+    }
+
+    public static String getPregnancyAncObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Pregnancy Anc</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"66174-4\",\"display\":\"Are you currently pregnant\"},{\"system\":\"http://loinc.org\",\"code\":\"82810-3\",\"display\":\"Pregnancy status\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"249013004\",\"display\":\"Pregnant abdomen finding\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"233560009\",\"display\":\"Percutaneous intraperitoneal fetal blood transfusion\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"466471009\",\"display\":\"Bedding support\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"400572001\",\"display\":\"Prenatal vitamin\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"424525001\",\"display\":\"Antenatal care\"}],\"text\":\"pregnancyAnc\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"note\":[{\"text\":\"isInterestedToEnroll-true\"},{\"text\":\"pregnancyOtherSymptoms-Vomiting\"}],\"component\":[{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"289530006\",\"display\":\"Vaginal bleeding\"}],\"text\":\"vaginalBleeding\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"91175000\",\"display\":\"Seizure\"}],\"text\":\"convulsions\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"25064002\",\"display\":\"Headache\"}],\"text\":\"headache\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"111516008\",\"display\":\"Blurring of visual image (finding)\"}],\"text\":\"blurredVisionDifficultySeeingClearly\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"276369006\",\"display\":\"Reduced fetal movement (finding)\"}],\"text\":\"reducedAbsentBabyMovements\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"84229001\",\"display\":\"Fatigue (finding)\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"88895004\",\"display\":\"Fatigue during pregnancy\"}],\"text\":\"fatigueFeelingTiredFeelingIllWeak\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"267036007\",\"display\":\"Dyspnea (finding)\"}],\"text\":\"difficultyBreathingFastBreathingCoughChestPain\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"44223004\",\"display\":\"Premature rupture of membranes (disorder)\"}],\"text\":\"breakingOfWater\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"21522001\",\"display\":\"Abdominal pain\"}],\"text\":\"painInTheAbdomen\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"386661006\",\"display\":\"Fever\"}],\"text\":\"feverHotnessOfBody\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"267038008\",\"display\":\"Oedema (finding)\"}],\"text\":\"swellingOfTheLegsHandsFace\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"58250006\",\"display\":\"Scalding pain on urination (finding)\"}],\"text\":\"painfulBurningFeelingWhenPassingUrine\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"289567003\",\"display\":\"Vaginal discharge problem (finding)\"}],\"text\":\"vaginalDischargeItchiness\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"74964007\",\"display\":\"Other\"}],\"text\":\"other\"}},{\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"11885-1\",\"display\":\"Gestational age Estimated from last menstrual period\"},{\"system\":\"http://loinc.org\",\"code\":\"18185-9\",\"display\":\"Gestational age\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"57036006\",\"display\":\"Fetal gestational age\"}],\"text\":\"gestationalPeriod\"},\"valueString\":\"8 weeks\"},{\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"8665-2\",\"display\":\"Last menstrual period start date\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"21840007\",\"display\":\"Date of last menstrual period\"}],\"text\":\"lastMenstrualPeriodDate\"},\"valueDateTime\":\"2024-06-13\"}]}";
+    }
+
+    public static String getBloodGlucoseObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Blood Glucose</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"1558-6\",\"display\":\"fbs\"},{\"system\":\"http://snomed.info/sct\",\"code\":\"405176005\",\"display\":\"Blood glucose status\"},{\"display\":\"haveYouBeenDiagnosedWithHighBloodSugarOrDiabetesBefore\"}]},\"subject\":{\"reference\":\"Patient/2667\"},\"encounter\":{\"reference\":\"Encounter/2670\"},\"effectiveDateTime\":\"2024-08-14T05:51:01+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2669\"}],\"valueQuantity\":{\"value\":25.0,\"unit\":\"mmol/L\"},\"component\":[{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"301897001\",\"display\":\"Time of last food intake\"}],\"text\":\"timeOfLastMeal\"},\"valueDateTime\":\"2024-08-07T03:00:00+00:00\"},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"17173007\",\"display\":\"Excessive thirst (finding)\"}],\"text\":\"excessiveThirst\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"55350005\",\"display\":\"Hungry\"}],\"text\":\"significantHunger\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"789507005\",\"display\":\"Delayed healing of wound\"}],\"text\":\"slowHealingOrInfectedFootWound\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"309538000\",\"display\":\"Numbness of Foot\"}],\"text\":\"footNumbnessTinglingAndOrPain\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"84229001\",\"display\":\"Fatigue\"}],\"text\":\"significantFatigueOrWeakness\"}}, {\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"84229001\",\"display\":\"Fatigue\"}],\"text\":\"unplannedWeightLoss\"}}, {\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"84229001\",\"display\":\"Fatigue\"}],\"text\":\"noSymptoms\"}}, {\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"84229001\",\"display\":\"Fatigue\"}],\"text\":\"unplannedWeightLoss\"}}, {\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"84229001\",\"display\":\"Fatigue\"}],\"text\":\"other\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"84229001\",\"display\":\"Fatigue\"}],\"text\":\"frequentUrination\"}}]}";
+    }
+
+    public static String getBloodPressureObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Blood Pressure</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"308502002\",\"display\":\"Hypertension monitoring status\"}],\"text\":\"haveYouBeenDiagnosedWithHighBloodPressureOrHypertensionBefore\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"component\":[{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"271649006\",\"display\":\"Systolic blood pressure\"},{\"system\":\"http://loinc.org\",\"code\":\"8480-6\",\"display\":\"Systolic blood pressure\"}],\"text\":\"Average Systolic Blood Pressure\"},\"valueQuantity\":{\"value\":199.0,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"271650006\",\"display\":\"Diastolic blood pressure\"},{\"system\":\"http://loinc.org\",\"code\":\"8462-4\",\"display\":\"Diastolic blood pressure\"}],\"text\":\"Average Diastolic Blood Pressure\"},\"valueQuantity\":{\"value\":99.0,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"271649006\",\"display\":\"Systolic blood pressure\"},{\"system\":\"http://loinc.org\",\"code\":\"8480-6\",\"display\":\"Systolic blood pressure\"}],\"text\":\"Systolic Blood Pressure 1\"},\"valueQuantity\":{\"value\":199,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"271650006\",\"display\":\"Diastolic blood pressure\"},{\"system\":\"http://loinc.org\",\"code\":\"8462-4\",\"display\":\"Diastolic blood pressure\"}],\"text\":\"Diastolic Blood Pressure 1\"},\"valueQuantity\":{\"value\":99,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"8499008\",\"display\":\"Pulse\"},{\"system\":\"http://loinc.org\",\"code\":\"8884-9\",\"display\":\"Heart rate rhythm\"}],\"text\":\"Pulse 1\"},\"valueQuantity\":{\"value\":55,\"unit\":\"BPM\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"BPM\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"271649006\",\"display\":\"Systolic blood pressure\"},{\"system\":\"http://loinc.org\",\"code\":\"8480-6\",\"display\":\"Systolic blood pressure\"}],\"text\":\"Systolic Blood Pressure 2\"},\"valueQuantity\":{\"value\":199,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"271650006\",\"display\":\"Diastolic blood pressure\"},{\"system\":\"http://loinc.org\",\"code\":\"8462-4\",\"display\":\"Diastolic blood pressure\"}],\"text\":\"Diastolic Blood Pressure 2\"},\"valueQuantity\":{\"value\":99,\"unit\":\"mmHg\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"mm[Hg]\"}},{\"code\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"8499008\",\"display\":\"Pulse\"},{\"system\":\"http://loinc.org\",\"code\":\"8884-9\",\"display\":\"Heart rate rhythm\"}],\"text\":\"Pulse 2\"},\"valueQuantity\":{\"value\":55,\"unit\":\"BPM\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"BPM\"}}]}";
+    }
+
+    public static String getQuestionnaireResponseJsonString() {
+        return "{\"resourceType\":\"QuestionnaireResponse\",\"status\":\"completed\",\"encounter\":{\"reference\":\"Encounter/2698\"},\"authored\":\"2024-08-26T13:48:14+00:00\",\"source\":{\"reference\":\"Patient/2682\"},\"item\":[{\"linkId\":\"1.0\",\"text\":\"Feeling down, depressed or hopeless?\",\"answer\":[{\"valueCoding\":{\"system\":\"http://snomed.info/sct\",\"code\":\"35489007\",\"display\":\"Several days\"}}]},{\"linkId\":\"114.0\",\"text\":\"Feeling nervous, anxious or on edge?\",\"answer\":[{\"valueCoding\":{\"system\":\"http://snomed.info/sct\",\"code\":\"48694002\",\"display\":\"Not at all\"}}]},{\"linkId\":\"35.0\",\"text\":\"Little interest or pleasure in doing things?\",\"answer\":[{\"valueCoding\":{\"system\":\"http://snomed.info/sct\",\"code\":\"28669007\",\"display\":\"Not at all\"}}]},{\"linkId\":\"111.0\",\"text\":\"Not being able to stop or control worrying?\",\"answer\":[{\"valueCoding\":{\"system\":\"http://snomed.info/sct\",\"code\":\"79015004\",\"display\":\"Several days\"}}]}]}";
+    }
+
+    public static String getEncounterJsonString() {
+        return "{\"resourceType\":\"Encounter\",\"identifier\":[{\"system\":\"type\",\"value\":\"assessment\"}],\"status\":\"finished\",\"classHistory\":[{\"class\":{\"system\":\"http://snomed.info/sct\",\"code\":\"440654001\",\"display\":\"Inpatient\"}}],\"serviceType\":{\"coding\":[{\"system\":\"http://snomed.info/sct\",\"code\":\"257622000\",\"display\":\"Healthcare facility (environment)\"}],\"text\":\"facility\"},\"subject\":{\"reference\":\"Patient/2682\"},\"participant\":[{\"individual\":{\"reference\":\"RelatedPerson/2684\"}}],\"period\":{\"start\":\"2024-08-26T13:48:14+00:00\"},\"location\":[{\"location\":{\"reference\":\"Location/2697\"}}]}";
+    }
+
+    public static String getLocationJsonString() {
+        return "{\"resourceType\":\"Location\",\"status\":\"active\",\"name\":\"Chennai\",\"position\":{\"longitude\":80.2098614,\"latitude\":13.0145045}}";
+    }
+
+    public static String getRelatedPersonJsonString() {
+        return "{\"resourceType\":\"RelatedPerson\",\"identifier\":[{\"system\":\"http://mdtlabs.org/national-id\",\"value\":\"ROSE123456\"},{\"system\":\"status\",\"value\":\"SCREENED\"}],\"patient\":{\"reference\":\"Patient/2074\"},\"name\":[{\"text\":\"ROSE LAST NAME\",\"given\":[\"ROSE\",\"MIDDLE NAME\",\"LAST NAME\"]}],\"telecom\":[{\"system\":\"phone\",\"value\":\"234848488\",\"use\":\"mobile\"}],\"gender\":\"female\",\"birthDate\":\"2002-08-29\"}";
+    }
+
+    public static String getPatientJsonString() {
+        return "{\"resourceType\":\"Patient\",\"identifier\":[{\"system\":\"http://mdtlabs.org/national-id\",\"value\":\"ROSE123456\"}],\"name\":[{\"text\":\"ROSE LAST NAME\",\"given\":[\"ROSE\",\"MIDDLE NAME\",\"LAST NAME\"]}],\"telecom\":[{\"system\":\"phone\",\"value\":\"234848488\",\"use\":\"mobile\"}],\"gender\":\"female\",\"birthDate\":\"2002-08-29\",\"managingOrganization\":{\"reference\":\"Organization/1116\"},\"link\":[{\"other\":{\"reference\":\"RelatedPerson/2076\"}}]}";
+    }
+
+    public static String getRelatedPersonBundleJsonString() {
+        return "{\"resourceType\":\"Bundle\",\"type\":\"transaction\",\"entry\":[{\"fullUrl\":\"urn:uuid:patient-1\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"patient-1\",\"identifier\":[{\"system\":\"http://hospital.smarthealthit.org\",\"value\":\"12345\"}],\"name\":[{\"use\":\"official\",\"family\":\"Doe\",\"given\":[\"John\"]}],\"gender\":\"male\",\"birthDate\":\"1980-01-01\",\"address\":[{\"use\":\"home\",\"line\":[\"123 Main St\"],\"city\":\"Anytown\",\"state\":\"Anystate\",\"postalCode\":\"12345\",\"country\":\"USA\"}]},\"request\":{\"method\":\"POST\",\"url\":\"Patient\"}},{\"fullUrl\":\"urn:uuid:relatedperson-1\",\"resource\":{\"resourceType\":\"RelatedPerson\",\"id\":\"relatedperson-1\",\"identifier\":[{\"system\":\"http://hospital.smarthealthit.org\",\"value\":\"54321\"}],\"patient\":{\"reference\":\"urn:uuid:patient-1\"},\"relationship\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-RoleCode\",\"code\":\"N\"}]}],\"name\":[{\"use\":\"official\",\"family\":\"Doe\",\"given\":[\"Jane\"]}],\"gender\":\"female\",\"birthDate\":\"1982-02-02\",\"address\":[{\"use\":\"home\",\"line\":[\"123 Main St\"],\"city\":\"Anytown\",\"state\":\"Anystate\",\"postalCode\":\"12345\",\"country\":\"USA\"}]},\"request\":{\"method\":\"POST\",\"url\":\"RelatedPerson\"}}]}";
+    }
 
 }

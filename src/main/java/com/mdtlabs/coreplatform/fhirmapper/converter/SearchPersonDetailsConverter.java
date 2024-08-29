@@ -153,7 +153,7 @@ public class SearchPersonDetailsConverter {
         PatientDetailsResponseDTO patientDetailsResponseDTO = new PatientDetailsResponseDTO();
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
-        boolean isAssessment = type.toLowerCase().equals(Constants.ASSESSMENT);
+        boolean isAssessment = type.equalsIgnoreCase(Constants.ASSESSMENT);
 
         spiceConverter.setRegularSmokerDetails(patientDetailsDTO.getRegularSmokerObservation(), bioMetricsDTO);
         spiceConverter.setBmiDetails(patientDetailsDTO.getBmiObservation(), bioMetricsDTO);
@@ -174,6 +174,10 @@ public class SearchPersonDetailsConverter {
             patientDetailsResponseDTO.setPatientStatus(FhirConstants.ENROLLED);
         } else {
             patientDetailsResponseDTO.setPatientStatus(FhirConstants.SCREENED);
+        }
+
+        if (Objects.isNull(patientDetailsDTO.getBpObservation())) {
+            return patientDetailsResponseDTO;
         }
 
         if (isAssessment &&
@@ -260,7 +264,8 @@ public class SearchPersonDetailsConverter {
             patientDetailsResponseDTO.setCvdRiskLevel(riskDetails.get(FhirConstants.CVD_RISK_LEVEL));
             patientDetailsResponseDTO.setCvdRiskScore(riskDetails.get(FhirConstants.CVD_RISK_SCORE));
             patientDetailsResponseDTO.setCvdRiskScoreDisplay(riskDetails.get(FhirConstants.CVD_RISK_SCORE_DISPLAY));
-            patientDetailsResponseDTO.setPhq9RiskLevel(riskDetails.get(FhirConstants.PHQ4_RISK_LEVEL));
+            patientDetailsResponseDTO.setPhq4RiskLevel(riskDetails.get(FhirConstants.PHQ4_RISK_LEVEL));
+            patientDetailsResponseDTO.setPhq4score(riskDetails.get(FhirConstants.PHQ4_SCORE));
         }
     }
 

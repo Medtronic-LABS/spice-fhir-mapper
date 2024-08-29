@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import javax.xml.bind.DatatypeConverter;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Attachment;
@@ -120,7 +121,7 @@ public class RegistrationServiceImpl implements RegistrationService {
      */
     private void mapPatient(Patient patient, EnrollmentRequestDTO request) {
         addIdentifiersToPatient(patient, request);
-        patient.setName(List.of(createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName())));
+        patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName())));
 		patient.addAddress(createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 
             request.getBioData().getChiefdom(), request.getBioData().getVillage()));
         
@@ -193,7 +194,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
             .setValue(Constants.ENROLLED);
             
-        relatedPerson.setName(List.of(createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName())));
+        relatedPerson.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName())));
         // member.setPatient(new Reference(member.getPatientReference()));
         relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
         relatedPerson.setActive(true);
@@ -240,26 +241,6 @@ public class RegistrationServiceImpl implements RegistrationService {
         return contactPoint;
     }
 
-    /**
-     * Creates HumanName where patients name details added.
-     * 
-     * @param firstName
-     * @param middleName
-     * @param lastName
-     * @return HumanName
-     */
-    private HumanName createHumanName(String firstName, String middleName, String lastName) {
-        HumanName name = new HumanName();
-        name.setText(StringUtil.concatString(firstName, " ", lastName));
-        List<StringType> givenNames = new ArrayList<>();
-        givenNames.add(new StringType(firstName));
-        if (!Objects.isNull(middleName)) {
-            givenNames.add(new StringType(middleName));
-        }
-        givenNames.add(new StringType(lastName));
-        name.setGiven(givenNames);
-        return name;
-    }
 
     /**
      * Creates Address where patients address details added.
@@ -310,7 +291,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                 .setValue(request.getBioData().getIdentityType()));
         }
         if (!StringUtils.isEmpty(request.getBioData().getIdentityValue())) {
-            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_VALUE_SYSTEM_URL)
+            identifiers.add(new Identifier().setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
                 .setValue(request.getBioData().getIdentityValue()));
         }
         if (!Objects.isNull(request.getBioData().getVillage()) && !Objects.isNull(request.getBioData().getVillage().getId())) {

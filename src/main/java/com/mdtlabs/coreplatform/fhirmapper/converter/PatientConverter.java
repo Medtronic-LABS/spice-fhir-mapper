@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -51,16 +52,8 @@ public class PatientConverter {
                     .setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
                     .setValue(bioDataDTO.getIdentityValue());
         }
-        patient.setName(new ArrayList<>());
-        if (Objects.nonNull(bioDataDTO.getLastName())) {
-            patient.addName().setFamily(bioDataDTO.getLastName());
-        }
-        if (Objects.nonNull(bioDataDTO.getFirstName())) {
-            patient.addName().addGiven(bioDataDTO.getFirstName());
-        }
-        if (Objects.nonNull((bioDataDTO.getMiddleName()))) {
-            patient.addName().addGiven(bioDataDTO.getMiddleName());
-        }
+        patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
             patient.setTelecom(new ArrayList<>());

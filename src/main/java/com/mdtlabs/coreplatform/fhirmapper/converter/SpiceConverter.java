@@ -234,8 +234,10 @@ public class SpiceConverter {
                 diabetesDTO.setName(MetaCodeConstants.UNPLANNED_WEIGHT_LOSS);
             case MetaCodeConstants.NO_SYMPTOMS_KEY ->
                 diabetesDTO.setName(MetaCodeConstants.NO_SYMPTOMS);
-            case MetaCodeConstants.OTHER_KEY ->
+            case MetaCodeConstants.OTHER_KEY -> {
                 diabetesDTO.setName(MetaCodeConstants.OTHER);
+                glucoseLogDTO.setDiabetesOtherSymptoms(component.getValueStringType().getValue());
+            }
             case MetaCodeConstants.LAST_MEAL_TIME_KEY ->
                  glucoseLogDTO.setLastMealTime(component.getValueDateTimeType().getValue());
             case MetaCodeConstants.HBA1c -> {
@@ -364,14 +366,13 @@ public class SpiceConverter {
     public void setBioDataDetails(RelatedPerson relatedPerson,
                                   BioMetricsDTO bioMetricsDTO,
                                   BioDataDTO bioDataDTO) {
-        bioMetricsDTO.setGender(Enumerations.AdministrativeGender.MALE.toString());
-        bioDataDTO.setLastName(relatedPerson.getName().getFirst().getFamily());
+        bioMetricsDTO.setGender(getSpiceGender(relatedPerson.getGender()).toLowerCase());
+        bioDataDTO.setFirstName(relatedPerson.getName().getFirst().getGiven().getFirst().getValue());
+        bioDataDTO.setLastName(relatedPerson.getName().getFirst().getGiven().getLast().getValue());
 
-        if (Objects.nonNull(relatedPerson.getName().get(Constants.ONE))) {
-            bioDataDTO.setFirstName(relatedPerson.getName().get(Constants.ONE).getGivenAsSingleString());
-        }
-        if (Constants.TWO < relatedPerson.getName().size()) {
-            bioDataDTO.setMiddleName(relatedPerson.getName().getLast().getGivenAsSingleString());
+        if (Constants.THREE < relatedPerson.getName().getFirst().getGiven().size()) {
+            bioDataDTO.setMiddleName(relatedPerson.getName().getFirst()
+                    .getGiven().get(Constants.ONE).getValue());
         }
         bioDataDTO.setPhoneNumber(relatedPerson.getTelecom().get(Constants.ZERO).getValue());
         bioDataDTO.setPhoneNumberCategory(
@@ -471,6 +472,31 @@ public class SpiceConverter {
         pregnancyAncDTO.setPregnancySymptoms(pregnancySymptoms);
     }
 
+
+    /**
+     * <p>
+     * Get spice gender details using FHIR gender enumerations
+     * </p>
+     *
+     * @param gender  The FhIR enum of the gender.
+     * @return  spice gender details
+     *
+     */
+    private String getSpiceGender(Enumerations.AdministrativeGender gender) {
+        switch (gender) {
+            case Enumerations.AdministrativeGender.MALE -> {
+                return Constants.MALE;
+            }
+            case Enumerations.AdministrativeGender.FEMALE -> {
+                return Constants.FEMALE;
+            }
+            default -> {
+                Logger.logInfo(gender.getDisplay());
+                return null;
+            }
+        }
+    }
+
     /**
      * <p>
      * Get FHIR Contact Point Use entity based on
@@ -494,7 +520,7 @@ public class SpiceConverter {
             }
             default -> {
                 Logger.logInfo(phoneNumberCategory.getDisplay());
-                return Constants.FRIEND;
+                return null;
             }
         }
     }

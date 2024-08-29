@@ -1,0 +1,67 @@
+package com.mdtlabs.coreplatform.fhirmapper.converter;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import java.util.Date;
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class RelatedPersonConverterTest {
+    @Mock
+    CommonConverter commonConverter;
+
+    @InjectMocks
+    RelatedPersonConverter relatedPersonConverter;
+
+    @Test
+    void createRelatedPersonTest() {
+        BioMetricsDTO bioMetricsDTO = TestDataProvider.getBioMetricsDTO();
+        BioDataDTO bioDataDTO = TestDataProvider.getBioData();
+        RelatedPerson relatedPerson = null;
+
+        // when
+        when(commonConverter.getFhirPhoneNumberCategory(anyString())).thenReturn(ContactPoint.ContactPointUse.TEMP);
+        when(commonConverter.createHumanName(bioDataDTO.getFirstName(),
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())).thenReturn(new HumanName());
+        RelatedPerson response = relatedPersonConverter.createRelatedPerson(relatedPerson, bioDataDTO, bioMetricsDTO, new Date(),
+                TestConstants.TEXT);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createRelatedPersonTestWithNullDob() {
+        BioMetricsDTO bioMetricsDTO = TestDataProvider.getBioMetricsDTO();
+        BioDataDTO bioDataDTO = TestDataProvider.getBioData();
+        RelatedPerson relatedPerson = null;
+
+        // set
+        bioMetricsDTO.setDateOfBirth(null);
+        bioMetricsDTO.setGender(TestConstants.TEXT);
+
+        // when
+        when(commonConverter.getFhirPhoneNumberCategory(anyString())).thenReturn(ContactPoint.ContactPointUse.TEMP);
+        when(commonConverter.createHumanName(bioDataDTO.getFirstName(),
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())).thenReturn(new HumanName());
+        RelatedPerson response = relatedPersonConverter.createRelatedPerson(relatedPerson, bioDataDTO, bioMetricsDTO, new Date(),
+                TestConstants.TEXT);
+        Assertions.assertNotNull(response);
+    }
+}

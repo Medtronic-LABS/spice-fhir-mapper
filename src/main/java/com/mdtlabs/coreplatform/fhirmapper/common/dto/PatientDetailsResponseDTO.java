@@ -65,7 +65,9 @@ public class PatientDetailsResponseDTO {
 
     private String cvdRiskScore;
 
-    private String phq9RiskLevel;
+    private String phq4RiskLevel;
+
+    private String phq4score;
 
     private String suicidalIdeation;
 

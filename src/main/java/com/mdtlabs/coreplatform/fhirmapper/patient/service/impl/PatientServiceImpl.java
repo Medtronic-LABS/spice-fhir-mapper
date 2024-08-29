@@ -1652,19 +1652,26 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public PatientDetailsResponseDTO searchPatientDetails(PatientDetailsRequestDTO requestDTO) {
-        String searchRelatedPersonDetails = String.format(
+        String searchRelatedPersonQuery = String.format(
                 Constants.SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER,
-                requestDTO.getType(),
                 requestDTO.getId());
-        Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
+        Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
         PatientDetailsResponseDTO searchPersonDetails = null;
         PersonDetailsDTO patientDetailsDTO;
 
-        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
-            String searchRelatedPerson = String.format(
+        if (Objects.nonNull(bundle) && bundle.getEntry().isEmpty()) {
+            searchRelatedPersonQuery = String.format(
+                    Constants.SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE,
+                    requestDTO.getType(),
+                    requestDTO.getId());
+            bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
+        }
+
+        if (Objects.nonNull(bundle) && bundle.getEntry().isEmpty()) {
+            searchRelatedPersonQuery = String.format(
                     Constants.GET_RELATED_PERSON_BY_ID,
                     requestDTO.getId());
-            bundle = restApiUtil.getBatchRequest(searchRelatedPerson);
+            bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
         }
 
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {

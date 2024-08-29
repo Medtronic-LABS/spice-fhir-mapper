@@ -25,6 +25,7 @@ import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
@@ -95,7 +96,8 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     public Map<String, List<String>> processScreeningLog(ScreeningLogRequestDTO request) {
         fhirUtils.initiateCodesMap();
-        Organization organization = null;
+        Organization organization = new Organization();
+        organization.setId(String.valueOf(request.getSiteId().longValue()));
         Patient patient = null;
         RelatedPerson relatedPerson = null;
         String identifier = request.getBioData().getIdentityValue();
@@ -272,7 +274,22 @@ public class ScreeningServiceImpl implements ScreeningService {
                 requestDTO.getCategory(), requestDTO.getScreeningDateTime());
         encounter.addIdentifier().setSystem(FhirConstants.TYPE).setValue(FhirConstants.SCREENING);
         encounterConverter.setEncounterClassHistory(encounter, requestDTO.getType());
+
+        if (requestDTO.getType().equalsIgnoreCase(MetaCodeConstants.OTHER)
+                && Objects.nonNull(requestDTO.getOtherType())) {
+            CodeableConcept codeableConcept = fhirUtils.setCodes(MetaCodeConstants.OTHER_KEY);
+            codeableConcept.setText(requestDTO.getOtherType());
+            encounter.setType(List.of(codeableConcept));
+        }
         commonConverter.setEncounterOrganization(encounter, organization);
+
+        if (Objects.nonNull(requestDTO.getReferredSiteId())) {
+            Encounter.EncounterHospitalizationComponent encounterHospitalizationComponent =
+                    new Encounter.EncounterHospitalizationComponent();
+            encounterHospitalizationComponent.setDestination(new Reference(ResourceType.Organization
+                    + Constants.FORWARD_SLASH + requestDTO.getReferredSiteId().longValue()));
+            encounter.setHospitalization(encounterHospitalizationComponent);
+        }
         return encounter;
     }
 
@@ -517,6 +534,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         if (Objects.nonNull(requestDTO.getPhq4())) {
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_RISK_LEVEL,
                     requestDTO.getPhq4().getPhq4RiskLevel());
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_SCORE,
+                    String.valueOf(requestDTO.getPhq4().getPhq4Score()));
         }
         if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
             observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,

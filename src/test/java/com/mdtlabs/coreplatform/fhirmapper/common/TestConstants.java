@@ -61,4 +61,12 @@ public class TestConstants {
     public static final String NO = "NO";
     public static final String BLANK_STRING = "";
     public static final String TEXT = "Text";
+    public static final String DISPLAY = "display";
+    public static final String SYSTEM = "system";
+    public static final String CODE = "code";
+    public static final String PATIENT = "Patient";
+    public static final String RELATED_PERSON = "RelatedPerson";
+    public static final String ORGANIZATION = "Organization";
+    public static final String ENCOUNTER = "Encounter";
+    public static final String INPATIENT = "Inpatient";
 }

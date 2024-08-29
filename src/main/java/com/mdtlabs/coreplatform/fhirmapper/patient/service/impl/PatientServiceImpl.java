@@ -488,7 +488,7 @@ public class PatientServiceImpl implements PatientService {
             existingStatus = getIccmStatus(existingStatus, Constants.SKIP_STATUS);
         }
         responseMap.put(Constants.STATUS, existingStatus);
-        if (!Objects.isNull(requestDTO.getEncounterType()) && requestDTO.getEncounterType().equals(Constants.ANC)) {
+        if (!Objects.isNull(requestDTO.getEncounterType()) && requestDTO.getEncounterType().equals(Constants.PREGNANCY_ANC_MEDICAL_REVIEW)) {
             responseMap.put(Constants.STATUS, setIccmStatus(existingStatus, Constants.PREGNANCY));
         } else if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(

@@ -205,8 +205,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, assessmentDTO.getAssessmentOrganizationId())));   //orgId
+        encounter.addIdentifier().setSystem(FhirConstants.TYPE).setValue(assessmentDTO.getAssessmentType());
 
-        encounter.addIdentifier().setSystem(FhirConstants.TYPE).setValue(Constants.ASSESSMENT);
         Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
         Observation glucoseLogObservation = createGlucoseLogObservation(assessmentDTO, encounter);
         Observation heightObservation = createHeightObservation(assessmentDTO, encounter);
@@ -513,12 +513,11 @@ public class AssessmentServiceImpl implements AssessmentService {
      *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createHeightObservation(AssessmentDTO assessmentDTO,
-                                                Encounter encounter) {
+    private Observation createHeightObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
         Observation observation = null;
-        if (Objects.nonNull(assessmentDTO.getBioMetrics().getHeight())) {
-            observation = commonConverter
-                    .createBasicObservation(assessmentDTO.getBioMetrics(),
+        if (Objects.nonNull(assessmentDTO.getBioMetrics())
+                && Objects.nonNull(assessmentDTO.getBioMetrics().getHeight())) {
+            observation = commonConverter.createBasicObservation(assessmentDTO.getBioMetrics(),
                             assessmentDTO.getAssessmentTakenOn(), FhirConstants.HEIGHT);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.HEIGHT);
@@ -535,12 +534,11 @@ public class AssessmentServiceImpl implements AssessmentService {
      *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createWeightObservation(AssessmentDTO assessmentDTO,
-                                                Encounter encounter) {
+    private Observation createWeightObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
         Observation observation = null;
-        if (Objects.nonNull(assessmentDTO.getBioMetrics().getWeight())) {
-            observation = commonConverter
-                    .createBasicObservation(assessmentDTO.getBioMetrics(),
+        if (Objects.nonNull(assessmentDTO.getBioMetrics())
+                && Objects.nonNull(assessmentDTO.getBioMetrics().getWeight())) {
+            observation = commonConverter.createBasicObservation(assessmentDTO.getBioMetrics(),
                             assessmentDTO.getAssessmentTakenOn(), FhirConstants.WEIGHT);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.WEIGHT);
@@ -557,12 +555,10 @@ public class AssessmentServiceImpl implements AssessmentService {
      *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createBmiObservation(AssessmentDTO assessmentDTO,
-                                             Encounter encounter) {
+    private Observation createBmiObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
         Observation observation = null;
-        if (Objects.nonNull(assessmentDTO.getBioMetrics().getBmi())) {
-            observation = commonConverter
-                    .createBasicObservation(assessmentDTO.getBioMetrics(),
+        if (Objects.nonNull(assessmentDTO.getBioMetrics()) && Objects.nonNull(assessmentDTO.getBioMetrics().getBmi())) {
+            observation = commonConverter.createBasicObservation(assessmentDTO.getBioMetrics(),
                             assessmentDTO.getAssessmentTakenOn(), FhirConstants.BMI);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.BMI);

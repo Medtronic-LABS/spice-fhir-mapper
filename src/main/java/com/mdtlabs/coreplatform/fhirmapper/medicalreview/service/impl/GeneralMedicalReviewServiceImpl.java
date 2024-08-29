@@ -245,10 +245,11 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         boolean labourDelivery = Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW.equals(
                 summaryDTO.getEncounterType());
         String visitIdentifierValue = null;
-        if (!Objects.isNull(summaryDTO.getPatientStatus()) && !labourDelivery) {
+        if (!Objects.isNull(summaryDTO.getPatientStatus())) {
             Encounter encounter = fhirAssessmentMapper.updateEncounterStatusDetails(summaryDTO.getId(),
                     summaryDTO.getProvenance(),
                     summaryDTO.getPatientStatus(), bundle);
+            summaryDTO.setPatientStatus(labourDelivery ? Constants.RECOVERED : summaryDTO.getPatientStatus());
             if (!Objects.isNull(encounter)) {
                 visitIdentifierValue = encounter.getIdentifier().stream()
                         .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
@@ -262,7 +263,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         }
         if (labourDelivery) {
             ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT,
-                    String.format(Constants.RMNCH_VISIT_REASON, Constants.PNC, Constants.ONE), Constants.ASSESSMENT);
+                    Constants.PNC_VISIT, Constants.MEDICAL_REVIEW);
             patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
         } else if (summaryDTO.getCategory().equals(Constants.RMNCH)) {
             processRMNCHTicket(summaryDTO, bundle, visitIdentifierValue);

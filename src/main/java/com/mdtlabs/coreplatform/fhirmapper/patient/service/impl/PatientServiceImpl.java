@@ -1295,11 +1295,6 @@ public class PatientServiceImpl implements PatientService {
         referralDetailsDTO.setPatientStatus(requestDTO.getPatientStatus());
         referralDetailsDTO.setProvenance(requestDTO.getProvenance());
         referralDetailsDTO.setReferredReason(requestDTO.getClosedReason());
-        String status = getIccmStatus(requestDTO.getPatientStatus(), List.of(Constants.RECOVERED));
-        if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(requestDTO.getTicketType()) && !Constants.SKIP_STATUS_CATEGORY.contains(requestDTO.getCategory())) {
-            updatePatientOverallStatus(bundle, status, requestDTO.getProvenance(),
-                    requestDTO.getMemberId());
-        }
         ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralDetailsDTO);
         fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
                 Bundle.HTTPVerb.POST, serviceRequest, bundle, referralDetailsDTO.getProvenance());
@@ -1313,6 +1308,13 @@ public class PatientServiceImpl implements PatientService {
         Bundle referralBundle = Objects.isNull(bundle) ? new Bundle().setType(BundleType.TRANSACTION) : bundle;
         String uuid = fhirUtils.getUniqueId();
         Bundle serviceRequestBundle = getActiveServiceRequestByMemberId(requestDTO);
+        if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(requestDTO.getTicketType()) &&
+                requestDTO.getPatientStatus().toLowerCase().contains(Constants.RECOVERED.toLowerCase()) &&
+                !Constants.SKIP_STATUS_CATEGORY.contains(requestDTO.getCategory())) {
+            String status = getIccmStatus(requestDTO.getPatientStatus(), List.of(Constants.RECOVERED));
+            updatePatientOverallStatus(bundle, status, requestDTO.getProvenance(),
+                    requestDTO.getMemberId());
+        }
         String recoveredTicketId = (!serviceRequestBundle.getEntry().isEmpty() &&
                 Constants.RECOVERED.toLowerCase().contains(requestDTO.getPatientStatus().toLowerCase())) ?
                 createReferralTicketForRecovered(requestDTO, referralBundle) : null;

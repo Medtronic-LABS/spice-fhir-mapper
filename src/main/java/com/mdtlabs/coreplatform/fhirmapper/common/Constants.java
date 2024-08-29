@@ -70,7 +70,7 @@ public class Constants {
     public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "NEONATE_BIRTH_REVIEW";
     public static final String PNC_MOTHER_MEDICAL_REVIEW = "PNC_MOTHER_REVIEW";
     public static final String PNC_CHILD_MEDICAL_REVIEW = "PNC_CHILD_REVIEW";
-
+    
     //General Signs
     public static final String GENERAL_DANGER_SIGNS = "generalDangerSigns";
     public static final String VOMITING = "vomitingEverything";
@@ -571,6 +571,7 @@ public class Constants {
     public static final String AUTO_REFERRAL = "AutoReferral";
     public static final String AUTO_CLOSE = "AutoClose";
     public static final String PATIENT_DEAD = "Patient Dead";
+    public static final String PNC_VISIT = "PNC Visit";
     public static final List<String> AUTO_CLOSE_REASONS = new ArrayList<>(
             List.of(AUTO_CLOSE_CHILHOOD_REASON, AUTO_CLOSE_PNC_MOTHER_REASON, AUTO_CLOSE_PNC_CHILD_REASON,
                     AUTO_CLOSE_ANC_REASON, AUTO_CLOSE_PNC_REASON, AUTO_CLOSE_LABOUR_REASON, RMNCH_VISIT_COMPLETED, PATIENT_DEAD));

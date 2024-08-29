@@ -679,7 +679,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         fhirAssessmentMapper.createObservationComponent(cough.getCoughOrDIfficultBreathing(),
                 Constants.COUGH_OR_DIFFICULT_BREATHING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(cough.getNoOfDays(), Constants.DAYS,
-                Constants.NO_OF_DAYS,
+                Constants.NO_OF_DAYS_OF_COUGH,
                 componentComponents);
         fhirAssessmentMapper.createObservationComponent(cough.getChestIndrawing(), Constants.CHEST_INDRAWING,
                 componentComponents);

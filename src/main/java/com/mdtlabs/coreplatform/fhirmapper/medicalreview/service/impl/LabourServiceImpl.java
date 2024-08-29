@@ -489,6 +489,9 @@ public class LabourServiceImpl implements LabourService {
                 labourDTO.setDeliveryByOther(component.getValueCodeableConcept().getText());
             }
         });
+        labourDTO.setDeliveryBy(Constants.OTHERS_SPECIFY.equals(labourDTO.getDeliveryBy()) ?
+                labourDTO.getDeliveryBy().replace(Constants.SPECIFY, labourDTO.getDeliveryByOther())
+                : labourDTO.getDeliveryBy());
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -157,9 +158,7 @@ public class HistoryServiceImpl implements HistoryService {
                 } else if (ResourceType.ServiceRequest.equals(entry.getResource().getResourceType())) {
                     if (Objects.nonNull(medicalReviewHistory.getNextVisitDate())) {
                         ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
-                        medicalReviewHistory.setNextVisitDate(!Objects.isNull(serviceRequest.getOccurrence()) &&
-                                !Objects.isNull(serviceRequest.getOccurrence().dateTimeValue()) ?
-                                serviceRequest.getOccurrence().dateTimeValue().getValue() : null);
+                        medicalReviewHistory.setNextVisitDate(getNextVisitDateFromServiceRequest(serviceRequest));
                     }
                 }
             }
@@ -311,7 +310,7 @@ public class HistoryServiceImpl implements HistoryService {
                         medicalReviewHistory.getId());
                 tempRequest.setPatientReference(requestDTO.getPatientReference());
                 MotherDTO motherDTO = labourService.getLabourMotherAndNeonateDetails(tempRequest).getMotherDTO();
-                motherDTO.setPatientStatus(Constants.POSTNATAL);
+                motherDTO.setPatientStatus(Constants.POST_NATAL);
                 medicalReviewHistory.setReviewDetails(motherDTO);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
@@ -323,8 +322,8 @@ public class HistoryServiceImpl implements HistoryService {
                 motherNeonateDTO.getNeonateDTO().setPatientStatus(Constants.NEONATE);
                 medicalReviewHistory.setReviewDetails(motherNeonateDTO.getNeonateDTO());
                 medicalReviewHistory.setNextVisitDate(
-                        getServiceRequestByEncounterId(motherNeonateDTO.getMotherDTO().getEncounter().getId())
-                                .getOccurrenceDateTimeType().getValue());
+                        getNextVisitDateFromServiceRequest(
+                                getServiceRequestByEncounterId(motherNeonateDTO.getMotherDTO().getEncounter().getId())));
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
         }
@@ -434,5 +433,18 @@ public class HistoryServiceImpl implements HistoryService {
                 .execute()
                 .getEntryFirstRep()
                 .getResource();
+    }
+
+    /**
+     * Retrieves the next visit date from the provided ServiceRequest.
+     *
+     * @param serviceRequest The ServiceRequest from which the next visit date will be extracted.
+     * @return The next visit date.
+     */
+    private Date getNextVisitDateFromServiceRequest(ServiceRequest serviceRequest) {
+        return  Objects.nonNull(serviceRequest) &&
+                Objects.nonNull(serviceRequest.getOccurrence()) &&
+                Objects.nonNull(serviceRequest.getOccurrence().dateTimeValue()) ?
+                serviceRequest.getOccurrence().dateTimeValue().getValue() : null;
     }
 }

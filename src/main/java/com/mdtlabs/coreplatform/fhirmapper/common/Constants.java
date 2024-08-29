@@ -310,6 +310,8 @@ public class Constants {
     public static final String DELIVERY_AT = "deliveryAt";
     public static final String DELIVERY_STATUS = "deliveryStatus";
     public static final String DELIVERY_BY_OTHER = "deliveryByOther";
+    public static final String OTHERS_SPECIFY = "Others (Specify)";
+    public static final String SPECIFY = "Specify";
     public static final String GRIMACE = "grimace";
     public static final String APPEARANCE = "appearance";
     public static final String RESPIRATION = "respiration";
@@ -342,6 +344,7 @@ public class Constants {
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
     public static final String POSTNATAL = "Postnatal";
+    public static final String POST_NATAL = "Post Natal";
     public static final String NEONATE = "Neonate";
     public static final String LACTATING = "Lactating";
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,

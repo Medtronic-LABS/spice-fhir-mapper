@@ -761,7 +761,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     public void createFever(AssessmentDTO assessmentDTO, FeverDTO feverDTO, Bundle bundle) {
         String uuid = fhirUtils.getUniqueId();
         Observation observationFever = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.FEVER,
+                Constants.HAS_FEVER,
                 Constants.FEVER);
         if (Objects.nonNull(feverDTO.getRdtTest())) {
             createDiagnosticReport(bundle, Constants.RDT_TEST, assessmentDTO, feverDTO.getRdtTest(),
@@ -815,7 +815,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
         String uuid = fhirUtils.getUniqueId();
         Observation observationCough = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.COUGH,
+                Constants.COUGH_OR_DIFFICULT_BREATHING,
                 Constants.COUGH);
         if (Objects.nonNull(iccmDto.getCough().getNoOfDaysOfCough())) {
             fhirAssessmentMapper.setQuantityToObservation(observationCough,

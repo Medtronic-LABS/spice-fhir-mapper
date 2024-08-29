@@ -47,6 +47,8 @@ public class PatientDetailsDTO {
 
     private String motherPatientId;
 
+    private String pregnancyStatus;
+
     private Boolean isPregnant;
 
     private PregnancyDetailsDTO pregnancyDetails;

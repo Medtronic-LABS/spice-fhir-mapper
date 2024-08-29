@@ -322,7 +322,14 @@ public class PatientServiceImpl implements PatientService {
             PatientDTO patientDTO = new PatientDTO();
             bundle.getEntry().forEach(entry -> {
                 Patient patient = (Patient) entry.getResource();
+                Identifier identifier = patient.getIdentifier().stream()
+                        .filter(value -> value.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))
+                        .findFirst().orElse(null);
                 fhirMapper.toPatient(patient, patientDTO);
+                if (Objects.nonNull(identifier) && Objects.nonNull(identifier.getValue())) {
+                    patientDetailsDTO.setPregnancyStatus(getIccmStatus(identifier.getValue(),
+                            List.of(Constants.REFERRED, Constants.ON_TREATMENT, Constants.RECOVERED)));
+                }
             });
             //Set patient Details
             patientDetailsDTO.setPatientId(patientDTO.getPatientId());
@@ -471,11 +478,13 @@ public class PatientServiceImpl implements PatientService {
         Map<String, Object> responseMap = new HashMap<>();
         Patient patient = getPatientById(requestDTO.getPatientId());
         String existingStatus = Constants.EMPTY_STRING;
+        String patientStatus = Constants.EMPTY_STRING;
         if (!Objects.isNull(patient)) {
             existingStatus = patient.getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(
                             identifier.getSystem()) && Objects.nonNull(identifier.getValue())).map(Identifier::getValue).findFirst()
                     .orElse(Constants.EMPTY_STRING);
+            patientStatus = existingStatus;
             existingStatus = getIccmStatus(existingStatus, Constants.SKIP_STATUS);
         }
         responseMap.put(Constants.STATUS, existingStatus);
@@ -488,6 +497,14 @@ public class PatientServiceImpl implements PatientService {
             String status = getPregnancyDetails(pregnancyInfo.getDateOfDelivery(), existingStatus,
                     requestDTO.getIsPregnant());
             responseMap.put(Constants.STATUS, status);
+        }
+
+        if (!Objects.isNull(responseMap.get(Constants.STATUS)) &&
+                !String.valueOf(responseMap.get(Constants.STATUS)).equalsIgnoreCase(patientStatus)) {
+            Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
+            updatePatientOverallStatus(bundle, String.valueOf(responseMap.get(Constants.STATUS)),
+                    requestDTO.getProvenance(), requestDTO.getMemberId());
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         }
         return responseMap;
     }

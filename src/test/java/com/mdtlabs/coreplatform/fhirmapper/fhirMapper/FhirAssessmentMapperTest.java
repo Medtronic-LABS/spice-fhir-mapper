@@ -181,12 +181,12 @@ class FhirAssessmentMapperTest {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
         CodeableConcept codeableConcept = new CodeableConcept();
         when(fhirUtils.setCodes(TestConstants.NAME)).thenReturn(codeableConcept);
-        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO,
-                TestConstants.NAME, "COMPLETED");
+        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO.getEncounter(),
+                TestConstants.NAME, "COMPLETED", assessmentDTO.getId());
         assertNotNull(medicationDispense);
         assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
-        MedicationDispense medicationDispenseResult = fhirAssessmentMapper.setMedicationDispense(assessmentDTO,
-                TestConstants.NAME, "COMPLETED");
+        MedicationDispense medicationDispenseResult = fhirAssessmentMapper.setMedicationDispense(assessmentDTO.getEncounter(),
+                TestConstants.NAME, "COMPLETED", assessmentDTO.getId());
         assertNotNull(medicationDispenseResult);
     }
 

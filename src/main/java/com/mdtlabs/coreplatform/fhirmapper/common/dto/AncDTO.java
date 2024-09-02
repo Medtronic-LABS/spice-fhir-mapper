@@ -39,7 +39,7 @@ public class AncDTO {
 
     private String otherSigns;
 
-    private String gestationalAge;
+    private Integer gestationalAge;
 
     private Boolean eats4GroupIronVitARichFoods;
 

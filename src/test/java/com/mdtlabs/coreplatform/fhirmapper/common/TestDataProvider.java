@@ -240,7 +240,7 @@ public class TestDataProvider {
         ancDTO.setPlaceOfDelivery(TestConstants.NAME);
         ancDTO.setAncSigns(Arrays.asList(TestConstants.NAME, TestConstants.NAME));
         ancDTO.setOtherSigns(TestConstants.STRING_VALUE);
-        ancDTO.setGestationalAge(TestConstants.ONE_TWO_THREE);
+        ancDTO.setGestationalAge(TestConstants.ONE_DOUBLE.intValue());
         ancDTO.setEats4GroupIronVitARichFoods(true);
         ancDTO.setNextVisitDate(new Date());
         ancDTO.setVisitNo(1);
@@ -387,7 +387,7 @@ public class TestDataProvider {
         pncMotherDTO.setPncMotherSigns(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
         pncMotherDTO.setOtherSigns(TestConstants.STRING_VALUE);
         pncMotherDTO.setDateOfDelivery(new Date());
-        pncMotherDTO.setNoOfNeonates(TestConstants.ONE_STR);
+        pncMotherDTO.setNoOfNeonates(TestConstants.ONE.intValue());
         pncMotherDTO.setFatherPresent(true);
         pncMotherDTO.setExclusivelyBreastfeeding(true);
         pncMotherDTO.setSleepsUnderBedNet(true);
@@ -973,9 +973,9 @@ public class TestDataProvider {
         pregnancyDetails.setPulse(70.0);
         pregnancyDetails.setEstimatedDeliveryDate(new Date());
         pregnancyDetails.setGestationalAge(20);
-        pregnancyDetails.setNoOfFetus(TestConstants.ONE_STR);
-        pregnancyDetails.setGravida(TestConstants.ONE_STR);
-        pregnancyDetails.setParity(TestConstants.ONE_STR);
+        pregnancyDetails.setNoOfFetus(TestConstants.ONE.intValue());
+        pregnancyDetails.setGravida(TestConstants.ONE.intValue());
+        pregnancyDetails.setParity(TestConstants.ONE.intValue());
         pregnancyDetails.setPatientBloodGroup(TestConstants.STRING_VALUE);
         pregnancyDetails.setBmi(24.0);
         pregnancyDetails.setSystolic(120.0);

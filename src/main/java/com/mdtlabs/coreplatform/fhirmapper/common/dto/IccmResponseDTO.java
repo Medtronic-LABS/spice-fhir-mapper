@@ -34,6 +34,8 @@ public class IccmResponseDTO {
 
     private List<LabTestDTO> investigations;
 
+    private List<Map<String, String>> summaryStatus;
+
     @Data
     public static class ExaminationQA {
 

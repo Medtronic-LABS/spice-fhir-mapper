@@ -198,7 +198,7 @@ public class FhirAssessmentMapper {
      * @param status status
      * @return currentIccm status
      */
-    private String getIccmStatus(String status, List<String> skipStatus) {
+    public String getIccmStatus(String status, List<String> skipStatus) {
         String[] currentStatus = status.split(Constants.COMMA);
         String iccmStatus = Constants.EMPTY_STRING;
         for (String statusValue : currentStatus) {
@@ -207,7 +207,34 @@ public class FhirAssessmentMapper {
                 break;
             }
         }
-        return iccmStatus;
+        return iccmStatus.trim();
+    }
+
+    /**
+     * get Summary patient status Details
+     *
+     * @param patient patient Object
+     * @return patient status list
+     */
+    public List<Map<String, String>> getSummaryStatus(Patient patient) {
+        List<Map<String, String>> statusList = new ArrayList<>();
+        Identifier identifier = patient.getIdentifier().stream()
+                .filter(value -> value.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))
+                .findFirst().orElse(null);
+        String pregnancyStatus = null;
+        if (Objects.nonNull(identifier) && Objects.nonNull(identifier.getValue())) {
+            pregnancyStatus = getIccmStatus(identifier.getValue(),
+                    List.of(Constants.REFERRED, Constants.ON_TREATMENT, Constants.RECOVERED));
+        }
+        statusList.add(Map.of(Constants.VALUE, Constants.ON_TREATMENT, Constants.NAME,
+                Objects.isNull(pregnancyStatus) ? Constants.ON_TREATMENT :
+                        StringUtil.concatString(Constants.ON_TREATMENT, Constants.COMMA, Constants.EMPTY_SPACE,
+                                pregnancyStatus)));
+        statusList.add(Map.of(Constants.VALUE, Constants.RECOVERED, Constants.NAME,
+                Objects.isNull(pregnancyStatus) ? Constants.RECOVERED :
+                        StringUtil.concatString(Constants.RECOVERED, Constants.COMMA, Constants.EMPTY_SPACE,
+                                pregnancyStatus)));
+        return statusList;
     }
 
     /**
@@ -391,24 +418,20 @@ public class FhirAssessmentMapper {
      * @param valueString         answer value
      * @param bundle              Bundle Object with observation
      */
-    public void createObservation(EncounterDetailsDTO encounterDetailsDTO,
-                                  String name,
-                                  String identifier,
-                                  String valueString,
-                                  Bundle bundle) {
+    public String createObservation(EncounterDetailsDTO encounterDetailsDTO, String name, String identifier,
+                                    String valueString, Bundle bundle) {
+        String url = Constants.EMPTY_STRING;
         if (!Objects.isNull(valueString)) {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-            String url = StringUtil.concatString(String.valueOf(ResourceType.Observation),
-                    Constants.FORWARD_SLASH,
-                    Constants.FHIR_BASE_URL,
-                    uuid);
-            Observation observation = setObservation(encounterDetailsDTO,
-                    name,
-                    identifier);
+            url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                    Constants.FHIR_BASE_URL, uuid);
+            Observation observation = setObservation(encounterDetailsDTO, name, identifier);
             setValuesToObservation(observation, valueString, null, null);
-            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, encounterDetailsDTO.getProvenance());
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle,
+                    encounterDetailsDTO.getProvenance());
         }
+        return url;
     }
 
     /**
@@ -754,23 +777,23 @@ public class FhirAssessmentMapper {
     /**
      * Assessment to setMedicationDispense
      *
-     * @param assessmentDTO  Assessment Details
+     * @param encounterDetailsDTO  Assessment Details
      * @param medicationName Medication Name
      * @param status         Coding name
      * @return FHIR MedicationRequest Object
      */
-    public MedicationDispense setMedicationDispense(AssessmentDTO assessmentDTO, String medicationName, String status) {
+    public MedicationDispense setMedicationDispense(EncounterDetailsDTO encounterDetailsDTO, String medicationName, String status, String encounterId) {
         MedicationDispense medicationDispense = new MedicationDispense();
         medicationDispense.getMedicationCodeableConcept().setText(medicationName);
         medicationDispense.getMedicationCodeableConcept().setCoding(fhirUtils.setCodes(medicationName).getCoding());
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.valueOf(status));
-        if (assessmentDTO.getEncounter().isReferred()) {
-            medicationDispense.setSubject(new Reference(assessmentDTO.getEncounter().getPatientReference()));
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
+            medicationDispense.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
         }
         medicationDispense.setPerformer(List.of(new MedicationDispense.MedicationDispensePerformerComponent(new Reference(
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                        Constants.FORWARD_SLASH, assessmentDTO.getEncounter().getMemberId())))));
-        medicationDispense.setContext(new Reference(assessmentDTO.getId()));
+                        Constants.FORWARD_SLASH, encounterDetailsDTO.getMemberId())))));
+        medicationDispense.setContext(new Reference(encounterId));
         return medicationDispense;
     }
 
@@ -859,10 +882,10 @@ public class FhirAssessmentMapper {
      */
     public void createObservationComponent(Double value,
                                            String question,
-                                           List<ObservationComponentComponent> components) {
+                                           List<ObservationComponentComponent> components, String unit) {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question);
-            observationComponent.setValue(new Quantity(value));
+            observationComponent.setValue(new Quantity(value).setUnit(unit));
             components.add(observationComponent);
         }
     }
@@ -1317,9 +1340,9 @@ public class FhirAssessmentMapper {
      */
     private void setBpValues(ObservationDTO observationDTO, Observation observation) {
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
-        createObservationComponent(observationDTO.getSystolic(), Constants.SYSTOLIC, components);
-        createObservationComponent(observationDTO.getDiastolic(), Constants.DIASTOLIC, components);
-        createObservationComponent(observationDTO.getPulse(), Constants.PULSE, components);
+        createObservationComponent(observationDTO.getSystolic(), Constants.SYSTOLIC, components, Constants.MMHG);
+        createObservationComponent(observationDTO.getDiastolic(), Constants.DIASTOLIC, components, Constants.MMHG);
+        createObservationComponent(observationDTO.getPulse(), Constants.PULSE, components, Constants.BPM);
         observation.setComponent(components);
     }
 
@@ -1332,7 +1355,7 @@ public class FhirAssessmentMapper {
     private void setBirthHistory(ObservationDTO observationDTO, Observation observation) {
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
         BirthHistoryDTO birthHistoryDTO = observationDTO.getBirthHistoryDTO();
-        createObservationComponent(birthHistoryDTO.getBirthWeight(), Constants.BIRTHWEIGHT, components);
+        createObservationComponent(birthHistoryDTO.getBirthWeight(), Constants.BIRTHWEIGHT, components, Constants.KG);
         createObservationComponent(birthHistoryDTO.getBirthWeightCategory(), Constants.BIRTHWEIGHT_CATEGORY,
                 components);
         createObservationComponent(birthHistoryDTO.getGestationalAge(), Constants.GESTATIONAL_AGE, components);

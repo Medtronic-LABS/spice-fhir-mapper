@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -54,6 +55,8 @@ public class MedicalReviewPregnancySummaryDetailsDTO {
     private Date dateOfReview;
 
     private List<PrescriptionDTO> prescriptions;
+
+    private List<Map<String, String>> summaryStatus;
 
     private List<LabTestDTO> investigations;
 }

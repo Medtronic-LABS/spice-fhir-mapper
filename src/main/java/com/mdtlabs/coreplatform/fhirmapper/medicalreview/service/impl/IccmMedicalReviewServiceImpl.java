@@ -13,8 +13,10 @@ import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Condition.ConditionStageComponent;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -28,8 +30,10 @@ import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
@@ -523,6 +527,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         Observation signsObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.OBSERVATION_CLINICAL_SUMMARY, Constants.OBSERVATION_CLINICAL_SUMMARY);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+        createMedicationDispense(bundle, Constants.ALBENDAZOLE, assessment.getEncounter(),
+                Boolean.TRUE.equals(clinicalSummaryAndSigns.getAlbendazole()) ? Constants.COMPLETED :
+                        Constants.UNKNOWN);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getAlbendazole(), Constants.ALBENDAZOLE, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getVitAForMother(), Constants.VIT_A_FOR_MOTHER, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), Constants.IMMUNISATION_STATUS, componentComponents);
@@ -540,6 +547,27 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         }
         signsObservation.setComponent(componentComponents);
         addObservationToBundle(signsObservation, bundle, assessment);
+    }
+
+    /**
+     * Create Medication Dispense for the patient
+     *
+     * @param bundle        Bundle Object
+     * @param name          Medication Name
+     * @param encounterDetailsDTO Assessment Details
+     * @return String medicationDispense reference
+     */
+    private String createMedicationDispense(Bundle bundle, String name, EncounterDetailsDTO encounterDetailsDTO,
+                                            String status) {
+        String uuidMedication = fhirUtils.getUniqueId();
+        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(encounterDetailsDTO, name,
+                status, encounterDetailsDTO.getId());
+        String medicationUrl = StringUtil.concatString(String.valueOf(ResourceType.MedicationDispense),
+                Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuidMedication);
+        String fullMedicationUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuidMedication);
+        fhirUtils.setBundle(medicationUrl, fullMedicationUrl, Bundle.HTTPVerb.POST, medicationDispense, bundle,
+                encounterDetailsDTO.getProvenance());
+        return medicationUrl;
     }
 
     /**
@@ -602,6 +630,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                                 response.setPatientStatus(identifier.getValue());
                             }
                         });
+                    } else if (ResourceType.Patient.equals(resource.getResource().getResourceType())) {
+                        Patient patient = (Patient) resource.getResource();
+                        response.setSummaryStatus(fhirAssessmentMapper.getSummaryStatus(patient));
                     }
                 });
             }
@@ -760,9 +791,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         Observation observation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 observationName, observationName);
         observation.addHasMember(new Reference(refUrl));
-        for (String sign : signs) {
-            observation.getComponent().add(fhirAssessmentMapper.createObservationComponent(sign));
-        }
+        signs.forEach(sign -> {
+            fhirAssessmentMapper.createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
+        });
         return observation;
     }
 

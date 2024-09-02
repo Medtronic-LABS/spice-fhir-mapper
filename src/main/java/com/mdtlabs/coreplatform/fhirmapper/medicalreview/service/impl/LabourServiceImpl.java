@@ -239,7 +239,7 @@ public class LabourServiceImpl implements LabourService {
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getNeonateOutcome(),
                 Constants.NEONATE_OUTCOME, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getBirthWeight(), Constants.BIRTHWEIGHT,
-                observation.getComponent());
+                observation.getComponent(), Constants.KG);
         fhirAssessmentMapper.createVitalObservation(bundle, neonateDTO.getEncounter(), Constants.WEIGHT,
                 neonateDTO.getBirthWeight(), neonateDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createBirthHistory(neonateDTO.getSigns(), neonateDTO.getBirthWeight(),

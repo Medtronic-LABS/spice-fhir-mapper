@@ -79,6 +79,8 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
 
     public void createMedicationRequest(List<PrescriptionDTO> prescriptionToSave, String patientReference,
                                         EncounterDetailsDTO encounterDetails, Bundle bundle) {
+        String signatureRef = fhirAssessmentMapper.createObservation(encounterDetails, Constants.SIGNATURE,
+                Constants.PRESCRIPTION, encounterDetails.getSignature(), bundle);
         prescriptionToSave.forEach(prescriptionRequest -> {
             MedicationRequest medicationRequest = new MedicationRequest();
             medicationRequest.setSubject(new Reference(patientReference));
@@ -87,6 +89,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                     Constants.FHIR_BASE_URL, uuid);
             medicationRequest.setEncounter(new Reference(encounterDetails.getId()));
             medicationRequest = fhirAssessmentMapper.mapMedicationRequest(prescriptionRequest, medicationRequest);
+            medicationRequest.setSupportingInformation(List.of(new Reference(signatureRef)));
             fhirUtils.setBundle(url, StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
                     Bundle.HTTPVerb.POST, medicationRequest, bundle, encounterDetails.getProvenance());
         });
@@ -131,6 +134,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         }
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(prescriptionRequestDTO.getEncounter(), bundle);
+        prescriptionRequestDTO.getEncounter().setSignature(prescriptionRequestDTO.getSignature());
         prescriptions.forEach(prescriptionDTO -> {
             if (Objects.isNull(prescriptionDTO.getPrescriptionId())) {
                 prescriptionToSave.add(prescriptionDTO);

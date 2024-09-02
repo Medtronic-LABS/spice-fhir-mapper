@@ -708,7 +708,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private String createMedicationDispense(Bundle bundle, String name, AssessmentDTO assessmentDTO, String status) {
         String uuidMedication = fhirUtils.getUniqueId();
-        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO, name, status);
+        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO.getEncounter(), name, status, assessmentDTO.getId());
         String medicationUrl = StringUtil.concatString(String.valueOf(ResourceType.MedicationDispense),
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuidMedication);
@@ -1012,7 +1012,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         PncMotherDTO pnc = assessment.getAssessmentDetails().getPncMother();
         if (assessment.getEncounter().getVisitNumber() == Constants.ONE) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
-                    Constants.NO_OF_NEONATES, Integer.parseInt(pnc.getNoOfNeonates()),
+                    Constants.NO_OF_NEONATES, Objects.isNull(pnc.getNoOfNeonates()) ? Constants.ZERO : pnc.getNoOfNeonates(),
                     assessment.getEncounter().getPatientReference());
 
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
@@ -1025,6 +1025,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.PNC, Constants.PNC);
+        createMedicationDispense(bundle, Constants.CHLORHEXIDINE, assessment, pnc.getChlorhexidine() ? Constants.COMPLETED : Constants.UNKNOWN);
         pncObservation.setComponent(createComponentsForPncMother(pnc));
         String refUrl = fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle,
                 assessment.getEncounter().getProvenance());

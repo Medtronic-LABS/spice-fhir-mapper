@@ -17,6 +17,7 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Money;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.PaymentNotice;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -185,6 +186,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             } else if (ResourceType.Condition.equals(resourceType)) {
                 diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
                         Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW));
+            } else if (ResourceType.Patient.equals(resourceType)) {
+                Patient patient = (Patient) entry.getResource();
+                generalMedicalReviewDTO.setSummaryStatus(fhirAssessmentMapper.getSummaryStatus(patient));
             }
         });
         generalMedicalReviewDTO.setDiagnosis(diseases);

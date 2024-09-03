@@ -666,6 +666,16 @@ public class Constants {
     public static final String BG_DEFAULT_FREQUENCY_PERIOD = "month";
     public static final Integer BG_DEFAULT_FRQUENCY_DURATION = 1;
     public static final String PATIENT_TREATMENT_PLAN_TITLE = "Patient Treatment plan";
+    public static final String HOME = "home";
+    public static final String MOBILE = "mobile";
+    public static final String TEMP = "temp";
+
+    //Patient status
+    public static final String KNOWN_PATIENT = "Known Patient";
+    public static final String DIABETES = "Diabetes";
+    public static final String HYPERTENSION = "Hypertension";
+    public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
+    public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes";
 
 
     public static final Map<String, List<Integer>> PREGNANCY_TREATMENT_PLANS = Map.of(EVERY_ONE_WEEK,

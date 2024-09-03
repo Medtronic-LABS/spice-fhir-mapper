@@ -6,9 +6,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -17,8 +25,10 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Money;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.PaymentNotice;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,7 +46,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -80,8 +89,21 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     @Autowired
     private InvestigationService investigationService;
 
+    private final PatientStatusConverter patientStatusConverter;
+
+    private final CommonConverter commonConverter;
+
+    private final PatientConverter patientConverter;
+
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
+
+    public GeneralMedicalReviewServiceImpl(PatientStatusConverter patientStatusConverter,
+                                           CommonConverter commonConverter, PatientConverter patientConverter) {
+        this.patientStatusConverter = patientStatusConverter;
+        this.commonConverter = commonConverter;
+        this.patientConverter = patientConverter;
+    }
 
     /**
      * {@inheritDoc}
@@ -414,5 +436,76 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         RequestDTO request = new RequestDTO();
         request.setMemberId(memberId);
         return patientService.getPatientVitals(request);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void createPatientStatus(PatientStatusDTO patientStatusDto) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        fhirUtils.initiateCodesMap();
+        String url = String.format(Constants.GET_MEMBER_ID, patientStatusDto.getRelatedPersonId());
+        Bundle resultBundle = restApiUtil.getBatchRequest(url);
+        RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
+        url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientId(),
+                Constants.PATIENT_STATUS_FIELD);
+        resultBundle  = restApiUtil.getBatchRequest(url);
+
+        AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
+        AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
+        resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Condition)
+                .map(resource -> (Condition) resource)
+                .forEach(condition -> {
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.DIABETES)) {
+                        diabetesCondition.set(condition);
+                    }
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.HYPERTENSION)) {
+                        hypertensionCondition.set(condition);
+                    }
+                });
+        Patient patient = null;
+        if (Objects.isNull(patientStatusDto.getPatientId())) {
+            ScreeningLogRequestDTO screeningLogRequestDTO = commonConverter.setPatientDetails(relatedPerson,
+                    patientStatusDto.getProvenance().getOrganizationId());
+            patient = patientConverter.createPatient(patient, screeningLogRequestDTO.getBioData(),
+                screeningLogRequestDTO.getBioMetrics(), relatedPerson.getBirthDate());
+            patient.setManagingOrganization(new
+                    Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                    patientStatusDto.getProvenance().getOrganizationId())));
+        }
+        commonConverter.setPatientDetailsInBundle(bundle, patient,
+                FhirConstants.PATIENT_IDENTIFIER_URL);
+        createOrUpdateDiabetesAndHypertensionPatientStatus(patientStatusDto, bundle, diabetesCondition,
+                hypertensionCondition, Objects.nonNull(diabetesCondition.get()));
+        restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+    }
+
+    /**
+     * <p>
+     * Used to create or update the patient status
+     * <p/>
+     *
+     * @param patientStatusDto - The patient status details.
+     * @param diabetesConditionReference - The patient diabetes condition details.
+     * @param hypertensionConditionReference - The patient diabetes condition details.
+     * @param isUpdate - The reference for condition update or create.
+     */
+    private void createOrUpdateDiabetesAndHypertensionPatientStatus(PatientStatusDTO patientStatusDto, Bundle bundle,
+                                        AtomicReference<Condition> diabetesConditionReference,
+                                        AtomicReference<Condition> hypertensionConditionReference, Boolean isUpdate) {
+        if (Objects.nonNull(patientStatusDto.getNcdPatientStatus())) {
+            Condition diabetesCondition = patientStatusConverter.createDiabetesStatus(patientStatusDto,
+                    diabetesConditionReference.get());
+            Condition hypertensionCondition =  patientStatusConverter.createHypertensionStatus(patientStatusDto,
+                    hypertensionConditionReference.get());
+            patientStatusConverter.setReference(diabetesCondition, patientStatusDto.getPatientId());
+            patientStatusConverter.setReference(hypertensionCondition, patientStatusDto.getPatientId());
+            commonConverter.setConditionInBundle(bundle, diabetesCondition,
+                    FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, isUpdate);
+            commonConverter.setConditionInBundle(bundle, hypertensionCondition,
+                    FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL, isUpdate);
+        }
     }
 }

@@ -1,18 +1,22 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
@@ -50,6 +54,7 @@ import java.util.Objects;
  */
 @Component
 public class CommonConverter {
+    
     private final FhirUtils fhirUtils;
 
     @Autowired
@@ -693,4 +698,98 @@ public class CommonConverter {
             }
         }
     }
+
+    /**
+     * <p>
+     *     Set the phone number category based on the FHIR number category response.
+     * <p/>
+     *
+     * @param phoneNumberCategory - FHIR phone number category.
+     * @param bioDataDTO - Used to set the phone number category in bia data.
+     */
+    public void setPhoneNumberCategory(String phoneNumberCategory, BioDataDTO bioDataDTO) {
+        switch (phoneNumberCategory) {
+            case Constants.MOBILE -> {
+                bioDataDTO.setPhoneNumberCategory(Constants.PERSONAL);
+            }
+            case Constants.HOME -> {
+                bioDataDTO.setPhoneNumberCategory(Constants.FAMILY_MEMBER);
+            }
+            case Constants.TEMP -> {
+                bioDataDTO.setPhoneNumberCategory(Constants.FRIEND);
+            }
+            default -> {
+                Logger.logInfo(phoneNumberCategory);
+            }
+        }
+    }
+
+    /**
+     * <p>
+     *     Convert the related person object to patient resource
+     * <p/>
+     *
+     * @param relatedPerson - Related person details
+     * @param tenantId - Patient organization id
+     * @return {@ScreeningLogRequestDTO} - Converted screening log details
+     */
+    public ScreeningLogRequestDTO setPatientDetails(RelatedPerson relatedPerson, String tenantId) {
+        BioDataDTO bioDataDTO = new BioDataDTO();
+        BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+        relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirConstants.STATUS.equals(identifier.getSystem()))
+                .findFirst()
+                .ifPresent(identifier -> bioDataDTO.setIdentityValue(identifier.getValue()));
+        List<StringType> names =  relatedPerson.getName().getFirst().getGiven();
+        if (names.size() > Constants.TWO) {
+            bioDataDTO.setFirstName(names.getFirst().getValue());
+            bioDataDTO.setLastName(names.getLast().getValue());
+            bioDataDTO.setMiddleName(names.get(Constants.TWO).getValue());
+        } else if (names.size() == Constants.TWO) {
+            bioDataDTO.setFirstName(names.getFirst().getValue());
+            bioDataDTO.setLastName(names.getLast().getValue());
+        }
+        bioDataDTO.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        if (Objects.nonNull(relatedPerson.getTelecom().getFirst().getUse())) {
+            setPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse().name().toLowerCase(),
+                    bioDataDTO);
+        }
+        bioMetricsDTO.setGender(relatedPerson.getGender().name());
+        ScreeningLogRequestDTO screeningLogRequestDTO = new ScreeningLogRequestDTO();
+        screeningLogRequestDTO.setBioMetrics(bioMetricsDTO);
+        screeningLogRequestDTO.setBioData(bioDataDTO);
+        return screeningLogRequestDTO;
+    }
+
+    /**
+     * <p>
+     *     Set the condition resource in bundle
+     * <p/>
+     *
+     * @param bundle - Fhir bundle resource.
+     * @param condition - Condition resource used to store patient decease information.
+     * @param identifier - Patient condition identifier URL.
+     * @param isUpdate - Used to define whether patient condition update or create.
+     */
+    public void setConditionInBundle(Bundle bundle, Condition condition,
+                                              String identifier, Boolean isUpdate) {
+        if (!isUpdate) {
+            bundle.addEntry()
+                    .setFullUrl(identifier)
+                    .setResource(condition)
+                    .getRequest()
+                    .setUrl(FhirConstants.CONDITION)
+                    .setMethod(Bundle.HTTPVerb.POST);
+
+        } else {
+            bundle.addEntry()
+                    .setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, condition.getIdPart()))
+                    .setResource(condition)
+                    .getRequest()
+                    .setUrl(StringUtil.concatString(FhirConstants.CONDITION, Constants.FORWARD_SLASH, condition.getIdPart()))
+                    .setMethod(Bundle.HTTPVerb.PUT);
+        }
+    }
+
+
 }

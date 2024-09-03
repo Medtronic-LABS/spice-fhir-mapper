@@ -6,6 +6,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 
 /**
  * Service interface for managing general medical reviews.
@@ -58,5 +59,14 @@ public interface GeneralMedicalReviewService {
      * @return a {@link GeneralMedicalReviewSummaryDTO} containing the details of the created summary.
      */
     GeneralMedicalReviewSummaryDTO saveSummaryDetails(GeneralMedicalReviewSummaryDTO summaryDTO);
+
+    /**
+     * <p>
+     * Used to create or update the patient status
+     * <p/>
+     *
+     * @param patientStatusDto - The patient status details.
+     */
+    void createPatientStatus(PatientStatusDTO patientStatusDto);
 
 }

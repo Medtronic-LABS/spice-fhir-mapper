@@ -2,6 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,7 +50,7 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMed
 public class MedicalReviewController {
 
     @Autowired
-    private GeneralMedicalReviewServiceImpl generalMedicalReviewService;
+    private GeneralMedicalReviewService generalMedicalReviewService;
 
     @Autowired
     private MedicalReviewPregnancyPNCService medicalPncReviewService;
@@ -374,5 +376,17 @@ public class MedicalReviewController {
     @PostMapping("/birth-history")
     public BirthHistoryDTO getBirthHistory(@RequestBody RequestDTO requestDTO) {
         return labourService.getBirthHistory(requestDTO.getMemberId());
+    }
+
+    /**
+     * <p>
+     * Used to create or update the patient status
+     * <p/>
+     *
+     * @param patientStatus The {@link PatientStatusDTO} - Contains the patient status details.
+     */
+    @PostMapping("/patient-status/create")
+    public void createPatientStatus(@RequestBody PatientStatusDTO patientStatus) {
+        generalMedicalReviewService.createPatientStatus(patientStatus);
     }
 }

@@ -257,7 +257,7 @@ public class HistoryServiceImpl implements HistoryService {
         encounter.getIdentifier().forEach(identifier -> {
             setMedicalReviewHistoryTypeDetails(medicalReviewHistory, identifier, encounter, requestDTO, isPncHistory);
             if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                medicalReviewHistory.setPatientStatus(identifier.getValue());
+                medicalReviewHistory.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue()));
             }
         });
     }

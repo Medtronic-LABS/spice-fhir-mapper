@@ -489,7 +489,7 @@ public class PatientServiceImpl implements PatientService {
         }
         responseMap.put(Constants.STATUS, existingStatus);
         if (!Objects.isNull(requestDTO.getEncounterType()) && requestDTO.getEncounterType().equals(Constants.PREGNANCY_ANC_MEDICAL_REVIEW)) {
-            responseMap.put(Constants.STATUS, setIccmStatus(existingStatus, Constants.PREGNANCY));
+            responseMap.put(Constants.STATUS, fhirAssessmentMapper.setIccmStatus(existingStatus, Constants.PREGNANCY));
         } else if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
                     List.of(requestDTO.getMemberId()));
@@ -547,32 +547,20 @@ public class PatientServiceImpl implements PatientService {
 
         if (Boolean.TRUE.equals(isPregnant)) {
             if (Objects.isNull(dateValue)) {
-                status = setIccmStatus(iccmStatus, Constants.PREGNANCY);
+                status = fhirAssessmentMapper.setIccmStatus(iccmStatus, Constants.PREGNANCY);
             }
         } else {
             long weeks = DateUtil.daysSincePastInWeeks(dateValue);
             if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN) {
-                status = setIccmStatus(iccmStatus, Constants.POSTPARTUM);
+                status = fhirAssessmentMapper.setIccmStatus(iccmStatus, Constants.POSTPARTUM);
             } else if (!Objects.isNull(dateValue) && weeks > Constants.SEVEN &&
                     DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN) {
-                status = setIccmStatus(iccmStatus, Constants.LACTATING);
+                status = fhirAssessmentMapper.setIccmStatus(iccmStatus, Constants.LACTATING);
             } else {
                 status = iccmStatus;
             }
         }
         return status;
-    }
-
-    /**
-     * Concat Both Iccmstatus and regular status
-     *
-     * @param iccmStatus IccmStatus
-     * @param status     Regular status
-     * @return status
-     */
-    private String setIccmStatus(String iccmStatus, String status) {
-        return !Objects.isNull(iccmStatus) && !iccmStatus.isEmpty() ?
-                StringUtil.concatString(iccmStatus, Constants.COMMA, Constants.EMPTY_SPACE, status) : status;
     }
 
     /**

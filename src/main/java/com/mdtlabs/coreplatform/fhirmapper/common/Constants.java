@@ -345,6 +345,7 @@ public class Constants {
 
     //Patient Status
     public static final String ON_TREATMENT = "OnTreatment";
+    public static final String ON_TREATMENT_DISPLAY = "On Treatment";
     public static final String RECOVERED = "Recovered";
     public static final String REFERRED = "Referred";
     public static final String PREGNANCY = "Pregnant";
@@ -355,6 +356,9 @@ public class Constants {
     public static final String LACTATING = "Lactating";
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
             Constants.LACTATING);
+    public static final Map<String, String> PATIENT_STATUS_DISPLAY_NAMES = Map.of(Constants.ON_TREATMENT,
+            Constants.ON_TREATMENT_DISPLAY, Constants.RECOVERED, Constants.RECOVERED, Constants.REFERRED,
+            Constants.REFERRED);
 
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
@@ -481,8 +485,7 @@ public class Constants {
     public static final String GET_HOUSEHOLD_PARAMS = "Group?_id=%s&_count=%s";
     public static final String GET_ENCOUNTER_ID = "Encounter?_id=%s";
     public static final String GET_MEMBER_ID = "RelatedPerson?_id=%s";
-    public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s" +
-            "&_count=1";
+    public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_PATIENT_BY_MEMBER_ID = "Patient?link=%s";

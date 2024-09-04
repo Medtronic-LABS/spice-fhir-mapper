@@ -186,9 +186,10 @@ public class FhirAssessmentMapper {
      * @param status     Regular status
      * @return status
      */
-    private String setIccmStatus(String iccmStatus, String status) {
+    public String setIccmStatus(String iccmStatus, String status) {
         return !Objects.isNull(iccmStatus) && !iccmStatus.isEmpty() ?
-                StringUtil.concatString(iccmStatus, Constants.COMMA, Constants.EMPTY_SPACE, status) : status;
+                StringUtil.concatString(status, Constants.COMMA, Constants.EMPTY_SPACE,
+                        Constants.PATIENT_STATUS_DISPLAY_NAMES.get(iccmStatus)) : status;
     }
 
 
@@ -226,14 +227,17 @@ public class FhirAssessmentMapper {
             pregnancyStatus = getIccmStatus(identifier.getValue(),
                     List.of(Constants.REFERRED, Constants.ON_TREATMENT, Constants.RECOVERED));
         }
+        String onTreateMentDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.ON_TREATMENT);
+        String recoveredDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RECOVERED);
+
         statusList.add(Map.of(Constants.VALUE, Constants.ON_TREATMENT, Constants.NAME,
-                Objects.isNull(pregnancyStatus) ? Constants.ON_TREATMENT :
-                        StringUtil.concatString(Constants.ON_TREATMENT, Constants.COMMA, Constants.EMPTY_SPACE,
-                                pregnancyStatus)));
+                Objects.isNull(pregnancyStatus) ? onTreateMentDisplayName :
+                        StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
+                                onTreateMentDisplayName)));
         statusList.add(Map.of(Constants.VALUE, Constants.RECOVERED, Constants.NAME,
-                Objects.isNull(pregnancyStatus) ? Constants.RECOVERED :
-                        StringUtil.concatString(Constants.RECOVERED, Constants.COMMA, Constants.EMPTY_SPACE,
-                                pregnancyStatus)));
+                Objects.isNull(pregnancyStatus) ? recoveredDisplayName :
+                        StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
+                                recoveredDisplayName)));
         return statusList;
     }
 

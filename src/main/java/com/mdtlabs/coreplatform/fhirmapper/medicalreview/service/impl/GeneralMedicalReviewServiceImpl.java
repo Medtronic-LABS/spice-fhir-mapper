@@ -159,7 +159,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 Encounter encounter = (Encounter) entry.getResource();
                 encounter.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                        generalMedicalReviewDTO.setPatientStatus(identifier.getValue());
+                        generalMedicalReviewDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue()));
                     }
                 });
             } else if (ResourceType.Observation.equals(resourceType)) {

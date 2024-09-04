@@ -373,7 +373,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 Encounter encounter = (Encounter) entry.getResource();
                 encounter.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                        medicalReviewPregnancySummaryDetailsDTO.setPatientStatus(identifier.getValue());
+                        medicalReviewPregnancySummaryDetailsDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue()));
                     } else if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
                         medicalReviewPregnancySummaryDetailsDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
                     }

@@ -9,8 +9,10 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
@@ -507,5 +509,57 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             commonConverter.setConditionInBundle(bundle, hypertensionCondition,
                     FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL, isUpdate);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public PatientStatusDTO getPatientStatusDetails(PatientStatusDTO patientStatusDto) {
+        String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientId(),
+                Constants.PATIENT_STATUS_FIELD);
+        Bundle resultBundle  = restApiUtil.getBatchRequest(url);
+        PatientStatusDTO response = new PatientStatusDTO();
+        AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
+        AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
+        resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Condition)
+                .map(resource -> (Condition) resource)
+                .forEach(condition -> {
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.DIABETES)) {
+                        diabetesCondition.set(condition);
+                    }
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.HYPERTENSION)) {
+                        hypertensionCondition.set(condition);
+                    }
+                });
+        if (Objects.nonNull(diabetesCondition.get()) && Objects.nonNull(hypertensionCondition.get())) {
+            return setDiabetesAndHypertensionPatientStatus(diabetesCondition.get(),
+                    hypertensionCondition.get(), response);
+        }
+        return null;
+    }
+
+    /**
+     * <p>
+     *     Used to convert the condition resource to patient status
+     * <p/>
+     *
+     * @param diabetesCondition - Patient's latest diabetes condition
+     * @param hypertensionCondition - Patient's latest hypertension condition
+     * @param patientStatusDto - Response object for patient status details
+     * @return {@link PatientStatusDTO} - Patient status details
+     */
+    private PatientStatusDTO setDiabetesAndHypertensionPatientStatus(Condition diabetesCondition,
+                                                                     Condition hypertensionCondition,
+                                                                     PatientStatusDTO patientStatusDto) {
+        NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
+        ncdPatientStatus.setDiabetesStatus(diabetesCondition.getVerificationStatus().getText());
+        ncdPatientStatus.setDiabetesControlledType(diabetesCondition.getCode().getText());
+        ncdPatientStatus.setDiabetesYearOfDiagnosis(diabetesCondition.getOnsetStringType().getValue());
+        ncdPatientStatus.setHypertensionStatus(hypertensionCondition.getVerificationStatus().getText());
+        ncdPatientStatus.setHypertensionYearOfDiagnosis(hypertensionCondition.getOnsetStringType().getValue());
+        patientStatusDto.setNcdPatientStatus(ncdPatientStatus);
+        patientStatusDto.setPatientId(patientStatusDto.getPatientId());
+        return patientStatusDto;
     }
 }

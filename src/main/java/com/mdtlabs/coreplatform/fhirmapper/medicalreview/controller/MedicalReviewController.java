@@ -5,6 +5,7 @@ import java.util.Map;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -388,5 +389,18 @@ public class MedicalReviewController {
     @PostMapping("/patient-status/create")
     public void createPatientStatus(@RequestBody PatientStatusDTO patientStatus) {
         generalMedicalReviewService.createPatientStatus(patientStatus);
+    }
+
+    /**
+     * <p>
+     * Used to get the patient status details based on the patient id.
+     * <p/>
+     *
+     * @param patientStatus - Patient id to get the patient status.
+     * @return {@link PatientStatusDTO} - Patient status details
+     */
+    @PostMapping("/patient-status/details")
+    public PatientStatusDTO getPatientStatusDetails(@RequestBody PatientStatusDTO patientStatus) {
+        return generalMedicalReviewService.getPatientStatusDetails(patientStatus);
     }
 }

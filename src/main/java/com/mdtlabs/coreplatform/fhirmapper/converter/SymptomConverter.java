@@ -1,16 +1,21 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
+
+import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.Date;
-import java.util.List;
-import java.util.Objects;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -33,12 +38,14 @@ public class SymptomConverter {
     /**
      * Converts symptom to FHIR Observation entity.
      *
-     * @param symptoms   List of patient symptoms.
-     *
+     * @param symptoms List of patient symptoms.
      * @return The FHIR Observation entity representing.
      */
     public Observation createSymptomObservation(List<SymptomDTO> symptoms, Date recorderDate) {
         Observation symptomObservation = new Observation();
+        symptomObservation.addIdentifier().setSystem(
+                StringUtil.concatString(FhirConstants.MDT_LABS_SYSTEM_URL, FhirConstants.PATIENT_SYMPTOM_IDENTIFIER))
+                .setValue(FhirConstants.PATIENT_SYMPTOM);
         DateTimeType effectiveDateTime;
         if (Objects.nonNull(recorderDate)) {
             effectiveDateTime = new DateTimeType(recorderDate);
@@ -69,16 +76,19 @@ public class SymptomConverter {
                         MetaCodeConstants.CHEST_PAIN_OR_DISCOMFORT_KEY));
                 case MetaCodeConstants.SWELLING_OF_TONGUE_OR_LIPS -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.SWELLING_OF_TONGUE_OR_LIPS_KEY));
-                case MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS -> symptomComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS_KEY));
-                case MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES -> symptomComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES_KEY));
+                case MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS_KEY));
+                case MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES_KEY));
                 case MetaCodeConstants.EXCESSIVE_THIRST -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.EXCESSIVE_THIRST_KEY));
                 case MetaCodeConstants.SIGNIFICANT_HUNGER -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.SIGNIFICANT_HUNGER_KEY));
-                case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND -> symptomComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY));
+                case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY));
                 case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN_KEY));
                 case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS -> symptomComponent.setCode(fhirUtils.setCodes(
@@ -97,4 +107,51 @@ public class SymptomConverter {
         return symptomObservation;
     }
 
+    /**
+     * Get the symptom name list for the given bundle of observations.
+     *
+     * @param bundle the bundle of observations containing the patient symptoms
+     * @return the list of symptoms
+     */
+    public List<String> getSymptomListByBundle(Bundle bundle) {
+        List<String> symptoms = new ArrayList<>();
+        for (Bundle.BundleEntryComponent bundleEntryComponent : bundle.getEntry()) {
+            Observation observation = ((Observation) bundleEntryComponent.getResource());
+            for (Observation.ObservationComponentComponent observationComponent : observation.getComponent()) {
+                switch (observationComponent.getCode().getText()) {
+                    case MetaCodeConstants.FREQUENT_URINATION_KEY -> symptoms.add(MetaCodeConstants.FREQUENT_URINATION);
+                    case MetaCodeConstants.FAINTING_KEY -> symptoms.add(MetaCodeConstants.FAINTING);
+                    case MetaCodeConstants.SEIZURES_KEY -> symptoms.add(MetaCodeConstants.SEIZURES);
+                    case MetaCodeConstants.BLURRY_VISION_KEY -> symptoms.add(MetaCodeConstants.BLURRY_VISION);
+                    case MetaCodeConstants.SUDDEN_VISION_LOSS_KEY -> symptoms.add(MetaCodeConstants.SUDDEN_VISION_LOSS);
+                    case MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY_KEY ->
+                            symptoms.add(MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY);
+                    case MetaCodeConstants.SWELLING_OF_LIMBS_KEY -> symptoms.add(MetaCodeConstants.SWELLING_OF_LIMBS);
+                    case MetaCodeConstants.DIZZINESS_UPON_STANDING_KEY ->
+                            symptoms.add(MetaCodeConstants.DIZZINESS_UPON_STANDING);
+                    case MetaCodeConstants.CHEST_PAIN_OR_DISCOMFORT_KEY -> symptoms.add(
+                            MetaCodeConstants.CHEST_PAIN_OR_DISCOMFORT);
+                    case MetaCodeConstants.SWELLING_OF_TONGUE_OR_LIPS_KEY -> symptoms.add(
+                            MetaCodeConstants.SWELLING_OF_TONGUE_OR_LIPS);
+                    case MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS_KEY -> symptoms.add(
+                            MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS);
+                    case MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES_KEY -> symptoms.add(
+                            MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES);
+                    case MetaCodeConstants.EXCESSIVE_THIRST_KEY -> symptoms.add(MetaCodeConstants.EXCESSIVE_THIRST_KEY);
+                    case MetaCodeConstants.SIGNIFICANT_HUNGER_KEY -> symptoms.add(MetaCodeConstants.SIGNIFICANT_HUNGER);
+                    case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY ->
+                            symptoms.add(MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND);
+                    case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN_KEY ->
+                            symptoms.add(MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN);
+                    case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY ->
+                            symptoms.add(MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS);
+                    case MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY ->
+                            symptoms.add(MetaCodeConstants.UNPLANNED_WEIGHT_LOSS);
+                    case MetaCodeConstants.NO_SYMPTOMS_KEY -> symptoms.add(MetaCodeConstants.NO_SYMPTOMS);
+                    case MetaCodeConstants.OTHER_KEY -> symptoms.add(MetaCodeConstants.OTHER);
+                }
+            }
+        }
+        return symptoms;
+    }
 }

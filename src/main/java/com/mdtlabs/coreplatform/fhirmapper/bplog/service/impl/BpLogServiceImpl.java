@@ -1,0 +1,171 @@
+package com.mdtlabs.coreplatform.fhirmapper.bplog.service.impl;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Observation;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.bplog.service.BpLogService;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientBpLogsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
+
+/**
+ * <p>
+ * This class implements the BpLogService interface and contains actual business
+ * logic to perform operations on BpLog entity.
+ * </p>
+ */
+@Service
+public class BpLogServiceImpl implements BpLogService {
+
+    private final FhirUtils fhirUtils;
+
+    private final RestApiUtil restApiUtil;
+
+    private final SymptomConverter symptomConverter;
+
+    @Autowired
+    public BpLogServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, SymptomConverter symptomConverter) {
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+        this.symptomConverter = symptomConverter;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public PatientBpLogsDTO getPatientBpLogsWithSymptoms(RequestDTO requestData) {
+        Logger.logInfo("In BpLogServiceImpl, get patient bp log value with symptoms");
+        fhirUtils.initiateCodesMap();
+        Bundle bundle = restApiUtil.getBatchRequest(constructBpLogObservationUrl(requestData));
+        return constructPatientBpLogDTO(requestData, bundle);
+    }
+
+    /**
+     * Construct the {@link PatientBpLogsDTO} which contains the patient bp log history.
+     *
+     * @param requestData the request data to construct the patient bp log.
+     * @param bundle the bundle containing the patient bp log history as a Observations entries
+     * @return PatientBpLogsDTO
+     */
+    private PatientBpLogsDTO constructPatientBpLogDTO(RequestDTO requestData, Bundle bundle) {
+        PatientBpLogsDTO bpLogsDTO = new PatientBpLogsDTO();
+        constructBpLogListDTO(bpLogsDTO, bundle);
+        setLatestBpLogSymptom(bpLogsDTO, requestData);
+        setTotalCount(bpLogsDTO, requestData);
+        bpLogsDTO.setLimit(requestData.getLimit());
+        bpLogsDTO.setSkip(requestData.getSkip());
+        bpLogsDTO.setBpThreshold(Map.of(Constants.SYSTOLIC, Constants.BP_THRESHOLD_SYSTOLIC, Constants.DIASTOLIC,
+                Constants.BP_THRESHOLD_DIASTOLIC));
+        return bpLogsDTO;
+    }
+
+    /**
+     * Set the total count of the patient blood pressure observations.
+     *
+     * @param bpLogsDTO bpLogsDTO to set the total count of the patient blood pressure
+     * @param requestData RequestDTO to get the total count of the patient blood pressure
+     */
+    private void setTotalCount(PatientBpLogsDTO bpLogsDTO, RequestDTO requestData) {
+        String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
+                String.format(Constants.CODE_PARAM, StringUtil.concatString(
+                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getSystem(),
+                        Constants.VERTICAL_BAR,
+                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getCode())),
+                Constants.AND, String.format(Constants.PERFORMER_PARAM, requestData.getMemberId()), Constants.AND,
+                Constants.TOTAL_COUNT_PARAM);
+        Logger.logInfo("Observation count url : \n" + url);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        bpLogsDTO.setTotal(bundle.getTotal());
+    }
+
+    /**
+     * Construct and set the latest symptom information.
+     *
+     * @param patientBpLogs patient bp log information
+     * @param requestData RequestDTO  to retrieve patient bp log information.
+     */
+    private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO requestData) {
+        if (Constants.ZERO == requestData.getSkip() && requestData.isLatestRequired()) {
+            Bundle bundle = restApiUtil.getBatchRequest(
+                    constructBpLogSymptomObservationUrl(patientBpLogs.getBpLogList().getFirst()));
+            patientBpLogs.setLatestBpLog(patientBpLogs.getBpLogList().getFirst());
+            patientBpLogs.getLatestBpLog().setSymptoms(symptomConverter.getSymptomListByBundle(bundle));
+        }
+    }
+
+    /**
+     * Construct the patient bp log using bundle of observation
+     *
+     * @param patientBpLogs patient bp log observation for response
+     * @param bundle the bundle of observation used to construct the patient bp log information.
+     */
+    private void constructBpLogListDTO(PatientBpLogsDTO patientBpLogs, Bundle bundle) {
+        List<BpLogDTO> bpLogDTOS = new ArrayList<>();
+        for (Bundle.BundleEntryComponent bundleEntryComponent : bundle.getEntry()) {
+            BpLogDTO bpLogDTO = new BpLogDTO();
+            Observation observation = ((Observation) bundleEntryComponent.getResource());
+            for (Observation.ObservationComponentComponent observationComponent : observation.getComponent()) {
+                if (MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(observationComponent.getCode().getText())) {
+                    bpLogDTO.setAvgSystolic(Double.parseDouble(observationComponent.getValueQuantity().getValue().toString()));
+                } else if (MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(observationComponent.getCode().getText())) {
+                    bpLogDTO.setAvgDiastolic(Double.parseDouble(observationComponent.getValueQuantity().getValue().toString()));
+                }
+            }
+            if (Objects.nonNull(observation.getEffectiveDateTimeType())) {
+                bpLogDTO.setBpTakenOn(observation.getEffectiveDateTimeType().getValue());
+            }
+            bpLogDTO.setCreatedAt(observation.getMeta().getLastUpdated());
+            bpLogDTO.setEncounterId(fhirUtils.getIdFromReference(observation.getEncounter().getReference()));
+            bpLogDTOS.add(bpLogDTO);
+        }
+        patientBpLogs.setBpLogList(bpLogDTOS);
+    }
+
+    /**
+     * Construct the bp log observation url based on the request data.
+     *
+     * @param requestData the request data to construct the bp log observation url.
+     * @return the bp log observation url.
+     */
+    private String constructBpLogObservationUrl(RequestDTO requestData) {
+        String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
+                String.format(Constants.CODE_PARAM, StringUtil.concatString(
+                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getSystem(),
+                        Constants.VERTICAL_BAR,
+                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getCode())),
+                Constants.AND, String.format(Constants.PERFORMER_PARAM, requestData.getMemberId()), Constants.AND,
+                Constants.DATE_PARAM_ASC, Constants.AND, String.format(Constants.COUNT_PARAM, requestData.getLimit()),
+                Constants.AND, String.format(Constants.OFFSET_PARAM, requestData.getSkip()));
+        Logger.logInfo("Constructed observation url for blood pressure : \n" + url);
+        return url;
+    }
+
+    /**
+     * Construct the latest observation url based on the request data.
+     *
+     * @param bpLogDTO construct the latest symptom observation url.
+     * @return the bp log observation url.
+     */
+    private String constructBpLogSymptomObservationUrl(BpLogDTO bpLogDTO) {
+        String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
+                String.format(Constants.IDENTIFIER_PARAM, FhirConstants.PATIENT_SYMPTOM),
+                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, bpLogDTO.getEncounterId()));
+        Logger.logInfo("Constructed observation url for latest symptom : \n" + url);
+        return url;
+    }
+}

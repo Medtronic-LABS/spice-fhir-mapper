@@ -45,7 +45,7 @@ public class BloodPressureConverter {
     public Observation createBloodPressureObservation(BpLogDTO bpLogDTO, Date bpTakenTime) {
         Observation observation = new Observation();
         observation.setStatus(Observation.ObservationStatus.FINAL);
-        observation.setCode(fhirUtils.createCodeableConcept(MetaCodeConstants.OBSERVATION_BP_LOG));
+        observation.setCode(fhirUtils.createCodeableConcept(MetaCodeConstants.BLOOD_PRESSURE_KEY));
         if (Objects.nonNull(bpTakenTime)) {
             observation.setEffective(new DateTimeType(bpTakenTime));
         } else {

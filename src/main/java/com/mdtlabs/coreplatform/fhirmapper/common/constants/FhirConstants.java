@@ -33,6 +33,8 @@ public class FhirConstants {
     public static final String COMPLIANCE_IDENTIFIER_URL = "urn:uuid:compliance";
     public static final String PATIENT_STATUS_DIABETES_IDENTIFIER_URL = "urn:uuid:patient-status-diabetes";
     public static final String PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL = "urn:uuid:patient-status-hypertension";
+    public static final String MDT_LABS_SYSTEM_URL = "http://mdtlabs.org/";
+    public static final String PATIENT_SYMPTOM_IDENTIFIER = "patient-symptom";
 
     // resource type
     public static final String PATIENT = "Patient";
@@ -52,6 +54,7 @@ public class FhirConstants {
     public static final String SYMPTOM = "Symptom";
     public static final String COMPLIANCE = "compliance";
     public static final String CONDITION = "Condition";
+    public static final String PATIENT_SYMPTOM = "Patient Symptom";
 
     //ORG Urls
     public static final String UNIT_SOFT_MEASURE_ORG_URL = "http://unitsofmeasure.org";

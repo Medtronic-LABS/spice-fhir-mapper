@@ -436,6 +436,16 @@ public class Constants {
     public static final int MAX_LIMIT = 99999;
 
     //Query Params
+    public static final String OBSERVATION = "Observation";
+    public static final String PERFORMER_PARAM = "performer=RelatedPerson/%s";
+    public static final String DATE_PARAM_ASC = "_sort=-date";
+    public static final String COUNT_PARAM = "_count=%s";
+    public static final String OFFSET_PARAM = "_getpagesoffset=%s";
+    public static final String CODE_PARAM = "code=%s";
+    public static final String TOTAL_COUNT_PARAM = "_summary=count";
+    public static final String IDENTIFIER_PARAM = "identifier=%s";
+    public static final String ENCOUNTER_PARAM = "encounter=%s";
+
     public static final String PATIENT_LIST_PARAMS = "ServiceRequest?_include=ServiceRequest" +
             ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s&subject.active=true&_sort=-subject";
     public static final String PATIENT_TOTAL_PARAMS = "ServiceRequest?priority=urgent&_elements=subject" +
@@ -694,6 +704,10 @@ public class Constants {
     public static final String MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE = "medicalreviewvisit";
     public static final String KEY_ENCOUNTER_REFERENCE = "encounterReference";
     public static final String NCD_MEDICAL_REVIEWED = "NCDMedicalReviewed";
+
+    // threshold limits
+    public static final int BP_THRESHOLD_SYSTOLIC = 140;
+    public static final int BP_THRESHOLD_DIASTOLIC = 90;
 
     private Constants() {
 

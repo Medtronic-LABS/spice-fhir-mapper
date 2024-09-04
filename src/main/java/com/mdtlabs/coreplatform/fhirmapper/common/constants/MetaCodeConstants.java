@@ -23,6 +23,7 @@ public class MetaCodeConstants {
     public static final String RISK_DETAILS = "Risk Details";
     public static final String PULSE = "Pulse";
     public static final String PULSE_KEY = "pulse";
+    public static final String BLOOD_PRESSURE_KEY = "bloodPressure";
     public static final String BLOOD_GLUCOSE = "bloodGlucose";
     public static final String HBA1c = "hba1c";
 

@@ -1,11 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateTimeType;
@@ -15,8 +14,12 @@ import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.Date;
-import java.util.Objects;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -74,6 +77,7 @@ public class BloodGlucoseConverter {
         } else {
             effectiveDateTime = new DateTimeType(new Date());
         }
+        glucoseLogObservation.setEffective(effectiveDateTime);
 
         if (Objects.nonNull(glucoseLogDTO.getLastMealTime())) {
             Observation.ObservationComponentComponent lastMealTimeObservation =
@@ -94,7 +98,6 @@ public class BloodGlucoseConverter {
             setDiabetesSymptoms(glucoseLogObservation, glucoseLogDTO);
         }
 
-        glucoseLogObservation.setEffective(effectiveDateTime);
         return glucoseLogObservation;
     }
 
@@ -170,4 +173,89 @@ public class BloodGlucoseConverter {
             observation.addComponent(symptomComponent);
         }
     }
+
+    /**
+     * Converts the given observation to the glucose log information.
+     *
+     * @param observation the blood glucose log observation
+     * @return GlucoseLogDTO
+     */
+    public GlucoseLogDTO convertObservationToGlucoseLogDTO(Observation observation) {
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        for (Coding coding : observation.getCode().getCoding()) {
+            if (FhirConstants.FBS_LOINC_CODE.equalsIgnoreCase(coding.getCode())
+                    || FhirConstants.RBS_LOINC_CODE.equalsIgnoreCase(coding.getCode())) {
+                glucoseLogDTO.setGlucoseType(coding.getDisplay());
+            }
+        }
+        if (Objects.nonNull(observation.getValueQuantity())) {
+            glucoseLogDTO.setGlucoseUnit(observation.getValueQuantity().getUnit());
+            glucoseLogDTO.setGlucoseValue(Double.parseDouble(observation.getValueQuantity().getValue().toString()));
+        }
+        List<DiabetesDTO> diabetesDTOS = new ArrayList<>();
+        for (Observation.ObservationComponentComponent observationComponent : observation.getComponent()) {
+            setComponents(glucoseLogDTO, diabetesDTOS, observationComponent);
+        }
+        glucoseLogDTO.setDiabetes(diabetesDTOS);
+
+        if (Objects.nonNull(observation.getEffectiveDateTimeType())) {
+            glucoseLogDTO.setGlucoseDateTime(observation.getEffectiveDateTimeType().getValue());
+        }
+        glucoseLogDTO.setCreatedAt(observation.getMeta().getLastUpdated());
+        glucoseLogDTO.setEncounterId(fhirUtils.getIdFromReference(observation.getEncounter().getReference()));
+        return glucoseLogDTO;
+    }
+
+    /**
+     * Set the component of the glucose log
+     *
+     * @param glucoseLogDTO the glucose log to set the component
+     * @param diabetesDTOS diabetes dto
+     * @param observationComponent the component to set into the glucose log
+     */
+    private void setComponents(GlucoseLogDTO glucoseLogDTO, List<DiabetesDTO> diabetesDTOS,
+                               Observation.ObservationComponentComponent observationComponent) {
+        switch (observationComponent.getCode().getText()) {
+            case MetaCodeConstants.HBA1c -> {
+                glucoseLogDTO.setHba1cUnit(observationComponent.getValueQuantity().getUnit());
+                glucoseLogDTO.setHba1c(Double.parseDouble(
+                        observationComponent.getValueQuantity().getValue().toString()));
+            }
+            case MetaCodeConstants.LAST_MEAL_TIME_KEY ->
+                    glucoseLogDTO.setLastMealTime(observationComponent.getValueDateTimeType().getValue());
+            case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY ->
+                    glucoseLogDTO.setIsBeforeDiabetesDiagnosis(true);
+            case MetaCodeConstants.FREQUENT_URINATION_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.FREQUENT_URINATION));
+            case MetaCodeConstants.EXCESSIVE_THIRST_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.EXCESSIVE_THIRST));
+            case MetaCodeConstants.SIGNIFICANT_HUNGER_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.SIGNIFICANT_HUNGER));
+            case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND));
+            case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY));
+            case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS));
+            case MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.UNPLANNED_WEIGHT_LOSS));
+            case MetaCodeConstants.NO_SYMPTOMS_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.NO_SYMPTOMS));
+            case MetaCodeConstants.OTHER_KEY ->
+                    diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.OTHER));
+        }
+    }
+
+    /**
+     * Construct the diabetes dto
+     *
+     * @param name name of the diabetes
+     * @return DiabetesDTO
+     */
+    private DiabetesDTO constructDiabetesDTO(String name) {
+        DiabetesDTO diabetesDTO = new DiabetesDTO();
+        diabetesDTO.setName(name);
+        return diabetesDTO;
+    }
+
 }

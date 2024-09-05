@@ -708,6 +708,17 @@ public class Constants {
     // threshold limits
     public static final int BP_THRESHOLD_SYSTOLIC = 140;
     public static final int BP_THRESHOLD_DIASTOLIC = 90;
+    public static final int FBS_MMOL_L = 7;
+    public static final int RBS_MMOL_L = 11;
+    public static final int FBS_MG_DL = 126;
+    public static final int RBS_MG_DL = 198;
+
+    // units & metrics
+    public static final String RBS = "rbs";
+    public static final String FBS = "fbs";
+    public static final String UNIT = "unit";
+    public static final String GLUCOSE_UNIT_MG_DL = "mg/dL";
+    public static final String GLUCOSE_UNIT_MMOL_L = "mmol/L";
 
     private Constants() {
 

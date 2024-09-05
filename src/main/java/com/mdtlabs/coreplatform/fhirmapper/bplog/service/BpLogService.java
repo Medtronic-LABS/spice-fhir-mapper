@@ -16,8 +16,8 @@ public interface BpLogService {
     /**
      * Gets bp log information by patient id
      *
-     * @param patientBpLogsRequestDto - request dto
+     * @param patientBpLogRequestData patient bp log request dto
      * @return PatientBpLogsDto
      */
-    PatientBpLogsDTO getPatientBpLogsWithSymptoms(RequestDTO patientBpLogsRequestDto);
+    PatientBpLogsDTO getPatientBpLogsWithSymptoms(RequestDTO patientBpLogRequestData);
 }

@@ -48,27 +48,27 @@ public class BpLogServiceImpl implements BpLogService {
     /**
      * {@inheritDoc}
      */
-    public PatientBpLogsDTO getPatientBpLogsWithSymptoms(RequestDTO requestData) {
+    public PatientBpLogsDTO getPatientBpLogsWithSymptoms(RequestDTO patientBpLogRequestData) {
         Logger.logInfo("In BpLogServiceImpl, get patient bp log value with symptoms");
         fhirUtils.initiateCodesMap();
-        Bundle bundle = restApiUtil.getBatchRequest(constructBpLogObservationUrl(requestData));
-        return constructPatientBpLogDTO(requestData, bundle);
+        Bundle bundle = restApiUtil.getBatchRequest(constructBpLogObservationUrl(patientBpLogRequestData));
+        return constructPatientBpLogDTO(patientBpLogRequestData, bundle);
     }
 
     /**
      * Construct the {@link PatientBpLogsDTO} which contains the patient bp log history.
      *
-     * @param requestData the request data to construct the patient bp log.
+     * @param patientBpLogRequestData the request data to construct the patient bp log.
      * @param bundle the bundle containing the patient bp log history as a Observations entries
      * @return PatientBpLogsDTO
      */
-    private PatientBpLogsDTO constructPatientBpLogDTO(RequestDTO requestData, Bundle bundle) {
+    private PatientBpLogsDTO constructPatientBpLogDTO(RequestDTO patientBpLogRequestData, Bundle bundle) {
         PatientBpLogsDTO bpLogsDTO = new PatientBpLogsDTO();
         constructBpLogListDTO(bpLogsDTO, bundle);
-        setLatestBpLogSymptom(bpLogsDTO, requestData);
-        setTotalCount(bpLogsDTO, requestData);
-        bpLogsDTO.setLimit(requestData.getLimit());
-        bpLogsDTO.setSkip(requestData.getSkip());
+        setLatestBpLogSymptom(bpLogsDTO, patientBpLogRequestData);
+        setTotalCount(bpLogsDTO, patientBpLogRequestData);
+        bpLogsDTO.setLimit(patientBpLogRequestData.getLimit());
+        bpLogsDTO.setSkip(patientBpLogRequestData.getSkip());
         bpLogsDTO.setBpThreshold(Map.of(Constants.SYSTOLIC, Constants.BP_THRESHOLD_SYSTOLIC, Constants.DIASTOLIC,
                 Constants.BP_THRESHOLD_DIASTOLIC));
         return bpLogsDTO;
@@ -78,15 +78,15 @@ public class BpLogServiceImpl implements BpLogService {
      * Set the total count of the patient blood pressure observations.
      *
      * @param bpLogsDTO bpLogsDTO to set the total count of the patient blood pressure
-     * @param requestData RequestDTO to get the total count of the patient blood pressure
+     * @param patientBpLogRequestData RequestDTO to get the total count of the patient blood pressure
      */
-    private void setTotalCount(PatientBpLogsDTO bpLogsDTO, RequestDTO requestData) {
+    private void setTotalCount(PatientBpLogsDTO bpLogsDTO, RequestDTO patientBpLogRequestData) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
                 String.format(Constants.CODE_PARAM, StringUtil.concatString(
                         fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getSystem(),
                         Constants.VERTICAL_BAR,
                         fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getCode())),
-                Constants.AND, String.format(Constants.PERFORMER_PARAM, requestData.getMemberId()), Constants.AND,
+                Constants.AND, String.format(Constants.PERFORMER_PARAM, patientBpLogRequestData.getMemberId()), Constants.AND,
                 Constants.TOTAL_COUNT_PARAM);
         Logger.logInfo("Observation count url : \n" + url);
         Bundle bundle = restApiUtil.getBatchRequest(url);
@@ -97,10 +97,10 @@ public class BpLogServiceImpl implements BpLogService {
      * Construct and set the latest symptom information.
      *
      * @param patientBpLogs patient bp log information
-     * @param requestData RequestDTO  to retrieve patient bp log information.
+     * @param patientBpLogRequestData RequestDTO  to retrieve patient bp log information.
      */
-    private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO requestData) {
-        if (Constants.ZERO == requestData.getSkip() && requestData.isLatestRequired()) {
+    private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO patientBpLogRequestData) {
+        if (Constants.ZERO == patientBpLogRequestData.getSkip() && patientBpLogRequestData.isLatestRequired()) {
             Bundle bundle = restApiUtil.getBatchRequest(
                     constructBpLogSymptomObservationUrl(patientBpLogs.getBpLogList().getFirst()));
             patientBpLogs.setLatestBpLog(patientBpLogs.getBpLogList().getFirst());
@@ -139,18 +139,18 @@ public class BpLogServiceImpl implements BpLogService {
     /**
      * Construct the bp log observation url based on the request data.
      *
-     * @param requestData the request data to construct the bp log observation url.
+     * @param patientBpLogRequestData the request data to construct the bp log observation url.
      * @return the bp log observation url.
      */
-    private String constructBpLogObservationUrl(RequestDTO requestData) {
+    private String constructBpLogObservationUrl(RequestDTO patientBpLogRequestData) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
                 String.format(Constants.CODE_PARAM, StringUtil.concatString(
                         fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getSystem(),
                         Constants.VERTICAL_BAR,
                         fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getCode())),
-                Constants.AND, String.format(Constants.PERFORMER_PARAM, requestData.getMemberId()), Constants.AND,
-                Constants.DATE_PARAM_ASC, Constants.AND, String.format(Constants.COUNT_PARAM, requestData.getLimit()),
-                Constants.AND, String.format(Constants.OFFSET_PARAM, requestData.getSkip()));
+                Constants.AND, String.format(Constants.PERFORMER_PARAM, patientBpLogRequestData.getMemberId()), Constants.AND,
+                Constants.DATE_PARAM_ASC, Constants.AND, String.format(Constants.COUNT_PARAM, patientBpLogRequestData.getLimit()),
+                Constants.AND, String.format(Constants.OFFSET_PARAM, patientBpLogRequestData.getSkip()));
         Logger.logInfo("Constructed observation url for blood pressure : \n" + url);
         return url;
     }

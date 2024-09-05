@@ -350,7 +350,7 @@ public class Constants {
     public static final String REFERRED = "Referred";
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
-    public static final String POSTPARTUM_DISPLAYNAME = "Post partum";
+    public static final String POSTPARTUM_DISPLAYNAME = "Post Partum";
     public static final String POSTNATAL = "Postnatal";
     public static final String POST_NATAL = "Post Natal";
     public static final String NEONATE = "Neonate";

@@ -247,6 +247,8 @@ public class FhirAssessmentMapper {
         }
         String onTreateMentDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.ON_TREATMENT.toLowerCase());
         String recoveredDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RECOVERED.toLowerCase());
+        pregnancyStatus = !Objects.isNull(pregnancyStatus) ?
+                Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnancyStatus.toLowerCase()) : pregnancyStatus;
 
         statusList.add(Map.of(Constants.VALUE, Constants.ON_TREATMENT, Constants.NAME,
                 Objects.isNull(pregnancyStatus) ? onTreateMentDisplayName :

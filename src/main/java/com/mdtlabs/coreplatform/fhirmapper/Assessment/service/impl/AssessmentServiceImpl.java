@@ -344,8 +344,8 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private Observation createSymptomObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
         Observation observation =  null;
-        if (Objects.nonNull(assessmentDTO.getSymptomDTOS())) {
-            observation = symptomConverter.createSymptomObservation(assessmentDTO.getSymptomDTOS(), assessmentDTO.getAssessmentTakenOn());
+        if (Objects.nonNull(assessmentDTO.getNcdSymptoms())) {
+            observation = symptomConverter.createSymptomObservation(assessmentDTO.getNcdSymptoms(), assessmentDTO.getAssessmentTakenOn());
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.SYMPTOM);
         }

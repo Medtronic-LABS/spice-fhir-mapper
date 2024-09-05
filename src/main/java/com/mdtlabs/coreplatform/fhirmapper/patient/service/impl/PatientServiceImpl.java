@@ -36,6 +36,7 @@ import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
@@ -1626,12 +1627,12 @@ public class PatientServiceImpl implements PatientService {
     /**
      * {@inheritDoc}
      */
-    public SearchPatientsResponseDTO searchPatients(SearchPatientsRequestDTO requestDTO) {
+    public Map<String, Object> searchPatients(PatientRequestDTO requestDTO) {
         String searchRelatedPersonDetails = String.format(
                 Constants.SEARCH_RELATED_PERSON_DETAILS,
                 FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText());
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
-        SearchPatientsResponseDTO searchPatientsResponseDTO = new SearchPatientsResponseDTO();
+        Map<String, Object> response = new HashMap<>();
         List<PatientDetailsResponseDTO> searchPersonDetails = new ArrayList<>();
         PersonDetailsDTO PersonDetailsDTO;
 
@@ -1639,13 +1640,12 @@ public class PatientServiceImpl implements PatientService {
             PersonDetailsDTO = processSearchPatientDetails(bundle);
             searchPersonDetails.add(
                     searchPersonDetailsConverter.constructSearchPersonDetails(PersonDetailsDTO, "test"));
-            searchPersonDetails.add(
-                    searchPersonDetailsConverter.constructSearchPersonDetails(PersonDetailsDTO, "test"));
-            searchPatientsResponseDTO.setPatientList(searchPersonDetails);
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getSearchText());
         }
-        return searchPatientsResponseDTO;
+        response.put(Constants.PATIENT_LIST, searchPersonDetails);
+        response.put(Constants.REFERENCE_PATIENT_ID, null);
+        return response;
     }
 
     /**
@@ -1704,6 +1704,8 @@ public class PatientServiceImpl implements PatientService {
                 personDetailsDTO.setMentalHealth(questionnaireResponseResource);
             } else if (resource instanceof  Patient patientResource) {
                 personDetailsDTO.setPatient(patientResource);
+            } else if (resource instanceof Location locationResource) {
+                personDetailsDTO.setLocation(locationResource);
             }
         }
         return personDetailsDTO;

@@ -260,7 +260,7 @@ public class PatientController {
      * @return SearchPatientsResponseDTO entity contains searched patients details
      */
     @PostMapping("/ncd-search")
-    public SearchPatientsResponseDTO searchPatients(@RequestBody SearchPatientsRequestDTO request) {
+    public Map<String, Object> searchPatients(@RequestBody PatientRequestDTO request) {
         return patientService.searchPatients(request);
     }
 
@@ -271,7 +271,7 @@ public class PatientController {
      * @return SearchPatientsResponseDTO entity contains searched patients details
      */
     @PostMapping("/ncd-list")
-    public SearchPatientsResponseDTO getPatients(@RequestBody SearchPatientsRequestDTO request) {
+    public Map<String, Object> getPatients(@RequestBody PatientRequestDTO request) {
         return patientService.searchPatients(request);
     }
 }

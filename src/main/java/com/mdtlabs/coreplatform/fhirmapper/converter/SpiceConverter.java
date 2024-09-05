@@ -370,7 +370,7 @@ public class SpiceConverter {
         bioDataDTO.setFirstName(relatedPerson.getName().getFirst().getGiven().getFirst().getValue());
         bioDataDTO.setLastName(relatedPerson.getName().getFirst().getGiven().getLast().getValue());
 
-        if (Constants.THREE < relatedPerson.getName().getFirst().getGiven().size()) {
+        if (Constants.TWO < relatedPerson.getName().getFirst().getGiven().size()) {
             bioDataDTO.setMiddleName(relatedPerson.getName().getFirst()
                     .getGiven().get(Constants.ONE).getValue());
         }

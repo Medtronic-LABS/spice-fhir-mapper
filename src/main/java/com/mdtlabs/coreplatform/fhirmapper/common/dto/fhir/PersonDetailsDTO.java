@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir;
 
 import lombok.Data;
 
+import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -22,4 +23,5 @@ public class PersonDetailsDTO {
     private Observation pregnancyObservation;
     private Observation riskDetailsObservation;
     private QuestionnaireResponse mentalHealth;
+    private Location location;
 }

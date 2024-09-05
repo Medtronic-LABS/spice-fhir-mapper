@@ -71,7 +71,7 @@ public class AssessmentDTO {
 
     private PregnancyAncDTO pregnancyAnc;
 
-    private List<SymptomDTO> symptomDTOS;
+    private List<SymptomDTO> ncdSymptoms;
 
     private List<ComplianceDTO> compliance;
 

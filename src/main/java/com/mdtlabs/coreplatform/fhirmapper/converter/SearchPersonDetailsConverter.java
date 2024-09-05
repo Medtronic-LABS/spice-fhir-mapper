@@ -52,7 +52,7 @@ public class SearchPersonDetailsConverter {
         if (Objects.nonNull(observation)) {
             BpLogDTO bpLogDTO = new BpLogDTO();
             spiceConverter.setBpLogDTO(observation, bpLogDTO);
-            patientDetailsResponseDTO.setBpLogDetails(bpLogDTO);
+            patientDetailsResponseDTO.setBpLogDetails(bpLogDTO.getBpLogDetails());
             patientDetailsResponseDTO.setIsHtnDiagnosis(bpLogDTO.getIsBeforeHtnDiagnosis());
             patientDetailsResponseDTO.setAvgSystolic(bpLogDTO.getAvgSystolic());
             patientDetailsResponseDTO.setAvgDiastolic(bpLogDTO.getAvgDiastolic());
@@ -92,7 +92,6 @@ public class SearchPersonDetailsConverter {
                                         Observation observation) {
         if (Objects.nonNull(observation)) {
             PregnancyAncDTO pregnancyAncDTO = new PregnancyAncDTO();
-            patientDetailsResponseDTO.setPregnancyAncDetails(pregnancyAncDTO);
             spiceConverter.setPregnancyDetails(observation, pregnancyAncDTO);
             this.setPregnancyDetails(patientDetailsResponseDTO, pregnancyAncDTO);
         }
@@ -154,6 +153,7 @@ public class SearchPersonDetailsConverter {
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
         boolean isAssessment = type.equalsIgnoreCase(Constants.ASSESSMENT);
+        boolean isEnrollment = type.equalsIgnoreCase(Constants.ENROLLMENT);
 
         spiceConverter.setRegularSmokerDetails(patientDetailsDTO.getRegularSmokerObservation(), bioMetricsDTO);
         spiceConverter.setBmiDetails(patientDetailsDTO.getBmiObservation(), bioMetricsDTO);
@@ -165,6 +165,10 @@ public class SearchPersonDetailsConverter {
             this.setSearchPersonBioDataDetails(patientDetailsResponseDTO, bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioMetricsDetails(patientDetailsResponseDTO, bioMetricsDTO);
             patientDetailsResponseDTO.setId(Long.valueOf(patientDetailsDTO.getRelatedPerson().getIdPart()));
+        }
+
+        if (Objects.nonNull(patientDetailsDTO.getLocation())) {
+            patientDetailsResponseDTO.setLandmark(patientDetailsDTO.getLocation().getName());
         }
 
         if (Objects.nonNull(patientDetailsDTO.getPatient())) {
@@ -180,17 +184,23 @@ public class SearchPersonDetailsConverter {
             return patientDetailsResponseDTO;
         }
 
-        if (isAssessment &&
-                !isEffectiveDateTimeWithinLast24Hours(patientDetailsDTO.getBpObservation())) {
-            return patientDetailsResponseDTO;
-        }
-
-        this.setBpLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBpObservation());
-        this.setGlucoseLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBgObservation());
         this.setPregnancyAncDetails(patientDetailsResponseDTO, patientDetailsDTO.getPregnancyObservation());
         this.setSuicideDetails(patientDetailsResponseDTO, patientDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsResponseDTO, patientDetailsDTO.getSubstanceAbuseObservation());
         this.setRiskDetails(patientDetailsResponseDTO, patientDetailsDTO.getRiskDetailsObservation());
+
+        if (isAssessment || isEnrollment) {
+            if (isEffectiveDateTimeWithinLast24Hours(patientDetailsDTO.getBpObservation())) {
+                this.setBpLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBpObservation());
+            }
+            if (isEffectiveDateTimeWithinLast24Hours(patientDetailsDTO.getBgObservation())) {
+                this.setGlucoseLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBgObservation());
+            }
+        } else {
+            this.setGlucoseLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBgObservation());
+            this.setBpLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBpObservation());
+        }
+
         return patientDetailsResponseDTO;
     }
 

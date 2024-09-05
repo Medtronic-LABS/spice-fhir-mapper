@@ -280,5 +280,5 @@ public interface PatientService {
      * @param request - SearchPatientsRequestDTO Entity
      * @return SearchPatientsResponseDTO entity contains searched patients details
      */
-    SearchPatientsResponseDTO searchPatients(SearchPatientsRequestDTO request);
+    Map<String, Object> searchPatients(PatientRequestDTO request);
 }

@@ -48,7 +48,7 @@ public class BioMetricsDTO {
     }
 
     public Integer getAge() {
-        if (Objects.nonNull(this.age) && Objects.nonNull(this.dateOfBirth)) {
+        if (Objects.isNull(this.age) && Objects.nonNull(this.dateOfBirth)) {
             Calendar birthCalendar = Calendar.getInstance();
             Calendar currentCalendar = Calendar.getInstance();
             birthCalendar.setTime(this.dateOfBirth);

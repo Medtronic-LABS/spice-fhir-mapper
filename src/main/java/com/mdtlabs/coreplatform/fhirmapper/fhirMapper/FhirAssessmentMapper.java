@@ -1,13 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import io.micrometer.common.util.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -203,9 +203,15 @@ public class FhirAssessmentMapper {
         String mappedStatus = null;
         if (!Objects.isNull(status)) {
             String iccmStatus = extractStatus(status, Constants.PREGNANCY_STATUS);
-            String preganantStatus = extractStatus(status, Constants.PATIENT_STATUS_LIST);
-            mappedStatus = setIccmStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(iccmStatus.toLowerCase()),
-                    Constants.PATIENT_STATUS_DISPLAY_NAMES.get(preganantStatus.toLowerCase()));
+            String pregnantStatus = extractStatus(status, Constants.PATIENT_STATUS_LIST);
+            if (StringUtils.isEmpty(iccmStatus) && !Objects.isNull(pregnantStatus)) {
+                mappedStatus = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnantStatus.toLowerCase());
+            } else if (StringUtils.isEmpty(pregnantStatus) && !Objects.isNull(iccmStatus)) {
+                mappedStatus = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(iccmStatus.toLowerCase());
+            } else {
+                mappedStatus = setIccmStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(iccmStatus.toLowerCase()),
+                        Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnantStatus.toLowerCase()));
+            }
         }
         return mappedStatus;
     }

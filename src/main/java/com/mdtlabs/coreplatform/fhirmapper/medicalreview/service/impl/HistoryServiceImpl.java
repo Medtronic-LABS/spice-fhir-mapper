@@ -256,8 +256,8 @@ public class HistoryServiceImpl implements HistoryService {
         medicalReviewHistory.setId(encounter.getIdPart());
         encounter.getIdentifier().forEach(identifier -> {
             setMedicalReviewHistoryTypeDetails(medicalReviewHistory, identifier, encounter, requestDTO, isPncHistory);
-            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                medicalReviewHistory.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue()));
+            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())  && !Objects.isNull(identifier.getValue())) {
+                medicalReviewHistory.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
             }
         });
     }

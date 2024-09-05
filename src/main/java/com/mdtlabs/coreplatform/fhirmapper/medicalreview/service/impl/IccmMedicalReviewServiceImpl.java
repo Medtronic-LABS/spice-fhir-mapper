@@ -626,8 +626,8 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                     } else if (ResourceType.Encounter.equals(resource.getResource().getResourceType())) {
                         Encounter encounter = (Encounter) resource.getResource();
                         encounter.getIdentifier().forEach(identifier -> {
-                            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                                response.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue()));
+                            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())  && !Objects.isNull(identifier.getValue())) {
+                                response.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
                             }
                         });
                     } else if (ResourceType.Patient.equals(resource.getResource().getResourceType())) {

@@ -350,15 +350,20 @@ public class Constants {
     public static final String REFERRED = "Referred";
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
+    public static final String POSTPARTUM_DISPLAYNAME = "Post partum";
     public static final String POSTNATAL = "Postnatal";
     public static final String POST_NATAL = "Post Natal";
     public static final String NEONATE = "Neonate";
     public static final String LACTATING = "Lactating";
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
-            Constants.LACTATING);
-    public static final Map<String, String> PATIENT_STATUS_DISPLAY_NAMES = Map.of(Constants.ON_TREATMENT,
-            Constants.ON_TREATMENT_DISPLAY, Constants.RECOVERED, Constants.RECOVERED, Constants.REFERRED,
-            Constants.REFERRED);
+            Constants.LACTATING, Constants.POSTPARTUM_DISPLAYNAME);
+    public static final List<String> PATIENT_STATUS_LIST = List.of(Constants.ON_TREATMENT, Constants.RECOVERED,
+            Constants.REFERRED, Constants.ON_TREATMENT_DISPLAY);
+    public static final Map<String, String> PATIENT_STATUS_DISPLAY_NAMES = Map.of(Constants.ON_TREATMENT.toLowerCase(),
+            Constants.ON_TREATMENT_DISPLAY, Constants.RECOVERED.toLowerCase(), Constants.RECOVERED,
+            Constants.REFERRED.toLowerCase(), Constants.REFERRED, Constants.PREGNANCY.toLowerCase(),
+            Constants.PREGNANCY, Constants.POSTPARTUM.toLowerCase(), Constants.POSTPARTUM_DISPLAYNAME,
+            Constants.LACTATING.toLowerCase(), Constants.LACTATING);
 
     public static final String DATE = "date";
     public static final String ACTIVE = "active";

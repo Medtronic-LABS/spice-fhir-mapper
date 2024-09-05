@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -171,7 +172,7 @@ public class FhirAssessmentMapper {
                 for (Identifier identifier : identifiers) {
                     if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                         String iccmStatus = !Objects.isNull(identifier.getValue()) ?
-                                getIccmStatus(identifier.getValue(), Constants.PREGNANCY_STATUS) : null;
+                                extractStatus(identifier.getValue(), Constants.PREGNANCY_STATUS) : null;
                         identifier.setValue(setIccmStatus(iccmStatus, Constants.PREGNANCY));
                     }
                 }
@@ -189,7 +190,24 @@ public class FhirAssessmentMapper {
     public String setIccmStatus(String iccmStatus, String status) {
         return !Objects.isNull(iccmStatus) && !iccmStatus.isEmpty() ?
                 StringUtil.concatString(status, Constants.COMMA, Constants.EMPTY_SPACE,
-                        Constants.PATIENT_STATUS_DISPLAY_NAMES.get(iccmStatus)) : status;
+                        iccmStatus) : status;
+    }
+
+    /***
+     * Covert patient status to display format
+     *
+     * @param status patient status
+     * @return status value
+     */
+    public String changePatientStatusToDisplayFormat(String status) {
+        String mappedStatus = null;
+        if (!Objects.isNull(status)) {
+            String iccmStatus = extractStatus(status, Constants.PREGNANCY_STATUS);
+            String preganantStatus = extractStatus(status, Constants.PATIENT_STATUS_LIST);
+            mappedStatus = setIccmStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(iccmStatus.toLowerCase()),
+                    Constants.PATIENT_STATUS_DISPLAY_NAMES.get(preganantStatus.toLowerCase()));
+        }
+        return mappedStatus;
     }
 
 
@@ -199,16 +217,16 @@ public class FhirAssessmentMapper {
      * @param status status
      * @return currentIccm status
      */
-    public String getIccmStatus(String status, List<String> skipStatus) {
+    public String extractStatus(String status, List<String> skipStatus) {
         String[] currentStatus = status.split(Constants.COMMA);
-        String iccmStatus = Constants.EMPTY_STRING;
+        String extractedStatus = Constants.EMPTY_STRING;
         for (String statusValue : currentStatus) {
             if (!skipStatus.contains(statusValue)) {
-                iccmStatus = statusValue;
+                extractedStatus = statusValue;
                 break;
             }
         }
-        return iccmStatus.trim();
+        return extractedStatus.replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING);
     }
 
     /**
@@ -224,11 +242,11 @@ public class FhirAssessmentMapper {
                 .findFirst().orElse(null);
         String pregnancyStatus = null;
         if (Objects.nonNull(identifier) && Objects.nonNull(identifier.getValue())) {
-            pregnancyStatus = getIccmStatus(identifier.getValue(),
-                    List.of(Constants.REFERRED, Constants.ON_TREATMENT, Constants.RECOVERED));
+            pregnancyStatus = extractStatus(identifier.getValue(),
+                    Constants.PATIENT_STATUS_LIST);
         }
-        String onTreateMentDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.ON_TREATMENT);
-        String recoveredDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RECOVERED);
+        String onTreateMentDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.ON_TREATMENT.toLowerCase());
+        String recoveredDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RECOVERED.toLowerCase());
 
         statusList.add(Map.of(Constants.VALUE, Constants.ON_TREATMENT, Constants.NAME,
                 Objects.isNull(pregnancyStatus) ? onTreateMentDisplayName :
@@ -964,11 +982,9 @@ public class FhirAssessmentMapper {
         referralTicketDTO.setId(id);
         referralTicketDTO.setReferredReason(serviceRequest.getPatientInstruction());
         referralTicketDTO.setReferredDate(serviceRequest.getAuthoredOn());
-        referralTicketDTO.setPatientStatus(!serviceRequest.getIdentifier().isEmpty()
-                ? serviceRequest.getIdentifier().getFirst().getValue() : null);
         serviceRequest.getIdentifier().forEach(identifier -> {
             if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
-                referralTicketDTO.setPatientStatus(identifier.getValue());
+                referralTicketDTO.setPatientStatus(changePatientStatusToDisplayFormat(identifier.getValue()));
             }
         });
         Practitioner practitioner = userService.getUserById(

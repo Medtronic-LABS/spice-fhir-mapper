@@ -359,8 +359,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         .getSubject().getReference().replaceAll(
                                 Constants.FHIR_RESOURCE_PATIENT.concat(Constants.FORWARD_SLASH), Constants.EMPTY_STRING));
                 encounter.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                        pncMotherMedicalReviewDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue()));
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())  && !Objects.isNull(identifier.getValue())) {
+                        pncMotherMedicalReviewDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
                     } else if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
                         pncMotherMedicalReviewDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
                     }

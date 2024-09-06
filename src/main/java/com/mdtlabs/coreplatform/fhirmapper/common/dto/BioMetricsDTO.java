@@ -30,9 +30,9 @@ public class BioMetricsDTO {
 
     private Boolean isRegularSmoker = false;
 
-    private Boolean isPregnant = false;
+    private Boolean isPregnant;
 
-    private Boolean isphysicallyActive = false;
+    private Boolean isphysicallyActive;
 
     private boolean isFamilyDiabetesHistory;
 

@@ -73,8 +73,19 @@ public class SearchPersonDetailsConverter {
         if (Objects.nonNull(observation)) {
             GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
             spiceConverter.setGlucoseLogDTO(observation, glucoseLogDTO);
-            patientDetailsResponseDTO.setGlucoseLogDetails(glucoseLogDTO);
+            patientDetailsResponseDTO.setGlucoseUnit(glucoseLogDTO.getGlucoseUnit());
+            patientDetailsResponseDTO.setGlucoseType(glucoseLogDTO.getGlucoseType());
+            if (Constants.ZERO_DOUBLE < glucoseLogDTO.getGlucoseValue()) {
+                patientDetailsResponseDTO.setGlucoseValue(glucoseLogDTO.getGlucoseValue());
+                patientDetailsResponseDTO.setGlucoseDateTime(glucoseLogDTO.getGlucoseDateTime());
+            }
+            patientDetailsResponseDTO.setHba1c(glucoseLogDTO.getHba1c());
+            patientDetailsResponseDTO.setHba1cUnit(glucoseLogDTO.getHba1cUnit());
+            patientDetailsResponseDTO.setHba1cDateTime(glucoseLogDTO.getHba1cDateTime());
             patientDetailsResponseDTO.setIsDiabetesDiagnosis(glucoseLogDTO.getIsBeforeDiabetesDiagnosis());
+            patientDetailsResponseDTO.setLastMealTime(glucoseLogDTO.getLastMealTime());
+            patientDetailsResponseDTO.setDiabetes(glucoseLogDTO.getDiabetes());
+            patientDetailsResponseDTO.setDiabetesOtherSymptoms(glucoseLogDTO.getDiabetesOtherSymptoms());
         }
     }
 

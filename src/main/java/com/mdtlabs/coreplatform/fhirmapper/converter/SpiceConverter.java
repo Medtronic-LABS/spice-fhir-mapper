@@ -113,6 +113,8 @@ public class SpiceConverter {
         if (Objects.nonNull(observation) && Objects.nonNull(observation.getCode()) &&
                 !observation.getCode().getCoding().isEmpty()) {
             bioMetricsDTO.setIsRegularSmoker(true);
+        } else {
+            bioMetricsDTO.setIsRegularSmoker(false);
         }
     }
 
@@ -189,9 +191,12 @@ public class SpiceConverter {
                 glucoseLogDTO.setIsBeforeDiabetesDiagnosis(true);
             }
         }
-        glucoseLogDTO.setGlucose(observation.getValueQuantity().getValue().doubleValue());
+
+        if (Objects.nonNull(observation.getValueQuantity().getValue())) {
+            glucoseLogDTO.setGlucoseValue(observation.getValueQuantity().getValue().doubleValue());
+            glucoseLogDTO.setGlucoseDateTime(observation.getEffectiveDateTimeType().getValue());
+        }
         glucoseLogDTO.setGlucoseUnit(observation.getValueQuantity().getUnit());
-        glucoseLogDTO.setGlucoseDateTime(observation.getEffectiveDateTimeType().getValue());
 
         List<DiabetesDTO> diabetesDTOS = new ArrayList<>();
         for (Observation.ObservationComponentComponent component : observation.getComponent()) {
@@ -200,6 +205,10 @@ public class SpiceConverter {
             if (Objects.nonNull(diabetesDTO.getName())) {
                 diabetesDTOS.add(diabetesDTO);
             }
+        }
+
+        if (Objects.nonNull(glucoseLogDTO.getHba1c())) {
+            glucoseLogDTO.setHba1cDateTime(observation.getEffectiveDateTimeType().getValue());
         }
         glucoseLogDTO.setDiabetes(diabetesDTOS);
     }

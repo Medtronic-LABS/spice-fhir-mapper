@@ -50,16 +50,18 @@ public class BloodGlucoseConverter {
         DateTimeType effectiveDateTime;
         String loincCode = null;
 
-        if (FhirConstants.FBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
-            loincCode = FhirConstants.FBS_LOINC_CODE;
+        if (Objects.nonNull(glucoseLogDTO.getGlucoseType())) {
+            if (FhirConstants.FBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
+                loincCode = FhirConstants.FBS_LOINC_CODE;
+            }
+            if (FhirConstants.RBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
+                loincCode = FhirConstants.RBS_LOINC_CODE;
+            }
+            glucoseLogObservation.getCode().addCoding()
+                    .setSystem(FhirConstants.LIONIC_ORG_URL)
+                    .setCode(loincCode)
+                    .setDisplay(glucoseLogDTO.getGlucoseType());
         }
-        if (FhirConstants.RBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
-            loincCode = FhirConstants.RBS_LOINC_CODE;
-        }
-        glucoseLogObservation.getCode().addCoding()
-                .setSystem(FhirConstants.LIONIC_ORG_URL)
-                .setCode(loincCode)
-                .setDisplay(glucoseLogDTO.getGlucoseType());
         glucoseLogObservation.getCode().addCoding(
                 fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE).getCoding().get(0));
         Quantity glucoseQuantity = new Quantity();

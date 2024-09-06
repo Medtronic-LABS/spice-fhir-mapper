@@ -1630,7 +1630,8 @@ public class PatientServiceImpl implements PatientService {
     public Map<String, Object> searchPatients(PatientRequestDTO requestDTO) {
         String searchRelatedPersonDetails = String.format(
                 Constants.SEARCH_RELATED_PERSON_DETAILS,
-                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText());
+                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText(),
+                requestDTO.getSkip());
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
         Map<String, Object> response = new HashMap<>();
         List<PatientDetailsResponseDTO> searchPersonDetails = new ArrayList<>();

@@ -355,7 +355,8 @@ public class HistoryServiceImpl implements HistoryService {
                 medicalReviewHistory.setReviewDetails(pncMedicalReviewDTO.getPncChild());
             }
         }
-        medicalReviewHistory.setNextVisitDate(getServiceRequestByEncounterId(pncMedicalReviewDTO.getPncMother().getId()).getOccurrenceDateTimeType().getValue());
+        ServiceRequest serviceRequest = getServiceRequestByEncounterId(pncMedicalReviewDTO.getPncMother().getId());
+        medicalReviewHistory.setNextVisitDate(Objects.nonNull(serviceRequest) ? serviceRequest.getOccurrenceDateTimeType().getValue() : null);
         medicalReviewHistory.setType(identifier.getValue());
     }
 

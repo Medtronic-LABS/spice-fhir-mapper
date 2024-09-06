@@ -558,8 +558,7 @@ public class PatientServiceImpl implements PatientService {
             long weeks = DateUtil.daysSincePastInWeeks(dateValue);
             if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN) {
                 status = fhirAssessmentMapper.setIccmStatus(iccmStatus, Constants.POSTPARTUM);
-            } else if (!Objects.isNull(dateValue) && weeks > Constants.SEVEN &&
-                    DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN) {
+            } else if (!Objects.isNull(dateValue) && DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN) {
                 status = fhirAssessmentMapper.setIccmStatus(iccmStatus, Constants.LACTATING);
             } else {
                 status = iccmStatus;
@@ -1303,7 +1302,7 @@ public class PatientServiceImpl implements PatientService {
                 requestDTO.getPatientStatus().toLowerCase().contains(Constants.RECOVERED.toLowerCase()) &&
                 !Constants.SKIP_STATUS_CATEGORY.contains(requestDTO.getCategory())) {
             String status = fhirAssessmentMapper.extractStatus(requestDTO.getPatientStatus(), List.of(Constants.RECOVERED));
-            updatePatientOverallStatus(bundle, status, requestDTO.getProvenance(),
+            updatePatientOverallStatus(referralBundle, status, requestDTO.getProvenance(),
                     requestDTO.getMemberId());
         }
         String recoveredTicketId = (!serviceRequestBundle.getEntry().isEmpty() &&

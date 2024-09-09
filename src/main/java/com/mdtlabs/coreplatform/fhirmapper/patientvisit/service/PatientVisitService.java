@@ -2,6 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.patientvisit.service;
 
 import java.util.Map;
 
+import org.hl7.fhir.r4.model.Encounter;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientVisitDTO;
 
 /**
@@ -20,5 +22,17 @@ public interface PatientVisitService {
      * @return Map<String, String>
      */
     Map<String, String> createPatientVisit(PatientVisitDTO patientVisit);
+
+    /**
+     * Updates patient visit status
+     * 
+     * @param encounterId
+     * @param isPrescription
+     * @param isMedicalReview
+     * @param isInvestication
+     * @param patientReference
+     * @return
+     */
+    Encounter updatePatientVisitStatus(String encounterId, boolean isPrescription, boolean isMedicalReview, boolean isInvestication, String patientReference);
     
 }

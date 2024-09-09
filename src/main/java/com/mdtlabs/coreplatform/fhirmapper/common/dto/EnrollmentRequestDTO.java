@@ -32,8 +32,12 @@ public class EnrollmentRequestDTO {
 
     private Date dateOfEnrollment = new Date();
 
+    private String patientReference;
 
-    
+    private String memberReference;
 
+    private String id;
+
+    private String patientId;
 
 }

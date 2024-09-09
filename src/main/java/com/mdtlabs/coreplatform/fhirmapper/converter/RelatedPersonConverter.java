@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
@@ -48,17 +50,24 @@ public class RelatedPersonConverter {
                                              BioDataDTO bioDataDTO,
                                              BioMetricsDTO bioMetricsDTO,
                                              Date dateOfBirth, String status) {
-        if (Objects.isNull(relatedPerson)) {
-            relatedPerson = new RelatedPerson();
-            relatedPerson.addIdentifier()
-                    .setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
-                    .setValue(bioDataDTO.getIdentityValue());
-            relatedPerson.addIdentifier()
-                    .setSystem(FhirConstants.STATUS)
-                    .setValue(status);
+        if (!Objects.isNull(relatedPerson)) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
+            .setValue(bioDataDTO.getIdentityType());
+            relatedPerson.addIdentifier().setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
+                .setValue(bioDataDTO.getIdentityValue());
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(bioDataDTO.getVillage().getId().toString());
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(status);
         }
         relatedPerson.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
+
+
+        if (Objects.nonNull(bioDataDTO.getPhoneNumber())
+                && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
+            relatedPerson.addTelecom(commonConverter.createContactPoint(bioDataDTO.getPhoneNumber(), bioDataDTO.getPhoneNumberCategory().toLowerCase()));
+        }
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
             relatedPerson.setTelecom(new ArrayList<>());
@@ -66,7 +75,7 @@ public class RelatedPersonConverter {
                     .setSystem(ContactPoint.ContactPointSystem.PHONE)
                     .setValue(bioDataDTO.getPhoneNumber())
                     .setUse(this.commonConverter
-                            .getFhirPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory().toLowerCase()));
+                            .getFhirPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory()));
         }
 
         if (Objects.nonNull(bioMetricsDTO.getGender())) {
@@ -75,7 +84,6 @@ public class RelatedPersonConverter {
                     : Enumerations.AdministrativeGender.OTHER;
             relatedPerson.setGender(gender);
         }
-
         if (Objects.nonNull(dateOfBirth)) {
             relatedPerson.setBirthDate(dateOfBirth);
         } else {

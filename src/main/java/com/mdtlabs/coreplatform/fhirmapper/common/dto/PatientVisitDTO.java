@@ -19,4 +19,7 @@ public class PatientVisitDTO {
 
     private Double longitude;
 
+	public String memberReference;
+
+
 }

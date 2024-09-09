@@ -7,12 +7,15 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
+import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -31,6 +34,7 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -42,6 +46,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+
+import javax.xml.bind.DatatypeConverter;
 
 /**
  * <p>
@@ -796,6 +802,23 @@ public class CommonConverter {
 
     /* Creates HumanName where patients name details added.
      *
+     * Creates Contact point where patients telecom details added.
+     * 
+     * @param phoneNumber
+     * @param phoneNumberCategory
+     * @return ContactPoint
+     */
+    public ContactPoint createContactPoint(String phoneNumber, String phoneNumberCategory) {
+        ContactPoint contactPoint = new ContactPoint();
+        contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
+        contactPoint.setValue(phoneNumber);
+        contactPoint.setUse(getFhirPhoneNumberCategory(phoneNumberCategory.toLowerCase()));
+        return contactPoint;
+    }
+
+    /**
+     * Creates HumanName where patients name details added.
+     * 
      * @param firstName
      * @param middleName
      * @param lastName
@@ -812,5 +835,40 @@ public class CommonConverter {
         givenNames.add(new StringType(lastName));
         name.setGiven(givenNames);
         return name;
+    }
+
+
+    /*
+     * Creates Attachment resource for qrcode.
+     */
+    public Attachment createAttachment(String qrCode) {
+        return new Attachment().setData(DatatypeConverter.parseBase64Binary(qrCode)).setCreation(new Date());
+    }
+
+    /**
+     * Creates Address where patients address details added.
+     * 
+     * @param country
+     * @param district
+     * @param chiefdom
+     * @param village
+     * @return
+     */
+    public Address createAddress(DataDTO country, DataDTO district, DataDTO chiefdom, DataDTO village) {
+        Address address = new Address();
+        address.setUse(AddressUse.HOME);
+        if (!Objects.isNull(country)) {
+            address.setCountry(country.getName());
+        }
+        if (!Objects.isNull(district)) {
+            address.setDistrict(district.getName());
+        }
+        if (!Objects.isNull(chiefdom)) {
+            address.setCity(chiefdom.getName());
+        }
+        if (!Objects.isNull(village)) {
+            address.setText(village.getName());
+        }
+        return address;
     }
 }

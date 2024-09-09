@@ -511,4 +511,7 @@ public class FhirUtils {
         return Boolean.TRUE.equals(status) ? Constants.YES : Boolean.FALSE.equals(status) ? Constants.NO : Constants.NA;
     }
 
+    public Reference getReferenceUrl(ResourceType resourceType, String id) {
+        return new Reference(StringUtil.concatString(String.valueOf(resourceType), Constants.FORWARD_SLASH, id));
+    }
 }

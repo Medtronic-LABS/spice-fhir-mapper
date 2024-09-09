@@ -692,7 +692,8 @@ public class Constants {
 
 
     public static final String MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE = "medicalreviewvisit";
-
+    public static final String KEY_ENCOUNTER_REFERENCE = "encounterReference";
+    public static final String NCD_MEDICAL_REVIEWED = "NCDMedicalReviewed";
 
     private Constants() {
 

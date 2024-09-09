@@ -28,11 +28,13 @@ import org.springframework.stereotype.Service;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.Address.AddressUse;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -59,6 +61,10 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s&identifier=%s|%s";
     private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s&identifier=%s|%s";
+    private final String GET_PATIENT_BY_ID = "Patient?_id=%s";
+    private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
+
+
 
 
     public RegistrationServiceImpl(RestApiUtil restApiUtil,
@@ -87,10 +93,15 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @return Patient resource
      */
     private Patient createPatient(EnrollmentRequestDTO request, Bundle transcationBundle) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, request.getBioData().getIdentityType(), 
-                FhirIdentifierConstants.IDENTITY_VALUE_SYSTEM_URL, request.getBioData().getIdentityValue())); // replace empty string with identifer system URL
+        Bundle bundle = null;
+        if (Objects.isNull(request.getPatientId())) {
+            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, request.getBioData().getIdentityType(), 
+                    FhirIdentifierConstants.IDENTITY_VALUE_SYSTEM_URL, request.getBioData().getIdentityValue()));
+        } else {
+            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()));
+        }
 
-        if (!bundle.getEntry().isEmpty()) {
+        if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
             if(patient.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
                 throw new Validation(4000);
@@ -121,9 +132,11 @@ public class RegistrationServiceImpl implements RegistrationService {
      */
     private void mapPatient(Patient patient, EnrollmentRequestDTO request) {
         addIdentifiersToPatient(patient, request);
-        patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName())));
-		patient.addAddress(createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 
+        patient.addName(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName()));
+		patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 
             request.getBioData().getChiefdom(), request.getBioData().getVillage()));
+
+        new Address().setUse(AddressUse.TEMP).setText(request.getBioData().getLandmark());
         
         patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
         patient.setActive(true);
@@ -140,7 +153,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
         patient.addExtension(educationextension).addExtension(enrollmentAtExtension);
         if (!StringUtils.isEmpty(request.getQrCode())) {
-            patient.addPhoto(createAttachment(request.getQrCode()));
+            patient.addPhoto(commonConverter.createAttachment(request.getQrCode()));
         }
         patient.setLink(List.of(new PatientLinkComponent().setOther(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, request.getMemberId())))));        
         patient.setManagingOrganization(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH, request.getHealthFacilityFhirId())));
@@ -154,10 +167,14 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @return RelatedPerson resource
      */
     private RelatedPerson createMember(EnrollmentRequestDTO request, Bundle transcationBundle) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, request.getBioData().getIdentityType(), 
-        FhirIdentifierConstants.IDENTITY_VALUE_SYSTEM_URL, request.getBioData().getIdentityValue())); // replace empty string with identifer system URL
-        System.out.println(bundle);
-        if (!bundle.getEntry().isEmpty()) {
+        Bundle bundle = null;
+        if (Objects.isNull(request.getId())) {
+            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, request.getBioData().getIdentityType(), 
+                    FhirIdentifierConstants.IDENTITY_VALUE_SYSTEM_URL, request.getBioData().getIdentityValue()));
+        } else {
+            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()));
+        }
+        if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             RelatedPerson member = (RelatedPerson) bundle.getEntry().getFirst().getResource();
             mapRelatedPerson(member, request);
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, member.getIdPart()),
@@ -187,7 +204,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private void mapRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request) {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
             .setValue(request.getBioData().getIdentityType());
-        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_VALUE_SYSTEM_URL)
+        relatedPerson.addIdentifier().setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
             .setValue(request.getBioData().getIdentityValue());
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
             .setValue(request.getBioData().getVillage().getId().toString());
@@ -306,12 +323,4 @@ public class RegistrationServiceImpl implements RegistrationService {
             .setValue(Constants.ENROLLED));
         patient.setIdentifier(identifiers);
     }
-
-    /*
-     * Creates Attachment resource for qrcode.
-     */
-    private Attachment createAttachment(String qrCode) {
-        return new Attachment().setData(DatatypeConverter.parseBase64Binary(qrCode)).setCreation(new Date());
-    }
-
 }

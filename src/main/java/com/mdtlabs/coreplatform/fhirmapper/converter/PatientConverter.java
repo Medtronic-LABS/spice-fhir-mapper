@@ -1,19 +1,18 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
-
-import org.hl7.fhir.r4.model.ContactPoint;
-import org.hl7.fhir.r4.model.Enumerations;
-import org.hl7.fhir.r4.model.Patient;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
+
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 
 /**
  * <p>
@@ -56,12 +55,7 @@ public class PatientConverter {
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
-            patient.setTelecom(new ArrayList<>());
-            patient.addTelecom()
-                    .setSystem(ContactPoint.ContactPointSystem.PHONE)
-                    .setValue(bioDataDTO.getPhoneNumber())
-                    .setUse(this.commonConverter
-                            .getFhirPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory().toLowerCase()));
+            patient.addTelecom(commonConverter.createContactPoint(bioDataDTO.getPhoneNumber(), bioDataDTO.getPhoneNumberCategory()));
         }
         if (Objects.nonNull(bioMetricsDTO.getGender())) {
             Enumerations.AdministrativeGender gender = FhirConstants.GENDER_LIST.contains(bioMetricsDTO.getGender().toUpperCase())
@@ -76,4 +70,20 @@ public class PatientConverter {
         }
         return patient;
     }
+
+    /**
+     * Creats patient from releted person.
+     * 
+     * @param member
+     * @return
+     */
+    public Patient createPatientFromReletedPerson(RelatedPerson member) {
+        Patient patient = new Patient();
+        patient.setName(member.getName());
+        patient.setIdentifier(member.getIdentifier());
+        patient.setTelecom(member.getTelecom());
+        patient.setBirthDate(member.getBirthDate());
+        return patient;
+    }
+
 }

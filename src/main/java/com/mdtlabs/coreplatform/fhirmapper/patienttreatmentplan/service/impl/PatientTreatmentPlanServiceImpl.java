@@ -61,11 +61,11 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         this.restApiUtil = restApiUtil;
     }
 
-    private static final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?status=active&contributor=%s";
+    private static final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?status=active&contributor=RelatedPerson/%s";
     private static final String GET_CAREPLAN_BY_PATIENT = "CarePlan?status=active&subject=%s";
     private static final String GET_CAREPLAN_BY_ID = "CarePlan?_id=%s";
     private static final String GET_APPOINTMENT_BY_IDS = "Appointment?_id=%s";
-    private static final String GET_PREGNANCY_DETAILS = "Observation?performer=%s&identifier%s|%s";
+    private static final String GET_PREGNANCY_DETAILS = "Observation?performer=RelatedPerson/%s&identifier%s|%s";
 
     /**
      * {@inheritDoc}
@@ -187,11 +187,11 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         appointment.setStatus(AppointmentStatus.PROPOSED);
         appointment.setCreated(new Date());
         AppointmentParticipantComponent participantComponent = new AppointmentParticipantComponent();
-        participantComponent.setActor(new Reference(""));
+        participantComponent.setActor(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memeberRef));
         appointment.addParticipant(participantComponent);
         if (Objects.isNull(patientRef)) {
             participantComponent = new AppointmentParticipantComponent();
-            participantComponent.setActor(new Reference(""));
+            participantComponent.setActor(fhirUtils.getReferenceUrl(ResourceType.Patient, patientRef));
             appointment.addParticipant(participantComponent);
         }
         appointment.setStart(nextVisitDate);
@@ -225,7 +225,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                         StringUtil.concatString(Constants.FHIR_BASE_URL, carePlan.getIdPart()),
                         Bundle.HTTPVerb.PUT, carePlan, transactioBundle, provenance);
         if (appointments.isEmpty()) {
-            Bundle appointmentBundle = restApiUtil.getBatchRequest(StringUtil.concatString(GET_APPOINTMENT_BY_IDS, String.join(Constants.COMMA, appointments)));
+            Bundle appointmentBundle = restApiUtil.getBatchRequest(String.format(GET_APPOINTMENT_BY_IDS, String.join(Constants.COMMA, appointments)));
             if (!appointmentBundle.getEntry().isEmpty()) {
                 appointmentBundle.getEntry().stream().forEach(resource -> {
                     Appointment appointment = (Appointment) resource.getResource();
@@ -277,7 +277,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * @param frequencyByRisk
      */
     private void createPregnancyFrequecy(TreatmentPlanDTO treatmentPlan, List<FrequencyDTO> frequencyByRisk) {
-        Bundle bundle = restApiUtil.getBatchRequest(StringUtil.concatString(GET_PREGNANCY_DETAILS, treatmentPlan.getMemberReference(), "", ""));
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_PREGNANCY_DETAILS, treatmentPlan.getMemberReference(), "", ""));
 
         if (!bundle.getEntry().isEmpty()) {
             Observation pregancyObservation = (Observation) bundle.getEntry().getFirst().getResource();
@@ -312,9 +312,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * {@inheritDoc}
      */
     public void updateTreatmentPlanData(TreatmentPlanDTO treatmentplan) {
-        Bundle bundle = restApiUtil.getBatchRequest(StringUtil.concatString(GET_CAREPLAN_BY_ID, treatmentplan.getCarePlanId()));
         Bundle transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
-
+        
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_BY_ID, treatmentplan.getCarePlanId()));
         if (!bundle.getEntry().isEmpty()) {
             CarePlan carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();
 
@@ -355,7 +355,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * {@inheritDoc}
      */
     public TreatmentPlanResponseDTO getPatientTreatmentPlanDetails(RequestDTO request) {
-        Bundle bundle = restApiUtil.getBatchRequest(StringUtil.concatString(GET_CAREPLAN_BY_PATIENT, request.getPatientReference()));
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_BY_PATIENT, request.getPatientReference()));
         TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
         if (!bundle.getEntry().isEmpty()) {
             CarePlan carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();

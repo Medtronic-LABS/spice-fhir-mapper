@@ -1339,10 +1339,8 @@ public class PatientServiceImpl implements PatientService {
                     serviceRequest.getNote().add(new Annotation().setText(Constants.AUTO_ClOSED_TICKET)
                             .setTime(requestDTO.getProvenance().getModifiedDate()));
                 }
-                serviceRequest.getIdentifier().stream()
-                        .filter(identifier -> FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON.equals(
-                                identifier.getSystem()))
-                        .forEach(identifier -> identifier.setValue(requestDTO.getClosedReason()));
+                serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON)
+                        .setValue(requestDTO.getClosedReason());
                 if (!Objects.isNull(requestDTO.getEncounterId())) {
                     serviceRequest.addSupportingInfo(new Reference(
                             !requestDTO.getEncounterId().contains(ResourceType.Encounter.toString()) ?
@@ -1494,11 +1492,12 @@ public class PatientServiceImpl implements PatientService {
      * Close RMNCH referral Ticket by memberId
      *
      * @param encounterType Encounter details
-     * @param bundle Bundle object
+     * @param bundle        Bundle object
      */
     private void closeRmnchReferralTickets(RequestDTO requestDTO, Bundle bundle, String encounterType) {
         requestDTO.setReason(null);
-        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setPatientStatus(
+                Constants.MISCARRIAGE.equals(requestDTO.getClosedReason()) ? Constants.REFERRED : Constants.RECOVERED);
         requestDTO.setEncounterType(encounterType);
         requestDTO.setTicketType(
                 StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));

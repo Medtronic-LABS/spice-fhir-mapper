@@ -425,9 +425,11 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void handleSubsequentVisit(AssessmentDTO assessmentDTO, Bundle bundle, Boolean isPregnant, int visitNumber,
                                        String assessmentType) {
         if (visitNumber > Constants.ZERO) {
+            boolean isReferred = Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus());
             boolean isRecovered = Constants.RECOVERED.equals(assessmentDTO.getPatientStatus());
-            RequestDTO requestDTO = getRequestDto(assessmentDTO, null, Constants.ASSESSMENT, null, Constants.RECOVERED);
-            requestDTO.setClosedReason(Constants.RMNCH_VISIT_COMPLETED);
+            String ticketStatus = isReferred ? Constants.REFERRED : Constants.RECOVERED;
+            RequestDTO requestDTO = getRequestDto(assessmentDTO, null, Constants.ASSESSMENT, null, ticketStatus);
+            requestDTO.setClosedReason(isReferred ? Constants.REFERRED : Constants.RMNCH_VISIT_COMPLETED);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             if (isRecovered) {
                 requestDTO = getRequestDto(assessmentDTO, null, Constants.MEDICAL_REVIEW, List.of(Constants.ACTIVE),

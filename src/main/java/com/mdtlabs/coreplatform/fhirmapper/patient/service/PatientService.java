@@ -3,14 +3,11 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 import java.util.List;
 import java.util.Map;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SearchPatientsResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SearchPatientsRequestDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -21,7 +18,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsResponseDTO;
 
 public interface PatientService {
 
@@ -272,7 +268,7 @@ public interface PatientService {
      * @param request - PatientDetailsRequestDTO Entity
      * @return PatientDetailsResponseDTO entity contains patient details
      */
-    PatientDetailsResponseDTO searchPatientDetails(PatientDetailsRequestDTO request);
+    PatientDetailsDTO searchPatientDetails(RequestDTO request);
 
     /**
      * Get patient details using search text

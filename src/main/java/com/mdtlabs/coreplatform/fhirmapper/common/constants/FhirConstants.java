@@ -13,6 +13,7 @@ import java.util.List;
  */
 public class FhirConstants {
     public static final String NATIONAL_ID_SYSTEM_URL = "http://mdtlabs.org/national-id";
+    public static final String VITAL_SIGNS_SYSTEM_URL = "http://mdtlabs.com/ncdObervation";
     public static final String PATIENT_IDENTIFIER_URL = "urn:uuid:patient";
     public static final String ENCOUNTER_IDENTIFIER_URL = "urn:uuid:encounter";
     public static final String RELATED_PERSON_IDENTIFIER_URL = "urn:uuid:related-person";
@@ -27,6 +28,8 @@ public class FhirConstants {
     public static final String SUBSTANCE_ABUSE_IDENTIFIER_URL = "urn:uuid:substance-abuse";
     public static final String REGULAR_SMOKER_IDENTIFIER_URL = "urn:uuid:regular-smoker";
     public static final String RISK_DETAILS_IDENTIFIER_URL = "urn:uuid:risk-details";
+    public static final String VITAL_RISK_DETAILS_IDENTIFIER_URL = "urn:uuid:vital-risk-details";
+    public static final String VITAL_SIGNS_IDENTIFIER_URL = "urn:uuid:vital-signs";
     public static final String LOCATION_IDENTIFIER_URL = "urn:uuid:location";
     public static final String QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:questionnaire-response";
     public static final String SYMPTOM_IDENTIFIER_URL = "urn:uuid:symptom";
@@ -39,18 +42,22 @@ public class FhirConstants {
     // resource type
     public static final String PATIENT = "Patient";
     public static final String PATIENT_ID = "Patient/%s";
+    public static final String LOCATION_ID = "Location/%s";
     public static final String ENCOUNTER = "Encounter";
-    public static final String ENCOUNTER_ID = "Encounter/%s";
     public static final String ORGANIZATION_ID = "Organization/%s";
     public static final String OBSERVATION = "Observation";
     public static final String QUESTIONNAIRE_RESPONSE = "QuestionnaireResponse";
     public static final String RELATED_PERSON = "RelatedPerson";
     public static final String RELATED_PERSON_ID = "RelatedPerson/%s";
+    public static final String OBSERVATION_ID = "Observation/%s";
     public static final String LOCATION = "Location";
     public static final String NATIONAL_ID = "national-id";
     public static final String BLOOD_PRESSURE = "Blood Pressure";
     public static final String BLOOD_GLUCOSE = "Blood Glucose";
     public static final String PREGNANCY_ANC = "Pregnancy Anc";
+    public static final String VITAL_SIGNS = "Vital Signs";
+    public static final String VITAL_SIGNS_IDENTIFIER = "vitalsigns";
+    public static final String VITAL_RISK_DETAILS = "Vital Risk Details";
     public static final String SYMPTOM = "Symptom";
     public static final String COMPLIANCE = "compliance";
     public static final String CONDITION = "Condition";

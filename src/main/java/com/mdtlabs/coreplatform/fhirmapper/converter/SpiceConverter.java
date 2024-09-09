@@ -10,14 +10,16 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.PersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
 
 import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.RelatedPerson;
@@ -27,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * <p>
@@ -110,8 +113,8 @@ public class SpiceConverter {
      *
      */
     public void setRegularSmokerDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
-        if (Objects.nonNull(observation) && Objects.nonNull(observation.getCode()) &&
-                !observation.getCode().getCoding().isEmpty()) {
+        bioMetricsDTO.setIsRegularSmoker(false);
+        if (Objects.nonNull(observation)) {
             bioMetricsDTO.setIsRegularSmoker(true);
         } else {
             bioMetricsDTO.setIsRegularSmoker(false);
@@ -179,7 +182,6 @@ public class SpiceConverter {
      *
      */
     public void setGlucoseLogDTO(Observation observation, GlucoseLogDTO glucoseLogDTO) {
-        glucoseLogDTO.setIsBeforeDiabetesDiagnosis(false);
 
         for (Coding coding : observation.getCode().getCoding()) {
             if (coding.getDisplay().equalsIgnoreCase(FhirConstants.FBS) ||
@@ -269,8 +271,9 @@ public class SpiceConverter {
      */
     public void setBpLogDTO(Observation observation, BpLogDTO bpLogDTO) {
         if (!observation.getCode().isEmpty()) {
-            bpLogDTO.setIsBeforeHtnDiagnosis(observation.getCode().getText()
+            bpLogDTO.setIsBeforeHtnDiagnosis(observation.getCode().getCoding().getLast().getDisplay()
                     .equals(MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE));
+            bpLogDTO.setIsBeforeHtnDiagnosis(true);
         } else {
             bpLogDTO.setIsBeforeHtnDiagnosis(false);
         }
@@ -388,7 +391,14 @@ public class SpiceConverter {
                 this.getSpicePhoneNumberCategory(relatedPerson.getTelecom().get(Constants.ZERO).getUse()));
         bioDataDTO.setIdentityType(FhirConstants.NATIONAL_ID);
         bioDataDTO.setNationalId(relatedPerson.getIdentifier().get(Constants.ZERO).getValue());
-        bioDataDTO.setIdentityValue(relatedPerson.getIdentifier().get(Constants.ZERO).getValue());
+        Optional<String> value = relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirConstants.NATIONAL_ID_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst();
+
+        if (value.isPresent()) {
+            bioDataDTO.setIdentityValue(value.get());
+        }
         bioMetricsDTO.setDateOfBirth(relatedPerson.getBirthDate());
     }
 
@@ -557,33 +567,51 @@ public class SpiceConverter {
      * Set patient observation details in personDetailsDTO
      * </p>
      *
-     * @param observation        The FHIR Observation entity.
-     * @param patientDetailsDTO  The patientDetails DTO.
+     * @param observation             The FHIR Observation entity.
+     * @param searchPersonDetailsDTO  The search person details DTO.
      *
      */
-    public void setObservationDetails(Observation observation, PersonDetailsDTO patientDetailsDTO) {
+    public void setObservationDetails(Observation observation,
+                                      SearchPersonDetailsDTO searchPersonDetailsDTO) {
         String text = observation.getText().getDivAsString();
 
         if (text.contains(FhirConstants.BLOOD_PRESSURE)) {
-            patientDetailsDTO.setBpObservation(observation);
+            searchPersonDetailsDTO.setBpObservation(observation);
         } else if (text.contains(FhirConstants.BLOOD_GLUCOSE)) {
-            patientDetailsDTO.setBgObservation(observation);
+            searchPersonDetailsDTO.setBgObservation(observation);
         } else if (text.contains(FhirConstants.BMI)) {
-            patientDetailsDTO.setBmiObservation(observation);
+            searchPersonDetailsDTO.setBmiObservation(observation);
         } else if (text.contains(FhirConstants.HEIGHT)) {
-            patientDetailsDTO.setHeightObservation(observation);
+            searchPersonDetailsDTO.setHeightObservation(observation);
         } else if (text.contains(FhirConstants.WEIGHT)) {
-            patientDetailsDTO.setWeightObservation(observation);
+            searchPersonDetailsDTO.setWeightObservation(observation);
         } else if (text.contains(MetaCodeConstants.SUICIDAL_SCREENER)) {
-            patientDetailsDTO.setSuicideScreenerObservation(observation);
+            searchPersonDetailsDTO.setSuicideScreenerObservation(observation);
         } else if (text.contains(MetaCodeConstants.SUBSTANCE_ABUSE)) {
-            patientDetailsDTO.setSubstanceAbuseObservation(observation);
+            searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
         } else if (text.contains(FhirConstants.REGULAR_SMOKER)) {
-            patientDetailsDTO.setRegularSmokerObservation(observation);
+            searchPersonDetailsDTO.setRegularSmokerObservation(observation);
         } else if (text.contains(FhirConstants.PREGNANCY_ANC)) {
-            patientDetailsDTO.setPregnancyObservation(observation);
+            searchPersonDetailsDTO.setPregnancyObservation(observation);
         }  else if (text.contains(MetaCodeConstants.RISK_DETAILS)) {
-            patientDetailsDTO.setRiskDetailsObservation(observation);
+            searchPersonDetailsDTO.setRiskDetailsObservation(observation);
         }
+    }
+
+
+    /**
+     * <p>
+     * Add FHIR bundle entries from source bundle to destination
+     * bundle
+     * </p>
+     *
+     * @param source       The source bundle
+     * @param destination  The destination bundle
+     *
+     */
+    public void addBundleEntries(Bundle source, Bundle destination) {
+       for(Bundle.BundleEntryComponent bundleEntryComponent: source.getEntry()) {
+           destination.addEntry(bundleEntryComponent);
+       }
     }
 }

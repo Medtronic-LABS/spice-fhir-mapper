@@ -10,6 +10,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
@@ -21,6 +22,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
 import org.apache.commons.lang3.StringUtils;
@@ -70,6 +72,7 @@ public class ScreeningServiceImpl implements ScreeningService {
     private final EncounterConverter encounterConverter;
     private final LocationConverter locationConverter;
     private final CommonConverter commonConverter;
+    private final VitalSignsConverter vitalSignsConverter;
 
     @Autowired
     public ScreeningServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil,
@@ -77,7 +80,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                                 QuestionnaireResponseConverter questionnaireResponseConverter,
                                 BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                 PregnancyConverter pregnancyConverter, EncounterConverter encounterConverter,
-                                LocationConverter locationConverter, CommonConverter commonConverter) {
+                                LocationConverter locationConverter, CommonConverter commonConverter,
+                                VitalSignsConverter vitalSignsConverter) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.relatedPersonConverter = relatedPersonConverter;
@@ -89,6 +93,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         this.encounterConverter = encounterConverter;
         this.locationConverter = locationConverter;
         this.commonConverter = commonConverter;
+        this.vitalSignsConverter = vitalSignsConverter;
     }
 
     /**
@@ -97,7 +102,7 @@ public class ScreeningServiceImpl implements ScreeningService {
     public Map<String, List<String>> processScreeningLog(ScreeningLogRequestDTO request) {
         fhirUtils.initiateCodesMap();
         Organization organization = new Organization();
-        organization.setId(String.valueOf(request.getSiteId().longValue()));
+        organization.setId(String.valueOf(request.getSiteId()));
         Patient patient = null;
         RelatedPerson relatedPerson = null;
         String identifier = request.getBioData().getIdentityValue();
@@ -182,6 +187,9 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.RISK_DETAILS_IDENTIFIER_URL);
         setObservationDetails(bundle, patient, relatedPerson, regularSmoker,
                 FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL);
+        Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson);
+        setObservationDetails(bundle, null, relatedPerson, vitalSignsObservation,
+                FhirConstants.VITAL_SIGNS_IDENTIFIER_URL);
         responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         responseWithFhirIds =  fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
@@ -291,6 +299,48 @@ public class ScreeningServiceImpl implements ScreeningService {
             encounter.setHospitalization(encounterHospitalizationComponent);
         }
         return encounter;
+    }
+
+    /**
+     * Process and create FHIR vital signs observation based on given
+     * bundle details
+     *
+     * @param bundle          The FHIR bundle entity it contains patient vital observations.
+     * @param relatedPerson   The FHIR RelatedPerson entity.
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson) {
+        VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+        vitalSignsDTO.setRelatedPersonId(relatedPerson.getId());
+        vitalSignsDTO.setBpObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL));
+        vitalSignsDTO.setBgObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL));
+        vitalSignsDTO.setHeightObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.HEIGHT_IDENTIFIER_URL));
+        vitalSignsDTO.setWeightObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.WEIGHT_IDENTIFIER_URL));
+        vitalSignsDTO.setBmiObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.BMI_IDENTIFIER_URL));
+        vitalSignsDTO.setRegularSmokerObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL));
+        vitalSignsDTO.setRiskDetailsObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.RISK_DETAILS_IDENTIFIER_URL));
+        vitalSignsDTO.setSubstanceAbuseObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL));
+        vitalSignsDTO.setSuicideObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL));
+        vitalSignsDTO.setPregnancyObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
+        vitalSignsDTO.setQuestionnaireResponse(commonConverter
+                .getQuestionnaireResponseFromBundle(bundle, FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
+        vitalSignsDTO.setLocation(commonConverter
+                .getLocationFromBundle(bundle, FhirConstants.LOCATION_IDENTIFIER_URL));
+        Observation observation = vitalSignsConverter
+                    .createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+        commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);
+        return observation;
     }
 
     /**
@@ -441,9 +491,8 @@ public class ScreeningServiceImpl implements ScreeningService {
     private Observation createRegularSmokerObservation(ScreeningLogRequestDTO requestDTO,
                                                        Encounter encounter, Organization organization) {
         Observation observation = null;
-        if (Objects.nonNull(requestDTO.getBioMetrics())) {
-            observation = commonConverter.createRegularSmokerObservation(requestDTO.getBioMetrics().getIsRegularSmoker(),
-                    requestDTO.getScreeningDateTime());
+        if (Boolean.TRUE.equals(requestDTO.getBioMetrics().getIsRegularSmoker())) {
+            observation = commonConverter.createRegularSmokerObservation(requestDTO.getScreeningDateTime());
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
             commonConverter.setObservationText(observation, FhirConstants.REGULAR_SMOKER);
         }

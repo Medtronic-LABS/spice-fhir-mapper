@@ -469,15 +469,19 @@ public class Constants {
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
-    public static final String GET_RELATED_PERSON_BY_ID = "RelatedPerson?_id=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
 
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s&_revinclude=Observation:performer&_count=1&_revinclude=QuestionnaireResponse:source&_revinclude=Patient:link";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
-    public static final String SEARCH_RELATED_PERSON_DETAILS_NAME = "RelatedPerson?name:contains=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s";
-    public static final String SEARCH_RELATED_PERSON_DETAILS_NO = "RelatedPerson?phone-search=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s";
-
+   
+    public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=http://mdtlabs.com/ncdObervation|vitalsigns&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
+    public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from";
+    public static final String SEARCH_RELATED_PERSON_VITAL_SIGNS = "Observation?identifier=http://mdtlabs.com/ncdObervation|vitalsigns&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
+    public static final String SEARCH_RELATED_PERSON = "RelatedPerson?_id=%s&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link";
+    public static final String SEARCH_RELATED_PERSONS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
+    public static final String SEARCH_RELATED_PERSON_DETAILS_NAME = "RelatedPerson?name:contains=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
+    public static final String SEARCH_RELATED_PERSON_DETAILS_NO = "RelatedPerson?phone-search=%s&_sort=-_lastUpdated&&_count=%s&_getpagesoffset=%s";
     public static final String PATIENT_PARAMS_NAME = "&name:contains=%s";
     public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";
     public static final String PATIENT_PARAMS_PATIENT_ID = "&patient-id-search=%s";

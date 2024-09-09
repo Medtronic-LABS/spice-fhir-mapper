@@ -7,7 +7,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.hl7.fhir.r4.model.DateTimeType;
-import org.hl7.fhir.r4.model.Meta;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +44,8 @@ public class BloodPressureConverter {
     public Observation createBloodPressureObservation(BpLogDTO bpLogDTO, Date bpTakenTime) {
         Observation observation = new Observation();
         observation.setStatus(Observation.ObservationStatus.FINAL);
-        observation.setCode(fhirUtils.createCodeableConcept(MetaCodeConstants.BLOOD_PRESSURE_KEY));
+        observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_PRESSURE_KEY));
+
         if (Objects.nonNull(bpTakenTime)) {
             observation.setEffective(new DateTimeType(bpTakenTime));
         } else {
@@ -55,7 +55,7 @@ public class BloodPressureConverter {
         if (Objects.nonNull(bpLogDTO.getAvgSystolic())) {
             Observation.ObservationComponentComponent systolicComponent = new Observation.ObservationComponentComponent();
             systolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE_KEY));
-            // systolicComponent.getCode().setText(MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE);
+            systolicComponent.getCode().setText(MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE);
             systolicComponent.setValue(new Quantity().setValue(bpLogDTO.getAvgSystolic()).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
                     .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
             observation.addComponent(systolicComponent);
@@ -74,7 +74,8 @@ public class BloodPressureConverter {
         }
 
         if (Boolean.TRUE.equals(bpLogDTO.getIsBeforeHtnDiagnosis())) {
-            observation.setCode(fhirUtils.setCodes(MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE));
+            observation.getCode().addCoding(
+                    fhirUtils.setCodes(MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE).getCoding().getFirst());
         }
         return observation;
     }

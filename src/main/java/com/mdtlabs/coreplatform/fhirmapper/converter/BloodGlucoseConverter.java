@@ -66,7 +66,7 @@ public class BloodGlucoseConverter {
                     .setDisplay(glucoseLogDTO.getGlucoseType());
         }
         glucoseLogObservation.getCode().addCoding(
-                fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE).getCoding().get(0));
+                fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE_KEY).getCoding().get(0));
         Quantity glucoseQuantity = new Quantity();
         glucoseQuantity.setValue(glucoseLogDTO.getGlucoseValue());
         glucoseQuantity.setUnit(glucoseLogDTO.getGlucoseUnit());

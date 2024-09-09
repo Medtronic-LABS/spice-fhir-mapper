@@ -29,10 +29,12 @@ import org.hl7.fhir.r4.model.Narrative;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +48,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import javax.xml.bind.DatatypeConverter;
 
@@ -151,21 +154,17 @@ public class CommonConverter {
 
     /**
      * Converts to FHIR Observation based on given regular smoker details
+     * Create regular smoker observation entity
      *
-     * @param isRegularSmoker The boolean value represents whether
-     *                        the patient is regular smoker or not
-     * @param date            The observation recorded date.
+     * @param date  The observation recorded date.
      *
      * @return Converted FHIR Observation entity.
      */
-    public Observation createRegularSmokerObservation(Boolean isRegularSmoker, Date date) {
+    public Observation createRegularSmokerObservation(Date date) {
         Observation observation = new Observation();
         observation.setStatus(Observation.ObservationStatus.FINAL);
+        observation.setCode(fhirUtils.setCodes(MetaCodeConstants.REGULAR_SMOKER_KEY));
 
-        if (Boolean.TRUE.equals(isRegularSmoker)) {
-            observation.setCode(
-                    fhirUtils.setCodes(MetaCodeConstants.REGULAR_SMOKER_KEY));
-        }
         if (Objects.nonNull(date)) {
             observation.setEffective(new DateTimeType(date));
         } else {
@@ -220,6 +219,8 @@ public class CommonConverter {
                                                Date date) {
         Observation suicideScreenerObservation = new Observation();
         suicideScreenerObservation.setStatus(Observation.ObservationStatus.FINAL);
+        suicideScreenerObservation.setCode(
+                fhirUtils.setCodes(MetaCodeConstants.SUICIDE_SCREENER_KEY));
 
         for (Map.Entry<String, String> entry : suicideScreener.entrySet()) {
             if (entry.getValue().equalsIgnoreCase(Constants.YES)) {
@@ -389,7 +390,14 @@ public class CommonConverter {
      */
     public void setObservationDetailsInBundle(Bundle bundle, Observation observation,
                                             String identifier) {
-        if (Objects.nonNull(observation)) {
+        if (Objects.nonNull(observation) && Objects.nonNull(observation.getIdPart())) {
+            bundle.addEntry()
+                    .setFullUrl(observation.getId())
+                    .setResource(observation)
+                    .getRequest()
+                    .setUrl(String.format(FhirConstants.OBSERVATION_ID, observation.getIdPart()))
+                    .setMethod(Bundle.HTTPVerb.PUT);
+        } else if (Objects.nonNull(observation)) {
             bundle.addEntry()
                     .setFullUrl(identifier)
                     .setResource(observation)
@@ -870,5 +878,104 @@ public class CommonConverter {
             address.setText(village.getName());
         }
         return address;
+    }
+
+    /**
+     * <p>
+     * Get FHIR Resource from bundle using given identifier
+     * </p>
+     *
+     * @param bundle      The Fhir bundle entity.
+     * @param identifier  The observation identifier url.
+     * @return  Fhir Resource entity
+     *
+     */
+    public Optional<Resource> getResourceFromBundleByIdentifier(Bundle bundle, String identifier) {
+        return bundle.getEntry().stream()
+                .filter(entry -> identifier.equals(entry.getFullUrl()))
+                .map(Bundle.BundleEntryComponent::getResource)
+                .findFirst();
+    }
+
+    /**
+     * <p>
+     * Get FHIR Observation from bundle using given identifier
+     * </p>
+     *
+     * @param bundle      The Fhir bundle entity.
+     * @param identifier  The observation identifier url.
+     * @return  Fhir observation entity
+     *
+     */
+    public Observation getObservationFromBundleByIdentifier(Bundle bundle, String identifier) {
+        Optional<Resource> resourceOpt = this.getResourceFromBundleByIdentifier(bundle, identifier);
+
+        if (resourceOpt.isPresent() && resourceOpt.get() instanceof Observation observation) {
+            return observation;
+        } else {
+            return null;
+        }
+    }
+
+    /**
+     * <p>
+     * Get FHIR Location from bundle using given identifier
+     * </p>
+     *
+     * @param bundle      The Fhir bundle entity.
+     * @param identifier  The Location identifier url.
+     * @return  Fhir Location entity
+     *
+     */
+    public Location getLocationFromBundle(Bundle bundle, String identifier) {
+        Optional<Resource> resourceOpt = this.getResourceFromBundleByIdentifier(bundle, identifier);
+
+        if (resourceOpt.isPresent() && resourceOpt.get() instanceof Location
+                location) {
+            return location;
+        } else {
+            return null;
+        }
+    }
+
+    /**
+     * <p>
+     * Get FHIR QuestionnaireResponse from bundle using given identifier
+     * </p>
+     *
+     * @param bundle      The Fhir bundle entity.
+     * @param identifier  The QuestionnaireResponse identifier url.
+     * @return  Fhir QuestionnaireResponse entity
+     *
+     */
+    public QuestionnaireResponse getQuestionnaireResponseFromBundle(Bundle bundle, String identifier) {
+        Optional<Resource> resourceOpt = this.getResourceFromBundleByIdentifier(bundle, identifier);
+
+        if (resourceOpt.isPresent() && resourceOpt.get() instanceof QuestionnaireResponse
+                questionnaireResponse) {
+            return questionnaireResponse;
+        } else {
+            return null;
+        }
+    }
+
+    /**
+     * <p>
+     * Get FHIR Location from bundle using given identifier
+     * </p>
+     *
+     * @param bundle      The Fhir bundle entity.
+     * @param identifier  The observation identifier url.
+     * @return  Fhir Location entity
+     *
+     */
+    public Location getLocationFromBundleByIdentifier(Bundle bundle, String identifier) {
+        Optional<Resource> resourceOpt = this.getResourceFromBundleByIdentifier(bundle, identifier);
+
+        if (resourceOpt.isPresent() && resourceOpt.get() instanceof Location location) {
+            return location;
+        } else {
+            return null;
+        }
     }
 }

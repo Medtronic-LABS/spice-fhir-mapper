@@ -6,9 +6,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.PersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsResponseDTO;
 
 import org.hl7.fhir.r4.model.Observation;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,19 +43,19 @@ public class SearchPersonDetailsConverter {
      * Set blood pressure log details to search person details DTO using FHIR Observation entity.
      * </p>
      *
-     * @param patientDetailsResponseDTO  The search person details DTO
-     * @param observation             The FHIR Observation entity.
+     * @param patientDetailsDTO  The patient details DTO
+     * @param observation        The FHIR Observation entity.
      *
      */
-    private void setBpLogDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setBpLogDetails(PatientDetailsDTO patientDetailsDTO,
                                  Observation observation) {
         if (Objects.nonNull(observation)) {
             BpLogDTO bpLogDTO = new BpLogDTO();
             spiceConverter.setBpLogDTO(observation, bpLogDTO);
-            patientDetailsResponseDTO.setBpLogDetails(bpLogDTO.getBpLogDetails());
-            patientDetailsResponseDTO.setIsHtnDiagnosis(bpLogDTO.getIsBeforeHtnDiagnosis());
-            patientDetailsResponseDTO.setAvgSystolic(bpLogDTO.getAvgSystolic());
-            patientDetailsResponseDTO.setAvgDiastolic(bpLogDTO.getAvgDiastolic());
+            patientDetailsDTO.setBpLogDetails(bpLogDTO.getBpLogDetails());
+            patientDetailsDTO.setIsHtnDiagnosis(bpLogDTO.getIsBeforeHtnDiagnosis());
+            patientDetailsDTO.setAvgSystolic(bpLogDTO.getAvgSystolic());
+            patientDetailsDTO.setAvgDiastolic(bpLogDTO.getAvgDiastolic());
         }
     }
 
@@ -64,28 +64,28 @@ public class SearchPersonDetailsConverter {
      * Set blood glucose log details to search person details DTO using FHIR Observation entity.
      * </p>
      *
-     * @param patientDetailsResponseDTO  The search person details DTO
-     * @param observation             The FHIR Observation entity.
+     * @param patientDetailsDTO  The patient details DTO
+     * @param observation        The FHIR Observation entity.
      *
      */
-    private void setGlucoseLogDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setGlucoseLogDetails(PatientDetailsDTO patientDetailsDTO,
                                       Observation observation) {
         if (Objects.nonNull(observation)) {
             GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
             spiceConverter.setGlucoseLogDTO(observation, glucoseLogDTO);
-            patientDetailsResponseDTO.setGlucoseUnit(glucoseLogDTO.getGlucoseUnit());
-            patientDetailsResponseDTO.setGlucoseType(glucoseLogDTO.getGlucoseType());
+            patientDetailsDTO.setGlucoseUnit(glucoseLogDTO.getGlucoseUnit());
+            patientDetailsDTO.setGlucoseType(glucoseLogDTO.getGlucoseType());
             if (Constants.ZERO_DOUBLE < glucoseLogDTO.getGlucoseValue()) {
-                patientDetailsResponseDTO.setGlucoseValue(glucoseLogDTO.getGlucoseValue());
-                patientDetailsResponseDTO.setGlucoseDateTime(glucoseLogDTO.getGlucoseDateTime());
+                patientDetailsDTO.setGlucoseValue(glucoseLogDTO.getGlucoseValue());
+                patientDetailsDTO.setGlucoseDateTime(glucoseLogDTO.getGlucoseDateTime());
             }
-            patientDetailsResponseDTO.setHba1c(glucoseLogDTO.getHba1c());
-            patientDetailsResponseDTO.setHba1cUnit(glucoseLogDTO.getHba1cUnit());
-            patientDetailsResponseDTO.setHba1cDateTime(glucoseLogDTO.getHba1cDateTime());
-            patientDetailsResponseDTO.setIsDiabetesDiagnosis(glucoseLogDTO.getIsBeforeDiabetesDiagnosis());
-            patientDetailsResponseDTO.setLastMealTime(glucoseLogDTO.getLastMealTime());
-            patientDetailsResponseDTO.setDiabetes(glucoseLogDTO.getDiabetes());
-            patientDetailsResponseDTO.setDiabetesOtherSymptoms(glucoseLogDTO.getDiabetesOtherSymptoms());
+            patientDetailsDTO.setHba1c(glucoseLogDTO.getHba1c());
+            patientDetailsDTO.setHba1cUnit(glucoseLogDTO.getHba1cUnit());
+            patientDetailsDTO.setHba1cDateTime(glucoseLogDTO.getHba1cDateTime());
+            patientDetailsDTO.setIsDiabetesDiagnosis(glucoseLogDTO.getIsBeforeDiabetesDiagnosis());
+            patientDetailsDTO.setLastMealTime(glucoseLogDTO.getLastMealTime());
+            patientDetailsDTO.setDiabetes(glucoseLogDTO.getDiabetes());
+            patientDetailsDTO.setDiabetesOtherSymptoms(glucoseLogDTO.getDiabetesOtherSymptoms());
         }
     }
 
@@ -95,16 +95,17 @@ public class SearchPersonDetailsConverter {
      * using FHIR Observation entity.
      * </p>
      *
-     * @param patientDetailsResponseDTO  The search person details DTO
-     * @param observation             The FHIR Observation entity.
+     * @param patientDetailsDTO  The search patient details DTO
+     * @param observation        The FHIR Observation entity.
      *
      */
-    private void setPregnancyAncDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setPregnancyAncDetails(PatientDetailsDTO patientDetailsDTO,
                                         Observation observation) {
         if (Objects.nonNull(observation)) {
             PregnancyAncDTO pregnancyAncDTO = new PregnancyAncDTO();
             spiceConverter.setPregnancyDetails(observation, pregnancyAncDTO);
-            this.setPregnancyDetails(patientDetailsResponseDTO, pregnancyAncDTO);
+            this.setPregnancyDetails(patientDetailsDTO, pregnancyAncDTO);
+            patientDetailsDTO.setPregnancyAncDTO(pregnancyAncDTO);
         }
     }
 
@@ -114,14 +115,14 @@ public class SearchPersonDetailsConverter {
      * using FHIR Observation entity.
      * </p>
      *
-     * @param patientDetailsResponseDTO  The search person details DTO
-     * @param pregnancyAncDTO         The pregnancy Anc DTO.
+     * @param patientDetailsDTO  The search patient details DTO
+     * @param pregnancyAncDTO    The pregnancy Anc DTO.
      *
      */
-    private void setPregnancyDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setPregnancyDetails(PatientDetailsDTO patientDetailsDTO,
                                      PregnancyAncDTO pregnancyAncDTO) {
         if (Objects.nonNull(pregnancyAncDTO.getLastMenstrualPeriodDate())) {
-            patientDetailsResponseDTO.setLastMenstrualPeriodDate(
+            patientDetailsDTO.setLastMenstrualPeriodDate(
                     pregnancyAncDTO.getLastMenstrualPeriodDate());
         }
     }
@@ -154,65 +155,68 @@ public class SearchPersonDetailsConverter {
      * pregnancy details and symptoms using patient details entity
      * </p>
      *
-     * @param patientDetailsDTO   The patient details
-     * @param type       The type of patient search
+     * @param searchPersonDetailsDTO   The search patient details
+     * @param type                     The type of patient search
      *
      */
-    public PatientDetailsResponseDTO constructSearchPersonDetails(PersonDetailsDTO patientDetailsDTO,
-                                                                  String type) {
-        PatientDetailsResponseDTO patientDetailsResponseDTO = new PatientDetailsResponseDTO();
+    public PatientDetailsDTO constructSearchPersonDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
+                                                          String type) {
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
         boolean isAssessment = type.equalsIgnoreCase(Constants.ASSESSMENT);
         boolean isEnrollment = type.equalsIgnoreCase(Constants.ENROLLMENT);
 
-        spiceConverter.setRegularSmokerDetails(patientDetailsDTO.getRegularSmokerObservation(), bioMetricsDTO);
-        spiceConverter.setBmiDetails(patientDetailsDTO.getBmiObservation(), bioMetricsDTO);
-        spiceConverter.setHeightDetails(patientDetailsDTO.getHeightObservation(), bioMetricsDTO);
-        spiceConverter.setWeightDetails(patientDetailsDTO.getWeightObservation(), bioMetricsDTO);
+        spiceConverter.setRegularSmokerDetails(searchPersonDetailsDTO.getRegularSmokerObservation(),
+                bioMetricsDTO);
+        spiceConverter.setBmiDetails(searchPersonDetailsDTO.getBmiObservation(), bioMetricsDTO);
+        spiceConverter.setHeightDetails(searchPersonDetailsDTO.getHeightObservation(), bioMetricsDTO);
+        spiceConverter.setWeightDetails(searchPersonDetailsDTO.getWeightObservation(), bioMetricsDTO);
 
-        if (Objects.nonNull(patientDetailsDTO.getRelatedPerson())) {
-            spiceConverter.setBioDataDetails(patientDetailsDTO.getRelatedPerson(), bioMetricsDTO, bioDataDTO);
-            this.setSearchPersonBioDataDetails(patientDetailsResponseDTO, bioMetricsDTO, bioDataDTO);
-            this.setSearchPersonBioMetricsDetails(patientDetailsResponseDTO, bioMetricsDTO);
-            patientDetailsResponseDTO.setId(Long.valueOf(patientDetailsDTO.getRelatedPerson().getIdPart()));
+        if (Objects.nonNull(searchPersonDetailsDTO.getRelatedPerson())) {
+            spiceConverter.setBioDataDetails(searchPersonDetailsDTO.getRelatedPerson(),
+                    bioMetricsDTO, bioDataDTO);
+            this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
+            this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
+            patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
         }
 
-        if (Objects.nonNull(patientDetailsDTO.getLocation())) {
-            patientDetailsResponseDTO.setLandmark(patientDetailsDTO.getLocation().getName());
+        if (Objects.nonNull(searchPersonDetailsDTO.getLocation())) {
+            patientDetailsDTO.setLandmark(searchPersonDetailsDTO.getLocation().getName());
         }
 
-        if (Objects.nonNull(patientDetailsDTO.getPatient())) {
-            patientDetailsResponseDTO.setPatientId(Long.valueOf(patientDetailsDTO.getPatient().getIdPart()));
-            patientDetailsResponseDTO.setEnrollmentAt(patientDetailsDTO.getPatient().getMeta()
+        if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
+            patientDetailsDTO.setPatientId(searchPersonDetailsDTO.getPatient().getIdPart());
+            patientDetailsDTO.setEnrollmentAt(searchPersonDetailsDTO.getPatient().getMeta()
                     .getLastUpdatedElement().getValueAsString());
-            patientDetailsResponseDTO.setPatientStatus(FhirConstants.ENROLLED);
+            patientDetailsDTO.setPatientStatus(FhirConstants.ENROLLED);
         } else {
-            patientDetailsResponseDTO.setPatientStatus(FhirConstants.SCREENED);
+            patientDetailsDTO.setPatientStatus(FhirConstants.SCREENED);
         }
 
-        if (Objects.isNull(patientDetailsDTO.getBpObservation())) {
-            return patientDetailsResponseDTO;
-        }
+        this.setPregnancyAncDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
+        this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
+        this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
+        this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
 
-        this.setPregnancyAncDetails(patientDetailsResponseDTO, patientDetailsDTO.getPregnancyObservation());
-        this.setSuicideDetails(patientDetailsResponseDTO, patientDetailsDTO.getSuicideScreenerObservation());
-        this.setSubstanceDetails(patientDetailsResponseDTO, patientDetailsDTO.getSubstanceAbuseObservation());
-        this.setRiskDetails(patientDetailsResponseDTO, patientDetailsDTO.getRiskDetailsObservation());
+        this.setPregnancyAncDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
+        this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
+        this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
+        this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
 
         if (isAssessment || isEnrollment) {
-            if (isEffectiveDateTimeWithinLast24Hours(patientDetailsDTO.getBpObservation())) {
-                this.setBpLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBpObservation());
+            if (isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBpObservation())) {
+                this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
             }
-            if (isEffectiveDateTimeWithinLast24Hours(patientDetailsDTO.getBgObservation())) {
-                this.setGlucoseLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBgObservation());
+            if (isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBgObservation())) {
+                this.setGlucoseLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBgObservation());
             }
         } else {
-            this.setGlucoseLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBgObservation());
-            this.setBpLogDetails(patientDetailsResponseDTO, patientDetailsDTO.getBpObservation());
+            this.setGlucoseLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBgObservation());
+            this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
         }
 
-        return patientDetailsResponseDTO;
+        return patientDetailsDTO;
     }
 
     /**
@@ -220,32 +224,32 @@ public class SearchPersonDetailsConverter {
      * Set search person bio metrics details using FHIR Observation entity.
      * </p>
      *
-     * @param patientDetailsResponseDTO  The search person details DTO
-     * @param bioMetricsDTO           The biometrics DTO.
-     * @param bioDataDTO              The bio data DTO.
+     * @param patientDetailsDTO  The search patient details DTO
+     * @param bioMetricsDTO      The biometrics DTO.
+     * @param bioDataDTO         The bio data DTO.
      *
      */
-    private void setSearchPersonBioDataDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setSearchPersonBioDataDetails(PatientDetailsDTO patientDetailsDTO,
                                                BioMetricsDTO bioMetricsDTO, BioDataDTO bioDataDTO) {
 
-        patientDetailsResponseDTO.setGender(bioMetricsDTO.getGender().toLowerCase());
-        patientDetailsResponseDTO.setAge(bioMetricsDTO.getAge());
-        patientDetailsResponseDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
-        patientDetailsResponseDTO.setFirstName(bioDataDTO.getFirstName());
-        patientDetailsResponseDTO.setLastName(bioDataDTO.getLastName());
-        patientDetailsResponseDTO.setMiddleName(bioDataDTO.getMiddleName());
+        patientDetailsDTO.setGender(bioMetricsDTO.getGender().toLowerCase());
+        patientDetailsDTO.setAge(bioMetricsDTO.getAge());
+        patientDetailsDTO.setBirthDate(bioMetricsDTO.getDateOfBirth());
+        patientDetailsDTO.setFirstName(bioDataDTO.getFirstName());
+        patientDetailsDTO.setLastName(bioDataDTO.getLastName());
+        patientDetailsDTO.setMiddleName(bioDataDTO.getMiddleName());
 
         if (Objects.nonNull(bioDataDTO.getMiddleName())) {
-            patientDetailsResponseDTO.setName(bioDataDTO.getFirstName() + Constants.EMPTY_SPACE +
+            patientDetailsDTO.setName(bioDataDTO.getFirstName() + Constants.EMPTY_SPACE +
                     bioDataDTO.getMiddleName() + Constants.EMPTY_SPACE + bioDataDTO.getLastName());
         } else {
-            patientDetailsResponseDTO.setName(bioDataDTO.getFirstName() +
+            patientDetailsDTO.setName(bioDataDTO.getFirstName() +
                     Constants.EMPTY_SPACE + bioDataDTO.getLastName());
         }
-        patientDetailsResponseDTO.setIdentityType(bioDataDTO.getIdentityType());
-        patientDetailsResponseDTO.setIdentityValue(bioDataDTO.getIdentityValue());
-        patientDetailsResponseDTO.setPhoneNumber(bioDataDTO.getPhoneNumber());
-        patientDetailsResponseDTO.setPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory());
+        patientDetailsDTO.setIdentityType(bioDataDTO.getIdentityType());
+        patientDetailsDTO.setIdentityValue(bioDataDTO.getIdentityValue());
+        patientDetailsDTO.setPhoneNumber(bioDataDTO.getPhoneNumber());
+        patientDetailsDTO.setPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory());
     }
 
     /**
@@ -257,7 +261,7 @@ public class SearchPersonDetailsConverter {
      * @param bioMetricsDTO           The biometrics DTO.
      *
      */
-    private void setSearchPersonBioMetricsDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setSearchPersonBioMetricsDetails(PatientDetailsDTO patientDetailsResponseDTO,
                                                   BioMetricsDTO bioMetricsDTO) {
         patientDetailsResponseDTO.setBmi(bioMetricsDTO.getBmi());
         patientDetailsResponseDTO.setBmiCategory(bioMetricsDTO.getBmiCategory());
@@ -273,20 +277,20 @@ public class SearchPersonDetailsConverter {
      * Observation entity.
      * </p>
      *
-     * @param patientDetailsResponseDTO  The search person details DTO
-     * @param observation             The FHIR Observation entity.
+     * @param patientDetailsDTO  The search patient details DTO
+     * @param observation        The FHIR Observation entity.
      *
      */
-    private void setRiskDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setRiskDetails(PatientDetailsDTO patientDetailsDTO,
                                 Observation observation) {
         if (Objects.nonNull(observation)) {
             Map<String, String> riskDetails = new HashMap<>();
             spiceConverter.setRiskDetails(observation, riskDetails);
-            patientDetailsResponseDTO.setCvdRiskLevel(riskDetails.get(FhirConstants.CVD_RISK_LEVEL));
-            patientDetailsResponseDTO.setCvdRiskScore(riskDetails.get(FhirConstants.CVD_RISK_SCORE));
-            patientDetailsResponseDTO.setCvdRiskScoreDisplay(riskDetails.get(FhirConstants.CVD_RISK_SCORE_DISPLAY));
-            patientDetailsResponseDTO.setPhq4RiskLevel(riskDetails.get(FhirConstants.PHQ4_RISK_LEVEL));
-            patientDetailsResponseDTO.setPhq4score(riskDetails.get(FhirConstants.PHQ4_SCORE));
+            patientDetailsDTO.setCvdRiskLevel(riskDetails.get(FhirConstants.CVD_RISK_LEVEL));
+            patientDetailsDTO.setCvdRiskScore(riskDetails.get(FhirConstants.CVD_RISK_SCORE));
+            patientDetailsDTO.setCvdRiskScoreDisplay(riskDetails.get(FhirConstants.CVD_RISK_SCORE_DISPLAY));
+            patientDetailsDTO.setPhq4RiskLevel(riskDetails.get(FhirConstants.PHQ4_RISK_LEVEL));
+            patientDetailsDTO.setPhq4score(riskDetails.get(FhirConstants.PHQ4_SCORE));
         }
     }
 
@@ -296,18 +300,18 @@ public class SearchPersonDetailsConverter {
      * Observation entity.
      * </p>
      *
-     * @param patientDetailsResponseDTO  The search person details DTO
+     * @param patientDetailsDTO       The search patient details DTO
      * @param observation             The FHIR Observation entity.
      *
      */
-    private void setSubstanceDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setSubstanceDetails(PatientDetailsDTO patientDetailsDTO,
                                      Observation observation) {
         if (Objects.nonNull(observation)) {
             Map<String, String> suicideDetails = new HashMap<>();
             spiceConverter.setSubstanceDetails(observation, suicideDetails);
 
             if (!observation.getCode().getCoding().isEmpty()) {
-                patientDetailsResponseDTO.setCageAid(observation.getValueStringType().getValueAsString());
+                patientDetailsDTO.setCageAid(observation.getValueStringType().getValueAsString());
             }
         }
     }
@@ -322,7 +326,7 @@ public class SearchPersonDetailsConverter {
      * @param observation             The FHIR Observation entity.
      *
      */
-    private void setSuicideDetails(PatientDetailsResponseDTO patientDetailsResponseDTO,
+    private void setSuicideDetails(PatientDetailsDTO patientDetailsResponseDTO,
                                    Observation observation) {
         if (Objects.nonNull(observation)) {
             Map<String, String> suicideDetails = new HashMap<>();

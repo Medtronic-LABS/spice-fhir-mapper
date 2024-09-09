@@ -20,11 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SearchPatientsResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.PersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SearchPatientsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SearchPersonDetailsConverter;
 
@@ -1631,22 +1627,21 @@ public class PatientServiceImpl implements PatientService {
         String searchRelatedPersonDetails;
          if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
             Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
-             searchRelatedPersonDetails = StringUtil.concatString(String.format(Constants.SEARCH_RELATED_PERSON_DETAILS_NO, requestDTO.getSearchText(),requestDTO.getSkip(),requestDTO.getLimit()));
-         }
-         else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
+             searchRelatedPersonDetails = StringUtil.concatString(String.format(Constants.SEARCH_RELATED_PERSON_DETAILS_NO, requestDTO.getSearchText(),requestDTO.getLimit(),requestDTO.getSkip()));
+         } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
             Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
             searchRelatedPersonDetails = StringUtil.concatString(
-                    String.format(Constants.SEARCH_RELATED_PERSON_DETAILS_NAME, requestDTO.getSearchText(),requestDTO.getSkip(),requestDTO.getLimit()));
-         }else {
+                    String.format(Constants.SEARCH_RELATED_PERSON_DETAILS_NAME, requestDTO.getSearchText(),requestDTO.getLimit(),requestDTO.getSkip()));
+         } else {
             Logger.logInfo("Search the patient with national-id" + requestDTO.getSearchText());
             searchRelatedPersonDetails = String.format(
-                Constants.SEARCH_RELATED_PERSON_DETAILS,
-                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText(),requestDTO.getSkip(),requestDTO.getLimit());
+                Constants.SEARCH_RELATED_PERSONS,
+                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText(),requestDTO.getLimit(),requestDTO.getSkip());
          }
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
         Map<String, Object> response = new HashMap<>();
-        List<PatientDetailsResponseDTO> searchPersonDetails = new ArrayList<>();
-        PersonDetailsDTO PersonDetailsDTO;
+        List<PatientDetailsDTO> searchPersonDetails = new ArrayList<>();
+        SearchPersonDetailsDTO PersonDetailsDTO;
         for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
             PersonDetailsDTO = processSearchPatients(component);
             searchPersonDetails.add(
@@ -1664,11 +1659,11 @@ public class PatientServiceImpl implements PatientService {
      * Process search patient details bundle and
      * convert into person details DTO
      *
-     * @param bundle - Search patient FHIR bundle Entity.
+     * @param entryComponent - Search patient FHIR bundle Entity.
      * @return converted PersonDetailsDTO entity.
      */
-    private PersonDetailsDTO processSearchPatients(Bundle.BundleEntryComponent entryComponent) {
-        PersonDetailsDTO searchPersonDetailsDTO = new PersonDetailsDTO();
+    private SearchPersonDetailsDTO processSearchPatients(Bundle.BundleEntryComponent entryComponent) {
+        SearchPersonDetailsDTO searchPersonDetailsDTO = new SearchPersonDetailsDTO();
         
         if (entryComponent.getResource() instanceof RelatedPerson relatedPersonResource) {
             searchPersonDetailsDTO.setRelatedPerson(relatedPersonResource);
@@ -1679,37 +1674,26 @@ public class PatientServiceImpl implements PatientService {
     /**
      * {@inheritDoc}
      */
-    public PatientDetailsResponseDTO searchPatientDetails(PatientDetailsRequestDTO requestDTO) {
+    public PatientDetailsDTO searchPatientDetails(RequestDTO requestDTO) {
         String searchRelatedPersonQuery = String.format(
-                Constants.SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER,
+                Constants.SEARCH_RELATED_PERSON,
                 requestDTO.getId());
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
-        PatientDetailsResponseDTO searchPersonDetails = null;
-        PersonDetailsDTO patientDetailsDTO;
-
-        if (Objects.nonNull(bundle) && bundle.getEntry().isEmpty()) {
-            searchRelatedPersonQuery = String.format(
-                    Constants.SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE,
-                    requestDTO.getType(),
-                    requestDTO.getId());
-            bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
-        }
-
-        if (Objects.nonNull(bundle) && bundle.getEntry().isEmpty()) {
-            searchRelatedPersonQuery = String.format(
-                    Constants.GET_RELATED_PERSON_BY_ID,
-                    requestDTO.getId());
-            bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
-        }
+        String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON,
+                requestDTO.getId());
+        Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
+        spiceConverter.addBundleEntries(vitalResponsBundle, bundle);
+        PatientDetailsDTO patientDetailsDTO = null;
+        SearchPersonDetailsDTO searchPersonDetailsDTO;
 
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
-            patientDetailsDTO = processSearchPatientDetails(bundle);
-            searchPersonDetails = searchPersonDetailsConverter
-                    .constructSearchPersonDetails(patientDetailsDTO, requestDTO.getType());
+            searchPersonDetailsDTO = processSearchPatientDetails(bundle);
+            patientDetailsDTO = searchPersonDetailsConverter
+                    .constructSearchPersonDetails(searchPersonDetailsDTO, requestDTO.getType());
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
-        return searchPersonDetails;
+        return patientDetailsDTO;
     }
 
     /**
@@ -1719,23 +1703,24 @@ public class PatientServiceImpl implements PatientService {
      * @param bundle - Search patient FHIR bundle Entity.
      * @return converted PersonDetailsDTO entity.
      */
-    private PersonDetailsDTO processSearchPatientDetails(Bundle bundle) {
-        PersonDetailsDTO personDetailsDTO = new PersonDetailsDTO();
+    private SearchPersonDetailsDTO processSearchPatientDetails(Bundle bundle) {
+        SearchPersonDetailsDTO searchPersonDetailsDTO = new SearchPersonDetailsDTO();
 
-        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-            Resource resource = entry.getResource();
-            if (resource instanceof RelatedPerson relatedPersonResource) {
-                personDetailsDTO.setRelatedPerson(relatedPersonResource);
-            } else if (resource instanceof Observation observationResource) {
-                spiceConverter.setObservationDetails(observationResource, personDetailsDTO);
-            } else if (resource instanceof QuestionnaireResponse questionnaireResponseResource) {
-                personDetailsDTO.setMentalHealth(questionnaireResponseResource);
-            } else if (resource instanceof  Patient patientResource) {
-                personDetailsDTO.setPatient(patientResource);
-            } else if (resource instanceof Location locationResource) {
-                personDetailsDTO.setLocation(locationResource);
-            }
-        }
-        return personDetailsDTO;
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .forEach(resource -> {
+                    if (resource instanceof RelatedPerson relatedPersonResource) {
+                        searchPersonDetailsDTO.setRelatedPerson(relatedPersonResource);
+                    } else if (resource instanceof Observation observationResource) {
+                        spiceConverter.setObservationDetails(observationResource, searchPersonDetailsDTO);
+                    } else if (resource instanceof QuestionnaireResponse questionnaireResponseResource) {
+                        searchPersonDetailsDTO.setMentalHealth(questionnaireResponseResource);
+                    } else if (resource instanceof Patient patientResource) {
+                        searchPersonDetailsDTO.setPatient(patientResource);
+                    } else if (resource instanceof Location locationResource) {
+                        searchPersonDetailsDTO.setLocation(locationResource);
+                    }
+                });
+        return searchPersonDetailsDTO;
     }
 }

@@ -4,16 +4,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SearchPatientsResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SearchPatientsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -249,7 +245,7 @@ public class PatientController {
      * @return PatientDetailsResponseDTO entity contains patient details
      */
     @PostMapping("/ncd-patientDetails")
-    public PatientDetailsResponseDTO searchPatientDetails(@RequestBody PatientDetailsRequestDTO request) {
+    public PatientDetailsDTO searchPatientDetails(@RequestBody RequestDTO request) {
         return patientService.searchPatientDetails(request);
     }
 
@@ -261,17 +257,6 @@ public class PatientController {
      */
     @PostMapping("/ncd-search")
     public Map<String, Object> searchPatients(@RequestBody PatientRequestDTO request) {
-        return patientService.searchPatients(request);
-    }
-
-    /**
-     * Get patient details using search text
-     *
-     * @param request - SearchPatientsRequestDTO Entity
-     * @return SearchPatientsResponseDTO entity contains searched patients details
-     */
-    @PostMapping("/ncd-list")
-    public Map<String, Object> getPatients(@RequestBody PatientRequestDTO request) {
         return patientService.searchPatients(request);
     }
 }

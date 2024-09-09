@@ -21,8 +21,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.Phq4DTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.PersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
+
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -1165,8 +1166,8 @@ public class TestDataProvider {
     public static ScreeningLogRequestDTO getScreeningLogRequest() {
        ScreeningLogRequestDTO screeningLogRequestDTO = new ScreeningLogRequestDTO();
        screeningLogRequestDTO.setBioData(getBioData());
-       screeningLogRequestDTO.setSiteId(TestConstants.ONE_DOUBLE);
-       screeningLogRequestDTO.setReferredSiteId(TestConstants.ONE_DOUBLE);
+       screeningLogRequestDTO.setSiteId(TestConstants.ONE);
+       screeningLogRequestDTO.setReferredSiteId(TestConstants.ONE);
        screeningLogRequestDTO.setBioMetrics(getBioMetricsDTO());
        screeningLogRequestDTO.setBpLog(getBpLogRequest());
        screeningLogRequestDTO.setGlucoseLog(getGlucoseLogRequest());
@@ -1617,8 +1618,8 @@ public class TestDataProvider {
                 """;
     }
 
-    public static PersonDetailsDTO getPersonDetailsDTO() {
-        PersonDetailsDTO personDetailsDTO = new PersonDetailsDTO();
+    public static SearchPersonDetailsDTO getPersonDetailsDTO() {
+        SearchPersonDetailsDTO personDetailsDTO = new SearchPersonDetailsDTO();
         personDetailsDTO.setPatient(getPatient());
         personDetailsDTO.setRelatedPerson(getFhirRelatedPerson());
         personDetailsDTO.setRiskDetailsObservation(getRiskDetailsObservation());

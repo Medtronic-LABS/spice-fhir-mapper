@@ -9,12 +9,13 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.RelatedPerson;
 
 @Data
-public class PersonDetailsDTO {
+public class SearchPersonDetailsDTO {
     private RelatedPerson relatedPerson;
     private Patient patient;
     private Observation bpObservation;
     private Observation bgObservation;
     private Observation bmiObservation;
+    private Observation temperatureObservation;
     private Observation heightObservation;
     private Observation weightObservation;
     private Observation suicideScreenerObservation;

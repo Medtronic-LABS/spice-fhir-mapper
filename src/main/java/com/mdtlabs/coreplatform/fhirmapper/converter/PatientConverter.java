@@ -1,9 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
+import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
@@ -55,8 +57,14 @@ public class PatientConverter {
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
-            patient.addTelecom(commonConverter.createContactPoint(bioDataDTO.getPhoneNumber(), bioDataDTO.getPhoneNumberCategory()));
+            patient.setTelecom(new ArrayList<>());
+            patient.addTelecom()
+                    .setSystem(ContactPoint.ContactPointSystem.PHONE)
+                    .setValue(bioDataDTO.getPhoneNumber())
+                    .setUse(this.commonConverter
+                            .getFhirPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory().toLowerCase()));
         }
+        
         if (Objects.nonNull(bioMetricsDTO.getGender())) {
             Enumerations.AdministrativeGender gender = FhirConstants.GENDER_LIST.contains(bioMetricsDTO.getGender().toUpperCase())
                     ? Enumerations.AdministrativeGender.valueOf(bioMetricsDTO.getGender().toUpperCase())
@@ -85,5 +93,4 @@ public class PatientConverter {
         patient.setBirthDate(member.getBirthDate());
         return patient;
     }
-
 }

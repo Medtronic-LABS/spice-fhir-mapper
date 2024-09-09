@@ -23,8 +23,9 @@ public class MetaCodeConstants {
     public static final String RISK_DETAILS = "Risk Details";
     public static final String PULSE = "Pulse";
     public static final String PULSE_KEY = "pulse";
-    public static final String BLOOD_PRESSURE_KEY = "bloodPressure";
+    public static final String BLOOD_GLUCOSE_KEY = "bloodGlucose";
     public static final String BLOOD_GLUCOSE = "bloodGlucose";
+    public static final String BLOOD_PRESSURE_KEY = "bloodPressure";
     public static final String HBA1c = "hba1c";
 
     //Diabetes symptoms
@@ -109,6 +110,7 @@ public class MetaCodeConstants {
 
     // Substance Abuse question keys
     public static final String SUBSTANCE_ABUSE_KEY = "substanceAbuse";
+    public static final String SUICIDE_SCREENER_KEY = "suicideScreener";
     public static final String DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE_KEY = "doYouTakeAlcoholOrAnyOtherSubstance?";
     public static final String HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE_KEY = "haveYouEverFeltYouOughtToCutDownOnYourDrinkingOrDrugUse?";
     public static final String HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE_KEY = "haveYouFeltBadOrGuiltyAboutYourDrinkingOrDrugUse?";

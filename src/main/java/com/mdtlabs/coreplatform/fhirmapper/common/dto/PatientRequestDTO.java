@@ -46,6 +46,8 @@ public class PatientRequestDTO {
 
     private String referencePatientId;
 
+    private String type;
+
     private PatientFilterDTO filter;
 
 }

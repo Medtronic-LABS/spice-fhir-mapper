@@ -1638,6 +1638,9 @@ public class PatientServiceImpl implements PatientService {
                 Constants.SEARCH_RELATED_PERSONS,
                 FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText(),requestDTO.getLimit(),requestDTO.getSkip());
          }
+        if (Constants.ENROLLMENT.equals(requestDTO.getType())) {
+            searchRelatedPersonDetails = searchRelatedPersonDetails.concat(Constants.RELATED_PERSON_NOT_ENROLLED_FILTER);
+        }
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
         Map<String, Object> response = new HashMap<>();
         List<PatientDetailsDTO> searchPersonDetails = new ArrayList<>();

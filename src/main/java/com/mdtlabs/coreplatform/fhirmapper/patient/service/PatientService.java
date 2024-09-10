@@ -271,7 +271,7 @@ public interface PatientService {
     PatientDetailsDTO searchPatientDetails(RequestDTO request);
 
     /**
-     * Get patient details using search text
+     * Get patient details using search text and if the type is enrollment returns not-enrolled patients
      *
      * @param request - SearchPatientsRequestDTO Entity
      * @return SearchPatientsResponseDTO entity contains searched patients details

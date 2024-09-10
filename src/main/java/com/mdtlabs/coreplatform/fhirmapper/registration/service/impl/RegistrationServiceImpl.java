@@ -59,8 +59,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final CommonConverter commonConverter;
 
 
-    private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s&identifier=%s|%s";
-    private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s&identifier=%s|%s";
+    private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s";
+    private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s";
     private final String GET_PATIENT_BY_ID = "Patient?_id=%s";
     private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
 
@@ -95,8 +95,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private Patient createPatient(EnrollmentRequestDTO request, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getPatientId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, request.getBioData().getIdentityType(), 
-                    FhirIdentifierConstants.IDENTITY_VALUE_SYSTEM_URL, request.getBioData().getIdentityValue()));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirConstants.NATIONAL_ID_SYSTEM_URL, request.getBioData().getIdentityValue()));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()));
         }
@@ -107,10 +106,11 @@ public class RegistrationServiceImpl implements RegistrationService {
                 throw new Validation(4000);
             }
             mapPatient(patient, request);
-            createCoverage(request ,StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, patient.getIdPart()), bundle);
-            fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, patient.getIdPart()),
+            createCoverage(request , patient.getIdPart(), transcationBundle);
+            fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
+                            patient.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
-                        Bundle.HTTPVerb.PUT, patient, bundle, request.getProvenance());
+                        Bundle.HTTPVerb.PUT, patient, transcationBundle, request.getProvenance());
             return patient;
         } else{
             Patient patient = new Patient();
@@ -118,7 +118,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
             mapPatient(patient, request);
-            createCoverage(request, fullUrl, bundle);
+            createCoverage(request, fullUrl, transcationBundle);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transcationBundle, request.getProvenance());
             return patient;
         }
@@ -132,7 +132,8 @@ public class RegistrationServiceImpl implements RegistrationService {
      */
     private void mapPatient(Patient patient, EnrollmentRequestDTO request) {
         addIdentifiersToPatient(patient, request);
-        patient.addName(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName()));
+        patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
+                request.getBioData().getMiddleName(), request.getBioData().getLastName())));
 		patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 
             request.getBioData().getChiefdom(), request.getBioData().getVillage()));
 
@@ -148,7 +149,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
 
         Extension enrollmentAtExtension = new Extension();
-        educationextension.setUrl("http://hl7.org/fhir/StructureDefinition/enrollmentAt");
+        educationextension.setUrl("http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt");
         educationextension.setValue(new DateTimeType(request.getDateOfEnrollment()));
 
         patient.addExtension(educationextension).addExtension(enrollmentAtExtension);
@@ -169,18 +170,18 @@ public class RegistrationServiceImpl implements RegistrationService {
     private RelatedPerson createMember(EnrollmentRequestDTO request, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, request.getBioData().getIdentityType(), 
-                    FhirIdentifierConstants.IDENTITY_VALUE_SYSTEM_URL, request.getBioData().getIdentityValue()));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirConstants.NATIONAL_ID_SYSTEM_URL, request.getBioData().getIdentityValue()));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()));
         }
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
+            System.out.println("member        UPDATEEEEEEEEEEEEEEE");
             RelatedPerson member = (RelatedPerson) bundle.getEntry().getFirst().getResource();
             mapRelatedPerson(member, request);
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, member.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, member.getIdPart()),
-                        Bundle.HTTPVerb.PUT, member, bundle, request.getProvenance());
-            request.setMemberId(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, member.getIdPart()));
+                        Bundle.HTTPVerb.PUT, member, transcationBundle, request.getProvenance());
+            request.setMemberId(member.getIdPart());
             
             return member;
         } else {

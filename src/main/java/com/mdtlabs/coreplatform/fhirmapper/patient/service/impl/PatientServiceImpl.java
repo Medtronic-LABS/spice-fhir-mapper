@@ -1628,26 +1628,53 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public Map<String, Object> searchPatients(PatientRequestDTO requestDTO) {
-        String searchRelatedPersonDetails = String.format(
+        String searchRelatedPersonDetails;
+         if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
+            Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
+             searchRelatedPersonDetails = StringUtil.concatString(String.format(Constants.SEARCH_RELATED_PERSON_DETAILS_NO, requestDTO.getSearchText(),requestDTO.getSkip(),requestDTO.getLimit()));
+         }
+         else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
+            Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
+            searchRelatedPersonDetails = StringUtil.concatString(
+                    String.format(Constants.SEARCH_RELATED_PERSON_DETAILS_NAME, requestDTO.getSearchText(),requestDTO.getSkip(),requestDTO.getLimit()));
+         }else {
+            Logger.logInfo("Search the patient with national-id" + requestDTO.getSearchText());
+            searchRelatedPersonDetails = String.format(
                 Constants.SEARCH_RELATED_PERSON_DETAILS,
-                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText(),
-                requestDTO.getSkip());
+                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText(),requestDTO.getSkip(),requestDTO.getLimit());
+         }
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
         Map<String, Object> response = new HashMap<>();
         List<PatientDetailsResponseDTO> searchPersonDetails = new ArrayList<>();
         PersonDetailsDTO PersonDetailsDTO;
-
-        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
-            PersonDetailsDTO = processSearchPatientDetails(bundle);
+        for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
+            PersonDetailsDTO = processSearchPatients(component);
             searchPersonDetails.add(
-                    searchPersonDetailsConverter.constructSearchPersonDetails(PersonDetailsDTO, "test"));
-        } else {
+                    searchPersonDetailsConverter.constructSearchPersonDetails(PersonDetailsDTO, ""));
+        } 
+        if (searchPersonDetails.isEmpty()) {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getSearchText());
         }
         response.put(Constants.PATIENT_LIST, searchPersonDetails);
         response.put(Constants.REFERENCE_PATIENT_ID, null);
         return response;
     }
+
+        /**
+     * Process search patient details bundle and
+     * convert into person details DTO
+     *
+     * @param bundle - Search patient FHIR bundle Entity.
+     * @return converted PersonDetailsDTO entity.
+     */
+    private PersonDetailsDTO processSearchPatients(Bundle.BundleEntryComponent entryComponent) {
+        PersonDetailsDTO searchPersonDetailsDTO = new PersonDetailsDTO();
+        
+        if (entryComponent.getResource() instanceof RelatedPerson relatedPersonResource) {
+            searchPersonDetailsDTO.setRelatedPerson(relatedPersonResource);
+        }
+        return searchPersonDetailsDTO;
+}
 
     /**
      * {@inheritDoc}

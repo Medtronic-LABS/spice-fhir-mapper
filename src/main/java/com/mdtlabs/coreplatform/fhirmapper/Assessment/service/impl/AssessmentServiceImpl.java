@@ -558,7 +558,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(assessmentDTO.getSummary())) {
             String uuid = fhirUtils.getUniqueId();
             Observation observationSummary = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                    Constants.SUMMARY, null);
+                    Constants.SUMMARY, Constants.SUMMARY);
             fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNotes(), Constants.NOTES,
                     observationSummary.getComponent());
             //set Summary Details

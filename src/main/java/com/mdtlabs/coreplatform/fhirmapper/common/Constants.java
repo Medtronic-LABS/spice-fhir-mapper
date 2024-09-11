@@ -627,7 +627,7 @@ public class Constants {
     public static final String PERFORMANCE_QUERY_SERVICE_REQUEST = "Provenance?agent=%s&_include=Provenance:target" +
             "&target:ServiceRequest.performer.identifier=%s&agent-role=TRANS";
     public static final String PERFORMANCE_QUERY_DATE_FILTER = "&recorded=ge%s&recorded=le%s";
-    public static final String PERFORMANCE_QUERY_RELATED_PERSON = "RelatedPerson?_id=%s";
+    public static final String PERFORMANCE_QUERY_RELATED_PERSON = "RelatedPerson?_id=%s&_count=999";
     public static final List<String> SKIP_STATUS_CATEGORY = new ArrayList<>(
             List.of(Constants.RMNCH_VISIT, Constants.CHILD_VISIT));
     public static final String CHILD_VISIT = "CHILD_VISIT";

@@ -1,11 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.controller;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationService;
@@ -37,5 +41,16 @@ public class RegistrationController {
     @PostMapping("/register")
     public EnrollmentResponseDTO registerPatientAndMember(@RequestBody EnrollmentRequestDTO request) {
         return registrationService.registerPatientAndMember(request);
+    }
+
+    /** 
+     * Validates patient from national-id.
+     * 
+     * @param request
+     * @return PatientValidationResponseDTO
+     */
+    @PostMapping("/validate")
+    public PatientValidationResponseDTO validatePatient(@RequestBody BioDataDTO request) {
+        return registrationService.isPatientPresentInRelatedPerson(request);
     }
 }

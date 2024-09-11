@@ -1,7 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.service;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 
 /**
  * <p>
@@ -19,5 +21,13 @@ public interface RegistrationService {
      * @return EnrollmentResponseDTO
      */
     EnrollmentResponseDTO registerPatientAndMember(EnrollmentRequestDTO request);
+
+    /**
+     * Validates Patient from national-id.
+     * 
+     * @param request
+     * @return PatientValidationResponseDTO
+     */
+    PatientValidationResponseDTO isPatientPresentInRelatedPerson(BioDataDTO request);
     
 }

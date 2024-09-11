@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.service.impl;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -35,6 +36,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -58,13 +60,11 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final FhirUtils fhirUtils;
     private final CommonConverter commonConverter;
 
-
     private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s";
     private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s";
     private final String GET_PATIENT_BY_ID = "Patient?_id=%s";
     private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
-
-
+    private final String GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE = "RelatedPerson?identifier=%s|%s";
 
 
     public RegistrationServiceImpl(RestApiUtil restApiUtil,
@@ -83,6 +83,19 @@ public class RegistrationServiceImpl implements RegistrationService {
         Patient patient = createPatient(request, bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));  
         return constructResponse(patient, request);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public PatientValidationResponseDTO isPatientPresentInRelatedPerson(BioDataDTO request) {
+        String url =String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue());
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (!bundle.getEntry().isEmpty()) {
+            throw new Validation(4000);
+        }
+        return null;
     }
 
     /**

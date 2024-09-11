@@ -178,6 +178,7 @@ public class VitalSignsConverter {
                 personDetailsDTO.setLocation(location);
             }
         }
+        setLocationInVitals(vitalSignsDTO, personDetailsDTO, vitalSignsObservation);
         return constructVitalSignsReference(vitalSignsDTO, personDetailsDTO, bundle);
     }
 
@@ -230,8 +231,9 @@ public class VitalSignsConverter {
                                    List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getHeightObservation())) {
             referenceList.add(new Reference(FhirConstants.HEIGHT_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getHeightObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getHeightObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getHeightObservation().getIdPart())));
         }
     }
 
@@ -248,8 +250,9 @@ public class VitalSignsConverter {
                                    List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getWeightObservation())) {
             referenceList.add(new Reference(FhirConstants.WEIGHT_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getWeightObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getWeightObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getWeightObservation().getIdPart())));
         }
     }
 
@@ -267,8 +270,9 @@ public class VitalSignsConverter {
 
         if (Objects.nonNull(vitalSignsDTO.getTemperatureObservation())) {
             referenceList.add(new Reference(FhirConstants.TEMPERATURE_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getTemperatureObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getTemperatureObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getTemperatureObservation().getIdPart())));
         }
     }
 
@@ -286,8 +290,9 @@ public class VitalSignsConverter {
 
         if (Objects.nonNull(vitalSignsDTO.getBmiObservation())) {
             referenceList.add(new Reference(FhirConstants.BMI_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getBmiObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getBmiObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getBmiObservation().getIdPart())));
         }
     }
 
@@ -305,8 +310,10 @@ public class VitalSignsConverter {
 
         if (Objects.nonNull(vitalSignsDTO.getRegularSmokerObservation())) {
             referenceList.add(new Reference(FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getRegularSmokerObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getRegularSmokerObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID,
+                        personDetailsDTO.getRegularSmokerObservation().getIdPart())));
         }
     }
 
@@ -324,8 +331,9 @@ public class VitalSignsConverter {
 
         if (Objects.nonNull(vitalSignsDTO.getBgObservation())) {
             referenceList.add(new Reference(FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getBgObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getBgObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getBgObservation().getIdPart())));
         }
     }
 
@@ -342,8 +350,9 @@ public class VitalSignsConverter {
                                    List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getBpObservation())) {
             referenceList.add(new Reference(FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getBpObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getBpObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getBpObservation().getIdPart())));
         }
     }
 
@@ -360,8 +369,9 @@ public class VitalSignsConverter {
                                List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getSuicideObservation())) {
             referenceList.add(new Reference(FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getBpObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getSuicideScreenerObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getSuicideScreenerObservation().getIdPart())));
         }
     }
 
@@ -378,8 +388,9 @@ public class VitalSignsConverter {
                                List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getSubstanceAbuseObservation())) {
             referenceList.add(new Reference(FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getSubstanceAbuseObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getSubstanceAbuseObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getSubstanceAbuseObservation().getIdPart())));
         }
     }
 
@@ -396,8 +407,9 @@ public class VitalSignsConverter {
                                              List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getPregnancyObservation())) {
             referenceList.add(new Reference(FhirConstants.PREGNANCY_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getPregnancyObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getPregnancyObservation())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, personDetailsDTO.getPregnancyObservation().getIdPart())));
         }
     }
 
@@ -414,26 +426,27 @@ public class VitalSignsConverter {
                                                 List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getQuestionnaireResponse())) {
             referenceList.add(new Reference(FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getMentalHealth()));
+        } else if (Objects.nonNull(personDetailsDTO.getMentalHealth())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.QUESTIONNAIRE_RESPONSE_ID, personDetailsDTO.getMentalHealth().getIdPart())));
         }
     }
 
     /**
      * Set location details in patient vital signs observation
      *
-     * @param vitalSignsDTO     The Vital Signs DTO
-     * @param personDetailsDTO  The SearchPersonDetailsDTO entity
-     * @param referenceList     The patient observation reference list
+     * @param vitalSignsDTO             The Vital Signs DTO
+     * @param vitalSignsObservation     The patient vital signs observation
      *
      */
     private void setLocationInVitals(VitalSignsDTO vitalSignsDTO,
-                                             SearchPersonDetailsDTO personDetailsDTO,
-                                             List<Reference> referenceList) {
+                                     SearchPersonDetailsDTO personDetailsDTO,
+                                     Observation vitalSignsObservation) {
         if (Objects.nonNull(vitalSignsDTO.getLocation())) {
-            referenceList.add(new Reference(FhirConstants.LOCATION_IDENTIFIER_URL));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getLocation()));
+            vitalSignsObservation.setSubject(new Reference(FhirConstants.LOCATION_IDENTIFIER_URL));
+        } else if (Objects.nonNull(personDetailsDTO.getLocation())) {
+                vitalSignsObservation.setSubject(new Reference(String.format(
+                        FhirConstants.LOCATION_ID, personDetailsDTO.getLocation().getIdPart())));
         }
     }
 
@@ -463,7 +476,6 @@ public class VitalSignsConverter {
         setSubstanceDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
         setPregnancyDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
         setMentalHealthDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
-        setLocationInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
 
         if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())) {
             Observation riskObservation = updateRiskDetails(vitalSignsDTO.getRiskDetailsObservation(),
@@ -471,8 +483,9 @@ public class VitalSignsConverter {
             commonConverter.setObservationDetailsInBundle(bundle, riskObservation,
                     FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL);
             referenceList.add(new Reference(riskObservation));
-        } else {
-            referenceList.add(new Reference(personDetailsDTO.getRiskDetailsObservation()));
+        } else if (Objects.nonNull(personDetailsDTO.getRiskDetailsObservation())) {
+            referenceList.add(new Reference(String.format(
+                    FhirConstants.OBSERVATION_ID, personDetailsDTO.getRiskDetailsObservation().getIdPart())));
         }
         return referenceList;
     }

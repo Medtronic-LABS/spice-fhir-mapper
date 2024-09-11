@@ -834,7 +834,7 @@ public class CommonConverter {
      */
     public HumanName createHumanName(String firstName, String middleName, String lastName) {
         HumanName name = new HumanName();
-        name.setText(StringUtil.concatString(firstName, Constants.EMPTY_SPACE, lastName));
+        name.setText(StringUtil.concatString(firstName, middleName, lastName));
         List<StringType> givenNames = new ArrayList<>();
         givenNames.add(new StringType(firstName));
         if (!Objects.isNull(middleName)) {

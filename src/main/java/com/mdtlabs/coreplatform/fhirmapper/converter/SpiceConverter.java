@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
@@ -29,7 +30,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * <p>
@@ -116,8 +116,6 @@ public class SpiceConverter {
         bioMetricsDTO.setIsRegularSmoker(false);
         if (Objects.nonNull(observation)) {
             bioMetricsDTO.setIsRegularSmoker(true);
-        } else {
-            bioMetricsDTO.setIsRegularSmoker(false);
         }
     }
 
@@ -321,8 +319,12 @@ public class SpiceConverter {
             }
         }
 
-        bpLogDetailsDTOS.add(bloodPressureOne);
-        bpLogDetailsDTOS.add(bloodPressureTwo);
+        if (Objects.nonNull(bloodPressureOne.getSystolic())) {
+            bpLogDetailsDTOS.add(bloodPressureOne);
+        }
+        if (Objects.nonNull(bloodPressureTwo.getSystolic())) {
+            bpLogDetailsDTOS.add(bloodPressureTwo);
+        }
         bpLogDTO.setBpLogDetails(bpLogDetailsDTOS);
     }
 
@@ -391,14 +393,19 @@ public class SpiceConverter {
                 this.getSpicePhoneNumberCategory(relatedPerson.getTelecom().get(Constants.ZERO).getUse()));
         bioDataDTO.setIdentityType(FhirConstants.NATIONAL_ID);
         bioDataDTO.setNationalId(relatedPerson.getIdentifier().get(Constants.ZERO).getValue());
-        Optional<String> value = relatedPerson.getIdentifier().stream()
+        BioDataDTO.DataDTO village = new BioDataDTO.DataDTO();
+        relatedPerson.getIdentifier().stream()
                 .filter(identifier -> FhirConstants.NATIONAL_ID_SYSTEM_URL.equals(identifier.getSystem()))
                 .map(Identifier::getValue)
-                .findFirst();
-
-        if (value.isPresent()) {
-            bioDataDTO.setIdentityValue(value.get());
-        }
+                .findFirst()
+                .ifPresent(bioDataDTO::setIdentityValue);
+        relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .map(Long::parseLong)
+                .findFirst()
+                .ifPresent(village::setId);
+        bioDataDTO.setVillage(village);
         bioMetricsDTO.setDateOfBirth(relatedPerson.getBirthDate());
     }
 

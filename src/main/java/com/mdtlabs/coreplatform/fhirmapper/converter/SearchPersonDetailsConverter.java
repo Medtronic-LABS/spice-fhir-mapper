@@ -165,7 +165,7 @@ public class SearchPersonDetailsConverter {
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
         boolean isAssessment = type.equalsIgnoreCase(Constants.ASSESSMENT);
-        boolean isEnrollment = type.equalsIgnoreCase(Constants.ENROLLMENT);
+        boolean isRegistered = type.equalsIgnoreCase(Constants.REGISTRATION);
 
         spiceConverter.setRegularSmokerDetails(searchPersonDetailsDTO.getRegularSmokerObservation(),
                 bioMetricsDTO);
@@ -204,11 +204,13 @@ public class SearchPersonDetailsConverter {
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
         this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
 
-        if (isAssessment || isEnrollment) {
+        if (isAssessment || isRegistered) {
             if (isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBpObservation())) {
                 this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
             }
-            if (isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBgObservation())) {
+
+            if (Objects.nonNull(searchPersonDetailsDTO.getBgObservation())
+                    && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBgObservation())) {
                 this.setGlucoseLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBgObservation());
             }
         } else {
@@ -234,7 +236,7 @@ public class SearchPersonDetailsConverter {
 
         patientDetailsDTO.setGender(bioMetricsDTO.getGender().toLowerCase());
         patientDetailsDTO.setAge(bioMetricsDTO.getAge());
-        patientDetailsDTO.setBirthDate(bioMetricsDTO.getDateOfBirth());
+        patientDetailsDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
         patientDetailsDTO.setFirstName(bioDataDTO.getFirstName());
         patientDetailsDTO.setLastName(bioDataDTO.getLastName());
         patientDetailsDTO.setMiddleName(bioDataDTO.getMiddleName());
@@ -248,6 +250,9 @@ public class SearchPersonDetailsConverter {
         }
         patientDetailsDTO.setIdentityType(bioDataDTO.getIdentityType());
         patientDetailsDTO.setIdentityValue(bioDataDTO.getIdentityValue());
+        if (Objects.nonNull(bioDataDTO.getVillage().getId())) {
+            patientDetailsDTO.setVillageId(bioDataDTO.getVillage().getId().toString());
+        }
         patientDetailsDTO.setPhoneNumber(bioDataDTO.getPhoneNumber());
         patientDetailsDTO.setPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory());
     }

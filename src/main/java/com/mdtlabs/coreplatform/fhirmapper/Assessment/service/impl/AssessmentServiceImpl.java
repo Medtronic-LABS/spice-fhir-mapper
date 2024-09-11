@@ -12,6 +12,8 @@ import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
@@ -117,14 +119,16 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final PregnancyConverter pregnancyConverter;
     private final SymptomConverter symptomConverter;
     private final ComplianceConverter complianceConverter;
+    private final VitalSignsConverter vitalSignsConverter;
 
     public AssessmentServiceImpl(BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                  EncounterConverter encounterConverter,
-                                 CommonConverter commonConverter,
+                                 CommonConverter commonConverter, VitalSignsConverter vitalSignsConverter,
                                  QuestionnaireResponseConverter questionnaireResponseConverter,
                                  PatientConverter patientConverter, PregnancyConverter pregnancyConverter,
                                  SymptomConverter symptomConverter, ComplianceConverter complianceConverter) {
         this.questionnaireResponseConverter = questionnaireResponseConverter;
+        this.vitalSignsConverter = vitalSignsConverter;
         this.bloodPressureConverter = bloodPressureConverter;
         this.bloodGlucoseConverter = bloodGlucoseConverter;
         this.encounterConverter = encounterConverter;
@@ -253,12 +257,54 @@ public class AssessmentServiceImpl implements AssessmentService {
                 FhirConstants.TEMPERATURE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
         commonConverter.setLocationDetailsInBundle(bundle, location,
                 FhirConstants.LOCATION_IDENTIFIER_URL);
-
+        Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson);
+        commonConverter.setObservationReference(vitalSignsObservation, null, relatedPerson);
+        commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
+                FhirConstants.VITAL_SIGNS_IDENTIFIER_URL);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
-
         setResourceIds(assessmentDTO, responseEntity, relatedPerson);
         return assessmentDTO;
+    }
+
+    /**
+     * Process and create FHIR vital signs observation based on given
+     * bundle details
+     *
+     * @param bundle          The FHIR bundle entity it contains patient vital observations.
+     * @param relatedPerson   The FHIR RelatedPerson entity.
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson) {
+        VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+        vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
+        vitalSignsDTO.setBpObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL));
+        vitalSignsDTO.setBgObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL));
+        vitalSignsDTO.setTemperatureObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.TEMPERATURE_IDENTIFIER_URL));
+        vitalSignsDTO.setHeightObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.HEIGHT_IDENTIFIER_URL));
+        vitalSignsDTO.setWeightObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.WEIGHT_IDENTIFIER_URL));
+        vitalSignsDTO.setBmiObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.BMI_IDENTIFIER_URL));
+        vitalSignsDTO.setRiskDetailsObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.RISK_DETAILS_IDENTIFIER_URL));
+        vitalSignsDTO.setSubstanceAbuseObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL));
+        vitalSignsDTO.setSuicideObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL));
+        vitalSignsDTO.setPregnancyObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
+        vitalSignsDTO.setQuestionnaireResponse(commonConverter
+                .getQuestionnaireResponseFromBundle(bundle, FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
+        Observation observation = vitalSignsConverter
+                .createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+        commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);
+        return observation;
     }
 
     /**

@@ -415,7 +415,7 @@ public class Constants {
     public static final String PERSONAL = "personal";
     public static final String MEDICAL_REVIEW = "medicalReview";
     public static final String ASSESSMENT = "assessment";
-    public static final String ENROLLMENT = "enrollment";
+    public static final String REGISTRATION = "registration";
     public static final String FAMILY_MEMBER = "family member";
     public static final String FRIEND = "friend";
     public static final String MALE = "male";
@@ -477,7 +477,7 @@ public class Constants {
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
    
     public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=http://mdtlabs.com/ncdObervation|vitalsigns&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
-    public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from";
+    public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from&_include=Observation:subject";
     public static final String SEARCH_RELATED_PERSON_VITAL_SIGNS = "Observation?identifier=http://mdtlabs.com/ncdObervation|vitalsigns&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String SEARCH_RELATED_PERSON = "RelatedPerson?_id=%s&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link";
     public static final String SEARCH_RELATED_PERSONS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";

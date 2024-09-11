@@ -59,6 +59,8 @@ public class PatientDetailsDTO {
     private Boolean isActive;
 
     // africa
+    private Date dateOfBirth;
+    
     private int age;
 
     private Double height;

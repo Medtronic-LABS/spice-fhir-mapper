@@ -50,6 +50,7 @@ public class FhirConstants {
     public static final String RELATED_PERSON = "RelatedPerson";
     public static final String RELATED_PERSON_ID = "RelatedPerson/%s";
     public static final String OBSERVATION_ID = "Observation/%s";
+    public static final String QUESTIONNAIRE_RESPONSE_ID = "QuestionnaireResponse/%s";
     public static final String LOCATION = "Location";
     public static final String NATIONAL_ID = "national-id";
     public static final String BLOOD_PRESSURE = "Blood Pressure";

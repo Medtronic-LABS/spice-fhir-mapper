@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.screening.service.impl;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
@@ -231,6 +232,8 @@ public class ScreeningServiceImpl implements ScreeningService {
           || (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()))) {
             patient = patientConverter.createPatient(patient, requestDTO.getBioData(),
                     requestDTO.getBioMetrics(), requestDTO.getDateOfBirth());
+            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                    .setValue(FhirConstants.SCREENED);
             commonConverter.setPatientOrganization(patient, organization);
         }
         return patient;
@@ -312,7 +315,7 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson) {
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
-        vitalSignsDTO.setRelatedPersonId(relatedPerson.getId());
+        vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
         vitalSignsDTO.setBpObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL));
         vitalSignsDTO.setBgObservation(commonConverter

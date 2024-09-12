@@ -293,6 +293,7 @@ public class SpiceConverter {
         List<BpLogDetailsDTO> bpLogDetailsDTOS = new ArrayList<>();
         BpLogDetailsDTO bloodPressureOne = new BpLogDetailsDTO();
         BpLogDetailsDTO bloodPressureTwo = new BpLogDetailsDTO();
+        BpLogDetailsDTO bloodPressureThree = new BpLogDetailsDTO();
 
         for (Observation.ObservationComponentComponent component : observation.getComponent()) {
             String codeText = component.getCode().getText();
@@ -307,10 +308,16 @@ public class SpiceConverter {
                         setSystolic(bloodPressureTwo, quantity);
                 case MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.TWO ->
                         setDiastolic(bloodPressureTwo, quantity);
+                case MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.THREE ->
+                        setSystolic(bloodPressureThree, quantity);
+                case MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.THREE ->
+                        setDiastolic(bloodPressureThree, quantity);
                 case MetaCodeConstants.PULSE + Constants.EMPTY_SPACE + Constants.ONE ->
                         setPulse(bloodPressureOne, quantity);
                 case MetaCodeConstants.PULSE + Constants.EMPTY_SPACE + Constants.TWO ->
                         setPulse(bloodPressureTwo, quantity);
+                case MetaCodeConstants.PULSE + Constants.EMPTY_SPACE + Constants.THREE ->
+                        setPulse(bloodPressureThree, quantity);
                 case MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE ->
                         bpLogDTO.setAvgSystolic(quantity.getValue().doubleValue());
                 case MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE ->
@@ -324,6 +331,9 @@ public class SpiceConverter {
         }
         if (Objects.nonNull(bloodPressureTwo.getSystolic())) {
             bpLogDetailsDTOS.add(bloodPressureTwo);
+        }
+        if (Objects.nonNull(bloodPressureThree.getSystolic())) {
+            bpLogDetailsDTOS.add(bloodPressureThree);
         }
         bpLogDTO.setBpLogDetails(bpLogDetailsDTOS);
     }

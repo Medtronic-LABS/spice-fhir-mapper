@@ -205,7 +205,8 @@ public class SearchPersonDetailsConverter {
         this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
 
         if (isAssessment || isRegistered) {
-            if (isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBpObservation())) {
+            if (Objects.nonNull(searchPersonDetailsDTO.getBpObservation())
+                    && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBpObservation())) {
                 this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
             }
 

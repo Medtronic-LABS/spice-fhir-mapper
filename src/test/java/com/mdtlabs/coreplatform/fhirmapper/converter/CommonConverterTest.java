@@ -5,6 +5,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
@@ -377,7 +378,7 @@ class CommonConverterTest {
 
         // when
         commonConverter.setObservationDetailsInBundle(bundle, observation,
-                FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL);
+                FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
         Assertions.assertEquals(FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL,
@@ -391,7 +392,7 @@ class CommonConverterTest {
 
         // when
         commonConverter.setLocationDetailsInBundle(bundle, location,
-                FhirConstants.LOCATION_IDENTIFIER_URL);
+                FhirConstants.LOCATION_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
         Assertions.assertEquals(FhirConstants.LOCATION_IDENTIFIER_URL,
@@ -407,7 +408,7 @@ class CommonConverterTest {
         when(patient.getIdPart()).thenReturn(TestConstants.ONE_TWO_THREE);
         when(patient.getId()).thenReturn(TestConstants.ONE_TWO_THREE);
         commonConverter.setPatientDetailsInBundle(bundle, patient,
-                FhirConstants.PATIENT_IDENTIFIER_URL);
+                FhirConstants.PATIENT_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
         Assertions.assertEquals(TestConstants.ONE_TWO_THREE,
@@ -421,7 +422,7 @@ class CommonConverterTest {
 
         // when
         commonConverter.setPatientDetailsInBundle(bundle, patient,
-                FhirConstants.PATIENT_IDENTIFIER_URL);
+                FhirConstants.PATIENT_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
         Assertions.assertEquals(FhirConstants.PATIENT_IDENTIFIER_URL,
@@ -437,7 +438,7 @@ class CommonConverterTest {
         when(relatedPerson.getIdPart()).thenReturn(TestConstants.ONE_TWO_THREE);
         when(relatedPerson.getId()).thenReturn(TestConstants.ONE_TWO_THREE);
         commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPerson,
-                FhirConstants.RELATED_PERSON_IDENTIFIER_URL);
+                FhirConstants.RELATED_PERSON_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
         Assertions.assertEquals(TestConstants.ONE_TWO_THREE,
@@ -450,7 +451,7 @@ class CommonConverterTest {
         RelatedPerson relatedPerson =  new RelatedPerson();
 
         commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPerson,
-                FhirConstants.RELATED_PERSON_IDENTIFIER_URL);
+                FhirConstants.RELATED_PERSON_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
         Assertions.assertEquals(FhirConstants.RELATED_PERSON_IDENTIFIER_URL,
@@ -463,7 +464,7 @@ class CommonConverterTest {
         Encounter encounter =  new Encounter();
 
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
-                FhirConstants.ENCOUNTER_IDENTIFIER_URL);
+                FhirConstants.ENCOUNTER_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
         Assertions.assertEquals(FhirConstants.ENCOUNTER_IDENTIFIER_URL,
@@ -476,7 +477,7 @@ class CommonConverterTest {
         QuestionnaireResponse questionnaireResponse =  new QuestionnaireResponse();
 
         commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
-                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL);
+                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
         Assertions.assertEquals(FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL,

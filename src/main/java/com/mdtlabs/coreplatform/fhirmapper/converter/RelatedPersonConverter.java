@@ -57,6 +57,7 @@ public class RelatedPersonConverter {
                 .setValue(bioDataDTO.getIdentityValue());
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                 .setValue(status);
+            relatedPerson.setActive(true);
         }
         if (Objects.nonNull(bioDataDTO.getVillage())) {
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)

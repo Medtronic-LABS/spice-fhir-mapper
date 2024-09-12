@@ -37,7 +37,6 @@ import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
-import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -56,7 +55,6 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
@@ -192,6 +190,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         String url = String.format(Constants.GET_MEMBER_ID, assessmentDTO.getRelatedPersonFhirId());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
+        ProvenanceDTO provenanceDTO = assessmentDTO.getEncounter().getProvenance();
+        provenanceDTO.setModifiedDate(assessmentDTO.getAssessmentTakenOn());
         fhirUtils.initiateCodesMap();
         Patient patient = null;
         if (Objects.isNull(assessmentDTO.getPatientId())) {
@@ -226,41 +226,40 @@ public class AssessmentServiceImpl implements AssessmentService {
         QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(assessmentDTO,
                 patient, relatedPerson, encounter);
         commonConverter.setPatientDetailsInBundle(bundle, patient,
-                FhirConstants.PATIENT_IDENTIFIER_URL);
+                FhirConstants.PATIENT_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
-                FhirConstants.ENCOUNTER_IDENTIFIER_URL);
+                FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
-                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL);
-        setObservationDetails(bundle, bpLogObservation,
-                FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, glucoseLogObservation,
-                FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, heightObservation,
-                FhirConstants.HEIGHT_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, weightObservation,
-                FhirConstants.WEIGHT_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, bmiObservation,
-                FhirConstants.BMI_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, suicideScreener,
-                FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, substanceAbuse,
-                FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, pregnancyObservation,
-                FhirConstants.PREGNANCY_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, symptomObservation,
-                FhirConstants.SYMPTOM_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, complianceObservation,
-                FhirConstants.COMPLIANCE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
-        setObservationDetails(bundle, riskObservation, FhirConstants.RISK_DETAILS_IDENTIFIER_URL, assessmentDTO,
-                patient, relatedPerson);
-        setObservationDetails(bundle, temperatureObservation,
-                FhirConstants.TEMPERATURE_IDENTIFIER_URL, assessmentDTO, patient, relatedPerson);
+                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
+        setObservationDetails(bundle, bpLogObservation, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, glucoseLogObservation, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, heightObservation, FhirConstants.HEIGHT_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, weightObservation, FhirConstants.WEIGHT_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, bmiObservation, FhirConstants.BMI_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, suicideScreener, FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, substanceAbuse, FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, pregnancyObservation, FhirConstants.PREGNANCY_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, symptomObservation, FhirConstants.SYMPTOM_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, complianceObservation, FhirConstants.COMPLIANCE_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, riskObservation, FhirConstants.RISK_DETAILS_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, temperatureObservation, FhirConstants.TEMPERATURE_IDENTIFIER_URL,
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
         commonConverter.setLocationDetailsInBundle(bundle, location,
-                FhirConstants.LOCATION_IDENTIFIER_URL);
-        Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson);
-        commonConverter.setObservationReference(vitalSignsObservation, null, relatedPerson);
+                FhirConstants.LOCATION_IDENTIFIER_URL, provenanceDTO);
+        Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson, provenanceDTO);
         commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
-                FhirConstants.VITAL_SIGNS_IDENTIFIER_URL);
+                FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         setResourceIds(assessmentDTO, responseEntity, relatedPerson);
@@ -273,12 +272,15 @@ public class AssessmentServiceImpl implements AssessmentService {
      *
      * @param bundle          The FHIR bundle entity it contains patient vital observations.
      * @param relatedPerson   The FHIR RelatedPerson entity.
+     * @param provenanceDTO   The ProvenanceDTO entity to store performers information
      *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson) {
+    private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson,
+                                                    ProvenanceDTO provenanceDTO) {
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
         vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
+        vitalSignsDTO.setProvenanceDTO(provenanceDTO);
         vitalSignsDTO.setBpObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL));
         vitalSignsDTO.setBgObservation(commonConverter
@@ -493,15 +495,16 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle          The FHIR bundle resource
      * @param observation     The FHIR Observation entity
      * @param identifierUrl   The Observation identifier url
+     * @param provenanceDTO   The ProvenanceDTO entity to store performers information
      *
      */
     private void setObservationDetails(Bundle bundle,
                                        Observation observation,
                                        String identifierUrl, AssessmentDTO assessmentDTO, Patient patient,
-                                       RelatedPerson relatedPerson) {
+                                       RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(observation)) {
             commonConverter.setObservationReference(observation, patient, relatedPerson);
-            commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl);
+            commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl, provenanceDTO);
             observation.addPerformer(new
                     Reference(String.format(FhirConstants.ORGANIZATION_ID, assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
         }

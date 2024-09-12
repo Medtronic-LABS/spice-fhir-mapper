@@ -8,6 +8,7 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 @Data
 public class VitalSignsDTO {
     private String relatedPersonId;
+    private ProvenanceDTO provenanceDTO;
     private Observation bpObservation;
     private Observation bgObservation;
     private Observation temperatureObservation;

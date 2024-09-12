@@ -9,6 +9,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -29,12 +30,12 @@ import org.hl7.fhir.r4.model.Narrative;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
-import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -386,24 +387,19 @@ public class CommonConverter {
      * @param bundle         The FHIR bundle entity.
      * @param observation    The FHIR Observation entity.
      * @param identifier     The Observation identifier.
+     * @param provenanceDTO  The ProvenanceDTO entity to store performers information
      *
      */
     public void setObservationDetailsInBundle(Bundle bundle, Observation observation,
-                                            String identifier) {
+                                            String identifier, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(observation) && Objects.nonNull(observation.getIdPart())) {
-            bundle.addEntry()
-                    .setFullUrl(observation.getId())
-                    .setResource(observation)
-                    .getRequest()
-                    .setUrl(String.format(FhirConstants.OBSERVATION_ID, observation.getIdPart()))
-                    .setMethod(Bundle.HTTPVerb.PUT);
+            fhirUtils.setBundle(String.format(FhirConstants.OBSERVATION_ID, observation.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, observation.getIdPart()),
+                    Bundle.HTTPVerb.PUT, observation, bundle, provenanceDTO);
         } else if (Objects.nonNull(observation)) {
-            bundle.addEntry()
-                    .setFullUrl(identifier)
-                    .setResource(observation)
-                    .getRequest()
-                    .setUrl(FhirConstants.OBSERVATION)
-                    .setMethod(Bundle.HTTPVerb.POST);
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Observation),
+                    Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    observation, bundle, provenanceDTO);
         }
     }
 
@@ -414,17 +410,15 @@ public class CommonConverter {
      * @param bundle         The FHIR bundle entity.
      * @param location       The FHIR Location entity.
      * @param identifier     The Location identifier.
+     * @param provenanceDTO  The ProvenanceDTO entity to store performers information
      *
      */
     public void setLocationDetailsInBundle(Bundle bundle, Location location,
-                                            String identifier) {
+                                            String identifier, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(location)) {
-            bundle.addEntry()
-                    .setFullUrl(identifier)
-                    .setResource(location)
-                    .getRequest()
-                    .setUrl(FhirConstants.LOCATION)
-                    .setMethod(Bundle.HTTPVerb.POST);
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Location),
+                    Constants.FORWARD_SLASH, identifier), identifier,
+                    Bundle.HTTPVerb.POST, location, bundle, provenanceDTO);
         }
     }
 
@@ -435,24 +429,19 @@ public class CommonConverter {
      * @param bundle         The FHIR bundle entity.
      * @param patient        The FHIR patient entity.
      * @param identifier     The patient identifier.
+     * @param provenanceDTO  The ProvenanceDTO entity to store performers information
      *
      */
     public void setPatientDetailsInBundle(Bundle bundle, Patient patient,
-                                            String identifier) {
+                                            String identifier, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
-            bundle.addEntry()
-                    .setFullUrl(patient.getId())
-                    .setResource(patient)
-                    .getRequest()
-                    .setUrl(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()))
-                    .setMethod(Bundle.HTTPVerb.PUT);
+            fhirUtils.setBundle(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
+                    Bundle.HTTPVerb.PUT, patient, bundle, provenanceDTO);
         } else if (Objects.nonNull(patient)) {
-            bundle.addEntry()
-                    .setFullUrl(identifier)
-                    .setResource(patient)
-                    .getRequest()
-                    .setUrl(FhirConstants.PATIENT)
-                    .setMethod(Bundle.HTTPVerb.POST);
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                    Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    patient, bundle, provenanceDTO);
         }
     }
 
@@ -463,25 +452,20 @@ public class CommonConverter {
      * @param bundle         The FHIR bundle entity.
      * @param relatedPerson  The FHIR related person entity.
      * @param identifier     The related person identifier.
+     * @param provenanceDTO  The ProvenanceDTO entity to store performers information
      *
      */
     public void setRelatedPersonDetailsInBundle(Bundle bundle, RelatedPerson relatedPerson,
-                                            String identifier) {
+                                            String identifier, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(relatedPerson)
                 && Objects.nonNull(relatedPerson.getIdPart())) {
-            bundle.addEntry()
-                    .setFullUrl(relatedPerson.getId())
-                    .setResource(relatedPerson)
-                    .getRequest()
-                    .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
-                    .setMethod(Bundle.HTTPVerb.PUT);
+            fhirUtils.setBundle(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
+                    Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
         } else if (Objects.nonNull(relatedPerson)) {
-            bundle.addEntry()
-                    .setFullUrl(identifier)
-                    .setResource(relatedPerson)
-                    .getRequest()
-                    .setUrl(FhirConstants.RELATED_PERSON)
-                    .setMethod(Bundle.HTTPVerb.POST);
+            fhirUtils.setBundle( StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                    Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    relatedPerson, bundle, provenanceDTO);
         }
     }
 
@@ -492,17 +476,15 @@ public class CommonConverter {
      * @param bundle         The FHIR bundle entity.
      * @param encounter      The FHIR encounter entity.
      * @param identifier     The patient identifier.
+     * @param provenanceDTO  The ProvenanceDTO entity to store performers information
      *
      */
     public void setEncounterDetailsInBundle(Bundle bundle, Encounter encounter,
-                                            String identifier) {
+                                            String identifier, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(encounter)) {
-            bundle.addEntry()
-                    .setFullUrl(identifier)
-                    .setResource(encounter)
-                    .getRequest()
-                    .setUrl(FhirConstants.ENCOUNTER)
-                    .setMethod(Bundle.HTTPVerb.POST);
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                    Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    encounter, bundle, provenanceDTO);
         }
     }
 
@@ -513,18 +495,16 @@ public class CommonConverter {
      * @param bundle                  The FHIR bundle entity.
      * @param questionnaireResponse   The FHIR questionnaire response entity.
      * @param identifier              The questionnaire response identifier.
+     * @param provenanceDTO           The ProvenanceDTO entity to store performers information
      *
      */
     public void setQuestionnarieDetailsInBundle(Bundle bundle,
                                                 QuestionnaireResponse questionnaireResponse,
-                                                String identifier) {
+                                                String identifier, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(questionnaireResponse)) {
-            bundle.addEntry()
-                    .setFullUrl(identifier)
-                    .setResource(questionnaireResponse)
-                    .getRequest()
-                    .setUrl(FhirConstants.QUESTIONNAIRE_RESPONSE)
-                    .setMethod(Bundle.HTTPVerb.POST);
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.QuestionnaireResponse),
+                    Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    questionnaireResponse, bundle, provenanceDTO);
         }
     }
 
@@ -786,24 +766,21 @@ public class CommonConverter {
      * @param condition - Condition resource used to store patient decease information.
      * @param identifier - Patient condition identifier URL.
      * @param isUpdate - Used to define whether patient condition update or create.
+     * @param provenanceDTO  The ProvenanceDTO entity to store performers information
+     *
      */
     public void setConditionInBundle(Bundle bundle, Condition condition,
-                                              String identifier, Boolean isUpdate) {
+                                              String identifier, Boolean isUpdate,
+                                     ProvenanceDTO provenanceDTO) {
         if (!isUpdate) {
-            bundle.addEntry()
-                    .setFullUrl(identifier)
-                    .setResource(condition)
-                    .getRequest()
-                    .setUrl(FhirConstants.CONDITION)
-                    .setMethod(Bundle.HTTPVerb.POST);
-
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Condition),
+                    Constants.FORWARD_SLASH, identifier), identifier,
+                    Bundle.HTTPVerb.POST, condition, bundle, provenanceDTO);
         } else {
-            bundle.addEntry()
-                    .setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, condition.getIdPart()))
-                    .setResource(condition)
-                    .getRequest()
-                    .setUrl(StringUtil.concatString(FhirConstants.CONDITION, Constants.FORWARD_SLASH, condition.getIdPart()))
-                    .setMethod(Bundle.HTTPVerb.PUT);
+            fhirUtils.setBundle(StringUtil.concatString(FhirConstants.CONDITION,
+                    Constants.FORWARD_SLASH, condition.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, condition.getIdPart()),
+                    Bundle.HTTPVerb.PUT, condition, bundle, provenanceDTO);
         }
     }
 
@@ -834,7 +811,11 @@ public class CommonConverter {
      */
     public HumanName createHumanName(String firstName, String middleName, String lastName) {
         HumanName name = new HumanName();
-        name.setText(StringUtil.concatString(firstName, middleName, lastName));
+        if (Objects.nonNull(middleName)) {
+            name.setText(StringUtil.concatString(firstName, middleName, lastName));
+        } else {
+            name.setText(StringUtil.concatString(firstName, lastName));
+        }
         List<StringType> givenNames = new ArrayList<>();
         givenNames.add(new StringType(firstName));
         if (!Objects.isNull(middleName)) {

@@ -52,6 +52,7 @@ public class PatientConverter {
             patient.addIdentifier()
                     .setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
                     .setValue(bioDataDTO.getIdentityValue());
+            patient.setActive(true);
         }
         patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));

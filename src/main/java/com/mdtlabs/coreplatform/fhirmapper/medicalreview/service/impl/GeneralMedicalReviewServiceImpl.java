@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
@@ -446,6 +445,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     public void createPatientStatus(PatientStatusDTO patientStatusDto) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         fhirUtils.initiateCodesMap();
+        patientStatusDto.getProvenance().setModifiedDate(new Date());
         String url = String.format(Constants.GET_MEMBER_ID, patientStatusDto.getRelatedPersonId());
         Bundle resultBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
@@ -477,7 +477,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     patientStatusDto.getProvenance().getOrganizationId())));
         }
         commonConverter.setPatientDetailsInBundle(bundle, patient,
-                FhirConstants.PATIENT_IDENTIFIER_URL);
+                FhirConstants.PATIENT_IDENTIFIER_URL, patientStatusDto.getProvenance());
         createOrUpdateDiabetesAndHypertensionPatientStatus(patientStatusDto, bundle, diabetesCondition,
                 hypertensionCondition, Objects.nonNull(diabetesCondition.get()));
         restApiUtil.postBatchRequest(fhirServerUrl,
@@ -505,9 +505,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             patientStatusConverter.setReference(diabetesCondition, patientStatusDto.getPatientId());
             patientStatusConverter.setReference(hypertensionCondition, patientStatusDto.getPatientId());
             commonConverter.setConditionInBundle(bundle, diabetesCondition,
-                    FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, isUpdate);
+                    FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
             commonConverter.setConditionInBundle(bundle, hypertensionCondition,
-                    FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL, isUpdate);
+                    FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
         }
     }
 

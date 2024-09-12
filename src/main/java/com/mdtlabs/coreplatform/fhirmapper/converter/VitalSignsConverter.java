@@ -91,6 +91,12 @@ public class VitalSignsConverter {
         vitalSignsObservation.addIdentifier().setSystem(FhirConstants.VITAL_SIGNS_SYSTEM_URL)
                 .setValue(FhirConstants.VITAL_SIGNS_IDENTIFIER);
 
+        if (Objects.nonNull(vitalSignsDTO.getRelatedPersonId())) {
+            vitalSignsObservation.addPerformer(new Reference(
+                    String.format(FhirConstants.RELATED_PERSON_ID, vitalSignsDTO.getRelatedPersonId())));
+        } else {
+            vitalSignsObservation.addPerformer(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
+        }
         if (Objects.nonNull(vitalSignsDTO.getLocation())) {
             vitalSignsObservation.setSubject((new Reference(FhirConstants.LOCATION_IDENTIFIER_URL)));
         }
@@ -125,7 +131,8 @@ public class VitalSignsConverter {
             Observation riskDetailsObservation =
                     createVitalRiskDetails(riskDetails, vitalSignsDTO.getRiskDetailsObservation());
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL)));
-            commonConverter.setObservationDetailsInBundle(bundle, riskDetailsObservation, FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL);
+            commonConverter.setObservationDetailsInBundle(bundle, riskDetailsObservation, FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL,
+                    vitalSignsDTO.getProvenanceDTO());
         }
 
         if (Objects.nonNull(vitalSignsDTO.getRegularSmokerObservation())) {
@@ -477,12 +484,22 @@ public class VitalSignsConverter {
         setPregnancyDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
         setMentalHealthDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
 
-        if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())) {
+        if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())
+           && Objects.nonNull(personDetailsDTO.getRiskDetailsObservation())) {
             Observation riskObservation = updateRiskDetails(vitalSignsDTO.getRiskDetailsObservation(),
                     personDetailsDTO.getRiskDetailsObservation());
             commonConverter.setObservationDetailsInBundle(bundle, riskObservation,
-                    FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL);
-            referenceList.add(new Reference(riskObservation));
+                    FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL, vitalSignsDTO.getProvenanceDTO());
+            referenceList.add(new Reference(String.format(
+                    FhirConstants.OBSERVATION_ID, riskObservation.getIdPart())));
+        } else if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())) {
+            Map<String, String> riskDetails = new HashMap<>();
+            this.setRiskDetails(vitalSignsDTO.getRiskDetailsObservation(), riskDetails);
+            Observation riskDetailsObservation =
+                    createVitalRiskDetails(riskDetails, vitalSignsDTO.getRiskDetailsObservation());
+            referenceList.add((new Reference(FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL)));
+            commonConverter.setObservationDetailsInBundle(bundle, riskDetailsObservation,
+                    FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL, vitalSignsDTO.getProvenanceDTO());
         } else if (Objects.nonNull(personDetailsDTO.getRiskDetailsObservation())) {
             referenceList.add(new Reference(String.format(
                     FhirConstants.OBSERVATION_ID, personDetailsDTO.getRiskDetailsObservation().getIdPart())));

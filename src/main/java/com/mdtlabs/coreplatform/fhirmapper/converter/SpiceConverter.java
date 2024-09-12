@@ -1,5 +1,22 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.springframework.stereotype.Component;
+
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -14,22 +31,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
-
-import org.hl7.fhir.r4.model.Annotation;
-import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Coding;
-import org.hl7.fhir.r4.model.ContactPoint;
-import org.hl7.fhir.r4.model.Enumerations;
-import org.hl7.fhir.r4.model.Identifier;
-import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.Quantity;
-import org.hl7.fhir.r4.model.RelatedPerson;
-import org.springframework.stereotype.Component;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 
 /**
  * <p>
@@ -615,6 +616,24 @@ public class SpiceConverter {
         }
     }
 
+    /**
+     * <p>
+     * Sets questionnaireResponse details in Person Details DTO based on given text
+     * </p>
+     *
+     * @param searchPersonDetailsDTO {@link SearchPersonDetailsDTO}  The Search PersonDetails DTO
+     * @param questionnaireResponse  {@link QuestionnaireResponse}   The FHIR questionnaireResponse entity
+     */
+    public void setMentalHealthDetails(QuestionnaireResponse questionnaireResponse,
+            SearchPersonDetailsDTO searchPersonDetailsDTO) {
+        String text = questionnaireResponse.getIdentifier().getValue();
+
+        switch (text) {
+        case Constants.PHQ4 -> searchPersonDetailsDTO.setPhq4(questionnaireResponse);
+        case Constants.PHQ9 -> searchPersonDetailsDTO.setPhq9(questionnaireResponse);
+        case Constants.GAD7 -> searchPersonDetailsDTO.setGad7(questionnaireResponse);
+        }
+    }
 
     /**
      * <p>

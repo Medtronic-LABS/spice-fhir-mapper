@@ -1,14 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.Phq4DTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.Phq4MentalHealthDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import java.util.Date;
+import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
@@ -16,8 +13,13 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.Date;
-import java.util.Objects;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -42,29 +44,30 @@ public class QuestionnaireResponseConverter {
      * Converts to FHIR Questionnaire Response entity based on given PHQ4
      * questions and answers
      *
-     * @param phq4DTO     The mental health details to convert
+     * @param mentalHealthDTO     The mental health details to convert
      * @param date        The mental health questions recorded time
      *
      * @return Converted FHIR Questionnaire Response entity.
      */
-    public QuestionnaireResponse createQuestionnaireResponse(Phq4DTO phq4DTO, Date date) {
+    public QuestionnaireResponse createMentalHealthQuestionnaireResponse(MentalHealthDTO mentalHealthDTO, Date date, String type) {
         QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
         questionnaireResponse.setStatus(QuestionnaireResponse.QuestionnaireResponseStatus.COMPLETED);
         questionnaireResponse.setAuthoredElement(new DateTimeType(date));
+        questionnaireResponse.setIdentifier(new Identifier().setSystem(FhirIdentifierConstants.MENTAL_HEALTH_SYSTEM_URL).setValue(
+                type));
 
-        for (Phq4MentalHealthDTO phq4MentalHealthDTO: phq4DTO.getPhq4MentalHealth()) {
-            String question = phq4MentalHealthDTO.getQuestion();
+        for (MentalHealthDetailsDTO mentalHealthDetailsDTO : mentalHealthDTO.getMentalHealthDetails()) {
+            String question = mentalHealthDetailsDTO.getQuestion();
             Coding coding = getMentalHealthCode(question);
 
             if (Objects.nonNull(coding)) {
                 questionnaireResponse.addItem()
-                        .setLinkId(String.valueOf(phq4MentalHealthDTO.getQuestionId()))
+                        .setLinkId(String.valueOf(mentalHealthDetailsDTO.getQuestionId()))
                         .setText(question)
                         .addAnswer()
-                        .setValue(coding.setDisplay(phq4MentalHealthDTO.getAnswer()));
+                        .setValue(coding.setDisplay(mentalHealthDetailsDTO.getAnswer()));
             }
         }
-
         return questionnaireResponse;
     }
 
@@ -106,15 +109,10 @@ public class QuestionnaireResponseConverter {
      *
      */
     public void setReference(QuestionnaireResponse questionnaireResponse, Patient patient,
-                                                RelatedPerson relatedPerson) {
-        if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
-            questionnaireResponse.setSource(new Reference(
-                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
-        } else if (Objects.nonNull(patient)) {
-            questionnaireResponse.setSource(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
-        } else if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
-            questionnaireResponse.setSource(new Reference(
-                    String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
+            RelatedPerson relatedPerson) {
+        if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
+            questionnaireResponse.setSource(
+                new Reference(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
         } else if (Objects.nonNull(relatedPerson)) {
             questionnaireResponse.setSource(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
         }

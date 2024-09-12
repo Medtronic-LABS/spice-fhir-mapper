@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.util.Objects;
+
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import org.hl7.fhir.r4.model.Bundle;
@@ -131,7 +133,8 @@ public class RestApiUtil {
         // Return the body of the response
         FhirContext ctx = FhirContext.forR4();
         // Parse the JSON string
-        return ctx.newJsonParser().parseResource(Patient.class, response.getBody());
+        return Objects.isNull(response.getBody()) ?
+                null : ctx.newJsonParser().parseResource(Patient.class, response.getBody());
     }
 
 }

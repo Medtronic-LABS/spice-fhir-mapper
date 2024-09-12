@@ -480,7 +480,7 @@ class CommonConverterTest {
                 FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
-        Assertions.assertEquals(FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL,
+        Assertions.assertEquals(FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL,
                 bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
     }
 

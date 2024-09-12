@@ -1,12 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Location;
@@ -18,11 +16,13 @@ import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 /**
  * <p>
@@ -148,10 +148,15 @@ public class VitalSignsConverter {
         if (Objects.nonNull(vitalSignsDTO.getPregnancyObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.PREGNANCY_IDENTIFIER_URL)));
         }
-        if (Objects.nonNull(vitalSignsDTO.getQuestionnaireResponse())) {
-            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL)));
+        if (Objects.nonNull(vitalSignsDTO.getPhq4())) {
+            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL)));
         }
-
+        if (Objects.nonNull(vitalSignsDTO.getPhq9())) {
+            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL)));
+        }
+        if (Objects.nonNull(vitalSignsDTO.getGad7())) {
+            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL)));
+        }
         return vitalSignsObservation;
     }
 
@@ -172,7 +177,6 @@ public class VitalSignsConverter {
                 vitalSignsObservation.getIdPart());
         Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
         SearchPersonDetailsDTO personDetailsDTO = new SearchPersonDetailsDTO();
-
         for (Bundle.BundleEntryComponent entry : vitalResponsBundle.getEntry()) {
             Resource resource = entry.getResource();
 
@@ -180,7 +184,8 @@ public class VitalSignsConverter {
                 this.setObservationDetails(personDetailsDTO, observation,
                         observation.getText().getDivAsString());
             } else if (resource instanceof QuestionnaireResponse questionnaireResponse) {
-                personDetailsDTO.setMentalHealth(questionnaireResponse);
+                this.setMentalHealthDetails(personDetailsDTO, questionnaireResponse,
+                        questionnaireResponse.getIdentifier().getValue());
             } else if (resource instanceof Location location) {
                 personDetailsDTO.setLocation(location);
             }
@@ -226,7 +231,25 @@ public class VitalSignsConverter {
     }
 
     /**
-     * Set height details in patient vital signs observation
+     * <p>
+     * Sets questionnaireResponse details in Person Details DTO based on given text
+     * </p>
+     *
+     * @param searchPersonDetailsDTO {@link SearchPersonDetailsDTO}  The Search PersonDetails DTO
+     * @param questionnaireResponse  {@link QuestionnaireResponse }    The FHIR questionnaireResponse entity
+     * @param text                   {@link String }              The observation type
+     */
+    private void setMentalHealthDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
+            QuestionnaireResponse questionnaireResponse, String text) {
+        switch (text) {
+        case Constants.PHQ4 -> searchPersonDetailsDTO.setPhq4(questionnaireResponse);
+        case Constants.PHQ9 -> searchPersonDetailsDTO.setPhq9(questionnaireResponse);
+        case Constants.GAD7 -> searchPersonDetailsDTO.setGad7(questionnaireResponse);
+        }
+    }
+
+    /**
+     * Set weight details in patient vital signs observation
      *
      * @param vitalSignsDTO     The Vital Signs DTO
      * @param personDetailsDTO  The SearchPersonDetailsDTO entity
@@ -234,8 +257,8 @@ public class VitalSignsConverter {
      *
      */
     private void setHeightInVitals(VitalSignsDTO vitalSignsDTO,
-                                   SearchPersonDetailsDTO personDetailsDTO,
-                                   List<Reference> referenceList) {
+            SearchPersonDetailsDTO personDetailsDTO,
+            List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getHeightObservation())) {
             referenceList.add(new Reference(FhirConstants.HEIGHT_IDENTIFIER_URL));
         } else if (Objects.nonNull(personDetailsDTO.getHeightObservation())) {
@@ -245,7 +268,7 @@ public class VitalSignsConverter {
     }
 
     /**
-     * Set weight details in patient vital signs observation
+     * Set height details in patient vital signs observation
      *
      * @param vitalSignsDTO     The Vital Signs DTO
      * @param personDetailsDTO  The SearchPersonDetailsDTO entity
@@ -431,11 +454,23 @@ public class VitalSignsConverter {
     private void setMentalHealthDetailsInVitals(VitalSignsDTO vitalSignsDTO,
                                                 SearchPersonDetailsDTO personDetailsDTO,
                                                 List<Reference> referenceList) {
-        if (Objects.nonNull(vitalSignsDTO.getQuestionnaireResponse())) {
-            referenceList.add(new Reference(FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
-        } else if (Objects.nonNull(personDetailsDTO.getMentalHealth())) {
-                referenceList.add(new Reference(String.format(
-                        FhirConstants.QUESTIONNAIRE_RESPONSE_ID, personDetailsDTO.getMentalHealth().getIdPart())));
+        if (Objects.nonNull(vitalSignsDTO.getPhq4())) {
+            referenceList.add(new Reference(FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
+        } else if (Objects.nonNull(personDetailsDTO.getPhq4())) {
+            referenceList.add(new Reference(
+                    String.format(FhirConstants.QUESTIONNAIRE_RESPONSE_ID, personDetailsDTO.getPhq4().getIdPart())));
+        }
+        if (Objects.nonNull(vitalSignsDTO.getPhq9())) {
+            referenceList.add(new Reference(FhirConstants.PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
+        } else if (Objects.nonNull(personDetailsDTO.getPhq9())) {
+            referenceList.add(new Reference(
+                    String.format(FhirConstants.QUESTIONNAIRE_RESPONSE_ID, personDetailsDTO.getPhq9().getIdPart())));
+        }
+        if (Objects.nonNull(vitalSignsDTO.getGad7())) {
+            referenceList.add(new Reference(FhirConstants.GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
+        } else if (Objects.nonNull(personDetailsDTO.getGad7())) {
+            referenceList.add(new Reference(
+                    String.format(FhirConstants.QUESTIONNAIRE_RESPONSE_ID, personDetailsDTO.getGad7().getIdPart())));
         }
     }
 

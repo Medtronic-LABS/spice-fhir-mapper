@@ -48,5 +48,5 @@ public class FhirIdentifierConstants {
     public static final String NCD_OBSERVATION_SYSTEM_URL = "http://mdtlabs.com/ncd-obervation";
     public static final String NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL = "http://mdtlabs.com/ncd-medicalreview-status";
     public static final String IDENTITY_TYPE_NATIONAL_ID =  "http://mdtlabs.org/national-id";
-
+    public static final String MENTAL_HEALTH_SYSTEM_URL = "http://mdtlabs.com/mental-health";
 }

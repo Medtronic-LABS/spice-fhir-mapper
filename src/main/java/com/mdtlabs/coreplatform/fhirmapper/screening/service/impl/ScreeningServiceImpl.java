@@ -172,7 +172,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
-                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
+                FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, bpLogObservation,
                 FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, glucoseLogObservation,
@@ -344,8 +344,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL));
         vitalSignsDTO.setPregnancyObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
-        vitalSignsDTO.setQuestionnaireResponse(commonConverter
-                .getQuestionnaireResponseFromBundle(bundle, FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
+        vitalSignsDTO.setPhq4(commonConverter
+                .getQuestionnaireResponseFromBundle(bundle, FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
         vitalSignsDTO.setLocation(commonConverter
                 .getLocationFromBundle(bundle, FhirConstants.LOCATION_IDENTIFIER_URL));
         Observation observation = vitalSignsConverter
@@ -593,9 +593,9 @@ public class ScreeningServiceImpl implements ScreeningService {
         }
         if (Objects.nonNull(requestDTO.getPhq4())) {
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_RISK_LEVEL,
-                    requestDTO.getPhq4().getPhq4RiskLevel());
+                    requestDTO.getPhq4().getRiskLevel());
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_SCORE,
-                    String.valueOf(requestDTO.getPhq4().getPhq4Score()));
+                    String.valueOf(requestDTO.getPhq4().getScore()));
         }
         if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
             observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,
@@ -625,7 +625,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         QuestionnaireResponse questionnaireResponse = null;
         if (Objects.nonNull(requestDTO.getPhq4())) {
             questionnaireResponse = questionnaireResponseConverter
-                    .createQuestionnaireResponse(requestDTO.getPhq4(), requestDTO.getScreeningDateTime());
+                    .createMentalHealthQuestionnaireResponse(requestDTO.getPhq4(), requestDTO.getScreeningDateTime(), Constants.PHQ4);
             questionnaireResponseConverter.setReference(questionnaireResponse, patient, relatedPerson);
             commonConverter.setQuestionnaireResponseReference(questionnaireResponse, organization, encounter);
         }

@@ -1,9 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.Phq4DTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import java.util.Date;
 
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -18,11 +15,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.util.Date;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -36,7 +37,7 @@ class QuestionnaireResponseConverterTest {
 
     @Test
     void createPhq4Test() {
-        Phq4DTO phq4DTO = TestDataProvider.getPhq4Request();
+        MentalHealthDTO phq4DTO = TestDataProvider.getPhq4Request();
         QuestionnaireResponse questionnaireResponse = null;
 
         // when
@@ -44,13 +45,13 @@ class QuestionnaireResponseConverterTest {
 
         // response
         questionnaireResponse = questionnaireResponseConverter
-                .createQuestionnaireResponse(phq4DTO, new Date());
+                .createMentalHealthQuestionnaireResponse(phq4DTO, new Date(), Constants.PHQ4);
         Assertions.assertNotNull(questionnaireResponse);
     }
 
     @Test
     void createPhq4TestWithDateAsNull() {
-        Phq4DTO phq4DTO = TestDataProvider.getPhq4Request();
+        MentalHealthDTO phq4DTO = TestDataProvider.getPhq4Request();
         QuestionnaireResponse questionnaireResponse = null;
 
         // when
@@ -58,7 +59,7 @@ class QuestionnaireResponseConverterTest {
 
         // response
         questionnaireResponse = questionnaireResponseConverter
-                .createQuestionnaireResponse(phq4DTO, null);
+                .createMentalHealthQuestionnaireResponse(phq4DTO, null, Constants.PHQ4);
         Assertions.assertNotNull(questionnaireResponse);
     }
 

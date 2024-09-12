@@ -174,7 +174,7 @@ class SpiceConverterTest {
         Assertions.assertNotNull(personDetailsDTO.getBpObservation());
         Assertions.assertNotNull(personDetailsDTO.getBgObservation());
         Assertions.assertNotNull(personDetailsDTO.getRiskDetailsObservation());
-        Assertions.assertNotNull(personDetailsDTO.getMentalHealth());
+        Assertions.assertNotNull(personDetailsDTO.getPhq4());
         Assertions.assertNotNull(personDetailsDTO.getPregnancyObservation());
     }
 }

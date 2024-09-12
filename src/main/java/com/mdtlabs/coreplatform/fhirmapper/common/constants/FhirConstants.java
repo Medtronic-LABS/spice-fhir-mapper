@@ -38,6 +38,9 @@ public class FhirConstants {
     public static final String PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL = "urn:uuid:patient-status-hypertension";
     public static final String MDT_LABS_SYSTEM_URL = "http://mdtlabs.org/";
     public static final String PATIENT_SYMPTOM_IDENTIFIER = "patient-symptom";
+    public static final String PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq4-questionnaire-response";
+    public static final String PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq9-questionnaire-response";
+    public static final String GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:gad7-questionnaire-response";
 
     // resource type
     public static final String PATIENT = "Patient";
@@ -94,6 +97,8 @@ public class FhirConstants {
     public static final String CVD_RISK_SCORE_DISPLAY = "cvdRiskScoreDisplay";
     public static final String CVD_RISK_SCORE = "cvdRiskScore";
     public static final String PHQ4_RISK_LEVEL = "phq4RiskLevel";
+    public static final String PHQ9_RISK_LEVEL = "phq9RiskLevel";
+    public static final String GAD7_RISK_LEVEL = "gad7RiskLevel";
     public static final String PHQ4_SCORE = "phq4Score";
     public static final String RISK_LEVEL = "riskLevel";
     public static final String RISK_MESSAGE = "riskMessage";

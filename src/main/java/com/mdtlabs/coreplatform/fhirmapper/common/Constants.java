@@ -727,6 +727,11 @@ public class Constants {
     public static final String GLUCOSE_UNIT_MG_DL = "mg/dL";
     public static final String GLUCOSE_UNIT_MMOL_L = "mmol/L";
 
+    public static final String PHQ4 = "PHQ4";
+    public static final String PHQ9 = "PHQ9";
+    public static final String GAD7 = "GAD7";
+
+
     private Constants() {
 
     }

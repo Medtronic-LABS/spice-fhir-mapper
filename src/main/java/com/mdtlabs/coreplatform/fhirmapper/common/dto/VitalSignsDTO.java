@@ -20,6 +20,8 @@ public class VitalSignsDTO {
     private Observation suicideObservation;
     private Observation substanceAbuseObservation;
     private Observation pregnancyObservation;
-    private QuestionnaireResponse questionnaireResponse;
+    private QuestionnaireResponse phq4;
+    private QuestionnaireResponse phq9;
+    private QuestionnaireResponse gad7;
     private Location location;
 }

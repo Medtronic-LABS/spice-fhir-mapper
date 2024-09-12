@@ -61,7 +61,7 @@ public class AssessmentDTO {
 
     private Map<String, String> substanceAbuse;
 
-    private Phq4DTO phq4;
+    private MentalHealthDTO phq4;
 
     private Boolean isReferAssessment;
 
@@ -90,4 +90,12 @@ public class AssessmentDTO {
     private Double cvdRiskScore;
 
     private Double temperature;
+
+    private MentalHealthDTO phq9;
+
+    private MentalHealthDTO gad7;
+
+    private Long siteId;
+
+    private Long userId;
 }

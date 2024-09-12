@@ -13,17 +13,6 @@ import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ComplianceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.Phq4DTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
-
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -62,10 +51,16 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Role;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.User;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ComplianceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -73,10 +68,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
@@ -90,11 +88,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyAncDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
@@ -105,6 +103,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.HivRdtTestD
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.JaundiceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.NonBreastfeedingProblemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.VerySevereDiseaseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
 /**
  * This class used to set testData for unit Testcases
@@ -1241,10 +1241,10 @@ public class TestDataProvider {
         }
     }
 
-    public static Phq4DTO getPhq4Request() {
+    public static MentalHealthDTO getPhq4Request() {
         try {
             return new ObjectMapper().readValue(getPhq4JsonString(),
-                    Phq4DTO.class);
+                    MentalHealthDTO.class);
         } catch (JsonProcessingException exception) {
             return null;
         }
@@ -1632,9 +1632,29 @@ public class TestDataProvider {
         personDetailsDTO.setBgObservation(getBloodGlucoseObservation());
         personDetailsDTO.setBpObservation(getBloodPressureObservation());
         personDetailsDTO.setPregnancyObservation(getPregnancyAncObservation());
-        personDetailsDTO.setMentalHealth(getQuestionnaireResponse());
+        personDetailsDTO.setPhq4(getQuestionnaireResponse());
         return personDetailsDTO;
     }
+
+
+    public static MentalHealthDTO getMentalHealthRequest() {
+        MentalHealthDTO mentalHealthDTO = new MentalHealthDTO();
+        mentalHealthDTO.setScore(TestConstants.ONE_DOUBLE);
+        mentalHealthDTO.setRiskLevel(TestConstants.RISK_LEVEL);
+        mentalHealthDTO.setMentalHealthDetails(List.of(getMentalHealthDetailsDTO()));
+        return mentalHealthDTO;
+    }
+
+    public static MentalHealthDetailsDTO getMentalHealthDetailsDTO() {
+        MentalHealthDetailsDTO mentalHealthDetailsDTO = new MentalHealthDetailsDTO();
+        mentalHealthDetailsDTO.setScore(TestConstants.ONE_DOUBLE);
+        mentalHealthDetailsDTO.setQuestionId(TestConstants.ONE);
+        mentalHealthDetailsDTO.setQuestion("Little interest or pleasure in doing things?");
+        mentalHealthDetailsDTO.setAnswer("Nearly every day");
+        mentalHealthDetailsDTO.setAnswerId(TestConstants.ONE);
+        return mentalHealthDetailsDTO;
+    }
+
 
     public static Observation getRegularSmokerObservation() {
         return getObservation(getRegularSmokerObservationJsonString());

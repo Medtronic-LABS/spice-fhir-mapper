@@ -1717,7 +1717,7 @@ public class PatientServiceImpl implements PatientService {
                     } else if (resource instanceof Observation observationResource) {
                         spiceConverter.setObservationDetails(observationResource, searchPersonDetailsDTO);
                     } else if (resource instanceof QuestionnaireResponse questionnaireResponseResource) {
-                        searchPersonDetailsDTO.setMentalHealth(questionnaireResponseResource);
+                        spiceConverter.setMentalHealthDetails(questionnaireResponseResource, searchPersonDetailsDTO);
                     } else if (resource instanceof Patient patientResource) {
                         searchPersonDetailsDTO.setPatient(patientResource);
                     } else if (resource instanceof Location locationResource) {

@@ -69,4 +69,5 @@ public class TestConstants {
     public static final String ORGANIZATION = "Organization";
     public static final String ENCOUNTER = "Encounter";
     public static final String INPATIENT = "Inpatient";
+    public static final String RISK_LEVEL = "High";
 }

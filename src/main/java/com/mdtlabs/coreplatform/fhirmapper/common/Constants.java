@@ -791,6 +791,9 @@ public class Constants {
     // request type
     public static final String AFRICA ="AFRICA";
 
+    // request type
+    public static final String AFRICA ="AFRICA";
+
     private Constants() {
 
     }

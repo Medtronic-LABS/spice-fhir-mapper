@@ -321,7 +321,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                                       ScreeningLogRequestDTO requestDTO) {
         Encounter encounter =  encounterConverter.createEncounter(patient, relatedPerson, location,
                 requestDTO.getCategory(), requestDTO.getScreeningDateTime());
-        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(FhirConstants.SCREENING);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(FhirConstants.SCREENING);
         encounterConverter.setEncounterClassHistory(encounter, requestDTO.getType());
 
         if (requestDTO.getType().equalsIgnoreCase(MetaCodeConstants.OTHER)
@@ -447,9 +448,9 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation observation =  null;
         if (Objects.nonNull(requestDTO.getPregnancyAnc())) {
             observation = pregnancyConverter
-                    .createPregnancyObservation(requestDTO.getPregnancyAnc(), requestDTO.getScreeningDateTime());
+                    .createPregnancyAncObservation(requestDTO.getPregnancyAnc(), requestDTO.getScreeningDateTime());
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
-            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY_ANC);
+            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY);
         }
         return  observation;
     }
@@ -714,13 +715,13 @@ public class ScreeningServiceImpl implements ScreeningService {
         String url = String.format(Constants.GET_MEMBER_ID, requestDTO.getFhirId());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
-        String observationUrl = String.format(Constants.SCREENING_SEARCH_PARAM, MetaCodeConstants.PREGNANCY_ANC_AND_RISK_LEVEL_KEY,
+        String observationUrl = String.format(Constants.SCREENING_SEARCH_PARAM, MetaCodeConstants.PREGNANCY_AND_RISK_LEVEL_KEY,
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
                         relatedPerson.getIdPart()));
         Bundle observationBundle = restApiUtil.getBatchRequest(observationUrl);
         observationBundle.getEntry().forEach(entry -> {
             Observation observation = (Observation) entry.getResource();
-            if (observation.getCode().getText().equals(MetaCodeConstants.PREGNANCY_ANC_KEY)) {
+            if (observation.getCode().getText().equals(MetaCodeConstants.PREGNANCY_KEY)) {
                 screeningLog.setIsPregnant(true);
             }
             if (observation.getCode().getText().equals(MetaCodeConstants.RISK_LEVEL_KEY)) {

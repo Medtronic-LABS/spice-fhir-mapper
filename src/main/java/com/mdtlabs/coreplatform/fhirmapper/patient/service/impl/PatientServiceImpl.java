@@ -1,5 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -15,15 +18,6 @@ import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SearchPersonDetailsConverter;
-
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -31,6 +25,7 @@ import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
@@ -49,18 +44,21 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
@@ -74,8 +72,17 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SearchPersonDetailsConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
@@ -121,6 +128,21 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private SpiceConverter spiceConverter;
+
+    @Autowired
+    private PregnancyConverter pregnancyConverter;
+
+    @Autowired
+    private EncounterConverter encounterConverter;
+
+    @Autowired
+    private ConditionConverter conditionConverter;
+
+    @Autowired
+    private CommonConverter commonConverter;
+
+    @Autowired
+    private VitalSignsConverter vitalSignsConverter;
 
     @Value("${app.smart-anc}")
     private Boolean isSmartAnc;
@@ -1283,8 +1305,8 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Create Referral Ticket  for Recovered status
      *
-     * @param requestDTO  Request Details
-     * @param bundle Bundle Object
+     * @param requestDTO Request Details
+     * @param bundle     Bundle Object
      */
     private String createReferralTicketForRecovered(RequestDTO requestDTO, Bundle bundle) {
         String uuidServiceRequest = fhirUtils.getUniqueId();
@@ -1450,7 +1472,7 @@ public class PatientServiceImpl implements PatientService {
      * Close previous childhood details
      *
      * @param requestDTO Assessment Details
-     * @param bundle   Bundle object
+     * @param bundle     Bundle object
      */
     public void closeChildhoodDetails(Bundle bundle, RequestDTO requestDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.CHILDHOOD_VISIT_NUMBER), bundle,
@@ -1722,4 +1744,169 @@ public class PatientServiceImpl implements PatientService {
                 });
         return searchPersonDetailsDTO;
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    public PregnancyDetailsDTO createPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO) {
+        fhirUtils.initiateCodesMap();
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        String url = String.format(Constants.GET_MEMBER_ID, pregnancyDetailsDTO.getRelatedPersonFhirId());
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
+        Patient patient = null;
+
+        if (Objects.nonNull(pregnancyDetailsDTO.getPatientFhirId())) {
+            patient = restApiUtil.getPatientById(StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT,
+                    Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientFhirId()));
+        }
+
+        Encounter encounter = encounterConverter.createEncounter(patient, relatedPerson, null, null,
+                Objects.isNull(pregnancyDetailsDTO.getProvenance().getModifiedDate())
+                        ? new Date() : pregnancyDetailsDTO.getProvenance().getModifiedDate());
+        encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
+        encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                Constants.FORWARD_SLASH, pregnancyDetailsDTO.getProvenance().getOrganizationId())));
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(pregnancyDetailsDTO.getType());
+
+        Observation pregnancyObservation = createPregnancyObservation(pregnancyDetailsDTO, encounter);
+        Observation temperatureObservation = createTemperatureObservation(pregnancyDetailsDTO, encounter);
+        Condition diagnosisCondition = createDiagnosisCondition(pregnancyDetailsDTO, encounter, patient, relatedPerson);
+
+        commonConverter.setPatientDetailsInBundle(bundle, patient, FhirConstants.PATIENT_IDENTIFIER_URL,
+                pregnancyDetailsDTO.getProvenance());
+        commonConverter.setResourceInBundle(bundle, encounter, FhirConstants.ENCOUNTER_IDENTIFIER_URL,
+                FhirConstants.ENCOUNTER_ID, String.valueOf(ResourceType.Encounter), pregnancyDetailsDTO.getProvenance());
+        commonConverter.setResourceInBundle(bundle, diagnosisCondition, FhirConstants.CONDITION_IDENTIFIER_URL,
+                FhirConstants.CONDITION_ID, String.valueOf(ResourceType.Condition), pregnancyDetailsDTO.getProvenance());
+
+        setObservationDetails(bundle, pregnancyObservation, FhirConstants.PREGNANCY_IDENTIFIER_URL, patient,
+                relatedPerson, pregnancyDetailsDTO.getProvenance());
+        setObservationDetails(bundle, temperatureObservation, FhirConstants.TEMPERATURE_IDENTIFIER_URL,
+                patient, relatedPerson, pregnancyDetailsDTO.getProvenance());
+
+        Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson,
+                pregnancyDetailsDTO.getProvenance());
+        setObservationDetails(bundle, vitalSignsObservation, FhirConstants.VITAL_SIGNS_IDENTIFIER_URL,
+                patient, relatedPerson, pregnancyDetailsDTO.getProvenance());
+
+        if (Objects.nonNull(pregnancyDetailsDTO.getActualDeliveryDate())) {
+            // TODO remove the GDM from the confirm diagnosis
+        }
+
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        return pregnancyDetailsDTO;
+    }
+
+    /**
+     * Create a new pregnancy observation based on the pregnancy details.
+     *
+     * @param pregnancyDetailsDTO The assessment details for the given patient.
+     * @param encounter           The FHIR Encounter entity.
+     * @return {@link Observation} Converted FHIR Observation entity.
+     */
+    private Observation createPregnancyObservation(PregnancyDetailsDTO pregnancyDetailsDTO,
+                                                   Encounter encounter) {
+        Observation observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
+        commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+        commonConverter.setObservationText(observation, FhirConstants.PREGNANCY);
+        return observation;
+    }
+
+    /**
+     * Process and create FHIR Temperature observation based on given
+     * assessment details
+     *
+     * @param pregnancyDetailsDTO The patient pregnancy details
+     * @param encounter           The FHIR Encounter entity
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createTemperatureObservation(PregnancyDetailsDTO pregnancyDetailsDTO, Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(pregnancyDetailsDTO.getTemperature())) {
+            observation = commonConverter.createTemperatureObservation(pregnancyDetailsDTO.getTemperature(),
+                    pregnancyDetailsDTO.getProvenance().getModifiedDate());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.TEMPERATURE);
+        }
+        return observation;
+    }
+
+    /**
+     * Set observation details in FHIR bundle resource
+     *
+     * @param bundle        The FHIR bundle resource
+     * @param observation   The FHIR Observation entity
+     * @param identifierUrl The Observation identifier url
+     */
+    private void setObservationDetails(Bundle bundle, Observation observation, String identifierUrl,
+                                       Patient patient, RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
+        if (Objects.nonNull(observation)) {
+            commonConverter.setObservationReference(observation, patient, relatedPerson);
+            commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl, provenanceDTO);
+            observation.addPerformer(new Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                    provenanceDTO.getOrganizationId())));
+        }
+    }
+
+    /**
+     * Create the condition for the pregnancy diagnosis
+     *
+     * @param pregnancyDetailsDTO pregnanciesDetailsDTO which contains the patient pregnancy details
+     * @param encounter           the encounter resource
+     * @param patient             the patient resource
+     * @param relatedPerson       the related person resource
+     * @return condition resource
+     */
+    private Condition createDiagnosisCondition(PregnancyDetailsDTO pregnancyDetailsDTO, Encounter encounter,
+                                               Patient patient, RelatedPerson relatedPerson) {
+        Condition condition = null;
+        if (Objects.nonNull(pregnancyDetailsDTO.getDiagnosis()) && !pregnancyDetailsDTO.getDiagnosis().isEmpty()) {
+            condition = getPregnancyCondition(pregnancyDetailsDTO.getRelatedPersonFhirId());
+            conditionConverter.convertPregnancyDiagnosisToCondition(condition, pregnancyDetailsDTO);
+            commonConverter.setConditionMetaDetails(condition, encounter, patient, relatedPerson);
+            condition.setText(commonConverter.getNarrative(FhirConstants.PREGNANCY));
+        }
+        return condition;
+    }
+
+    /**
+     * Fetch the condition associated with the patient pregnancy observation
+     *
+     * @param relatedPersonFhirId related person fhir id to fetch the condition
+     * @return the condition associated with the patient pregnancy observation
+     */
+    private Condition getPregnancyCondition(String relatedPersonFhirId) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(
+                Constants.PREGNANCY_CONDITION_QUERY, FhirConstants.PREGNANCY, relatedPersonFhirId));
+        if (bundle.getEntry().isEmpty()) {
+            return new Condition();
+        }
+        return (Condition) bundle.getEntry().get(0).getResource();
+    }
+
+    /**
+     * Process and create FHIR vital signs observation based on given
+     * bundle details
+     *
+     * @param bundle        The FHIR bundle entity it contains patient vital observations.
+     * @param relatedPerson The FHIR RelatedPerson entity.
+     * @param provenanceDTO The ProvenanceDTO entity to store performers information
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson,
+                                                    ProvenanceDTO provenanceDTO) {
+        VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+        vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
+        vitalSignsDTO.setProvenanceDTO(provenanceDTO);
+        vitalSignsDTO.setPregnancyObservation(commonConverter.getObservationFromBundleByIdentifier(
+                bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
+        vitalSignsDTO.setTemperatureObservation(commonConverter.getObservationFromBundleByIdentifier(
+                bundle, FhirConstants.TEMPERATURE_IDENTIFIER_URL));
+        Observation observation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+        commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);
+        return observation;
+    }
+
 }

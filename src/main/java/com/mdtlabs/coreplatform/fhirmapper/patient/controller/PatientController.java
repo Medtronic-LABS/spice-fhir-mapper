@@ -1,16 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,9 +13,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 /**
  * Controller for managing patient-related operations.
@@ -258,5 +260,17 @@ public class PatientController {
     @PostMapping("/ncd-search")
     public Map<String, Object> searchPatients(@RequestBody PatientRequestDTO request) {
         return patientService.searchPatients(request);
+    }
+
+    /**
+     * Create pregnancy details to the patient.
+     *
+     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} containing pregnancy details.
+     * @return PatientPregnancyDetails Entity.
+     */
+    @PostMapping("/pregnancy/create")
+    public PregnancyDetailsDTO createPregnancyDetails(@RequestBody PregnancyDetailsDTO pregnancyDetailsDTO) {
+        Logger.logInfo("In Patient controller, creating a patient's pregnancy details");
+        return patientService.createPregnancyDetails(pregnancyDetailsDTO);
     }
 }

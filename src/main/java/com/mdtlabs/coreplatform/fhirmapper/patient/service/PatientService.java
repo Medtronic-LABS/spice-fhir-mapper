@@ -7,12 +7,13 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
@@ -277,4 +278,12 @@ public interface PatientService {
      * @return SearchPatientsResponseDTO entity contains searched patients details
      */
     Map<String, Object> searchPatients(PatientRequestDTO request);
+
+    /**
+     * Create pregnancy details to the patient.
+     *
+     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} containing pregnancy details.
+     * @return PatientPregnancyDetails Entity.
+     */
+    PregnancyDetailsDTO createPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO);
 }

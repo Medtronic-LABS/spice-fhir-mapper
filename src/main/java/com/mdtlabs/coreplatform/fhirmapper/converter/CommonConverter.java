@@ -127,7 +127,7 @@ public class CommonConverter {
         if (Objects.nonNull(date)) {
             observation.setEffective(new DateTimeType(date));
         } else {
-            observation.setEffective(new DateTimeType());
+            observation.setEffective(new DateTimeType(new Date()));
         }
         return observation;
     }
@@ -135,22 +135,23 @@ public class CommonConverter {
     /**
      * Converts to FHIR Temperature Observations
      *
-     * @param assessmentDTO   The assessment details of the patient.
+     * @param temperature   The temperature of the patient.
+     * @param createdAt   temperature taken date from the patient
      *
      * @return Converted FHIR Observation entity.
      */
-    public Observation createTemperatureObservation(AssessmentDTO assessmentDTO) {
+    public Observation createTemperatureObservation(Double temperature, Date createdAt) {
         Observation observation = new Observation();
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.TEMPERATURE_KEY));
         Quantity quantity = new Quantity();
-        quantity.setValue(assessmentDTO.getTemperature());
+        quantity.setValue(temperature);
         quantity.setUnit(FhirConstants.CELSIUS_CODE);
         observation.setValue(quantity);
-        if (Objects.nonNull(assessmentDTO.getAssessmentTakenOn())) {
-            observation.setEffective(new DateTimeType(assessmentDTO.getAssessmentTakenOn()));
+        if (Objects.nonNull(createdAt)) {
+            observation.setEffective(new DateTimeType(createdAt));
         } else {
-            observation.setEffective(new DateTimeType());
+            observation.setEffective(new DateTimeType(new Date()));
         }
         return observation;
     }
@@ -171,7 +172,7 @@ public class CommonConverter {
         if (Objects.nonNull(date)) {
             observation.setEffective(new DateTimeType(date));
         } else {
-            observation.setEffective(new DateTimeType());
+            observation.setEffective(new DateTimeType(new Date()));
         }
         return observation;
     }
@@ -204,7 +205,7 @@ public class CommonConverter {
         if (Objects.nonNull(date)) {
             riskObservation.setEffective(new DateTimeType(date));
         } else {
-            riskObservation.setEffective(new DateTimeType());
+            riskObservation.setEffective(new DateTimeType(new Date()));
         }
         return riskObservation;
     }
@@ -233,7 +234,7 @@ public class CommonConverter {
         if (Objects.nonNull(date)) {
             suicideScreenerObservation.setEffective(new DateTimeType(date));
         } else {
-            suicideScreenerObservation.setEffective(new DateTimeType());
+            suicideScreenerObservation.setEffective(new DateTimeType(new Date()));
         }
         return suicideScreenerObservation;
     }
@@ -264,7 +265,7 @@ public class CommonConverter {
         if (Objects.nonNull(date)) {
             substanceAbuseObservation.setEffective(new DateTimeType(date));
         } else {
-            substanceAbuseObservation.setEffective(new DateTimeType());
+            substanceAbuseObservation.setEffective(new DateTimeType(new Date()));
         }
         return substanceAbuseObservation;
     }
@@ -567,6 +568,27 @@ public class CommonConverter {
     }
 
     /**
+     * Sets Resource details in given bundle using resource identifier url
+     *
+     * @param bundle FHIR bundle
+     * @param resource FHIR resource
+     * @param identifierUrl FHIR identifier url for the given resource
+     * @param resIdUrl FHIR res id url for the given resource
+     * @param resType FHIR resource type
+     * @param provenanceDTO {@link ProvenanceDTO} object
+     */
+    public void setResourceInBundle(Bundle bundle, Resource resource, String identifierUrl, String resIdUrl,
+                                    String resType, ProvenanceDTO provenanceDTO) {
+        if (Objects.nonNull(resource) && Objects.nonNull(resource.getIdPart())) {
+            fhirUtils.setBundle(String.format(resIdUrl, resource.getIdPart()), StringUtil.concatString(
+                    Constants.FHIR_BASE_URL, resource.getIdPart()), Bundle.HTTPVerb.PUT, resource, bundle, provenanceDTO);
+        } else if (Objects.nonNull(resource)) {
+            fhirUtils.setBundle(StringUtil.concatString(resType, Constants.FORWARD_SLASH, identifierUrl),
+                    identifierUrl, Bundle.HTTPVerb.POST, resource, bundle, provenanceDTO);
+        }
+    }
+
+    /**
      * Sets observation text details using given text
      *
      * @param observation  The FHIR Observation entity.
@@ -578,6 +600,20 @@ public class CommonConverter {
         narrative.setStatus(Narrative.NarrativeStatus.GENERATED);
         narrative.setDivAsString("<div xmlns=\"http://www.w3.org/1999/xhtml\">" + text + "</div>");
         observation.setText(narrative);
+    }
+
+    /**
+     * Sets text details using given text and return the narrative
+     *
+     * @param text         The text details to set into the narrative
+     *
+     * @return Narrative
+     */
+    public Narrative getNarrative(String text) {
+        Narrative narrative = new Narrative();
+        narrative.setStatus(Narrative.NarrativeStatus.GENERATED);
+        narrative.setDivAsString("<div xmlns=\"http://www.w3.org/1999/xhtml\">" + text + "</div>");
+        return narrative;
     }
 
     /**
@@ -1018,9 +1054,34 @@ public class CommonConverter {
         }
     }
 
+    public void setConditionMetaDetails(Condition condition, Encounter encounter, Patient patient,
+                                        RelatedPerson relatedPerson) {
+
+        // set encounter details
+        if (Objects.nonNull(encounter) && Objects.nonNull(encounter.getIdPart())) {
+            condition.setEncounter(new Reference(
+                    String.format(FhirConstants.ENCOUNTER_ID, encounter.getIdPart())));
+        } else if (Objects.nonNull(encounter)) {
+            condition.setEncounter(new Reference(FhirConstants.ENCOUNTER_IDENTIFIER_URL));
+        }
+
+        // set patient details
+        if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
+            condition.setSubject(new Reference(
+                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+        }
+
+        // set related person information
+        if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
+            condition.setAsserter(new Reference(
+                    String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
+        }
+
+    }
+
     /**
      * Creates risk level observation.
-     * 
+     *
      * @param riskLevel
      * @param encounterReference
      * @param patientReference
@@ -1040,11 +1101,11 @@ public class CommonConverter {
 
     /**
      * Adds observation to bundle.
-     * 
+     *
      * @param observation
      * @param bundle
      * @param provenance
-     * @return String 
+     * @return String
      */
     private String addObservationToBundle(Observation observation, Bundle bundle, ProvenanceDTO provenance) {
         String uuid = fhirUtils.getUniqueId();

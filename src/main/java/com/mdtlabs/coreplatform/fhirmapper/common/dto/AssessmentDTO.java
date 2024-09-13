@@ -19,7 +19,7 @@ public class AssessmentDTO {
 
     private String id;
 
-    private String assessmentProcessType;
+    private String requestFrom;
 
     private String assessmentType;
 

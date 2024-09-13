@@ -16,10 +16,11 @@ public class FhirConstants {
     public static final String VITAL_SIGNS_SYSTEM_URL = "http://mdtlabs.com/ncdObervation";
     public static final String PATIENT_IDENTIFIER_URL = "urn:uuid:patient";
     public static final String ENCOUNTER_IDENTIFIER_URL = "urn:uuid:encounter";
+    public static final String CONDITION_IDENTIFIER_URL = "urn:uuid:condition";
     public static final String RELATED_PERSON_IDENTIFIER_URL = "urn:uuid:related-person";
     public static final String BLOOD_PRESSURE_IDENTIFIER_URL = "urn:uuid:bp-log";
+    public static final String PREGNANCY_IDENTIFIER_URL = "urn:uuid:pregnancy";
     public static final String BLOOD_SUGAR_IDENTIFIER_URL = "urn:uuid:glucose-log";
-    public static final String PREGNANCY_IDENTIFIER_URL = "urn:uuid:pregnancy-anc";
     public static final String HEIGHT_IDENTIFIER_URL = "urn:uuid:height";
     public static final String WEIGHT_IDENTIFIER_URL = "urn:uuid:weight";
     public static final String BMI_IDENTIFIER_URL = "urn:uuid:bmi";
@@ -49,11 +50,13 @@ public class FhirConstants {
     public static final String LOCATION_ID = "Location/%s";
     public static final String ENCOUNTER = "Encounter";
     public static final String ORGANIZATION_ID = "Organization/%s";
+    public static final String ENCOUNTER_ID = "Encounter/%s";
     public static final String OBSERVATION = "Observation";
     public static final String QUESTIONNAIRE_RESPONSE = "QuestionnaireResponse";
     public static final String RELATED_PERSON = "RelatedPerson";
     public static final String RELATED_PERSON_ID = "RelatedPerson/%s";
     public static final String OBSERVATION_ID = "Observation/%s";
+    public static final String CONDITION_ID = "Condition/%s";
     public static final String SERVICE_REQUEST_ID = "ServiceRequest/%s";
     public static final String QUESTIONNAIRE_RESPONSE_ID = "QuestionnaireResponse/%s";
     public static final String LOCATION = "Location";
@@ -61,6 +64,7 @@ public class FhirConstants {
     public static final String BLOOD_PRESSURE = "Blood Pressure";
     public static final String BLOOD_GLUCOSE = "Blood Glucose";
     public static final String PREGNANCY_ANC = "Pregnancy Anc";
+    public static final String PREGNANCY = "Pregnancy";
     public static final String VITAL_SIGNS = "Vital Signs";
     public static final String VITAL_SIGNS_IDENTIFIER = "vitalsigns";
     public static final String VITAL_RISK_DETAILS = "Vital Risk Details";
@@ -107,11 +111,13 @@ public class FhirConstants {
     public static final String PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL = "http://mdtlabs.org/patient-diagnosis-status";
     public static final String PATIENT_STATUS_DIABETES_SYSTEM_URL = "http://mdtlabs.org/patient-status-diabetes";
     public static final String PATIENT_STATUS_HYPERTENSION_SYSTEM_URL = "http://mdtlabs.org/patient-status-hypertension";
-
+    public static final String PREGNANCY_IDENTIFIER = "pregnancy";
 
     // gender
     public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");
     public static final String TEMPERATURE = "Temperature";
+    public static final String CONFIRMED = "confirmed";
+    public static final String ACTIVE = "active";
 
     public static final String HTN_CONDITION = "htn";
     public static final String DBM_CONDITION = "dbm";

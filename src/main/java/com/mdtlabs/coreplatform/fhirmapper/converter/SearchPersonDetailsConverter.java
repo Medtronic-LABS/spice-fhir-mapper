@@ -56,8 +56,14 @@ public class SearchPersonDetailsConverter {
             spiceConverter.setBpLogDTO(observation, bpLogDTO);
             patientDetailsDTO.setBpLogDetails(bpLogDTO.getBpLogDetails());
             patientDetailsDTO.setIsHtnDiagnosis(bpLogDTO.getIsBeforeHtnDiagnosis());
-            patientDetailsDTO.setAvgSystolic(bpLogDTO.getAvgSystolic());
-            patientDetailsDTO.setAvgDiastolic(bpLogDTO.getAvgDiastolic());
+            if (Objects.nonNull(bpLogDTO.getAvgSystolic())
+                    && Objects.nonNull(bpLogDTO.getAvgDiastolic())) {
+                patientDetailsDTO.setAvgSystolic(bpLogDTO.getAvgSystolic());
+                patientDetailsDTO.setAvgDiastolic(bpLogDTO.getAvgDiastolic());
+                String avgBloodPressure = ((int) bpLogDTO.getAvgSystolic())
+                        + Constants.FORWARD_SLASH + ((int) bpLogDTO.getAvgDiastolic());
+                patientDetailsDTO.setAvgBloodPressure(avgBloodPressure);
+            }
         }
     }
 

@@ -7,6 +7,24 @@ import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -17,6 +35,7 @@ import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -145,7 +164,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Override
     public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
-        if (Constants.NCD.equals(assessmentDTO.getAssessmentProcessType())) {
+        if (assessmentDTO.getRequestFrom().equalsIgnoreCase(Constants.AFRICA)) {
             createNcdAssessment(assessmentDTO);
         } else {
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -215,9 +234,11 @@ public class AssessmentServiceImpl implements AssessmentService {
                         : assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_CATEGORY),
                 assessmentDTO.getAssessmentTakenOn());
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-        encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                Constants.FORWARD_SLASH, assessmentDTO.getAssessmentOrganizationId())));   //orgId
-        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(assessmentDTO.getAssessmentType());
+        encounter.setServiceProvider(new Reference(
+                StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
+                        assessmentDTO.getAssessmentOrganizationId())));   //orgId
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(assessmentDTO.getAssessmentType());
 
         Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
         Observation glucoseLogObservation = createGlucoseLogObservation(assessmentDTO, encounter);
@@ -462,10 +483,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                                                    Encounter encounter) {
         Observation observation =  null;
         if (Objects.nonNull(assessmentDTO.getPregnancyAnc())) {
-            observation = pregnancyConverter
-                    .createPregnancyObservation(assessmentDTO.getPregnancyAnc(), assessmentDTO.getAssessmentTakenOn());
+            observation = pregnancyConverter.createPregnancyAncObservation(
+                    assessmentDTO.getPregnancyAnc(), assessmentDTO.getAssessmentTakenOn());
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
-            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY_ANC);
+            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY);
         }
         return  observation;
     }
@@ -663,7 +684,8 @@ public class AssessmentServiceImpl implements AssessmentService {
     private Observation createTemperatureObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
         Observation observation = null;
         if (Objects.nonNull(assessmentDTO.getTemperature())) {
-            observation = commonConverter.createTemperatureObservation(assessmentDTO);
+            observation = commonConverter.createTemperatureObservation(assessmentDTO.getTemperature(),
+                    assessmentDTO.getAssessmentTakenOn());
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.TEMPERATURE);
         }

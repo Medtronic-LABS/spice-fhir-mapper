@@ -1,19 +1,27 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.IntegerType;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -45,11 +53,14 @@ public class PregnancyConverter {
      *
      * @return The FHIR Observation entity representing the Pregnancy observation.
      */
-    public Observation createPregnancyObservation(PregnancyAncDTO pregnancyAncDTO, Date recorderDate) {
+    public Observation createPregnancyAncObservation(PregnancyAncDTO pregnancyAncDTO, Date recorderDate) {
         Observation pregnancyObservation = new Observation();
         pregnancyObservation.setStatus(Observation.ObservationStatus.FINAL);
-        DateTimeType effectiveDateTime;
-        pregnancyObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_ANC_KEY));
+        pregnancyObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_KEY));
+
+        // identifier
+        pregnancyObservation.addIdentifier().setSystem(StringUtil.concatString(FhirConstants.MDT_LABS_SYSTEM_URL,
+                FhirConstants.PREGNANCY_IDENTIFIER)).setValue(FhirConstants.PREGNANCY_ANC);
 
         if (pregnancyAncDTO.getIsPregnant().booleanValue()) {
             commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
@@ -76,19 +87,183 @@ public class PregnancyConverter {
                     MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY));
         }
 
+        DateTimeType effectiveDateTime;
         if (Objects.nonNull(recorderDate)) {
             effectiveDateTime = new DateTimeType(recorderDate);
         } else {
             effectiveDateTime = new DateTimeType(new Date());
         }
+        pregnancyObservation.setEffective(effectiveDateTime);
 
         if (Objects.nonNull(pregnancyAncDTO.getPregnancySymptoms()) &&
              ! pregnancyAncDTO.getPregnancySymptoms().isEmpty()) {
             setPregnancySymptoms(pregnancyObservation, pregnancyAncDTO);
         }
         setPregnancyCommonComponent(pregnancyObservation, pregnancyAncDTO);
-        pregnancyObservation.setEffective(effectiveDateTime);
         return pregnancyObservation;
+    }
+
+    /**
+     * Create the pregnancy observation using pregnancy details.
+     *
+     * @param pregnancyDetailsDTO pregnancy details to create the pregnancy observation
+     * @return Observation which contains the pregnancy details
+     */
+    public Observation createPregnancyObservation(PregnancyDetailsDTO pregnancyDetailsDTO) {
+        Observation pregnancyObservation = new Observation();
+
+        // status
+        pregnancyObservation.setStatus(Observation.ObservationStatus.FINAL);
+
+        // code
+        pregnancyObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_KEY));
+
+        // identifier
+        Identifier identifier = new Identifier().setSystem(StringUtil.concatString(FhirConstants.MDT_LABS_SYSTEM_URL,
+                FhirConstants.PREGNANCY_IDENTIFIER)).setValue(pregnancyDetailsDTO.isPregnancyAnc()
+                ? FhirConstants.PREGNANCY_ANC : FhirConstants.PREGNANCY);
+        pregnancyObservation.setIdentifier(List.of(identifier));
+
+        // observation taken date
+        DateTimeType effectiveDateTime;
+        if (Objects.nonNull(pregnancyDetailsDTO.getProvenance().getModifiedDate())) {
+            effectiveDateTime = new DateTimeType(pregnancyDetailsDTO.getProvenance().getModifiedDate());
+        } else {
+            effectiveDateTime = new DateTimeType(new Date());
+        }
+        pregnancyObservation.setEffective(effectiveDateTime);
+
+        if (pregnancyDetailsDTO.isPregnant()) {
+            commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
+                    MetaCodeConstants.IS_PREGNANT_KEY));
+        }
+
+        setLastMenstrualPeriodComponent(pregnancyObservation, pregnancyDetailsDTO.getLastMenstrualPeriod());
+        setEstimatedDeliveryDateComponent(pregnancyObservation, pregnancyDetailsDTO.getEstimatedDeliveryDate());
+        setGravidaComponent(pregnancyObservation, pregnancyDetailsDTO.getGravida());
+        setParityComponent(pregnancyObservation, pregnancyDetailsDTO.getParity());
+        setPregnancyFetusesNumberComponent(pregnancyObservation, pregnancyDetailsDTO.getNoOfFetus());
+        setNeonatalOutcomesComponent(pregnancyObservation, pregnancyDetailsDTO.getNeonatalOutcomes());
+        setMaternalOutcomesComponent(pregnancyObservation, pregnancyDetailsDTO.getMaternalOutcomes());
+
+        return pregnancyObservation;
+    }
+
+    /**
+     * Set the maternal outcomes component in the pregnancy observation
+     *
+     * @param pregnancyObservation pregnancy observation to set the maternal outcomes component
+     * @param maternalOutcomes maternal outcomes to create the component
+     */
+    private void setMaternalOutcomesComponent(Observation pregnancyObservation, String maternalOutcomes) {
+        // maternal outcomes
+        if (Objects.nonNull(maternalOutcomes)) {
+            Observation.ObservationComponentComponent maternalOutcomesComponent
+                    = new Observation.ObservationComponentComponent();
+            maternalOutcomesComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.MATERNAL_OUTCOMES_KEY));
+            maternalOutcomesComponent.setValue(new StringType(maternalOutcomes));
+            pregnancyObservation.addComponent(maternalOutcomesComponent);
+        }
+    }
+
+    /**
+     * Set the neonatel outcomes component in the pregnancy observation
+     *
+     * @param pregnancyObservation pregnancy observation to set the neonatal outcomes component
+     * @param neonatalOutcomes neonatal outcomes to create the component
+     */
+    private void setNeonatalOutcomesComponent(Observation pregnancyObservation, String neonatalOutcomes) {
+        // neonatal outcomes
+        if (Objects.nonNull(neonatalOutcomes)) {
+            Observation.ObservationComponentComponent neonatalOutcomesComponent
+                    = new Observation.ObservationComponentComponent();
+            neonatalOutcomesComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.NEONATAL_OUTCOMES_KEY));
+            neonatalOutcomesComponent.setValue(new StringType(neonatalOutcomes));
+            pregnancyObservation.addComponent(neonatalOutcomesComponent);
+        }
+    }
+
+    /**
+     * Set the no of fetus component in the pregnancy observation
+     *
+     * @param pregnancyObservation pregnancy observation to set the no of fetus component
+     * @param noOfFetus no of fetus component to create
+     */
+    private void setPregnancyFetusesNumberComponent(Observation pregnancyObservation, String noOfFetus) {
+        // pregnancy fetuses number
+        if (Objects.nonNull(noOfFetus)) {
+            Observation.ObservationComponentComponent pregnancyFetusesNumberComponent
+                    = new Observation.ObservationComponentComponent();
+            pregnancyFetusesNumberComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY));
+            pregnancyFetusesNumberComponent.setValue(new IntegerType(noOfFetus));
+            pregnancyObservation.addComponent(pregnancyFetusesNumberComponent);
+        }
+    }
+
+    /**
+     * Set the parity component in the pregnancy observation
+     *
+     * @param pregnancyObservation pregnancy observation to set the parity component
+     * @param parity parity to create the component
+     */
+    private void setParityComponent(Observation pregnancyObservation, String parity) {
+        // parity
+        if (Objects.nonNull(parity)) {
+            Observation.ObservationComponentComponent parityComponent = new Observation.ObservationComponentComponent();
+            parityComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.PARITY_KEY));
+            parityComponent.setValue(new IntegerType(parity));
+            pregnancyObservation.addComponent(parityComponent);
+        }
+    }
+
+    /**
+     * Set the gravida component in the pregnancy observation
+     *
+     * @param pregnancyObservation pregnancy observation to set the gravida component
+     * @param gravida gravida to create the component
+     */
+    private void setGravidaComponent(Observation pregnancyObservation, String gravida) {
+        // gravida
+        if (Objects.nonNull(gravida)) {
+            Observation.ObservationComponentComponent gravidaComponent = new Observation.ObservationComponentComponent();
+            gravidaComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.GRAVIDA_KEY));
+            gravidaComponent.setValue(new StringType(gravida));
+            pregnancyObservation.addComponent(gravidaComponent);
+        }
+    }
+
+    /**
+     * Set the estimated delivery date component in the pregnancy observation
+     *
+     * @param pregnancyObservation pregnancy observation to set the estimated delivery date component
+     * @param estimatedDeliveryDate estimated delivery date to create the component
+     */
+    private void setEstimatedDeliveryDateComponent(Observation pregnancyObservation, Date estimatedDeliveryDate) {
+        // estimated delivery date
+        if (Objects.nonNull(estimatedDeliveryDate)) {
+            Observation.ObservationComponentComponent estimatedDeliveryDateComponent
+                    = new Observation.ObservationComponentComponent();
+            estimatedDeliveryDateComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY));
+            estimatedDeliveryDateComponent.setValue(new DateTimeType(estimatedDeliveryDate));
+            pregnancyObservation.addComponent(estimatedDeliveryDateComponent);
+        }
+    }
+
+    /**
+     * Set the last menstrual period component in the observation.
+     *
+     * @param pregnancyObservation pregnancy observation to set the menstrual period component
+     * @param lastMenstrualPeriod menstrual period date
+     */
+    private void setLastMenstrualPeriodComponent(Observation pregnancyObservation, Date lastMenstrualPeriod) {
+        // last menstrual period
+        if (Objects.nonNull(lastMenstrualPeriod)) {
+            Observation.ObservationComponentComponent lastMenstrualPeriodComponent
+                    = new Observation.ObservationComponentComponent();
+            lastMenstrualPeriodComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY));
+            lastMenstrualPeriodComponent.setValue(new DateTimeType(lastMenstrualPeriod));
+            pregnancyObservation.addComponent(lastMenstrualPeriodComponent);
+        }
     }
 
     /**

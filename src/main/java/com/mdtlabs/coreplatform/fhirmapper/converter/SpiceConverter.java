@@ -626,9 +626,9 @@ public class SpiceConverter {
             searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
         } else if (text.contains(FhirConstants.REGULAR_SMOKER)) {
             searchPersonDetailsDTO.setRegularSmokerObservation(observation);
-        } else if (text.contains(FhirConstants.PREGNANCY_ANC)) {
+        } else if (text.contains(FhirConstants.PREGNANCY)) {
             searchPersonDetailsDTO.setPregnancyObservation(observation);
-        }  else if (text.contains(MetaCodeConstants.RISK_DETAILS)) {
+        } else if (text.contains(MetaCodeConstants.RISK_DETAILS)) {
             searchPersonDetailsDTO.setRiskDetailsObservation(observation);
         }
     }

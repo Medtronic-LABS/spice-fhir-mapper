@@ -488,6 +488,7 @@ public class Constants {
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
+    public static final String PREGNANCY_CONDITION_QUERY = "Condition?identifier=%s&asserter=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
 
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
@@ -677,6 +678,7 @@ public class Constants {
     public static final String FREQUENCY_MEDICAL_REVIEW = "Medical Review";
     public static final String FREQUENCY_HBA1C_CHECK = "HbA1c Check";
     public static final String FREQUENCY_CHO_CHECK = "CHO Check";
+
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_HBA1C_CHECK, "hba1c");
@@ -779,6 +781,9 @@ public class Constants {
     public static final String ASSESSMENT_TYPE_MEDICAL_REVIEW = "medicalreview";
     public static final String RISK_LEVEL = "riskLevel";
     public static final String PATIENT_TREATMENT_PLAN = "patienttreatementplan";
+
+    // request type
+    public static final String AFRICA ="AFRICA";
 
     private Constants() {
 

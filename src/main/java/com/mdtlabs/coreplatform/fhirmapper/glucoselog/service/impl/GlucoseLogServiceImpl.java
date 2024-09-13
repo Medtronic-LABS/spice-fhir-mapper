@@ -112,7 +112,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
     private void setLatestGlucoseLogSymptom(PatientGlucoseLogDTO patientGlucoseLogs,
                                             RequestDTO patientGlucoseLogRequestData) {
         if (Constants.ZERO == patientGlucoseLogRequestData.getSkip()
-                && patientGlucoseLogRequestData.isLatestRequired() && !patientGlucoseLogs.getGlucoseLogList().isEmpty()) {
+                && !patientGlucoseLogs.getGlucoseLogList().isEmpty()) {
             Bundle bundle = restApiUtil.getBatchRequest(
                     constructGlucoseLogSymptomObservationUrl(patientGlucoseLogs.getGlucoseLogList().getFirst()));
             patientGlucoseLogs.setLatestGlucoseLog(patientGlucoseLogs.getGlucoseLogList().getFirst());

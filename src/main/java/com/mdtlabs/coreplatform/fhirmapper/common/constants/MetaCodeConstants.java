@@ -51,8 +51,6 @@ public class MetaCodeConstants {
     public static final String SWELLING_OF_THE_LEGS_HANDS_FACE = "Swelling of the legs/hands/face";
     public static final String PAINFUL_BURNING_FEELING_WHEN_PASSING_URINE = "Painful/burning feeling when passing urine";
     public static final String VAGINAL_DISCHARGE_ITCHINESS = "Vaginal discharge/itchiness";
-    public static final String PREGNANCY_ANC_KEY = "pregnancyAnc";
-    public static final String PREGNANCY_ANC_AND_RISK_LEVEL_KEY = "pregnancyAnc,riskLevelDetails";
 
     // Suicide questions
     public static final String IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN = "If Yes, have you ever attempted or had a plan to go ahead with it?";
@@ -103,6 +101,14 @@ public class MetaCodeConstants {
     public static final String LAST_MENSTRUAL_PERIOD_DATE_KEY = "lastMenstrualPeriodDate";
     public static final String IS_IPT_DRUG_PROVIDED_KEY = "isIptDrugProvided";
     public static final String IS_PREGNANT_KEY = "isPregnant";
+    public static final String ESTIMATED_DELIVERY_DATE_KEY = "estimatedDeliveryDate";
+    public static final String GRAVIDA_KEY = "gravida";
+    public static final String PARITY_KEY = "parity";
+    public static final String PREGNANCY_FETUSES_NUMBER_KEY  = "noOfFetus";
+    public static final String NEONATAL_OUTCOMES_KEY = "neonatalOutcomes";
+    public static final String MATERNAL_OUTCOMES_KEY = "maternalOutcomes";
+    public static final String PREGNANCY_AND_RISK_LEVEL_KEY = "pregnancy,riskLevelDetails";
+    public static final String PREGNANCY_KEY = "pregnancy";
 
     // Suicide question keys
     public static final String IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN_KEY = "If Yes, have you ever attempted or had a plan to go ahead with it?";

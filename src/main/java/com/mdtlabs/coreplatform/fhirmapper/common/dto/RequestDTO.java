@@ -97,8 +97,6 @@ public class RequestDTO {
 
     private String signature;
 
-    private boolean isLatestRequired;
-
     public RequestDTO() {
     }
 

@@ -231,7 +231,7 @@ public class VitalSignsConverter {
             searchPersonDetailsDTO.setSuicideScreenerObservation(observation);
         } else if (text.contains(MetaCodeConstants.SUBSTANCE_ABUSE)) {
             searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
-        } else if (text.contains(FhirConstants.PREGNANCY_ANC)) {
+        } else if (text.contains(FhirConstants.PREGNANCY)) {
             searchPersonDetailsDTO.setPregnancyObservation(observation);
         } else if (text.contains(FhirConstants.VITAL_RISK_DETAILS)) {
             searchPersonDetailsDTO.setRiskDetailsObservation(observation);

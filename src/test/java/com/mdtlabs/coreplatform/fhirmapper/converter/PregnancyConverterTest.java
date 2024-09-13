@@ -35,7 +35,7 @@ class PregnancyConverterTest {
         Observation observation = null;
 
         // response
-        observation = pregnancyConverter.createPregnancyObservation(pregnancyAncDTO, new Date());
+        observation = pregnancyConverter.createPregnancyAncObservation(pregnancyAncDTO, new Date());
         Assertions.assertNotNull(observation);
     }
 
@@ -45,7 +45,7 @@ class PregnancyConverterTest {
         Observation observation = null;
 
         // response
-        observation = pregnancyConverter.createPregnancyObservation(pregnancyAncDTO, null);
+        observation = pregnancyConverter.createPregnancyAncObservation(pregnancyAncDTO, null);
         Assertions.assertNotNull(observation);
 
     }

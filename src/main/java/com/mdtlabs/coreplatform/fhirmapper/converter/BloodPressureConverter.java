@@ -54,7 +54,7 @@ public class BloodPressureConverter {
         if (Objects.nonNull(bpTakenTime)) {
             observation.setEffective(new DateTimeType(bpTakenTime));
         } else {
-            observation.setEffective(new DateTimeType());
+            observation.setEffective(new DateTimeType(new Date()));
         }
 
         if (Objects.nonNull(bpLogDTO.getAvgSystolic())) {

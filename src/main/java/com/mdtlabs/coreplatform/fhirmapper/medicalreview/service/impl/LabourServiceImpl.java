@@ -164,6 +164,7 @@ public class LabourServiceImpl implements LabourService {
         requestDTO.setProvenance(motherDTO.getEncounter().getProvenance());
         requestDTO.setClosedEncounterType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
         requestDTO.setClosedReason(Constants.AUTO_CLOSE_LABOUR_REASON);
+        requestDTO.setAncStarted(Boolean.TRUE);
         patientService.closeAncDetails(bundle, requestDTO);
         patientService.closePncDetails(bundle, requestDTO);
 
@@ -238,7 +239,7 @@ public class LabourServiceImpl implements LabourService {
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getNeonateOutcome(),
                 Constants.NEONATE_OUTCOME, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(neonateDTO.getBirthWeight(), Constants.BIRTHWEIGHT,
-                observation.getComponent());
+                observation.getComponent(), Constants.KG);
         fhirAssessmentMapper.createVitalObservation(bundle, neonateDTO.getEncounter(), Constants.WEIGHT,
                 neonateDTO.getBirthWeight(), neonateDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createBirthHistory(neonateDTO.getSigns(), neonateDTO.getBirthWeight(),
@@ -330,6 +331,7 @@ public class LabourServiceImpl implements LabourService {
      */
     private HouseholdMemberDTO createChild(MotherNeonateDTO motherNeonateDTO) {
         HouseholdMemberDTO householdMemberDTO = motherNeonateDTO.getChild();
+        householdMemberDTO.setPatientId(null);
         householdMemberDTO.setHouseholdHeadRelationship(
                 relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
         if (Objects.nonNull(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId())) {
@@ -487,6 +489,9 @@ public class LabourServiceImpl implements LabourService {
                 labourDTO.setDeliveryByOther(component.getValueCodeableConcept().getText());
             }
         });
+        labourDTO.setDeliveryBy(Constants.OTHERS_SPECIFY.equals(labourDTO.getDeliveryBy()) ?
+                labourDTO.getDeliveryBy().replace(Constants.SPECIFY, labourDTO.getDeliveryByOther())
+                : labourDTO.getDeliveryBy());
     }
 
     /**

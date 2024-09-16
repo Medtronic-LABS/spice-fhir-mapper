@@ -33,6 +33,7 @@ app:
   connectionTimeOut: 300000
   readTimeOut: 300000
   fhir-server-url: ${HAPI_SERVER_URL}
+  fhir-identifier-url: ${HAPI_IDENTIFIER_URL}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
   cql-service: ${CQL_SERVICE}

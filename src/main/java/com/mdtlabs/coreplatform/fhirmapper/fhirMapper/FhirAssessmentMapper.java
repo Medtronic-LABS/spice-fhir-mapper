@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import io.micrometer.common.util.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -149,8 +150,121 @@ public class FhirAssessmentMapper {
         }
 
         setPregnancyStatus(householdMemberDTO.getIsPregnant(), patient);
-
+        if (Boolean.TRUE.equals(householdMemberDTO.getIsPregnant())) {
+            setPatientOverallStatus(patient.getIdentifier(), Constants.PREGNANCY);
+        }
         return patient;
+    }
+
+    /**
+     * Get patient details by patient reference
+     *
+     * @param identifiers identifiers
+     * @param patientStatus patient status
+     */
+    private void setPatientOverallStatus(List<Identifier> identifiers, String patientStatus) {
+        if (!identifiers.stream().anyMatch(
+                identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))) {
+            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                    .setValue(patientStatus));
+        } else {
+            if (identifiers != null && patientStatus != null) {
+                for (Identifier identifier : identifiers) {
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
+                        String iccmStatus = !Objects.isNull(identifier.getValue()) ?
+                                extractStatus(identifier.getValue(), Constants.PREGNANCY_STATUS) : null;
+                        identifier.setValue(setIccmStatus(iccmStatus, Constants.PREGNANCY));
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Concat Both Iccmstatus and regular status
+     *
+     * @param iccmStatus IccmStatus
+     * @param status     Regular status
+     * @return status
+     */
+    public String setIccmStatus(String iccmStatus, String status) {
+        return !Objects.isNull(iccmStatus) && !iccmStatus.isEmpty() ?
+                StringUtil.concatString(status, Constants.COMMA, Constants.EMPTY_SPACE,
+                        iccmStatus) : status;
+    }
+
+    /***
+     * Covert patient status to display format
+     *
+     * @param status patient status
+     * @return status value
+     */
+    public String changePatientStatusToDisplayFormat(String status) {
+        String mappedStatus = null;
+        if (!Objects.isNull(status)) {
+            String iccmStatus = extractStatus(status, Constants.PREGNANCY_STATUS);
+            String pregnantStatus = extractStatus(status, Constants.PATIENT_STATUS_LIST);
+            if (StringUtils.isEmpty(iccmStatus) && !Objects.isNull(pregnantStatus)) {
+                mappedStatus = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnantStatus.toLowerCase());
+            } else if (StringUtils.isEmpty(pregnantStatus) && !Objects.isNull(iccmStatus)) {
+                mappedStatus = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(iccmStatus.toLowerCase());
+            } else {
+                mappedStatus = setIccmStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(iccmStatus.toLowerCase()),
+                        Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnantStatus.toLowerCase()));
+            }
+        }
+        return mappedStatus;
+    }
+
+
+    /**
+     * Get ICCM status from current status
+     *
+     * @param status status
+     * @return currentIccm status
+     */
+    public String extractStatus(String status, List<String> skipStatus) {
+        String[] currentStatus = status.split(Constants.COMMA);
+        String extractedStatus = Constants.EMPTY_STRING;
+        for (String statusValue : currentStatus) {
+            if (!skipStatus.contains(statusValue)) {
+                extractedStatus = statusValue;
+                break;
+            }
+        }
+        return extractedStatus.replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING);
+    }
+
+    /**
+     * get Summary patient status Details
+     *
+     * @param patient patient Object
+     * @return patient status list
+     */
+    public List<Map<String, String>> getSummaryStatus(Patient patient) {
+        List<Map<String, String>> statusList = new ArrayList<>();
+        Identifier identifier = patient.getIdentifier().stream()
+                .filter(value -> value.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))
+                .findFirst().orElse(null);
+        String pregnancyStatus = null;
+        if (Objects.nonNull(identifier) && Objects.nonNull(identifier.getValue())) {
+            pregnancyStatus = extractStatus(identifier.getValue(),
+                    Constants.PATIENT_STATUS_LIST);
+        }
+        String onTreateMentDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.ON_TREATMENT.toLowerCase());
+        String recoveredDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RECOVERED.toLowerCase());
+        pregnancyStatus = !Objects.isNull(pregnancyStatus) ?
+                Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnancyStatus.toLowerCase()) : pregnancyStatus;
+
+        statusList.add(Map.of(Constants.VALUE, Constants.ON_TREATMENT, Constants.NAME,
+                Objects.isNull(pregnancyStatus) ? onTreateMentDisplayName :
+                        StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
+                                onTreateMentDisplayName)));
+        statusList.add(Map.of(Constants.VALUE, Constants.RECOVERED, Constants.NAME,
+                Objects.isNull(pregnancyStatus) ? recoveredDisplayName :
+                        StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
+                                recoveredDisplayName)));
+        return statusList;
     }
 
     /**
@@ -334,24 +448,20 @@ public class FhirAssessmentMapper {
      * @param valueString         answer value
      * @param bundle              Bundle Object with observation
      */
-    public void createObservation(EncounterDetailsDTO encounterDetailsDTO,
-                                  String name,
-                                  String identifier,
-                                  String valueString,
-                                  Bundle bundle) {
+    public String createObservation(EncounterDetailsDTO encounterDetailsDTO, String name, String identifier,
+                                    String valueString, Bundle bundle) {
+        String url = Constants.EMPTY_STRING;
         if (!Objects.isNull(valueString)) {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-            String url = StringUtil.concatString(String.valueOf(ResourceType.Observation),
-                    Constants.FORWARD_SLASH,
-                    Constants.FHIR_BASE_URL,
-                    uuid);
-            Observation observation = setObservation(encounterDetailsDTO,
-                    name,
-                    identifier);
+            url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                    Constants.FHIR_BASE_URL, uuid);
+            Observation observation = setObservation(encounterDetailsDTO, name, identifier);
             setValuesToObservation(observation, valueString, null, null);
-            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, encounterDetailsDTO.getProvenance());
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle,
+                    encounterDetailsDTO.getProvenance());
         }
+        return url;
     }
 
     /**
@@ -697,23 +807,23 @@ public class FhirAssessmentMapper {
     /**
      * Assessment to setMedicationDispense
      *
-     * @param assessmentDTO  Assessment Details
+     * @param encounterDetailsDTO  Assessment Details
      * @param medicationName Medication Name
      * @param status         Coding name
      * @return FHIR MedicationRequest Object
      */
-    public MedicationDispense setMedicationDispense(AssessmentDTO assessmentDTO, String medicationName, String status) {
+    public MedicationDispense setMedicationDispense(EncounterDetailsDTO encounterDetailsDTO, String medicationName, String status, String encounterId) {
         MedicationDispense medicationDispense = new MedicationDispense();
         medicationDispense.getMedicationCodeableConcept().setText(medicationName);
         medicationDispense.getMedicationCodeableConcept().setCoding(fhirUtils.setCodes(medicationName).getCoding());
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.valueOf(status));
-        if (assessmentDTO.getEncounter().isReferred()) {
-            medicationDispense.setSubject(new Reference(assessmentDTO.getEncounter().getPatientReference()));
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
+            medicationDispense.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
         }
         medicationDispense.setPerformer(List.of(new MedicationDispense.MedicationDispensePerformerComponent(new Reference(
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                        Constants.FORWARD_SLASH, assessmentDTO.getEncounter().getMemberId())))));
-        medicationDispense.setContext(new Reference(assessmentDTO.getId()));
+                        Constants.FORWARD_SLASH, encounterDetailsDTO.getMemberId())))));
+        medicationDispense.setContext(new Reference(encounterId));
         return medicationDispense;
     }
 
@@ -802,10 +912,10 @@ public class FhirAssessmentMapper {
      */
     public void createObservationComponent(Double value,
                                            String question,
-                                           List<ObservationComponentComponent> components) {
+                                           List<ObservationComponentComponent> components, String unit) {
         if (!Objects.isNull(value)) {
             ObservationComponentComponent observationComponent = createObservationComponent(question);
-            observationComponent.setValue(new Quantity(value));
+            observationComponent.setValue(new Quantity(value).setUnit(unit));
             components.add(observationComponent);
         }
     }
@@ -880,11 +990,9 @@ public class FhirAssessmentMapper {
         referralTicketDTO.setId(id);
         referralTicketDTO.setReferredReason(serviceRequest.getPatientInstruction());
         referralTicketDTO.setReferredDate(serviceRequest.getAuthoredOn());
-        referralTicketDTO.setPatientStatus(!serviceRequest.getIdentifier().isEmpty()
-                ? serviceRequest.getIdentifier().getFirst().getValue() : null);
         serviceRequest.getIdentifier().forEach(identifier -> {
             if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
-                referralTicketDTO.setPatientStatus(identifier.getValue());
+                referralTicketDTO.setPatientStatus(changePatientStatusToDisplayFormat(identifier.getValue()));
             }
         });
         Practitioner practitioner = userService.getUserById(
@@ -1143,6 +1251,7 @@ public class FhirAssessmentMapper {
         String id = fhirUtils.getUniqueId();
         String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, id);
+
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, url);
         List<String> types = new ArrayList<>();
         types.add(observationDto.getType());
@@ -1172,7 +1281,7 @@ public class FhirAssessmentMapper {
             observation.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(observationDto.getEncounter().getType());
         }
         setValuesToObservation(observationDto, observation);
-        fhirUtils.setBundle(url, fullUrl, verb, observation, bundle, observationDto.getEncounter().getProvenance());
+        fhirUtils.setBundle(url, fullUrl, verb, observation, bundle);
         return Boolean.TRUE;
     }
 
@@ -1259,9 +1368,9 @@ public class FhirAssessmentMapper {
      */
     private void setBpValues(ObservationDTO observationDTO, Observation observation) {
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
-        createObservationComponent(observationDTO.getSystolic(), Constants.SYSTOLIC, components);
-        createObservationComponent(observationDTO.getDiastolic(), Constants.DIASTOLIC, components);
-        createObservationComponent(observationDTO.getPulse(), Constants.PULSE, components);
+        createObservationComponent(observationDTO.getSystolic(), Constants.SYSTOLIC, components, Constants.MMHG);
+        createObservationComponent(observationDTO.getDiastolic(), Constants.DIASTOLIC, components, Constants.MMHG);
+        createObservationComponent(observationDTO.getPulse(), Constants.PULSE, components, Constants.BPM);
         observation.setComponent(components);
     }
 
@@ -1274,7 +1383,7 @@ public class FhirAssessmentMapper {
     private void setBirthHistory(ObservationDTO observationDTO, Observation observation) {
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
         BirthHistoryDTO birthHistoryDTO = observationDTO.getBirthHistoryDTO();
-        createObservationComponent(birthHistoryDTO.getBirthWeight(), Constants.BIRTHWEIGHT, components);
+        createObservationComponent(birthHistoryDTO.getBirthWeight(), Constants.BIRTHWEIGHT, components, Constants.KG);
         createObservationComponent(birthHistoryDTO.getBirthWeightCategory(), Constants.BIRTHWEIGHT_CATEGORY,
                 components);
         createObservationComponent(birthHistoryDTO.getGestationalAge(), Constants.GESTATIONAL_AGE, components);

@@ -19,7 +19,7 @@ public class PncMotherDTO {
 
     private Date dateOfDelivery;
 
-    private String noOfNeonates;
+    private Integer noOfNeonates;
 
     private String neonatePatientId;
 

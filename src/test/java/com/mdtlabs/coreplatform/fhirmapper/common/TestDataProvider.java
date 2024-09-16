@@ -13,6 +13,7 @@ import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -26,6 +27,7 @@ import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -45,6 +47,7 @@ import com.mdtlabs.coreplatform.commonservice.common.contexts.UserTenantsContext
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserResponseDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.District;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
@@ -265,7 +268,7 @@ public class TestDataProvider {
         ancDTO.setPlaceOfDelivery(TestConstants.NAME);
         ancDTO.setAncSigns(Arrays.asList(TestConstants.NAME, TestConstants.NAME));
         ancDTO.setOtherSigns(TestConstants.STRING_VALUE);
-        ancDTO.setGestationalAge(TestConstants.ONE_TWO_THREE);
+        ancDTO.setGestationalAge(TestConstants.ONE_DOUBLE.intValue());
         ancDTO.setEats4GroupIronVitARichFoods(true);
         ancDTO.setNextVisitDate(new Date());
         ancDTO.setVisitNo(1);
@@ -474,7 +477,7 @@ public class TestDataProvider {
         pncMotherDTO.setPncMotherSigns(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
         pncMotherDTO.setOtherSigns(TestConstants.STRING_VALUE);
         pncMotherDTO.setDateOfDelivery(new Date());
-        pncMotherDTO.setNoOfNeonates(TestConstants.ONE_STR);
+        pncMotherDTO.setNoOfNeonates(TestConstants.ONE.intValue());
         pncMotherDTO.setFatherPresent(true);
         pncMotherDTO.setExclusivelyBreastfeeding(true);
         pncMotherDTO.setSleepsUnderBedNet(true);
@@ -549,7 +552,7 @@ public class TestDataProvider {
      */
     public static HouseholdMemberDTO getHouseHoldMember() {
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
-        householdMemberDTO.setGender(TestConstants.GENDER);
+        householdMemberDTO.setGender(TestConstants.MALE);
         householdMemberDTO.setName(TestConstants.NAME);
         householdMemberDTO.setHouseholdHeadRelationship(TestConstants.NAME);
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
@@ -580,7 +583,7 @@ public class TestDataProvider {
         user.setTenantId(TestConstants.ONE);
         user.setCountryCode(TestConstants.COUNTRY_CODE);
         user.setTimezone(getTimezone());
-        user.setGender(TestConstants.GENDER);
+        user.setGender(TestConstants.MALE);
         user.setFhirId(TestConstants.ONE_TWO_THREE);
         return user;
     }
@@ -729,7 +732,7 @@ public class TestDataProvider {
         underFiveIccmDTO.setSystemicExamination(Arrays.asList(TestConstants.STRING_VALUE,TestConstants.STRING_VALUE));
         underFiveIccmDTO.setSystemicExaminationNotes(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setPatientId(TestConstants.STRING_VALUE);
-        underFiveIccmDTO.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
+        underFiveIccmDTO.setEncounter(TestDataProvider.getEncounterDetailsData());
         underFiveIccmDTO.setAssessmentName(TestConstants.STRING_VALUE);
         underFiveIccmDTO.setEncounter(getEncounterDetailsData());
 
@@ -983,7 +986,6 @@ public class TestDataProvider {
 
     public static PncChildMedicalReviewDTO getPncChildMedicalReviewData() {
         PncChildMedicalReviewDTO pncChildMedicalReviewDTO = new PncChildMedicalReviewDTO();
-
         pncChildMedicalReviewDTO.setId(TestConstants.STRING_VALUE);
         pncChildMedicalReviewDTO.setVisitNumber(1);
         pncChildMedicalReviewDTO.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
@@ -1014,7 +1016,7 @@ public class TestDataProvider {
         return pncChildMedicalReviewDTO;
     }
 
-    public static PrescriptionDTO createWithTestValues() {
+    public static PrescriptionDTO getPrescriptionDTO() {
         PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
         prescriptionDTO.setPrescribedDays(7L);
         prescriptionDTO.setMedicationName(TestConstants.STRING_VALUE);
@@ -1041,15 +1043,18 @@ public class TestDataProvider {
         return observationDTO;
     }
 
-    public static MedicalReviewPregnancyDTO createWithTestValuesAnc() {
+    public static MedicalReviewPregnancyDTO getMedicalReviewPregnancyDTO() {
         MedicalReviewPregnancyDTO dto = new MedicalReviewPregnancyDTO();
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+        encounterDetailsDTO.setId(TestConstants.TWO_STR);
         dto.setId(TestConstants.STRING_VALUE);
         dto.setPresentingComplaints(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
         dto.setPresentingComplaintsNotes(TestConstants.STRING_VALUE);
         dto.setObstetricExaminations(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
         dto.setObstetricExaminationNotes(TestConstants.STRING_VALUE);
         dto.setClinicalNotes(TestConstants.STRING_VALUE);
-        dto.getEncounter()  .setPatientReference(TestConstants.STRING_VALUE);
+        dto.setEncounter(encounterDetailsDTO);
+        dto.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
         dto.setPatientId(TestConstants.STRING_VALUE);
         dto.setVisitNumber(5);
         dto.setFundalHeight(28.0);
@@ -1060,9 +1065,9 @@ public class TestDataProvider {
         pregnancyDetails.setPulse(70.0);
         pregnancyDetails.setEstimatedDeliveryDate(new Date());
         pregnancyDetails.setGestationalAge(20);
-        pregnancyDetails.setNoOfFetus(TestConstants.ONE_STR);
-        pregnancyDetails.setGravida(TestConstants.ONE_STR);
-        pregnancyDetails.setParity(TestConstants.ONE_STR);
+        pregnancyDetails.setNoOfFetus(TestConstants.ONE.intValue());
+        pregnancyDetails.setGravida(TestConstants.ONE.intValue());
+        pregnancyDetails.setParity(TestConstants.ONE.intValue());
         pregnancyDetails.setPatientBloodGroup(TestConstants.STRING_VALUE);
         pregnancyDetails.setBmi(24.0);
         pregnancyDetails.setSystolic(120.0);
@@ -1803,4 +1808,104 @@ public class TestDataProvider {
         return "{\"resourceType\":\"Bundle\",\"type\":\"transaction\",\"entry\":[{\"fullUrl\":\"urn:uuid:patient-1\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"patient-1\",\"identifier\":[{\"system\":\"http://hospital.smarthealthit.org\",\"value\":\"12345\"}],\"name\":[{\"use\":\"official\",\"family\":\"Doe\",\"given\":[\"John\"]}],\"gender\":\"male\",\"birthDate\":\"1980-01-01\",\"address\":[{\"use\":\"home\",\"line\":[\"123 Main St\"],\"city\":\"Anytown\",\"state\":\"Anystate\",\"postalCode\":\"12345\",\"country\":\"USA\"}]},\"request\":{\"method\":\"POST\",\"url\":\"Patient\"}},{\"fullUrl\":\"urn:uuid:relatedperson-1\",\"resource\":{\"resourceType\":\"RelatedPerson\",\"id\":\"relatedperson-1\",\"identifier\":[{\"system\":\"http://hospital.smarthealthit.org\",\"value\":\"54321\"}],\"patient\":{\"reference\":\"urn:uuid:patient-1\"},\"relationship\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-RoleCode\",\"code\":\"N\"}]}],\"name\":[{\"use\":\"official\",\"family\":\"Doe\",\"given\":[\"Jane\"]}],\"gender\":\"female\",\"birthDate\":\"1982-02-02\",\"address\":[{\"use\":\"home\",\"line\":[\"123 Main St\"],\"city\":\"Anytown\",\"state\":\"Anystate\",\"postalCode\":\"12345\",\"country\":\"USA\"}]},\"request\":{\"method\":\"POST\",\"url\":\"RelatedPerson\"}}]}";
     }
 
+    public static RequestDTO getRequestDTO() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setId(TestConstants.TWO_STR);
+        return requestDTO;
+    }
+
+    public static PatientFilterDTO getPatientFilterDTO() {
+        return new PatientFilterDTO();
+    }
+
+    public static ReferralDetailsDTO getReferralDetailsDTO() {
+        return new ReferralDetailsDTO();
+    }
+
+    public static ReferralTicketDTO getReferralTicketDTO() {
+        return new ReferralTicketDTO();
+    }
+
+    public static DiagnosisDTO getDiagnosisDTO() {
+        return new DiagnosisDTO();
+    }
+
+    public static PrescriptionRequestDTO getPrescriptionRequestDTO() {
+        return new PrescriptionRequestDTO();
+    }
+
+    public static PrescriptionHistoryDTO getPrescriptionHistoryDTO() {
+        return new PrescriptionHistoryDTO();
+    }
+
+    public static GeneralMedicalReviewDTO getGeneralMedicalReviewDTO() {
+        return new GeneralMedicalReviewDTO();
+    }
+
+    public static GeneralMedicalReviewSummaryDetailsDTO getGeneralMedicalReviewSummaryDetailsDTO() {
+        return new GeneralMedicalReviewSummaryDetailsDTO();
+    }
+
+    public static MedicalReviewRequestDTO getMedicalReviewRequestDTO() {
+        return new MedicalReviewRequestDTO();
+    }
+
+    public static IccmResponseDTO getIccmResponseDTO() {
+        return new IccmResponseDTO();
+    }
+
+    public static GeneralMedicalReviewSummaryDTO getGeneralMedicalReviewSummaryDTO() {
+        return new GeneralMedicalReviewSummaryDTO();
+    }
+
+    public static MotherAndNeonateSummaryDTO getMotherAndNeonateSummaryDTO() {
+        return new MotherAndNeonateSummaryDTO();
+    }
+
+    public static MedicalReviewHistoryDTO getMedicalReviewHistoryDTO() {
+        return new MedicalReviewHistoryDTO();
+    }
+
+    public static MedicalReviewPregnancySummaryDetailsDTO getMedicalReviewPregnancySummaryDetailsDTO() {
+        return new MedicalReviewPregnancySummaryDetailsDTO();
+    }
+
+    public static MotherNeonateDTO getMotherNeonateDTO() {
+        return new MotherNeonateDTO();
+    }
+
+    public static BirthHistoryDTO getBirthHistoryDTO() {
+        return new BirthHistoryDTO();
+    }
+
+    public static MedicationRequest getMedicationRequest() {
+        return new MedicationRequest();
+    }
+
+    public static PregnancyInfo getPregnancyInfo() {
+        return new PregnancyInfo();
+    }
+
+    public static UserResponseDTO getUserResponseDTO() {
+        UserResponseDTO user = new UserResponseDTO();
+        user.setId(TestConstants.ONE);
+        user.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        user.setTenantId(TestConstants.FIVE);
+        user.setCountryCode(Constants.COUNTRY);
+        user.setUsername(Constants.NAME);
+        return user;
+    }
+
+    public static PatientDTO getPatientDTO() {
+        PatientDTO patientDTO = new PatientDTO();
+        patientDTO.setId(TestConstants.TWO_STR);
+        patientDTO.setName(TestConstants.NAME);
+        patientDTO.setBirthDate(new Date());
+        patientDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
+        return patientDTO;
+    }
+
+    public static LabTestDTO getLabTestDTO() {
+        return new LabTestDTO();
+    }
 }

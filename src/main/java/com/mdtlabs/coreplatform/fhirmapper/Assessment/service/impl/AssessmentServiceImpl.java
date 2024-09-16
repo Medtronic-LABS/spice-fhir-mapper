@@ -974,6 +974,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Constants.ANC.equals(assessment.getAssessmentType()) && (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
                 Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo()))) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_REASON);
+            requestDTO.setAncStarted(Boolean.TRUE);
             patientService.closePncDetails(bundle, requestDTO);
         }
 
@@ -999,9 +1000,11 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void handleSubsequentVisit(AssessmentDTO assessmentDTO, Bundle bundle, Boolean isPregnant, int visitNumber,
                                        String assessmentType) {
         if (visitNumber > Constants.ZERO) {
+            boolean isReferred = Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus());
             boolean isRecovered = Constants.RECOVERED.equals(assessmentDTO.getPatientStatus());
-            RequestDTO requestDTO = getRequestDto(assessmentDTO, null, Constants.ASSESSMENT, null, Constants.RECOVERED);
-            requestDTO.setClosedReason(Constants.RMNCH_VISIT_COMPLETED);
+            String ticketStatus = isReferred ? Constants.REFERRED : Constants.RECOVERED;
+            RequestDTO requestDTO = getRequestDto(assessmentDTO, null, Constants.ASSESSMENT, null, ticketStatus);
+            requestDTO.setClosedReason(isReferred ? Constants.REFERRED : Constants.RMNCH_VISIT_COMPLETED);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             if (isRecovered) {
                 requestDTO = getRequestDto(assessmentDTO, null, Constants.MEDICAL_REVIEW, List.of(Constants.ACTIVE),
@@ -1130,7 +1133,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(assessmentDTO.getSummary())) {
             String uuid = fhirUtils.getUniqueId();
             Observation observationSummary = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                    Constants.SUMMARY, null);
+                    Constants.SUMMARY, Constants.SUMMARY);
             fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getNotes(), Constants.NOTES,
                     observationSummary.getComponent());
             //set Summary Details
@@ -1282,7 +1285,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private String createMedicationDispense(Bundle bundle, String name, AssessmentDTO assessmentDTO, String status) {
         String uuidMedication = fhirUtils.getUniqueId();
-        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO, name, status);
+        MedicationDispense medicationDispense = fhirAssessmentMapper.setMedicationDispense(assessmentDTO.getEncounter(), name, status, assessmentDTO.getId());
         String medicationUrl = StringUtil.concatString(String.valueOf(ResourceType.MedicationDispense),
                 Constants.FORWARD_SLASH,
                 Constants.FHIR_BASE_URL, uuidMedication);
@@ -1335,7 +1338,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     public void createFever(AssessmentDTO assessmentDTO, FeverDTO feverDTO, Bundle bundle) {
         String uuid = fhirUtils.getUniqueId();
         Observation observationFever = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.FEVER,
+                Constants.HAS_FEVER,
                 Constants.FEVER);
         if (Objects.nonNull(feverDTO.getRdtTest())) {
             createDiagnosticReport(bundle, Constants.RDT_TEST, assessmentDTO, feverDTO.getRdtTest(),
@@ -1389,7 +1392,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         ICCMDTO iccmDto = assessmentDTO.getAssessmentDetails().getIccm();
         String uuid = fhirUtils.getUniqueId();
         Observation observationCough = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.COUGH,
+                Constants.COUGH_OR_DIFFICULT_BREATHING,
                 Constants.COUGH);
         if (Objects.nonNull(iccmDto.getCough().getNoOfDaysOfCough())) {
             fhirAssessmentMapper.setQuantityToObservation(observationCough,
@@ -1586,7 +1589,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         PncMotherDTO pnc = assessment.getAssessmentDetails().getPncMother();
         if (assessment.getEncounter().getVisitNumber() == Constants.ONE) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
-                    Constants.NO_OF_NEONATES, Integer.parseInt(pnc.getNoOfNeonates()),
+                    Constants.NO_OF_NEONATES, Objects.isNull(pnc.getNoOfNeonates()) ? Constants.ZERO : pnc.getNoOfNeonates(),
                     assessment.getEncounter().getPatientReference());
 
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
@@ -1599,6 +1602,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.PNC, Constants.PNC);
+        createMedicationDispense(bundle, Constants.CHLORHEXIDINE, assessment, pnc.getChlorhexidine() ? Constants.COMPLETED : Constants.UNKNOWN);
         pncObservation.setComponent(createComponentsForPncMother(pnc));
         String refUrl = fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle,
                 assessment.getEncounter().getProvenance());

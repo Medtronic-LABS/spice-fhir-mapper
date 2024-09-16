@@ -12,6 +12,7 @@ import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -358,8 +359,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         .getSubject().getReference().replaceAll(
                                 Constants.FHIR_RESOURCE_PATIENT.concat(Constants.FORWARD_SLASH), Constants.EMPTY_STRING));
                 encounter.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                        pncMotherMedicalReviewDTO.setPatientStatus(identifier.getValue());
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())  && !Objects.isNull(identifier.getValue())) {
+                        pncMotherMedicalReviewDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
                     } else if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
                         pncMotherMedicalReviewDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
                     }
@@ -392,6 +393,9 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             } else if (ResourceType.Condition.equals(resourceType)) {
                 diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
                         Constants.PNC_MOTHER_MEDICAL_REVIEW));
+            } else if (ResourceType.Patient.equals(entry.getResource().getResourceType())) {
+                Patient patient = (Patient) entry.getResource();
+                pncMotherMedicalReviewDTO.setSummaryStatus(fhirAssessmentMapper.getSummaryStatus(patient));
             }
         });
         pncMotherMedicalReviewDTO.setDiagnosis(diseases);

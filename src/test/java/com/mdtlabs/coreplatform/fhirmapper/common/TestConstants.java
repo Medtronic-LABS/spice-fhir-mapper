@@ -23,7 +23,8 @@ public class TestConstants {
     public static final String PHONE_NUMBER = "987654321";
     public static final String EMPTY = "empty";
     public static final String NAME = "Name";
-    public static final String GENDER = "male";
+    public static final String MALE = "male";
+    public static final String FEMALE = "female";
     public static final String FHIR_SERVER_URL = "fhirServerUrl";
     public static final String URL = "url";
     public static final String ACTIVE_UPPER = "ACTIVE";
@@ -70,4 +71,15 @@ public class TestConstants {
     public static final String ENCOUNTER = "Encounter";
     public static final String INPATIENT = "Inpatient";
     public static final String RISK_LEVEL = "High";
+    public static final String RECOVERED = "Recovered";
+    public static final String ICCM = "ICCM";
+    public static final String ASSESSMENT = "Assessment";
+    public static final String TOKEN = "token";
+    public static final String CLIENT = "admin";
+    public static final String STRING_THREE = "3";
+    public static final int INT_THREE = 3;
+    public static final Long LONG_THREE = 3L;
+    public static final String STRING_FOUR = "4";
+    public static final String DIAGNOSIS_TYPE = "malaria";
+    public static final String REFERRED = "referred";
 }

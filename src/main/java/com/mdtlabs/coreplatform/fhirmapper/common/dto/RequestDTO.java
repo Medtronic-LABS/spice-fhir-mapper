@@ -89,6 +89,8 @@ public class RequestDTO {
 
     private Boolean updatePriorityStatus;
 
+    private boolean isAncStarted;
+
     private String priority;
 
     private String fhirId;

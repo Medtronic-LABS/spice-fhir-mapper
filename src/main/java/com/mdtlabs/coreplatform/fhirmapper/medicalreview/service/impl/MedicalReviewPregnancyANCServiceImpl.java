@@ -11,6 +11,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -209,6 +210,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 requestDTO.setProvenance(medicalReviewDTO.getEncounter().getProvenance());
                 requestDTO.setClosedEncounterType(Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
                 requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_REASON);
+                requestDTO.setAncStarted(Boolean.TRUE);
                 patientService.closePncDetails(bundle, requestDTO);
             }
         }
@@ -260,11 +262,11 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         }
         fhirAssessmentMapper.createObservationComponent(medicalReviewDTO.getFundalHeight(),
                 Constants.FUNDAL_HEIGHT,
-                observation.getComponent());
+                observation.getComponent(), Constants.CMS);
 
         fhirAssessmentMapper.createObservationComponent(medicalReviewDTO.getFetalHeartRate(),
                 Constants.FETAL_HEART_RATE,
-                observation.getComponent());
+                observation.getComponent(), Constants.BPM);
         fhirAssessmentMapper.createObservationComponent(medicalReviewDTO.isDeliveryKit(),
                 Constants.DOES_MOTHER_HAVE_A_DELIVERY_KIT,
                 observation.getComponent());
@@ -316,7 +318,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     observation.getComponent());
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getBmi(),
                     Constants.BMI,
-                    observation.getComponent());
+                    observation.getComponent(), Constants.KGM2);
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getEstimatedDeliveryDate(),
                     Constants.ESTIMATED_DELIVERY_DATE,
                     observation.getComponent());
@@ -337,19 +339,19 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     observation.getComponent());
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getHeight(),
                     Constants.HEIGHT,
-                    observation.getComponent());
+                    observation.getComponent(), Constants.CM);
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getPulse(),
                     Constants.PULSE,
-                    observation.getComponent());
+                    observation.getComponent(), Constants.BPM);
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getSystolic(),
                     Constants.SYSTOLIC,
-                    observation.getComponent());
+                    observation.getComponent(), Constants.MMHG);
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getDiastolic(),
                     Constants.DIASTOLIC,
-                    observation.getComponent());
+                    observation.getComponent(), Constants.MMHG);
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getWeight(),
                     Constants.WEIGHT,
-                    observation.getComponent());
+                    observation.getComponent(), Constants.KG);
         }
         return observation.getComponent();
     }
@@ -370,8 +372,8 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             if (ResourceType.Encounter.equals(resourceType)) {
                 Encounter encounter = (Encounter) entry.getResource();
                 encounter.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                        medicalReviewPregnancySummaryDetailsDTO.setPatientStatus(identifier.getValue());
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())  && !Objects.isNull(identifier.getValue())) {
+                        medicalReviewPregnancySummaryDetailsDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
                     } else if (FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL.equals(identifier.getSystem())) {
                         medicalReviewPregnancySummaryDetailsDTO.setVisitNumber(Integer.parseInt(identifier.getValue()));
                     }
@@ -433,6 +435,9 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
             } else if (ResourceType.Condition.equals(resourceType)) {
                 diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
                         Constants.ANC));
+            } else if (ResourceType.Patient.equals(resourceType)) {
+                Patient patient = (Patient) entry.getResource();
+                medicalReviewPregnancySummaryDetailsDTO.setSummaryStatus(fhirAssessmentMapper.getSummaryStatus(patient));
             }
         });
         medicalReviewPregnancySummaryDetailsDTO.setHeight(getHeight(patientReference));

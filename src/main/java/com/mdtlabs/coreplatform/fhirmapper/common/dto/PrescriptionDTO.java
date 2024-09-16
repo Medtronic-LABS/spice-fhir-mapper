@@ -36,6 +36,8 @@ public class PrescriptionDTO {
 
     private String encounterId;
 
+    private String signature;
+
     private Boolean isActive;
 
     private Code codeDetails;

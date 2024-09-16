@@ -336,7 +336,14 @@ public class PatientServiceImpl implements PatientService {
             PatientDTO patientDTO = new PatientDTO();
             bundle.getEntry().forEach(entry -> {
                 Patient patient = (Patient) entry.getResource();
+                Identifier identifier = patient.getIdentifier().stream()
+                        .filter(value -> value.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))
+                        .findFirst().orElse(null);
                 fhirMapper.toPatient(patient, patientDTO);
+                if (Objects.nonNull(identifier) && Objects.nonNull(identifier.getValue())) {
+                    patientDetailsDTO.setPregnancyStatus(fhirAssessmentMapper.extractStatus(identifier.getValue(),
+                            List.of(Constants.REFERRED, Constants.ON_TREATMENT, Constants.RECOVERED)));
+                }
             });
             //Set patient Details
             patientDetailsDTO.setPatientId(patientDTO.getPatientId());
@@ -485,16 +492,18 @@ public class PatientServiceImpl implements PatientService {
         Map<String, Object> responseMap = new HashMap<>();
         Patient patient = getPatientById(requestDTO.getPatientId());
         String existingStatus = Constants.EMPTY_STRING;
+        String patientStatus = Constants.EMPTY_STRING;
         if (!Objects.isNull(patient)) {
             existingStatus = patient.getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(
                             identifier.getSystem()) && Objects.nonNull(identifier.getValue())).map(Identifier::getValue).findFirst()
                     .orElse(Constants.EMPTY_STRING);
-            existingStatus = getIccmStatus(existingStatus, Constants.SKIP_STATUS);
+            patientStatus = existingStatus;
+            existingStatus = fhirAssessmentMapper.extractStatus(existingStatus, Constants.SKIP_STATUS);
         }
         responseMap.put(Constants.STATUS, existingStatus);
-        if (!Objects.isNull(requestDTO.getEncounterType()) && requestDTO.getEncounterType().equals(Constants.ANC)) {
-            responseMap.put(Constants.STATUS, setIccmStatus(existingStatus, Constants.PREGNANCY));
+        if (!Objects.isNull(requestDTO.getEncounterType()) && requestDTO.getEncounterType().equals(Constants.PREGNANCY_ANC_MEDICAL_REVIEW)) {
+            responseMap.put(Constants.STATUS, fhirAssessmentMapper.setIccmStatus(existingStatus, Constants.PREGNANCY));
         } else if (Constants.FEMALE.equalsIgnoreCase(requestDTO.getGender())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
                     List.of(requestDTO.getMemberId()));
@@ -502,6 +511,19 @@ public class PatientServiceImpl implements PatientService {
             String status = getPregnancyDetails(pregnancyInfo.getDateOfDelivery(), existingStatus,
                     requestDTO.getIsPregnant());
             responseMap.put(Constants.STATUS, status);
+        }
+
+        if (!Objects.isNull(responseMap.get(Constants.STATUS)) &&
+                !String.valueOf(responseMap.get(Constants.STATUS)).equalsIgnoreCase(patientStatus)) {
+            Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
+            updatePatientOverallStatus(bundle, String.valueOf(responseMap.get(Constants.STATUS)),
+                    requestDTO.getProvenance(), requestDTO.getMemberId());
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        }
+
+        if (!Objects.isNull(responseMap.get(Constants.STATUS))) {
+            responseMap.put(Constants.STATUS, fhirAssessmentMapper.changePatientStatusToDisplayFormat(
+                    String.valueOf(responseMap.get(Constants.STATUS))));
         }
         return responseMap;
     }
@@ -540,54 +562,23 @@ public class PatientServiceImpl implements PatientService {
      * @return Status
      */
     private String getPregnancyDetails(Date dateValue, String status, Boolean isPregnant) {
-        String iccmStatus = getIccmStatus(status, Constants.PREGNANCY_STATUS);
+        String iccmStatus = fhirAssessmentMapper.extractStatus(status, Constants.PREGNANCY_STATUS);
 
         if (Boolean.TRUE.equals(isPregnant)) {
             if (Objects.isNull(dateValue)) {
-                status = setIccmStatus(iccmStatus, Constants.PREGNANCY);
+                status = fhirAssessmentMapper.setIccmStatus(iccmStatus, Constants.PREGNANCY);
             }
         } else {
             long weeks = DateUtil.daysSincePastInWeeks(dateValue);
             if (!Objects.isNull(dateValue) && weeks < Constants.SEVEN) {
-                status = setIccmStatus(iccmStatus, Constants.POSTPARTUM);
-            } else if (!Objects.isNull(dateValue) && weeks > Constants.SEVEN &&
-                    DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN) {
-                status = setIccmStatus(iccmStatus, Constants.LACTATING);
+                status = fhirAssessmentMapper.setIccmStatus(iccmStatus, Constants.POSTPARTUM);
+            } else if (!Objects.isNull(dateValue) && DateUtil.daysSincePastInMonths(dateValue) < Constants.SIXTEEN) {
+                status = fhirAssessmentMapper.setIccmStatus(iccmStatus, Constants.LACTATING);
             } else {
                 status = iccmStatus;
             }
         }
         return status;
-    }
-
-    /**
-     * Concat Both Iccmstatus and regular status
-     *
-     * @param iccmStatus IccmStatus
-     * @param status     Regular status
-     * @return status
-     */
-    private String setIccmStatus(String iccmStatus, String status) {
-        return !Objects.isNull(iccmStatus) && !iccmStatus.isEmpty() ?
-                StringUtil.concatString(iccmStatus, Constants.COMMA, Constants.EMPTY_SPACE, status) : status;
-    }
-
-    /**
-     * Get ICCM status from current status
-     *
-     * @param status status
-     * @return currentIccm status
-     */
-    private String getIccmStatus(String status, List<String> skipStatus) {
-        String[] currentStatus = status.split(Constants.COMMA);
-        String iccmStatus = Constants.EMPTY_STRING;
-        for (String statusValue : currentStatus) {
-            if (!skipStatus.contains(statusValue)) {
-                iccmStatus = statusValue;
-                break;
-            }
-        }
-        return iccmStatus;
     }
 
     /**
@@ -754,15 +745,15 @@ public class PatientServiceImpl implements PatientService {
             }
         } else if (Boolean.TRUE.equals(isPregnant)) {
             referralTicketDTO.setPatientStatus(
-                    StringUtil.concatString(referralTicketDTO.getPatientStatus(), Constants.COMMA,
-                            Constants.EMPTY_SPACE, Constants.PREGNANCY));
+                    fhirAssessmentMapper.setIccmStatus(referralTicketDTO.getPatientStatus(), Constants.PREGNANCY));
         } else {
             String status = getPregnancyDetails(referralTicketDTO.getDateOfDelivery(), referralTicketDTO.getPatientStatus(),
                     Boolean.FALSE);
             referralTicketDTO.setPatientStatus(status);
         }
 
-        if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(referralTicketDTO.getType()) && Constants.PATIENT_STATUS_CATEGORY.contains(referralTicketDTO.getCategory())) {
+        if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(referralTicketDTO.getType()) &&
+                !Constants.SKIP_STATUS_CATEGORY.contains(referralTicketDTO.getCategory())) {
             updatePatientOverallStatus(bundle, referralTicketDTO.getPatientStatus(), referralTicketDTO.getProvenance(),
                     referralTicketDTO.getMemberId());
         }
@@ -1308,11 +1299,6 @@ public class PatientServiceImpl implements PatientService {
         referralDetailsDTO.setPatientStatus(requestDTO.getPatientStatus());
         referralDetailsDTO.setProvenance(requestDTO.getProvenance());
         referralDetailsDTO.setReferredReason(requestDTO.getClosedReason());
-        String status = getIccmStatus(requestDTO.getPatientStatus(), List.of(Constants.RECOVERED));
-        if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(requestDTO.getTicketType()) && !Constants.SKIP_STATUS_CATEGORY.contains(requestDTO.getCategory())) {
-            updatePatientOverallStatus(bundle, status, requestDTO.getProvenance(),
-                    requestDTO.getMemberId());
-        }
         ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralDetailsDTO);
         fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
                 Bundle.HTTPVerb.POST, serviceRequest, bundle, referralDetailsDTO.getProvenance());
@@ -1326,6 +1312,13 @@ public class PatientServiceImpl implements PatientService {
         Bundle referralBundle = Objects.isNull(bundle) ? new Bundle().setType(BundleType.TRANSACTION) : bundle;
         String uuid = fhirUtils.getUniqueId();
         Bundle serviceRequestBundle = getActiveServiceRequestByMemberId(requestDTO);
+        if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(requestDTO.getTicketType()) &&
+                requestDTO.getPatientStatus().toLowerCase().contains(Constants.RECOVERED.toLowerCase()) &&
+                !Constants.SKIP_STATUS_CATEGORY.contains(requestDTO.getCategory())) {
+            String status = fhirAssessmentMapper.extractStatus(requestDTO.getPatientStatus(), List.of(Constants.RECOVERED));
+            updatePatientOverallStatus(referralBundle, status, requestDTO.getProvenance(),
+                    requestDTO.getMemberId());
+        }
         String recoveredTicketId = (!serviceRequestBundle.getEntry().isEmpty() &&
                 Constants.RECOVERED.toLowerCase().contains(requestDTO.getPatientStatus().toLowerCase())) ?
                 createReferralTicketForRecovered(requestDTO, referralBundle) : null;
@@ -1360,10 +1353,8 @@ public class PatientServiceImpl implements PatientService {
                     serviceRequest.getNote().add(new Annotation().setText(Constants.AUTO_ClOSED_TICKET)
                             .setTime(requestDTO.getProvenance().getModifiedDate()));
                 }
-                serviceRequest.getIdentifier().stream()
-                        .filter(identifier -> FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON.equals(
-                                identifier.getSystem()))
-                        .forEach(identifier -> identifier.setValue(requestDTO.getClosedReason()));
+                serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON)
+                        .setValue(requestDTO.getClosedReason());
                 if (!Objects.isNull(requestDTO.getEncounterId())) {
                     serviceRequest.addSupportingInfo(new Reference(
                             !requestDTO.getEncounterId().contains(ResourceType.Encounter.toString()) ?
@@ -1475,9 +1466,12 @@ public class PatientServiceImpl implements PatientService {
      * @param bundle   Bundle object
      */
     public void closePncDetails(Bundle bundle, RequestDTO requestDTO) {
-        fhirAssessmentMapper.updateVitalObservationsStatus(
-                List.of(Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW,
-                        Constants.NO_OF_NEONATES, Constants.NEONATE_PATIENT_ID), bundle, requestDTO.getMemberId(), requestDTO.getProvenance());
+        fhirAssessmentMapper.updateVitalObservationsStatus(!requestDTO.isAncStarted() ?
+                        List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
+                                Constants.NEONATE_PATIENT_ID) :
+                        List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
+                                Constants.NEONATE_PATIENT_ID, Constants.DATE_OF_DELIVERY), bundle, requestDTO.getMemberId(),
+                requestDTO.getProvenance());
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT));
         closeRmnchReferralTickets(requestDTO, bundle, null);
     }
@@ -1512,11 +1506,12 @@ public class PatientServiceImpl implements PatientService {
      * Close RMNCH referral Ticket by memberId
      *
      * @param encounterType Encounter details
-     * @param bundle Bundle object
+     * @param bundle        Bundle object
      */
     private void closeRmnchReferralTickets(RequestDTO requestDTO, Bundle bundle, String encounterType) {
         requestDTO.setReason(null);
-        requestDTO.setPatientStatus(Constants.RECOVERED);
+        requestDTO.setPatientStatus(
+                Constants.MISCARRIAGE.equals(requestDTO.getClosedReason()) ? Constants.REFERRED : Constants.RECOVERED);
         requestDTO.setEncounterType(encounterType);
         requestDTO.setTicketType(
                 StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));

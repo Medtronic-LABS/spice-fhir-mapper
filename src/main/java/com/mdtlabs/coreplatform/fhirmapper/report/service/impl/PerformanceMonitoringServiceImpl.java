@@ -284,7 +284,6 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
                         isCurrentServiceRequest && !isAutoClose) {
                     value = Constants.RECOVERED;
                 }
-
                 if (!Objects.isNull(value) && patientStatusSet.add(value) && !Objects.isNull(villageId) &&
                         !Objects.isNull(providenceResourceMap.get(serviceRequest.getIdPart()))) {
                     setValue(reports, villageId, Constants.PATIENT_STATUS, value,
@@ -391,13 +390,33 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
                 handleServiceRequest((ServiceRequest) entry.getResource(), serviceRequestByMember, relatedPersonIds);
             }
         });
-        Bundle bundlePersons = restApiUtil.getBatchRequest(String.format(Constants.PERFORMANCE_QUERY_RELATED_PERSON,
-                String.join(Constants.COMMA, relatedPersonIds)));
-        bundlePersons.getEntry().forEach(person -> {
-            if (person.getResource().getResourceType() == ResourceType.RelatedPerson) {
-                handleRelatedPerson((RelatedPerson) person.getResource(), villageMap);
+        setRelatedPerson(relatedPersonIds, villageMap);
+    }
+
+    /**
+     * set Related person values
+     *
+     * @param relatedPersonIds ids
+     * @param villageMap       village map
+     */
+    private void setRelatedPerson(List<String> relatedPersonIds, Map<String, String> villageMap) {
+        List<String> requestIds = new ArrayList<>();
+        int totalCount = relatedPersonIds.size();
+        for (String id : relatedPersonIds) {
+            requestIds.add(id);
+            if (totalCount == requestIds.size() || requestIds.size() == Constants.PERFORMANCE_SEARCH_LIMIT_VALUE) {
+                Bundle bundlePersons = restApiUtil.getBatchRequest(
+                        String.format(Constants.PERFORMANCE_QUERY_RELATED_PERSON,
+                                String.join(Constants.COMMA, requestIds)));
+                bundlePersons.getEntry().forEach(person -> {
+                    if (person.getResource().getResourceType() == ResourceType.RelatedPerson) {
+                        handleRelatedPerson((RelatedPerson) person.getResource(), villageMap);
+                    }
+                });
+                requestIds.clear();
+                totalCount = totalCount - Constants.PERFORMANCE_SEARCH_LIMIT_VALUE;
             }
-        });
+        }
     }
 
     /**

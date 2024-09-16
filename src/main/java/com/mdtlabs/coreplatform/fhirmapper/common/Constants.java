@@ -73,7 +73,7 @@ public class Constants {
     public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "NEONATE_BIRTH_REVIEW";
     public static final String PNC_MOTHER_MEDICAL_REVIEW = "PNC_MOTHER_REVIEW";
     public static final String PNC_CHILD_MEDICAL_REVIEW = "PNC_CHILD_REVIEW";
-
+    
     //General Signs
     public static final String GENERAL_DANGER_SIGNS = "generalDangerSigns";
     public static final String VOMITING = "vomitingEverything";
@@ -101,9 +101,9 @@ public class Constants {
     public static final String TEMPERATURE = "temperature";
 
     //Cough
-    public static final String CHEST_DRAWING = "chestInDrawing";
+    public static final String CHEST_DRAWING = "chestIndrawing";
     public static final String AMOXICILLIN = "amoxicillin";
-    public static final String BREATH_PER_MINUTE = "breathPerMinute";
+    public static final String BREATH_PER_MINUTE = "breathsPerMinute";
 
     //Medication Dispense status
     public static final String UNKNOWN = "UNKNOWN";
@@ -147,7 +147,7 @@ public class Constants {
 
     //Summary
     public static final String NO_OF_DAYS = "noOfDays";
-    public static final String NO_OF_DAYS_OF_FEVER = "noOfDaysFever";
+    public static final String NO_OF_DAYS_OF_FEVER = "noOfDaysOfFever";
     public static final String NO_OF_DAYS_OF_DIARRHOEA = "noOfDaysOfDiarrhoea";
     public static final String NO_OF_DAYS_OF_COUGH = "noOfDaysOfCough";
 
@@ -183,6 +183,12 @@ public class Constants {
     public static final String WAZ = "WAZ";
     public static final String WHZ = "WHZ";
     public static final String SYSTOLIC = "systolic";
+    public static final String MMHG = "mmHg";
+    public static final String BPM = "BPM";
+    public static final String CMS = "cms";
+    public static final String CM = "cm";
+    public static final String KGM2 = "kg/m2";
+    public static final String KG = "kg";
     public static final String DIASTOLIC = "diastolic";
     public static final String YELLOW_SKIN_OR_FACE_LESS_THAN_24_HRS = "yellowSkinOrFaceLessThan24hrs";
     public static final String YELLOW_PALMS_AND_SOLES = "yellowPalmsAndSoles";
@@ -250,16 +256,16 @@ public class Constants {
     public static final String OBSERVATION_COUGH_DISPLAY_NAME = "Cough / Difficult Breathing";
     public static final String OBSERVATION_FEVER = "fever";
     public static final String OBSERVATION_FEVER_DISPLAY_NAME = "Fever";
-    public static final String OBSERVATION_ANAEMIA = "anaemia";
+    public static final String OBSERVATION_ANAEMIA = "anemia";
     public static final String OBSERVATION_EAR_PROBLEM = "earProblem";
     public static final String OBSERVATION_EAR_PROBLEM_DISPLAY_NAME = "Ear Problem";
     public static final String OBSERVATION_GENERAL_DANGER_SIGNS = "generalDangerSigns";
     public static final String OBSERVATION_GENERAL_DANGER_SIGNS_DISPLAY_NAME = "General Danger Signs";
     public static final String OBSERVATION_FEVER_SIGNS = "feverSigns";
     public static final String OBSERVATION_DIARRHOEA_SIGNS = "diarrhoeaSigns";
-    public static final String OBSERVATION_ANAEMIA_SIGNS = "anaemiaSigns";
+    public static final String OBSERVATION_ANAEMIA_SIGNS = "anemiaSigns";
     public static final String OBSERVATION_HIV_RDT = "hivRDT";
-    public static final String OBSERVATION_ANAEMIA_DISPLAY_NAME = "Malnutrition / Anaemia";
+    public static final String OBSERVATION_ANAEMIA_DISPLAY_NAME = "Malnutrition / Anemia";
     public static final String OBSERVATION_HIV_RDT_DISPLAY_NAME = "HIV / AIDS  RDT";
     public static final String UNABLE_TO_DRINK_OR_BREASTFEED = "unableToDrinkOrBreastfeed";
     public static final String VOMITING_EVERYTHING = "vomitingEverything";
@@ -297,9 +303,9 @@ public class Constants {
     public static final Map<String, String> UNDER_5_SIGNS = Map.of(OBSERVATION_ANAEMIA_SIGNS, OBSERVATION_ANAEMIA, OBSERVATION_FEVER_SIGNS, OBSERVATION_FEVER, OBSERVATION_DIARRHOEA_SIGNS, OBSERVATION_DIARRHOEA);
 
 
-    public static final String APGAR_SCORE_ONE_MINUTE = "apgarScoreOneMinuteDTO";
-    public static final String APGAR_SCORE_FIVE_MINUTE = "apgarScoreFiveMinuteDTO";
-    public static final String APGAR_SCORE_TEN_MINUTE = "apgarScoreTenMinuteDTO";
+    public static final String APGAR_SCORE_ONE_MINUTE = "apgarScoreOneMinute";
+    public static final String APGAR_SCORE_FIVE_MINUTE = "apgarScoreFiveMinute";
+    public static final String APGAR_SCORE_TEN_MINUTE = "apgarScoreTenMinute";
     public static final String OBSTETRIC_EXAMINATION = "obstetricExaminations";
     public static final String PREGNANCY_HISTORY = "pregnancyHistory";
     public static final String BP = "bp";
@@ -313,6 +319,8 @@ public class Constants {
     public static final String DELIVERY_AT = "deliveryAt";
     public static final String DELIVERY_STATUS = "deliveryStatus";
     public static final String DELIVERY_BY_OTHER = "deliveryByOther";
+    public static final String OTHERS_SPECIFY = "Others (Specify)";
+    public static final String SPECIFY = "Specify";
     public static final String GRIMACE = "grimace";
     public static final String APPEARANCE = "appearance";
     public static final String RESPIRATION = "respiration";
@@ -340,14 +348,25 @@ public class Constants {
 
     //Patient Status
     public static final String ON_TREATMENT = "OnTreatment";
+    public static final String ON_TREATMENT_DISPLAY = "On Treatment";
     public static final String RECOVERED = "Recovered";
     public static final String REFERRED = "Referred";
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
+    public static final String POSTPARTUM_DISPLAYNAME = "Post Partum";
     public static final String POSTNATAL = "Postnatal";
+    public static final String POST_NATAL = "Post Natal";
+    public static final String NEONATE = "Neonate";
     public static final String LACTATING = "Lactating";
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
-            Constants.LACTATING);
+            Constants.LACTATING, Constants.POSTPARTUM_DISPLAYNAME);
+    public static final List<String> PATIENT_STATUS_LIST = List.of(Constants.ON_TREATMENT, Constants.RECOVERED,
+            Constants.REFERRED, Constants.ON_TREATMENT_DISPLAY);
+    public static final Map<String, String> PATIENT_STATUS_DISPLAY_NAMES = Map.of(Constants.ON_TREATMENT.toLowerCase(),
+            Constants.ON_TREATMENT_DISPLAY, Constants.RECOVERED.toLowerCase(), Constants.RECOVERED,
+            Constants.REFERRED.toLowerCase(), Constants.REFERRED, Constants.PREGNANCY.toLowerCase(),
+            Constants.PREGNANCY, Constants.POSTPARTUM.toLowerCase(), Constants.POSTPARTUM_DISPLAYNAME,
+            Constants.LACTATING.toLowerCase(), Constants.LACTATING);
 
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
@@ -504,8 +523,7 @@ public class Constants {
     public static final String GET_HOUSEHOLD_PARAMS = "Group?_id=%s&_count=%s";
     public static final String GET_ENCOUNTER_ID = "Encounter?_id=%s";
     public static final String GET_MEMBER_ID = "RelatedPerson?_id=%s";
-    public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s" +
-            "&_count=1";
+    public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_PATIENT_BY_MEMBER_ID = "Patient?link=%s";
@@ -514,7 +532,8 @@ public class Constants {
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
     public static final String PRIORITY_QUERY_PARAMS = "&priority=%s";
     public static final String IDNTIFIER_NOT = "&identifier:not=%s|%s";
-    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=9999&_include=Encounter:diagnosis";
+    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=9999" +
+            "&_include=Encounter:diagnosis&_include=Encounter:subject";
     public static final String GET_LOCATION_PARAMS = "Location?_id=%s&_count=%s";
     public static final String HOUSEHOLD_MEMBER_LIST = "RelatedPerson?_id=%s&_count=%s";
     public static final String DEVICE_LIST = "Device?_id=%s&_count=%s";
@@ -557,6 +576,7 @@ public class Constants {
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
 
     public static final String PRESCRIBED = "Prescribed";
+    public static final String PRESCRIPTION = "Prescription";
     public static final String INVESTIGATED = "Investigated";
     public static final String EVERYTHING = "$everything";
     public static final String MUAC_UPPER_CASE = "MUAC";
@@ -600,6 +620,7 @@ public class Constants {
     public static final String AUTO_REFERRAL = "AutoReferral";
     public static final String AUTO_CLOSE = "AutoClose";
     public static final String PATIENT_DEAD = "Patient Dead";
+    public static final String PNC_VISIT = "PNC Visit";
     public static final List<String> AUTO_CLOSE_REASONS = new ArrayList<>(
             List.of(AUTO_CLOSE_CHILHOOD_REASON, AUTO_CLOSE_PNC_MOTHER_REASON, AUTO_CLOSE_PNC_CHILD_REASON,
                     AUTO_CLOSE_ANC_REASON, AUTO_CLOSE_PNC_REASON, AUTO_CLOSE_LABOUR_REASON, RMNCH_VISIT_COMPLETED, PATIENT_DEAD));
@@ -639,7 +660,7 @@ public class Constants {
     public static final String PERFORMANCE_QUERY_SERVICE_REQUEST = "Provenance?agent=%s&_include=Provenance:target" +
             "&target:ServiceRequest.performer.identifier=%s&agent-role=TRANS";
     public static final String PERFORMANCE_QUERY_DATE_FILTER = "&recorded=ge%s&recorded=le%s";
-    public static final String PERFORMANCE_QUERY_RELATED_PERSON = "RelatedPerson?_id=%s";
+    public static final String PERFORMANCE_QUERY_RELATED_PERSON = "RelatedPerson?_id=%s&_count=999";
     public static final List<String> SKIP_STATUS_CATEGORY = new ArrayList<>(
             List.of(Constants.RMNCH_VISIT, Constants.CHILD_VISIT));
     public static final String CHILD_VISIT = "CHILD_VISIT";
@@ -731,6 +752,9 @@ public class Constants {
     public static final String PHQ9 = "PHQ9";
     public static final String GAD7 = "GAD7";
 
+    public static final String VALUE = "value";
+    public static final String NAME = "name";
+    public static final String SIGNATURE = "signature";
 
     private Constants() {
 

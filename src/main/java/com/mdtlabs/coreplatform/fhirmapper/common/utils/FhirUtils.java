@@ -15,6 +15,7 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 import ca.uhn.fhir.validation.FhirValidator;
 import ca.uhn.fhir.validation.ValidationResult;
+import lombok.Getter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -55,6 +56,17 @@ public class FhirUtils {
     private RedisTemplate<String, Map<String, MetaCodeDetails>> redisTemplate;
 
     private Map<String, MetaCodeDetails> codeDetails = new HashMap<>();
+
+    @Getter
+    private static String fhirIdentifierUrl;
+
+    /**
+     * This setter is used to set job username
+     */
+    @Value("${app.fhir-identifier-url:}")
+    private void setFhirIdentifierUrl(String url) {
+        fhirIdentifierUrl = url;
+    }
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;

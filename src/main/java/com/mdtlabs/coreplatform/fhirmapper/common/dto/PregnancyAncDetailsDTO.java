@@ -24,11 +24,11 @@ public class PregnancyAncDetailsDTO {
 
     private Integer gestationalAge;
 
-    private String noOfFetus;
+    private Integer noOfFetus;
 
-    private String gravida;
+    private Integer gravida;
 
-    private String parity;
+    private Integer parity;
 
     private String patientBloodGroup;
 

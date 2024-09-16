@@ -1,5 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.common;
 
+import org.springframework.beans.factory.annotation.Value;
+
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+
 /**
  * <p>
  * To define the common static parameter used all over the application.
@@ -9,33 +14,34 @@ package com.mdtlabs.coreplatform.fhirmapper.common;
  */
 public class FhirIdentifierConstants {
 
-    public static final String PATIENT_ID_SYSTEM_URL = "http://mdtlabs.com/patient-id";
-    public static final String MOTHER_PATIENT_ID_SYSTEM_URL = "http://mdtlabs.com/mother-patient-id";
-    public static final String VILLAGE_SYSTEM_URL = "http://mdtlabs.com/village-id";
-    public static final String OBSERVATION_TYPE_SYSTEM_URL = "http://mdtlabs.com/observation-type";
-    public static final String VISIT_NUMBER_SYSTEM_URL = "http://mdtlabs.com/visit-count";
-    public static final String ENCOUNTER_TYPE_SYSTEM_URL = "http://mdtlabs.com/encounter-type";
-    public static final String VITALS_TYPE_SYSTEM_URL = "http://mdtlabs.com/vitals-type";
-    public static final String TYPE_SYSTEM_URL = "http://mdtlabs.com/type";
-    public static final String PRESCRIPTION_STATUS_SYSTEM_URL = "http://mdtlabs.com/prescription-status";
-    public static final String INVESTIGATION_STATUS_SYSTEM_URL = "http://mdtlabs.com/investigation-status";
-    public static final String FOLLOW_UP_ID_SYSTEM_URL = "http://mdtlabs.com/follow-up-id";
-    public static final String MEDICATION_ID_SYSTEM_URL = "http://mdtlabs.com/medication-id";
-    public static final String RELATIONSHIP_SYSTEM_URL = "http://mdtlabs.com/relationship-system";
-    public static final String PATIENT_STATUS_SYSTEM_URL = "http://mdtlabs.com/patient-status";
-    public static final String PATIENT_CURRENT_STATUS_SYSTEM_URL = "http://mdtlabs.com/patient-current-status";
-    public static final String PATIENT_CURRENT_STATUS_CLOSED_REASON = "http://mdtlabs.com/closed-reason";
-    public static final String HOUSEHOLD_NO_SYSTEM_URL = "http://mdtlabs.com/household-number";
-    public static final String HOUSEHOLD_ID_SYSTEM_URL = "http://mdtlabs.com/household-id";
-    public static final String TICKET_TYPE_SYSTEM_URL = "http://mdtlabs.com/ticket-type";
-    public static final String TICKET_CATEGORY_SYSTEM_URL = "http://mdtlabs.com/category";
+    public static final String BASE_URL = FhirUtils.getFhirIdentifierUrl();
+    public static final String PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-id");
+    public static final String MOTHER_PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mother-patient-id");
+    public static final String VILLAGE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "village-id");
+    public static final String OBSERVATION_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "observation-type");
+    public static final String VISIT_NUMBER_SYSTEM_URL = StringUtil.concatString(BASE_URL, "visit-count");
+    public static final String ENCOUNTER_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "encounter-type");
+    public static final String VITALS_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "vitals-type");
+    public static final String TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "type");
+    public static final String PRESCRIPTION_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "prescription-status");
+    public static final String INVESTIGATION_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "investigation-status");
+    public static final String FOLLOW_UP_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "follow-up-id");
+    public static final String MEDICATION_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "medication-id");
+    public static final String RELATIONSHIP_SYSTEM_URL = StringUtil.concatString(BASE_URL, "relationship-system");
+    public static final String PATIENT_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-status");
+    public static final String PATIENT_CURRENT_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-current-status");
+    public static final String PATIENT_CURRENT_STATUS_CLOSED_REASON = StringUtil.concatString(BASE_URL, "closed-reason");
+    public static final String HOUSEHOLD_NO_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-number");
+    public static final String HOUSEHOLD_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-id");
+    public static final String TICKET_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "ticket-type");
+    public static final String TICKET_CATEGORY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "category");
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
-    public static final String CONDITION_SYSTEM_URL = "http://mdtlabs.com/condition";
-    public static final String LAB_TEST_KEY_NAME_URL = "http://mdtlabs.com/lab-test-name";
-    public static final String CONDITION_DISEASE_TYPE_URL = "http://mdtlabs.com/disease-type";
+    public static final String CONDITION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "condition");
+    public static final String LAB_TEST_KEY_NAME_URL = StringUtil.concatString(BASE_URL, "lab-test-name");
+    public static final String CONDITION_DISEASE_TYPE_URL = StringUtil.concatString(BASE_URL, "disease-type");
 
     //Extension URL
-    public static final String IS_PREGNANT_EXTENSION_URL = "http://mdtlabs.com/fhir/StructureDefinition/pregnant-status";
+    public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");
 
 
     public static final String CONDITION_DISEASE_URL = "http//mdtlabs.com/diseaseId";

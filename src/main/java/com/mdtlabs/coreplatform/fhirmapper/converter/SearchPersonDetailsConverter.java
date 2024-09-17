@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
@@ -10,6 +11,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -165,7 +167,6 @@ public class SearchPersonDetailsConverter {
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
         boolean isAssessment = type.equalsIgnoreCase(Constants.ASSESSMENT);
-        boolean isRegistered = type.equalsIgnoreCase(Constants.REGISTRATION);
 
         spiceConverter.setRegularSmokerDetails(searchPersonDetailsDTO.getRegularSmokerObservation(),
                 bioMetricsDTO);
@@ -180,36 +181,43 @@ public class SearchPersonDetailsConverter {
             this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
             patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
         }
-
         if (Objects.nonNull(searchPersonDetailsDTO.getLocation())) {
             patientDetailsDTO.setLandmark(searchPersonDetailsDTO.getLocation().getName());
         }
-
         if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
             patientDetailsDTO.setPatientId(searchPersonDetailsDTO.getPatient().getIdPart());
             patientDetailsDTO.setEnrollmentAt(searchPersonDetailsDTO.getPatient().getMeta()
                     .getLastUpdatedElement().getValueAsString());
-            patientDetailsDTO.setPatientStatus(FhirConstants.ENROLLED);
+            searchPersonDetailsDTO.getPatient().getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
+                            .equals(identifier.getSystem()))
+                    .map(Identifier::getValue)
+                    .findFirst()
+                    .ifPresent(patientDetailsDTO::setPatientStatus);
+            searchPersonDetailsDTO.getPatient().getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL
+                            .equals(identifier.getSystem()))
+                    .map(Identifier::getValue)
+                    .findFirst()
+                    .ifPresent(patientDetailsDTO::setProgramId);
         } else {
-            patientDetailsDTO.setPatientStatus(FhirConstants.SCREENED);
+            searchPersonDetailsDTO.getRelatedPerson().getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
+                            .equals(identifier.getSystem()))
+                    .map(Identifier::getValue)
+                    .findFirst()
+                    .ifPresent(patientDetailsDTO::setPatientStatus);
         }
-
         this.setPregnancyAncDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
         this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
         this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
 
-        this.setPregnancyAncDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
-        this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
-        this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
-        this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
-
-        if (isAssessment || isRegistered) {
+        if (isAssessment) {
             if (Objects.nonNull(searchPersonDetailsDTO.getBpObservation())
                     && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBpObservation())) {
                 this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
             }
-
             if (Objects.nonNull(searchPersonDetailsDTO.getBgObservation())
                     && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBgObservation())) {
                 this.setGlucoseLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBgObservation());
@@ -218,7 +226,6 @@ public class SearchPersonDetailsConverter {
             this.setGlucoseLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBgObservation());
             this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
         }
-
         return patientDetailsDTO;
     }
 
@@ -253,6 +260,9 @@ public class SearchPersonDetailsConverter {
         patientDetailsDTO.setIdentityValue(bioDataDTO.getIdentityValue());
         if (Objects.nonNull(bioDataDTO.getVillage().getId())) {
             patientDetailsDTO.setVillageId(bioDataDTO.getVillage().getId().toString());
+        }
+        if (Objects.nonNull(bioDataDTO.getVillage().getName())) {
+            patientDetailsDTO.setVillage(bioDataDTO.getVillage().getName());
         }
         patientDetailsDTO.setPhoneNumber(bioDataDTO.getPhoneNumber());
         patientDetailsDTO.setPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory());

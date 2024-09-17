@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -297,33 +298,34 @@ public class SpiceConverter {
 
         for (Observation.ObservationComponentComponent component : observation.getComponent()) {
             String codeText = component.getCode().getText();
-            Quantity quantity = component.getValueQuantity();
 
             switch (codeText) {
                 case MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.ONE ->
-                        setSystolic(bloodPressureOne, quantity);
+                        setSystolic(bloodPressureOne, component.getValueQuantity());
                 case MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.ONE ->
-                        setDiastolic(bloodPressureOne, quantity);
+                        setDiastolic(bloodPressureOne, component.getValueQuantity());
                 case MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.TWO ->
-                        setSystolic(bloodPressureTwo, quantity);
+                        setSystolic(bloodPressureTwo, component.getValueQuantity());
                 case MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.TWO ->
-                        setDiastolic(bloodPressureTwo, quantity);
+                        setDiastolic(bloodPressureTwo, component.getValueQuantity());
                 case MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.THREE ->
-                        setSystolic(bloodPressureThree, quantity);
+                        setSystolic(bloodPressureThree, component.getValueQuantity());
                 case MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + Constants.EMPTY_SPACE + Constants.THREE ->
-                        setDiastolic(bloodPressureThree, quantity);
+                        setDiastolic(bloodPressureThree, component.getValueQuantity());
                 case MetaCodeConstants.PULSE + Constants.EMPTY_SPACE + Constants.ONE ->
-                        setPulse(bloodPressureOne, quantity);
+                        setPulse(bloodPressureOne, component.getValueQuantity());
                 case MetaCodeConstants.PULSE + Constants.EMPTY_SPACE + Constants.TWO ->
-                        setPulse(bloodPressureTwo, quantity);
+                        setPulse(bloodPressureTwo, component.getValueQuantity());
                 case MetaCodeConstants.PULSE + Constants.EMPTY_SPACE + Constants.THREE ->
-                        setPulse(bloodPressureThree, quantity);
+                        setPulse(bloodPressureThree, component.getValueQuantity());
                 case MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE ->
-                        bpLogDTO.setAvgSystolic(quantity.getValue().doubleValue());
+                        bpLogDTO.setAvgSystolic(component.getValueQuantity().getValue().doubleValue());
                 case MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE ->
-                        bpLogDTO.setAvgDiastolic(quantity.getValue().doubleValue());
+                        bpLogDTO.setAvgDiastolic(component.getValueQuantity().getValue().doubleValue());
                 case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE ->
-                        bpLogDTO.setIsBeforeHtnDiagnosis(Constants.YES.equals(component.getValueCodeableConcept().getText()) ? true : false);                default -> Logger.logInfo(codeText);
+                        bpLogDTO.setIsBeforeHtnDiagnosis(
+                                Constants.YES.equals(component.getValueCodeableConcept().getText()) ? true : false);
+                default -> Logger.logInfo(codeText);
             }
         }
 
@@ -399,12 +401,27 @@ public class SpiceConverter {
             bioDataDTO.setMiddleName(relatedPerson.getName().getFirst()
                     .getGiven().get(Constants.ONE).getValue());
         }
-        bioDataDTO.setPhoneNumber(relatedPerson.getTelecom().get(Constants.ZERO).getValue());
-        bioDataDTO.setPhoneNumberCategory(
-                this.getSpicePhoneNumberCategory(relatedPerson.getTelecom().get(Constants.ZERO).getUse()));
+        relatedPerson.getTelecom().stream()
+                .filter(contactPoint -> ContactPoint.ContactPointSystem.PHONE.getDisplay()
+                        .equals(contactPoint.getSystem().getDisplay()))
+                .map(ContactPoint::getValue)
+                .findFirst()
+                .ifPresent(bioDataDTO::setPhoneNumber);
+        Optional<ContactPoint.ContactPointUse> phoneNumberCategory = relatedPerson.getTelecom().stream()
+                .filter(contactPoint -> ContactPoint.ContactPointSystem.PHONE.getDisplay()
+                        .equals(contactPoint.getSystem().getDisplay()))
+                .map(ContactPoint::getUse)
+                .findFirst();
+        if (phoneNumberCategory.isPresent()) {
+            bioDataDTO.setPhoneNumberCategory(
+                    this.getSpicePhoneNumberCategory(phoneNumberCategory.get()));
+        }
         bioDataDTO.setIdentityType(FhirConstants.NATIONAL_ID);
-        bioDataDTO.setNationalId(relatedPerson.getIdentifier().get(Constants.ZERO).getValue());
         BioDataDTO.DataDTO village = new BioDataDTO.DataDTO();
+        if (Objects.nonNull(relatedPerson.getAddress()) &&
+                !relatedPerson.getAddress().isEmpty()) {
+            village.setName(relatedPerson.getAddress().getFirst().getText());
+        }
         relatedPerson.getIdentifier().stream()
                 .filter(identifier -> FhirConstants.NATIONAL_ID_SYSTEM_URL.equals(identifier.getSystem()))
                 .map(Identifier::getValue)

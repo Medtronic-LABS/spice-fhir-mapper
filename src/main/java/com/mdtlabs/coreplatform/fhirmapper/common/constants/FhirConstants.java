@@ -26,6 +26,7 @@ public class FhirConstants {
     public static final String TEMPERATURE_IDENTIFIER_URL = "urn:uuid:temperature";
     public static final String SUICIDE_SCREENER_IDENTIFIER_URL = "urn:uuid:suicide-screener";
     public static final String SUBSTANCE_ABUSE_IDENTIFIER_URL = "urn:uuid:substance-abuse";
+    public static final String REFERRAL_TICKER_IDENTIFIER_URL = "urn:uuid:referral-ticket";
     public static final String REGULAR_SMOKER_IDENTIFIER_URL = "urn:uuid:regular-smoker";
     public static final String RISK_DETAILS_IDENTIFIER_URL = "urn:uuid:risk-details";
     public static final String VITAL_RISK_DETAILS_IDENTIFIER_URL = "urn:uuid:vital-risk-details";
@@ -53,6 +54,7 @@ public class FhirConstants {
     public static final String RELATED_PERSON = "RelatedPerson";
     public static final String RELATED_PERSON_ID = "RelatedPerson/%s";
     public static final String OBSERVATION_ID = "Observation/%s";
+    public static final String SERVICE_REQUEST_ID = "ServiceRequest/%s";
     public static final String QUESTIONNAIRE_RESPONSE_ID = "QuestionnaireResponse/%s";
     public static final String LOCATION = "Location";
     public static final String NATIONAL_ID = "national-id";

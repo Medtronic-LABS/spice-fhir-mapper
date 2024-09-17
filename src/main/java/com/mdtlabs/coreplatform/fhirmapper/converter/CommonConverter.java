@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
@@ -36,6 +37,7 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -381,6 +383,37 @@ public class CommonConverter {
     }
 
     /**
+     * Sets Service request reference details based on given patient
+     * & related person details
+     *
+     * @param serviceRequest    The FHIR Service Request entity.
+     * @param patient           The FHIR Patient entity.
+     * @param relatedPerson     The FHIR Related Person entity.
+     *
+     */
+    public void setServiceRequestReference(ServiceRequest serviceRequest, Patient patient,
+                                        RelatedPerson relatedPerson, Encounter encounter) {
+        if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
+            serviceRequest.setSubject(new Reference(
+                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+        } else if (Objects.nonNull(patient)) {
+            serviceRequest.setSubject(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
+        }
+        if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
+            serviceRequest.addPerformer(new Reference(
+                    String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
+        } else if (Objects.nonNull(relatedPerson)){
+            serviceRequest.addPerformer(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
+        }
+        if (Objects.nonNull(encounter) && Objects.nonNull(encounter.getIdPart())) {
+            serviceRequest.setEncounter(new Reference(
+                    String.format(FhirConstants.ENCOUNTER_IDENTIFIER_URL, encounter.getIdPart())));
+        } else if (Objects.nonNull(encounter)) {
+            serviceRequest.setEncounter(new Reference(FhirConstants.ENCOUNTER_IDENTIFIER_URL));
+        }
+    }
+
+    /**
      * Sets Observation details in given bundle using
      * observation identifier
      *
@@ -400,6 +433,31 @@ public class CommonConverter {
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Observation),
                     Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
                     observation, bundle, provenanceDTO);
+        }
+    }
+
+    /**
+     * <p>
+     * Sets Service Request details in given bundle using
+     * service request identifier
+     * </p>
+     *
+     * @param bundle            The FHIR bundle entity.
+     * @param serviceRequest    The FHIR Service Request entity.
+     * @param identifier        The Service request identifier.
+     * @param provenanceDTO     The ProvenanceDTO entity to store performers information
+     *
+     */
+    public void setServiceRequestInBundle(Bundle bundle, ServiceRequest serviceRequest,
+                                              String identifier, ProvenanceDTO provenanceDTO) {
+        if (Objects.nonNull(serviceRequest) && Objects.nonNull(serviceRequest.getIdPart())) {
+            fhirUtils.setBundle(String.format(FhirConstants.SERVICE_REQUEST_ID, serviceRequest.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, serviceRequest.getIdPart()),
+                    Bundle.HTTPVerb.PUT, serviceRequest, bundle, provenanceDTO);
+        } else if (Objects.nonNull(serviceRequest)) {
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest),
+                            Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    serviceRequest, bundle, provenanceDTO);
         }
     }
 
@@ -994,5 +1052,45 @@ public class CommonConverter {
         String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, provenance);
         return fullUrl;
+    }
+
+    /**
+     * <p>
+     * Create referral ticket for a patient based on
+     * given reason and organization
+     * </p>
+     *
+     * @param requestOrgId     The id of the requesting organization
+     * @param referredOrgId    The id of the referred organization
+     * @param userId           The id of the practitioner
+     * @param referredReason   It contains the reason to why this patient is referred
+     * @param date             referred date time
+     *
+     * @return ServiceRequest FHIR entity
+     */
+    public ServiceRequest createServiceRequest(String requestOrgId, String referredOrgId,
+                                               String userId, String referredReason, Date date) {
+        ServiceRequest serviceRequest = new ServiceRequest();
+        serviceRequest.addIdentifier()
+                .setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(Constants.REFERRED);
+        serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
+        serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.URGENT);
+        serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
+        serviceRequest.setAuthoredOn(date);
+        serviceRequest.setPatientInstruction(referredReason);
+        //Add current organization
+        serviceRequest.setRequester(new Reference(
+                StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                        Constants.FORWARD_SLASH, requestOrgId)));
+        //Add related person
+        serviceRequest.addPerformer(new Reference(
+                StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
+                        Constants.FORWARD_SLASH, userId)));
+        // Add referred organization
+        serviceRequest.addPerformer(new Reference(
+                StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                        Constants.FORWARD_SLASH, referredOrgId)));
+        return serviceRequest;
     }
 }

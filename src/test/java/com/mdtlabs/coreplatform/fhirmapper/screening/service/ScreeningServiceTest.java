@@ -16,6 +16,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.impl.ScreeningServiceImpl;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -69,9 +70,10 @@ class ScreeningServiceTest {
     EncounterConverter encounterConverter;
     @Mock
     LocationConverter locationConverter;
-
     @Mock
     CommonConverter commonConverter;
+    @Mock
+    VitalSignsConverter vitalSignsConverter;
 
     @InjectMocks
     ScreeningServiceImpl screeningServiceImpl;
@@ -108,9 +110,9 @@ class ScreeningServiceTest {
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
         when(locationConverter.createLocation(anyString(), anyString(), anyString())).thenReturn(location);
         when(patientConverter.createPatient(patient, requestDTO.getBioData(), requestDTO.getBioMetrics(),
-                requestDTO.getScreeningDateTime())).thenReturn(patient);
+                requestDTO.getBioMetrics().getDateOfBirth())).thenReturn(patient);
         when(relatedPersonConverter.createRelatedPerson(relatedPerson, requestDTO.getBioData(), requestDTO.getBioMetrics(),
-               requestDTO.getScreeningDateTime(), FhirConstants.SCREENED)).thenReturn(relatedPerson);
+               requestDTO.getBioMetrics().getDateOfBirth(), FhirConstants.SCREENED)).thenReturn(relatedPerson);
         when(encounterConverter.createEncounter(patient, relatedPerson, location,
                 requestDTO.getCategory(), requestDTO.getScreeningDateTime())).thenReturn(encounter);
         when(commonConverter.createSubstanceAbuseObservation(requestDTO.getSubstanceAbuse(),

@@ -59,16 +59,17 @@ public class RelatedPersonConverter {
                 .setValue(status);
             relatedPerson.setActive(true);
         }
-        if (Objects.nonNull(bioDataDTO.getVillage())) {
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                    .setValue(bioDataDTO.getVillage().getId().toString());
-        }
         relatedPerson.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
 
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
-            relatedPerson.addTelecom(commonConverter.createContactPoint(bioDataDTO.getPhoneNumber(), bioDataDTO.getPhoneNumberCategory().toLowerCase()));
+            relatedPerson.setTelecom(new ArrayList<>());
+            relatedPerson.addTelecom()
+                    .setSystem(ContactPoint.ContactPointSystem.PHONE)
+                    .setValue(bioDataDTO.getPhoneNumber())
+                    .setUse(this.commonConverter
+                            .getFhirPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory().toLowerCase()));
         }
 
         if (Objects.nonNull(bioMetricsDTO.getGender())) {

@@ -38,6 +38,7 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -147,6 +148,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         patient = createPatient(request, patient, organization);
         relatedPerson = createRelatedPerson(request, patient, relatedPerson);
         Encounter encounter = createEncounter(patient, relatedPerson, location, organization, request);
+        ServiceRequest serviceRequest = createReferralTicket(request, patient, relatedPerson, encounter);
         Observation bpLogObservation = createBpLogObservation(request, encounter, organization);
         Observation glucoseLogObservation = createGlucoseLogObservation(request, encounter, organization);
         Observation heightObservation = createHeightObservation(request, encounter, organization);
@@ -193,6 +195,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.RISK_DETAILS_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, regularSmoker,
                 FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL, provenanceDTO);
+        setServiceRequestDetails(bundle, serviceRequest,
+                FhirConstants.REFERRAL_TICKER_IDENTIFIER_URL, provenanceDTO);
         Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, null, null, vitalSignsObservation,
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
@@ -236,12 +240,40 @@ public class ScreeningServiceImpl implements ScreeningService {
         if (Boolean.TRUE.equals(requestDTO.getIsReferAssessment())
           || (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()))) {
             patient = patientConverter.createPatient(patient, requestDTO.getBioData(),
-                    requestDTO.getBioMetrics(), requestDTO.getDateOfBirth());
+                    requestDTO.getBioMetrics(), requestDTO.getBioMetrics().getDateOfBirth());
             patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                     .setValue(FhirConstants.SCREENED);
             commonConverter.setPatientOrganization(patient, organization);
         }
         return patient;
+    }
+
+    /**
+     * Process and create FHIR Service request entity based on given
+     * screening log details
+     *
+     * @param requestDTO      The screening log details
+     * @param patient         The FHIR Patient entity
+     * @param relatedPerson   The FHIR Related person entity
+     * @param encounter       The FHIR Encounter entity
+     *
+     * @return Converted FHIR Patient entity.
+     */
+    private ServiceRequest createReferralTicket(ScreeningLogRequestDTO requestDTO, Patient patient,
+                                                RelatedPerson relatedPerson, Encounter encounter) {
+        ServiceRequest serviceRequest = null;
+        if (Boolean.TRUE.equals(requestDTO.getIsReferAssessment())
+                && Objects.nonNull(requestDTO.getReferredReasons())
+                && !requestDTO.getReferredReasons().isEmpty()) {
+            String reason = String.join(Constants.COMMA, requestDTO.getReferredReasons());
+            serviceRequest = commonConverter.createServiceRequest(requestDTO.getSiteId().toString(),
+                    requestDTO.getReferredSiteId().toString(), requestDTO.getUserId().toString(),
+                    reason, requestDTO.getScreeningDateTime());
+            if (Objects.nonNull(serviceRequest)) {
+                commonConverter.setServiceRequestReference(serviceRequest, patient, relatedPerson, encounter);
+            }
+        }
+        return serviceRequest;
     }
 
     /**
@@ -258,7 +290,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                                               RelatedPerson relatedPerson) {
         relatedPerson = relatedPersonConverter.createRelatedPerson(relatedPerson,
                 requestDTO.getBioData(),
-                requestDTO.getBioMetrics(), requestDTO.getDateOfBirth(), FhirConstants.SCREENED);
+                requestDTO.getBioMetrics(), requestDTO.getBioMetrics().getDateOfBirth(),
+                FhirConstants.SCREENED);
         if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()) ) {
             relatedPerson.setPatient(new Reference(
                     String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
@@ -643,7 +676,6 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @param identifierUrl   The Observation identifier url
      * @param provenanceDTO  The ProvenanceDTO entity to store performers information
      *
-     * @return Converted FHIR Observation entity.
      */
     private void setObservationDetails(Bundle bundle, Patient patient,
                                        RelatedPerson relatedPerson,
@@ -652,6 +684,24 @@ public class ScreeningServiceImpl implements ScreeningService {
         if (Objects.nonNull(observation)) {
             commonConverter.setObservationReference(observation, patient, relatedPerson);
             commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl, provenanceDTO);
+        }
+    }
+
+    /**
+     * Set Service request details in FHIR bundle resource
+     *
+     * @param bundle          The FHIR bundle resource
+     * @param serviceRequest  The FHIR Service Request entity
+     * @param identifierUrl   The Service request identifier url
+     * @param provenanceDTO   The ProvenanceDTO entity to store performers information
+     *
+     */
+    private void setServiceRequestDetails(Bundle bundle,
+                                       ServiceRequest serviceRequest,
+                                       String identifierUrl, ProvenanceDTO provenanceDTO) {
+        if (Objects.nonNull(serviceRequest)) {
+            commonConverter.setServiceRequestInBundle(bundle, serviceRequest, identifierUrl,
+                    provenanceDTO);
         }
     }
 

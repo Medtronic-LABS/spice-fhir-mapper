@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
@@ -20,6 +21,8 @@ import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -425,7 +428,8 @@ class CommonConverterTest {
                 FhirConstants.PATIENT_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
-        Assertions.assertEquals(FhirConstants.PATIENT_IDENTIFIER_URL,
+        Assertions.assertEquals(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                Constants.FORWARD_SLASH, FhirConstants.PATIENT_IDENTIFIER_URL),
                 bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
     }
 
@@ -467,7 +471,8 @@ class CommonConverterTest {
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
-        Assertions.assertEquals(FhirConstants.ENCOUNTER_IDENTIFIER_URL,
+        Assertions.assertEquals(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                        Constants.FORWARD_SLASH,  FhirConstants.ENCOUNTER_IDENTIFIER_URL),
                 bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
     }
 
@@ -582,5 +587,15 @@ class CommonConverterTest {
         // Assertions
         Assertions.assertTrue(TestConstants.FIRST_NAME.equals(
                 humanName.getGiven().getFirst().getValue()));
+    }
+
+    @Test
+    void createServiceRequestTest() {
+        ServiceRequest response;
+
+        response = commonConverter.createServiceRequest(TestConstants.ONE_TWO_THREE,
+                TestConstants.ONE_TWO_THREE, TestConstants.ONE_TWO_THREE, TestConstants.TEXT, new Date());
+        // Assertions
+        Assertions.assertNotNull(response);
     }
 }

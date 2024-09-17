@@ -167,7 +167,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         if (!StringUtils.isEmpty(request.getQrCode())) {
             patient.addPhoto(commonConverter.createAttachment(request.getQrCode()));
         }
-        patient.setLink(List.of(new PatientLinkComponent().setOther(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, request.getId())))));        
+        patient.setLink(List.of(new PatientLinkComponent().setOther(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, request.getMemberId())))));
         patient.setManagingOrganization(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH, request.getHealthFacilityFhirId())));
     }
 
@@ -219,6 +219,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
         relatedPerson.setActive(true);
         relatedPerson.setBirthDate(request.getBioMetrics().getDateOfBirth());  // if age given data should be calculated.
+        relatedPerson.setTelecom(new ArrayList<>());
         relatedPerson.addTelecom(createContactPoint(request.getBioData().getPhoneNumber(), request.getBioData().getPhoneNumberCategory()));
 
         relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 

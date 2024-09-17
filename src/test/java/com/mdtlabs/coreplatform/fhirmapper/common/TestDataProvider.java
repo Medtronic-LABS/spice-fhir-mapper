@@ -324,7 +324,6 @@ public class TestDataProvider {
         screeningLogRequestDTO.setGlucoseLog(getGlucoseLogRequest());
         screeningLogRequestDTO.setCageAid(TestConstants.ONE_DOUBLE);
         screeningLogRequestDTO.setSuicidalIdeation(TestConstants.YES);
-        screeningLogRequestDTO.setDateOfBirth(new Date());
         screeningLogRequestDTO.setScreeningDateTime(new Date());
         screeningLogRequestDTO.setType(TestConstants.INPATIENT);
         return new ScreeningLogRequestDTO();
@@ -1191,6 +1190,8 @@ public class TestDataProvider {
        screeningLogRequestDTO.setIsReferAssessment(Boolean.TRUE);
        screeningLogRequestDTO.setPregnancyAnc(getPregnancyAncRequest());
        screeningLogRequestDTO.setCategory(TestConstants.TEXT);
+       screeningLogRequestDTO.setUserId(TestConstants.ONE);
+       screeningLogRequestDTO.setReferredReasons(List.of(TestConstants.TEXT));
        return  screeningLogRequestDTO;
     }
 

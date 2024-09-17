@@ -494,7 +494,6 @@ public class Constants {
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
-    public static final String PREGNANCY_CONDITION_QUERY = "Condition?identifier=%s&asserter=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
 
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
@@ -557,9 +556,6 @@ public class Constants {
     public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?identifier=%s|&subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
-    public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
-    public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
-            "&clinical-status:code=active&_count=9999";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999";
     public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s&subject=%s&_count=9999&_sort=-_id";
@@ -581,6 +577,14 @@ public class Constants {
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
+    public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
+
+    // condition query
+    public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
+    public static final String PREGNANCY_CONDITION_QUERY = "Condition?identifier=%s&asserter=RelatedPerson/%s";
+    public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
+    public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
+            "&clinical-status:code=active&_count=9999";
 
     public static final String PRESCRIBED = "Prescribed";
     public static final String PRESCRIPTION = "Prescription";
@@ -724,7 +728,6 @@ public class Constants {
     public static final String KNOWN_PATIENT = "Known Patient";
     public static final String DIABETES = "Diabetes";
     public static final String HYPERTENSION = "Hypertension";
-    public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
     public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes";
 
 
@@ -791,10 +794,5 @@ public class Constants {
     // request type
     public static final String AFRICA ="AFRICA";
 
-    // request type
-    public static final String AFRICA ="AFRICA";
-
-    private Constants() {
-
-    }
+    private Constants() {}
 }

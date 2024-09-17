@@ -11,10 +11,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
-import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Identifier;
-import org.hl7.fhir.r4.model.IntegerType;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,27 +61,27 @@ public class PregnancyConverter {
         pregnancyObservation.addIdentifier().setSystem(StringUtil.concatString(FhirConstants.MDT_LABS_SYSTEM_URL,
                 FhirConstants.PREGNANCY_IDENTIFIER)).setValue(FhirConstants.PREGNANCY_ANC);
 
-        if (pregnancyAncDTO.getIsPregnant().booleanValue()) {
+        if (Boolean.TRUE.equals(pregnancyAncDTO.getIsPregnant())) {
             commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
                     MetaCodeConstants.IS_PREGNANT_KEY));
         }
-        if (pregnancyAncDTO.getIsIptDrugProvided().booleanValue()) {
+        if (Boolean.TRUE.equals(pregnancyAncDTO.getIsIptDrugProvided())) {
             commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
                     MetaCodeConstants.IS_IPT_DRUG_PROVIDED_KEY));
         }
-        if (pregnancyAncDTO.getIsMosquitoNetProvided().booleanValue()) {
+        if (Boolean.TRUE.equals(pregnancyAncDTO.getIsMosquitoNetProvided())) {
             commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
                     MetaCodeConstants.IS_MOSQUITO_NET_PROVIDED_KEY));
         }
-        if (pregnancyAncDTO.getIsInterestedToEnroll().booleanValue()) {
+        if (Boolean.TRUE.equals(pregnancyAncDTO.getIsInterestedToEnroll())) {
             commonConverter.setObservationNote(pregnancyObservation, MetaCodeConstants.IS_INTERESTED_TO_ENROLL_KEY,
                     pregnancyAncDTO.getIsInterestedToEnroll().toString());
         }
-        if (pregnancyAncDTO.getIsIronFolateProvided().booleanValue()) {
+        if (Boolean.TRUE.equals(pregnancyAncDTO.getIsIronFolateProvided())) {
             commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
                     MetaCodeConstants.IS_IRON_FOLATE_PROVIDED_KEY));
         }
-        if (pregnancyAncDTO.getAttendedAncClinic().booleanValue()) {
+        if (Boolean.TRUE.equals(pregnancyAncDTO.getAttendedAncClinic())) {
             commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
                     MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY));
         }
@@ -120,7 +119,7 @@ public class PregnancyConverter {
 
         // identifier
         Identifier identifier = new Identifier().setSystem(StringUtil.concatString(FhirConstants.MDT_LABS_SYSTEM_URL,
-                FhirConstants.PREGNANCY_IDENTIFIER)).setValue(pregnancyDetailsDTO.isPregnancyAnc()
+                FhirConstants.PREGNANCY_IDENTIFIER)).setValue(pregnancyDetailsDTO.getIsPregnancyAnc()
                 ? FhirConstants.PREGNANCY_ANC : FhirConstants.PREGNANCY);
         pregnancyObservation.setIdentifier(List.of(identifier));
 
@@ -133,7 +132,7 @@ public class PregnancyConverter {
         }
         pregnancyObservation.setEffective(effectiveDateTime);
 
-        if (pregnancyDetailsDTO.isPregnant()) {
+        if (Boolean.TRUE.equals(pregnancyDetailsDTO.getIsPregnant())) {
             commonConverter.setObservationCode(pregnancyObservation, fhirUtils.setCodes(
                     MetaCodeConstants.IS_PREGNANT_KEY));
         }
@@ -195,7 +194,7 @@ public class PregnancyConverter {
             Observation.ObservationComponentComponent pregnancyFetusesNumberComponent
                     = new Observation.ObservationComponentComponent();
             pregnancyFetusesNumberComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY));
-            pregnancyFetusesNumberComponent.setValue(new IntegerType(noOfFetus));
+            pregnancyFetusesNumberComponent.setValue(new StringType(noOfFetus));
             pregnancyObservation.addComponent(pregnancyFetusesNumberComponent);
         }
     }
@@ -211,7 +210,7 @@ public class PregnancyConverter {
         if (Objects.nonNull(parity)) {
             Observation.ObservationComponentComponent parityComponent = new Observation.ObservationComponentComponent();
             parityComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.PARITY_KEY));
-            parityComponent.setValue(new IntegerType(parity));
+            parityComponent.setValue(new StringType(parity));
             pregnancyObservation.addComponent(parityComponent);
         }
     }
@@ -385,4 +384,38 @@ public class PregnancyConverter {
                     pregnancyAncDTO.getPregnancyOtherSymptoms());
         }
     }
+
+    /**
+     * Converts the observation to {@link PregnancyDetailsDTO}.
+     *
+     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO}
+     * @param observation the observation to convert to the pregnancy details
+     */
+    public void convertObservationToPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO, Observation observation) {
+        for (Coding coding : observation.getCode().getCoding()) {
+            if (fhirUtils.getCodeDetails().get(MetaCodeConstants.IS_PREGNANT_KEY).getCodes().getFirst().getDisplay()
+                    .equals(coding.getDisplay())) {
+                pregnancyDetailsDTO.setIsPregnant(true);
+            }
+        }
+        for (Observation.ObservationComponentComponent observationComponentComponent : observation.getComponent()) {
+            switch (observationComponentComponent.getCode().getText()) {
+                case MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY -> pregnancyDetailsDTO.setLastMenstrualPeriod(
+                        observationComponentComponent.getValueDateTimeType().getValue());
+                case MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY -> pregnancyDetailsDTO.setEstimatedDeliveryDate(
+                        observationComponentComponent.getValueDateTimeType().getValue());
+                case MetaCodeConstants.GRAVIDA_KEY -> pregnancyDetailsDTO.setGravida(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.PARITY_KEY -> pregnancyDetailsDTO.setParity(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY -> pregnancyDetailsDTO.setNoOfFetus(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.MATERNAL_OUTCOMES_KEY -> pregnancyDetailsDTO.setMaternalOutcomes(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.NEONATAL_OUTCOMES_KEY -> pregnancyDetailsDTO.setNeonatalOutcomes(
+                        observationComponentComponent.getValueStringType().getValue());
+            }
+        }
+    }
+
 }

@@ -16,7 +16,7 @@ import java.util.List;
 @Data
 public class PregnancyDetailsDTO {
 
-    private boolean isPregnant;
+    private Boolean isPregnant;
 
     private Date lastMenstrualPeriod;
 
@@ -76,7 +76,7 @@ public class PregnancyDetailsDTO {
 
     private String relatedPersonFhirId;
 
-    private boolean isPregnancyAnc;
+    private Boolean isPregnancyAnc;
 
     private ProvenanceDTO provenance;
 }

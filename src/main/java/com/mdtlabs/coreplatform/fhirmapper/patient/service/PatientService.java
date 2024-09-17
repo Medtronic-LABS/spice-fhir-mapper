@@ -294,4 +294,12 @@ public interface PatientService {
      * @return a map containing the list of patients and a reference patient ID
      */
     Map<String, Object> listPatients(PatientRequestDTO request);
+
+    /**
+     * Fetch the patient pregnancy details
+     *
+     * @param requestData {@link RequestDTO} to fetch the patient pregnancy details
+     * @return {@link PregnancyDetailsDTO} object
+     */
+    PregnancyDetailsDTO getPregnancyDetails(RequestDTO requestData);
 }

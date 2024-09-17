@@ -351,10 +351,10 @@ public class AssessmentServiceImpl implements AssessmentService {
             vitalSignsDTO.setPhq4(questionnaireResponses.get(Constants.PHQ4));
         }
         if (questionnaireResponses.containsKey(Constants.PHQ9)) {
-            vitalSignsDTO.setPhq4(questionnaireResponses.get(Constants.PHQ9));
+            vitalSignsDTO.setPhq9(questionnaireResponses.get(Constants.PHQ9));
         }
         if (questionnaireResponses.containsKey(Constants.GAD7)) {
-            vitalSignsDTO.setPhq4(questionnaireResponses.get(Constants.GAD7));
+            vitalSignsDTO.setGad7(questionnaireResponses.get(Constants.GAD7));
         }
     }
 

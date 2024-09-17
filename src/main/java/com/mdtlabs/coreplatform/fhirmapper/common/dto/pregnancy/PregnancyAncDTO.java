@@ -13,12 +13,12 @@ import java.util.List;
 public class PregnancyAncDTO {
     private List<PregnancySymptomDTO> pregnancySymptoms;
     private String gestationalPeriod;
-    private Boolean attendedAncClinic = false;
+    private Boolean attendedAncClinic;
     private String pregnancyOtherSymptoms;
-    private Boolean isIronFolateProvided = false;
-    private Boolean isInterestedToEnroll = false;
-    private Boolean isMosquitoNetProvided = false;
+    private Boolean isIronFolateProvided;
+    private Boolean isInterestedToEnroll;
+    private Boolean isMosquitoNetProvided;
     private String lastMenstrualPeriodDate;
-    private Boolean isIptDrugProvided = false;
-    private Boolean isPregnant = false;
+    private Boolean isIptDrugProvided;
+    private Boolean isPregnant;
 }

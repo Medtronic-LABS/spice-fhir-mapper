@@ -284,4 +284,16 @@ public class PatientController {
     public Map<String, Object> listPatient(@RequestBody PatientRequestDTO request) {
         return patientService.listPatients(request);
     }
+
+    /**
+     * Gets Pregnancy details of a patient.
+     *
+     * @param requestData Request data with patientTrackId
+     * @return PregnancyDetailsDTO object.
+     */
+    @PostMapping("/pregnancy/details")
+    public PregnancyDetailsDTO getPregnancyDetails(@RequestBody RequestDTO requestData) {
+        Logger.logInfo("In Patient controller, getting a patient's pregnancy details");
+        return patientService.getPregnancyDetails(requestData);
+    }
 }

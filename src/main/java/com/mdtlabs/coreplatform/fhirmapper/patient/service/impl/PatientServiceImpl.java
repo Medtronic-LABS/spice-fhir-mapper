@@ -1802,6 +1802,7 @@ public class PatientServiceImpl implements PatientService {
     /**
      * {@inheritDoc}
      */
+    @Override
     public PregnancyDetailsDTO createPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO) {
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -1963,4 +1964,65 @@ public class PatientServiceImpl implements PatientService {
         return observation;
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public PregnancyDetailsDTO getPregnancyDetails(RequestDTO requestData) {
+        fhirUtils.initiateCodesMap();
+        PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+        setDiagnosisInPregnancyDetailsDTO(pregnancyDetailsDTO, requestData);
+        setPregnancyDetails(pregnancyDetailsDTO, requestData);
+        setTemperatureInPregnancyDetailsDTO(pregnancyDetailsDTO, requestData);
+        return pregnancyDetailsDTO;
+    }
+
+    /**
+     * Set the temperature information in pregnancy details dto.
+     *
+     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} to set the diagnosis information
+     * @param requestData {@link RequestDTO} to fetch the pregnancy information.
+     */
+    private void setTemperatureInPregnancyDetailsDTO(PregnancyDetailsDTO pregnancyDetailsDTO, RequestDTO requestData) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY,
+                FhirConstants.TEMPERATURE, requestData.getMemberId()));
+        if (!bundle.getEntry().isEmpty()) {
+            Observation observation = (Observation) bundle.getEntry().getFirst().getResource();
+            pregnancyDetailsDTO.setTemperature(observation.getValueQuantity().getValue().doubleValue());
+        }
+    }
+
+    /**
+     * Set the pregnancy information in pregnancy details dto.
+     *
+     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} to set the diagnosis information
+     * @param requestData {@link RequestDTO} to fetch the pregnancy information.
+     */
+    private void setPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO, RequestDTO requestData) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY,
+                FhirConstants.PREGNANCY, requestData.getMemberId()));
+        if (!bundle.getEntry().isEmpty()) {
+            Observation observation = (Observation) bundle.getEntry().getFirst().getResource();
+            pregnancyConverter.convertObservationToPregnancyDetails(pregnancyDetailsDTO, observation);
+        }
+    }
+
+    /**
+     * Set the diagnosis information in pregnancy details dto.
+     *
+     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} to set the diagnosis information
+     * @param requestData {@link RequestDTO} to fetch the pregnancy information.
+     */
+    private void setDiagnosisInPregnancyDetailsDTO(PregnancyDetailsDTO pregnancyDetailsDTO, RequestDTO requestData) {
+        List<String> diagnosis = new ArrayList<>();
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PREGNANCY_CONDITION_QUERY,
+                FhirConstants.PREGNANCY, requestData.getMemberId()));
+        if (!bundle.getEntry().isEmpty()) {
+            Condition condition = (Condition) bundle.getEntry().getFirst().getResource();
+            for (CodeableConcept codeableConcept : condition.getCategory()) {
+                diagnosis.add(codeableConcept.getText());
+            }
+            pregnancyDetailsDTO.setDiagnosis(diagnosis);
+        }
+    }
 }

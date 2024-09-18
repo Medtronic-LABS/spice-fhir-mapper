@@ -1,10 +1,12 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
@@ -28,11 +30,14 @@ import java.util.Objects;
 public class BloodPressureConverter {
     private final FhirUtils fhirUtils;
 
-    @Autowired
-    public BloodPressureConverter(FhirUtils fhirUtils) {
-        this.fhirUtils = fhirUtils;
-    }
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
+    @Autowired
+    public BloodPressureConverter(FhirUtils fhirUtils,
+            FhirAssessmentMapper fhirAssessmentMapper) {
+        this.fhirUtils = fhirUtils;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+    }
     /**
      * Converts BpLogDTO to FHIR Observation entity.
      *
@@ -45,7 +50,7 @@ public class BloodPressureConverter {
         Observation observation = new Observation();
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_PRESSURE_KEY));
-
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(MetaCodeConstants.BLOOD_PRESSURE_KEY);
         if (Objects.nonNull(bpTakenTime)) {
             observation.setEffective(new DateTimeType(bpTakenTime));
         } else {
@@ -73,10 +78,9 @@ public class BloodPressureConverter {
             setBpLogDetails(observation, bpLogDTO);
         }
 
-        if (Boolean.TRUE.equals(bpLogDTO.getIsBeforeHtnDiagnosis())) {
-            observation.getCode().addCoding(
-                    fhirUtils.setCodes(MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE).getCoding().getFirst());
-        }
+        fhirAssessmentMapper.createObservationComponent(bpLogDTO.getIsBeforeHtnDiagnosis(), 
+            MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE, 
+            observation.getComponent());
         return observation;
     }
 

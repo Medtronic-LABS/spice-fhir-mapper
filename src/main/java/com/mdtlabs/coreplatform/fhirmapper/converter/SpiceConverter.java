@@ -187,10 +187,6 @@ public class SpiceConverter {
                     coding.getDisplay().equalsIgnoreCase(FhirConstants.RBS)) {
                 glucoseLogDTO.setGlucoseType(coding.getDisplay().toLowerCase());
             }
-            if (coding.getDisplay().equals(
-                    MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY)) {
-                glucoseLogDTO.setIsBeforeDiabetesDiagnosis(true);
-            }
         }
 
         if (Objects.nonNull(observation.getValueQuantity().getValue())) {
@@ -201,11 +197,11 @@ public class SpiceConverter {
 
         List<DiabetesDTO> diabetesDTOS = new ArrayList<>();
         for (Observation.ObservationComponentComponent component : observation.getComponent()) {
-            DiabetesDTO diabetesDTO = getDiabetesSymptom(component, glucoseLogDTO);
+                            DiabetesDTO diabetesDTO = getDiabetesSymptom(component, glucoseLogDTO);
 
-            if (Objects.nonNull(diabetesDTO.getName())) {
-                diabetesDTOS.add(diabetesDTO);
-            }
+                if (Objects.nonNull(diabetesDTO.getName())) {
+                    diabetesDTOS.add(diabetesDTO);
+                            }
         }
 
         if (Objects.nonNull(glucoseLogDTO.getHba1c())) {
@@ -253,6 +249,9 @@ public class SpiceConverter {
             case MetaCodeConstants.HBA1c -> {
                 glucoseLogDTO.setHba1c(component.getValueQuantity().getValue().doubleValue());
                 glucoseLogDTO.setHba1cUnit(component.getValueQuantity().getUnit());
+            }
+            case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY -> {
+                glucoseLogDTO.setIsBeforeDiabetesDiagnosis(Constants.YES.equals(component.getValueCodeableConcept().getText()) ? true : false);
             }
             default -> Logger.logInfo(component.getCode().getText());
         }
@@ -323,7 +322,8 @@ public class SpiceConverter {
                         bpLogDTO.setAvgSystolic(quantity.getValue().doubleValue());
                 case MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE ->
                         bpLogDTO.setAvgDiastolic(quantity.getValue().doubleValue());
-                default -> Logger.logInfo(codeText);
+                case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE ->
+                        bpLogDTO.setIsBeforeHtnDiagnosis(Constants.YES.equals(component.getValueCodeableConcept().getText()) ? true : false);                default -> Logger.logInfo(codeText);
             }
         }
 

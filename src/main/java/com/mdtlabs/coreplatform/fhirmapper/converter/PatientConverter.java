@@ -56,6 +56,7 @@ public class PatientConverter {
         }
         patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
+        patient.setActive(true);
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
             patient.setTelecom(new ArrayList<>());
@@ -89,6 +90,7 @@ public class PatientConverter {
     public Patient createPatientFromReletedPerson(RelatedPerson member) {
         Patient patient = new Patient();
         patient.setName(member.getName());
+        patient.setActive(true);
         patient.setIdentifier(member.getIdentifier());
         patient.setTelecom(member.getTelecom());
         patient.setBirthDate(member.getBirthDate());

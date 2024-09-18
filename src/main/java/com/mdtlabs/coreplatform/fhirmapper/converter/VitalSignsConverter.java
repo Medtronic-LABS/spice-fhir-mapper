@@ -5,6 +5,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Location;
@@ -58,7 +66,7 @@ public class VitalSignsConverter {
      */
     public Observation createOrUpdateVitalSigns(VitalSignsDTO vitalSignsDTO, Bundle bundle) {
         String searchVitalSigns = String.format(
-                Constants.SEARCH_RELATED_PERSON_VITAL_SIGNS,
+                Constants.SEARCH_RELATED_PERSON_VITAL_SIGNS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, FhirConstants.VITAL_SIGNS_IDENTIFIER,
                 vitalSignsDTO.getRelatedPersonId());
         Bundle vitalResponseBundle = restApiUtil.getBatchRequest(searchVitalSigns);
         Observation vitalSignsObservation = null;
@@ -88,7 +96,7 @@ public class VitalSignsConverter {
     private Observation createVitalSignsObservation(VitalSignsDTO vitalSignsDTO, Bundle bundle) {
         Observation vitalSignsObservation = new Observation();
         vitalSignsObservation.setStatus(Observation.ObservationStatus.FINAL);
-        vitalSignsObservation.addIdentifier().setSystem(FhirConstants.VITAL_SIGNS_SYSTEM_URL)
+        vitalSignsObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
                 .setValue(FhirConstants.VITAL_SIGNS_IDENTIFIER);
 
         if (Objects.nonNull(vitalSignsDTO.getRelatedPersonId())) {

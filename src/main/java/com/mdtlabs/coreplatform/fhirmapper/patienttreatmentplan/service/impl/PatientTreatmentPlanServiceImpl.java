@@ -101,7 +101,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         String url = StringUtil.concatString(String.valueOf(ResourceType.CarePlan), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
 
         CarePlan carePlan = new CarePlan();
-        carePlan.addIdentifier().setSystem(FhirIdentifierConstants.FREQUENCY_SYSTEM_URL).setValue("");
+        carePlan.addIdentifier().setSystem(FhirIdentifierConstants.CARE_PLAN_SYSTEM_URL).setValue(Constants.PATIENT_TREATMENT_PLAN);
         carePlan.setStatus(CarePlanStatus.ACTIVE);
         carePlan.setIntent(CarePlanIntent.PLAN);
         carePlan.setTitle(Constants.PATIENT_TREATMENT_PLAN_TITLE);

@@ -1520,5 +1520,20 @@ public class FhirAssessmentMapper {
         }
     }
 
+    /**
+     * Create Observation Component String and add.
+     *
+     * @param value      String value
+     * @param question   Question value
+     * @param components Observation Component
+     */
+    public void createObservationComponent(String question,
+                                           List<ObservationComponentComponent> components) {
+        if (!Objects.isNull(question)) {
+            ObservationComponentComponent observationComponent = createObservationComponent(question);
+            observationComponent.setCode(fhirUtils.createCodeableConcept(question));
+            components.add(observationComponent);
+        }
+    }
 }
 

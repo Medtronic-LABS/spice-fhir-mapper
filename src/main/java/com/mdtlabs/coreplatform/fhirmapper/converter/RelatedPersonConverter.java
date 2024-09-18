@@ -70,15 +70,6 @@ public class RelatedPersonConverter {
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
             relatedPerson.addTelecom(commonConverter.createContactPoint(bioDataDTO.getPhoneNumber(), bioDataDTO.getPhoneNumberCategory().toLowerCase()));
         }
-        if (Objects.nonNull(bioDataDTO.getPhoneNumber())
-                && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
-            relatedPerson.setTelecom(new ArrayList<>());
-            relatedPerson.addTelecom()
-                    .setSystem(ContactPoint.ContactPointSystem.PHONE)
-                    .setValue(bioDataDTO.getPhoneNumber())
-                    .setUse(this.commonConverter
-                            .getFhirPhoneNumberCategory(bioDataDTO.getPhoneNumberCategory().toLowerCase()));
-        }
 
         if (Objects.nonNull(bioMetricsDTO.getGender())) {
             Enumerations.AdministrativeGender gender = FhirConstants.GENDER_LIST.contains(bioMetricsDTO.getGender().toUpperCase())

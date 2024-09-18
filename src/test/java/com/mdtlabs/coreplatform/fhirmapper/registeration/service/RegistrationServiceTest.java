@@ -82,5 +82,5 @@ public class RegistrationServiceTest {
         response = registrationService.registerPatientAndMember(request);
         assertNotNull(response);
     }
-    
+
 }

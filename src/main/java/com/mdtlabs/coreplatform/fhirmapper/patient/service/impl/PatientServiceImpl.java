@@ -1476,7 +1476,7 @@ public class PatientServiceImpl implements PatientService {
         closeRmnchReferralTickets(requestDTO, bundle, null);
     }
 
-    /**
+    /** 
      * Close previous PNC Neonate details
      *
      * @param requestDTO Assessment Details
@@ -1677,7 +1677,8 @@ public class PatientServiceImpl implements PatientService {
                 Constants.SEARCH_RELATED_PERSON,
                 requestDTO.getId());
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
-        String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON,
+        String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, 
+                FhirConstants.VITAL_SIGNS_IDENTIFIER,
                 requestDTO.getId());
         Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
         spiceConverter.addBundleEntries(vitalResponsBundle, bundle);

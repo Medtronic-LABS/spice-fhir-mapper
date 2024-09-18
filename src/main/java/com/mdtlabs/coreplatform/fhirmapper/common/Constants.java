@@ -495,9 +495,9 @@ public class Constants {
     public static final String RELATED_PERSON_NOT_ENROLLED_FILTER = "&identifier:not=http://mdtlabs.com/patient-status|ENROLLED";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
    
-    public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=http://mdtlabs.com/ncdObervation|vitalsigns&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
+    public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
     public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from&_include=Observation:subject";
-    public static final String SEARCH_RELATED_PERSON_VITAL_SIGNS = "Observation?identifier=http://mdtlabs.com/ncdObervation|vitalsigns&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
+    public static final String SEARCH_RELATED_PERSON_VITAL_SIGNS = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
     public static final String SEARCH_RELATED_PERSON = "RelatedPerson?_id=%s&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link";
     public static final String SEARCH_RELATED_PERSONS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
     public static final String SEARCH_RELATED_PERSON_DETAILS_NAME = "RelatedPerson?name:contains=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
@@ -731,7 +731,26 @@ public class Constants {
 
     public static final String MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE = "medicalreviewvisit";
     public static final String KEY_ENCOUNTER_REFERENCE = "encounterReference";
-    public static final String NCD_MEDICAL_REVIEWED = "NCDMedicalReviewed";
+    public static final String NCD_MEDICAL_REVIEWED = "medicalReviewed";
+    public static final String NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE = "ncdmedicalreview";
+
+    public static final String KNOWN_DIABETES_PATIENT = "known";
+    public static final String HIGH = "High";
+    public static final String LOW = "Low";
+    public static final String MODERATE = "Moderate";
+    public static final String HIGHER_MODERATE = "Higher Moderate";
+    public static final String BOTH_MODERATE = "Both Moderate";
+    public static final String BOTH_HIGHER_MODERATE = "Both Higher Moderate";
+    public static final String GLUCOSE_MODERATE = "Glucose Moderate";
+
+    public static final String GENDER_MALE = "Male";
+    public static final String GENDER_FEMALE = "Female";
+
+    public static final String DIABETES_UNCONTROLLED_OR_POORLY_CONTROLLED = "Diabetes: Uncontrolled/Poorly controlled";
+    public static final String DIABETES_WELL_CONTROLLED = "Diabetes: Well-controlled";
+    public static final String PRE_DIABETES = "Pre-Diabetes";
+    public static final String VITAL_SIGNS = "vitalsigns";
+
 
     // threshold limits
     public static final int BP_THRESHOLD_SYSTOLIC = 140;
@@ -755,6 +774,11 @@ public class Constants {
     public static final String VALUE = "value";
     public static final String NAME = "name";
     public static final String SIGNATURE = "signature";
+    public static final String ASSESSMENT_TYPE_SCREENING = "screening";
+    public static final String ASSESSMENT_TYPE_ASSESSMENT = "assessment";
+    public static final String ASSESSMENT_TYPE_MEDICAL_REVIEW = "medicalreview";
+    public static final String RISK_LEVEL = "riskLevel";
+    public static final String PATIENT_TREATMENT_PLAN = "patienttreatementplan";
 
     private Constants() {
 

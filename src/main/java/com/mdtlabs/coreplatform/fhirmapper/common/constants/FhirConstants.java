@@ -102,6 +102,7 @@ public class FhirConstants {
     public static final String PHQ4_SCORE = "phq4Score";
     public static final String RISK_LEVEL = "riskLevel";
     public static final String RISK_MESSAGE = "riskMessage";
+    public static final String PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL = "http://mdtlabs.org/patient-diagnosis-status";
     public static final String PATIENT_STATUS_DIABETES_SYSTEM_URL = "http://mdtlabs.org/patient-status-diabetes";
     public static final String PATIENT_STATUS_HYPERTENSION_SYSTEM_URL = "http://mdtlabs.org/patient-status-hypertension";
 
@@ -109,4 +110,10 @@ public class FhirConstants {
     // gender
     public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");
     public static final String TEMPERATURE = "Temperature";
+
+    public static final String HTN_CONDITION = "htn";
+    public static final String DBM_CONDITION = "dbm";
+    public static final String MENTAL_HEALTH_CONDITION = "mentalHealth";
+    public static final String SUBSTANCE_DISORDER_CONDITION = "substanceDisorder";
+
 }

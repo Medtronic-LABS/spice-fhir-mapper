@@ -1,6 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -9,8 +13,10 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -105,5 +111,37 @@ public class EncounterConverter {
                 encounter.addClassHistory(classHistory);
             }
         }
+   }
+
+   /**
+    * Creates encounter with patient and member reference.
+
+    * @param patientReference
+    * @param memberReference
+    * @param systemeUrl
+    * @param value
+    * @param provenance
+    * @return Encounter
+    */
+   public Encounter createEncounter(String patientReference, String memberReference, String systemeUrl, String value, ProvenanceDTO provenance) {
+        Encounter encounter = new Encounter();
+        Date visitDate = new Date();
+        Period period = new Period();
+        period.setStart(visitDate);
+        encounter.setPeriod(period);
+        encounter.addIdentifier().setSystem(systemeUrl).setValue(value);
+
+        encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+            Constants.FORWARD_SLASH, provenance.getOrganizationId())));
+        encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
+
+        Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
+        encounterParticipantPerson.setIndividual(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
+        encounter.addParticipant(encounterParticipantPerson);
+
+        if (!Objects.isNull(patientReference)) {
+            encounter.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
+        }
+        return encounter;
    }
 }

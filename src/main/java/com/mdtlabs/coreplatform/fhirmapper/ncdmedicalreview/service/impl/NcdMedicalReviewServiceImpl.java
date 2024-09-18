@@ -1,0 +1,751 @@
+package com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.impl;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.apache.commons.lang3.StringUtils;
+import org.hl7.fhir.r4.model.Annotation;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.MedicationStatement;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.Bundle.BundleEntryComponent;
+import org.hl7.fhir.r4.model.Bundle.BundleType;
+import org.hl7.fhir.r4.model.Condition.ConditionStageComponent;
+import org.hl7.fhir.r4.model.Encounter;
+import org.modelmapper.Conditions;
+import org.hl7.fhir.r4.model.MedicationStatement.MedicationStatementStatus;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import com.ibm.icu.util.BuddhistCalendar;
+import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.RedRiskService;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ContinuousMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CurrentMedicationDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.InitialMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewMetaDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientObservationDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RedRiskDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
+
+import lombok.val;
+
+/**
+ * <p>
+ * This class is a service class to perform operation on iccm medical review
+ * operations.
+ * </p>
+ *
+ * @author Karthick M created on Sep 01, 2024
+ */
+@Service
+public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
+
+    private FhirUtils fhirUtils;
+
+    private RestApiUtil restApiUtil;
+
+    private FhirAssessmentMapper fhirAssessmentMapper;
+
+    private RedRiskService redRiskService;
+
+    private PatientConverter patientConverter;
+
+    private CommonConverter commonConverter;
+
+    private PatientStatusConverter patientStatusConverter;
+
+    private EncounterConverter encounterConverter;
+
+    private PatientVisitService patientVisitService;
+
+    private VitalSignsConverter vitalSignsConverter;
+
+    @Autowired
+    public NcdMedicalReviewServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, FhirAssessmentMapper fhirAssessmentMapper, RedRiskService redRiskService,
+                PatientConverter patientConverter, CommonConverter commonConverter, PatientStatusConverter patientStatusConverter,
+                EncounterConverter encounterConverter, PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter) {
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.redRiskService = redRiskService;
+        this.patientConverter = patientConverter;
+        this.commonConverter = commonConverter;
+        this.patientStatusConverter = patientStatusConverter;
+        this.encounterConverter = encounterConverter;
+        this.patientVisitService = patientVisitService;
+        this.vitalSignsConverter = vitalSignsConverter;
+    }
+
+    private static final String GET_PATIENT_BY_ID = "Patient?_id=%s";
+    private static final String GET_PATIENT_DIAGNOSIS = "Condition?identifier=%s|&subject=Patient/%s";
+    public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s|%s";
+    private static final String GET_PATIENT_ASSESSMENT = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_include=Observation:derived-from";
+    private static final String GET_ENCOUNTER_DETAILS = "Encounter/%s/$everything";
+    private static final String GET_RELATED_PERSON = "RelatedPerson?_id=%s";
+
+    /**
+     * {@inheritDoc}
+     */
+    public Map<String, String> createNcdMedicalReview(NCDMedicalReviewDTO request) {
+        fhirUtils.initiateCodesMap();
+        Bundle transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
+        Patient patient = null;
+        String visitId = request.getEncounterReference();
+        if (Objects.isNull(request.getPatientReference())) {
+            patient = createPatient(request, transactionBundle);
+        } else {
+            Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientReference()));
+            if (!bundle.isEmpty()) {
+                patient = (Patient) bundle.getEntry().getFirst().getResource();
+            } else {
+                throw new SpiceValidation(1000);
+            }
+        }
+        createEncounter(request, transactionBundle);
+        if (!Objects.isNull(request.getInitialMedicalReview())) {
+            createInitialEncounter(request, transactionBundle, patient);
+        } 
+        if (!Objects.isNull(request.getContinuousMedicalReview())) {
+            createContinuousMedicalReview(request, transactionBundle);
+        }
+        Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, false, true, false, request.getPatientReference());
+        updatePatientStatus(patient, transactionBundle, request.getProvenance());
+        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
+                    Bundle.HTTPVerb.PUT, encounter, transactionBundle, request.getProvenance());
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, String> response = new HashMap<>();
+        Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        response.put(Constants.KEY_ENCOUNTER_REFERENCE, !Objects.isNull(fhirResponse.get(String.valueOf(ResourceType.Encounter)))
+        && !fhirResponse.get(String.valueOf(ResourceType.Encounter)).isEmpty()
+        ? fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst()
+        : fhirUtils.getIdFromReference(request.getEncounterReference()));
+
+        response.put(Constants.KEY_PATIENT_REFERENCE, !Objects.isNull(fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+        !fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+        fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+        fhirUtils.getIdFromReference(request.getPatientReference()));
+        return response;
+
+    }
+
+    private void updatePatientStatus(Patient patient, Bundle transactionBundle, ProvenanceDTO provenance) {
+        patient.getIdentifier().stream().forEach(identifier -> {
+        if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()))
+            identifier.setValue("Medicalreview");
+        });
+        if (Objects.nonNull(patient.getId())) {
+            String id = fhirUtils.getIdFromHistoryUrl(patient.getId());
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id),
+            StringUtil.concatString(Constants.FHIR_BASE_URL, id),
+            Bundle.HTTPVerb.PUT, patient, transactionBundle, provenance);
+        } 
+
+    }
+
+    /**
+     * Creates encounter for medical review.
+     * 
+     * @param request
+     * @param transcationBundle
+     * @return encounter fullUrl
+     */
+    private String createEncounter(NCDMedicalReviewDTO request, Bundle transcationBundle){
+        Encounter encounter = encounterConverter.createEncounter(request.getPatientReference(), request.getMemberReference(), FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, 
+            Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, request.getProvenance());
+        encounter.setPartOf(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
+        String uuid = fhirUtils.getUniqueId();
+        String id = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                    Constants.FORWARD_SLASH,
+                    Constants.FHIR_BASE_URL,
+                    uuid);
+        request.setEncounterReference(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid));
+        fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),Bundle.HTTPVerb.POST,
+                encounter,
+                transcationBundle,
+                request.getProvenance());
+        return StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        
+    }
+
+    /**
+     * Creates initial encounter.
+     * 
+     * @param request
+     * @param transactionBundle
+     * @param patient
+     */
+    public void createInitialEncounter(NCDMedicalReviewDTO request, Bundle transactionBundle, Patient patient) {
+        boolean isEnrolled = patient.getIdentifier().stream().anyMatch(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())
+            && Constants.ENROLLED.equals(identifier.getValue()));
+
+        List<Condition> exisitingPatientDiagnosis = getPatientDiagnosis(request.getPatientReference());
+        PatientStatusDTO patientStatusDTO = constructPatientDiagnosis(exisitingPatientDiagnosis); 
+        if (!Objects.isNull(request.getInitialMedicalReview().getDiagnosis())){
+            request.getInitialMedicalReview().getDiagnosis().setProvenance(request.getProvenance());
+            request.getInitialMedicalReview().getDiagnosis().setPatientId(request.getPatientReference());
+            request.getInitialMedicalReview().getDiagnosis().setEncounterReference(request.getEncounterReference());
+            createPatientDiagnosis(exisitingPatientDiagnosis, request.getInitialMedicalReview().getDiagnosis() , transactionBundle);
+        }
+
+        if (isEnrolled) {
+            int comorbiditiesCount = Constants.ZERO;
+            String diabetesDiagControlledType = Constants.EMPTY_STRING;
+            String diabetesPatientType = Constants.EMPTY_STRING;
+
+            if (!Objects.isNull(request.getInitialMedicalReview().getComorbidities())) {
+                comorbiditiesCount = setComorbiditiesCount(request.getInitialMedicalReview().getComorbidities(), comorbiditiesCount);
+            }
+                      
+            if (!Objects.isNull(request.getInitialMedicalReview().getDiagnosis())) {
+                diabetesDiagControlledType = request.getInitialMedicalReview().getDiagnosis().getNcdPatientStatus().getDiabetesControlledType();
+                diabetesPatientType = request.getInitialMedicalReview().getDiagnosis().getNcdPatientStatus().getDiabetesStatus();
+            } else  {
+                if (!Objects.isNull(patientStatusDTO)) {
+                    diabetesDiagControlledType = patientStatusDTO.getNcdPatientStatus().getDiabetesControlledType();
+                    diabetesPatientType = patientStatusDTO.getNcdPatientStatus().getDiabetesStatus();
+                }
+            }
+            String riskLevel = redRiskService.getPatientRiskLevel(new RedRiskDTO(comorbiditiesCount, diabetesDiagControlledType, 
+                    diabetesPatientType, getPatientAssessmentDetails(request.getMemberReference(), patient)));   
+             
+            createRiskLevel(riskLevel, request, transactionBundle);           
+        }
+        createInitialMedicalReview(request, transactionBundle);
+    }
+
+    /**
+     * Creates initial medical review.
+     * 
+     * @param request
+     * @param bundle
+     */
+    private void createInitialMedicalReview(NCDMedicalReviewDTO request, Bundle bundle) {
+        InitialMedicalReviewDTO initialMedicalReview = request.getInitialMedicalReview();
+        createCurrentMedication(initialMedicalReview.getCurrentMedications(), request, bundle);
+        createComorbidity(initialMedicalReview.getComorbidities(), request, bundle);
+        createComplications(initialMedicalReview.getComplications(), request, bundle);
+        createLifestyle(initialMedicalReview.getLifestyle(), request, bundle);
+    }
+
+    /**
+     * <p>
+     * Sets comorbidities count by medical review dto.
+     * </p>
+     *
+     * @param medicalReview - medical review dto
+     * @param comorbiditiesCount - comorbidities count
+     * @return int - count
+     */
+    private int setComorbiditiesCount(Set<MedicalReviewMetaDTO> comorbidities, int comorbiditiesCount) {
+        comorbiditiesCount = comorbidities.stream()
+                .filter(comorbidity -> Objects.isNull(comorbidity.isOther())
+                        && comorbidity.getValue().isBlank())
+                .toList().size();
+        
+        return comorbiditiesCount;
+    }
+
+    /**
+     * Creates continuous medical review.
+     * 
+     * @param request medical review request.
+     * @param bundle transcation bundle.
+     */
+    private void createContinuousMedicalReview(NCDMedicalReviewDTO request, Bundle bundle) {
+        ContinuousMedicalReviewDTO continuousMedicalReview = request.getContinuousMedicalReview();
+        createComorbidity(continuousMedicalReview.getComorbidities(), request, bundle);
+        createComplications(continuousMedicalReview.getComplications(), request, bundle);
+        createPhysicalExaminations(continuousMedicalReview.getPhysicalExams(), continuousMedicalReview.getPhysicalExamComments(), request, bundle);
+        createComplaints(continuousMedicalReview.getComplaints(), continuousMedicalReview.getComplaintComments(), request, bundle);
+        createClinicalNotes(continuousMedicalReview.getClinicalNote(), request, bundle);
+
+    }
+
+    /**
+     * Creates condition.
+     * @param conditionName
+     * @param identifierValue
+     * @param request
+     * @param bundle
+     */
+    private void createCondition(String conditionName, String identifierValue, NCDMedicalReviewDTO request,
+                Bundle bundle) {
+        Condition condition = new Condition();
+        condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_TYPE_SYSTEM_URL).setValue(identifierValue);
+        condition.setCode(fhirUtils.createCodeableConcept(conditionName));
+        CodeableConcept codeableConcept = new CodeableConcept();
+        Coding coding = new Coding(Constants.CONDITION_CLINCAL_STATUS_SYSTEM, Constants.CLINCAL_STATUS_CODE_ACTIVE, Constants.CLINCAL_STATUS_DISPLAY_ACTIVE);
+        codeableConcept.setCoding(List.of(coding));
+        condition.setClinicalStatus(codeableConcept);
+        condition.setRecordedDate(new Date());
+        condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, request.getPatientReference()));
+        condition.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
+        condition.setAsserter(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, request.getMemberReference()));
+        String uuid = fhirUtils.getUniqueId();
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, request.getProvenance());      
+    }
+
+    /**
+     * Creates medication statement.
+     * 
+     * @param medicationName
+     * @param identifierValue
+     * @param request
+     * @param bundle
+     * @return MedicationStatement
+     */
+    private MedicationStatement createMedicationStatement(String medicationName, String identifierValue, NCDMedicalReviewDTO request, Bundle bundle) {
+        MedicationStatement medicationStatement = new MedicationStatement();
+        medicationStatement.addIdentifier().setSystem(FhirIdentifierConstants.MEDICATION_STATEMENT_TYPE_SYSTEM_URL).setValue(identifierValue);
+        medicationStatement.setMedication(fhirUtils.createCodeableConcept(medicationName));
+        medicationStatement.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, request.getPatientReference()));
+        medicationStatement.setStatus(MedicationStatementStatus.ACTIVE);
+        medicationStatement.setContext(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
+        String uuid = fhirUtils.getUniqueId();
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.MedicationStatement), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, medicationStatement, bundle, request.getProvenance());
+
+        return medicationStatement;  
+    }
+
+    /**
+     * Creates observation for medical reviews.
+     * 
+     * @param observationName
+     * @param request
+     * @return Observation
+     */
+    private Observation createObservation(String observationName, NCDMedicalReviewDTO request) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(observationName);
+        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        observation.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
+        observation.getEffectiveDateTimeType().setValue(new Date());
+        observation.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, request.getPatientReference()));
+        observation.addPerformer(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, request.getMemberReference()));
+        observation.setCode(fhirUtils.setCodes(observationName));
+        return observation;
+    }
+
+    /**
+     * Adds observation to bundle.
+     * 
+     * @param observation
+     * @param bundle
+     * @param provenance
+     * @return String 
+     */
+    private String addObservationToBundle(Observation observation, Bundle bundle, ProvenanceDTO provenance) {
+        String uuid = fhirUtils.getUniqueId();
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, provenance);
+        return fullUrl;
+    }
+
+    /**
+     * Creates currend medication.
+     * 
+     * @param currentMedication
+     * @param request
+     * @param bundle
+     */
+    private void createCurrentMedication(CurrentMedicationDetailsDTO currentMedication, NCDMedicalReviewDTO request, Bundle bundle)  {
+        if (!Objects.isNull(currentMedication)
+                && (!Objects.isNull(currentMedication.getMedications()))
+                && !currentMedication.getMedications().isEmpty()) {
+
+            Observation observation = createObservation(MetaCodeConstants.CURRUNT_MEDICATION, request);
+
+            CurrentMedicationDetailsDTO currentMedicationDetails = request.getInitialMedicalReview().getCurrentMedications();
+            List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+            fhirAssessmentMapper.createObservationComponent(currentMedicationDetails.isAdheringCurrentMed(),
+                    MetaCodeConstants.IS_ADHERING_CURRENT_MEDICATION, componentComponents);
+            fhirAssessmentMapper.createObservationComponent(currentMedicationDetails.isDrugAllergies(),
+                    MetaCodeConstants.IS_DRUG_ALLERGIES, componentComponents);
+            fhirAssessmentMapper.createObservationComponent(currentMedicationDetails.getAdheringMedComment(),
+                    MetaCodeConstants.ADHERING_MEDICATION_COMMENT, componentComponents);
+            fhirAssessmentMapper.createObservationComponent(currentMedicationDetails.getAllergiesComment(), MetaCodeConstants.ALLERGIES_COMMENT,
+                    componentComponents);
+            observation.setComponent(componentComponents);
+            String observationUrl =  addObservationToBundle(observation, bundle, request.getProvenance());
+            currentMedicationDetails.getMedications().stream().forEach(medication -> {
+                MedicationStatement medicationStatement = createMedicationStatement(medication, MetaCodeConstants.CURRUNT_MEDICATION, request, bundle);
+                medicationStatement.addReasonReference(fhirUtils.getReferenceUrl(ResourceType.Observation, observationUrl));
+            });
+        }
+    
+    }
+
+    /**
+     * Creates patient lifestyle.
+     * 
+     * @param lifestyles
+     * @param request
+     * @param bundle
+     */
+    private void createLifestyle(Set<MedicalReviewMetaDTO> lifestyles, NCDMedicalReviewDTO request, Bundle bundle) {
+        if (!Objects.isNull(lifestyles) && !lifestyles.isEmpty()) {
+            Observation observation = createObservation(MetaCodeConstants.LIFESTYLE, request);
+            List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+            for (MedicalReviewMetaDTO lifestyle : lifestyles) {
+                fhirAssessmentMapper.createObservationComponent( lifestyle.getAnswer().getValue(), 
+                    lifestyle.getValue(),  componentComponents);
+                if (!StringUtils.isEmpty(lifestyle.getComments())) {
+                    observation.addNote(new Annotation().setText(lifestyle.getValue() + Constants.HIGHFIN + lifestyle.getComments()));
+                }
+            }
+            observation.setComponent(componentComponents);
+            String uuid = fhirUtils.getUniqueId();
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+            String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, request.getProvenance());
+        }
+    }
+
+    /**
+     * Creates patient comorbidity.
+     * 
+     * @param comorbidities
+     * @param request
+     * @param bundle
+     */
+    private void createComorbidity(Set<MedicalReviewMetaDTO> comorbidities, NCDMedicalReviewDTO request, Bundle bundle) {
+        if (!Objects.isNull(comorbidities)
+                && !comorbidities.isEmpty()) {
+                comorbidities.stream().forEach(comobidity -> {
+                    createCondition(comobidity.getValue(), MetaCodeConstants.COMORBIDITIES, request, bundle);
+            }); 
+        }
+    }
+
+    /**
+     * Creates patient complications.
+     * 
+     * @param complications
+     * @param request
+     * @param bundle
+     */
+    private void createComplications(Set<MedicalReviewMetaDTO> complications, NCDMedicalReviewDTO request, Bundle bundle) {
+        if (!Objects.isNull(complications)
+                && !complications.isEmpty()) {
+            complications.stream().forEach(complication -> {
+                createCondition(complication.getValue(), MetaCodeConstants.COMPLICATIONS, request, bundle);
+            });
+        }
+    }
+
+    /**
+     * Creats patient complaints.
+     * 
+     * @param complaints
+     * @param notes
+     * @param request
+     * @param bundle
+     */
+    private void createComplaints(Set<MedicalReviewMetaDTO> complaints, String notes, NCDMedicalReviewDTO request, Bundle bundle) {
+        if (!Objects.isNull(complaints)
+                && !complaints.isEmpty()) {
+            Observation observation = createObservation(MetaCodeConstants.COMPLAINTS, request);
+            List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+            for (MedicalReviewMetaDTO complaint : complaints) {
+                fhirAssessmentMapper.createObservationComponent(complaint.getValue(), 
+                     componentComponents);
+            }
+            observation.setNote(List.of(new Annotation().setText(notes)));
+            observation.setComponent(componentComponents);
+            addObservationToBundle(observation, bundle, request.getProvenance());
+        }
+    }
+
+    /**
+     * Creates patient physical examinations.
+     * 
+     * @param physicalExaminations
+     * @param notes
+     * @param request
+     * @param bundle
+     */
+    private void createPhysicalExaminations(Set<MedicalReviewMetaDTO> physicalExaminations, String notes, NCDMedicalReviewDTO request, Bundle bundle) {
+
+        if (!Objects.isNull(physicalExaminations)
+                    && !physicalExaminations.isEmpty()) {
+            Observation observation = createObservation(MetaCodeConstants.PHYSICAL_EXAMINATION, request);
+            List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+            for (MedicalReviewMetaDTO physicalExamination : physicalExaminations) {
+                fhirAssessmentMapper.createObservationComponent(physicalExamination.getValue(), 
+                    componentComponents);
+            }
+            observation.setNote(List.of(new Annotation().setText(notes)));
+            observation.setComponent(componentComponents);
+            addObservationToBundle(observation, bundle, request.getProvenance());
+        }
+    }
+
+     /**
+     * Creates notes mapping.
+     *
+     * @param title Notes Title
+     * @param notes Notes Value
+     * @return Observation
+     */
+    public void createClinicalNotes(String clinicalNotes, NCDMedicalReviewDTO request, Bundle bundle) {
+        Observation observation = createObservation(MetaCodeConstants.CLINICAL_NOTES, request);
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.setText(clinicalNotes);
+        observation.setValue(codeableConcept);
+        addObservationToBundle(observation, bundle, request.getProvenance());
+    }
+
+
+    /**
+     * Gets patient assessment details.
+     * 
+     * @param memberReference
+     * @return PatientObservationDetails
+     */
+    private PatientObservationDetails getPatientAssessmentDetails(String memberReference, Patient patient) {
+        Bundle patientObservationBundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_ASSESSMENT, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, FhirConstants.VITAL_SIGNS_IDENTIFIER, memberReference));
+        PatientObservationDetails patientObservationDetails = new PatientObservationDetails();
+        if (!patientObservationBundle.getEntry().isEmpty()) {
+            for (BundleEntryComponent entryComponent : patientObservationBundle.getEntry()) {
+                if (entryComponent.getResource() instanceof Observation) {
+                    Observation observation = (Observation) entryComponent.getResource();
+                    if (MetaCodeConstants.OBSERVATION_BP_LOG.equals(observation.getCode().getText())) {
+                        observation.getComponent().stream().forEach(component -> {
+                            if (MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText())) {
+                                patientObservationDetails.setAvgDiastolic(component.getValueQuantity().getValue().doubleValue());
+                            } else if (MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText())) {
+                                patientObservationDetails.setAvgSystolic(component.getValueQuantity().getValue().doubleValue());
+                            }
+                        });
+                    } else if (MetaCodeConstants.HEIGHT_KEY.equals(observation.getCode().getText())) {
+                        patientObservationDetails.setHeight(observation.getValueQuantity().getValue().doubleValue());
+                    } else if (MetaCodeConstants.WEIGHT_KEY.equals(observation.getCode().getText())) {
+                        patientObservationDetails.setWeight(observation.getValueQuantity().getValue().doubleValue());
+                    } else if (MetaCodeConstants.BMI_KEY.equals(observation.getCode().getText())) {
+                        patientObservationDetails.setBmi(observation.getValueQuantity().getValue().doubleValue());
+                    } else if (MetaCodeConstants.BLOOD_GLUCOSE_KEY.equals(observation.getCode().getText())) {
+                        patientObservationDetails.setGlucoseValue(observation.getValueQuantity().getValue().doubleValue());
+                        patientObservationDetails.setGlucoseType(observation.getCode().getCodingFirstRep().getDisplay());          
+                    } 
+                }
+
+            }
+        }
+        patientObservationDetails.setGender(patient.getGenderElement().toString());
+        return patientObservationDetails;
+    }
+
+    /**
+     * Gets NCD medical review summary.
+     * 
+     * @param request
+     * @return NcdMedicalReviewResponse
+     */
+    public NcdMedicalReviewResponse ncdMedicalReviewSummary(MedicalReviewRequestDTO request) {
+        fhirUtils.initiateCodesMap();
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_ENCOUNTER_DETAILS, request.getEncounterReference()));
+
+        NcdMedicalReviewResponse response = new NcdMedicalReviewResponse();
+        if (!bundle.getEntry().isEmpty()) {
+            bundle.getEntry().forEach(resource -> {
+                System.out.println(resource);
+                if (resource.getResource() instanceof Observation) {
+                    Observation observation = (Observation) resource.getResource();
+                    
+                    if (observation.getCode().getText().equals(MetaCodeConstants.PHYSICAL_EXAMINATION)) {
+                        response.setPhysicalExams(getComponentValuesFromObservation(observation));
+                        response.setPhysicalExamComments(Objects.isNull(observation.getNote()) ? null : observation.getNote().getFirst().getText());
+                    } else if (observation.getCode().getText().equals(MetaCodeConstants.COMPLAINTS)) {
+                        response.setComplaints(getComponentValuesFromObservation(observation));
+                        response.setCompliantComments(Objects.isNull(observation.getNote()) ? null : observation.getNote().getFirst().getText());
+                    } else if (observation.getCode().getText().equals(MetaCodeConstants.CLINICAL_NOTES)) {
+                        response.setClinicalNote(observation.getValueCodeableConcept().getText());
+                    }
+                }
+                if (resource.getResource() instanceof Condition) {
+                    Condition condition = (Condition) resource.getResource();
+                    if (condition.getIdentifier().stream().anyMatch(id -> id.getValue().equals(MetaCodeConstants.COMORBIDITIES))) {
+                        response.getComorbities().add(fhirUtils.getText(condition.getCode().getText()));
+                    } else if (condition.getIdentifier().stream().anyMatch(id -> id.getValue().equals(MetaCodeConstants.COMPLICATIONS))) {
+                        response.getComplications().add(fhirUtils.getText(condition.getCode().getText()));
+                    }
+                }
+            });
+        }
+        return response;
+    }
+
+    /**
+     * Get Signs from Observation
+     *
+     * @param observation Observation Object
+     * @return List of signs
+     */
+    private List<String> getComponentValuesFromObservation(Observation observation) {
+        return observation.getComponent()
+                .stream()
+                .map(component -> Objects.isNull(fhirUtils.getText(component.getCode().getText())) ?  component.getCode().getText() : fhirUtils.getText(component.getCode().getText()))
+                .collect(Collectors.toList());
+    }
+
+    private Patient createPatient(NCDMedicalReviewDTO request, Bundle transctionBundle) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_RELATED_PERSON, request.getMemberReference())); 
+        Patient patient = null;
+        if (!bundle.isEmpty()) {
+            RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
+            patient = patientConverter.createPatientFromReletedPerson(relatedPerson);
+            String uuid = fhirUtils.getUniqueId();
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+            String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transctionBundle, request.getProvenance());  
+            request.setPatientReference(fullUrl);        
+        }
+        return patient;
+    }
+
+    /**
+     * Creates risk level.
+     * 
+     * @param riskLevel
+     * @param request
+     * @param bundle
+     */
+    private void createRiskLevel(String riskLevel, NCDMedicalReviewDTO request, Bundle bundle) {
+        Observation riskObservation = commonConverter.createRiskLevelObservation(riskLevel, request.getEncounterReference(), 
+            request.getPatientReference(), request.getMemberReference());
+        String fullUrl = addObservationToBundle(riskObservation, bundle, request.getProvenance());
+    }
+
+    /**
+     * 
+     * @param patientReference
+     * @return
+     */
+    private List<Condition> getPatientDiagnosis(String patientReference) {
+        List<Condition> conditions = new ArrayList<>();
+        String url = String.format(GET_PATIENT_DIAGNOSIS,FhirConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, patientReference);
+        Bundle resultBundle  = restApiUtil.getBatchRequest(url);
+        if (!resultBundle.isEmpty()) {
+            conditions = resultBundle.getEntry().stream().map(entry -> (Condition) entry.getResource()).toList();
+        }
+        return conditions;
+    }
+
+    private PatientStatusDTO constructPatientDiagnosis(List<Condition> conditions) {
+        PatientStatusDTO patientStatus = new PatientStatusDTO();
+        if (!conditions.isEmpty()) {
+            conditions.stream().forEach(condition -> {
+                if (condition.getIdentifier().stream().anyMatch(identifer -> Constants.HYPERTENSION.equals(identifer.getValue()))) {
+                    if (Objects.isNull(patientStatus.getNcdPatientStatus())) {
+                        patientStatus.setNcdPatientStatus(new NcdPatientStatus());
+                    }
+                    patientStatus.getNcdPatientStatus().setHypertensionStatus(condition.getVerificationStatus().getText());
+                    patientStatus.getNcdPatientStatus().setHypertensionYearOfDiagnosis(condition.getOnsetStringType().getValue());
+                } else if (condition.getIdentifier().stream().anyMatch(identifer -> Constants.DIABETES.equals(identifer.getValue()))) {
+                    if (Objects.isNull(patientStatus.getNcdPatientStatus())) {
+                        patientStatus.setNcdPatientStatus(new NcdPatientStatus());
+                    }
+                    patientStatus.getNcdPatientStatus().setDiabetesStatus(condition.getVerificationStatus().getText());
+                    patientStatus.getNcdPatientStatus().setDiabetesControlledType(condition.getSeverity().getText());
+                    patientStatus.getNcdPatientStatus().setDiabetesYearOfDiagnosis(condition.getOnsetStringType().getValue());  
+                    patientStatus.getNcdPatientStatus().setDiabetesDiagnosis(condition.getCode().getText());
+                }
+            });
+        }
+        return patientStatus;
+    }
+
+    private void createPatientDiagnosis(List<Condition> conditions, PatientStatusDTO patientStatusDTO, Bundle bundle) {
+        List<Condition> transcationCondition = new ArrayList<>();
+        if (!Objects.isNull(conditions) && !conditions.isEmpty()) {
+            conditions.stream().forEach(condition -> {
+                if (condition.getIdentifier().stream().anyMatch(identifer -> Constants.HYPERTENSION.equals(identifer.getValue()))) {
+                    Condition hypertensionCondition = patientStatusConverter.createHypertensionStatus(patientStatusDTO, condition);
+                    transcationCondition.add(hypertensionCondition);
+                } else if (condition.getIdentifier().stream().anyMatch(identifer -> Constants.DIABETES.equals(identifer.getValue()))) {
+
+                    Condition diabetesCondition = patientStatusConverter.createDiabetesStatus(patientStatusDTO, condition);
+                    transcationCondition.add(diabetesCondition);
+                }
+            });         
+        } else {
+            Condition condition =  patientStatusConverter.createHypertensionStatus(patientStatusDTO, null);
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientId()));
+            condition.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, patientStatusDTO.getEncounterReference()));
+            transcationCondition.add(condition);
+            condition = patientStatusConverter.createDiabetesStatus(patientStatusDTO, null);
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientId()));
+            condition.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, patientStatusDTO.getEncounterReference()));
+            transcationCondition.add(condition);
+        }
+        if (!transcationCondition.isEmpty()) {
+            transcationCondition.stream().forEach(condition -> {
+                if (Objects.nonNull(condition.getId())) {
+                    String id = fhirUtils.getIdFromHistoryUrl(condition.getId());
+                    fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, id),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, id),
+                    Bundle.HTTPVerb.PUT, condition, bundle, patientStatusDTO.getProvenance());
+                } else {
+                    String uuid = fhirUtils.getUniqueId();
+                    String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+                    String url = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+                    fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, patientStatusDTO.getProvenance());      
+                }
+            });
+        }
+    }
+}
+

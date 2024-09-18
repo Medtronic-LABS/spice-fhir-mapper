@@ -24,6 +24,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientVisitDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
 /**
@@ -40,10 +41,13 @@ public class PatientVisitServiceImpl implements PatientVisitService {
 
     private RestApiUtil restApiUtil;
 
+    private EncounterConverter encounterConverter;
+
     @Autowired
-    public PatientVisitServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil) {
+    public PatientVisitServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, EncounterConverter encounterConverter) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
+        this.encounterConverter = encounterConverter;
     }
 
     private static final String  VISIT_ENCOUNTER = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&date=ge%s&date=le%s";
@@ -65,32 +69,10 @@ public class PatientVisitServiceImpl implements PatientVisitService {
                     Constants.FORWARD_SLASH,
                     Constants.FHIR_BASE_URL,
                     uuid);
-            Encounter encounter = new Encounter();
-            Date visitDate = new Date();
-            Period period = new Period();
-            period.setStart(visitDate);
-            encounter.setPeriod(period);
-            encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE);
-
-            encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                Constants.FORWARD_SLASH, patientVisit.getProvenance().getOrganizationId())));
-            encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-
-            Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
-            encounterParticipantPerson.setIndividual(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, patientVisit.getMemberReference()));
-            encounter.addParticipant(encounterParticipantPerson);
-
-            if (!Objects.isNull(patientVisit.getPatientReference())) {
-                encounter.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientVisit.getPatientReference()));
-            } 
-            if (!Objects.isNull(patientVisit.getLatitude()) && !Objects.isNull(patientVisit.getLongitude())) {
-                Encounter.EncounterLocationComponent component = new Encounter.EncounterLocationComponent();
-                Location location = new Location();
-                location.getPosition().setLatitude(patientVisit.getLatitude());
-                location.getPosition().setLongitude(patientVisit.getLongitude());
-                component.setLocation(new Reference(location));
-                encounter.addLocation(component);
-            }
+            
+            Encounter encounter = encounterConverter.createEncounter(patientVisit.getPatientReference(), patientVisit.getMemberReference(), 
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, patientVisit.getProvenance());
+            
             fhirUtils.setBundle(id,
                     StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
                     Bundle.HTTPVerb.POST,
@@ -99,7 +81,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
                     patientVisit.getProvenance());
             ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transcationBundle));
             Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-            return Map.of(Constants.ID, fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst());
+            return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst());
 
         } else {
             Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
@@ -129,7 +111,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
             }
             if (isMedicalReview) {
                 if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL))) {
-                    encounter.addIdentifier().setSystem(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL).setValue(Constants.NCD_MEDICAL_REVIEWED);
+                    encounter.addIdentifier().setSystem(FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL).setValue(Constants.NCD_MEDICAL_REVIEWED);
                 }
             }
             encounter.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));

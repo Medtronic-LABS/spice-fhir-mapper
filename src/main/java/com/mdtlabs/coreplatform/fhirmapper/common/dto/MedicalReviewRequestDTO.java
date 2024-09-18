@@ -25,4 +25,6 @@ public class MedicalReviewRequestDTO {
     private String childId;
 
     private String motherId;
+
+    private String encounterReference;
 }

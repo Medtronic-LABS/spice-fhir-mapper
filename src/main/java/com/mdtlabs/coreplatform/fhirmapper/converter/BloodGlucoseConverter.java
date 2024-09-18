@@ -15,11 +15,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 
 /**
  * <p>
@@ -34,10 +36,15 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 public class BloodGlucoseConverter {
     private final FhirUtils fhirUtils;
 
+    private final FhirAssessmentMapper fhirAssessmentMapper;
+
     @Autowired
-    public BloodGlucoseConverter(FhirUtils fhirUtils) {
+    public BloodGlucoseConverter(FhirUtils fhirUtils,
+            FhirAssessmentMapper fhirAssessmentMapper) {
         this.fhirUtils = fhirUtils;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
     }
+
 
 
     /**
@@ -52,7 +59,8 @@ public class BloodGlucoseConverter {
         glucoseLogObservation.setStatus(Observation.ObservationStatus.FINAL);
         DateTimeType effectiveDateTime;
         String loincCode = null;
-
+        glucoseLogObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(MetaCodeConstants.BLOOD_GLUCOSE_KEY);
+        glucoseLogObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE_KEY));
         if (Objects.nonNull(glucoseLogDTO.getGlucoseType())) {
             if (FhirConstants.FBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
                 loincCode = FhirConstants.FBS_LOINC_CODE;
@@ -65,8 +73,6 @@ public class BloodGlucoseConverter {
                     .setCode(loincCode)
                     .setDisplay(glucoseLogDTO.getGlucoseType());
         }
-        glucoseLogObservation.getCode().addCoding(
-                fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE_KEY).getCoding().get(0));
         Quantity glucoseQuantity = new Quantity();
         glucoseQuantity.setValue(glucoseLogDTO.getGlucoseValue());
         glucoseQuantity.setUnit(glucoseLogDTO.getGlucoseUnit());
@@ -89,10 +95,8 @@ public class BloodGlucoseConverter {
             glucoseLogObservation.addComponent(lastMealTimeObservation);
         }
 
-        if (Boolean.TRUE.equals(glucoseLogDTO.getIsBeforeDiabetesDiagnosis())) {
-            glucoseLogObservation.getCode().addCoding(new Coding()
-                    .setDisplay(MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY));
-        }
+        fhirAssessmentMapper.createObservationComponent(glucoseLogDTO.getIsBeforeDiabetesDiagnosis(), 
+            MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY, glucoseLogObservation.getComponent());
 
         if (Objects.nonNull(glucoseLogDTO.getDiabetes())) {
             setDiabetesSymptoms(glucoseLogObservation, glucoseLogDTO);

@@ -208,4 +208,25 @@ public class MetaCodeConstants {
     public static final String DID_NOT_TAKE_ANY_MEDICATION = "Didn’t take any medication";
     public static final String DID_NOT_TAKE_ANY_MEDICATION_KEY = "didNotTakeAnyMedication";
     public static final String RISK_LEVEL_KEY = "riskLevelDetails";
+
+    public static final String CURRUNT_MEDICATION = "currentMedication";
+    public static final String LIFESTYLE = "lifestyle";
+    public static final String COMORBIDITIES = "comorbidities";
+    public static final String COMPLICATIONS = "complications";
+    public static final String COMPLAINTS = "complaints";
+    public static final String PHYSICAL_EXAMINATION = "physicalExaminations";
+    public static final String CLINICAL_NOTES = "clinicalNotes";
+
+    public static final String IS_DRUG_ALLERGIES = "isDrugAllergies";
+    public static final String IS_ADHERING_CURRENT_MEDICATION = "isAdheringCurrentMedication";
+    public static final String ADHERING_MEDICATION_COMMENT = "adheringMedicationComment";
+    public static final String ALLERGIES_COMMENT = "allergiesComment";
+
+    public static final String OBSERVATION_BP_LOG = "bloodPressure";
+    public static final String OBSERVATION_GLUCOSE_LOG = "bloodGlucose";
+    public static final String GLUCOSE_TYPE_KEY = "glucoseType";
+
+    public static final String RISK_LEVEL = "riskLevel";
+
+
 }

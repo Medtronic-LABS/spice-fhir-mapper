@@ -959,4 +959,40 @@ public class CommonConverter {
             return null;
         }
     }
+
+    /**
+     * Creates risk level observation.
+     * 
+     * @param riskLevel
+     * @param encounterReference
+     * @param patientReference
+     * @param memberReference
+     * @return
+     */
+    public Observation createRiskLevelObservation(String riskLevel, String encounterReference, String patientReference, String memberReference) {
+        Observation riskObservation = new Observation();
+        riskObservation.setStatus(Observation.ObservationStatus.FINAL);
+        riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_LEVEL));
+        riskObservation.setValue(fhirUtils.setCodes(riskLevel));
+        riskObservation.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, encounterReference));
+        riskObservation.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
+        riskObservation.addPerformer(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
+        return riskObservation;
+    }
+
+    /**
+     * Adds observation to bundle.
+     * 
+     * @param observation
+     * @param bundle
+     * @param provenance
+     * @return String 
+     */
+    private String addObservationToBundle(Observation observation, Bundle bundle, ProvenanceDTO provenance) {
+        String uuid = fhirUtils.getUniqueId();
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, provenance);
+        return fullUrl;
+    }
 }

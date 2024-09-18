@@ -48,10 +48,10 @@ public class FhirIdentifierConstants {
     public static final String IDENTITY_TYPE_SYSTEM_URL =  "http://mdtlabs.com/identity-type";
     public static final String IDENTITY_VALUE_SYSTEM_URL = "http://mdtlabs.com/identity-value";
     public static final String VIRTUAL_ID_SYSTEM_URL = "http://mdtlabs.com/virtual-id";
-    public static final String FREQUENCY_SYSTEM_URL = "http://mdtlabs.com/frequency-type";
+    public static final String CARE_PLAN_SYSTEM_URL = "http://mdtlabs.com/careplan-type";
     public static final String APPOINTMENT_TYPE_SYSTEM_URL = "http://mdtlabs.com/appointment-type";
-    public static final String MEDICAL_REVIEW_SYSTEM_URL = "http://mdtlabs.com/ncd-medicalReview";
-    public static final String NCD_OBSERVATION_SYSTEM_URL = "http://mdtlabs.com/ncd-obervation";
+    public static final String CONDITION_TYPE_SYSTEM_URL = "http://mdtlabs.com/condition-type";
+    public static final String MEDICATION_STATEMENT_TYPE_SYSTEM_URL = "http://mdtlabs.com/medicationstatement-type";    
     public static final String NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL = "http://mdtlabs.com/ncd-medicalreview-status";
     public static final String IDENTITY_TYPE_NATIONAL_ID =  "http://mdtlabs.org/national-id";
     public static final String MENTAL_HEALTH_SYSTEM_URL = "http://mdtlabs.com/mental-health";

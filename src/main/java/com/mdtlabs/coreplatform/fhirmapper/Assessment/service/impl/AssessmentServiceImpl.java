@@ -39,6 +39,8 @@ import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -213,10 +215,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                         : assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_CATEGORY),
                 assessmentDTO.getAssessmentTakenOn());
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-        encounter.setServiceProvider(new Reference(
-                StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
-                        assessmentDTO.getAssessmentOrganizationId())));   //orgId
-        encounter.addIdentifier().setSystem(FhirConstants.TYPE).setValue(assessmentDTO.getAssessmentType());
+        encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                Constants.FORWARD_SLASH, assessmentDTO.getAssessmentOrganizationId())));   //orgId
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(assessmentDTO.getAssessmentType());
 
         Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
         Observation glucoseLogObservation = createGlucoseLogObservation(assessmentDTO, encounter);
@@ -377,6 +378,8 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         if (Objects.nonNull(assessmentDTO.getRiskLevel())) {
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_LEVEL, assessmentDTO.getRiskLevel());
+                    riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_LEVEL,
+                    assessmentDTO.getRiskLevel());
         }
         if (Objects.nonNull(assessmentDTO.getRiskMessage())) {
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_MESSAGE, assessmentDTO.getRiskMessage());
@@ -554,6 +557,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                                                Encounter encounter) {
         Observation observation =  null;
         if (Objects.nonNull(assessmentDTO.getBpLog())) {
+            if (Objects.isNull(assessmentDTO.getBpLog().getType())) {
+                assessmentDTO.getBpLog().setType(Constants.ASSESSMENT_TYPE_ASSESSMENT);
+            }
             observation = bloodPressureConverter
                     .createBloodPressureObservation(assessmentDTO.getBpLog(), assessmentDTO.getAssessmentTakenOn());
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);

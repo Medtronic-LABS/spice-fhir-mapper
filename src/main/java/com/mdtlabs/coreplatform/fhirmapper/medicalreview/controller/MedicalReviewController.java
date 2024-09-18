@@ -19,6 +19,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
@@ -36,6 +38,7 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 
 /**
  * <p>
@@ -50,23 +53,37 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMed
 @Validated
 public class MedicalReviewController {
 
-    @Autowired
     private GeneralMedicalReviewService generalMedicalReviewService;
 
-    @Autowired
     private MedicalReviewPregnancyPNCService medicalPncReviewService;
 
-    @Autowired
     private MedicalReviewPregnancyANCService medicalReviewANCService;
 
-    @Autowired
     private IccmMedicalReviewService iccmMedicalReviewService;
 
-    @Autowired
     private LabourService labourService;
 
-    @Autowired
     private HistoryService historyService;
+
+    private NcdMedicalReviewService ncdMedicalReviewService;
+
+
+    @Autowired
+    public MedicalReviewController(GeneralMedicalReviewService generalMedicalReviewService,
+                MedicalReviewPregnancyPNCService medicalPncReviewService,
+                MedicalReviewPregnancyANCService medicalReviewANCService,
+                IccmMedicalReviewService iccmMedicalReviewService,
+                LabourService labourService,
+                HistoryService historyService,
+                NcdMedicalReviewService ncdMedicalReviewService) {
+        this.generalMedicalReviewService = generalMedicalReviewService;
+        this.medicalPncReviewService = medicalPncReviewService;
+        this.medicalReviewANCService = medicalReviewANCService;
+        this.iccmMedicalReviewService = iccmMedicalReviewService;
+        this.labourService = labourService;
+        this.historyService = historyService;
+        this.ncdMedicalReviewService = ncdMedicalReviewService;
+    }
 
     /**
      * Creates a general medical review.
@@ -402,5 +419,25 @@ public class MedicalReviewController {
     @PostMapping("/patient-status/details")
     public PatientStatusDTO getPatientStatusDetails(@RequestBody PatientStatusDTO patientStatus) {
         return generalMedicalReviewService.getPatientStatusDetails(patientStatus);
+    }
+
+    /**
+     * Creates medical review for NCD.
+     *
+     * @param patientStatus The {@link PatientStatusDTO} - Contains the patient status details.
+     */
+    @PostMapping("/ncd/create")
+    public Map<String, String> createNcdMedicalReview(@RequestBody NCDMedicalReviewDTO request) {
+        return ncdMedicalReviewService.createNcdMedicalReview(request);
+    }
+
+    /**
+     * Gets ncd medical review summary.
+     *
+     * @param patientStatus The {@link PatientStatusDTO} - Contains the patient status details.
+     */
+    @PostMapping("/ncd/details")
+    public NcdMedicalReviewResponse getNcdMedicalReviewDetails(@RequestBody MedicalReviewRequestDTO request) {
+        return ncdMedicalReviewService.ncdMedicalReviewSummary(request);
     }
 }

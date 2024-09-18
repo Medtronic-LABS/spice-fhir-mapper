@@ -454,7 +454,7 @@ public class FhirUtils {
      */
     public String getText(String key) {
         MetaCodeDetails codeDetails = getCodeDetails().get(key);
-        return !Objects.isNull(codeDetails) ? codeDetails.getText() : null;
+        return !Objects.isNull(codeDetails) ? codeDetails.getText() : key;
     }
 
     /**

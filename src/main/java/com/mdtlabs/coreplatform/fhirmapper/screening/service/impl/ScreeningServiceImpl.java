@@ -288,7 +288,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                                       ScreeningLogRequestDTO requestDTO) {
         Encounter encounter =  encounterConverter.createEncounter(patient, relatedPerson, location,
                 requestDTO.getCategory(), requestDTO.getScreeningDateTime());
-        encounter.addIdentifier().setSystem(FhirConstants.TYPE).setValue(FhirConstants.SCREENING);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(FhirConstants.SCREENING);
         encounterConverter.setEncounterClassHistory(encounter, requestDTO.getType());
 
         if (requestDTO.getType().equalsIgnoreCase(MetaCodeConstants.OTHER)
@@ -368,6 +368,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                                                Encounter encounter, Organization organization) {
         Observation observation =  null;
         if (Objects.nonNull(requestDTO.getBpLog())) {
+            requestDTO.getBpLog().setType(Constants.ASSESSMENT_TYPE_SCREENING);
             observation = bloodPressureConverter
                     .createBloodPressureObservation(requestDTO.getBpLog(), requestDTO.getScreeningDateTime());
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);

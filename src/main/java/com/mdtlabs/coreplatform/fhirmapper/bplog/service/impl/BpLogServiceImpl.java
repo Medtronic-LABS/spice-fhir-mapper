@@ -100,7 +100,8 @@ public class BpLogServiceImpl implements BpLogService {
      * @param patientBpLogRequestData RequestDTO  to retrieve patient bp log information.
      */
     private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO patientBpLogRequestData) {
-        if (Constants.ZERO == patientBpLogRequestData.getSkip() && patientBpLogRequestData.isLatestRequired()) {
+        if (Constants.ZERO == patientBpLogRequestData.getSkip() && patientBpLogRequestData.isLatestRequired() &&
+                !patientBpLogs.getBpLogList().isEmpty()) {
             Bundle bundle = restApiUtil.getBatchRequest(
                     constructBpLogSymptomObservationUrl(patientBpLogs.getBpLogList().getFirst()));
             patientBpLogs.setLatestBpLog(patientBpLogs.getBpLogList().getFirst());

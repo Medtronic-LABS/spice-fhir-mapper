@@ -5,13 +5,20 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
-import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.IntegerType;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,9 +31,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
@@ -470,6 +484,8 @@ class PatientServiceImplTest {
         provenanceDTO.setOrganizationId(TestConstants.TWO_STR);
 
         RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT));
+        requestDTO.setClosedReason(Constants.MISCARRIAGE);
 
         //when
         when(fhirUtils.getUniqueId()).thenReturn(TestConstants.PATIENT_REFERENCE);
@@ -502,6 +518,7 @@ class PatientServiceImplTest {
         entry.add(bundleEntryComponent);
         bundle.setEntry(entry);
         RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setClosedReason(Constants.MISCARRIAGE);
 
         //when
         doNothing().when(fhirAssessmentMapper).updateVitalObservationsStatus(List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
@@ -538,6 +555,7 @@ class PatientServiceImplTest {
         bundle.setEntry(entry);
 
         RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setClosedReason(Constants.MISCARRIAGE);
 
         //closeChildhoodDetails
         //when
@@ -574,6 +592,7 @@ class PatientServiceImplTest {
         bundle.setEntry(entry);
 
         RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setClosedReason(Constants.MISCARRIAGE);
 
         //closePncDetails
         //when

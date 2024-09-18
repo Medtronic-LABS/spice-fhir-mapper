@@ -10,7 +10,15 @@ import ca.uhn.fhir.rest.gclient.ICriterion;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import ca.uhn.fhir.rest.gclient.IUntypedQuery;
 import org.hl7.fhir.instance.model.api.IBaseBundle;
-import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.MedicationDispense;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -151,6 +159,8 @@ public class AssessmentServiceImplTest {
                 TestConstants.STRING_VALUE, TestConstants.URL)).thenReturn(diagnosticReport);
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, diagnosticReport, bundle, assessmentDTO.getEncounter().getProvenance());
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, medicationDispense, bundle, assessmentDTO.getEncounter().getProvenance());
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(
+                new Observation());
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
@@ -260,6 +270,8 @@ public class AssessmentServiceImplTest {
                 TestConstants.STRING_VALUE, TestConstants.URL)).thenReturn(diagnosticReport);
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, diagnosticReport, bundle, assessmentDTO.getEncounter().getProvenance());
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, medicationDispense, bundle, assessmentDTO.getEncounter().getProvenance());
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(
+                new Observation());
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
@@ -331,6 +343,8 @@ public class AssessmentServiceImplTest {
         when(fhirAssessmentMapper.createSignsObservation(assessmentDTO.getAssessmentDetails().getAnc().getAncSigns(),
                 assessmentDTO.getEncounter(), Constants.SIGNS,
                 assessmentDTO.getAssessmentDetails().getAnc().getOtherSigns())).thenReturn(new Observation());
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(
+                new Observation());
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
@@ -466,6 +480,8 @@ public class AssessmentServiceImplTest {
                 Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.CHILDHOOD, Constants.CHILDHOOD)).thenReturn(observation);
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(
+                new Observation());
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
@@ -547,6 +563,8 @@ public class AssessmentServiceImplTest {
                 TestConstants.STRING_VALUE, TestConstants.URL)).thenReturn(diagnosticReport);
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, diagnosticReport, bundle, assessmentDTO.getEncounter().getProvenance());
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, medicationDispense, bundle, assessmentDTO.getEncounter().getProvenance());
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(
+                new Observation());
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);

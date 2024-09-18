@@ -73,4 +73,7 @@ public class TestConstants {
     public static final String STRING_FOUR = "4";
     public static final String DIAGNOSIS_TYPE = "malaria";
     public static final String REFERRED = "referred";
+    public static final String OTHER = "other";
+    public static final int INT_ONE = 1;
+    public static final String SIGNATURE = "signature";
 }

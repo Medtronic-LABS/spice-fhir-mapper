@@ -110,7 +110,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         RelatedPerson relatedPerson = null;
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
-                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + identifier);
+                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + identifier);
         Bundle responseBundle = restApiUtil.getBatchRequest(relatedPersonSearch);
 
         for (Bundle.BundleEntryComponent entry : responseBundle.getEntry()) {
@@ -244,6 +244,13 @@ public class ScreeningServiceImpl implements ScreeningService {
             patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                     .setValue(FhirConstants.SCREENED);
             commonConverter.setPatientOrganization(patient, organization);
+        }
+        if (Boolean.TRUE.equals(requestDTO.getIsReferAssessment())) {
+            patient.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
+                    identifier.setValue(Constants.YES);
+                }
+            });
         }
         return patient;
     }

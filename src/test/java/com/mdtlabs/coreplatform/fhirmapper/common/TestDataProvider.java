@@ -34,6 +34,7 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.StringType;
 import org.mockito.MockedStatic;
 import org.modelmapper.ModelMapper;
 
@@ -649,6 +650,8 @@ public class TestDataProvider {
         Patient patient = new Patient();
         HumanName humanName = new HumanName();
         humanName.setText(TestConstants.NAME);
+        humanName.getGiven().add(new StringType(TestConstants.FIRST_NAME));
+        humanName.getGiven().add(new StringType(TestConstants.LAST_NAME));
         patient.getName().add(humanName);
         patient.setId(TestConstants.TWO_STR);
         patient.setGender(Enumerations.AdministrativeGender.MALE);
@@ -664,9 +667,28 @@ public class TestDataProvider {
         villageId.setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL);
         villageId.setValue(TestConstants.VILLAGE_ID);
         patient.addIdentifier(villageId);
+        Identifier nationalId = new Identifier();
+        nationalId.setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID);
+        nationalId.setValue(TestConstants.NATIONAL_ID);
+        patient.addIdentifier(nationalId);
+        Identifier virtualId = new Identifier();
+        virtualId.setSystem(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL);
+        virtualId.setValue(TestConstants.VIRTUAL_ID);
+        patient.addIdentifier(virtualId);
+        Identifier referralStatus = new Identifier();
+        referralStatus.setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL);
+        referralStatus.setValue(TestConstants.YES);
+        patient.addIdentifier(referralStatus);
+        Identifier patientStatus = new Identifier();
+        patientStatus.setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL);
+        patientStatus.setValue(TestConstants.ENROLLED);
+        patient.addIdentifier(patientStatus);
+        patient.setActive(Boolean.TRUE);
         Address address = new Address();
         address.setCity(TestConstants.VILLAGE);
+        address.setText(TestConstants.VILLAGE);
         patient.getAddress().add(address);
+        patient.addLink().setOther(new Reference(TestConstants.PATIENT_LINK));
         return patient;
     }
 

@@ -25,6 +25,7 @@ import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
@@ -87,6 +88,7 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
 /**
  * <p>
@@ -127,6 +129,9 @@ public class PatientServiceImpl implements PatientService {
     private SearchPersonDetailsConverter searchPersonDetailsConverter;
 
     @Autowired
+    private PatientConverter patientConverter;
+
+    @Autowired
     private SpiceConverter spiceConverter;
 
     @Autowired
@@ -143,6 +148,9 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private VitalSignsConverter vitalSignsConverter;
+
+    @Autowired
+    private PatientVisitService patientVisitService;
 
     @Value("${app.smart-anc}")
     private Boolean isSmartAnc;
@@ -1653,10 +1661,11 @@ public class PatientServiceImpl implements PatientService {
             Logger.logInfo("Search the patient with national-id" + requestDTO.getSearchText());
             searchRelatedPersonDetails = String.format(
                 Constants.SEARCH_RELATED_PERSONS,
-                FhirConstants.NATIONAL_ID_SYSTEM_URL + Constants.VERTICAL_BAR + requestDTO.getSearchText(),requestDTO.getLimit(),requestDTO.getSkip());
+                    FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + requestDTO.getSearchText(),requestDTO.getLimit(),requestDTO.getSkip());
          }
         if (Constants.REGISTRATION.equals(requestDTO.getType())) {
-            searchRelatedPersonDetails = searchRelatedPersonDetails.concat(Constants.RELATED_PERSON_NOT_ENROLLED_FILTER);
+            searchRelatedPersonDetails =String.format(StringUtil.concatString(searchRelatedPersonDetails,
+                    Constants.IDENTIFIER_NOT_PARAM), FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED);
         }
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonDetails);
         Map<String, Object> response = new HashMap<>();
@@ -1675,7 +1684,51 @@ public class PatientServiceImpl implements PatientService {
         return response;
     }
 
-        /**
+    /**
+     * {@inheritDoc}
+     */
+    public Map<String, Object> listPatients(PatientRequestDTO requestDTO) {
+        String url =
+                String.format(StringUtil.concatString(ResourceType.Patient.toString(), Constants.QUESTION_MARK,
+                                Constants.PATIENT_LIST_FILTER,
+                                Constants.IDENTIFIER_FILTER, Constants.EMPTY_SPACE,
+                                Constants.OR, Constants.EMPTY_SPACE,
+                                Constants.IDENTIFIER_FILTER, Constants.EMPTY_SPACE,
+                                Constants.AND_STRING, Constants.EMPTY_SPACE,
+                                Constants.ORGANIZATION_FILTER),
+                        FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL, Constants.YES,
+                        FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED,
+                        requestDTO.getSiteId());
+        Map<String, Object> response = new HashMap<>();
+        if (requestDTO.getSkip() == Constants.ZERO) {
+            response.put(Constants.TOTAL_COUNT, getCount(url));
+        }
+        url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
+                requestDTO.getLimit(), requestDTO.getSkip()));
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        List<PatientDetailsDTO> patientList = new ArrayList<>();
+        for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
+            Patient patient = (Patient) component.getResource();
+            patientList.add(patientConverter.convertToPatientDetails(patient, new PatientDetailsDTO()));
+        }
+        response.put(Constants.PATIENT_LIST, patientList);
+        return response;
+    }
+
+    /**
+     * Get count by URL
+     *
+     * @param url - URL
+     * @return - Total count return in bundle
+     */
+    private int getCount(String url) {
+        url = StringUtil.concatString(url, Constants.AND, Constants.TOTAL_COUNT_PARAM);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        return bundle.getTotal();
+    }
+
+
+    /**
      * Process search patient details bundle and
      * convert into person details DTO
      *
@@ -1714,6 +1767,7 @@ public class PatientServiceImpl implements PatientService {
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
+        patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
         return patientDetailsDTO;
     }
 

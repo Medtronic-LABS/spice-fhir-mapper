@@ -221,4 +221,17 @@ class PatientControllerTest {
         PregnancyInfo response = patientController.getPatientVitals(requestDTO);
         Assertions.assertNotNull(response);
     }
+
+    @Test
+    void listPatient() {
+        //given
+        PatientRequestDTO requestDTO = new PatientRequestDTO();
+
+        //when
+        when(patientService.getPatientList(requestDTO)).thenReturn(Map.of());
+
+        //then
+        Map<String, Object>  patientDetailsDTO = patientController.listPatient(requestDTO);
+        Assertions.assertNotNull(patientDetailsDTO);
+    }
 }

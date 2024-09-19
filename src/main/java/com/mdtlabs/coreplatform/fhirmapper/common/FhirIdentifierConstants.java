@@ -44,15 +44,20 @@ public class FhirIdentifierConstants {
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");
 
 
-    public static final String CONDITION_DISEASE_URL = "http//mdtlabs.com/diseaseId";
-    public static final String IDENTITY_TYPE_SYSTEM_URL =  "http://mdtlabs.com/identity-type";
-    public static final String IDENTITY_VALUE_SYSTEM_URL = "http://mdtlabs.com/identity-value";
-    public static final String VIRTUAL_ID_SYSTEM_URL = "http://mdtlabs.com/virtual-id";
-    public static final String CARE_PLAN_SYSTEM_URL = "http://mdtlabs.com/careplan-type";
-    public static final String APPOINTMENT_TYPE_SYSTEM_URL = "http://mdtlabs.com/appointment-type";
-    public static final String CONDITION_TYPE_SYSTEM_URL = "http://mdtlabs.com/condition-type";
-    public static final String MEDICATION_STATEMENT_TYPE_SYSTEM_URL = "http://mdtlabs.com/medicationstatement-type";    
-    public static final String NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL = "http://mdtlabs.com/ncd-medicalreview-status";
-    public static final String IDENTITY_TYPE_NATIONAL_ID =  "http://mdtlabs.org/national-id";
-    public static final String MENTAL_HEALTH_SYSTEM_URL = "http://mdtlabs.com/mental-health";
+    public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");
+    public static final String IDENTITY_TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "identity-type");
+    public static final String IDENTITY_VALUE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "identity-value");
+    public static final String VIRTUAL_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "virtual-id");
+    public static final String CARE_PLAN_SYSTEM_URL = StringUtil.concatString(BASE_URL, "careplan-type");
+    public static final String APPOINTMENT_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "appointment-type");
+    public static final String CONDITION_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "condition-type");
+    public static final String MEDICATION_STATEMENT_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL,
+            "medicationstatement-type");
+    public static final String NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "ncd",
+            "-medicalreview-status");
+    public static final String IDENTITY_TYPE_NATIONAL_ID =  StringUtil.concatString(BASE_URL, "national-id");
+    public static final String MENTAL_HEALTH_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mental-health");
+    public static final String PATIENT_REFERRAL_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "is-patient",
+            "-referred");
+
 }

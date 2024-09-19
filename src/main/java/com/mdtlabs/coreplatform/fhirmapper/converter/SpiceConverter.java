@@ -423,7 +423,7 @@ public class SpiceConverter {
             village.setName(relatedPerson.getAddress().getFirst().getText());
         }
         relatedPerson.getIdentifier().stream()
-                .filter(identifier -> FhirConstants.NATIONAL_ID_SYSTEM_URL.equals(identifier.getSystem()))
+                .filter(identifier -> FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem()))
                 .map(Identifier::getValue)
                 .findFirst()
                 .ifPresent(bioDataDTO::setIdentityValue);

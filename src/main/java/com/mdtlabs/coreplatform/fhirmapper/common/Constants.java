@@ -441,7 +441,7 @@ public class Constants {
     public static final String FEMALE = "female";
     public static final String NON_BINARY = "non-binary";
     public static final String BREATHING = "BREATHING";
-
+    public static final String NATIONAL_ID = "nationalId";
     //VITAL OBSERVATION
     public static final String ANC_VISIT_NUMBER = "ancVisitNumber";
     public static final String PNC_VISIT_NUMBER = "pncVisitNumber";
@@ -485,6 +485,12 @@ public class Constants {
             Constants.ON_TREATMENT, Constants.ON_HOLD);
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true";
+    public static final String PAGINATE_PARAMS = "_count=%s&_getpagesoffset=%s";
+    public static final String PATIENT_LIST_FILTER = "_filter=";
+    public static final String IDENTIFIER_FILTER = "identifier eq %s|%s";
+    public static final String OR = "or";
+    public static final String AND_STRING = "and";
+    public static final String ORGANIZATION_FILTER = "organization eq %s";
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
@@ -493,7 +499,7 @@ public class Constants {
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s&_revinclude=Observation:performer&_count=1&_revinclude=QuestionnaireResponse:source&_revinclude=Patient:link";
-    public static final String RELATED_PERSON_NOT_ENROLLED_FILTER = "&identifier:not=http://mdtlabs.com/patient-status|ENROLLED";
+    public static final String IDENTIFIER_NOT_PARAM = "&identifier:not=%s|%s";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
    
     public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";

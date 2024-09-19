@@ -685,7 +685,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     }
 
     private PatientStatusDTO constructPatientDiagnosis(List<Condition> conditions) {
-        PatientStatusDTO patientStatus = new PatientStatusDTO();
+        PatientStatusDTO patientStatus = null;
         if (!conditions.isEmpty()) {
             conditions.stream().forEach(condition -> {
                 if (condition.getIdentifier().stream().anyMatch(identifer -> Constants.HYPERTENSION.equals(identifer.getValue()))) {

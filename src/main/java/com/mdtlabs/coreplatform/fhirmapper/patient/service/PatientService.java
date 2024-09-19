@@ -286,4 +286,12 @@ public interface PatientService {
      * @return PatientPregnancyDetails Entity.
      */
     PregnancyDetailsDTO createPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO);
+
+    /**
+     * Retrieves a list of patients based on the provided request parameters.
+     *
+     * @param request the data transfer object containing the request parameters
+     * @return a map containing the list of patients and a reference patient ID
+     */
+    Map<String, Object> listPatients(PatientRequestDTO request);
 }

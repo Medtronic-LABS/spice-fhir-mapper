@@ -12,9 +12,13 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -28,10 +32,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 @Component
 public class PatientConverter {
     private final CommonConverter commonConverter;
+    private final FhirUtils fhirUtils;
 
     @Autowired
-    public PatientConverter(CommonConverter commonConverter) {
+    public PatientConverter(CommonConverter commonConverter, FhirUtils fhirUtils) {
         this.commonConverter = commonConverter;
+        this.fhirUtils = fhirUtils;
     }
 
     /**
@@ -50,9 +56,12 @@ public class PatientConverter {
         if (Objects.isNull(patient)) {
             patient = new Patient();
             patient.addIdentifier()
-                    .setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
+                    .setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
                     .setValue(bioDataDTO.getIdentityValue());
             patient.setActive(true);
+            patient.addIdentifier()
+                    .setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)
+                    .setValue(Constants.NO);
         }
         patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
@@ -96,4 +105,71 @@ public class PatientConverter {
         patient.setBirthDate(member.getBirthDate());
         return patient;
     }
+
+
+    /**
+     * Converts a FHIR Patient entity to a PatientDetailsDTO.
+     *
+     * @param patient The FHIR Patient entity to convert.
+     * @param patientDTO The PatientDetailsDTO to populate with patient details.
+     * @return The populated PatientDetailsDTO.
+     */
+    public PatientDetailsDTO convertToPatientDetails(Patient patient, PatientDetailsDTO patientDTO) {
+        if (Objects.nonNull(patient.getName())
+                && Objects.nonNull(patient.getName().getFirst())
+                && Objects.nonNull(patient.getName().getFirst().getGiven())
+                && !patient.getName().getFirst().getGiven().isEmpty()
+                && Objects.nonNull(patient.getName().getFirst().getGiven().getFirst())
+                && Objects.nonNull(patient.getName().getFirst().getGiven().getLast())) {
+            patientDTO.setFirstName(patient.getName().getFirst().getGiven().getFirst().asStringValue());
+            patientDTO.setLastName(patient.getName().getFirst().getGiven().getLast().asStringValue());
+        }
+        patientDTO.setIsActive(patient.getActive());
+        if (Objects.nonNull(patient.getId())) {
+            patientDTO.setId(patient.getIdPart());
+        }
+        if (Objects.nonNull(patient.getGender())) {
+            patientDTO.setGender(patient.getGender().toString());
+        }
+        if (Objects.nonNull(patient.getBirthDate())) {
+            patientDTO.setBirthDate(patient.getBirthDate());
+        }
+        if (Objects.nonNull(patient.getIdentifier())) {
+            patient.getIdentifier().forEach(identifier -> {
+               if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                    patientDTO.setPatientStatus(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+                   patientDTO.setIdentityType(Constants.NATIONAL_ID);
+                   patientDTO.setIdentityValue(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
+                    patientDTO.setIsReferred(Constants.YES.equals(identifier.getValue()));
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
+                    patientDTO.setProgramId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    patientDTO.setVillageId(identifier.getValue());
+                }
+            });
+        }
+        if (Objects.nonNull(patient.getAddress())
+                && !patient.getAddress().isEmpty()
+                && Objects.nonNull(patient.getAddress().getFirst())
+                && Objects.nonNull(patient.getAddress().getFirst().getText())) {
+            patientDTO.setVillage(patient.getAddress().getFirst().getText());
+        }
+        if (Objects.nonNull(patient.getTelecom())
+                && !patient.getTelecom().isEmpty()
+                && Objects.nonNull(patient.getTelecom().getFirst())
+                && Objects.nonNull(patient.getTelecom().getFirst().getValue())) {
+            patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
+        }
+        if (Objects.nonNull(patient.getLink())
+                && !patient.getLink().isEmpty()
+                && Objects.nonNull(patient.getLink().getFirst())
+                && Objects.nonNull(patient.getLink().getFirst().getOther())
+                && Objects.nonNull(patient.getLink().getFirst().getOther().getReference())) {
+            patientDTO.setMemberId(fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference()));
+        }
+        return patientDTO;
+    }
+
 }

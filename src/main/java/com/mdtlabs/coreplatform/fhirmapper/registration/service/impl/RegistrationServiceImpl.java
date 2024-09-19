@@ -104,7 +104,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private Patient createPatient(EnrollmentRequestDTO request, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getPatientId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirConstants.NATIONAL_ID_SYSTEM_URL, request.getBioData().getIdentityValue()));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue()));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()));
         }
@@ -181,7 +181,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private RelatedPerson createMember(EnrollmentRequestDTO request, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirConstants.NATIONAL_ID_SYSTEM_URL, request.getBioData().getIdentityValue()));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue()));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()));
         }
@@ -296,6 +296,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         response.setNationalId(request.getBioData().getIdentityValue());
         response.setProgramId(request.getVirtualId());
         response.setPhoneNumber(request.getBioData().getPhoneNumber());
+        response.setGender(request.getBioMetrics().getGender());
         return response;
     }
 
@@ -319,10 +320,10 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
         }
         if (!StringUtils.isEmpty(request.getBioData().getIdentityValue())) {
-            if (identifierMap.keySet().contains(FhirConstants.NATIONAL_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirConstants.NATIONAL_ID_SYSTEM_URL).setValue(request.getBioData().getIdentityValue());
+            if (identifierMap.keySet().contains(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+                identifierMap.get(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID).setValue(request.getBioData().getIdentityValue());
             } else {
-                identifiers.add((new Identifier().setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
+                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
                     .setValue(request.getBioData().getIdentityValue())));
             }
         }

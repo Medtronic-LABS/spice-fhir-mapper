@@ -82,4 +82,8 @@ public class TestConstants {
     public static final String STRING_FOUR = "4";
     public static final String DIAGNOSIS_TYPE = "malaria";
     public static final String REFERRED = "referred";
+    public static final String NATIONAL_ID = "nationalId";
+    public static final String VIRTUAL_ID = "virtualId";
+    public static final String ENROLLED = "ENROLLED";
+    public static final String PATIENT_LINK = "RelatedPerson/1234";
 }

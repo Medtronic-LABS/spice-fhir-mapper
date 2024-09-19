@@ -52,6 +52,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
 
     private static final String  VISIT_ENCOUNTER = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&date=ge%s&date=le%s";
     private static final String  GET_ENCOUNTER_BY_ID = "Encounter?_id=%s";
+    private static final String IS_INITIAL_REVIEWED = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s";
 
 
     /**
@@ -117,5 +118,17 @@ public class PatientVisitServiceImpl implements PatientVisitService {
             encounter.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
         }
         return encounter;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public boolean getPatientMedicalReviewStatus(String memberReference) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(IS_INITIAL_REVIEWED, memberReference, FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEWED));
+        if (bundle.getEntry().isEmpty()) {
+            return false;
+        } else {
+            return true;
+        }
     }
 }

@@ -12,8 +12,6 @@ import java.util.List;
  * @since 2024-08-12
  */
 public class FhirConstants {
-    public static final String NATIONAL_ID_SYSTEM_URL = "http://mdtlabs.org/national-id";
-    public static final String VITAL_SIGNS_SYSTEM_URL = "http://mdtlabs.com/ncdObervation";
     public static final String PATIENT_IDENTIFIER_URL = "urn:uuid:patient";
     public static final String ENCOUNTER_IDENTIFIER_URL = "urn:uuid:encounter";
     public static final String CONDITION_IDENTIFIER_URL = "urn:uuid:condition";

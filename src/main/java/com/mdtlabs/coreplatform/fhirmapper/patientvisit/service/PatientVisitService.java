@@ -34,5 +34,13 @@ public interface PatientVisitService {
      * @return
      */
     Encounter updatePatientVisitStatus(String encounterId, boolean isPrescription, boolean isMedicalReview, boolean isInvestication, String patientReference);
+
+    /**
+     * Get patient medical review status
+     *
+     * @param memberReference
+     * @return boolean
+     */
+    boolean getPatientMedicalReviewStatus(String memberReference);
     
 }

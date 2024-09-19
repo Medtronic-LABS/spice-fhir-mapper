@@ -107,9 +107,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         carePlan.setTitle(Constants.PATIENT_TREATMENT_PLAN_TITLE);
         carePlan.setCreated(new Date());
         if (!Objects.isNull(treatmentplan.getPatientReference())) {
-            carePlan.setSubject(new Reference(StringUtil.concatString(String.valueOf(ResourceType.CarePlan), Constants.FORWARD_SLASH, treatmentplan.getPatientReference())));
+            carePlan.setSubject(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, treatmentplan.getPatientReference())));
         }
-        carePlan.setContributor(List.of(new Reference(StringUtil.concatString(String.valueOf(ResourceType.CarePlan), Constants.FORWARD_SLASH, treatmentplan.getMemberReference()))));
+        carePlan.setContributor(List.of(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, treatmentplan.getMemberReference()))));
         for (FrequencyDTO frequency : frequencies) {
             carePlan.addActivity(createCarePlanActivity(frequency, treatmentplan, transactionBundle));
         }
@@ -231,7 +231,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                     Appointment appointment = (Appointment) resource.getResource();
                     appointment.setStatus(AppointmentStatus.NULL);
                     fhirUtils.setBundle(StringUtil.concatString(ResourceType.Appointment.toString(), Constants.FORWARD_SLASH, appointment.getIdPart()),
-                        StringUtil.concatString(Constants.FHIR_BASE_URL, appointment.getIdPart()),
+                        Constants.EMPTY_SPACE,
                         Bundle.HTTPVerb.PUT, appointment, transactioBundle, provenance);
                 });
             }
@@ -341,7 +341,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                 }   
             }
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.CarePlan.toString(), Constants.FORWARD_SLASH, carePlan.getIdPart()),
-                        StringUtil.concatString(Constants.FHIR_BASE_URL, carePlan.getIdPart()),
+                        Constants.EMPTY_SPACE,
                         Bundle.HTTPVerb.PUT, carePlan, transactionBundle, treatmentplan.getProvenance());
 
         } else {

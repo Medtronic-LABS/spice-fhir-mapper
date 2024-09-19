@@ -4,6 +4,8 @@ import java.util.Date;
 import java.util.List;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 
 /**
@@ -14,6 +16,7 @@ import lombok.Data;
  * @author Nandhakumar karthikeyan Created on Apr 01, 2024.
  */
 @Data
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class PatientDetailsDTO {
 
     private String id;
@@ -176,4 +179,8 @@ public class PatientDetailsDTO {
     private String nextBgAssessmentDate;
 
     private String nextMedicalReviewDate;
+
+    private Boolean isReferred;
+
+    private boolean isInitialReviewed;
 }

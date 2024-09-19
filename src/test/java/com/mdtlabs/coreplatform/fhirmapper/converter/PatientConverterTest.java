@@ -4,6 +4,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.HumanName;
@@ -19,6 +21,7 @@ import org.mockito.quality.Strictness;
 
 import java.util.Date;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +31,9 @@ class PatientConverterTest {
 
     @Mock
     CommonConverter commonConverter;
+
+    @Mock
+    FhirUtils fhirUtils;
 
     @InjectMocks
     PatientConverter patientConverter;
@@ -65,4 +71,21 @@ class PatientConverterTest {
         Patient response = patientConverter.createPatient(patient, bioDataDTO, bioMetricsDTO, new Date());
         Assertions.assertNotNull(response);
     }
+
+    @Test
+    void convertToPatientDetails() {
+        Patient patient = TestDataProvider.getPatient();
+
+        PatientDetailsDTO patientDTO = new PatientDetailsDTO();
+
+        when(fhirUtils.getIdFromReference(any())).thenReturn("1234");
+        PatientDetailsDTO result = patientConverter.convertToPatientDetails(patient, patientDTO);
+        Assertions.assertEquals(TestConstants.FIRST_NAME, result.getFirstName());
+        Assertions.assertEquals(TestConstants.LAST_NAME, result.getLastName());
+        Assertions.assertTrue(result.getIsActive());
+        Assertions.assertEquals(TestConstants.TWO_STR, result.getId());
+        Assertions.assertEquals(TestConstants.MALE, result.getGender().toLowerCase());
+        Assertions.assertNotNull(result.getBirthDate());
+    }
+
 }

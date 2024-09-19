@@ -53,7 +53,7 @@ public class RelatedPersonConverter {
             relatedPerson = new RelatedPerson();
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
             .setValue(bioDataDTO.getIdentityType());
-            relatedPerson.addIdentifier().setSystem(FhirConstants.NATIONAL_ID_SYSTEM_URL)
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
                 .setValue(bioDataDTO.getIdentityValue());
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                 .setValue(status);

@@ -44,6 +44,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
@@ -57,6 +58,9 @@ class PatientServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private PatientConverter patientConverter;
 
     @Mock
     private HouseholdService householdService;
@@ -747,4 +751,30 @@ class PatientServiceImplTest {
         //then
         patientService.createDiagnosis(diagnosisDTO);
     }
+
+    @Test
+    void listPatientsWithValidRequest() {
+        // given
+        PatientRequestDTO requestDTO = new PatientRequestDTO();
+        requestDTO.setSiteId("siteId");
+        requestDTO.setSkip(0);
+        requestDTO.setLimit(10);
+        Bundle bundle = new Bundle();
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(TestDataProvider.getPatient());
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        // when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class))).thenReturn(new PatientDetailsDTO());
+
+        // then
+        Map<String, Object> response = patientService.listPatients(requestDTO);
+        Assertions.assertNotNull(response);
+        Assertions.assertTrue(response.containsKey(Constants.PATIENT_LIST));
+        Assertions.assertTrue(response.containsKey(Constants.TOTAL_COUNT));
+    }
+
 }

@@ -273,4 +273,15 @@ public class PatientController {
         Logger.logInfo("In Patient controller, creating a patient's pregnancy details");
         return patientService.createPregnancyDetails(pregnancyDetailsDTO);
     }
+
+    /**
+     * Retrieves a list of patients based on the provided request parameters.
+     *
+     * @param request the data transfer object containing the request parameters
+     * @return a map containing the list of patients and a reference patient ID
+     */
+    @PostMapping("/ncd-list")
+    public Map<String, Object> listPatient(@RequestBody PatientRequestDTO request) {
+        return patientService.listPatients(request);
+    }
 }

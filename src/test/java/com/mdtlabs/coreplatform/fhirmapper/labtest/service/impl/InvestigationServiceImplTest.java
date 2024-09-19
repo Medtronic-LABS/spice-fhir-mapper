@@ -9,9 +9,11 @@ import java.util.Map;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
@@ -167,6 +169,15 @@ class InvestigationServiceImplTest {
         entry.add(bundleEntryComponent);
         bundle.setEntry(entry);
 
+        Practitioner practitioner = new Practitioner();
+        HumanName name = new HumanName();
+        name.setText(TestConstants.NAME);
+        practitioner.setName(List.of(name));
+
+        bundleEntryComponent.setResource(practitioner);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
         //when
         TestDataProvider.getStaticMock();
         when(restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY_WITH_STATUS, FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
@@ -174,6 +185,7 @@ class InvestigationServiceImplTest {
                         List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS))))).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(diagnosticReport.getPerformer().getFirst().getReference())).thenReturn(TestConstants.STRING_THREE);
         when(fhirUtils.getIdFromReference(diagnosticReport.getSubject().getReference())).thenReturn(TestConstants.STRING_THREE);
+        when(restApiUtil.getBatchRequest(TestConstants.STRING_THREE)).thenReturn(bundle);
         when(adminServiceApiInterface.getLabTestCustomizationByName(TestConstants.BEARER_TEST, TestConstants.ADMIN, new SearchRequestDTO(diagnosticReport.getIdentifier().getFirst().getValue(),
                 TestConstants.ONE))).thenReturn(new LabTestCustomizationDTO());
 

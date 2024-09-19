@@ -792,7 +792,7 @@ public class TestDataProvider {
         clinicalSummaryAndSigns.setAlbendazole(true);
         clinicalSummaryAndSigns.setBreastFeeding(true);
         clinicalSummaryAndSigns.setExclusiveBreastFeeding(true);
-        clinicalSummaryAndSigns.setMuac(TestConstants.STRING_VALUE);
+        clinicalSummaryAndSigns.setMuacStatus(TestConstants.STRING_VALUE);
 
         return clinicalSummaryAndSigns;
     }

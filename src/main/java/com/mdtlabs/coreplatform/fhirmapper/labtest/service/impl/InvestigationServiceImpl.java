@@ -16,6 +16,7 @@ import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Range;
 import org.hl7.fhir.r4.model.Reference;
@@ -337,9 +338,9 @@ public class InvestigationServiceImpl implements InvestigationService {
             labTestDTO.setRecommendedOn(diagnosticReport.getIssued());
             labTestDTO.setTestName(diagnosticReport.getIdentifier().getFirst().getValue());
             labTestDTO.setTestedOn(diagnosticReport.getEffectiveDateTimeType().getValue());
-            labTestDTO.setRecommendedName(diagnosticReport.getPerformer().getFirst().getDisplay());
             labTestDTO.setRecommendedBy(fhirUtils.getIdFromReference(
                     diagnosticReport.getPerformer().getFirst().getReference()));
+            labTestDTO.setRecommendedName(getPractitionerName(labTestDTO.getRecommendedBy()));
             labTestDTO.setPatientId(fhirUtils.getIdFromReference(diagnosticReport.getSubject().getReference()));
             List<LabTestResultDTO> results = new ArrayList<>();
             if (showResult && Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
@@ -364,6 +365,24 @@ public class InvestigationServiceImpl implements InvestigationService {
 
     /**
      *  <p>
+     *  This method is used to get the practitioner name.
+     *  </p>
+     *
+     * @param recommendedBy id of the practitioner
+     * @return String name of the practitioner
+     */
+    private String getPractitionerName(String recommendedBy) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS, recommendedBy));
+        String practitionerName = null;
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            Practitioner practitioner = (Practitioner) entry.getResource();
+            practitionerName = practitioner.getName().getFirst().getText();
+        }
+        return practitionerName;
+    }
+
+    /**
+     *  <p>
      *      To map the investigated result details in labTestResultDetails.
      *  </p>
      *
@@ -375,8 +394,8 @@ public class InvestigationServiceImpl implements InvestigationService {
         labTestResult.setId(observation.getId());
         labTestResult.setName(observation.getIdentifier().getFirst().getValue());
         labTestResult.setPatientId(fhirUtils.getIdFromReference(observation.getSubject().getReference()));
-        labTestResult.setPerformedName(observation.getPerformer().getFirst().getDisplay());
         labTestResult.setPerformedBy(fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference()));
+        labTestResult.setPerformedName(getPractitionerName(labTestResult.getPerformedBy()));
         labTestResult.setTestedOn(observation.getIssued());
         labTestResult.setValue((observation.hasValueQuantity() ? String.valueOf(observation.getValueQuantity().getValue())
                 : (observation.hasValueBooleanType() ? String.valueOf(observation.getValueBooleanType().getValue())

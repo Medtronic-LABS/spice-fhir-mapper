@@ -2,7 +2,9 @@ package com.mdtlabs.coreplatform.fhirmapper.labtest.controller;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,6 +45,9 @@ public class InvestigationController {
      */
     @PostMapping("/create")
     public Map<String, String> createOrUpdateInvestigation(@RequestBody LabTestRequestDTO labTestRequestDTO) {
+        if (Objects.nonNull(labTestRequestDTO.getType()) && labTestRequestDTO.getType().equals(Constants.NCD)) {
+            return investigationService.createOrUpdateNcdInvestigation(labTestRequestDTO);
+        }
         return investigationService.createOrUpdateInvestigation(labTestRequestDTO);
     }
 
@@ -83,5 +88,29 @@ public class InvestigationController {
     @PostMapping("/history-list")
     public LabTestHistoryDTO getInvestigatedDetails(@RequestBody RequestDTO requestDTO) {
         return investigationService.getInvestigatedDetails(requestDTO);
+    }
+
+    /**
+     * <p>
+     *     This method used to create the lab test result.
+     * <p/>
+     *
+     * @param labTestRequestDTO - Result create DTO with the lab test information.
+     */
+    @PostMapping("/result/create")
+    public void createOrUpdateInvestigationResult(@RequestBody LabTestRequestDTO labTestRequestDTO) {
+        investigationService.updateInvestigationResult(labTestRequestDTO);
+    }
+
+    /**
+     * <p>
+     *     Review the lab test result entered by the lab technician.
+     * <p/>
+     *
+     * @param requestDTO - Review comments and lab test id.
+     */
+    @PostMapping("/review")
+    public void reviewInvestigation(@RequestBody RequestDTO requestDTO) {
+        investigationService.reviewInvestigation(requestDTO);
     }
 }

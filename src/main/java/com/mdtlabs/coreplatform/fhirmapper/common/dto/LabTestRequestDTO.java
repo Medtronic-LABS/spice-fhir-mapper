@@ -16,4 +16,8 @@ public class LabTestRequestDTO {
 
     private EncounterDetailsDTO encounter;
 
+    private String type;
+
+    private LabTestDTO labTest;
+
 }

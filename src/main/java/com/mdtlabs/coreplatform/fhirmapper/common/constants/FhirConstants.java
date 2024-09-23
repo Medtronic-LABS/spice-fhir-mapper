@@ -110,6 +110,8 @@ public class FhirConstants {
     public static final String PATIENT_STATUS_DIABETES_SYSTEM_URL = "http://mdtlabs.org/patient-status-diabetes";
     public static final String PATIENT_STATUS_HYPERTENSION_SYSTEM_URL = "http://mdtlabs.org/patient-status-hypertension";
     public static final String PREGNANCY_IDENTIFIER = "pregnancy";
+    public static final String IS_REVIEW_SYSTEM_URL = "http://mdtlabs.org/is-review";
+
 
     // gender
     public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");

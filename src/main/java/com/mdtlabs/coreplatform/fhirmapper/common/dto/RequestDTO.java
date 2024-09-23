@@ -97,6 +97,10 @@ public class RequestDTO {
 
     private String signature;
 
+    private String roleName;
+
+    private String comments;
+
     public RequestDTO() {
     }
 

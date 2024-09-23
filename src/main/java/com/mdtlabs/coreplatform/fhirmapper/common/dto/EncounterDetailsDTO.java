@@ -56,4 +56,5 @@ public class EncounterDetailsDTO {
 
     private boolean isLabTest;
 
+    private String visitId;
 }

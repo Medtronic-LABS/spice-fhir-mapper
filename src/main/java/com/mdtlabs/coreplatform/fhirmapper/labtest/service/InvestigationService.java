@@ -33,6 +33,16 @@ public interface InvestigationService {
 
     /**
      *<p>
+     *    To create the investigation details.
+     *</p>
+     *
+     * @param labTestRequestDTO investigation details
+     * @return response of investigation details
+     */
+    Map<String, String> createOrUpdateNcdInvestigation(LabTestRequestDTO labTestRequestDTO);
+
+    /**
+     *<p>
      *  To update the investigation information with result.
      *</p>
      *
@@ -87,4 +97,21 @@ public interface InvestigationService {
      */
     List<LabTestDTO> getInvestigationsByEncounter(String encounterId, String patientReference);
 
+    /**
+     * <p>
+     *     This method used to create the lab test result.
+     * <p/>
+     *
+     * @param labTestRequestDTO - Result create DTO with the lab test information.
+     */
+    void updateInvestigationResult(LabTestRequestDTO labTestRequestDTO);
+
+    /**
+     * <p>
+     *     Review the lab test result entered by the lab technician.
+     * <p/>
+     *
+     * @param request - Review comments and lab test id.
+     */
+    void reviewInvestigation(RequestDTO request);
 }

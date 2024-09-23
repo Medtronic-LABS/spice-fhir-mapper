@@ -557,7 +557,7 @@ public class Constants {
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
-    public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999";
+    public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_sort=-_lastUpdated";
     public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s&subject=%s&_count=9999&_sort=-_id";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
     public static final String KEY_CHILD_ENCOUNTER_ID = "childEncounterId";
@@ -793,6 +793,9 @@ public class Constants {
 
     // request type
     public static final String AFRICA ="AFRICA";
+    public static final String DIAGNOSIS_REPORT_QUERY_WITH_ID = "DiagnosticReport?_id=%s&_include=DiagnosticReport:results-interpreter";
+    public static final String ROLE_LAB_TECHNICIAN = "LAB_TECHNICIAN";
+
 
     private Constants() {}
 }

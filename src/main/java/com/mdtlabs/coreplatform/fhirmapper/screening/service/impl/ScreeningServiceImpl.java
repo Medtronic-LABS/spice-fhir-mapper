@@ -197,8 +197,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL, provenanceDTO);
         setServiceRequestDetails(bundle, serviceRequest,
                 FhirConstants.REFERRAL_TICKER_IDENTIFIER_URL, provenanceDTO);
-        Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson, provenanceDTO);
-        setObservationDetails(bundle, null, null, vitalSignsObservation,
+        Observation vitalSignsObservation = createVitalSignsObservation(request, bundle, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, patient, null, vitalSignsObservation,
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
         responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
@@ -354,13 +354,15 @@ public class ScreeningServiceImpl implements ScreeningService {
      * Process and create FHIR vital signs observation based on given
      * bundle details
      *
+     * @param request         The ScreeningLogRequestDTO entity it contains screened details
      * @param bundle          The FHIR bundle entity it contains patient vital observations.
      * @param relatedPerson   The FHIR RelatedPerson entity.
      * @param provenanceDTO   The ProvenanceDTO entity to store performers information
      *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson,
+    private Observation createVitalSignsObservation(ScreeningLogRequestDTO request, Bundle bundle,
+                                                    RelatedPerson relatedPerson,
                                                     ProvenanceDTO provenanceDTO) {
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
         vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
@@ -387,8 +389,9 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
         vitalSignsDTO.setPhq4(commonConverter
                 .getQuestionnaireResponseFromBundle(bundle, FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
-        vitalSignsDTO.setLocation(commonConverter
-                .getLocationFromBundle(bundle, FhirConstants.LOCATION_IDENTIFIER_URL));
+        if (Objects.nonNull(request.getBioData().getLandmark())) {
+            vitalSignsDTO.setScreenedLandmark(request.getBioData().getLandmark());
+        }
         Observation observation = vitalSignsConverter
                     .createOrUpdateVitalSigns(vitalSignsDTO, bundle);
         commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);

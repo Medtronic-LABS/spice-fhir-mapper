@@ -46,6 +46,7 @@ public class FhirIdentifierConstants {
 
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");
     public static final String IDENTITY_TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "identity-type");
+    public static final String SCREENED_LANDMARK_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "screened-landmark");
     public static final String IDENTITY_VALUE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "identity-value");
     public static final String VIRTUAL_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "virtual-id");
     public static final String CARE_PLAN_SYSTEM_URL = StringUtil.concatString(BASE_URL, "careplan-type");

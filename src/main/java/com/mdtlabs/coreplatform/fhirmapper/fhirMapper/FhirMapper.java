@@ -13,13 +13,13 @@ import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Attachment;
-import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.DomainResource;
+import org.hl7.fhir.r4.model.Dosage;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
@@ -36,7 +36,6 @@ import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
@@ -740,7 +739,46 @@ public class FhirMapper {
         prescriptionDTO.setFrequency(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getFrequency());
         prescriptionDTO.setFrequencyName(medicationRequest.getDosageInstructionFirstRep().getText());
         prescriptionDTO.setPrescribedDays(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getPeriod().longValue());
-        prescriptionDTO.setPrescribedSince(medicationRequest.getDispenseRequest().getValidityPeriod().getStart());
+        if (!medicationRequest.getDosageInstruction().isEmpty()) {
+            setDosageDetails(medicationRequest, prescriptionDTO);
+        }
         return prescriptionDTO;
+    }
+
+
+    /**
+     * <p>
+     * Sets FHIR dosage details in MedicationRequest entity
+     * based on given prescription details
+     * </p>
+     *
+     * @param medicationRequest  The Fhir MedicationRequest entity.
+     * @param prescriptionDTO    The PrescriptionDTO entity.
+     *
+     */
+    private void setDosageDetails(MedicationRequest medicationRequest, PrescriptionDTO prescriptionDTO) {
+        Dosage dosage = medicationRequest.getDosageInstruction().getFirst();
+        if (Objects.nonNull(dosage.getPatientInstruction())) {
+            prescriptionDTO.setInstructionNote(dosage.getPatientInstruction());
+        }
+        if (Objects.nonNull(dosage.getAdditionalInstruction()) &&
+                !dosage.getAdditionalInstruction().isEmpty()) {
+            prescriptionDTO.setDosageFrequencyName(
+                    dosage.getAdditionalInstruction().getFirst().getText());
+        }
+
+        if (Objects.nonNull(dosage.getAdditionalInstruction()) &&
+                !dosage.getDoseAndRate().isEmpty()) {
+            Dosage.DosageDoseAndRateComponent dosageDoseAndRateComponent
+                    = dosage.getDoseAndRate().getFirst();
+            if (Objects.nonNull(dosageDoseAndRateComponent.getDose()) &&
+                    dosageDoseAndRateComponent.getDose() instanceof Quantity quantity) {
+                prescriptionDTO.setDosageUnitName(quantity.getUnit());
+                prescriptionDTO.setDosageUnitValue(String.valueOf(quantity.getValue().intValue()));
+            }
+            if (Objects.nonNull(dosageDoseAndRateComponent.getType())) {
+                prescriptionDTO.setDosageFormName(dosageDoseAndRateComponent.getType().getText());
+            }
+        }
     }
 }

@@ -160,8 +160,8 @@ public class RegistrationServiceImpl implements RegistrationService {
         educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
 
         Extension enrollmentAtExtension = new Extension();
-        educationextension.setUrl("http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt");
-        educationextension.setValue(new DateTimeType(request.getDateOfEnrollment()));
+        enrollmentAtExtension.setUrl("http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt");
+        enrollmentAtExtension.setValue(new DateTimeType(request.getDateOfEnrollment()));
 
         patient.addExtension(educationextension).addExtension(enrollmentAtExtension);
         if (!StringUtils.isEmpty(request.getQrCode())) {

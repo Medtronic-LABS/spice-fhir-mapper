@@ -447,21 +447,6 @@ public class SpiceConverter {
      *
      */
     public void setPregnancyDetails(Observation observation, PregnancyAncDTO pregnancyAncDTO) {
-        observation.getCode().getCoding().stream()
-                .filter(coding -> coding.getDisplay() != null)
-                .forEach(coding -> {
-                    if (coding.getDisplay().contains("pregnant")) {
-                        pregnancyAncDTO.setIsPregnant(true);
-                    }  else if (coding.getDisplay().contains("Percuntaneous")) {
-                        pregnancyAncDTO.setIsIptDrugProvided(true);
-                    }  else if (coding.getDisplay().equals("Bedding Support")) {
-                        pregnancyAncDTO.setIsMosquitoNetProvided(true);
-                    }  else if (coding.getDisplay().equals("Prenatal vitamin")) {
-                        pregnancyAncDTO.setIsIronFolateProvided(true);
-                    } else if (coding.getDisplay().equals("Antenatal care")) {
-                        pregnancyAncDTO.setAttendedAncClinic(true);
-                    }
-                });
         pregnancyAncDTO.setPregnancyOtherSymptoms(String.valueOf(getObservationAnnotation(observation,
                 MetaCodeConstants.PREGNANCY_OTHER_SYMPTOMS_KEY)));
         pregnancyAncDTO.setIsInterestedToEnroll(Boolean.valueOf(getObservationAnnotation(observation,
@@ -630,6 +615,8 @@ public class SpiceConverter {
             searchPersonDetailsDTO.setPregnancyObservation(observation);
         } else if (text.contains(MetaCodeConstants.RISK_DETAILS)) {
             searchPersonDetailsDTO.setRiskDetailsObservation(observation);
+        } else if (text.contains(FhirConstants.VITAL_SIGNS)) {
+            searchPersonDetailsDTO.setVitalSignsObservation(observation);
         }
     }
 

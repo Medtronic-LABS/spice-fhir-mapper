@@ -22,8 +22,8 @@ public class SearchPersonDetailsDTO {
     private Observation regularSmokerObservation;
     private Observation pregnancyObservation;
     private Observation riskDetailsObservation;
+    private Observation vitalSignsObservation;
     private QuestionnaireResponse phq4;
     private QuestionnaireResponse phq9;
     private QuestionnaireResponse gad7;
-    private Location location;
 }

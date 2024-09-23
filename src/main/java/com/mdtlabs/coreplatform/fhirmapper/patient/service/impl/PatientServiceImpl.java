@@ -1792,8 +1792,6 @@ public class PatientServiceImpl implements PatientService {
                         spiceConverter.setMentalHealthDetails(questionnaireResponseResource, searchPersonDetailsDTO);
                     } else if (resource instanceof Patient patientResource) {
                         searchPersonDetailsDTO.setPatient(patientResource);
-                    } else if (resource instanceof Location locationResource) {
-                        searchPersonDetailsDTO.setLocation(locationResource);
                     }
                 });
         return searchPersonDetailsDTO;
@@ -1844,7 +1842,7 @@ public class PatientServiceImpl implements PatientService {
         Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson,
                 pregnancyDetailsDTO.getProvenance());
         setObservationDetails(bundle, vitalSignsObservation, FhirConstants.VITAL_SIGNS_IDENTIFIER_URL,
-                patient, relatedPerson, pregnancyDetailsDTO.getProvenance());
+                patient, null, pregnancyDetailsDTO.getProvenance());
 
         if (Objects.nonNull(pregnancyDetailsDTO.getActualDeliveryDate())) {
             // TODO remove the GDM from the confirm diagnosis

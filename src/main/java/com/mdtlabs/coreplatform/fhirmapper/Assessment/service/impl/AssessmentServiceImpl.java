@@ -286,7 +286,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 FhirConstants.LOCATION_IDENTIFIER_URL, provenanceDTO);
         Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson,
                 questionnaireResponses, provenanceDTO);
-        commonConverter.setObservationReference(vitalSignsObservation, null, relatedPerson);
+        commonConverter.setObservationReference(vitalSignsObservation, patient, null);
         commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,

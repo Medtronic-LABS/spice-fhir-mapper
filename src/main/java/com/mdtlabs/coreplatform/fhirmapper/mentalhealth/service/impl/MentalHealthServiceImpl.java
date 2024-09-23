@@ -80,7 +80,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
             Observation riskObservation = createRiskDetailsObservation(mentalHealth, encounter);
             setObservationDetails(bundle, patient, relatedPerson, riskObservation,
                     FhirConstants.RISK_DETAILS_IDENTIFIER_URL, provenanceDTO);
-            setVitalSigns(relatedPerson, bundle, riskObservation, questionnaireResponses, provenanceDTO);
+            setVitalSigns(patient, relatedPerson, bundle, riskObservation, questionnaireResponses, provenanceDTO);
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         }
     }
@@ -90,12 +90,13 @@ public class MentalHealthServiceImpl implements MentalHealthService {
      * This method is used to set Vital Sign information of Mental health.
      * </p>
      *
+     * @param patient                {@link Patient} - Patient details
      * @param relatedPerson          {@link RelatedPerson} - Related person details
      * @param bundle                 {@link Bundle} - Bundle Object with all entities
      * @param riskObservation        {@link Observation} - Observation entity
      * @param questionnaireResponses a {@link Map} of Questionnaire entities
      */
-    private void setVitalSigns(RelatedPerson relatedPerson, Bundle bundle, Observation riskObservation,
+    private void setVitalSigns(Patient patient, RelatedPerson relatedPerson, Bundle bundle, Observation riskObservation,
             Map<String, QuestionnaireResponse> questionnaireResponses, ProvenanceDTO provenanceDTO) {
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
         vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
@@ -111,7 +112,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
         vitalSignsDTO.setRiskDetailsObservation(riskObservation);
         Observation vitalSignsObservation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
         commonConverter.setObservationText(vitalSignsObservation, FhirConstants.VITAL_SIGNS);
-        setObservationDetails(bundle, null, null, vitalSignsObservation,
+        setObservationDetails(bundle, patient, null, vitalSignsObservation,
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
     }
 

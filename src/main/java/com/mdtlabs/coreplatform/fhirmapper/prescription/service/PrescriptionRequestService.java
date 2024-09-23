@@ -63,4 +63,13 @@ public interface PrescriptionRequestService {
      * @return PrescriptionHistoryDTO
      */
     PrescriptionHistoryDTO getPrescribedDetails(RequestDTO request);
+
+    /**
+     * returns list of fill prescriptionDTO in medicationRequest resource
+     * This method constructs a resource based on prescription
+     *
+     * @param requestDTO The request review DTO containing the data for adding medication-request reference.
+     * @return List<PrescriptionDTO> which is the result of the operation.
+     */
+    List<PrescriptionDTO> listFillPrescriptions(RequestDTO requestDTO);
 }

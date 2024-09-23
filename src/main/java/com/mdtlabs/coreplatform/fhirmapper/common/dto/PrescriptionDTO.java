@@ -42,4 +42,20 @@ public class PrescriptionDTO {
 
     private Code codeDetails;
 
+    // africa
+    private String classificationName;
+
+    private String brandName;
+
+    private String dosageFrequencyName;
+
+    private String dosageUnitName;
+
+    private String dosageUnitValue;
+
+    private String instructionNote;
+
+    private String dosageFormName;
+
+    private Integer prescriptionFilledDays;
 }

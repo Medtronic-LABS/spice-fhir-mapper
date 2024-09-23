@@ -5,6 +5,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -15,7 +18,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
@@ -23,14 +26,6 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 /**
  * <p>
@@ -80,8 +75,183 @@ public class VitalSignsConverter {
         } else {
             vitalSignsObservation = createVitalSignsObservation(vitalSignsDTO, bundle);
         }
-
+        if (Objects.nonNull(vitalSignsDTO.getBpObservation())) {
+            setBloodPressureInVitals(vitalSignsObservation, vitalSignsDTO.getBpObservation());
+        }
+        if (Objects.nonNull(vitalSignsDTO.getBgObservation())) {
+            setBloodGlucoseInVitals(vitalSignsObservation, vitalSignsDTO.getBgObservation());
+        }
+        if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())) {
+            setRiskLevelInVitals(vitalSignsObservation, vitalSignsDTO.getRiskDetailsObservation());
+        }
         return vitalSignsObservation;
+    }
+
+    /**
+     * Set Cvd risk level and patient risk level in patient vital signs observation
+     *
+     * @param vitalSignsObservation     The patient Vital Observation entity
+     * @param riskObservation           The patient risk Observation entity
+     *
+     */
+    private void setRiskLevelInVitals(Observation vitalSignsObservation, Observation riskObservation) {
+        Optional<Observation.ObservationComponentComponent> cvdRiskLevelComponentOpt = riskObservation.getComponent().stream()
+                .filter(component -> FhirConstants.CVD_RISK_LEVEL.equals(component.getCode().getText()))
+                .findFirst();
+        Optional<Observation.ObservationComponentComponent> riskLevelComponentOpt = riskObservation.getComponent().stream()
+                .filter(component -> FhirConstants.RISK_LEVEL.equals(component.getCode().getText()))
+                .findFirst();
+        Observation.ObservationComponentComponent cvdRiskLevelComponent = cvdRiskLevelComponentOpt.orElse(null);
+        Observation.ObservationComponentComponent riskLevelComponent = riskLevelComponentOpt.orElse(null);
+
+        Optional<Observation.ObservationComponentComponent> existingCvdRiskLevel = vitalSignsObservation.getComponent().stream()
+                .filter(component -> FhirConstants.CVD_RISK_LEVEL.equals(component.getCode().getText()))
+                .findFirst();
+        Optional<Observation.ObservationComponentComponent> existingRiskLevel = vitalSignsObservation.getComponent().stream()
+                .filter(component -> FhirConstants.RISK_LEVEL.equals(component.getCode().getText()))
+                .findFirst();
+
+        if (Objects.nonNull(cvdRiskLevelComponent)) {
+            existingCvdRiskLevel.ifPresentOrElse(
+                    component -> {
+                        component.setCode(cvdRiskLevelComponent.getCode());
+                        component.setValue(cvdRiskLevelComponent.getValueStringType());
+                    },
+                    () -> {
+                        Observation.ObservationComponentComponent newCvdRiskLevelComponent
+                                = new Observation.ObservationComponentComponent();
+                        newCvdRiskLevelComponent.setCode(cvdRiskLevelComponent.getCode());
+                        newCvdRiskLevelComponent.setValue(cvdRiskLevelComponent.getValueStringType());
+                        vitalSignsObservation.addComponent(newCvdRiskLevelComponent);
+                    }
+            );
+        }
+
+        if (Objects.nonNull(riskLevelComponent)) {
+            existingRiskLevel.ifPresentOrElse(
+                    component -> {
+                        component.setCode(riskLevelComponent.getCode());
+                        component.setValue(riskLevelComponent.getValueStringType());
+                    },
+                    () -> {
+                        Observation.ObservationComponentComponent newRiskLevelComponent
+                                = new Observation.ObservationComponentComponent();
+                        newRiskLevelComponent.setCode(riskLevelComponent.getCode());
+                        newRiskLevelComponent.setValue(riskLevelComponent.getValueStringType());
+                        vitalSignsObservation.addComponent(newRiskLevelComponent);
+                    }
+            );
+        }
+    }
+
+    /**
+     * Set blood pressure details in patient vital signs observation
+     *
+     * @param vitalSignsObservation     The patient Vital Observation entity
+     * @param bpObservation             The patient Blood Pressure Observation entity
+     *
+     */
+    private void setBloodPressureInVitals(Observation vitalSignsObservation, Observation bpObservation) {
+        Optional<Observation.ObservationComponentComponent> systolicComponentOpt = bpObservation.getComponent().stream()
+                .filter(component -> MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText()))
+                .findFirst();
+        Optional<Observation.ObservationComponentComponent> diastolicComponentOpt = bpObservation.getComponent().stream()
+                .filter(component -> MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText()))
+                .findFirst();
+        Observation.ObservationComponentComponent systolicComponent = systolicComponentOpt.orElse(null);
+        Observation.ObservationComponentComponent diastolicComponent = diastolicComponentOpt.orElse(null);
+
+        Optional<Observation.ObservationComponentComponent> existingSystolic = vitalSignsObservation.getComponent().stream()
+                .filter(component -> MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText()))
+                .findFirst();
+        Optional<Observation.ObservationComponentComponent> existingDiastolic = vitalSignsObservation.getComponent().stream()
+                .filter(component -> MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText()))
+                .findFirst();
+
+        if (Objects.nonNull(systolicComponent)) {
+            existingSystolic.ifPresentOrElse(
+                    component -> {
+                        component.setCode(systolicComponent.getCode());
+                        component.setValue(systolicComponent.getValueQuantity());
+                    },
+                    () -> {
+                        Observation.ObservationComponentComponent newSystolicComponent
+                                = new Observation.ObservationComponentComponent();
+                        newSystolicComponent.setCode(systolicComponent.getCode());
+                        newSystolicComponent.setValue(systolicComponent.getValueQuantity());
+                        vitalSignsObservation.addComponent(newSystolicComponent);
+                    }
+            );
+        }
+
+        if (Objects.nonNull(diastolicComponent)) {
+            existingDiastolic.ifPresentOrElse(
+                    component -> {
+                        component.setCode(diastolicComponent.getCode());
+                        component.setValue(diastolicComponent.getValueQuantity());
+                    },
+                    () -> {
+                        Observation.ObservationComponentComponent newDiastoliComponent
+                                = new Observation.ObservationComponentComponent();
+                        newDiastoliComponent.setCode(diastolicComponent.getCode());
+                        newDiastoliComponent.setValue(diastolicComponent.getValueQuantity());
+                        vitalSignsObservation.addComponent(newDiastoliComponent);
+                    }
+            );
+        }
+    }
+
+    /**
+     * Set blood glucose details in patient vital signs observation
+     *
+     * @param vitalSignsObservation     The patient Vital Observation entity
+     * @param bgObservation             The patient Blood Glucose Observation entity
+     *
+     */
+    private void setBloodGlucoseInVitals(Observation vitalSignsObservation, Observation bgObservation) {
+        Optional<Observation.ObservationComponentComponent>
+                hba1cComponentOpt = bgObservation.getComponent().stream()
+                .filter(component -> MetaCodeConstants.HBA1c.equals(component.getCode().getText()))
+                .findFirst();
+        Observation.ObservationComponentComponent hba1cComponent = hba1cComponentOpt.orElse(null);
+
+        Optional<Observation.ObservationComponentComponent> existingGlucose = vitalSignsObservation.getComponent().stream()
+                .filter(component -> MetaCodeConstants.BLOOD_GLUCOSE_KEY.equals(component.getCode().getText()))
+                .findFirst();
+        Optional<Observation.ObservationComponentComponent> existingHba1c = vitalSignsObservation.getComponent().stream()
+                .filter(component -> MetaCodeConstants.HBA1c.equals(component.getCode().getText()))
+                .findFirst();
+
+        if (Objects.nonNull(bgObservation.getCode())) {
+            existingGlucose.ifPresentOrElse(
+                    component -> {
+                        component.setCode(bgObservation.getCode());
+                        component.setValue(bgObservation.getValueQuantity());
+                    },
+                    () -> {
+                        Observation.ObservationComponentComponent newGlucoseomponent
+                                = new Observation.ObservationComponentComponent();
+                        newGlucoseomponent.setCode(bgObservation.getCode());
+                        newGlucoseomponent.setValue(bgObservation.getValueQuantity());
+                        vitalSignsObservation.addComponent(newGlucoseomponent);
+                    }
+            );
+        }
+        if (Objects.nonNull(hba1cComponent)) {
+            existingHba1c.ifPresentOrElse(
+                    component -> {
+                        component.setCode(hba1cComponent.getCode());
+                        component.setValue(hba1cComponent.getValueQuantity());
+                    },
+                    () -> {
+                        Observation.ObservationComponentComponent newHba1cComponent
+                                = new Observation.ObservationComponentComponent();
+                        newHba1cComponent.setCode(hba1cComponent.getCode());
+                        newHba1cComponent.setValue(hba1cComponent.getValueQuantity());
+                        vitalSignsObservation.addComponent(newHba1cComponent);
+                    }
+            );
+        }
     }
 
     /**
@@ -105,8 +275,9 @@ public class VitalSignsConverter {
         } else {
             vitalSignsObservation.addPerformer(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
         }
-        if (Objects.nonNull(vitalSignsDTO.getLocation())) {
-            vitalSignsObservation.setSubject((new Reference(FhirConstants.LOCATION_IDENTIFIER_URL)));
+        if (Objects.nonNull(vitalSignsDTO.getScreenedLandmark())) {
+            vitalSignsObservation.addIdentifier().setSystem(FhirIdentifierConstants.SCREENED_LANDMARK_SYSTEM_URL)
+                    .setValue(vitalSignsDTO.getScreenedLandmark());
         }
 
         if (Objects.nonNull(vitalSignsDTO.getBpObservation())) {
@@ -194,11 +365,9 @@ public class VitalSignsConverter {
             } else if (resource instanceof QuestionnaireResponse questionnaireResponse) {
                 this.setMentalHealthDetails(personDetailsDTO, questionnaireResponse,
                         questionnaireResponse.getIdentifier().getValue());
-            } else if (resource instanceof Location location) {
-                personDetailsDTO.setLocation(location);
             }
         }
-        setLocationInVitals(vitalSignsDTO, personDetailsDTO, vitalSignsObservation);
+        setScreenedLandmarkInVitals(vitalSignsDTO, vitalSignsObservation);
         return constructVitalSignsReference(vitalSignsDTO, personDetailsDTO, bundle);
     }
 
@@ -483,20 +652,26 @@ public class VitalSignsConverter {
     }
 
     /**
-     * Set location details in patient vital signs observation
+     * <p>
+     * Set screened location details in patient vital signs observation
+     * </p>
      *
      * @param vitalSignsDTO             The Vital Signs DTO
      * @param vitalSignsObservation     The patient vital signs observation
      *
      */
-    private void setLocationInVitals(VitalSignsDTO vitalSignsDTO,
-                                     SearchPersonDetailsDTO personDetailsDTO,
+    private void setScreenedLandmarkInVitals(VitalSignsDTO vitalSignsDTO,
                                      Observation vitalSignsObservation) {
-        if (Objects.nonNull(vitalSignsDTO.getLocation())) {
-            vitalSignsObservation.setSubject(new Reference(FhirConstants.LOCATION_IDENTIFIER_URL));
-        } else if (Objects.nonNull(personDetailsDTO.getLocation())) {
-                vitalSignsObservation.setSubject(new Reference(String.format(
-                        FhirConstants.LOCATION_ID, personDetailsDTO.getLocation().getIdPart())));
+        if (Objects.nonNull(vitalSignsDTO.getScreenedLandmark())) {
+            List<Identifier> updatedIdentifiers = vitalSignsObservation.getIdentifier().stream()
+                    .filter(identifier -> !FhirIdentifierConstants.SCREENED_LANDMARK_SYSTEM_URL
+                            .equals(identifier.getSystem()))
+                    .collect(Collectors.toList());
+            vitalSignsObservation.getIdentifier().clear();
+            vitalSignsObservation.getIdentifier().addAll(updatedIdentifiers);
+            vitalSignsObservation.addIdentifier()
+                    .setSystem(FhirIdentifierConstants.SCREENED_LANDMARK_SYSTEM_URL)
+                    .setValue(vitalSignsDTO.getScreenedLandmark());
         }
     }
 

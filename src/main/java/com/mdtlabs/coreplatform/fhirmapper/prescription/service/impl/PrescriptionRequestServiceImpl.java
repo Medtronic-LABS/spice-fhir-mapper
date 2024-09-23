@@ -117,6 +117,27 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<PrescriptionDTO> listFillPrescriptions(RequestDTO requestDTO) {
+        Bundle prescriptionBundle = getPrescriptionBundle(requestDTO);
+        List<PrescriptionDTO> prescriptionDTOList = new ArrayList<>();
+        prescriptionBundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof MedicationRequest medicationRequest
+                    && !medicationRequest.getDosageInstruction().isEmpty()
+                    && Objects.nonNull(medicationRequest.getDosageInstructionFirstRep().getTiming())
+                    && ( medicationRequest.getDosageInstructionFirstRep().getTiming()
+                    .getRepeat().getPeriod().longValue() > Constants.ZERO_LONG)) {
+                PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
+                prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+                prescriptionDTOList.add(prescriptionDTO);
+            }
+        });
+        return prescriptionDTOList;
+    }
+
+    /**
      * Create or Updates a medicationRequest resource
      * This method constructs resource based on prescription
      *
@@ -178,11 +199,11 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         if (StringUtils.isEmpty(encounterDetails.getId())) {
             encounterDetails.setStartTime(new Date());
             encounterDetails.setEndTime(new Date());
-            encounterDetails.setId(fhirAssessmentMapper.createEncounter(encounterDetails, bundle, null, null));
+            encounterDetails.setId(fhirAssessmentMapper.createEncounter(encounterDetails, bundle, null, encounterDetails.getPatientVisitId()));
         } else {
             encounterDetails.setStartTime(null);
             encounterDetails.setEndTime(new Date());
-            fhirAssessmentMapper.updateEncounter(encounterDetails, bundle, null, null);
+            fhirAssessmentMapper.updateEncounter(encounterDetails, bundle, null, encounterDetails.getPatientVisitId());
             encounterDetails.setId(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER, Constants.FORWARD_SLASH, encounterDetails.getId()));
         }
     }

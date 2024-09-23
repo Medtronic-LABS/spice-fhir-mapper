@@ -35,6 +35,7 @@ import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.Range;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
@@ -1216,6 +1217,7 @@ public class FhirAssessmentMapper {
         timing.getRepeat().setPeriod(prescriptionRequest.getPrescribedDays());
         dosage.setTiming(timing);
         dosage.setText(prescriptionRequest.getFrequencyName());
+        setDosageDetails(dosage, prescriptionRequest);
         medicationRequest.addDosageInstruction(dosage);
         List<Dosage> dosages = new ArrayList<>();
         dosages.add(dosage);
@@ -1235,6 +1237,41 @@ public class FhirAssessmentMapper {
         }
 
         return medicationRequest;
+    }
+
+    /**
+     * <p>
+     * Sets FHIR dosage details based on given prescription details
+     * </p>
+     *
+     * @param dosage               The Fhir Dosage entity.
+     * @param prescriptionRequest  The PrescriptionDTO entity.
+     *
+     */
+    private void setDosageDetails(Dosage dosage, PrescriptionDTO prescriptionRequest) {
+        if (Objects.nonNull(prescriptionRequest.getInstructionNote())) {
+            dosage.setPatientInstruction(prescriptionRequest.getInstructionNote());
+        }
+        if (Objects.nonNull(prescriptionRequest.getDosageFrequencyName())) {
+            dosage.setAdditionalInstruction(List.of(new CodeableConcept()
+                    .setText(prescriptionRequest.getDosageFrequencyName())));
+        }
+        Dosage.DosageDoseAndRateComponent dosageDoseAndRateComponent
+                = new Dosage.DosageDoseAndRateComponent();
+        if (Objects.nonNull(prescriptionRequest.getDosageUnitName()) &&
+                Objects.nonNull(prescriptionRequest.getDosageUnitValue())) {
+            Quantity quantity = new Quantity();
+            quantity.setValue(Long.valueOf(prescriptionRequest.getDosageUnitValue()));
+            quantity.setUnit(prescriptionRequest.getDosageUnitName());
+            dosageDoseAndRateComponent.setDose(quantity);
+        }
+        if (Objects.nonNull(prescriptionRequest.getDosageFormName())) {
+            dosageDoseAndRateComponent.setType(new CodeableConcept()
+                    .setText(prescriptionRequest.getDosageFormName()));
+        }
+        if (!dosageDoseAndRateComponent.isEmpty()) {
+            dosage.setDoseAndRate(List.of(dosageDoseAndRateComponent));
+        }
     }
 
     /**

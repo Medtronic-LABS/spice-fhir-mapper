@@ -8,8 +8,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
@@ -35,9 +35,12 @@ import java.util.Objects;
 public class SearchPersonDetailsConverter {
     private final SpiceConverter spiceConverter;
 
+    private final PregnancyConverter pregnancyConverter;
+
     @Autowired
-    public SearchPersonDetailsConverter(SpiceConverter spiceConverter) {
+    public SearchPersonDetailsConverter(SpiceConverter spiceConverter, PregnancyConverter pregnancyConverter) {
         this.spiceConverter = spiceConverter;
+        this.pregnancyConverter = pregnancyConverter;
     }
 
     /**
@@ -107,31 +110,14 @@ public class SearchPersonDetailsConverter {
      * @param observation        The FHIR Observation entity.
      *
      */
-    private void setPregnancyAncDetails(PatientDetailsDTO patientDetailsDTO,
-                                        Observation observation) {
-        if (Objects.nonNull(observation)) {
-            PregnancyAncDTO pregnancyAncDTO = new PregnancyAncDTO();
-            spiceConverter.setPregnancyDetails(observation, pregnancyAncDTO);
-            this.setPregnancyDetails(patientDetailsDTO, pregnancyAncDTO);
-            patientDetailsDTO.setPregnancyAncDTO(pregnancyAncDTO);
-        }
-    }
-
-    /**
-     * <p>
-     * Set pregnancy details to search person details DTO
-     * using FHIR Observation entity.
-     * </p>
-     *
-     * @param patientDetailsDTO  The search patient details DTO
-     * @param pregnancyAncDTO    The pregnancy Anc DTO.
-     *
-     */
     private void setPregnancyDetails(PatientDetailsDTO patientDetailsDTO,
-                                     PregnancyAncDTO pregnancyAncDTO) {
-        if (Objects.nonNull(pregnancyAncDTO.getLastMenstrualPeriodDate())) {
-            patientDetailsDTO.setLastMenstrualPeriodDate(
-                    pregnancyAncDTO.getLastMenstrualPeriodDate());
+                                        Observation observation) {
+        PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+
+        if (Objects.nonNull(observation)) {
+            pregnancyConverter.convertObservationToPregnancyDetails(pregnancyDetailsDTO, observation);
+            patientDetailsDTO.setIsPregnant(pregnancyDetailsDTO.getIsPregnant());
+            patientDetailsDTO.setPregnancyDetails(pregnancyDetailsDTO);
         }
     }
 
@@ -187,9 +173,7 @@ public class SearchPersonDetailsConverter {
             this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
             patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
         }
-        if (Objects.nonNull(searchPersonDetailsDTO.getLocation())) {
-            patientDetailsDTO.setLandmark(searchPersonDetailsDTO.getLocation().getName());
-        }
+        setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
         if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
             patientDetailsDTO.setPatientId(searchPersonDetailsDTO.getPatient().getIdPart());
             patientDetailsDTO.setEnrollmentAt(searchPersonDetailsDTO.getPatient().getMeta()
@@ -214,7 +198,7 @@ public class SearchPersonDetailsConverter {
                     .findFirst()
                     .ifPresent(patientDetailsDTO::setPatientStatus);
         }
-        this.setPregnancyAncDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
+        this.setPregnancyDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
         this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
         this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
@@ -233,6 +217,25 @@ public class SearchPersonDetailsConverter {
             this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
         }
         return patientDetailsDTO;
+    }
+
+    /**
+     * <p>
+     * Set search person screened landmark using FHIR Observation entity.
+     * </p>
+     *
+     * @param patientDetailsDTO  The search patient details DTO
+     * @param observation        The FHIR Observation entity.
+     *
+     */
+    private void setScreenedLandmark(PatientDetailsDTO patientDetailsDTO, Observation observation) {
+        if (Objects.nonNull(observation) && !observation.getIdentifier().isEmpty()) {
+            observation.getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.SCREENED_LANDMARK_SYSTEM_URL.equals(identifier.getSystem()))
+                    .map(Identifier::getValue)
+                    .findFirst()
+                    .ifPresent(patientDetailsDTO::setLandmark);
+        }
     }
 
     /**

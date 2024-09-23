@@ -23,5 +23,5 @@ public class VitalSignsDTO {
     private QuestionnaireResponse phq4;
     private QuestionnaireResponse phq9;
     private QuestionnaireResponse gad7;
-    private Location location;
+    private String screenedLandmark;
 }

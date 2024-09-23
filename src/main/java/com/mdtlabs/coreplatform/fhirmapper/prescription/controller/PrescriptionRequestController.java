@@ -1,18 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.controller;
 
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
@@ -111,4 +108,18 @@ public class PrescriptionRequestController {
         return prescriptionRequestService.getPrescriptionHistory(requestDTO);
     }
 
+    /**
+     * Retrieves a list of fill-prescriptions based on the provided criteria.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing search criteria and returns
+     * a list of {@link PrescriptionDTO} that match the criteria.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the search criteria.
+     * @return A list of {@link PrescriptionDTO} matching the criteria.
+     */
+    @PostMapping("/fill-prescription/list")
+    public List<PrescriptionDTO> listFillPrescription(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.listFillPrescriptions(requestDTO);
+    }
 }

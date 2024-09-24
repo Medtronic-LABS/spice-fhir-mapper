@@ -404,6 +404,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String LOCATION = "location";
     public static final String AUTHORIZATION = "Authorization";
     public static final String TODAY = "today";
+    public static final String YESTERDAY = "yesterday";
+    public static final String THIS_WEEK = "week";
+    public static final String THIS_MONTH = "month";
     public static final String TOMORROW = "tomorrow";
     public static final String FHIR_SEARCH_DATE_FORMAT = "yyyy-MM-dd";
     public static final int ONE = 1;
@@ -478,6 +481,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s&subject.active=true&_sort=-subject";
     public static final String PATIENT_TOTAL_PARAMS = "ServiceRequest?priority=urgent&_elements=subject" +
             "&_count=99999&requisition=%s&subject.active=true";
+    public static final String PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER = "Provenance?agent=%s&recorded=ge%s&recorded=le%s&_include=Provenance:target:RelatedPerson&_include=Provenance:target:Encounter&_count=999999";
     public static final String PREGNANT_SEARCH_PARAM = "&subject.pregnancy-extension-search=NO,NA";
     public static final String PREGNANT_PATIENT_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&pregnancy-extension-search=YES";
     public static final String PREGNANT_TOTAL_PARAMS = "RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true";
@@ -776,9 +780,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OTHER = "Other";
     public static final String OTHER_DIAGNOSIS_VALUE = "other";
     public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
-    public static final String YESTERDAY = "yesterday";
     public static final String DOUBLE_QUOTE = "\"";
     public static final String COUNSELOR = "Counselor";
+    public static final String START_DATE = "startDate";
+    public static final String END_DATE = "endDate";
+    public static final String PATIENT_STATUS_TYPE = "patient-status";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -891,6 +897,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PSYCHOLOGY = "psychology";
     public static final String PSYCHOLOGY_NOTES = "psychology-notes";
     public static final String PSYCHOLOGY_ASSESSMENT = "psychology-assessment";
+    public static final String IS_PATIENT_REFERRED = "is-patient-referred";
 
     // request type
     public static final String AFRICA ="AFRICA";
@@ -950,6 +957,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_ENCOUNTER_BY_PART_OF = "Encounter?part-of=%s&_sort=part-of&status:not=cancelled";
     public static final String OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=Observation:encounter&_count=9999999";
     public static final String REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=%s:encounter&_revinclude=%s:encounter&_revinclude=%s:encounter&_count=9999999";
+    public static final String USER_PRACTIONER = "Practitioner/";
 
     private Constants() {
 

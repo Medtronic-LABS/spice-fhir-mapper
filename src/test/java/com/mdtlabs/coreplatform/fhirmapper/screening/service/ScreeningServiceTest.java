@@ -1,10 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -22,6 +27,7 @@ import com.mdtlabs.coreplatform.fhirmapper.screening.service.impl.ScreeningServi
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
@@ -40,12 +46,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -124,5 +134,158 @@ class ScreeningServiceTest {
         when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(new HashMap<>());
         response = screeningServiceImpl.processScreeningLog(requestDTO);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void testGetPatientCountOfUsersToday() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId("user123");
+        requestDTO.setSortField(Constants.TODAY);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
+
+        Assertions.assertNotNull(result);
+        verify(restApiUtil).getBatchRequest(anyString());
+    }
+
+    @Test
+    void testGetPatientCountOfUsersYesterday() throws Exception {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId("user123");
+        requestDTO.setSortField(Constants.YESTERDAY);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
+
+        Assertions.assertNotNull(result);
+        verify(restApiUtil).getBatchRequest(anyString());
+    }
+
+    @Test
+    void testGetPatientCountOfUsersThisWeek() throws Exception {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId("user123");
+        requestDTO.setSortField(Constants.THIS_WEEK);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
+
+        Assertions.assertNotNull(result);
+        verify(restApiUtil).getBatchRequest(anyString());
+    }
+
+    @Test
+    void testGetPatientCountOfUsersThisMonth() throws Exception {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId("user123");
+        requestDTO.setSortField(Constants.THIS_MONTH);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
+
+        Assertions.assertNotNull(result);
+        verify(restApiUtil).getBatchRequest(anyString());
+    }
+
+    @Test
+    void testGetPatientCountOfUsers() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId(null);
+
+        assertThrows(BadRequestException.class, () -> {
+            screeningServiceImpl.getPatientCountOfUsers(requestDTO);
+        });
+    }
+
+    @Test
+    void testGetPatientCountOfUsersCustomDateRange() throws Exception {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId("user123");
+        requestDTO.setCustomDate(Map.of(
+                Constants.START_DATE, OffsetDateTime.now(),
+                Constants.END_DATE, OffsetDateTime.now()));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
+
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testGetPatientCountOfUsersThrowsBadRequestException() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId("user123");
+        requestDTO.setSortField("invalid_field");
+
+        assertThrows(BadRequestException.class, () -> {
+            screeningServiceImpl.getPatientCountOfUsers(requestDTO);
+        });
+    }
+
+    private Bundle getSampleBundle() {
+        Bundle bundle = new Bundle();
+        Bundle.BundleEntryComponent entry = new Bundle.BundleEntryComponent();
+        RelatedPerson relatedPerson = new RelatedPerson();
+        Identifier identifier = new Identifier();
+        identifier.setSystem(Constants.PATIENT_STATUS_TYPE);
+        identifier.setValue(PatientStatusConstants.ENROLLED);
+        relatedPerson.setIdentifier(List.of(identifier));
+        entry.setResource(relatedPerson);
+        List<Bundle.BundleEntryComponent> entryComponents = new ArrayList<>();
+        entryComponents.add(entry);
+        bundle.setEntry(entryComponents);
+        return bundle;
+    }
+
+    @Test
+    void testGetCountOfPatientsWithEntries() {
+        Bundle bundle = getSampleBundle();
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setIdentifier(List.of(new Identifier().setSystem(Constants.PATIENT_STATUS_TYPE)
+                .setValue(PatientStatusConstants.SCREENING)));
+        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(relatedPerson));
+        Encounter encounter = new Encounter();
+        encounter.setIdentifier(List.of(new Identifier().setSystem(Constants.TYPE).setValue(PatientStatusConstants.ASSESSMENT)));
+        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(encounter));
+        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle);
+
+        Assertions.assertEquals(1, result.getAssessed());
+        Assertions.assertEquals(1, result.getScreened());
+        Assertions.assertEquals(1, result.getRegistered());
+    }
+
+    @Test
+    void testGetCountOfPatientsEmptyBundle() {
+        Bundle bundle = new Bundle();
+
+        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle);
+
+        Assertions.assertEquals(0, result.getScreened());
+        Assertions.assertEquals(0, result.getAssessed());
+        Assertions.assertEquals(0, result.getRegistered());
+    }
+
+    @Test
+    void testGetCountOfPatientsWithNullIdentifier() {
+        Bundle bundle = new Bundle();
+        Bundle.BundleEntryComponent entry = new Bundle.BundleEntryComponent();
+        RelatedPerson relatedPerson = new RelatedPerson();
+        entry.setResource(relatedPerson);
+        bundle.setEntry(List.of(entry));
+
+        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle);
+
+        Assertions.assertEquals(0, result.getScreened());
+        Assertions.assertEquals(0, result.getAssessed());
+        Assertions.assertEquals(0, result.getRegistered());
+    }
+
+    @Test
+    void testGetPatientCountOfUsersThrowWhenInputSortFieldIsNull() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId("abc");
+        String errorMessage = assertThrows(BadRequestException.class, () -> screeningServiceImpl.getPatientCountOfUsers(requestDTO)).getMessage();
+        Assertions.assertEquals("Date is not valid", errorMessage);
     }
 }

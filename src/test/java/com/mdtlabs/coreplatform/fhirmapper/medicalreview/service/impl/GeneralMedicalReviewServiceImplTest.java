@@ -406,7 +406,7 @@ class GeneralMedicalReviewServiceImplTest {
         noteAssessment.setNote("abc");
         request.setNoteAssessments(List.of(noteAssessment));
         request.setProvenanceDTO(new ProvenanceDTO());
-        request.setPatientTrackId(2L);
+        request.setMemberReferenceId(2L);
 
         Encounter mockEncounter = new Encounter();
         mockEncounter.setId("1");
@@ -420,7 +420,7 @@ class GeneralMedicalReviewServiceImplTest {
         PsychologyDTO result = generalMedicalReviewService.savePatientPsychology(request);
 
         assertNotNull(result);
-        assertEquals(request.getPatientTrackId(), result.getPatientTrackId());
+        assertEquals(request.getMemberReferenceId(), result.getMemberReferenceId());
     }
 
     @Test
@@ -447,7 +447,7 @@ class GeneralMedicalReviewServiceImplTest {
         NoteAssessment noteAssessment = new NoteAssessment();
         noteAssessment.setNote("abc");
         request.setProvenanceDTO(new ProvenanceDTO());
-        request.setPatientTrackId(2L);
+        request.setMemberReferenceId(2L);
         request.setNoteAssessments(null);
 
         when(restApiUtil.getEncounterById(anyString())).thenReturn(new Encounter());
@@ -483,7 +483,7 @@ class GeneralMedicalReviewServiceImplTest {
         noteAssessment.setNote("abc");
         request.setNoteAssessments(List.of(noteAssessment));
 
-        request.setPatientTrackId(1L);
+        request.setMemberReferenceId(1L);
         ProvenanceDTO provenance = new ProvenanceDTO();
         provenance.setUserId("user123");
         request.setProvenanceDTO(provenance);
@@ -531,7 +531,7 @@ class GeneralMedicalReviewServiceImplTest {
         NoteAssessment noteAssessment = new NoteAssessment();
         noteAssessment.setNote("abc");
         request.setNoteAssessments(List.of(noteAssessment));
-        request.setPatientTrackId(null);
+        request.setMemberReferenceId(null);
 
         Validation exception = assertThrows(Validation.class,
                 () -> generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request));
@@ -546,7 +546,7 @@ class GeneralMedicalReviewServiceImplTest {
         NoteAssessment noteAssessment = new NoteAssessment();
         noteAssessment.setNote("abc");
         request.setNoteAssessments(List.of(noteAssessment));
-        request.setPatientTrackId(1L);
+        request.setMemberReferenceId(1L);
         ProvenanceDTO provenance = new ProvenanceDTO();
         provenance.setUserId("user123");
         request.setProvenanceDTO(provenance);

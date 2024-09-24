@@ -26,7 +26,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.ErrorConstants;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -34,10 +36,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
@@ -54,6 +59,16 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConver
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
+
+import org.hl7.fhir.r4.model.Resource;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
+import static java.util.stream.Collectors.groupingBy;
 
 /**
  * <p>
@@ -912,5 +927,107 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .ifPresent(identifier -> screeningLog.setPatientStatus(identifier.getValue()));
 
         return  screeningLog;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public DashboardDetails getPatientCountOfUsers(DashboardDetailsRequestDTO requestDTO) {
+        String startDate = "";
+        String endDate = "";
+        if (isNull(requestDTO.getUserId())) {
+            throw new BadRequestException(1016);
+        }
+        try {
+        if (!Objects.isNull(requestDTO.getSortField())) {
+            endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                    .format(DateUtil.getEndOfDay());
+            if (Constants.TODAY.equals(requestDTO.getSortField())) {
+                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(DateUtil.getStartOfDay());
+            } else if (Constants.YESTERDAY.equals(requestDTO.getSortField())) {
+                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(DateUtil.getYesterdayStartOfTheDay());
+                endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(DateUtil.getYesterdayEndOfTheDay());
+            } else if (Constants.THIS_WEEK.equals(requestDTO.getSortField())) {
+                Date startDayOfWeek = DateUtil.getStartDayOfWeek();
+                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(startDayOfWeek);
+            } else if (Constants.THIS_MONTH.equals(requestDTO.getSortField())) {
+                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(DateUtil.getFirstDayOfMonth());
+            }
+            else {
+                throw new BadRequestException(1015);
+            }
+        }
+        else if (nonNull(requestDTO.getCustomDate()) &&
+                nonNull(requestDTO.getCustomDate().get(Constants.START_DATE)) &&
+                nonNull(requestDTO.getCustomDate().get(Constants.END_DATE))) {
+            startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                    .format(Date.from(requestDTO.getCustomDate().get(Constants.START_DATE).toInstant()));
+            endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                    .format(Date.from(requestDTO.getCustomDate().get(Constants.END_DATE).toInstant()));
+        } else {
+            throw new BadRequestException(1015);
+        }
+        } catch (RuntimeException runtimeException) {
+            throw new BadRequestException(1015);
+        }
+        String url = String.format(Constants.PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER, Constants.USER_PRACTIONER.concat(requestDTO.getUserId()),
+                startDate, endDate);
+        Logger.logInfo("The url to fetch dashboard count is: " + url);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        return getCountOfPatients(bundle);
+    }
+
+    /**
+     * Get the patient count details from FHIR bundle resource
+     *
+     * @param bundle          The FHIR bundle resource
+     *
+     * @return patient count details entity.
+     */
+    public DashboardDetails getCountOfPatients(Bundle bundle) {
+        DashboardDetails dashboardDetails = new DashboardDetails();
+        AtomicLong screened = new AtomicLong();
+        AtomicLong assessed = new AtomicLong();
+        AtomicLong enrolled = new AtomicLong();
+        AtomicLong referred = new AtomicLong();
+        if (!bundle.getEntry().isEmpty()) {
+
+            Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
+            List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
+            List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
+            relatedPersons.stream().map(relatedPerson -> relatedPerson.getIdentifier().stream()
+                            .filter(identifier -> identifier.getSystem().contains(Constants.PATIENT_STATUS_TYPE) || identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED)).findFirst().orElse(null))
+                    .forEach(status -> {
+                        if (nonNull(status)) {
+                            if (PatientStatusConstants.ENROLLED.equalsIgnoreCase(status.getValue())) {
+                                enrolled.addAndGet(1);
+                            } else if (Constants.YES.equalsIgnoreCase(status.getValue())) {
+                                referred.addAndGet(1);
+                            }
+                        }
+                    });
+            encounters.stream().map(encounter -> encounter.getIdentifier().stream()
+                            .filter(identifier -> identifier.getSystem().contains(Constants.TYPE)).findFirst().orElse(null))
+                    .forEach(status -> {
+                        if (nonNull(status)) {
+                            switch (status.getValue()) {
+                                case PatientStatusConstants.ASSESSMENT -> assessed.addAndGet(1);
+                                case PatientStatusConstants.SCREENING -> screened.addAndGet(1);
+                            }
+                        }
+                    });
+            dashboardDetails.setScreened(screened.get());
+            dashboardDetails.setAssessed(assessed.get());
+            dashboardDetails.setRegistered(enrolled.get());
+            dashboardDetails.setReferred(referred.get());
+        }
+        return dashboardDetails;
     }
 }

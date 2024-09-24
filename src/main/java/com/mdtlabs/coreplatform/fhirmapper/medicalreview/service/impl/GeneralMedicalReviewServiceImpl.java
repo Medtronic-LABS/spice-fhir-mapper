@@ -620,7 +620,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
         response.get(String.valueOf(ResourceType.Encounter));
         PsychologyDTO responseDTO = new PsychologyDTO();
-        responseDTO.setPatientTrackId(request.getPatientTrackId());
+        responseDTO.setMemberReferenceId(request.getMemberReferenceId());
         responseDTO.setPatientVisitId(request.getPatientVisitId());
         return responseDTO;
     }
@@ -633,14 +633,14 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         PsychologyDTO psychologyDTO = new PsychologyDTO();
         psychologyDTO.setUserDTO(user);
         List<NoteAssessment> noteAssessments = new ArrayList<>();
-        if (isNull(request.getPatientTrackId()) || isNull(request.getProvenanceDTO())
+        if (isNull(request.getMemberReferenceId()) || isNull(request.getProvenanceDTO())
                 || StringUtil.isBlank(request.getProvenanceDTO().getUserId())) {
             throw new Validation(1033);
         }
         String url = String.format(Constants.GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.concat(Constants.VERTICAL_BAR).concat(Constants.PSYCHOLOGY_NOTES),
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.concat(Constants.VERTICAL_BAR).concat(Constants.PSYCHOLOGY_ASSESSMENT),
-                request.getPatientTrackId());
+                request.getMemberReferenceId());
         Bundle bundle = null;
         try {
             bundle = restApiUtil.getBatchRequest(url);

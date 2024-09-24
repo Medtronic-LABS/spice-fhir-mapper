@@ -70,7 +70,7 @@ public interface GeneralMedicalReviewService {
      *
      * @param patientStatusDto - The patient status details.
      */
-    void createPatientStatus(PatientStatusDTO patientStatusDto);
+    PatientStatusDTO createPatientStatus(PatientStatusDTO patientStatusDto);
 
     /**
      * <p>

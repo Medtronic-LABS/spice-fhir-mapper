@@ -1,7 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.List;
+import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -22,5 +24,11 @@ public class ConfirmDiagnosisDTO {
     private String diagnosisNotes;
 
     private ProvenanceDTO provenanceDTO;
+
+    private Boolean isConfirmDiagnosis;
+
+    private List<Map<String, String>> diagnosis;
+
+    private List<String> mentalHealthLevels;
 
 }

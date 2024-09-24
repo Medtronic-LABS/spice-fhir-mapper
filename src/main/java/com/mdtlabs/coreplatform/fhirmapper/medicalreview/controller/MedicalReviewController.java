@@ -402,8 +402,8 @@ public class MedicalReviewController {
      * @param patientStatus The {@link PatientStatusDTO} - Contains the patient status details.
      */
     @PostMapping("/patient-status/create")
-    public void createPatientStatus(@RequestBody PatientStatusDTO patientStatus) {
-        generalMedicalReviewService.createPatientStatus(patientStatus);
+    public PatientStatusDTO createPatientStatus(@RequestBody PatientStatusDTO patientStatus) {
+        return generalMedicalReviewService.createPatientStatus(patientStatus);
     }
 
     /**

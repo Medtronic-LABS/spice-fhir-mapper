@@ -132,6 +132,12 @@ public class FhirConstants {
     public static final String DBM_CONDITION = "dbm";
     public static final String MENTAL_HEALTH_CONDITION = "mentalHealth";
     public static final String SUBSTANCE_DISORDER_CONDITION = "substanceDisorder";
+    public static final String MENTAL_HEALTH = "Mental Health";
+    public static final String DEPRESSION = "Mental Health";
+    public static final String ANXIETY = "Anxiety";
+    public static final String GAD7 = "GAD7";
+    public static final String PHQ9 = "PHQ9";
+
 
     public static final Map<String, String> CONFIRM_DIAGNOSIS_TYPE_MAP = Map.of(Constants.NCD, Constants.NCD,
             Constants.MENTAL_HEALTH, Constants.MENTAL_HEALTH, Constants.MATERNAL_HEALTH, Constants.MATERNAL_HEALTH,

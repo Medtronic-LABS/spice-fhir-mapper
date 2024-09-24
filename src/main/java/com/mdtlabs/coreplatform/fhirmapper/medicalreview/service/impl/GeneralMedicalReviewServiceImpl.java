@@ -463,7 +463,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     /**
      * {@inheritDoc}
      */
-    public void createPatientStatus(PatientStatusDTO patientStatusDto) {
+    public PatientStatusDTO createPatientStatus(PatientStatusDTO patientStatusDto) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         fhirUtils.initiateCodesMap();
         patientStatusDto.getProvenance().setModifiedDate(new Date());
@@ -506,8 +506,19 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             Condition confirmedNCDCondition = getConfirmDiagnosis(patientStatusDto.getPatientId(), Constants.NCD);
             updateNCDKnownStatus(patientStatusDto, bundle, confirmedNCDCondition, Objects.nonNull(confirmedNCDCondition));
         }
-        restApiUtil.postBatchRequest(fhirServerUrl,
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
+
+        if (Objects.isNull(patientStatusDto.getPatientId())) {
+            if (Objects.isNull(responseEntity.getBody())) {
+                throw new Validation(1006);
+            }
+            Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+            patientStatusDto.setPatientId(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+                    !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+                    response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() : null);
+        }
+        return patientStatusDto;
     }
 
     /**

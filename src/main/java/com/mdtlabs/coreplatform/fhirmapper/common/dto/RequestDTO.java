@@ -101,6 +101,8 @@ public class RequestDTO {
 
     private String signature;
 
+    private List<String> diagnosisType;
+
     private String roleName;
 
     private String comments;

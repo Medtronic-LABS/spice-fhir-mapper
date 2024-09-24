@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -306,5 +307,20 @@ public class PatientController {
     public PregnancyDetailsDTO getPregnancyDetails(@RequestBody RequestDTO requestData) {
         Logger.logInfo("In Patient controller, getting a patient's pregnancy details");
         return patientService.getPregnancyDetails(requestData);
+    }
+
+    /**
+     * Retrieves the diagnosis details for a patient.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the patient's ID and returns a list
+     * of diagnosis details for the patient.
+     * </p>
+     *
+     * @param request The {@link RequestDTO} containing the patient's ID.
+     * @return A list of {@link DiseaseDTO} containing the diagnosis details for the patient.
+     */
+    @PostMapping("/get-diagnosis-details")
+    public ConfirmDiagnosisDTO getPatientDiagnosisDetails(@RequestBody RequestDTO request) {
+        return patientService.getPatientDiagnosisDetails(request);
     }
 }

@@ -28,6 +28,8 @@ import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
@@ -2023,12 +2025,15 @@ public class PatientServiceImpl implements PatientService {
                 requestDTO.getId());
         Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
         spiceConverter.addBundleEntries(vitalResponsBundle, bundle);
-        PatientDetailsDTO patientDetailsDTO = null;
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         SearchPersonDetailsDTO searchPersonDetailsDTO;
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             searchPersonDetailsDTO = processSearchPatientDetails(bundle);
+            requestDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
+            ConfirmDiagnosisDTO diagnosisDTOS = getPatientDiagnosisDetails(requestDTO);
             patientDetailsDTO = searchPersonDetailsConverter
                     .constructSearchPersonDetails(searchPersonDetailsDTO, requestDTO.getType());
+            patientDetailsDTO.setConfirmDiagnosis(Objects.isNull(diagnosisDTOS) ? null : diagnosisDTOS);
             patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
 
         } else {
@@ -2352,5 +2357,24 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         return map;
+    }
+
+    /*
+     * {@inheritDoc}
+     */
+    public ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request) {
+        ConfirmDiagnosisDTO confirmDiagnosisDTO = new ConfirmDiagnosisDTO();
+        if (Objects.isNull(request.getPatientReference())) {
+            return new ConfirmDiagnosisDTO();
+        }
+        fhirUtils.initiateCodesMap();
+        String commaSeparatedString = String.join(Constants.COMMA, request.getDiagnosisType());
+        commaSeparatedString = commaSeparatedString.concat(Constants.COMMA_OTHER);
+        String url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, request.getPatientReference(), commaSeparatedString);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+            confirmDiagnosisDTO = fhirAssessmentMapper.mapToDiagnosis(bundle);
+        }
+        return confirmDiagnosisDTO;
     }
 }

@@ -22,6 +22,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String REFERENCE_PATIENT_ID = "referencePatientId";
     public static final String FORWARD_SLASH = "/";
     public static final String COMMA = ",";
+    public static final String COMMA_OTHER = ", Other";
     public static final String VERTICAL_BAR = "|";
     public static final String HIGHFIN = "-";
     public static final int ZERO = 0;
@@ -560,6 +561,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?identifier=%s|&subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
+    public static final String CONDITION_QUERY_VERIFICATION_STATUS = "Condition?subject=Patient/%s" +
+            "&verification-status:code=confirmed&identifier=%s&_count=9999";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_include=DiagnosticReport:result&_sort=-_lastUpdated";
     public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s&subject=%s&_count=9999&_sort=-_id";

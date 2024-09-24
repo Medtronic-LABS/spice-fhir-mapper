@@ -56,9 +56,11 @@ import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
@@ -708,11 +710,52 @@ public class FhirAssessmentMapper {
         DiagnosisDTO.DiseaseDTO disease = new DiagnosisDTO.DiseaseDTO();
         disease.setDiseaseCategory(isMedicalReviewSummary ? (Objects.isNull(fhirUtils.getText(condition.getCategory().getFirst().getText())) ?
                 condition.getCategory().getFirst().getText() : fhirUtils.getText(condition.getCategory().getFirst().getText())) : condition.getCategory().getFirst().getText());
-
         disease.setDiseaseCondition(isMedicalReviewSummary ? (Objects.isNull(fhirUtils.getText(condition.getCode().getText())) ?
                 condition.getCode().getText() : fhirUtils.getText(condition.getCode().getText())) : condition.getCode().getText());
         disease.setType(type);
         return disease;
+    }
+
+    /**
+     * Map diagnosis details for a patient.
+     * <p>
+     * This method accepts a {@link Bundle} identifying the patient and returns detailed information
+     * about the patient's diagnosis.
+     * </p>
+     *
+     * @param bundle The {@link Bundle} identifying the patient.
+     * @return A {@link ConfirmDiagnosisDTO} containing detailed diagnosis information.
+     */
+    public ConfirmDiagnosisDTO mapToDiagnosis(Bundle bundle) {
+        ConfirmDiagnosisDTO confirmDiagnosisDTO = new ConfirmDiagnosisDTO();
+        List<Map<String, String>> diagnosis = new ArrayList<>();
+        String notes = null;
+        List<String> mentalHealthLevels = new ArrayList<>();
+        for (Bundle.BundleEntryComponent resource : bundle.getEntry()) {
+            Condition condition = (Condition) resource.getResource();
+            List<CodeableConcept> categories = condition.getCategory();
+            notes = condition.getNote().getFirst().getText();
+            categories.stream().forEach(category -> {
+
+                Map<String, String> categoryMap = new HashMap<>();
+                category.getCoding().stream().forEach(disease -> {
+                    categoryMap.put(Constants.NAME, disease.getDisplay());
+                    categoryMap.put(Constants.VALUE, category.getText());
+                    if (FhirConstants.ANXIETY.equals(disease.getDisplay())) {
+                        mentalHealthLevels.add(Constants.GAD7);
+                    }
+                    if (FhirConstants.DEPRESSION.equals(disease.getDisplay())) {
+                        mentalHealthLevels.add(Constants.PHQ9);
+                    }
+                });
+                diagnosis.add(categoryMap);
+            });
+        }
+        confirmDiagnosisDTO.setDiagnosis(diagnosis);
+        confirmDiagnosisDTO.setIsConfirmDiagnosis(Boolean.TRUE);
+        confirmDiagnosisDTO.setDiagnosisNotes(notes);
+        confirmDiagnosisDTO.setMentalHealthLevels(mentalHealthLevels);
+        return confirmDiagnosisDTO;
     }
 
     /**

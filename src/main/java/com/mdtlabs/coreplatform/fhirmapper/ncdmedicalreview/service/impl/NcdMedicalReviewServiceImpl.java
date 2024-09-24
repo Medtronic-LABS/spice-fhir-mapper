@@ -601,7 +601,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         NcdMedicalReviewResponse response = new NcdMedicalReviewResponse();
         if (!bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
-                System.out.println(resource);
                 if (resource.getResource() instanceof Observation) {
                     Observation observation = (Observation) resource.getResource();
                     

@@ -111,7 +111,8 @@ public class PatientStatusConverter {
     public Condition createConfirmedNCDStatus(PatientStatusDTO patientStatusDto, Condition condition) {
         condition = Objects.nonNull(condition) ? condition : new Condition();
         condition.setVerificationStatus(fhirUtils.setCodes(Constants.CONFIRMED));
-        String diabetesType = patientStatusDto.getNcdPatientStatus().getDiabetesControlledType();
+        String diabetesType = patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis();
+
         List<CodeableConcept> codeableConcepts = new ArrayList<>();
 
         if (patientStatusDto.getNcdPatientStatus().getDiabetesStatus().equals(Constants.KNOWN_PATIENT)) {

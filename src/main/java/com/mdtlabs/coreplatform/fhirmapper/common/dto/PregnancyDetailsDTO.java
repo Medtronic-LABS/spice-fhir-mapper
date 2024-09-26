@@ -1,10 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
 import lombok.Data;
-
-import java.util.List;
 
 /**
  * <p>
@@ -68,9 +68,15 @@ public class PregnancyDetailsDTO {
 
     private String maternalOutcomes;
 
-    private List<String> diagnosis;
+    private List<Map<String, String>> diagnosis;
 
     private Date actualDeliveryDate;
+
+    private Double weight;
+
+    private Boolean isOnTreatment;
+
+    private Date diagnosisTime;
 
     private String patientFhirId;
 

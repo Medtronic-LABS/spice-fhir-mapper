@@ -5,6 +5,9 @@ import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+
 /**
  * <p>
  *   This FHIR constants used for fhir mapping purpose
@@ -118,6 +121,7 @@ public class FhirConstants {
 
     // gender
     public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");
+
     public static final String TEMPERATURE = "Temperature";
     public static final String CONFIRMED = "confirmed";
     public static final String ACTIVE = "active";

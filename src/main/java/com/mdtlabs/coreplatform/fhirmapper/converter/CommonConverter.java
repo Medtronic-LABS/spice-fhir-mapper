@@ -133,20 +133,24 @@ public class CommonConverter {
     }
 
     /**
-     * Converts to FHIR Temperature Observations
+     * Converts to FHIR Basic Observations like weight, height and temperature.
      *
-     * @param temperature   The temperature of the patient.
-     * @param createdAt   temperature taken date from the patient
-     *
+     * @param value The value of the basic details like weight, height and temperature.
+     * @param createdAt  details taken date from the patient
+     * @param metaCode metadata code
+     * @param quantityCode quantity code
+     * @param narrativeCode narrative code
      * @return Converted FHIR Observation entity.
      */
-    public Observation createTemperatureObservation(Double temperature, Date createdAt) {
+    public Observation createBasicObservation(Double value, Date createdAt, String metaCode,
+                                              String quantityCode, String narrativeCode) {
         Observation observation = new Observation();
+        observation.setText(getNarrative(narrativeCode));
         observation.setStatus(Observation.ObservationStatus.FINAL);
-        observation.setCode(fhirUtils.setCodes(MetaCodeConstants.TEMPERATURE_KEY));
+        observation.setCode(fhirUtils.setCodes(metaCode));
         Quantity quantity = new Quantity();
-        quantity.setValue(temperature);
-        quantity.setUnit(FhirConstants.CELSIUS_CODE);
+        quantity.setValue(value);
+        quantity.setUnit(quantityCode);
         observation.setValue(quantity);
         if (Objects.nonNull(createdAt)) {
             observation.setEffective(new DateTimeType(createdAt));

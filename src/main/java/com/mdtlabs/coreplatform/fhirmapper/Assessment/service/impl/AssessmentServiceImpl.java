@@ -684,8 +684,9 @@ public class AssessmentServiceImpl implements AssessmentService {
     private Observation createTemperatureObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
         Observation observation = null;
         if (Objects.nonNull(assessmentDTO.getTemperature())) {
-            observation = commonConverter.createTemperatureObservation(assessmentDTO.getTemperature(),
-                    assessmentDTO.getAssessmentTakenOn());
+            observation = commonConverter.createBasicObservation(assessmentDTO.getTemperature(),
+                    assessmentDTO.getAssessmentTakenOn(), MetaCodeConstants.TEMPERATURE_KEY,
+                    FhirConstants.CELSIUS_CODE, FhirConstants.TEMPERATURE);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.TEMPERATURE);
         }

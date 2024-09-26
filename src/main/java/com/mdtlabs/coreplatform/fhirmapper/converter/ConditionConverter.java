@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -11,6 +12,7 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
@@ -52,17 +54,10 @@ public class ConditionConverter {
 
         // list of diagnosis as a categories
         List<CodeableConcept> codeableConceptList = new ArrayList<>();
-        boolean isOtherDiagnosisExists = false;
-        for (String diagnosis : pregnancyDetailsDTO.getDiagnosis()) {
-            CodeableConcept codeableConcept = fhirUtils.setCodes(diagnosis);
-            if (Objects.isNull(codeableConcept)) {
-                isOtherDiagnosisExists = true;
-            } else {
+        for (Map<String, String> diagnosis : pregnancyDetailsDTO.getDiagnosis()) {
+                CodeableConcept codeableConcept = fhirUtils.setCodes(Objects.isNull(diagnosis.get(Constants.VALUE))
+                        ? diagnosis.get(Constants.NAME) : diagnosis.get(Constants.VALUE));
                 codeableConceptList.add(codeableConcept);
-            }
-        }
-        if (isOtherDiagnosisExists) {
-            codeableConceptList.add(fhirUtils.setCodes(MetaCodeConstants.OTHER_KEY));
         }
         condition.setCategory(codeableConceptList);
     }

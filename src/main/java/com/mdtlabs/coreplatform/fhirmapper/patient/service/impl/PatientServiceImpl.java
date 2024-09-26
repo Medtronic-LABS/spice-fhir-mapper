@@ -28,6 +28,10 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
+
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
@@ -1962,7 +1966,7 @@ public class PatientServiceImpl implements PatientService {
             searchPersonDetailsDTO.setRelatedPerson(relatedPersonResource);
         }
         return searchPersonDetailsDTO;
-}
+    }
 
     /**
      * {@inheritDoc}
@@ -2045,6 +2049,7 @@ public class PatientServiceImpl implements PatientService {
 
         Observation pregnancyObservation = createPregnancyObservation(pregnancyDetailsDTO, encounter);
         Observation temperatureObservation = createTemperatureObservation(pregnancyDetailsDTO, encounter);
+        Observation weightObservation = createWeightObservation(pregnancyDetailsDTO, encounter);
         Condition diagnosisCondition = createDiagnosisCondition(pregnancyDetailsDTO, encounter, patient, relatedPerson);
 
         commonConverter.setPatientDetailsInBundle(bundle, patient, FhirConstants.PATIENT_IDENTIFIER_URL,
@@ -2057,6 +2062,8 @@ public class PatientServiceImpl implements PatientService {
         setObservationDetails(bundle, pregnancyObservation, FhirConstants.PREGNANCY_IDENTIFIER_URL, patient,
                 relatedPerson, pregnancyDetailsDTO.getProvenance());
         setObservationDetails(bundle, temperatureObservation, FhirConstants.TEMPERATURE_IDENTIFIER_URL,
+                patient, relatedPerson, pregnancyDetailsDTO.getProvenance());
+        setObservationDetails(bundle, weightObservation, FhirConstants.WEIGHT_IDENTIFIER_URL,
                 patient, relatedPerson, pregnancyDetailsDTO.getProvenance());
 
         Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson,
@@ -2073,14 +2080,34 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * Process and create FHIR weight observation based on given
+     * pregnancy details
+     *
+     * @param pregnancyDetailsDTO    The pregnancy details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createWeightObservation(PregnancyDetailsDTO pregnancyDetailsDTO, Encounter encounter) {
+        Observation observation = null;
+        if (Objects.nonNull(pregnancyDetailsDTO.getWeight())) {
+            observation = commonConverter.createBasicObservation(pregnancyDetailsDTO.getWeight(),
+                    pregnancyDetailsDTO.getProvenance().getModifiedDate(), MetaCodeConstants.WEIGHT_KEY,
+                    FhirConstants.KG_CODE, FhirConstants.WEIGHT);
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.WEIGHT);
+        }
+        return  observation;
+    }
+
+    /**
      * Create a new pregnancy observation based on the pregnancy details.
      *
      * @param pregnancyDetailsDTO The assessment details for the given patient.
      * @param encounter           The FHIR Encounter entity.
      * @return {@link Observation} Converted FHIR Observation entity.
      */
-    private Observation createPregnancyObservation(PregnancyDetailsDTO pregnancyDetailsDTO,
-                                                   Encounter encounter) {
+    private Observation createPregnancyObservation(PregnancyDetailsDTO pregnancyDetailsDTO, Encounter encounter) {
         Observation observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
         commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
         commonConverter.setObservationText(observation, FhirConstants.PREGNANCY);
@@ -2098,8 +2125,9 @@ public class PatientServiceImpl implements PatientService {
     private Observation createTemperatureObservation(PregnancyDetailsDTO pregnancyDetailsDTO, Encounter encounter) {
         Observation observation = null;
         if (Objects.nonNull(pregnancyDetailsDTO.getTemperature())) {
-            observation = commonConverter.createTemperatureObservation(pregnancyDetailsDTO.getTemperature(),
-                    pregnancyDetailsDTO.getProvenance().getModifiedDate());
+            observation = commonConverter.createBasicObservation(pregnancyDetailsDTO.getTemperature(),
+                    pregnancyDetailsDTO.getProvenance().getModifiedDate(), MetaCodeConstants.TEMPERATURE_KEY,
+                    FhirConstants.CELSIUS_CODE, FhirConstants.TEMPERATURE);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.TEMPERATURE);
         }
@@ -2177,6 +2205,8 @@ public class PatientServiceImpl implements PatientService {
                 bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
         vitalSignsDTO.setTemperatureObservation(commonConverter.getObservationFromBundleByIdentifier(
                 bundle, FhirConstants.TEMPERATURE_IDENTIFIER_URL));
+        vitalSignsDTO.setWeightObservation(commonConverter.getObservationFromBundleByIdentifier(
+                bundle, FhirConstants.WEIGHT_IDENTIFIER_URL));
         Observation observation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
         commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);
         return observation;
@@ -2189,25 +2219,10 @@ public class PatientServiceImpl implements PatientService {
     public PregnancyDetailsDTO getPregnancyDetails(RequestDTO requestData) {
         fhirUtils.initiateCodesMap();
         PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+        pregnancyDetailsDTO.setRelatedPersonFhirId(requestData.getId());
         setDiagnosisInPregnancyDetailsDTO(pregnancyDetailsDTO, requestData);
         setPregnancyDetails(pregnancyDetailsDTO, requestData);
-        setTemperatureInPregnancyDetailsDTO(pregnancyDetailsDTO, requestData);
         return pregnancyDetailsDTO;
-    }
-
-    /**
-     * Set the temperature information in pregnancy details dto.
-     *
-     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} to set the diagnosis information
-     * @param requestData {@link RequestDTO} to fetch the pregnancy information.
-     */
-    private void setTemperatureInPregnancyDetailsDTO(PregnancyDetailsDTO pregnancyDetailsDTO, RequestDTO requestData) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY,
-                FhirConstants.TEMPERATURE, requestData.getMemberId()));
-        if (!bundle.getEntry().isEmpty()) {
-            Observation observation = (Observation) bundle.getEntry().getFirst().getResource();
-            pregnancyDetailsDTO.setTemperature(observation.getValueQuantity().getValue().doubleValue());
-        }
     }
 
     /**
@@ -2217,11 +2232,28 @@ public class PatientServiceImpl implements PatientService {
      * @param requestData {@link RequestDTO} to fetch the pregnancy information.
      */
     private void setPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO, RequestDTO requestData) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY,
-                FhirConstants.PREGNANCY, requestData.getMemberId()));
-        if (!bundle.getEntry().isEmpty()) {
-            Observation observation = (Observation) bundle.getEntry().getFirst().getResource();
-            pregnancyConverter.convertObservationToPregnancyDetails(pregnancyDetailsDTO, observation);
+        String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, FhirConstants.VITAL_SIGNS_IDENTIFIER,
+                requestData.getId());
+        Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
+        if (Objects.nonNull(vitalResponsBundle) && !vitalResponsBundle.getEntry().isEmpty()) {
+            SearchPersonDetailsDTO searchPersonDetailsDTO = processSearchPatientDetails(vitalResponsBundle);
+            if (Objects.nonNull(searchPersonDetailsDTO.getPregnancyObservation())) {
+                pregnancyConverter.convertObservationToPregnancyDetails(pregnancyDetailsDTO,
+                        searchPersonDetailsDTO.getPregnancyObservation());
+            }
+            if (Objects.nonNull(searchPersonDetailsDTO.getTemperatureObservation())
+                    && Objects.nonNull(searchPersonDetailsDTO.getTemperatureObservation().getValueQuantity())) {
+                pregnancyDetailsDTO.setTemperature(
+                        searchPersonDetailsDTO.getTemperatureObservation().getValueQuantity().getValue().doubleValue());
+            }
+            if (Objects.nonNull(searchPersonDetailsDTO.getWeightObservation())
+                    && Objects.nonNull(searchPersonDetailsDTO.getWeightObservation().getValueQuantity()) ) {
+                pregnancyDetailsDTO.setWeight(
+                        searchPersonDetailsDTO.getWeightObservation().getValueQuantity().getValue().doubleValue());
+            }
+        } else {
+            Logger.logInfo("No mapping related person found for search Id : " + requestData.getId());
         }
     }
 
@@ -2232,13 +2264,17 @@ public class PatientServiceImpl implements PatientService {
      * @param requestData {@link RequestDTO} to fetch the pregnancy information.
      */
     private void setDiagnosisInPregnancyDetailsDTO(PregnancyDetailsDTO pregnancyDetailsDTO, RequestDTO requestData) {
-        List<String> diagnosis = new ArrayList<>();
+        List<Map<String, String>> diagnosis = new ArrayList<>();
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PREGNANCY_CONDITION_QUERY,
-                FhirConstants.PREGNANCY, requestData.getMemberId()));
+                FhirConstants.PREGNANCY, requestData.getId()));
         if (!bundle.getEntry().isEmpty()) {
             Condition condition = (Condition) bundle.getEntry().getFirst().getResource();
             for (CodeableConcept codeableConcept : condition.getCategory()) {
-                diagnosis.add(codeableConcept.getText());
+                MetaCodeDetails metaCodeDetails = fhirUtils.getCodeDetails().get(codeableConcept.getText());
+                Map<String, String> diagnosisMap = new HashMap<>();
+                diagnosisMap.put(Constants.NAME, Objects.isNull(metaCodeDetails) ? null : metaCodeDetails.getText());
+                diagnosisMap.put(Constants.VALUE, codeableConcept.getText());
+                diagnosis.add(diagnosisMap);
             }
             pregnancyDetailsDTO.setDiagnosis(diagnosis);
         }

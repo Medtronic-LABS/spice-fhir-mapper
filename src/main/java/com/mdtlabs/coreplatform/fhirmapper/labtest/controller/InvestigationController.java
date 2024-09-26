@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.mdtlabs.coreplatform.fhirmapper.common.IntensificationAlgorithm;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,9 +30,11 @@ public class InvestigationController {
 
     private final InvestigationService investigationService;
 
-    @Autowired
-    public InvestigationController(InvestigationService labTestService) {
+    private final IntensificationAlgorithm intensificationAlgorithm;
+
+    public InvestigationController(InvestigationService labTestService, IntensificationAlgorithm intensificationAlgorithm) {
         this.investigationService = labTestService;
+        this.intensificationAlgorithm = intensificationAlgorithm;
     }
 
     /**
@@ -112,5 +114,17 @@ public class InvestigationController {
     @PostMapping("/review")
     public void reviewInvestigation(@RequestBody RequestDTO requestDTO) {
         investigationService.reviewInvestigation(requestDTO);
+    }
+
+    /**
+     * <p>
+     * Get patient lab test intensification details.
+     * </p>
+     * @param requestData - Contains patient tracker id
+     * @return - Returns patient's lab test history details.
+     */
+    @PostMapping("/prediction")
+    public Map<String, List<LabTestDTO>> getIntensificationDetails(@RequestBody RequestDTO requestData) {
+        return intensificationAlgorithm.getIntensificationDetails(requestData);
     }
 }

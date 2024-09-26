@@ -558,7 +558,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
-    public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_sort=-_lastUpdated";
+    public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_include=DiagnosticReport:result&_sort=-_lastUpdated";
     public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s&subject=%s&_count=9999&_sort=-_id";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
     public static final String KEY_CHILD_ENCOUNTER_ID = "childEncounterId";
@@ -824,6 +824,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String AFRICA ="AFRICA";
     public static final String DIAGNOSIS_REPORT_QUERY_WITH_ID = "DiagnosticReport?_id=%s&_include=DiagnosticReport:results-interpreter";
     public static final String ROLE_LAB_TECHNICIAN = "LAB_TECHNICIAN";
+
+    public static final String INVESTIGATION_LIST_BY_NAME = "DiagnosticReport?subject=%s&code:text=%s&status=%s&_include=DiagnosticReport:result&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_sort=-issued";
+    public static final String HBA1C="HbA1c";
+    public static final String LIPID_PROFILE="Lipid Profile";
+    public static final String RENAL_FUNCTION_TEST = "Renal Function Test";
+    public static final String DATE_FORMAT_YYYY_MM_DD = "yyyy-MM-dd";
+    public static final Map<String,Integer> INVESTIGATION_INTENSIFICATION_CRITERIA = Map.of(Constants.HBA1C, 90, Constants.LIPID_PROFILE, 365, Constants.RENAL_FUNCTION_TEST, 365);
+
 
 
 

@@ -579,6 +579,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
     public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
+    public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
+            "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
 
     // condition query
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";

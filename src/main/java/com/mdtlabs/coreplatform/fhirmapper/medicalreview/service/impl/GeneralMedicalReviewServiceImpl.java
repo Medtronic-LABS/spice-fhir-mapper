@@ -581,9 +581,6 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         if (!CollectionUtils.isEmpty(request.getClinicalNotes())) {
             Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO, Constants.PSYCHOLOGY, request.getClinicalNotes());
             fhirAssessmentMapper.addObservationToBundle(observation, bundle, request.getProvenanceDTO());
-            request.getClinicalNotes().forEach(notes -> {
-                // TODO for saving the notes
-            });
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
@@ -599,6 +596,43 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     }
 
     /**
+     * {@inheritDoc}
+     */
+    public PsychologyDTO getPatientPsychologyByUserIdAndRelatedPersonId(PsychologyDTO request) {
+        UserDTO user = CommonUtil.getLoggedInUser();
+        PsychologyDTO psychologyDTO = new PsychologyDTO();
+        psychologyDTO.setUserDTO(user);
+        List<String> notes = new ArrayList<>();
+        if (isNull(request.getPatientTrackId()) || isNull(request.getProvenanceDTO())
+                || StringUtil.isBlank(request.getProvenanceDTO().getUserId())) {
+            throw new Validation(1033);
+        }
+        String url = String.format(Constants.GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID,
+                request.getProvenanceDTO().getUserId(), request.getPatientTrackId(), Constants.PSYCHOLOGY);
+        Bundle bundle = null;
+        try {
+            bundle = restApiUtil.getBatchRequest(url);
+        } catch (HttpServerErrorException httpServerErrorException) {
+            Logger.logError(httpServerErrorException);
+            throw new DataNotFoundException(1035);
+        }
+        if (nonNull(bundle) && !CollectionUtils.isEmpty(bundle.getEntry())) {
+            bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                    .filter(resource -> ResourceType.Observation.equals(resource.getResourceType()))
+                    .map(res -> (Observation) res)
+                    .forEach(observation -> {
+                        if (!CollectionUtils.isEmpty(observation.getNote())) {
+                            notes.addAll(observation.getNote().stream().map(Annotation::getText).toList());
+                        }
+                    });
+
+        }
+        psychologyDTO.setClinicalNotes(notes);
+        return psychologyDTO;
+    }
+
+    /**
+     *
      * <p>
      * Used to convert encounter to encounterDTO
      * </p>

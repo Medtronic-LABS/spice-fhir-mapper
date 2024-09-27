@@ -92,6 +92,7 @@ public interface GeneralMedicalReviewService {
     void updateConfirmDiagnosis(ConfirmDiagnosisDTO confirmDiagnosisDTO);
 
     /**
+     * <p>
      * Used to save the patient clinical note details based on the patient.
      * <p/>
      *
@@ -100,4 +101,11 @@ public interface GeneralMedicalReviewService {
      */
     PsychologyDTO savePatientPsychology(PsychologyDTO request);
 
+     /**
+     * <p>
+     * Used to get the patient clinical note details based on the patient.
+     *  <p>
+     */
+
+    PsychologyDTO getPatientPsychologyByUserIdAndRelatedPersonId(PsychologyDTO request);
 }

@@ -69,6 +69,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
+import org.springframework.util.CollectionUtils;
 
 /**
  * <p>
@@ -1571,6 +1572,37 @@ public class FhirAssessmentMapper {
             observationComponent.setCode(fhirUtils.createCodeableConcept(question));
             components.add(observationComponent);
         }
+    }
+
+    /**
+     * Create Note Observation Component String and add.
+     *
+     * @param encounterDetailsDTO      details containing encounter
+     * @param identifier   The identifier of the observation-type
+     * @param notes the notes to be added in the Observation Component
+     *
+     * @return {@link Observation} an observation entity has been constructed with the notes added in it.
+     */
+    public Observation createNoteObservation(EncounterDetailsDTO encounterDetailsDTO,
+                                         String identifier, List<String> notes) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
+        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
+        if (!CollectionUtils.isEmpty(notes)) {
+            notes.forEach(note -> {
+                observation.addNote(new Annotation().setText(note));
+            });
+        }
+        observation.setCode(fhirUtils.setCodes(identifier));
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
+            observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
+        }
+        if (!Objects.isNull(encounterDetailsDTO.getMemberId())) {
+            // adding related person in performer if any.
+            observation.addPerformer(new Reference(encounterDetailsDTO.getMemberId()));
+        }
+        return observation;
     }
 }
 

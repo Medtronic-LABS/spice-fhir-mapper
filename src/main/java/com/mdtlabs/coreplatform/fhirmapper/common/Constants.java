@@ -819,6 +819,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ASSESSMENT_TYPE_MEDICAL_REVIEW = "medicalreview";
     public static final String RISK_LEVEL = "riskLevel";
     public static final String PATIENT_TREATMENT_PLAN = "patienttreatementplan";
+    public static final String PSYCHOLOGY = "psychology";
 
     // request type
     public static final String AFRICA ="AFRICA";

@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
+import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
@@ -8,6 +9,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummar
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 
 /**
  * Service interface for managing general medical reviews.
@@ -88,4 +90,14 @@ public interface GeneralMedicalReviewService {
      * @param confirmDiagnosisDTO {@link ConfirmDiagnosisDTO} It contains information related to confirming a diagnosis for a patient.
      */
     void updateConfirmDiagnosis(ConfirmDiagnosisDTO confirmDiagnosisDTO);
+
+    /**
+     * Used to save the patient clinical note details based on the patient.
+     * <p/>
+     *
+     * @param request - Patient tracker id to get the patient status.
+     * @return {@link PatientStatusDTO} - Patient details
+     */
+    PsychologyDTO savePatientPsychology(PsychologyDTO request);
+
 }

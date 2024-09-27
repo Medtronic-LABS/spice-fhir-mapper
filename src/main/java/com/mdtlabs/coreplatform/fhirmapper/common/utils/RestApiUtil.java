@@ -5,6 +5,7 @@ import java.util.Objects;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -135,6 +136,33 @@ public class RestApiUtil {
         // Parse the JSON string
         return Objects.isNull(response.getBody()) ?
                 null : ctx.newJsonParser().parseResource(Patient.class, response.getBody());
+    }
+
+    /**
+     *
+     * Get the encounter by encounter id from fhir server
+     *
+     * @param id - the unique id of the encounter.
+     * @return An {@link Encounter} the encounter of the incoming id
+     */
+    public Encounter getEncounterById(String id) {
+        // Create HttpHeaders and set the required headers
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(Constants.CLIENT, CommonUtil.getClient());
+        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // Create an HttpEntity object with the headers
+        HttpEntity<Object> entity = new HttpEntity<>(headers);
+
+        // Use the exchange method to send the GET request with headers
+        ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Encounter/", id), HttpMethod.GET, entity, String.class);
+
+        // Return the body of the response
+        FhirContext ctx = FhirContext.forR4();
+        // Parse the JSON string
+        return Objects.isNull(response.getBody()) ?
+                null : ctx.newJsonParser().parseResource(Encounter.class, response.getBody());
     }
 
 }

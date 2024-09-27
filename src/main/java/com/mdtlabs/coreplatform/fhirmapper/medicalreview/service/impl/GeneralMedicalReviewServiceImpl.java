@@ -9,16 +9,23 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -57,6 +64,11 @@ import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
+import org.springframework.util.CollectionUtils;
+import org.springframework.web.client.HttpServerErrorException;
+
+import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
 
 /**
  * <p>
@@ -551,6 +563,63 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     hypertensionCondition.get(), response);
         }
         return null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public PsychologyDTO savePatientPsychology(PsychologyDTO request) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Encounter encounter = restApiUtil.getEncounterById(String.valueOf(request.getPatientVisitId()));
+        if (isNull(encounter)) {
+            // have to set code
+            throw new BadRequestException(1032);
+        }
+        EncounterDetailsDTO encounterDetailsDTO = convertEncounterToEncounterDetailsDTO(encounter);
+        // need to set identifier.
+        if (!CollectionUtils.isEmpty(request.getClinicalNotes())) {
+            Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO, Constants.PSYCHOLOGY, request.getClinicalNotes());
+            fhirAssessmentMapper.addObservationToBundle(observation, bundle, request.getProvenanceDTO());
+            request.getClinicalNotes().forEach(notes -> {
+                // TODO for saving the notes
+            });
+        }
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+
+        response.get(String.valueOf(ResourceType.Encounter));
+        PsychologyDTO responseDTO = new PsychologyDTO();
+        responseDTO.setPatientTrackId(request.getPatientTrackId());
+        responseDTO.setPatientVisitId(request.getPatientVisitId());
+        return responseDTO;
+    }
+
+    /**
+     * <p>
+     * Used to convert encounter to encounterDTO
+     * </p>
+     *
+     * @param encounter - contains the value of encounter
+     * @return {@link EncounterDetailsDTO} returns the encounter dto
+     */
+    private EncounterDetailsDTO convertEncounterToEncounterDetailsDTO(Encounter encounter) {
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+
+        encounterDetailsDTO.setId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounter.getIdPart()));
+
+        if (nonNull(encounter.getSubject()) && nonNull(encounter.getSubject().getReference())) {
+            encounterDetailsDTO.setPatientReference(encounter.getSubject().getReference());
+        }
+        if (!CollectionUtils.isEmpty(encounter.getParticipant()) && nonNull(encounter.getParticipant().getFirst().getIndividual())) {
+            encounterDetailsDTO.setMemberId(encounter.getParticipant().getFirst().getIndividual().getReference());
+        }
+
+        return encounterDetailsDTO;
+
     }
 
     /**

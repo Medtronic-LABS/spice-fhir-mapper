@@ -1,9 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
+import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -454,4 +456,16 @@ public class MedicalReviewController {
     public void updateConfirmDiagnosis(@RequestBody ConfirmDiagnosisDTO confirmDiagnosis) {
         generalMedicalReviewService.updateConfirmDiagnosis(confirmDiagnosis);
     }
+    
+    /**
+     * Used to create psychology notes
+     * <p/>
+     *
+     * @param request The {@link PsychologyDTO} - Contains the patient details.
+     */
+    @PostMapping("/patient-psychology/create")
+    public PsychologyDTO savePsychologyNotes(@RequestBody PsychologyDTO request) {
+        return generalMedicalReviewService.savePatientPsychology(request);
+    }
+
 }

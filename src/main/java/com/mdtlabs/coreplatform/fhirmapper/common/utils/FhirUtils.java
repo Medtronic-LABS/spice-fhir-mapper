@@ -257,8 +257,9 @@ public class FhirUtils {
      * @return The extracted ID as a String.
      */
     public String getIdFromReference(String reference) {
-        String[] referencePaths = reference.split(Constants.FORWARD_SLASH);
-        return referencePaths[referencePaths.length - Constants.ONE];
+        return Objects.nonNull(reference)
+                ? reference.split(Constants.FORWARD_SLASH)[reference.split(Constants.FORWARD_SLASH).length - Constants.ONE]
+                : null;
     }
 
     /**

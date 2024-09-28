@@ -76,7 +76,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     public EnrollmentResponseDTO registerPatientAndMember(EnrollmentRequestDTO request) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         RelatedPerson member = createMember(request, bundle);
-        Patient patient = createPatient(request, bundle);
+        Patient patient = createPatient(request, member,bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));  
         return constructResponse(patient, request);
     }
@@ -101,7 +101,7 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @param transcationBundle
      * @return Patient resource
      */
-    private Patient createPatient(EnrollmentRequestDTO request, Bundle transcationBundle) {
+    private Patient createPatient(EnrollmentRequestDTO request, RelatedPerson member, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getPatientId())) {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue()));
@@ -120,6 +120,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                             patient.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
                         Bundle.HTTPVerb.PUT, patient, transcationBundle, request.getProvenance());
+            member.setIdentifier(patient.getIdentifier());
             return patient;
         } else{
             Patient patient = new Patient();

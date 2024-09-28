@@ -14,7 +14,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirCodeDTO;
  *
  * @author Nandhakumar Karthikeyan created on Feb 05, 2024
  */
-public class Constants {
+public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     // Fhir
     public static final String FHIR_BASE_URL = "urn:uuid:";
@@ -486,8 +486,9 @@ public class Constants {
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true";
     public static final String PAGINATE_PARAMS = "_count=%s&_getpagesoffset=%s";
-    public static final String PATIENT_LIST_FILTER = "_filter=";
-    public static final String IDENTIFIER_FILTER = "identifier eq %s|%s";
+    public static final String FILTER_PARAM = "_filter=";
+    public static final String IDENTIFIER_EQ_FILTER = "identifier eq %s|%s";
+    public static final String IDENTIFIER_NE_FILTER = "identifier ne %s|%s";
     public static final String OR = "or";
     public static final String AND_STRING = "and";
     public static final String ORGANIZATION_FILTER = "organization eq %s";
@@ -688,6 +689,25 @@ public class Constants {
     public static final String FREQUENCY_MEDICAL_REVIEW = "Medical Review";
     public static final String FREQUENCY_HBA1C_CHECK = "HbA1c Check";
     public static final String FREQUENCY_CHO_CHECK = "CHO Check";
+    public static final String NOT_ENROLLED = "NOT_ENROLLED";
+    public static final String PERIOD = ".";
+    public static final String EQUAL_SYMBOL = "=";
+    public static final String RED_RISK = "Red Risk";
+    public static final String SP_RISK = "risk";
+    public static final String SP_CVD_RISK = "cvd-risk";
+    public static final String SP_BLOOD_GLUCOSE = "blood-glucose";
+    public static final String SP_AVERAGE_SYSTOLIC = "average-systolic";
+    public static final String SP_NEXT_BP_ASSESSMENT_DATE = "next-bp-assessment-date";
+    public static final String SP_NEXT_MEDICAL_REVIEW_DATE = "next-medical-review-date";
+    public static final String SP_NATIONAL_ID = "national-id";
+    public static final String SP_VIRTUAL_ID = "virtual-id";
+    public static final String SP_PHONE = "phone-search";
+    public static final String SP_RELATED_PERSON = "related-person";
+    public static final String ACCURATE = "accurate";
+    public static final String CO = "co";
+    public static final String COLON = ":";
+    public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
+
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -797,5 +817,22 @@ public class Constants {
     public static final String ROLE_LAB_TECHNICIAN = "LAB_TECHNICIAN";
 
 
-    private Constants() {}
+
+    public static final String TODAY_START_DATE = "todayStartDate";
+    public static final String TODAY_END_DATE = "todayEndDate";
+    public static final String TOMORROW_START_DATE = "tomorrowStartDate";
+    public static final String TOMORROW_END_DATE = "tomorrowEndDate";
+    public static final String YESTERDAY_START_DATE = "yesterdayStartDate";
+    public static final String YESTERDAY_END_DATE = "yesterdayEndDate";
+
+    public static final String ZONED_UTC_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSSxxx";
+    public static final String TIMEZONE_UTC = "UTC";
+    public static final String MEDICAL_REVIEW_START_DATE = "medicalReviewStartDate";
+    public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
+    public static final String ASSESSMENT_START_DATE = "assessmentStartDate";
+    public static final String ASSESSMENT_END_DATE = "assessmentEndDate";
+
+    private Constants() {
+
+    }
 }

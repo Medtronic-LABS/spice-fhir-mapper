@@ -678,6 +678,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CHILD_VISIT = "CHILD_VISIT";
     public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
     public static final String NCD = "NCD";
+    public static final String MENTAL_HEALTH = "Mental Health";
+    public static final String MATERNAL_HEALTH = "Maternal Health";
+
     public static final String ENROLLED = "ENROLLED";
     public static final String SCREENING_SEARCH_PARAM = "Observation?code:text=%s&performer=%s&_sort=-_lastUpdated";
     public static final String DOOR_TO_DOOR = "Door to Door";
@@ -708,6 +711,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COLON = ":";
     public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
 
+    public static final String CONFIRMED = "confirmed";
+    public static final String SUBSTANCE_DISORDER = "Substance Disorder";
+    public static final String PREGNANCY_TYPE = "Pregnancy";
+    public static final String OTHER = "Other";
+    public static final String OTHER_DIAGNOSIS_VALUE = "other";
+    public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");

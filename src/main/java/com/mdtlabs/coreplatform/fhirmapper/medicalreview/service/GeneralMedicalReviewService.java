@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
@@ -79,4 +80,12 @@ public interface GeneralMedicalReviewService {
      */
     PatientStatusDTO getPatientStatusDetails(PatientStatusDTO patientStatusDto);
 
+    /**
+     * <p>
+     * This function creates and updates confirm diagnosis information in a FHIR server.
+     * </p>
+     *
+     * @param confirmDiagnosisDTO {@link ConfirmDiagnosisDTO} It contains information related to confirming a diagnosis for a patient.
+     */
+    void updateConfirmDiagnosis(ConfirmDiagnosisDTO confirmDiagnosisDTO);
 }

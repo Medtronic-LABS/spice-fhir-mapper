@@ -1,6 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.constants;
 
 import java.util.List;
+import java.util.Map;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 
 /**
  * <p>
@@ -36,6 +39,7 @@ public class FhirConstants {
     public static final String COMPLIANCE_IDENTIFIER_URL = "urn:uuid:compliance";
     public static final String PATIENT_STATUS_DIABETES_IDENTIFIER_URL = "urn:uuid:patient-status-diabetes";
     public static final String PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL = "urn:uuid:patient-status-hypertension";
+    public static final String PATIENT_DIAGNOSIS_IDENTIFIER_URL = "urn:uuid:patient-diagnosis";
     public static final String MDT_LABS_SYSTEM_URL = "http://mdtlabs.org/";
     public static final String PATIENT_SYMPTOM_IDENTIFIER = "patient-symptom";
     public static final String PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq4-questionnaire-response";
@@ -112,7 +116,6 @@ public class FhirConstants {
     public static final String PREGNANCY_IDENTIFIER = "pregnancy";
     public static final String IS_REVIEW_SYSTEM_URL = "http://mdtlabs.org/is-review";
 
-
     // gender
     public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");
     public static final String TEMPERATURE = "Temperature";
@@ -123,5 +126,11 @@ public class FhirConstants {
     public static final String DBM_CONDITION = "dbm";
     public static final String MENTAL_HEALTH_CONDITION = "mentalHealth";
     public static final String SUBSTANCE_DISORDER_CONDITION = "substanceDisorder";
+
+    public static final Map<String, String> CONFIRM_DIAGNOSIS_TYPE_MAP = Map.of(Constants.NCD, Constants.NCD,
+            Constants.MENTAL_HEALTH, Constants.MENTAL_HEALTH, Constants.MATERNAL_HEALTH, Constants.MATERNAL_HEALTH,
+            Constants.OTHER, Constants.OTHER);
+    public static final Map<String, List<String>> CONFIRM_DIAGNOSIS_CATEGORY = Map.of(Constants.NCD, List.of(Constants.DIABETES, Constants.HYPERTENSION),
+            Constants.MENTAL_HEALTH, List.of(Constants.MENTAL_HEALTH, Constants.SUBSTANCE_DISORDER), Constants.MATERNAL_HEALTH, List.of(Constants.PREGNANCY_TYPE));
 
 }

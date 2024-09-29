@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -439,5 +440,18 @@ public class MedicalReviewController {
     @PostMapping("/ncd/details")
     public NcdMedicalReviewResponse getNcdMedicalReviewDetails(@RequestBody MedicalReviewRequestDTO request) {
         return ncdMedicalReviewService.ncdMedicalReviewSummary(request);
+    }
+
+    /**
+     * <p>
+     * This function updates a confirm diagnosis for the given patient.
+     * </p>
+     *
+     * @param confirmDiagnosis {@link ConfirmDiagnosisDTO} It contains the diagnosis details of the patient that
+     *                         need to be created or updated
+     */
+    @PostMapping("/confirm-diagnosis/update")
+    public void updateConfirmDiagnosis(@RequestBody ConfirmDiagnosisDTO confirmDiagnosis) {
+        generalMedicalReviewService.updateConfirmDiagnosis(confirmDiagnosis);
     }
 }

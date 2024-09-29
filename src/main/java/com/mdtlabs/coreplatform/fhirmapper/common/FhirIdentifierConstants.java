@@ -1,6 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common;
 
-import org.springframework.beans.factory.annotation.Value;
+import java.util.Map;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -43,7 +43,6 @@ public class FhirIdentifierConstants {
     //Extension URL
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");
 
-
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");
     public static final String IDENTITY_TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "identity-type");
     public static final String SCREENED_LANDMARK_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "screened-landmark");
@@ -60,5 +59,15 @@ public class FhirIdentifierConstants {
     public static final String MENTAL_HEALTH_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mental-health");
     public static final String PATIENT_REFERRAL_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "is-patient",
             "-referred");
+
+    //confirm-diagnosis
+    public static final String PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL = "http://mdtlabs.org/patient-diagnosis-ncd";
+    public static final String PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL = "http://mdtlabs.org/patient-diagnosis-mental-health";
+    public static final String PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL = "http://mdtlabs.org/patient-diagnosis-pregnancy";
+    public static final String PATIENT_DIAGNOSIS_OTHER_IDENTIFIER_URL = "http://mdtlabs.org/patient-diagnosis-other";
+
+    public static final Map<String, String> CONFIRM_DIAGNOSIS_IDENTIFIER_MAP = Map.of(Constants.NCD, PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL,
+            Constants.MENTAL_HEALTH, PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL, Constants.MATERNAL_HEALTH, PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL,
+            Constants.OTHER, PATIENT_DIAGNOSIS_OTHER_IDENTIFIER_URL);
 
 }

@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.apiinterface;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicationDTO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -10,6 +11,8 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityReq
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestCustomizationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+
+import java.util.List;
 
 /**
  * Interface for admin-service communication.
@@ -58,4 +61,21 @@ public interface AdminServiceApiInterface {
     LabTestCustomizationDTO getLabTestCustomizationByName(@RequestHeader(Constants.AUTHORIZATION) String authorization,
                                                           @RequestHeader(Constants.CLIENT) String client,
                                                           @RequestBody SearchRequestDTO requestDTO);
+
+    /**
+     * <p>
+     *  Sends a POST request to the admin-service to retrieve details of a medication Customization details
+     *  by its id. Requires authorization and client headers for authentication and context.
+     * </p>
+     *
+     * @param authorization The authorization token
+     * @param client The client identifier
+     * @param ids The request containing the medication ids.
+     * @return The {@link LabTestCustomizationDTO} containing labTestCustomization details.
+     */
+    @PostMapping("medication/search-by-ids")
+    List<MedicationDTO> getAllMedicationByIds(@RequestHeader(Constants.AUTHORIZATION) String authorization,
+                                              @RequestHeader(Constants.CLIENT) String client,
+                                              @RequestBody List<Long> ids);
+
 }

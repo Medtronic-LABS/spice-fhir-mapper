@@ -71,5 +71,10 @@ public class FhirIdentifierConstants {
     public static final Map<String, String> CONFIRM_DIAGNOSIS_IDENTIFIER_MAP = Map.of(Constants.NCD, PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL,
             Constants.MENTAL_HEALTH, PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL, Constants.MATERNAL_HEALTH, PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL,
             Constants.OTHER, PATIENT_DIAGNOSIS_OTHER_IDENTIFIER_URL);
+    // dispense identifiers
+    public static final String PRESCRIBED_ID_URL = StringUtil.concatString(BASE_URL, "prescription-id");
+    public static final String PRESCRIBED_DAYS_URL = StringUtil.concatString(BASE_URL, "prescribed-days");
+    public static final String PRESCRIPTION_ALL_READY_FILLED_DAYS_URL = StringUtil.concatString(BASE_URL, "already-filled-days");
+    public static final String PRESCRIPTION_FILLED_DAYS_URL = StringUtil.concatString(BASE_URL, "prescription-filled-days");
 
 }

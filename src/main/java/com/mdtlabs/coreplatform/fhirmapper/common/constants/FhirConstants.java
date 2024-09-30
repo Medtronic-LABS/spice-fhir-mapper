@@ -60,7 +60,9 @@ public class FhirConstants {
     public static final String QUESTIONNAIRE_RESPONSE = "QuestionnaireResponse";
     public static final String RELATED_PERSON = "RelatedPerson";
     public static final String RELATED_PERSON_ID = "RelatedPerson/%s";
+    public static final String PRACTITIONER_ID = "Practitioner/%s";
     public static final String OBSERVATION_ID = "Observation/%s";
+    public static final String MEDICATION_REQUEST_ID = "MedicationRequest/%s";
     public static final String CONDITION_ID = "Condition/%s";
     public static final String SERVICE_REQUEST_ID = "ServiceRequest/%s";
     public static final String QUESTIONNAIRE_RESPONSE_ID = "QuestionnaireResponse/%s";

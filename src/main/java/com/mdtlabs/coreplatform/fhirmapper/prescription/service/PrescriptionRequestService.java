@@ -8,6 +8,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
+import org.hl7.fhir.r4.model.MedicationRequest;
+
 /**
  * Implementation of the MedicationRequestService interface.
  * This class provides methods to handle medical request-related operations.
@@ -25,6 +27,15 @@ public interface PrescriptionRequestService {
     List<PrescriptionDTO> getPrescriptions(RequestDTO requestDTO);
 
     /**
+     * returns list of prescriptionDTO in medicationRequest resource
+     * This method constructs an resource based on prescription
+     *
+     * @param requestDTO The request review DTO containing the data for adding medication-request reference.
+     * @return List<PrescriptionRequestDTO> which is the result of the operation.
+     */
+    List<PrescriptionDTO> getNcdPrescriptions(RequestDTO requestDTO);
+
+    /**
      * Method for creating and  updating Medication request
      * This method handles HTTP POST requests to Create MedicationRequest.
      *
@@ -33,11 +44,19 @@ public interface PrescriptionRequestService {
     Map<String, String> createOrUpdateMedicationRequest(PrescriptionRequestDTO prescriptionRequestDTO);
 
     /**
+     * Method for creating and  updating Medication request
+     * This method handles HTTP POST requests to Create MedicationRequest.
+     *
+     * @param prescriptionRequestDTO The list of prescription DTO containing Prescription details to be saved.
+     */
+    Map<String, String> createOrUpdateNcdPrescription(PrescriptionRequestDTO prescriptionRequestDTO);
+
+    /**
      * Remove prescription by id
      *
      * @param prescriptionRequestDTO - PrescriptionRequestDTO
      */
-    void removePrescription(PrescriptionRequestDTO prescriptionRequestDTO);
+    void removePrescription(PrescriptionRequestDTO prescriptionRequestDTO, MedicationRequest.MedicationRequestStatus status);
 
     /**
      * Get prescription history by prescriptionId.
@@ -46,6 +65,14 @@ public interface PrescriptionRequestService {
      * @return List<PrescriptionDTO> list of PrescriptionDTO
      */
     List<PrescriptionDTO> getPrescriptionHistory(RequestDTO request);
+
+    /**
+     * Get prescription history by prescriptionId.
+     *
+     * @param request
+     * @return List<PrescriptionDTO> list of PrescriptionDTO
+     */
+    List<PrescriptionDTO> getNcdPrescriptionHistory(RequestDTO request);
 
     /**
      * Get prescriptions by encounter
@@ -65,11 +92,29 @@ public interface PrescriptionRequestService {
     PrescriptionHistoryDTO getPrescribedDetails(RequestDTO request);
 
     /**
-     * returns list of fill prescriptionDTO in medicationRequest resource
-     * This method constructs a resource based on prescription
+     * This method used to get all dispense prescription details
      *
-     * @param requestDTO The request review DTO containing the data for adding medication-request reference.
+     * @param requestDTO get dispense requestDTO entity
+     *
      * @return List<PrescriptionDTO> which is the result of the operation.
      */
-    List<PrescriptionDTO> listFillPrescriptions(RequestDTO requestDTO);
+    List<PrescriptionDTO> listDispensePrescription(RequestDTO requestDTO);
+
+    /**
+     * This method used to updates the dispense prescription details
+     *
+     * @param prescriptionRequestDTO The request DTO containing the data for
+     *                               update prescription dispense details
+     * @return List<PrescriptionDTO> which is the result of the operation.
+     */
+    Map<String, String> updateDispensePrescription(PrescriptionRequestDTO prescriptionRequestDTO);
+
+    /**
+     * Get prescription dispense history by prescriptionId.
+     *
+     * @param requestDTO it contains prescription request details
+     *
+     * @return List<PrescriptionDTO> list of PrescriptionDTO
+     */
+    List<PrescriptionDTO> getDispenseHistory(RequestDTO requestDTO);
 }

@@ -57,5 +57,15 @@ public class PrescriptionDTO {
 
     private String dosageFormName;
 
-    private Integer prescriptionFilledDays;
+    private int prescriptionRemainingDays;
+
+    private int prescriptionFilledDays;
+
+    private int dispenseRemainingDays;
+
+    private Date lastReFillDate;
+
+    private String reason;
+
+    private Boolean isDeleted;
 }

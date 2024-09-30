@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,7 @@ import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Dosage;
+import org.hl7.fhir.r4.model.Duration;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
@@ -27,6 +29,7 @@ import org.hl7.fhir.r4.model.Group.GroupCharacteristicComponent;
 import org.hl7.fhir.r4.model.Group.GroupType;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
@@ -36,6 +39,7 @@ import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
@@ -641,7 +645,6 @@ public class FhirMapper {
         return householdMemberDTOList;
     }
 
-
     /**
      * Map HouseholdHead Phonenumber from Device(FHIR) resource
      *
@@ -742,9 +745,58 @@ public class FhirMapper {
         if (!medicationRequest.getDosageInstruction().isEmpty()) {
             setDosageDetails(medicationRequest, prescriptionDTO);
         }
+        setDispenseRemainingDays(medicationRequest, prescriptionDTO);
         return prescriptionDTO;
     }
 
+    /**
+     * <p>
+     * Sets prescription details from FHIR medication dispense entity
+     *</p>
+     *
+     * @param medicationDispense The FHIR medication dispense entity
+     *
+     * @return PrescriptionRequestDTO contains dispensed prescription details
+     */
+    public @NotNull PrescriptionDTO mapDispensePrescriptionDTO(MedicationDispense medicationDispense) {
+        PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
+        medicationDispense.getIdentifier().forEach(identifier -> {
+            if (identifier.getSystem().equals(FhirIdentifierConstants.MEDICATION_ID_SYSTEM_URL)) {
+                prescriptionDTO.setMedicationId(identifier.getValue());
+            }
+        });
+        medicationDispense.getIdentifier().forEach(identifier -> {
+            if (identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIBED_ID_URL)) {
+                prescriptionDTO.setPrescriptionId(identifier.getValue());
+            }
+        });
+        medicationDispense.getIdentifier().forEach(identifier -> {
+            if (identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_FILLED_DAYS_URL)) {
+                prescriptionDTO.setPrescriptionFilledDays(Integer.valueOf(identifier.getValue()));
+            }
+        });
+        int alreadyFilledDays = medicationDispense.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PRESCRIPTION_ALL_READY_FILLED_DAYS_URL.equals(identifier.getSystem()))
+                .map(identifier -> Integer.valueOf(identifier.getValue()))
+                .findFirst()
+                .orElse(Constants.ZERO);
+        if (!medicationDispense.getNote().isEmpty()) {
+            Annotation annotation = medicationDispense.getNote().getFirst();
+            prescriptionDTO.setReason(annotation.getText());
+        }
+        prescriptionDTO.setMedicationName(medicationDispense.getMedication() instanceof Reference ?
+                medicationDispense.getMedicationReference().getDisplay() : medicationDispense.getMedicationCodeableConcept().getText());
+        prescriptionDTO.setFrequency(medicationDispense.getDosageInstructionFirstRep().getTiming().getRepeat().getFrequency());
+        prescriptionDTO.setFrequencyName(medicationDispense.getDosageInstructionFirstRep().getText());
+        prescriptionDTO.setPrescribedDays(medicationDispense.getDosageInstructionFirstRep().getTiming().getRepeat().getPeriod().longValue());
+        if (!medicationDispense.getDosageInstruction().isEmpty()) {
+            setDispensedDosageDetails(medicationDispense, prescriptionDTO);
+        }
+        prescriptionDTO.setDispenseRemainingDays(prescriptionDTO.getPrescribedDays().intValue()
+                - alreadyFilledDays);
+        prescriptionDTO.setLastReFillDate(medicationDispense.getMeta().getLastUpdated());
+        return prescriptionDTO;
+    }
 
     /**
      * <p>
@@ -766,7 +818,9 @@ public class FhirMapper {
             prescriptionDTO.setDosageFrequencyName(
                     dosage.getAdditionalInstruction().getFirst().getText());
         }
-
+        int prescriptionRemainingDays = getRemainingPrescriptionDays(prescriptionDTO.getEndDate());
+        prescriptionDTO.setPrescriptionRemainingDays(prescriptionRemainingDays);
+        prescriptionDTO.getDispenseRemainingDays();
         if (Objects.nonNull(dosage.getAdditionalInstruction()) &&
                 !dosage.getDoseAndRate().isEmpty()) {
             Dosage.DosageDoseAndRateComponent dosageDoseAndRateComponent
@@ -780,5 +834,91 @@ public class FhirMapper {
                 prescriptionDTO.setDosageFormName(dosageDoseAndRateComponent.getType().getText());
             }
         }
+        prescriptionDTO.setIsActive(medicationRequest.getStatus()
+                .equals(MedicationRequest.MedicationRequestStatus.ACTIVE));
+        prescriptionDTO.setIsDeleted(medicationRequest.getStatus()
+                .equals(MedicationRequest.MedicationRequestStatus.CANCELLED));
+    }
+
+    /**
+     * <p>
+     * Sets dispense dosage details from FHIR medication dispense entity
+     * </p>
+     *
+     * @param medicationDispense The FHIR medication dispense entity
+     * @param prescriptionDTO    The PrescriptionDTO entity
+     *
+     */
+    private void setDispensedDosageDetails(MedicationDispense medicationDispense,
+                                           PrescriptionDTO prescriptionDTO) {
+        Dosage dosage = medicationDispense.getDosageInstruction().getFirst();
+        if (Objects.nonNull(dosage.getPatientInstruction())) {
+            prescriptionDTO.setInstructionNote(dosage.getPatientInstruction());
+        }
+        if (Objects.nonNull(dosage.getAdditionalInstruction()) &&
+                !dosage.getAdditionalInstruction().isEmpty()) {
+            prescriptionDTO.setDosageFrequencyName(
+                    dosage.getAdditionalInstruction().getFirst().getText());
+        }
+        if (Objects.nonNull(dosage.getAdditionalInstruction()) &&
+                !dosage.getDoseAndRate().isEmpty()) {
+            Dosage.DosageDoseAndRateComponent dosageDoseAndRateComponent
+                    = dosage.getDoseAndRate().getFirst();
+            if (Objects.nonNull(dosageDoseAndRateComponent.getDose()) &&
+                    dosageDoseAndRateComponent.getDose() instanceof Quantity quantity) {
+                prescriptionDTO.setDosageUnitName(quantity.getUnit());
+                prescriptionDTO.setDosageUnitValue(String.valueOf(quantity.getValue().intValue()));
+            }
+            if (Objects.nonNull(dosageDoseAndRateComponent.getType())) {
+                prescriptionDTO.setDosageFormName(dosageDoseAndRateComponent.getType().getText());
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * This method used to get remaining prescription details based on
+     * given prescription end date
+     * </p>
+     *
+     * @param endDate The prescription end date
+     *
+     * @return remaining prescription days
+     */
+    public int getRemainingPrescriptionDays(Date endDate) {
+        int prescriptionRemainingDays = Constants.ZERO;
+        if (DateUtil.isSameDate(new Date(), endDate)) {
+            prescriptionRemainingDays = Constants.ONE;
+        } else if (endDate.after(new Date())) {
+            prescriptionRemainingDays = DateUtil.getCalendarDiff(new Date(), endDate)
+                    + Constants.TWO;
+        }
+        return prescriptionRemainingDays;
+    }
+
+    /**
+     * <p>
+     * This method used to set remaining dispense details in
+     *  prescriptionDTO entity
+     * </p>
+     *
+     * @param medicationRequest The FHIR medication request entity
+     * @param prescriptionDTO   The prescriptionDTO entity
+     *
+     */
+    public void setDispenseRemainingDays(MedicationRequest medicationRequest,
+                                         PrescriptionDTO prescriptionDTO) {
+        int dispensedDays = Constants.ZERO;
+        Duration dispensedDuration = null;
+        if (Objects.nonNull(medicationRequest.getDispenseRequest().getInitialFill())) {
+            dispensedDuration = medicationRequest.getDispenseRequest().getInitialFill()
+                    .getDuration();
+        }
+        if (Objects.nonNull(dispensedDuration) && Objects.nonNull(dispensedDuration.getValue())) {
+            dispensedDays = dispensedDuration.getValue().intValue();
+        }
+        int prescriedDays = medicationRequest.getDosageInstructionFirstRep()
+                .getTiming().getRepeat().getPeriod().intValue();
+        prescriptionDTO.setDispenseRemainingDays(prescriedDays - dispensedDays);
     }
 }

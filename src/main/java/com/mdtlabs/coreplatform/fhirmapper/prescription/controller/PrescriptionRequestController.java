@@ -2,7 +2,10 @@ package com.mdtlabs.coreplatform.fhirmapper.prescription.controller;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,6 +51,20 @@ public class PrescriptionRequestController {
         return prescriptionRequestService.getPrescriptions(requestDTO);
     }
 
+    /**
+     * Retrieves a list of prescriptions based on the provided criteria.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing search criteria and returns
+     * a list of {@link PrescriptionDTO} that match the criteria.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the search criteria.
+     * @return A list of {@link PrescriptionDTO} matching the criteria.
+     */
+    @PostMapping("/ncd-list")
+    public List<PrescriptionDTO> getNcdPrescriptions(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.getNcdPrescriptions(requestDTO);
+    }
 
     /**
      * Creates or updates a prescription request.
@@ -65,6 +82,21 @@ public class PrescriptionRequestController {
     }
 
     /**
+     * Creates or updates a prescription request.
+     * <p>
+     * This endpoint accepts a {@link PrescriptionRequestDTO} containing prescription details
+     * and either creates a new prescription or updates an existing one based on the provided details.
+     * </p>
+     *
+     * @param prescriptionRequestDTO The {@link PrescriptionRequestDTO} containing prescription details.
+     * @return A {@link Map} indicating the result of the operation.
+     */
+    @PostMapping("/ncd-update")
+    public Map<String, String> createOrUpdatePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
+        return prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
+    }
+
+    /**
      * Removes a prescription based on the provided criteria.
      * <p>
      * This endpoint accepts a {@link PrescriptionRequestDTO} containing the ID of the prescription
@@ -75,7 +107,14 @@ public class PrescriptionRequestController {
      */
     @PostMapping("/remove")
     public void removePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
-        prescriptionRequestService.removePrescription(prescriptionRequestDTO);
+        if (Objects.nonNull(prescriptionRequestDTO.getRequestFrom())
+            && prescriptionRequestDTO.getRequestFrom().equalsIgnoreCase(Constants.AFRICA)) {
+            prescriptionRequestService.removePrescription(prescriptionRequestDTO,
+                    MedicationRequest.MedicationRequestStatus.CANCELLED);
+        } else {
+            prescriptionRequestService.removePrescription(prescriptionRequestDTO,
+                    MedicationRequest.MedicationRequestStatus.COMPLETED);
+        }
     }
 
     /**
@@ -105,7 +144,11 @@ public class PrescriptionRequestController {
      */
     @PostMapping("/history-list")
     public List<PrescriptionDTO> getPrescriptionHistory(@RequestBody RequestDTO requestDTO) {
-        return prescriptionRequestService.getPrescriptionHistory(requestDTO);
+        if (Objects.nonNull(requestDTO.getRequestFrom()) && requestDTO.getRequestFrom().equals(Constants.AFRICA)) {
+            return prescriptionRequestService.getNcdPrescriptionHistory(requestDTO);
+        } else {
+            return prescriptionRequestService.getPrescriptionHistory(requestDTO);
+        }
     }
 
     /**
@@ -118,8 +161,38 @@ public class PrescriptionRequestController {
      * @param requestDTO The {@link RequestDTO} containing the search criteria.
      * @return A list of {@link PrescriptionDTO} matching the criteria.
      */
-    @PostMapping("/fill-prescription/list")
-    public List<PrescriptionDTO> listFillPrescription(@RequestBody RequestDTO requestDTO) {
-        return prescriptionRequestService.listFillPrescriptions(requestDTO);
+    @PostMapping("/dispense-prescription/list")
+    public List<PrescriptionDTO> listDispensePrescription(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.listDispensePrescription(requestDTO);
+    }
+
+    /**
+     * Update the fill prescription details
+     * <p>
+     * This endpoint accepts a {@link PrescriptionRequestDTO} containing prescription details
+     * and update the fill prescription based on the provided details.
+     * </p>
+     *
+     * @param prescriptionRequestDTO The {@link PrescriptionRequestDTO} containing prescription details.
+     * @return A {@link Map} indicating the result of the operation.
+     */
+    @PostMapping("/dispense-prescription/update")
+    public Map<String, String> updateDispensePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
+        return prescriptionRequestService.updateDispensePrescription(prescriptionRequestDTO);
+    }
+
+    /**
+     * Get dispense history details based on given details
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing prescription details
+     * to get history of dispense prescription details.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing prescription details.
+     * @return A list of {@link PrescriptionDTO} representing the dispense history.
+     */
+    @PostMapping("/dispense-prescription/history")
+    public List<PrescriptionDTO> getDispenseHistory(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.getDispenseHistory(requestDTO);
     }
 }

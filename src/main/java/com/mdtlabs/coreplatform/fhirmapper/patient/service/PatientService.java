@@ -183,6 +183,14 @@ public interface PatientService {
     String createPatientByPatientId(RequestDTO request);
 
     /**
+     * Delete the patient based on patient fhir id.
+     *
+     * @param request The RequestDTO object containing the Patient id and provenance data.
+     * @return The ID of the created Patient resource.
+     */
+    void deletePatientByPatientId(RequestDTO request);
+
+    /**
      * Updates the patient status of a Patient resource in a FHIR Bundle.
      * If the Patient resource is not found in the Bundle, it fetches the Patient from the FHIR server using the patient's ID.
      * It also updates the pregnancy status of a RelatedPerson resource associated with the patient.

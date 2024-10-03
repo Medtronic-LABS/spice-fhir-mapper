@@ -118,6 +118,15 @@ public class RestApiUtil {
         return new HttpEntity<>(bundleDto, headers);
     }
 
+    public void delete(String url) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(Constants.CLIENT, CommonUtil.getClient());
+        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<Object> entity = new HttpEntity<>(headers);
+        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.DELETE, entity, String.class);
+    }
+
     public Patient getPatientById(String url) {
         // Create HttpHeaders and set the required headers
         HttpHeaders headers = new HttpHeaders();

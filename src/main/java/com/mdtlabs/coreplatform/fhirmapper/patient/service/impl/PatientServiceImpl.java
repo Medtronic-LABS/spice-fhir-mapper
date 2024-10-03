@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Appointment;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -45,6 +46,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.Type;
 import org.hl7.fhir.r4.model.codesystems.SearchComparator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -1216,6 +1218,44 @@ public class PatientServiceImpl implements PatientService {
         return patient;
     }
 
+
+    public void deletePatientByPatientId(RequestDTO requestDTO) {
+        if (Objects.isNull(requestDTO.getPatientId())) {
+            throw new DataNotAcceptableException(2002);
+        }
+        Bundle patientBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, requestDTO.getPatientId()));
+        Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, patient.getLink().get(Constants.ZERO).getOther().getReferenceElement().getIdPart()));
+        RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
+
+        if(!Objects.isNull(requestDTO.getReason())) {
+            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_DELETE_REASON_IDENTIFIER_URL)
+                    .setValue(requestDTO.getReason());
+            if(Constants.PATIENT_DEAD.equals(requestDTO.getReason())) {
+                patient.setDeceased(new BooleanType(Boolean.TRUE));
+            }
+        }
+        patient.setActive(Boolean.FALSE);
+        relatedPerson.setActive(Boolean.FALSE);
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        fhirUtils.setBundleUsingId(patient.getIdPart(),
+                Constants.EMPTY_SPACE,
+                Bundle.HTTPVerb.PUT,
+                patient,
+                bundle,
+                requestDTO.getProvenance());
+        fhirUtils.setBundleUsingId(relatedPerson.getIdPart(),
+                Constants.EMPTY_SPACE,
+                Bundle.HTTPVerb.PUT,
+                relatedPerson,
+                bundle,
+                requestDTO.getProvenance());
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+    }
+
+
+
     /**
      * {@inheritDoc}
      */
@@ -1713,6 +1753,7 @@ public class PatientServiceImpl implements PatientService {
     private String constructSearchURL(PatientRequestDTO requestDTO) {
         requestDTO.setSearchText(requestDTO.getSearchText().replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING));
         String url = StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.QUESTION_MARK,
+                RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE), Constants.AND,
                 Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
                 Constants.EMPTY_SPACE, Constants.CO,
                 Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
@@ -1910,7 +1951,8 @@ public class PatientServiceImpl implements PatientService {
     private String constructListURL(PatientRequestDTO requestDTO) {
         String url =
                 String.format(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.QUESTION_MARK,
-                        Constants.FILTER_PARAM,
+                                RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE), Constants.AND,
+                                Constants.FILTER_PARAM,
                         Constants.ORGANIZATION_FILTER, Constants.EMPTY_SPACE, Constants.AND_STRING, Constants.EMPTY_SPACE,
                         Constants.IDENTIFIER_EQ_FILTER, Constants.EMPTY_SPACE,
                         Constants.OR, Constants.EMPTY_SPACE,
@@ -1983,15 +2025,15 @@ public class PatientServiceImpl implements PatientService {
         spiceConverter.addBundleEntries(vitalResponsBundle, bundle);
         PatientDetailsDTO patientDetailsDTO = null;
         SearchPersonDetailsDTO searchPersonDetailsDTO;
-
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             searchPersonDetailsDTO = processSearchPatientDetails(bundle);
             patientDetailsDTO = searchPersonDetailsConverter
                     .constructSearchPersonDetails(searchPersonDetailsDTO, requestDTO.getType());
+            patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
+
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
-        patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
         return patientDetailsDTO;
     }
 

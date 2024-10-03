@@ -61,6 +61,17 @@ public class PatientController {
     }
 
     /**
+     * Used to delete the patient
+     * @param request
+     * @return
+     */
+    @PostMapping("/delete")
+    public void deletePatientByPatientId(@RequestBody RequestDTO request) {
+        patientService.deletePatientByPatientId(request);
+    }
+
+
+    /**
      * Retrieves a list of patients based on the provided criteria.
      * <p>
      * This endpoint accepts a {@link PatientRequestDTO} containing search criteria and returns

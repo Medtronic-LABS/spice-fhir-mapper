@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -87,6 +89,13 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, String> savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO) {
         fhirUtils.initiateCodesMap();
+
+        //Need to remove once issue got resolved in mobile app side
+        String encounterId =
+                Objects.isNull(pncMedicalReviewDTO.getPncMother().getId()) ? getEncounterForPNC(pncMedicalReviewDTO) :
+                        pncMedicalReviewDTO.getPncMother().getId();
+        pncMedicalReviewDTO.getPncMother().setId(encounterId);
+        pncMedicalReviewDTO.getPncMother().getEncounter().setId(encounterId);
         if (!(pncMedicalReviewDTO.getPncMother().getEncounter().getPatientId()
                 .equals(pncMedicalReviewDTO.getPncChild().getEncounter().getPatientId()))) {
             Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother());
@@ -520,5 +529,28 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 }
             });
         }
+    }
+
+    /**
+     * Get encounter Id to map Prescription
+     *
+     * @param pncMedicalReviewDTO Medical Review Object
+     * @return Encounter Id
+     */
+    private String getEncounterForPNC(PncMedicalReviewDTO pncMedicalReviewDTO) {
+        //Need to remove once issue got resolved in mobile app side
+        Date currentDate = new Date();
+        Date afterDate = DateUtil.addMinutesToCurrentDate(Constants.MINUS_FIVE);
+        String encounterId = null;
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_ID_FROM_PRESCRIPTION,
+                pncMedicalReviewDTO.getPncMother().getEncounter().getMemberId(),
+                FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL, Constants.PRESCRIBED,
+                FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                afterDate.toInstant().toString(), currentDate.toInstant().toString()));
+        if (!bundle.getEntry().isEmpty()) {
+            Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
+            encounterId = encounter.getIdPart();
+        }
+        return encounterId;
     }
 }

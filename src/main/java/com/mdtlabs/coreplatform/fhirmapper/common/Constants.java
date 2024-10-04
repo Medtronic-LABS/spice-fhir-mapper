@@ -26,6 +26,7 @@ public class Constants {
     public static final int ZERO = 0;
     public static final String ZERO_STRING = "0";
     public static final Long ZERO_LONG = 0L;
+    public static final int MINUS_FIVE = -5;
     public static final int SIXTY = 60;
     public static final long SEVEN = 7;
     public static final long SIXTEEN = 16;
@@ -510,6 +511,8 @@ public class Constants {
             "&status=preliminary&_count=9999";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
             "&requisition=%s|%s&performer=%s";
+    public static final String GET_ENCOUNTER_ID_FROM_PRESCRIPTION = "Encounter?participant=%s&identifier=%s|%s&identifier" +
+            ":not=%s&identifier:not=%s&date=ge%s&date=le%s&_sort=-_lastUpdated";
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s&_sort=-_lastUpdated";
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";

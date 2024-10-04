@@ -1906,16 +1906,16 @@ public class PatientServiceImpl implements PatientService {
     private String constructListURL(PatientRequestDTO requestDTO) {
         String url =
                 String.format(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.QUESTION_MARK,
-                                Constants.FILTER_PARAM,
-                                Constants.IDENTIFIER_EQ_FILTER, Constants.EMPTY_SPACE,
-                                Constants.OR, Constants.EMPTY_SPACE,
-                                Constants.IDENTIFIER_EQ_FILTER, Constants.EMPTY_SPACE,
-                                Constants.AND_STRING, Constants.EMPTY_SPACE,
-                                Constants.ORGANIZATION_FILTER),
-                        FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL, Constants.YES,
-                        FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED,
-                        requestDTO.getSiteId(), Constants.AND, Constants.PARAM_SORT_DESC,  Constants.EQUAL_SYMBOL,
-                        Constants.PARAM_LASTUPDATED);
+                        Constants.FILTER_PARAM,
+                        Constants.ORGANIZATION_FILTER, Constants.EMPTY_SPACE, Constants.AND_STRING, Constants.EMPTY_SPACE,
+                        Constants.IDENTIFIER_EQ_FILTER, Constants.EMPTY_SPACE,
+                        Constants.OR, Constants.EMPTY_SPACE,
+                        Constants.IDENTIFIER_EQ_FILTER),
+                requestDTO.getSiteId(),
+                FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL, Constants.YES,
+                FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED,
+                Constants.AND, Constants.PARAM_SORT_DESC,  Constants.EQUAL_SYMBOL,
+                Constants.PARAM_LASTUPDATED);
         if (Objects.nonNull(requestDTO.getFilter()) || Objects.nonNull(requestDTO.getSort())) {
             if (Constants.NOT_ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
                 url = url.replace(String.format(Constants.IDENTIFIER_EQ_FILTER, FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED),

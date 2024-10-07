@@ -127,7 +127,7 @@ public class PatientConverter {
         }
         patientDTO.setIsActive(patient.getActive());
         if (Objects.nonNull(patient.getId())) {
-            patientDTO.setId(patient.getIdPart());
+            patientDTO.setPatientId(patient.getIdPart());
         }
         if (Objects.nonNull(patient.getGender())) {
             patientDTO.setGender(patient.getGender().toCode());
@@ -171,7 +171,7 @@ public class PatientConverter {
                 && Objects.nonNull(patient.getLink().getFirst())
                 && Objects.nonNull(patient.getLink().getFirst().getOther())
                 && Objects.nonNull(patient.getLink().getFirst().getOther().getReference())) {
-            patientDTO.setMemberId(fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference()));
+            patientDTO.setId(fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference()));
         }
         return patientDTO;
     }

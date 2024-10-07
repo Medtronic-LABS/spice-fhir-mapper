@@ -314,7 +314,7 @@ public class LabourServiceImpl implements LabourService {
     public Map<String, String> createLabourMotherAndNeonateMedicalReview(MotherNeonateDTO motherNeonateDTO) {
         fhirUtils.initiateCodesMap();
         Map<String, String> responseMap = new HashMap<>();
-        HouseholdMemberDTO householdMemberDTO = createChild(motherNeonateDTO);
+        HouseholdMemberDTO householdMemberDTO = createChild(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId(), motherNeonateDTO.getChild());
         motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
         motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
         motherNeonateDTO.getMotherDTO().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
@@ -326,17 +326,16 @@ public class LabourServiceImpl implements LabourService {
     /**
      * Create Child from Mother Delivery Details
      *
-     * @param motherNeonateDTO Neonate Details
+     * @param householdId Mother household Id
+     * @param householdMemberDTO Neonate Details
      * @return HouseHoldMember
      */
-    private HouseholdMemberDTO createChild(MotherNeonateDTO motherNeonateDTO) {
-        HouseholdMemberDTO householdMemberDTO = motherNeonateDTO.getChild();
+    public HouseholdMemberDTO createChild(String householdId, HouseholdMemberDTO householdMemberDTO) {
         householdMemberDTO.setPatientId(null);
         householdMemberDTO.setHouseholdHeadRelationship(
                 relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
-        if (Objects.nonNull(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId())) {
-            householdMemberDTO.setHouseholdId(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId());
-
+        if (Objects.nonNull(householdId)) {
+            householdMemberDTO.setHouseholdId(householdId);
             HouseholdDTO householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
             householdDTO.setProvenance(householdMemberDTO.getProvenance());
             int relatedPersonCount = householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId());

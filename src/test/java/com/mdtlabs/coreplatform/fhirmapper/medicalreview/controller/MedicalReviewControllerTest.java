@@ -2,6 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import java.util.Map;
 
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Assertions;
@@ -19,6 +21,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
@@ -344,5 +347,18 @@ class MedicalReviewControllerTest {
         //then
         BirthHistoryDTO response = medicalReviewController.getBirthHistory(requestDTO);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createPncChild() {
+        //given
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        //when
+        doNothing().when(medicalPncReviewService).createPncChild(householdMemberDTO);
+
+        //then
+        medicalReviewController.createPncChild(householdMemberDTO);
+        verify(medicalPncReviewService).createPncChild(householdMemberDTO);
     }
 }

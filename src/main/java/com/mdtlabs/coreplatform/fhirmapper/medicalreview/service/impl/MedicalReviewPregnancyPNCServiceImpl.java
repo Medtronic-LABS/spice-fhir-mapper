@@ -25,12 +25,13 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -69,6 +70,9 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
 
     @Autowired
     private InvestigationService investigationService;
+
+    @Autowired
+    private LabourServiceImpl labourService;
 
     /**
      * Get Signs from Observation
@@ -519,6 +523,26 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                             Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
                 }
             });
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void createPncChild(HouseholdMemberDTO householdMemberDTO) {
+        if (!Objects.isNull(householdMemberDTO.getMotherPatientId()) && !Objects.isNull(householdMemberDTO.getMemberId())) {
+            Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+            EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+            householdMemberDTO = labourService.createChild(householdMemberDTO.getHouseholdId(),
+                    householdMemberDTO);
+            encounterDetailsDTO.setMemberId(householdMemberDTO.getMemberId());
+            encounterDetailsDTO.setProvenance(householdMemberDTO.getProvenance());
+            fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, Constants.NEONATE_PATIENT_ID,
+                    householdMemberDTO.getPatientId(), householdMemberDTO.getMotherPatientId());
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        } else {
+            throw new SpiceValidation(1009);
         }
     }
 }

@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 
 /**
@@ -31,4 +32,10 @@ public interface MedicalReviewPregnancyPNCService {
      */
     PncMedicalReviewDTO getPNCMedicalReviewDetails(String motherId, String childId, String patientReference);
 
+    /**
+     * Save Pnc Child Details
+     *
+     * @param householdMemberDTO Pnc Medical Review child Details
+     */
+    void createPncChild(HouseholdMemberDTO householdMemberDTO);
 }

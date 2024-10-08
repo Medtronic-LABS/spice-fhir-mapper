@@ -606,10 +606,10 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                     
                     if (observation.getCode().getText().equals(MetaCodeConstants.PHYSICAL_EXAMINATION)) {
                         response.setPhysicalExams(getComponentValuesFromObservation(observation));
-                        response.setPhysicalExamComments(Objects.isNull(observation.getNote()) ? null : observation.getNote().getFirst().getText());
+                        response.setPhysicalExamComments(observation.getNote().isEmpty() ? null : observation.getNote().getFirst().getText());
                     } else if (observation.getCode().getText().equals(MetaCodeConstants.COMPLAINTS)) {
                         response.setComplaints(getComponentValuesFromObservation(observation));
-                        response.setCompliantComments(Objects.isNull(observation.getNote()) ? null : observation.getNote().getFirst().getText());
+                        response.setCompliantComments(observation.getNote().isEmpty() ? null : observation.getNote().getFirst().getText());
                     } else if (observation.getCode().getText().equals(MetaCodeConstants.CLINICAL_NOTES)) {
                         response.setClinicalNote(observation.getValueCodeableConcept().getText());
                     }

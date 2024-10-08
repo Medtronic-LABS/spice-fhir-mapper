@@ -92,6 +92,14 @@ public interface PrescriptionRequestService {
     PrescriptionHistoryDTO getPrescribedDetails(RequestDTO request);
 
     /**
+     * Get Patient's prescription data
+     *
+     * @param request
+     * @return PrescriptionHistoryDTO
+     */
+    PrescriptionHistoryDTO getNcdPrescribedDetails(RequestDTO request);
+
+    /**
      * This method used to get all dispense prescription details
      *
      * @param requestDTO get dispense requestDTO entity

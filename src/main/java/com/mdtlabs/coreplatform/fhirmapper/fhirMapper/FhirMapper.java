@@ -763,15 +763,9 @@ public class FhirMapper {
         medicationDispense.getIdentifier().forEach(identifier -> {
             if (identifier.getSystem().equals(FhirIdentifierConstants.MEDICATION_ID_SYSTEM_URL)) {
                 prescriptionDTO.setMedicationId(identifier.getValue());
-            }
-        });
-        medicationDispense.getIdentifier().forEach(identifier -> {
-            if (identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIBED_ID_URL)) {
+            } else if (identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIBED_ID_URL)) {
                 prescriptionDTO.setPrescriptionId(identifier.getValue());
-            }
-        });
-        medicationDispense.getIdentifier().forEach(identifier -> {
-            if (identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_FILLED_DAYS_URL)) {
+            } else if (identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_FILLED_DAYS_URL)) {
                 prescriptionDTO.setPrescriptionFilledDays(Integer.valueOf(identifier.getValue()));
             }
         });
@@ -828,7 +822,7 @@ public class FhirMapper {
             if (Objects.nonNull(dosageDoseAndRateComponent.getDose()) &&
                     dosageDoseAndRateComponent.getDose() instanceof Quantity quantity) {
                 prescriptionDTO.setDosageUnitName(quantity.getUnit());
-                prescriptionDTO.setDosageUnitValue(String.valueOf(quantity.getValue().intValue()));
+                prescriptionDTO.setDosageUnitValue(String.valueOf(quantity.getValue().doubleValue()));
             }
             if (Objects.nonNull(dosageDoseAndRateComponent.getType())) {
                 prescriptionDTO.setDosageFormName(dosageDoseAndRateComponent.getType().getText());
@@ -867,7 +861,7 @@ public class FhirMapper {
             if (Objects.nonNull(dosageDoseAndRateComponent.getDose()) &&
                     dosageDoseAndRateComponent.getDose() instanceof Quantity quantity) {
                 prescriptionDTO.setDosageUnitName(quantity.getUnit());
-                prescriptionDTO.setDosageUnitValue(String.valueOf(quantity.getValue().intValue()));
+                prescriptionDTO.setDosageUnitValue(String.valueOf(quantity.getValue().doubleValue()));
             }
             if (Objects.nonNull(dosageDoseAndRateComponent.getType())) {
                 prescriptionDTO.setDosageFormName(dosageDoseAndRateComponent.getType().getText());

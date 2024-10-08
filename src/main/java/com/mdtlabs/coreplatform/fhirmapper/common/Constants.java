@@ -499,6 +499,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String PRESCRIPTION_DISPENSE_ENCOUNTER_LIST_QUERY = "Encounter?part-of=Encounter/%s&subject=Patient/%s&identifier=%s&_sort=-_lastUpdated";
     public static final String PRESCRIPTION_DISPENSE_HISTORY = "MedicationDispense?context=%s&_sort=-_id";
+    public static final String PRESCRIPTION_PRESCRIBED_HISTORY = "MedicationRequest?encounter=%s&_sort=-_id";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s&_revinclude=Observation:performer&_count=1&_revinclude=QuestionnaireResponse:source&_revinclude=Patient:link";
@@ -597,6 +598,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "&clinical-status:code=active&_count=9999";
 
     public static final String PRESCRIBED = "Prescribed";
+    public static final String PRESCRIPTION_DISPENSED = "Dispensed";
     public static final String PRESCRIPTION = "Prescription";
     public static final String INVESTIGATED = "Investigated";
     public static final String EVERYTHING = "$everything";

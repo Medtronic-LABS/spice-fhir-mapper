@@ -19,8 +19,6 @@ public class AssessmentDTO {
 
     private String id;
 
-    private String requestFrom;
-
     private String assessmentType;
 
     private String patientStatus;

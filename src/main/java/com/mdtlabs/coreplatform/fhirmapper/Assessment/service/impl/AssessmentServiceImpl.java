@@ -164,7 +164,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Override
     public AssessmentDTO createAssessment(AssessmentDTO assessmentDTO) {
-        if (assessmentDTO.getRequestFrom().equalsIgnoreCase(Constants.AFRICA)) {
+        if (Constants.NON_COMMUNITY.equals(assessmentDTO.getAssessmentType())) {
             createNcdAssessment(assessmentDTO);
         } else {
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);

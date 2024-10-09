@@ -1928,6 +1928,30 @@ public class TestDataProvider {
         return patientDTO;
     }
 
+    public static PatientNutritionLifestyle getPatientNutritionLifestyle() {
+        PatientNutritionLifestyle patientNutritionLifestyle = new PatientNutritionLifestyle();
+        Set<String> lifestyles = new HashSet<>();
+        lifestyles.add("Healthy Eating");
+        patientNutritionLifestyle.setId(TestConstants.ONE_TWO_THREE);
+        patientNutritionLifestyle.setLifestyles(lifestyles);
+        patientNutritionLifestyle.setLifestyleAssessment("Good");
+        patientNutritionLifestyle.setPatientReference("Patient/1");
+        patientNutritionLifestyle.setVisitId("Encounter/1");
+        patientNutritionLifestyle.setReferredBy("Practitioner/1");
+        patientNutritionLifestyle.setReferredByDisplay(TestConstants.NAME);
+        patientNutritionLifestyle.setReferredDate(new Date());
+        patientNutritionLifestyle.setAssessedBy(TestConstants.NAME);
+        patientNutritionLifestyle.setAssessedByDisplay(TestConstants.NAME);
+        patientNutritionLifestyle.setAssessedDate(new Date());
+        patientNutritionLifestyle.setClinicianNote("Patient is doing well.");
+        patientNutritionLifestyle.setOtherNote("No additional notes.");
+        patientNutritionLifestyle.setViewed(Boolean.TRUE);
+        patientNutritionLifestyle.setProvenance(getProvenance());
+        patientNutritionLifestyle.setMemberReference("RelatedPerson/1");
+        patientNutritionLifestyle.setRoleName("NUTRITIONIST");
+
+        return patientNutritionLifestyle;
+    }
     public static LabTestDTO getLabTestDTO() {
         return new LabTestDTO();
     }

@@ -37,4 +37,22 @@ public interface PatientNutritionLifestyleService {
      */
     List<PatientNutritionLifestyle> getPatientNutritionLifeStyleList(RequestDTO request);
 
+    /**
+     * <p>
+     * Updates an existing PatientNutritionLifestyle entry.
+     * </p>
+     *
+     * @param patientNutritionLifestyle the PatientNutritionLifestyle object to be updated
+     * @return the updated PatientNutritionLifestyle object
+     */
+    PatientNutritionLifestyle updatePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle);
+
+    /**
+     * <p>
+     * Removes an existing PatientNutritionLifestyle entry.
+     * </p>
+     *
+     * @param patientNutritionLifestyle the PatientNutritionLifestyle object to be removed
+     */
+    void removePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle);
 }

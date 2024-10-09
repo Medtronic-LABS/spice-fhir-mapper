@@ -135,7 +135,9 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     }
 
     /**
+     * <p>
      * Retrieves the count of not viewed lifestyle entries for a given patient.
+     * </p>
      *
      * @param patientId the ID of the patient
      * @return the count of not viewed lifestyle entries
@@ -149,7 +151,56 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     }
 
     /**
+     * {@inheritDoc}
+     */
+    public PatientNutritionLifestyle updatePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle) {
+        if (Objects.isNull(patientNutritionLifestyle.getId())) {
+            throw new DataNotFoundException(1009);
+        }
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_BY_ID, patientNutritionLifestyle.getId()));
+        Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+                if (entry.getResource() instanceof Observation observation) {
+                    convertToObservation(patientNutritionLifestyle, observation);
+                    fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
+                                    .concat(observation.getIdPart()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, observation,
+                            postBundle, patientNutritionLifestyle.getProvenance());
+                }
+            }
+            ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                    restApiUtil.constructRequestEntity(postBundle));
+        }
+
+        return patientNutritionLifestyle;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void removePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle) {
+        if (Objects.isNull(patientNutritionLifestyle.getId())) {
+            throw new DataNotFoundException(1009);
+        }
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_BY_ID, patientNutritionLifestyle.getId()));
+        Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof Observation observation) {
+                observation.setStatus(Observation.ObservationStatus.CANCELLED);
+                fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
+                                .concat(observation.getIdPart()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, observation,
+                        postBundle, patientNutritionLifestyle.getProvenance());
+
+            }
+        }
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(postBundle));
+    }
+
+    /**
+     * <p>
      * Sets the lifestyle assessment for the given observation.
+     * </p>
      *
      * @param observation the Observation object
      * @param patientNutritionLifestyle the PatientNutritionLifestyle object containing the assessment details
@@ -163,7 +214,9 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     }
 
     /**
+     * <p>
      * Adds notes to the given observation based on the PatientNutritionLifestyle details.
+     * </p>
      *
      * @param observation the Observation object
      * @param patientNutritionLifestyle the PatientNutritionLifestyle object containing the note details
@@ -192,7 +245,9 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     }
 
     /**
+     * <p>
      * Converts a PatientNutritionLifestyle object to an Observation object.
+     * </p>
      *
      * @param patientNutritionLifestyle the PatientNutritionLifestyle object to be converted
      * @param observation the Observation object to be populated
@@ -248,7 +303,9 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     }
 
     /**
+     * <p>
      * Converts an Observation object to a PatientNutritionLifestyle object.
+     * </p>
      *
      * @param observation the Observation object to be converted
      * @return the populated PatientNutritionLifestyle object
@@ -310,7 +367,9 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     }
 
     /**
+     * <p>
      * Retrieves the full name of a user by their ID.
+     * </p>
      *
      * @param userId the ID of the user
      * @return the full name of the user

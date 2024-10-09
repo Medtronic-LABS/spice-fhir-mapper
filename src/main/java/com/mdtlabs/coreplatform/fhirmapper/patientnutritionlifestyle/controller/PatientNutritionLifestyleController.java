@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -62,4 +63,29 @@ public class PatientNutritionLifestyleController {
         return patientNutritionLifestyleService.getPatientNutritionLifeStyleList(request);
     }
 
+    /**
+     * <p>
+     * Endpoint to update an existing Patient Nutrition Lifestyle entry.
+     * </p>
+     *
+     * @param patientNutritionLifestyle the Patient Nutrition Lifestyle object to be updated
+     * @return the updated Patient Nutrition Lifestyle object
+     */
+    @PutMapping("/update")
+    public PatientNutritionLifestyle updatePatientNutritionLifestyle(
+            @RequestBody PatientNutritionLifestyle patientNutritionLifestyle) {
+        return patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyle);
+    }
+
+    /**
+     * <p>
+     * Endpoint to delete an existing Patient Nutrition Lifestyle entry.
+     * </p>
+     *
+     * @param patientNutritionLifestyle the Patient Nutrition Lifestyle object to be deleted
+     */
+    @PostMapping("/remove")
+    public void deletePatientNutritionLifestyle(@RequestBody PatientNutritionLifestyle patientNutritionLifestyle) {
+        patientNutritionLifestyleService.removePatientNutritionLifestyle(patientNutritionLifestyle);
+    }
 }

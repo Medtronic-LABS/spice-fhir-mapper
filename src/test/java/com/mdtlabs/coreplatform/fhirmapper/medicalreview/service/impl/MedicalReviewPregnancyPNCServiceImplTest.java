@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -276,6 +277,7 @@ class MedicalReviewPregnancyPNCServiceImplTest {
         //given
         householdMemberDTO.setMotherPatientId(TestConstants.ONE_STR);
         householdMemberDTO.setMemberId(TestConstants.ONE_TWO_THREE);
+        householdMemberDTO.setDateOfBirth(new Date());
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
         String bundleDto = new String();
@@ -293,6 +295,8 @@ class MedicalReviewPregnancyPNCServiceImplTest {
                 householdMemberDTO)).thenReturn(householdMemberDTO);
         doNothing().when(fhirAssessmentMapper).createVitalObservation(bundle, encounterDetailsDTO, Constants.NEONATE_PATIENT_ID,
                 householdMemberDTO.getPatientId(), householdMemberDTO.getMotherPatientId());
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(bundle, encounterDetailsDTO, Constants.DATE_OF_DELIVERY,
+                householdMemberDTO.getDateOfBirth(),null);
         when(restApiUtil.constructRequestEntity(bundle)).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);

@@ -538,8 +538,11 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     householdMemberDTO);
             encounterDetailsDTO.setMemberId(householdMemberDTO.getMemberId());
             encounterDetailsDTO.setProvenance(householdMemberDTO.getProvenance());
+            encounterDetailsDTO.setType(Constants.MEDICAL_REVIEW);
             fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, Constants.NEONATE_PATIENT_ID,
                     householdMemberDTO.getPatientId(), householdMemberDTO.getMotherPatientId());
+            fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, Constants.DATE_OF_DELIVERY,
+                    householdMemberDTO.getDateOfBirth(),null);
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         } else {
             throw new SpiceValidation(1009);

@@ -100,7 +100,10 @@ public class RegistrationServiceImpl implements RegistrationService {
         String url =String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue());
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (!bundle.getEntry().isEmpty()) {
-            throw new Validation(4000);
+            RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
+            if(relatedPerson.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
+                throw new Validation(4000);
+            }
         }
         return null;
     }

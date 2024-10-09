@@ -4,12 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
@@ -18,12 +20,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service.PatientNutritionLifestyleService;
@@ -55,6 +59,29 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         this.userService = userService;
     }
 
+    private final String LIFESTYLE_LIST =
+            ResourceType.Observation + Constants.QUESTION_MARK + Observation.SP_IDENTIFIER + Constants.EQUAL_SYMBOL
+                    + FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.NUTRITION_LIFESTYLE
+                    + Constants.AND + Observation.SP_SUBJECT + Constants.EQUAL_SYMBOL + Constants.STRING_FORMAT_SPECIFIER
+                    + Constants.AND + Constants.PARAM_SORT_DESC + Constants.EQUAL_SYMBOL + Constants.PARAM_LASTUPDATED;
+
+    private final String LIFESTYLE_LIST_ASSESSED = LIFESTYLE_LIST
+            + Constants.AND + Observation.SP_STATUS + Constants.EQUAL_SYMBOL + Observation.ObservationStatus.FINAL.toCode()
+            + Constants.COMMA + Observation.ObservationStatus.AMENDED.toCode();
+
+    private final String LIFESTYLE_LIST_NOT_VIEWED = LIFESTYLE_LIST
+            + Constants.AND + Observation.SP_STATUS + Constants.EQUAL_SYMBOL + Observation.ObservationStatus.AMENDED.toCode();
+
+    private final String LIFESTYLE_LIST_HISTORY = LIFESTYLE_LIST
+            + Constants.AND + Observation.SP_STATUS + Constants.COLON + Constants.NOT
+            + Constants.EQUAL_SYMBOL + Observation.ObservationStatus.CANCELLED.toCode();
+
+    private final String LIFESTYLE_LIST_NOT_ASSESSED = LIFESTYLE_LIST
+            + Constants.AND + Observation.SP_STATUS + Constants.EQUAL_SYMBOL + Observation.ObservationStatus.REGISTERED.toCode();
+
+    private final String LIFESTYLE_BY_ID =
+            ResourceType.Observation + Constants.QUESTION_MARK + Observation.SP_RES_ID + Constants.EQUAL_SYMBOL + Constants.STRING_FORMAT_SPECIFIER;
+
     /**
      * {@inheritDoc}
      */
@@ -79,6 +106,48 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         return patientNutritionLifestyle;
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public List<PatientNutritionLifestyle> getPatientNutritionLifeStyleList(RequestDTO requestDTO) {
+        if (Objects.isNull(requestDTO.getPatientReference())) {
+            throw new DataNotFoundException(2003);
+        }
+        List<PatientNutritionLifestyle> patientNutritionLifestyles = new ArrayList<>();
+
+        String url;
+        if (requestDTO.isNutritionist()) {
+            url = LIFESTYLE_LIST_NOT_ASSESSED;
+        } else if (requestDTO.isNutritionHistoryRequired()) {
+            url = LIFESTYLE_LIST_ASSESSED;
+        } else {
+            url = LIFESTYLE_LIST_HISTORY;
+        }
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(url, requestDTO.getPatientReference()));
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+                if (entry.getResource() instanceof Observation observation) {
+                    patientNutritionLifestyles.add(convertToPatientNutritionLifestyle(observation));
+                }
+            }
+        }
+        return patientNutritionLifestyles;
+    }
+
+    /**
+     * Retrieves the count of not viewed lifestyle entries for a given patient.
+     *
+     * @param patientId the ID of the patient
+     * @return the count of not viewed lifestyle entries
+     */
+    public int getNotViewedLifestyleCount(Long patientId) {
+        if (Objects.isNull(patientId)) {
+            throw new DataNotFoundException(2003);
+        }
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_LIST_NOT_VIEWED, patientId));
+        return Objects.nonNull(bundle) ? bundle.getEntry().size() : Constants.ZERO;
+    }
+    
     /**
      * Sets the lifestyle assessment for the given observation.
      *
@@ -178,4 +247,82 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         return observation;
     }
 
+    /**
+     * Converts an Observation object to a PatientNutritionLifestyle object.
+     *
+     * @param observation the Observation object to be converted
+     * @return the populated PatientNutritionLifestyle object
+     */
+    private PatientNutritionLifestyle convertToPatientNutritionLifestyle(Observation observation) {
+        PatientNutritionLifestyle patientNutritionLifestyle = new PatientNutritionLifestyle();
+        patientNutritionLifestyle.setId(observation.getIdPart());
+        patientNutritionLifestyle.setPatientReference(fhirUtils.getIdFromReference(observation.getSubject()
+                .getReference()));
+        patientNutritionLifestyle.setVisitId(fhirUtils.getIdFromReference(observation.getEncounter()
+                .getReference()));
+        patientNutritionLifestyle.setAssessedDate(observation.getIssued());
+        patientNutritionLifestyle.setReferredDate(observation.getEffectiveDateTimeType().getValue());
+        patientNutritionLifestyle.setLifestyleAssessment(observation.getValueStringType().getValue());
+        patientNutritionLifestyle.setLifestyles(observation.getComponent().stream()
+                .map(component -> component.getValueStringType().getValue()).collect(Collectors.toSet()));
+        for (Reference reference : observation.getPerformer()) {
+            if (reference.getReference().contains(ResourceType.Practitioner.toString())) {
+                patientNutritionLifestyle.setAssessedBy(reference.getReferenceElement().getIdPart());
+                patientNutritionLifestyle.setAssessedByDisplay(getUserFullNameById(patientNutritionLifestyle.getAssessedBy()));
+            }
+            if (reference.getReference().contains(ResourceType.RelatedPerson.toString())) {
+                patientNutritionLifestyle.setMemberReference(reference.getReferenceElement().getIdPart());
+            }
+        }
+
+        if (Objects.nonNull(observation.getNote()) && !observation.getNote().isEmpty()) {
+            if (Objects.nonNull(observation.getNote().getLast())) {
+                if (Observation.ObservationStatus.AMENDED.equals(observation.getStatus())
+                        || Observation.ObservationStatus.FINAL.equals(observation.getStatus())) {
+                    patientNutritionLifestyle.setAssessedBy(fhirUtils.getIdFromReference(observation.getNote()
+                            .getLast()
+                            .getAuthor()
+                            .toString()));
+                    patientNutritionLifestyle.setOtherNote(observation.getNote().getLast().getText());
+                    if (Objects.nonNull(observation.getNote().getFirst()) && observation.getNote()
+                            .size() > Constants.ONE) {
+                        patientNutritionLifestyle.setReferredBy(fhirUtils.getIdFromReference(observation.getNote()
+                                .getFirst()
+                                .getAuthor()
+                                .toString()));
+                        patientNutritionLifestyle.setReferredByDisplay(getUserFullNameById(patientNutritionLifestyle.getReferredBy()));
+                        patientNutritionLifestyle.setClinicianNote(observation.getNote().getFirst().getText());
+                    }
+                } else if (Observation.ObservationStatus.REGISTERED.equals(observation.getStatus())) {
+                    patientNutritionLifestyle.setReferredBy(fhirUtils.getIdFromReference(observation.getNote()
+                            .getLast()
+                            .getAuthor()
+                            .toString()));
+                    patientNutritionLifestyle.setReferredByDisplay(getUserFullNameById(patientNutritionLifestyle.getReferredBy()));
+                    patientNutritionLifestyle.setClinicianNote(observation.getNote().getLast().getText());
+                }
+            }
+        }
+        if (Observation.ObservationStatus.FINAL.equals(observation.getStatus())) {
+            patientNutritionLifestyle.setViewed(true);
+        }
+        return patientNutritionLifestyle;
+    }
+
+    /**
+     * Retrieves the full name of a user by their ID.
+     *
+     * @param userId the ID of the user
+     * @return the full name of the user
+     */
+    private String getUserFullNameById(String userId) {
+        Practitioner practitioner = userService.getUserById(userId);
+        String userName = null;
+        if (Objects.nonNull(practitioner)
+                && Objects.nonNull(practitioner.getName())
+                && Objects.nonNull(practitioner.getName().getFirst())) {
+            userName = practitioner.getName().getFirst().getText();
+        }
+        return userName;
+    }
 }

@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.controller;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -8,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service.PatientNutritionLifestyleService;
 
 /**
@@ -44,6 +47,19 @@ public class PatientNutritionLifestyleController {
     public PatientNutritionLifestyle addPatientNutritionLifestyle(
             @RequestBody PatientNutritionLifestyle patientNutritionLifestyle) {
         return patientNutritionLifestyleService.addPatientNutritionLifestyle(patientNutritionLifestyle);
+    }
+
+    /**
+     * <p>
+     * Endpoint to retrieve a list of Patient Nutrition Lifestyle entries.
+     * </p>
+     *
+     * @param request the RequestDTO containing the request parameters
+     * @return a list of Patient Nutrition Lifestyle entries
+     */
+    @PostMapping("/list")
+    public List<PatientNutritionLifestyle> getPatientNutritionLifeStyleList(@RequestBody RequestDTO request) {
+        return patientNutritionLifestyleService.getPatientNutritionLifeStyleList(request);
     }
 
 }

@@ -77,8 +77,19 @@ public class RegistrationServiceImpl implements RegistrationService {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         RelatedPerson member = createMember(request, bundle);
         Patient patient = createPatient(request, member,bundle);
+        linkPatientToRelatedPerson(member, request);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));  
         return constructResponse(patient, request);
+    }
+
+    /**
+     * Links a patient to a related person
+     *
+     * @param relatedPerson
+     * @param request
+     */
+    private void linkPatientToRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request) {
+        relatedPerson.setPatient(new Reference(request.getPatientId()));
     }
 
     /**
@@ -121,6 +132,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                         StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
                         Bundle.HTTPVerb.PUT, patient, transcationBundle, request.getProvenance());
             member.setIdentifier(patient.getIdentifier());
+            request.setPatientId(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
             return patient;
         } else{
             Patient patient = new Patient();
@@ -130,6 +142,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             mapPatient(patient, request);
             createCoverage(request, fullUrl, transcationBundle);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transcationBundle, request.getProvenance());
+            request.setPatientId(url);
             return patient;
         }
     }

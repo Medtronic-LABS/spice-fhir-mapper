@@ -239,4 +239,5 @@ public class MetaCodeConstants {
     public static final String RISK_LEVEL = "riskLevel";
 
 
+    public static final String LIFESTYLE_ASSESSMENT = "lifestyleAssessment";
 }

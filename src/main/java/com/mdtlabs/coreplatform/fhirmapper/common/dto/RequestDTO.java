@@ -107,6 +107,10 @@ public class RequestDTO {
 
     private String comments;
 
+    private boolean isNutritionHistoryRequired;
+
+    private boolean isNutritionist;
+
     public RequestDTO() {
     }
 

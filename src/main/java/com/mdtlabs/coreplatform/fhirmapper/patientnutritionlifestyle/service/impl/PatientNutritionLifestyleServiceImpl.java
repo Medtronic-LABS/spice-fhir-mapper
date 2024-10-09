@@ -147,7 +147,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_LIST_NOT_VIEWED, patientId));
         return Objects.nonNull(bundle) ? bundle.getEntry().size() : Constants.ZERO;
     }
-    
+
     /**
      * Sets the lifestyle assessment for the given observation.
      *

@@ -831,6 +831,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PSYCHOLOGY = "psychology";
 
     // request type
+    public static final String AFRICA ="AFRICA";
     public static final String NON_COMMUNITY ="NON_COMMUNITY";
     public static final String DIAGNOSIS_REPORT_QUERY_WITH_ID = "DiagnosticReport?_id=%s&_include=DiagnosticReport:results-interpreter";
     public static final String ROLE_LAB_TECHNICIAN = "LAB_TECHNICIAN";

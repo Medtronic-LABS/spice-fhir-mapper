@@ -267,9 +267,12 @@ public class SearchPersonDetailsConverter {
         patientDetailsDTO.setGender(bioMetricsDTO.getGender().toLowerCase());
         patientDetailsDTO.setAge(bioMetricsDTO.getAge());
         patientDetailsDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
+        patientDetailsDTO.setFirstName(bioDataDTO.getFirstName());
+        patientDetailsDTO.setLastName(bioDataDTO.getLastName());
         if (Objects.nonNull(bioDataDTO.getMiddleName())) {
             patientDetailsDTO.setName(bioDataDTO.getFirstName() + Constants.EMPTY_SPACE +
                     bioDataDTO.getMiddleName() + Constants.EMPTY_SPACE + bioDataDTO.getLastName());
+            patientDetailsDTO.setMiddleName(bioDataDTO.getMiddleName());
         } else {
             patientDetailsDTO.setName(bioDataDTO.getFirstName() +
                     Constants.EMPTY_SPACE + bioDataDTO.getLastName());

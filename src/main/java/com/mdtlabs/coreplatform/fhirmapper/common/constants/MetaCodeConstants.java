@@ -92,6 +92,7 @@ public class MetaCodeConstants {
     public static final String VAGINAL_DISCHARGE_ITCHINESS_KEY = "vaginalDischargeItchiness";
 
     //Pregnancy common keys
+    public static final String GESTATIONAL_AGE_KEY = "gestationalAge";
     public static final String GESTATIONAL_PERIOD_KEY = "gestationalPeriod";
     public static final String ATTENDED_ANC_CLINIC_KEY = "attendedAncClinic";
     public static final String IS_IRON_FOLATE_PROVIDED_KEY = "isIronFolateProvided";
@@ -109,6 +110,9 @@ public class MetaCodeConstants {
     public static final String MATERNAL_OUTCOMES_KEY = "maternalOutcomes";
     public static final String PREGNANCY_AND_RISK_LEVEL_KEY = "pregnancy,riskLevelDetails";
     public static final String PREGNANCY_KEY = "pregnancy";
+    public static final String ACTUAL_DELIVERY_DATE = "actualDeliveryDate";
+    public static final String IS_ON_TREATMENT_KEY = "isOnTreatment";
+    public static final String DIAGNOSIS_TIME_KEY = "diagnosisTime";
 
     // Suicide question keys
     public static final String IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN_KEY = "If Yes, have you ever attempted or had a plan to go ahead with it?";

@@ -1931,4 +1931,10 @@ public class TestDataProvider {
     public static LabTestDTO getLabTestDTO() {
         return new LabTestDTO();
     }
+
+    public static ConfirmDiagnosisDTO getConfirmDiagnosisDTO() {
+        ConfirmDiagnosisDTO confirmDiagnosisDTO = new ConfirmDiagnosisDTO();
+        confirmDiagnosisDTO.setPatientReference(Constants.STRING_ONE);
+        return confirmDiagnosisDTO;
+    }
 }

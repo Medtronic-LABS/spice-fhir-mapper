@@ -7,6 +7,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -126,6 +127,18 @@ public interface PatientService {
      */
     List<PregnancyInfo> getPregnancyInfoByVillages(RequestDTO request);
 
+    /**
+     * Retrieves diagnosis details for a patient.
+     * <p>
+     * This method accepts a {@link RequestDTO} identifying the patient and returns detailed information
+     * about the patient's diagnosis.
+     * </p>
+     *
+     * @param request The {@link RequestDTO} identifying the patient.
+     * @return A {@link ConfirmDiagnosisDTO} containing detailed diagnosis information.
+     */
+    ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request);
+
 
     /**
      * Update patient overall status
@@ -181,6 +194,14 @@ public interface PatientService {
      * @return The ID of the created Patient resource.
      */
     String createPatientByPatientId(RequestDTO request);
+
+    /**
+     * Delete the patient based on patient fhir id.
+     *
+     * @param request The RequestDTO object containing the Patient id and provenance data.
+     * @return The ID of the created Patient resource.
+     */
+    void deletePatientByPatientId(RequestDTO request);
 
     /**
      * Updates the patient status of a Patient resource in a FHIR Bundle.

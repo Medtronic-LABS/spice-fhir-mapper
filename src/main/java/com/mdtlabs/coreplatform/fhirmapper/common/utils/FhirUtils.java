@@ -15,7 +15,10 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 import ca.uhn.fhir.validation.FhirValidator;
 import ca.uhn.fhir.validation.ValidationResult;
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -37,6 +40,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.MetaCodeDetailsRepository;
 
+import static java.util.Objects.nonNull;
+
 /**
  * <p>
  * Utility class for FHIR-related operations.
@@ -46,6 +51,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.MetaCodeDeta
  *
  * @author Nandhakumar Karthikeyan created on Feb 09, 2024
  */
+@Slf4j
 @Component
 public class FhirUtils {
 
@@ -214,7 +220,7 @@ public class FhirUtils {
             });
         }
         provenance.getActivity().setText(versionId);
-        provenance.setRecorded(provenanceDetails.getModifiedDate());
+        provenance.setRecorded(nonNull(provenanceDetails.getModifiedDate()) ? provenanceDetails.getModifiedDate() : new Date());
         provenance.addTarget(new Reference(url));
         provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                         Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId())))
@@ -257,8 +263,9 @@ public class FhirUtils {
      * @return The extracted ID as a String.
      */
     public String getIdFromReference(String reference) {
-        String[] referencePaths = reference.split(Constants.FORWARD_SLASH);
-        return referencePaths[referencePaths.length - Constants.ONE];
+        return Objects.nonNull(reference)
+                ? reference.split(Constants.FORWARD_SLASH)[reference.split(Constants.FORWARD_SLASH).length - Constants.ONE]
+                : null;
     }
 
     /**
@@ -396,7 +403,7 @@ public class FhirUtils {
      * @return The current map of MetaCodeDetails.
      */
     public Map<String, MetaCodeDetails> getCodeDetails() {
-        // initiateCodesMap();
+//         initiateCodesMap();
         return codeDetails;
     }
 

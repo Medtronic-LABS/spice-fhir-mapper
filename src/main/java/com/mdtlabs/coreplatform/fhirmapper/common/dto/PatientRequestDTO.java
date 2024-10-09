@@ -50,4 +50,6 @@ public class PatientRequestDTO {
 
     private PatientFilterDTO filter;
 
+    private PatientSortDTO sort;
+
 }

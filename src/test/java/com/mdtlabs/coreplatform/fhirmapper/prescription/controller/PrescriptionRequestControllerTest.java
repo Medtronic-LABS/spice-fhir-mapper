@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -66,11 +67,11 @@ class PrescriptionRequestControllerTest {
         PrescriptionRequestDTO prescriptionDTO = TestDataProvider.getPrescriptionRequestDTO();
 
         //when
-        doNothing().when(prescriptionRequestService).removePrescription(prescriptionDTO);
+        doNothing().when(prescriptionRequestService).removePrescription(prescriptionDTO, MedicationRequest.MedicationRequestStatus.COMPLETED);
 
         //then
         prescriptionRequestController.removePrescription(prescriptionDTO);
-        verify(prescriptionRequestService).removePrescription(prescriptionDTO);
+        verify(prescriptionRequestService).removePrescription(prescriptionDTO, MedicationRequest.MedicationRequestStatus.COMPLETED);
     }
 
     @Test

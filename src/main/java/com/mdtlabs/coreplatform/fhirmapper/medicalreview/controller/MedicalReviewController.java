@@ -2,14 +2,14 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,7 +25,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
@@ -37,7 +36,6 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalRevi
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 
 /**
@@ -404,8 +402,8 @@ public class MedicalReviewController {
      * @param patientStatus The {@link PatientStatusDTO} - Contains the patient status details.
      */
     @PostMapping("/patient-status/create")
-    public void createPatientStatus(@RequestBody PatientStatusDTO patientStatus) {
-        generalMedicalReviewService.createPatientStatus(patientStatus);
+    public PatientStatusDTO createPatientStatus(@RequestBody PatientStatusDTO patientStatus) {
+        return generalMedicalReviewService.createPatientStatus(patientStatus);
     }
 
     /**
@@ -439,5 +437,41 @@ public class MedicalReviewController {
     @PostMapping("/ncd/details")
     public NcdMedicalReviewResponse getNcdMedicalReviewDetails(@RequestBody MedicalReviewRequestDTO request) {
         return ncdMedicalReviewService.ncdMedicalReviewSummary(request);
+    }
+
+    /**
+     * <p>
+     * This function updates a confirm diagnosis for the given patient.
+     * </p>
+     *
+     * @param confirmDiagnosis {@link ConfirmDiagnosisDTO} It contains the diagnosis details of the patient that
+     *                         need to be created or updated
+     */
+    @PostMapping("/confirm-diagnosis/update")
+    public void updateConfirmDiagnosis(@RequestBody ConfirmDiagnosisDTO confirmDiagnosis) {
+        generalMedicalReviewService.updateConfirmDiagnosis(confirmDiagnosis);
+    }
+    
+    /**
+     * Used to create psychology notes
+     * <p/>
+     *
+     * @param request The {@link PsychologyDTO} - Contains the patient details.
+     */
+    @PostMapping("/patient-psychology/create")
+    public PsychologyDTO savePsychologyNotes(@RequestBody PsychologyDTO request) {
+        return generalMedicalReviewService.savePatientPsychology(request);
+    }
+
+     /**
+     * Used to retrieve clinical notes
+     * <p/>
+     *
+     * @param request The {@link PsychologyDTO} - Contains the patient details.
+     */
+
+    @PostMapping("/patient-psychology/list")
+    PsychologyDTO getPatientPsychology(@RequestBody PsychologyDTO request) {
+        return generalMedicalReviewService.getPatientPsychologyByUserIdAndRelatedPersonId(request);
     }
 }

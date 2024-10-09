@@ -201,7 +201,6 @@ public class HouseholdServiceImplTest {
 
         //then
         HouseholdDTO response = householdService.createHousehold(householdDTO);
-        System.out.println(response);
     }
 
     @Test

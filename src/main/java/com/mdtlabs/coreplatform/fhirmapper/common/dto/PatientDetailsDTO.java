@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
@@ -160,8 +161,6 @@ public class PatientDetailsDTO {
 
     private Boolean initialMedicalReview;
 
-    private Boolean isConfirmDiagnosis;
-
     private Boolean isHtnDiagnosis;
 
     private Boolean isDiabetesDiagnosis;
@@ -177,4 +176,6 @@ public class PatientDetailsDTO {
     private Boolean isReferred;
 
     private boolean isInitialReviewed;
+
+    private ConfirmDiagnosisDTO confirmDiagnosis;
 }

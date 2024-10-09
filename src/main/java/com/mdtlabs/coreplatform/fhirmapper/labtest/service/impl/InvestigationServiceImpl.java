@@ -482,10 +482,8 @@ public class InvestigationServiceImpl implements InvestigationService {
             if (showResult && Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
                 diagnosticReport.getResult().stream().forEach(id -> {
                     String observationId = fhirUtils.getIdFromReference(id.getReference());
-                    Bundle observationBundle = restApiUtil.getBatchRequest(String
-                            .format(Constants.OBSERVATION_QUERY_WITH_ID, observationId, labTestDTO.getPatientId()));
-                    observationBundle.getEntry().forEach(entry -> {
-                        if (entry.getResource() instanceof Observation observation) {
+                    investigationBundle.getEntry().forEach(entry -> {
+                        if (entry.getResource() instanceof Observation observation && observation.getIdPart().equals(observationId)) {
                             results.add(mapInvestigationResult(observation));
                         }
                     });
@@ -771,5 +769,21 @@ public class InvestigationServiceImpl implements InvestigationService {
                 StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
                 Bundle.HTTPVerb.PUT, diagnosticReport, bundle, requestDTO.getProvenance());
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public List<LabTestDTO> getInvestigationByNames(RequestDTO requestDTO, List<String> names) {
+        List<LabTestDTO> investigations = new ArrayList<>();
+        String investigationUrl = String.format(Constants.INVESTIGATION_LIST_BY_NAME, requestDTO.getPatientReference(),
+                String.join(Constants.COMMA, names),String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
+        Bundle investigationBundle = restApiUtil.getBatchRequest(investigationUrl);
+        investigationBundle.getEntry().forEach(resource -> {
+            if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
+                investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigationBundle));
+            }
+        });
+        return investigations;
     }
 }

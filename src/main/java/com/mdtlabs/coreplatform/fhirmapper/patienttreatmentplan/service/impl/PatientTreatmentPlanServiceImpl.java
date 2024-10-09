@@ -189,7 +189,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         AppointmentParticipantComponent participantComponent = new AppointmentParticipantComponent();
         participantComponent.setActor(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memeberRef));
         appointment.addParticipant(participantComponent);
-        if (Objects.isNull(patientRef)) {
+        if (Objects.nonNull(patientRef)) {
             participantComponent = new AppointmentParticipantComponent();
             participantComponent.setActor(fhirUtils.getReferenceUrl(ResourceType.Patient, patientRef));
             appointment.addParticipant(participantComponent);

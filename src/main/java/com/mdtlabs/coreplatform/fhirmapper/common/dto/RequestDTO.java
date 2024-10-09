@@ -12,6 +12,10 @@ import java.util.List;
  */
 @Data
 public class RequestDTO {
+    
+    private String requestFrom;
+
+    private String patientVisitId;
 
     private String id;
 
@@ -96,6 +100,8 @@ public class RequestDTO {
     private String fhirId;
 
     private String signature;
+
+    private List<String> diagnosisType;
 
     private String roleName;
 

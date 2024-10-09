@@ -12,6 +12,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -121,18 +122,21 @@ public class PatientConverter {
                 && !patient.getName().getFirst().getGiven().isEmpty()
                 && Objects.nonNull(patient.getName().getFirst().getGiven().getFirst())
                 && Objects.nonNull(patient.getName().getFirst().getGiven().getLast())) {
-            patientDTO.setFirstName(patient.getName().getFirst().getGiven().getFirst().asStringValue());
-            patientDTO.setLastName(patient.getName().getFirst().getGiven().getLast().asStringValue());
+            patientDTO.setName(StringUtil.concatString(patient.getName().getFirst().getGiven().getFirst().asStringValue(),
+                    patient.getName().getFirst().getGiven().getLast().asStringValue()));
         }
         patientDTO.setIsActive(patient.getActive());
         if (Objects.nonNull(patient.getId())) {
-            patientDTO.setId(patient.getIdPart());
+            patientDTO.setPatientId(patient.getIdPart());
         }
         if (Objects.nonNull(patient.getGender())) {
-            patientDTO.setGender(patient.getGender().toString());
+            patientDTO.setGender(patient.getGender().toCode());
         }
         if (Objects.nonNull(patient.getBirthDate())) {
-            patientDTO.setBirthDate(patient.getBirthDate());
+            BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+            bioMetricsDTO.setDateOfBirth(patient.getBirthDate());
+            patientDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
+            patientDTO.setAge(bioMetricsDTO.getAge());
         }
         if (Objects.nonNull(patient.getIdentifier())) {
             patient.getIdentifier().forEach(identifier -> {
@@ -167,7 +171,7 @@ public class PatientConverter {
                 && Objects.nonNull(patient.getLink().getFirst())
                 && Objects.nonNull(patient.getLink().getFirst().getOther())
                 && Objects.nonNull(patient.getLink().getFirst().getOther().getReference())) {
-            patientDTO.setMemberId(fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference()));
+            patientDTO.setId(fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference()));
         }
         return patientDTO;
     }

@@ -6,8 +6,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
-import io.micrometer.common.util.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
@@ -19,6 +19,7 @@ import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Dosage;
+import org.hl7.fhir.r4.model.Duration;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Extension;
@@ -35,7 +36,6 @@ import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Quantity;
-import org.hl7.fhir.r4.model.Range;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
@@ -48,14 +48,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import io.micrometer.common.util.StringUtils;
+
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
@@ -69,6 +74,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
+import org.springframework.util.CollectionUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 
 /**
  * <p>
@@ -583,9 +590,14 @@ public class FhirAssessmentMapper {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(encounterType);
             }
         }
-        if (encounterDetails.isPrescribed()) {
+        if (encounterDetails.isPrescribed() && !encounterDetails.isDispensed()) {
             if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL))) {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.PRESCRIBED);
+            }
+        }
+        if (encounterDetails.isDispensed()) {
+            if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.DISPENSED.toLowerCase());
             }
         }
 
@@ -698,11 +710,52 @@ public class FhirAssessmentMapper {
         DiagnosisDTO.DiseaseDTO disease = new DiagnosisDTO.DiseaseDTO();
         disease.setDiseaseCategory(isMedicalReviewSummary ? (Objects.isNull(fhirUtils.getText(condition.getCategory().getFirst().getText())) ?
                 condition.getCategory().getFirst().getText() : fhirUtils.getText(condition.getCategory().getFirst().getText())) : condition.getCategory().getFirst().getText());
-
         disease.setDiseaseCondition(isMedicalReviewSummary ? (Objects.isNull(fhirUtils.getText(condition.getCode().getText())) ?
                 condition.getCode().getText() : fhirUtils.getText(condition.getCode().getText())) : condition.getCode().getText());
         disease.setType(type);
         return disease;
+    }
+
+    /**
+     * Map diagnosis details for a patient.
+     * <p>
+     * This method accepts a {@link Bundle} identifying the patient and returns detailed information
+     * about the patient's diagnosis.
+     * </p>
+     *
+     * @param bundle The {@link Bundle} identifying the patient.
+     * @return A {@link ConfirmDiagnosisDTO} containing detailed diagnosis information.
+     */
+    public ConfirmDiagnosisDTO mapToDiagnosis(Bundle bundle) {
+        ConfirmDiagnosisDTO confirmDiagnosisDTO = new ConfirmDiagnosisDTO();
+        List<Map<String, String>> diagnosis = new ArrayList<>();
+        String notes = null;
+        List<String> mentalHealthLevels = new ArrayList<>();
+        for (Bundle.BundleEntryComponent resource : bundle.getEntry()) {
+            Condition condition = (Condition) resource.getResource();
+            List<CodeableConcept> categories = condition.getCategory();
+            notes = condition.getNote().getFirst().getText();
+            categories.stream().forEach(category -> {
+
+                Map<String, String> categoryMap = new HashMap<>();
+                category.getCoding().stream().forEach(disease -> {
+                    categoryMap.put(Constants.NAME, disease.getDisplay());
+                    categoryMap.put(Constants.VALUE, category.getText());
+                    if (FhirConstants.ANXIETY.equals(disease.getDisplay())) {
+                        mentalHealthLevels.add(Constants.GAD7);
+                    }
+                    if (FhirConstants.DEPRESSION.equals(disease.getDisplay())) {
+                        mentalHealthLevels.add(Constants.PHQ9);
+                    }
+                });
+                diagnosis.add(categoryMap);
+            });
+        }
+        confirmDiagnosisDTO.setDiagnosis(diagnosis);
+        confirmDiagnosisDTO.setIsConfirmDiagnosis(Boolean.TRUE);
+        confirmDiagnosisDTO.setDiagnosisNotes(notes);
+        confirmDiagnosisDTO.setMentalHealthLevels(mentalHealthLevels);
+        return confirmDiagnosisDTO;
     }
 
     /**
@@ -1209,6 +1262,7 @@ public class FhirAssessmentMapper {
                     .setValue(prescriptionRequest.getMedicationId());
             medicationRequest.getMedicationReference().setDisplay(prescriptionRequest.getMedicationName());
         }
+        updateIdentifier(medicationRequest, Constants.PRESCRIBED.toLowerCase());
         medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.ACTIVE);
         medicationRequest.setAuthoredOn(prescriptionRequest.getPrescribedSince());
         Dosage dosage = new Dosage();
@@ -1239,6 +1293,106 @@ public class FhirAssessmentMapper {
         return medicationRequest;
     }
 
+    /**
+     * <p>Sets the medication dispense details using given details</p>
+     *
+     * @param prescriptionRequest  prescription details
+     * @param medicationRequest    FHIR medication request entity
+     * @param encounterDetails     The prescription encounter details
+     *
+     * @return FHIR MedicationDispense entity contains dispensed details
+     */
+    public MedicationDispense mapMedicationDispense(PrescriptionDTO prescriptionRequest,
+                                                    MedicationRequest medicationRequest,
+                                                    EncounterDetailsDTO encounterDetails) {
+        MedicationDispense medicationDispense = new MedicationDispense();
+        Optional<Identifier> identifierOpt = medicationRequest.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.MEDICATION_ID_SYSTEM_URL
+                        .equals(identifier.getSystem()))
+                .findFirst();
+        if (identifierOpt.isPresent()) {
+            medicationDispense.addIdentifier(identifierOpt.get());
+        }
+        MedicationDispense.MedicationDispensePerformerComponent
+                organizationComponent = new MedicationDispense.MedicationDispensePerformerComponent();
+        organizationComponent.setActor(new Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                encounterDetails.getProvenance().getOrganizationId())));
+        medicationDispense.setPerformer(List.of(organizationComponent));
+        MedicationDispense.MedicationDispenseSubstitutionComponent
+                performerComponent = new MedicationDispense.MedicationDispenseSubstitutionComponent();
+        performerComponent.setResponsibleParty(
+                List.of(new Reference(String.format(FhirConstants.PRACTITIONER_ID,
+                encounterDetails.getProvenance().getUserId()))));
+        medicationDispense.setSubstitution(performerComponent);
+        setMedicationDispenseIdentitifer(medicationDispense, medicationRequest, prescriptionRequest);
+        medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.COMPLETED);
+        medicationDispense.setDosageInstruction(medicationRequest.getDosageInstruction());
+        medicationDispense.setMedication(medicationDispense.getMedication());
+        medicationDispense.setAuthorizingPrescription(List.of(new Reference(
+                String.format(FhirConstants.MEDICATION_REQUEST_ID, medicationRequest.getIdPart()))));
+        medicationDispense.setSubject(medicationRequest.getSubject());
+        medicationDispense.setNote(List.of(new Annotation().setText(prescriptionRequest.getReason())));
+        return medicationDispense;
+    }
+
+    /**
+     * Assessment to set medication request
+     *
+     * @param prescriptionRequest Assessment Details
+     * @return FHIR MedicationRequest Object
+     */
+    public MedicationRequest UpdateDispenseRequest(PrescriptionDTO prescriptionRequest,
+                                                   MedicationRequest medicationRequest) {
+        int prescripedDays =
+                medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getPeriod().intValue();
+        int filledDays = Constants.ZERO;
+        Duration filledDuration = null;
+
+        if (Objects.nonNull(medicationRequest.getDispenseRequest().getInitialFill())) {
+            filledDuration = medicationRequest.getDispenseRequest().getInitialFill().getDuration();
+        } else {
+            MedicationRequest.MedicationRequestDispenseRequestInitialFillComponent
+                    filledComponent = new MedicationRequest.MedicationRequestDispenseRequestInitialFillComponent();
+            filledComponent.setDuration(new Duration());
+            medicationRequest.getDispenseRequest().setInitialFill(filledComponent);
+        }
+        if (Objects.nonNull(filledDuration) && Objects.nonNull(filledDuration.getValue())) {
+            filledDays = filledDuration.getValue().intValue();
+        }
+        filledDays = filledDays + prescriptionRequest.getPrescriptionFilledDays();
+        if (Objects.nonNull(medicationRequest.getDispenseRequest()) &&
+                prescripedDays >= filledDays) {
+            Duration duration = new Duration();
+            duration.setValue(prescriptionRequest.getPrescriptionFilledDays());
+            medicationRequest.getDispenseRequest().setExpectedSupplyDuration(duration);
+            medicationRequest.getDispenseRequest().getInitialFill().getDuration().
+                    setValue(filledDays);
+        } else {
+            throw new DataNotAcceptableException(5001);
+        }
+        if (filledDays == prescripedDays) {
+            medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.COMPLETED);
+        }
+        updateIdentifier(medicationRequest, Constants.DISPENSED.toLowerCase());
+        return medicationRequest;
+    }
+
+    private void updateIdentifier(MedicationRequest medicationRequest, String status) {
+        Optional<Identifier> identifierOpt = medicationRequest.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL.equals(identifier.getSystem()))
+                .findFirst();
+        identifierOpt.ifPresentOrElse(
+                identifier -> {
+                    identifier.setValue(status);
+                },
+                () -> {
+                    Identifier newIdentifier = new Identifier();
+                    newIdentifier.setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL);
+                    newIdentifier.setValue(status);
+                    medicationRequest.addIdentifier(newIdentifier);
+                }
+        );
+    }
     /**
      * <p>
      * Sets FHIR dosage details based on given prescription details
@@ -1560,7 +1714,6 @@ public class FhirAssessmentMapper {
     /**
      * Create Observation Component String and add.
      *
-     * @param value      String value
      * @param question   Question value
      * @param components Observation Component
      */
@@ -1571,6 +1724,74 @@ public class FhirAssessmentMapper {
             observationComponent.setCode(fhirUtils.createCodeableConcept(question));
             components.add(observationComponent);
         }
+    }
+
+    /**
+     * Create Note Observation Component String and add.
+     *
+     * @param encounterDetailsDTO      details containing encounter
+     * @param identifier   The identifier of the observation-type
+     * @param notes the notes to be added in the Observation Component
+     *
+     * @return {@link Observation} an observation entity has been constructed with the notes added in it.
+     */
+    public Observation createNoteObservation(EncounterDetailsDTO encounterDetailsDTO,
+                                         String identifier, List<String> notes) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
+        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
+        if (!CollectionUtils.isEmpty(notes)) {
+            notes.forEach(note -> {
+                observation.addNote(new Annotation().setText(note));
+            });
+        }
+        observation.setCode(fhirUtils.setCodes(identifier));
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
+            observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
+        }
+        if (!Objects.isNull(encounterDetailsDTO.getMemberId())) {
+            // adding related person in performer if any.
+            observation.addPerformer(new Reference(encounterDetailsDTO.getMemberId()));
+        }
+        return observation;
+    }
+
+    /**
+     * <p>
+     * Set medication dispense identifier details using given medication request
+     * and prescription request
+     *</p>
+     *
+     * @param medicationDispense   FHIR medication dispense entity
+     * @param medicationRequest    FHIR medication request entity
+     * @param prescriptionDTO      PrescriptionDTO entity
+     */
+    public void setMedicationDispenseIdentitifer(MedicationDispense medicationDispense,
+                                                 MedicationRequest medicationRequest,
+                                                 PrescriptionDTO prescriptionDTO) {
+        int prescripedDays = medicationRequest.getDosageInstructionFirstRep()
+                .getTiming().getRepeat().getPeriod().intValue();
+        int dispensedDays = Constants.ZERO;
+        Duration dispensedDuration = null;
+        if (Objects.nonNull(medicationRequest.getDispenseRequest().getInitialFill())) {
+            dispensedDuration = medicationRequest.getDispenseRequest().getInitialFill()
+                    .getDuration();
+        }
+        if (Objects.nonNull(dispensedDuration) && Objects.nonNull(dispensedDuration.getValue())) {
+            dispensedDays = dispensedDuration.getValue().intValue();
+        }
+        medicationDispense.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIBED_ID_URL)
+                .setValue(medicationRequest.getIdPart());
+        medicationDispense.addIdentifier().setSystem(
+                FhirIdentifierConstants.PRESCRIBED_DAYS_URL)
+                .setValue(String.valueOf(prescripedDays));
+        medicationDispense.addIdentifier().setSystem(
+                FhirIdentifierConstants.PRESCRIPTION_FILLED_DAYS_URL)
+                .setValue(String.valueOf(prescriptionDTO.getPrescriptionFilledDays()));
+        medicationDispense.addIdentifier().setSystem(
+                FhirIdentifierConstants.PRESCRIPTION_ALL_READY_FILLED_DAYS_URL)
+                .setValue(String.valueOf(dispensedDays));
     }
 }
 

@@ -50,6 +50,8 @@ public class EncounterDetailsDTO {
 
     private boolean isPrescribed;
 
+    private boolean isDispensed;
+
     private String villageId;
 
     private String signature;

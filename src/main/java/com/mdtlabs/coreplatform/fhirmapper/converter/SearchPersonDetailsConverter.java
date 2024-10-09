@@ -10,6 +10,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
@@ -35,12 +36,16 @@ import java.util.Objects;
 public class SearchPersonDetailsConverter {
     private final SpiceConverter spiceConverter;
 
+    private final FhirUtils fhirUtils;
+
     private final PregnancyConverter pregnancyConverter;
 
     @Autowired
-    public SearchPersonDetailsConverter(SpiceConverter spiceConverter, PregnancyConverter pregnancyConverter) {
+    public SearchPersonDetailsConverter(SpiceConverter spiceConverter, PregnancyConverter pregnancyConverter,
+                                        FhirUtils fhirUtils) {
         this.spiceConverter = spiceConverter;
         this.pregnancyConverter = pregnancyConverter;
+        this.fhirUtils = fhirUtils;
     }
 
     /**
@@ -172,6 +177,14 @@ public class SearchPersonDetailsConverter {
             this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
             patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
+            searchPersonDetailsDTO.getRelatedPerson().getIdentifier()
+                    .forEach(identifier -> {
+                        if (FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                            patientDetailsDTO.setProgramId(identifier.getValue());
+                        }
+                    });
+
+            patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(searchPersonDetailsDTO.getRelatedPerson().getPatient().getReference()));
         }
         setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
         if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
@@ -254,10 +267,6 @@ public class SearchPersonDetailsConverter {
         patientDetailsDTO.setGender(bioMetricsDTO.getGender().toLowerCase());
         patientDetailsDTO.setAge(bioMetricsDTO.getAge());
         patientDetailsDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
-        patientDetailsDTO.setFirstName(bioDataDTO.getFirstName());
-        patientDetailsDTO.setLastName(bioDataDTO.getLastName());
-        patientDetailsDTO.setMiddleName(bioDataDTO.getMiddleName());
-
         if (Objects.nonNull(bioDataDTO.getMiddleName())) {
             patientDetailsDTO.setName(bioDataDTO.getFirstName() + Constants.EMPTY_SPACE +
                     bioDataDTO.getMiddleName() + Constants.EMPTY_SPACE + bioDataDTO.getLastName());

@@ -9,16 +9,23 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -57,6 +64,11 @@ import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
+import org.springframework.util.CollectionUtils;
+import org.springframework.web.client.HttpServerErrorException;
+
+import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
 
 /**
  * <p>
@@ -451,7 +463,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     /**
      * {@inheritDoc}
      */
-    public void createPatientStatus(PatientStatusDTO patientStatusDto) {
+    public PatientStatusDTO createPatientStatus(PatientStatusDTO patientStatusDto) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         fhirUtils.initiateCodesMap();
         patientStatusDto.getProvenance().setModifiedDate(new Date());
@@ -489,8 +501,24 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 FhirConstants.PATIENT_IDENTIFIER_URL, patientStatusDto.getProvenance());
         createOrUpdateDiabetesAndHypertensionPatientStatus(patientStatusDto, bundle, diabetesCondition,
                 hypertensionCondition, Objects.nonNull(diabetesCondition.get()));
-        restApiUtil.postBatchRequest(fhirServerUrl,
+        if (Constants.KNOWN_PATIENT.equals(patientStatusDto.getNcdPatientStatus().getDiabetesStatus())
+                || Constants.KNOWN_PATIENT.equals(patientStatusDto.getNcdPatientStatus().getHypertensionStatus())) {
+            Condition confirmedNCDCondition = getConfirmDiagnosis(patientStatusDto.getPatientId(), Constants.NCD);
+            updateNCDKnownStatus(patientStatusDto, bundle, confirmedNCDCondition, Objects.nonNull(confirmedNCDCondition));
+        }
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
+
+        if (Objects.isNull(patientStatusDto.getPatientId())) {
+            if (Objects.isNull(responseEntity.getBody())) {
+                throw new Validation(1006);
+            }
+            Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+            patientStatusDto.setPatientId(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+                    !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+                    response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() : null);
+        }
+        return patientStatusDto;
     }
 
     /**
@@ -549,6 +577,97 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public PsychologyDTO savePatientPsychology(PsychologyDTO request) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Encounter encounter = restApiUtil.getEncounterById(String.valueOf(request.getPatientVisitId()));
+        if (isNull(encounter)) {
+            // have to set code
+            throw new BadRequestException(1032);
+        }
+        EncounterDetailsDTO encounterDetailsDTO = convertEncounterToEncounterDetailsDTO(encounter);
+        // need to set identifier.
+        if (!CollectionUtils.isEmpty(request.getClinicalNotes())) {
+            Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO, Constants.PSYCHOLOGY, request.getClinicalNotes());
+            fhirAssessmentMapper.addObservationToBundle(observation, bundle, request.getProvenanceDTO());
+        }
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+
+        response.get(String.valueOf(ResourceType.Encounter));
+        PsychologyDTO responseDTO = new PsychologyDTO();
+        responseDTO.setPatientTrackId(request.getPatientTrackId());
+        responseDTO.setPatientVisitId(request.getPatientVisitId());
+        return responseDTO;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public PsychologyDTO getPatientPsychologyByUserIdAndRelatedPersonId(PsychologyDTO request) {
+        UserDTO user = CommonUtil.getLoggedInUser();
+        PsychologyDTO psychologyDTO = new PsychologyDTO();
+        psychologyDTO.setUserDTO(user);
+        List<String> notes = new ArrayList<>();
+        if (isNull(request.getPatientTrackId()) || isNull(request.getProvenanceDTO())
+                || StringUtil.isBlank(request.getProvenanceDTO().getUserId())) {
+            throw new Validation(1033);
+        }
+        String url = String.format(Constants.GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID,
+                request.getProvenanceDTO().getUserId(), request.getPatientTrackId(), Constants.PSYCHOLOGY);
+        Bundle bundle = null;
+        try {
+            bundle = restApiUtil.getBatchRequest(url);
+        } catch (HttpServerErrorException httpServerErrorException) {
+            Logger.logError(httpServerErrorException);
+            throw new DataNotFoundException(1035);
+        }
+        if (nonNull(bundle) && !CollectionUtils.isEmpty(bundle.getEntry())) {
+            bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                    .filter(resource -> ResourceType.Observation.equals(resource.getResourceType()))
+                    .map(res -> (Observation) res)
+                    .forEach(observation -> {
+                        if (!CollectionUtils.isEmpty(observation.getNote())) {
+                            notes.addAll(observation.getNote().stream().map(Annotation::getText).toList());
+                        }
+                    });
+
+        }
+        psychologyDTO.setClinicalNotes(notes);
+        return psychologyDTO;
+    }
+
+    /**
+     *
+     * <p>
+     * Used to convert encounter to encounterDTO
+     * </p>
+     *
+     * @param encounter - contains the value of encounter
+     * @return {@link EncounterDetailsDTO} returns the encounter dto
+     */
+    private EncounterDetailsDTO convertEncounterToEncounterDetailsDTO(Encounter encounter) {
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+
+        encounterDetailsDTO.setId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounter.getIdPart()));
+
+        if (nonNull(encounter.getSubject()) && nonNull(encounter.getSubject().getReference())) {
+            encounterDetailsDTO.setPatientReference(encounter.getSubject().getReference());
+        }
+        if (!CollectionUtils.isEmpty(encounter.getParticipant()) && nonNull(encounter.getParticipant().getFirst().getIndividual())) {
+            encounterDetailsDTO.setMemberId(encounter.getParticipant().getFirst().getIndividual().getReference());
+        }
+
+        return encounterDetailsDTO;
+
+    }
+
+    /**
      * <p>
      *     Used to convert the condition resource to patient status
      * <p/>
@@ -570,5 +689,107 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         patientStatusDto.setNcdPatientStatus(ncdPatientStatus);
         patientStatusDto.setPatientId(patientStatusDto.getPatientId());
         return patientStatusDto;
+    }
+
+    /**
+     * <p>
+     * This function updates the known status of a patient's non-communicable disease condition in a FHIR bundle.
+     * </p>
+     *
+     * @param patientStatusDto {@link PatientStatusDTO} It contains patient status information
+     * @param bundle           {@link Bundle} It is used to group related resources together, such as patient
+     *                         information, conditions, medications, etc., for easier management and transmission within a FHIR
+     *                         system.
+     * @param condition        {@link Condition} It represents a medical condition related to a patient.
+     * @param isUpdate         {@link Boolean} It indicates whether the update operation should be performed or not.
+     */
+    private void updateNCDKnownStatus(PatientStatusDTO patientStatusDto, Bundle bundle,
+                                      Condition condition, Boolean isUpdate) {
+        condition = patientStatusConverter.createConfirmedNCDStatus(patientStatusDto,
+                condition);
+        patientStatusConverter.setReference(condition, patientStatusDto.getPatientId());
+        commonConverter.setConditionInBundle(bundle, condition,
+                FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
+    }
+
+    /**
+     * <p>
+     * This function retrieves and returns a confirmed disease  condition for a specific patient.
+     * </p>
+     *
+     * @param patientId {@link String} It is used to retrieve information and data related to that particular patient.
+     * @param type      {@link String} It refers to the type of condition being queried for verification status.
+     * @return {@link Condition} This represents the confirmed non-communicable disease condition for a specific patient
+     * based on the provided patient ID and type.
+     */
+    private Condition getConfirmDiagnosis(String patientId, String type) {
+        AtomicReference<Condition> confirmedNCDCondition = new AtomicReference<>();
+        String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientId, type);
+        Bundle resultBundle = restApiUtil.getBatchRequest(url);
+        resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Condition)
+                .map(resource -> (Condition) resource)
+                .forEach(confirmedNCDCondition::set
+                );
+        return confirmedNCDCondition.get();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void updateConfirmDiagnosis(ConfirmDiagnosisDTO confirmDiagnosisDTO) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        fhirUtils.initiateCodesMap();
+        AtomicReference<String> uuid = new AtomicReference<>();
+        Map<String, List<String>> diagnosisCategories = new HashMap<>();
+        Map<String, List<String>> diagnosisMap = new HashMap<>();
+        if (Objects.nonNull(confirmDiagnosisDTO.getDiagnosisNotes())) {
+            diagnosisMap.put(Constants.OTHER, null);
+        }
+        for (DiagnosisDTO diagnosis : confirmDiagnosisDTO.getConfirmDiagnosis()) {
+            diagnosisCategories = getDiagnosisCategoryByValue(diagnosis, diagnosisMap);
+            if (diagnosis.getType().equals(Constants.OTHER)) {
+                diagnosisCategories.put(Constants.OTHER, List.of(Constants.OTHER_DIAGNOSIS_VALUE));
+            }
+        }
+        diagnosisCategories.forEach(
+                (type, diagnosis) ->
+                {
+                    uuid.set(fhirUtils.getUniqueId());
+                    Condition condition = getConfirmDiagnosis(confirmDiagnosisDTO.getPatientReference(), type);
+                    Condition diagnosisCondition = patientStatusConverter.updateConfirmedDiagnosis(confirmDiagnosisDTO,
+                            condition, type, diagnosis);
+                    patientStatusConverter.setReference(diagnosisCondition, confirmDiagnosisDTO.getPatientReference());
+                    commonConverter.setConditionInBundle(bundle, diagnosisCondition,
+                            FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(uuid.get()), Objects.nonNull(condition),
+                            confirmDiagnosisDTO.getProvenanceDTO());
+                }
+        );
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+    }
+
+    /**
+     * <p>
+     * This function categorizes a diagnosis based on its type and value into a map of diagnosis categories.
+     * </p>
+     *
+     * @param diagnosisDTO {@link DiagnosisDTO} It contains information about a diagnosis such as type and value.
+     * @param diagnosisMap {@link Map} The Diagnosis type and value is saved in this
+     * @return {@link Map} containing diagnosis categories mapped to a list of diagnosis values.
+     */
+    private Map<String, List<String>> getDiagnosisCategoryByValue(DiagnosisDTO diagnosisDTO, Map<String, List<String>> diagnosisMap) {
+        List<String> list = new ArrayList<>();
+        for (Map.Entry<String, List<String>> category : FhirConstants.CONFIRM_DIAGNOSIS_CATEGORY.entrySet()) {
+            if (category.getValue().contains(diagnosisDTO.getType())) {
+                if (diagnosisMap.containsKey(category.getKey())) {
+                    diagnosisMap.get(category.getKey()).add(diagnosisDTO.getValue());
+                } else {
+                    list.add(diagnosisDTO.getValue());
+                    diagnosisMap.put(category.getKey(), list);
+                }
+
+            }
+        }
+        return diagnosisMap;
     }
 }

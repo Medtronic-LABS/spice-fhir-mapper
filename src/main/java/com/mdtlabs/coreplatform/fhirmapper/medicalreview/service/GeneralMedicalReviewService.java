@@ -1,12 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
+import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 
 /**
  * Service interface for managing general medical reviews.
@@ -67,7 +70,7 @@ public interface GeneralMedicalReviewService {
      *
      * @param patientStatusDto - The patient status details.
      */
-    void createPatientStatus(PatientStatusDTO patientStatusDto);
+    PatientStatusDTO createPatientStatus(PatientStatusDTO patientStatusDto);
 
     /**
      * <p>
@@ -79,4 +82,30 @@ public interface GeneralMedicalReviewService {
      */
     PatientStatusDTO getPatientStatusDetails(PatientStatusDTO patientStatusDto);
 
+    /**
+     * <p>
+     * This function creates and updates confirm diagnosis information in a FHIR server.
+     * </p>
+     *
+     * @param confirmDiagnosisDTO {@link ConfirmDiagnosisDTO} It contains information related to confirming a diagnosis for a patient.
+     */
+    void updateConfirmDiagnosis(ConfirmDiagnosisDTO confirmDiagnosisDTO);
+
+    /**
+     * <p>
+     * Used to save the patient clinical note details based on the patient.
+     * <p/>
+     *
+     * @param request - Patient tracker id to get the patient status.
+     * @return {@link PatientStatusDTO} - Patient details
+     */
+    PsychologyDTO savePatientPsychology(PsychologyDTO request);
+
+     /**
+     * <p>
+     * Used to get the patient clinical note details based on the patient.
+     *  <p>
+     */
+
+    PsychologyDTO getPatientPsychologyByUserIdAndRelatedPersonId(PsychologyDTO request);
 }

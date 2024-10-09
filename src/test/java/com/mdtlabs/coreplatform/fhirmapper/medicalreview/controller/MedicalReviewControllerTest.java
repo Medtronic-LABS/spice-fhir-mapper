@@ -2,6 +2,9 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import java.util.Map;
 
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Assertions;
@@ -16,6 +19,7 @@ import org.mockito.quality.Strictness;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
@@ -344,5 +348,18 @@ class MedicalReviewControllerTest {
         //then
         BirthHistoryDTO response = medicalReviewController.getBirthHistory(requestDTO);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updateConfirmDiagnosis() {
+        //given
+        ConfirmDiagnosisDTO confirmDiagnosisDTO = TestDataProvider.getConfirmDiagnosisDTO();
+
+        //when
+        doNothing().when(generalMedicalReviewService).updateConfirmDiagnosis(confirmDiagnosisDTO);
+
+        //then
+        medicalReviewController.updateConfirmDiagnosis(confirmDiagnosisDTO);
+        verify(generalMedicalReviewService, atLeastOnce()).updateConfirmDiagnosis(confirmDiagnosisDTO);
     }
 }

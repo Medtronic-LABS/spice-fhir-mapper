@@ -6,7 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -65,6 +68,11 @@ class GeneralMedicalReviewServiceImplTest {
     @Mock
     private InvestigationService investigationService;
 
+    @Mock
+    private PatientStatusConverter patientStatusConverter;
+
+    @Mock
+    private CommonConverter commonConverter;
     @Test
     void createGeneralMedicalReview() {
         //given
@@ -291,5 +299,37 @@ class GeneralMedicalReviewServiceImplTest {
         GeneralMedicalReviewSummaryDTO reviewSummaryDTO = generalMedicalReviewService.saveSummaryDetails(
                 generalMedicalReviewSummaryDTO);
         Assertions.assertNotNull(reviewSummaryDTO);
+    }
+
+    @Test
+    void updateConfirmDiagnosis() {
+        //given
+        ConfirmDiagnosisDTO confirmDiagnosisDTO = TestDataProvider.getConfirmDiagnosisDTO();
+        DiagnosisDTO diagnosisDTO = TestDataProvider.getDiagnosisDTO();
+        diagnosisDTO.setType(Constants.HYPERTENSION);
+        diagnosisDTO.setValue(Constants.HYPERTENSION_DIAGNOSIS_VALUE);
+        confirmDiagnosisDTO.setConfirmDiagnosis(List.of(diagnosisDTO));
+        Condition condition = mock(Condition.class);
+        String bundleDto = Constants.EMPTY_STRING;
+        HttpHeaders headers = new HttpHeaders();
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                String.valueOf(ResourceType.Condition),
+                confirmDiagnosisDTO);
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
+        ReflectionTestUtils.setField(generalMedicalReviewService, "fhirServerUrl", "fhirServerUrl");
+
+        //when
+        when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
+        when(fhirUtils.getUniqueId()).thenReturn(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_FIVE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(patientStatusConverter.updateConfirmedDiagnosis(confirmDiagnosisDTO, null, Constants.HYPERTENSION, List.of(Constants.HYPERTENSION_DIAGNOSIS_VALUE))).thenReturn(condition);
+        doNothing().when(patientStatusConverter).setReference(condition, confirmDiagnosisDTO.getPatientReference());
+        doNothing().when(commonConverter).setConditionInBundle(new Bundle(),condition, FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_FIVE), Boolean.FALSE, confirmDiagnosisDTO.getProvenanceDTO());
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+
+        //then
+        generalMedicalReviewService.updateConfirmDiagnosis(confirmDiagnosisDTO);
+        verify(fhirUtils, atLeastOnce()).initiateCodesMap();
     }
 }

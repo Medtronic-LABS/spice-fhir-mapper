@@ -1,5 +1,12 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Map;
+
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -42,4 +49,45 @@ public class CommonUtils {
             default -> null;
         };
     }
+
+    /**
+     * Retrieves the start and end dates for today, yesterday, and tomorrow in UTC time zone.
+     *
+     * @return a map containing the start and end dates for today, yesterday, and tomorrow in UTC time zone
+     */
+    public static Map<String, String> getTodayAndTomorrowDate() {
+        HashMap<String, String> datesMap = new HashMap<>();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(Constants.ZONED_UTC_FORMAT);
+
+        LocalDate today = LocalDate.now();
+        ZonedDateTime zonedDateTime = today.atStartOfDay(ZoneId.systemDefault());
+        ZonedDateTime zonedDateTimeUTC = zonedDateTime.withZoneSameInstant(ZoneId.of(Constants.TIMEZONE_UTC));
+        datesMap.put(Constants.TODAY_START_DATE, zonedDateTimeUTC.format(formatter));
+
+        zonedDateTime = zonedDateTime.plusDays(Constants.ONE).minusSeconds(Constants.ONE);
+        zonedDateTimeUTC = zonedDateTime.withZoneSameInstant(ZoneId.of(Constants.TIMEZONE_UTC));
+        datesMap.put(Constants.TODAY_END_DATE, zonedDateTimeUTC.format(formatter));
+
+        LocalDate yesterday = today.minusDays(Constants.ONE);
+        zonedDateTime = yesterday.atStartOfDay(ZoneId.systemDefault());
+        zonedDateTimeUTC = zonedDateTime.withZoneSameInstant(ZoneId.of(Constants.TIMEZONE_UTC));
+        datesMap.put(Constants.YESTERDAY_START_DATE, zonedDateTimeUTC.format(formatter));
+
+        zonedDateTime = zonedDateTime.plusDays(Constants.ONE).minusSeconds(Constants.ONE);
+        zonedDateTimeUTC = zonedDateTime.withZoneSameInstant(ZoneId.of(Constants.TIMEZONE_UTC));
+        datesMap.put(Constants.YESTERDAY_END_DATE, zonedDateTimeUTC.format(formatter));
+
+        LocalDate tomorrow = today.plusDays(Constants.ONE);
+        zonedDateTime = tomorrow.atStartOfDay(ZoneId.systemDefault());
+        zonedDateTimeUTC = zonedDateTime.withZoneSameInstant(ZoneId.of(Constants.TIMEZONE_UTC));
+        datesMap.put(Constants.TOMORROW_START_DATE, zonedDateTimeUTC.format(formatter));
+
+        zonedDateTime = zonedDateTime.plusDays(Constants.ONE).minusSeconds(Constants.ONE);
+        zonedDateTimeUTC = zonedDateTime.withZoneSameInstant(ZoneId.of(Constants.TIMEZONE_UTC));
+        datesMap.put(Constants.TOMORROW_END_DATE, zonedDateTimeUTC.format(formatter));
+
+        return datesMap;
+    }
+
+
 }

@@ -14,7 +14,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirCodeDTO;
  *
  * @author Nandhakumar Karthikeyan created on Feb 05, 2024
  */
-public class Constants {
+public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     // Fhir
     public static final String FHIR_BASE_URL = "urn:uuid:";
@@ -22,6 +22,7 @@ public class Constants {
     public static final String REFERENCE_PATIENT_ID = "referencePatientId";
     public static final String FORWARD_SLASH = "/";
     public static final String COMMA = ",";
+    public static final String COMMA_OTHER = ", Other";
     public static final String VERTICAL_BAR = "|";
     public static final String HIGHFIN = "-";
     public static final int ZERO = 0;
@@ -486,8 +487,9 @@ public class Constants {
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true";
     public static final String PAGINATE_PARAMS = "_count=%s&_getpagesoffset=%s";
-    public static final String PATIENT_LIST_FILTER = "_filter=";
-    public static final String IDENTIFIER_FILTER = "identifier eq %s|%s";
+    public static final String FILTER_PARAM = "_filter=";
+    public static final String IDENTIFIER_EQ_FILTER = "identifier eq %s|%s";
+    public static final String IDENTIFIER_NE_FILTER = "identifier ne %s|%s";
     public static final String OR = "or";
     public static final String AND_STRING = "and";
     public static final String ORGANIZATION_FILTER = "organization eq %s";
@@ -495,6 +497,8 @@ public class Constants {
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
 
+    public static final String PRESCRIPTION_DISPENSE_ENCOUNTER_LIST_QUERY = "Encounter?part-of=Encounter/%s&subject=Patient/%s&identifier=%s&_sort=-_lastUpdated";
+    public static final String PRESCRIPTION_DISPENSE_HISTORY = "MedicationDispense?context=%s&_sort=-_id";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s&_revinclude=Observation:performer&_count=1&_revinclude=QuestionnaireResponse:source&_revinclude=Patient:link";
@@ -504,7 +508,7 @@ public class Constants {
     public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
     public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from&_include=Observation:subject";
     public static final String SEARCH_RELATED_PERSON_VITAL_SIGNS = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
-    public static final String SEARCH_RELATED_PERSON = "RelatedPerson?_id=%s&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link";
+    public static final String SEARCH_RELATED_PERSON = "RelatedPerson?active=true&_id=%s&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link";
     public static final String SEARCH_RELATED_PERSONS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
     public static final String SEARCH_RELATED_PERSON_DETAILS_NAME = "RelatedPerson?name:contains=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
     public static final String SEARCH_RELATED_PERSON_DETAILS_NO = "RelatedPerson?phone-search=%s&_sort=-_lastUpdated&&_count=%s&_getpagesoffset=%s";
@@ -552,12 +556,15 @@ public class Constants {
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s&_sort=-_lastUpdated";
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
+    public static final String ACTIVE_PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=active,completed&_count=9999&_sort=-_id";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?identifier=%s|&subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
+    public static final String CONDITION_QUERY_VERIFICATION_STATUS = "Condition?subject=Patient/%s" +
+            "&verification-status:code=confirmed&identifier=%s&_count=9999";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
-    public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_sort=-_lastUpdated";
+    public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_include=DiagnosticReport:result&_sort=-_lastUpdated";
     public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s&subject=%s&_count=9999&_sort=-_id";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
     public static final String KEY_CHILD_ENCOUNTER_ID = "childEncounterId";
@@ -577,7 +584,10 @@ public class Constants {
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
+    public static final String FHIR_RESOURCE_MEDICATION_DISPENSE = "MedicationDispense";
     public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
+    public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
+            "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
 
     // condition query
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
@@ -677,6 +687,9 @@ public class Constants {
     public static final String CHILD_VISIT = "CHILD_VISIT";
     public static final String ABOVE_FIVE_YEARS = "AboveFiveYears";
     public static final String NCD = "NCD";
+    public static final String MENTAL_HEALTH = "Mental Health";
+    public static final String MATERNAL_HEALTH = "Maternal Health";
+
     public static final String ENROLLED = "ENROLLED";
     public static final String SCREENING_SEARCH_PARAM = "Observation?code:text=%s&performer=%s&_sort=-_lastUpdated";
     public static final String DOOR_TO_DOOR = "Door to Door";
@@ -688,6 +701,31 @@ public class Constants {
     public static final String FREQUENCY_MEDICAL_REVIEW = "Medical Review";
     public static final String FREQUENCY_HBA1C_CHECK = "HbA1c Check";
     public static final String FREQUENCY_CHO_CHECK = "CHO Check";
+    public static final String NOT_ENROLLED = "NOT_ENROLLED";
+    public static final String PERIOD = ".";
+    public static final String EQUAL_SYMBOL = "=";
+    public static final String RED_RISK = "Red Risk";
+    public static final String SP_RISK = "risk";
+    public static final String SP_CVD_RISK = "cvd-risk";
+    public static final String SP_BLOOD_GLUCOSE = "blood-glucose";
+    public static final String SP_AVERAGE_SYSTOLIC = "average-systolic";
+    public static final String SP_NEXT_BP_ASSESSMENT_DATE = "next-bp-assessment-date";
+    public static final String SP_NEXT_MEDICAL_REVIEW_DATE = "next-medical-review-date";
+    public static final String SP_NATIONAL_ID = "national-id";
+    public static final String SP_VIRTUAL_ID = "virtual-id";
+    public static final String SP_PHONE = "phone-search";
+    public static final String SP_RELATED_PERSON = "related-person";
+    public static final String ACCURATE = "accurate";
+    public static final String CO = "co";
+    public static final String COLON = ":";
+    public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
+
+    public static final String CONFIRMED = "confirmed";
+    public static final String SUBSTANCE_DISORDER = "Substance Disorder";
+    public static final String PREGNANCY_TYPE = "Pregnancy";
+    public static final String OTHER = "Other";
+    public static final String OTHER_DIAGNOSIS_VALUE = "other";
+    public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -790,12 +828,38 @@ public class Constants {
     public static final String ASSESSMENT_TYPE_MEDICAL_REVIEW = "medicalreview";
     public static final String RISK_LEVEL = "riskLevel";
     public static final String PATIENT_TREATMENT_PLAN = "patienttreatementplan";
+    public static final String PSYCHOLOGY = "psychology";
 
     // request type
     public static final String NON_COMMUNITY ="NON_COMMUNITY";
     public static final String DIAGNOSIS_REPORT_QUERY_WITH_ID = "DiagnosticReport?_id=%s&_include=DiagnosticReport:results-interpreter";
     public static final String ROLE_LAB_TECHNICIAN = "LAB_TECHNICIAN";
 
+    public static final String INVESTIGATION_LIST_BY_NAME = "DiagnosticReport?subject=%s&code:text=%s&status=%s&_include=DiagnosticReport:result&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_sort=-issued";
+    public static final String HBA1C="HbA1c";
+    public static final String LIPID_PROFILE="Lipid Profile";
+    public static final String RENAL_FUNCTION_TEST = "Renal Function Test";
+    public static final String DATE_FORMAT_YYYY_MM_DD = "yyyy-MM-dd";
+    public static final Map<String,Integer> INVESTIGATION_INTENSIFICATION_CRITERIA = Map.of(Constants.HBA1C, 90, Constants.LIPID_PROFILE, 365, Constants.RENAL_FUNCTION_TEST, 365);
 
-    private Constants() {}
+
+
+
+    public static final String TODAY_START_DATE = "todayStartDate";
+    public static final String TODAY_END_DATE = "todayEndDate";
+    public static final String TOMORROW_START_DATE = "tomorrowStartDate";
+    public static final String TOMORROW_END_DATE = "tomorrowEndDate";
+    public static final String YESTERDAY_START_DATE = "yesterdayStartDate";
+    public static final String YESTERDAY_END_DATE = "yesterdayEndDate";
+
+    public static final String ZONED_UTC_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSSxxx";
+    public static final String TIMEZONE_UTC = "UTC";
+    public static final String MEDICAL_REVIEW_START_DATE = "medicalReviewStartDate";
+    public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
+    public static final String ASSESSMENT_START_DATE = "assessmentStartDate";
+    public static final String ASSESSMENT_END_DATE = "assessmentEndDate";
+
+    private Constants() {
+
+    }
 }

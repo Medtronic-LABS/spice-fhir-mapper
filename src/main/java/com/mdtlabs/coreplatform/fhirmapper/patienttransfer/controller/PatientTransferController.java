@@ -6,6 +6,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patienttransfer.service.PatientTransferService;
 
@@ -35,4 +38,16 @@ public class PatientTransferController {
         return patientTransferService.validatePatientTransfer(requestDTO);
     }
 
+    /**
+     * <p>
+     * This method is used to update patient organization for given patient reference.
+     * </p>
+     *
+     * @param requestDTO {@link RequestDTO} The requestDTO contains necessary information
+     *                         with patient reference and organization data
+     */
+    @PostMapping(value = "/update/patient-records")
+    public void updatePatientRecords(@RequestBody RequestDTO requestDTO) {
+        patientTransferService.updatePatientRecords(requestDTO);
+    }
 }

@@ -7,12 +7,14 @@ import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Reference;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -68,5 +70,29 @@ public class PatientTransferServiceImpl implements PatientTransferService {
             }
         });
         return new HashMap<>();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void updatePatientRecords(RequestDTO requestDTO) {
+        String patientFhirId = requestDTO.getPatientReference();
+        if (Objects.isNull(patientFhirId)) {
+            throw new DataNotAcceptableException(1256);
+        }
+        Bundle patientBunle = patientService.getPatientDetailsByPatientReference(patientFhirId);
+        Patient patient = (Patient) patientBunle.getEntry().getFirst().getResource();
+        patient.setManagingOrganization(new
+                Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                requestDTO.getTransferSite())));
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        fhirUtils.setBundleUsingId(patient.getIdPart(),
+                Constants.EMPTY_SPACE,
+                Bundle.HTTPVerb.PUT,
+                patient,
+                bundle,
+                requestDTO.getProvenance());
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
     }
 }

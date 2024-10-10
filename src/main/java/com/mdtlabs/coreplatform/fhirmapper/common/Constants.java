@@ -717,8 +717,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_VIRTUAL_ID = "virtual-id";
     public static final String SP_PHONE = "phone-search";
     public static final String SP_RELATED_PERSON = "related-person";
+    public static final String SP_PATIENT_STATUS = "patient-status";
+    public static final String SP_PATIENT_REFERRED = "is-patient-referred";
     public static final String ACCURATE = "accurate";
     public static final String CO = "co";
+    public static final String NE = "ne";
+    public static final String EQ = "eq";
     public static final String COLON = ":";
     public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
     public static final String ROLE_NUTRITIONIST = "NUTRITIONIST";

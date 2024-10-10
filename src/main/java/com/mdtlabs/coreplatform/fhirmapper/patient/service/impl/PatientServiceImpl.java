@@ -1793,21 +1793,21 @@ public class PatientServiceImpl implements PatientService {
         if (Constants.REGISTRATION.equals(requestDTO.getType())) {
             url = String.format(StringUtil.concatString(url,
                             Constants.EMPTY_SPACE, Constants.AND_STRING,
-                            Constants.EMPTY_SPACE, Constants.IDENTIFIER_NE_FILTER),
-                    FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL,
-                    Constants.ENROLLED);
+                            Constants.EMPTY_SPACE, Constants.SP_PATIENT_STATUS,
+                    Constants.EMPTY_SPACE, Constants.NE,
+                    Constants.EMPTY_SPACE, Constants.ENROLLED));
         }
 
         if (Objects.nonNull(requestDTO.getFilter()) || Objects.nonNull(requestDTO.getSort())) {
             if (!Constants.REGISTRATION.equals(requestDTO.getType())) {
                 if (Objects.nonNull(requestDTO.getFilter()) && Constants.ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
-                    url = StringUtil.concatString(url, Constants.EMPTY_SPACE, String.format(Constants.IDENTIFIER_EQ_FILTER,
-                            FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL,
-                            Constants.ENROLLED));
+                    url = StringUtil.concatString(url, Constants.EMPTY_SPACE, Constants.SP_PATIENT_STATUS,
+                            Constants.EMPTY_SPACE, Constants.EQ,
+                            Constants.EMPTY_SPACE, Constants.ENROLLED);
                 } else if (Objects.nonNull(requestDTO.getFilter()) && Constants.NOT_ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
-                    url = StringUtil.concatString(url, Constants.EMPTY_SPACE, String.format(Constants.IDENTIFIER_NE_FILTER,
-                            FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL,
-                            Constants.ENROLLED));
+                    url = StringUtil.concatString(url, Constants.EMPTY_SPACE, Constants.SP_PATIENT_STATUS,
+                            Constants.EMPTY_SPACE, Constants.NE,
+                            Constants.EMPTY_SPACE, Constants.ENROLLED);
                 }
             }
             url = concatFilterSort(url, requestDTO);
@@ -1963,26 +1963,31 @@ public class PatientServiceImpl implements PatientService {
      */
     private String constructListURL(PatientRequestDTO requestDTO) {
         String url =
-                String.format(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.QUESTION_MARK,
-                                RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE), Constants.AND,
-                                Constants.FILTER_PARAM,
-                        Constants.ORGANIZATION_FILTER, Constants.EMPTY_SPACE, Constants.AND_STRING, Constants.EMPTY_SPACE,
-                        Constants.IDENTIFIER_EQ_FILTER, Constants.EMPTY_SPACE,
-                        Constants.OR, Constants.EMPTY_SPACE,
-                        Constants.IDENTIFIER_EQ_FILTER),
-                requestDTO.getSiteId(),
-                FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL, Constants.YES,
-                FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED,
-                Constants.AND, Constants.PARAM_SORT_DESC,  Constants.EQUAL_SYMBOL,
-                Constants.PARAM_LASTUPDATED);
+                String.format(StringUtil.concatString(ResourceType.RelatedPerson.toString(),
+                                Constants.QUESTION_MARK, RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE),
+                                Constants.AND, Constants.FILTER_PARAM,
+                                Constants.ORGANIZATION_FILTER, Constants.EMPTY_SPACE,
+                                Constants.AND_STRING, Constants.EMPTY_SPACE,
+                                Constants.SP_PATIENT_REFERRED, Constants.EMPTY_SPACE,
+                                Constants.EQ, Constants.EMPTY_SPACE,
+                                Constants.YES, Constants.EMPTY_SPACE,
+                                Constants.OR, Constants.EMPTY_SPACE,
+                                Constants.SP_PATIENT_STATUS, Constants.EMPTY_SPACE,
+                                Constants.EQ, Constants.EMPTY_SPACE,
+                                Constants.ENROLLED),
+                        requestDTO.getSiteId(),
+                        Constants.AND, Constants.PARAM_SORT_DESC, Constants.EQUAL_SYMBOL,
+                        Constants.PARAM_LASTUPDATED);
         if (Objects.nonNull(requestDTO.getFilter()) || Objects.nonNull(requestDTO.getSort())) {
             if (Constants.NOT_ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
-                url = url.replace(String.format(Constants.IDENTIFIER_EQ_FILTER, FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED),
-                        String.format(Constants.IDENTIFIER_NE_FILTER, FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED));
+                url = url.replace(StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EMPTY_SPACE,
+                                Constants.EQ, Constants.EMPTY_SPACE, Constants.ENROLLED),
+                        StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EMPTY_SPACE,
+                                Constants.NE, Constants.EMPTY_SPACE, Constants.ENROLLED));
             } else if (Constants.ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
-                url = url.replace(StringUtil.concatString(String.format(Constants.IDENTIFIER_EQ_FILTER,
-                                FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL,
-                                Constants.YES), Constants.EMPTY_SPACE, Constants.OR), Constants.EMPTY_STRING);
+                url = url.replace(StringUtil.concatString(Constants.SP_PATIENT_REFERRED, Constants.EMPTY_SPACE,
+                        Constants.EQ, Constants.EMPTY_SPACE, Constants.YES, Constants.EMPTY_SPACE, Constants.OR),
+                        Constants.EMPTY_STRING);
             }
             url = concatFilterSort(url, requestDTO);
         }

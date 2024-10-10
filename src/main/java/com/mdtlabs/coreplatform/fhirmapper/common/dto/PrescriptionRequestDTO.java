@@ -20,8 +20,6 @@ public class PrescriptionRequestDTO {
 
     private List<PrescriptionDTO> prescriptions;
 
-    private String requestFrom;
-
     private String signature;
 
     private String prescriptionId;

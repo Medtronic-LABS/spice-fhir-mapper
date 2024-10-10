@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.mdtlabs.coreplatform.commonservice.common.annotations.ConfigureAppType;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.SelectedAppTypeContextHolder;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -105,10 +107,10 @@ public class PrescriptionRequestController {
      *
      * @param prescriptionRequestDTO The {@link PrescriptionRequestDTO} containing the ID of the prescription to be removed.
      */
+    @ConfigureAppType
     @PostMapping("/remove")
     public void removePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
-        if (Objects.nonNull(prescriptionRequestDTO.getRequestFrom())
-            && prescriptionRequestDTO.getRequestFrom().equalsIgnoreCase(Constants.AFRICA)) {
+        if (Constants.NON_COMMUNITY.equals(SelectedAppTypeContextHolder.get())) {
             prescriptionRequestService.removePrescription(prescriptionRequestDTO,
                     MedicationRequest.MedicationRequestStatus.CANCELLED);
         } else {
@@ -142,9 +144,10 @@ public class PrescriptionRequestController {
      * @param requestDTO The {@link RequestDTO} containing the prescription ID.
      * @return A list of {@link PrescriptionDTO} representing the prescription history.
      */
+    @ConfigureAppType
     @PostMapping("/history-list")
     public List<PrescriptionDTO> getPrescriptionHistory(@RequestBody RequestDTO requestDTO) {
-        if (Objects.nonNull(requestDTO.getRequestFrom()) && requestDTO.getRequestFrom().equals(Constants.AFRICA)) {
+        if (Constants.NON_COMMUNITY.equals(SelectedAppTypeContextHolder.get())) {
             return prescriptionRequestService.getNcdPrescriptionHistory(requestDTO);
         } else {
             return prescriptionRequestService.getPrescriptionHistory(requestDTO);

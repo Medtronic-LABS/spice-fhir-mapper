@@ -521,7 +521,8 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         List<PrescriptionDTO> prescriptionDTOList = new ArrayList<>();
         prescriptionBundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof MedicationRequest medicationRequest) {
-                if (checkIsPrescribed(medicationRequest)) {
+                if (checkIsPrescribed(medicationRequest)
+                        && !medicationRequest.getStatus().equals(MedicationRequest.MedicationRequestStatus.CANCELLED)) {
                     PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
                     prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
                     prescriptionDTOList.add(prescriptionDTO);
@@ -794,6 +795,10 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             if (resource.getResource() instanceof MedicationRequest medicationRequest) {
                 PrescriptionDTO prescription = prescriptionToDispense.get(medicationRequest.getIdPart());
                 medicationRequest = fhirAssessmentMapper.UpdateDispenseRequest(prescription, medicationRequest);
+                medicationRequest.getDispenseRequest().setPerformer(new Reference(String.format(
+                        FhirConstants.ORGANIZATION_ID, encounterDetails.getProvenance().getOrganizationId())));
+                medicationRequest.setRecorder(new Reference(String.format(FhirConstants.PRACTITIONER_ID,
+                        encounterDetails.getProvenance().getUserId())));
                 MedicationDispense medicationDispense = fhirAssessmentMapper.mapMedicationDispense(prescription, medicationRequest, encounterDetails);
                 medicationDispense.setContext(new Reference(encounterDetails.getId()));
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),

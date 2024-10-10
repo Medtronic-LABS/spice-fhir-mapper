@@ -866,6 +866,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ASSESSMENT_START_DATE = "assessmentStartDate";
     public static final String ASSESSMENT_END_DATE = "assessmentEndDate";
 
+    // other
+    public static final String MT_PATIENTS = "my_patients";
+
     private Constants() {
 
     }

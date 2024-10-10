@@ -283,7 +283,7 @@ public class PatientServiceImpl implements PatientService {
      * GET Patient In FHIR based on searchText and status
      *
      * @param url               Server Url
-     * @param patientRequestDTO request Details
+         * @param patientRequestDTO request Details
      * @param bundle            Bundle Object
      */
     private void patientSearchWithFilter(String url, PatientRequestDTO patientRequestDTO, Bundle bundle) {
@@ -1755,10 +1755,21 @@ public class PatientServiceImpl implements PatientService {
     private String constructSearchURL(PatientRequestDTO requestDTO) {
         requestDTO.setSearchText(requestDTO.getSearchText().replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING));
         String url = StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.QUESTION_MARK,
-                RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE), Constants.AND,
-                Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
-                Constants.EMPTY_SPACE, Constants.CO,
-                Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
+                RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE));
+        if (Objects.nonNull(requestDTO.getSiteId()) && (Constants.ASSESSMENT.equalsIgnoreCase(requestDTO.getType())
+                || Constants.MT_PATIENTS.equalsIgnoreCase(requestDTO.getType()))) {
+                url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
+                        StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
+                                Constants.VERTICAL_BAR, requestDTO.getSiteId())));
+        }
+        if (Objects.nonNull(requestDTO.getCountryId())
+                && (Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType()))) {
+                url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
+                        StringUtil.concatString(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL,
+                                Constants.VERTICAL_BAR, requestDTO.getCountryId())));
+        }
+        url = StringUtil.concatString(url, Constants.AND, Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
+                Constants.EMPTY_SPACE, Constants.CO, Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
         if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
             Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
             url = StringUtil.concatString(url, Constants.EMPTY_SPACE,

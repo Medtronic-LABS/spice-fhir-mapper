@@ -44,4 +44,5 @@ public class ScreeningLogRequestDTO {
         private GlucoseLogDTO glucoseLog;
         private Date screeningDateTime;
         private String relatedPersonFhirId;
+        private String countryId;
 }

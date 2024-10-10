@@ -296,9 +296,9 @@ public class ScreeningServiceImpl implements ScreeningService {
     private RelatedPerson createRelatedPerson(ScreeningLogRequestDTO requestDTO, Patient patient,
                                               RelatedPerson relatedPerson) {
         relatedPerson = relatedPersonConverter.createRelatedPerson(relatedPerson,
-                requestDTO.getBioData(),
-                requestDTO.getBioMetrics(), requestDTO.getBioMetrics().getDateOfBirth(),
-                FhirConstants.SCREENED);
+                requestDTO.getBioData(), requestDTO.getBioMetrics(),
+                requestDTO.getBioMetrics().getDateOfBirth(), FhirConstants.SCREENED,
+                requestDTO.getSiteId().toString(), requestDTO.getCountryId());
         if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()) ) {
             relatedPerson.setPatient(new Reference(
                     String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));

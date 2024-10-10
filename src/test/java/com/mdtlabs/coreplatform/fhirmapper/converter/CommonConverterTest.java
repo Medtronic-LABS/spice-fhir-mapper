@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
@@ -16,19 +15,19 @@ import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Meta;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -43,7 +42,7 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class CommonConverterTest {
 
-    @Mock
+    @Spy
     FhirUtils fhirUtils;
 
     @InjectMocks
@@ -385,7 +384,7 @@ class CommonConverterTest {
 
         // Assertions
         Assertions.assertEquals(FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL,
-                bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
     }
 
     @Test
@@ -399,7 +398,7 @@ class CommonConverterTest {
 
         // Assertions
         Assertions.assertEquals(FhirConstants.LOCATION_IDENTIFIER_URL,
-                bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
     }
 
     @Test
@@ -410,12 +409,13 @@ class CommonConverterTest {
         // when
         when(patient.getIdPart()).thenReturn(TestConstants.ONE_TWO_THREE);
         when(patient.getId()).thenReturn(TestConstants.ONE_TWO_THREE);
+        when(patient.getMeta()).thenReturn(new Meta().setVersionId("sot"));
         commonConverter.setPatientDetailsInBundle(bundle, patient,
                 FhirConstants.PATIENT_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
-        Assertions.assertEquals(TestConstants.ONE_TWO_THREE,
-                bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
+        Assertions.assertEquals("urn:uuid:".concat(TestConstants.ONE_TWO_THREE),
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
     }
 
     @Test
@@ -426,11 +426,9 @@ class CommonConverterTest {
         // when
         commonConverter.setPatientDetailsInBundle(bundle, patient,
                 FhirConstants.PATIENT_IDENTIFIER_URL, new ProvenanceDTO());
-
         // Assertions
-        Assertions.assertEquals(StringUtil.concatString(String.valueOf(ResourceType.Patient),
-                Constants.FORWARD_SLASH, FhirConstants.PATIENT_IDENTIFIER_URL),
-                bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
+        Assertions.assertEquals(FhirConstants.PATIENT_IDENTIFIER_URL,
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
     }
 
     @Test
@@ -441,12 +439,13 @@ class CommonConverterTest {
         // when
         when(relatedPerson.getIdPart()).thenReturn(TestConstants.ONE_TWO_THREE);
         when(relatedPerson.getId()).thenReturn(TestConstants.ONE_TWO_THREE);
+        when(relatedPerson.getMeta()).thenReturn(new Meta().setVersionId("sot"));
         commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPerson,
                 FhirConstants.RELATED_PERSON_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
-        Assertions.assertEquals(TestConstants.ONE_TWO_THREE,
-                bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
+        Assertions.assertEquals("urn:uuid:".concat(TestConstants.ONE_TWO_THREE),
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
     }
 
     @Test
@@ -459,7 +458,7 @@ class CommonConverterTest {
 
         // Assertions
         Assertions.assertEquals(FhirConstants.RELATED_PERSON_IDENTIFIER_URL,
-                bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
     }
 
     @Test
@@ -471,9 +470,8 @@ class CommonConverterTest {
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
-        Assertions.assertEquals(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
-                        Constants.FORWARD_SLASH,  FhirConstants.ENCOUNTER_IDENTIFIER_URL),
-                bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
+        Assertions.assertEquals(FhirConstants.ENCOUNTER_IDENTIFIER_URL,
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
     }
 
     @Test
@@ -485,8 +483,8 @@ class CommonConverterTest {
                 FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL, new ProvenanceDTO());
 
         // Assertions
-        Assertions.assertEquals(FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL,
-                bundle.getEntry().get(TestConstants.ZERO.intValue()).getFullUrl());
+        Assertions.assertEquals(FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL,
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
     }
 
     @Test

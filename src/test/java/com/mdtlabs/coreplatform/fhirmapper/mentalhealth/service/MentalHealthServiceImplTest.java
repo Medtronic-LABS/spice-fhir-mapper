@@ -77,6 +77,9 @@ public class MentalHealthServiceImplTest {
         AssessmentDTO request = TestDataProvider.getAssessmentDTO();
         request.setPhq9(TestDataProvider.getMentalHealthRequest());
         request.setMemberReference(TestConstants.ONE.toString());
+        request.setUserId(1L);
+        request.setSiteId(2L);
+//        request.setRelatedPersonFhirId(TestConstants.ONE.toString());
         request.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         request.setId(TestConstants.ENCOUNTER_REFERENCE);
         request.setAssessmentTakenOn(new Date());

@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -461,7 +462,7 @@ class PatientServiceImplTest {
         identifier.setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL);
         identifier.setValue(TestConstants.RECOVERED);
         serviceRequest.setId(TestConstants.TWO_STR);
-        serviceRequest.setIdentifier(List.of(identifier));
+        serviceRequest.setIdentifier(new ArrayList<>(Arrays.asList(identifier)));
         serviceRequest.setPatientInstruction(TestConstants.STRING_VALUE);
         List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
         Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
@@ -498,7 +499,7 @@ class PatientServiceImplTest {
         identifier.setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL);
         identifier.setValue(TestConstants.RECOVERED);
         serviceRequest.setId(TestConstants.TWO_STR);
-        serviceRequest.setIdentifier(List.of(identifier));
+        serviceRequest.setIdentifier(new ArrayList<>(Arrays.asList(identifier)));
         serviceRequest.setPatientInstruction(TestConstants.STRING_VALUE);
         List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
         Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
@@ -533,7 +534,7 @@ class PatientServiceImplTest {
         identifier.setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL);
         identifier.setValue(TestConstants.RECOVERED);
         serviceRequest.setId(TestConstants.TWO_STR);
-        serviceRequest.setIdentifier(List.of(identifier));
+        serviceRequest.setIdentifier(new ArrayList<>(Arrays.asList(identifier)));
         serviceRequest.setPatientInstruction(TestConstants.STRING_VALUE);
         List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
         Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
@@ -569,7 +570,7 @@ class PatientServiceImplTest {
         identifier.setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL);
         identifier.setValue(TestConstants.RECOVERED);
         serviceRequest.setId(TestConstants.TWO_STR);
-        serviceRequest.setIdentifier(List.of(identifier));
+        serviceRequest.setIdentifier(new ArrayList<>(Arrays.asList(identifier)));
         serviceRequest.setPatientInstruction(TestConstants.STRING_VALUE);
         List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
         Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();

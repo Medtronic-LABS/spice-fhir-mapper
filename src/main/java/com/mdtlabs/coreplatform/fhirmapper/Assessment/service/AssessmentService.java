@@ -1,10 +1,7 @@
-package com.mdtlabs.coreplatform.fhirmapper.Assessment.service;
-
-import java.util.List;
+package com.mdtlabs.coreplatform.fhirmapper.assessment.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;

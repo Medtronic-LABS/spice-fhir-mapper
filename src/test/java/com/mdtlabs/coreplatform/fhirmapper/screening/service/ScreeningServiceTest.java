@@ -111,9 +111,7 @@ class ScreeningServiceTest {
         when(locationConverter.createLocation(anyString(), anyString(), anyString())).thenReturn(location);
         when(patientConverter.createPatient(patient, requestDTO.getBioData(), requestDTO.getBioMetrics(),
                 requestDTO.getBioMetrics().getDateOfBirth())).thenReturn(patient);
-        when(relatedPersonConverter.createRelatedPerson(relatedPerson, requestDTO.getBioData(), requestDTO.getBioMetrics(),
-               requestDTO.getBioMetrics().getDateOfBirth(), FhirConstants.SCREENED, TestConstants.TEXT,
-                TestConstants.TEXT)).thenReturn(relatedPerson);
+        when(relatedPersonConverter.createRelatedPerson(any(), any(), any(), any(), any(), any(), any())).thenReturn(relatedPerson);
         when(encounterConverter.createEncounter(patient, relatedPerson, location,
                 requestDTO.getCategory(), requestDTO.getScreeningDateTime())).thenReturn(encounter);
         when(commonConverter.createSubstanceAbuseObservation(requestDTO.getSubstanceAbuse(),

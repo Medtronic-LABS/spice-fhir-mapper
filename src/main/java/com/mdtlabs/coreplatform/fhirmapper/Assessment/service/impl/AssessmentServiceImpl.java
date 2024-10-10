@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirmapper.Assessment.service.impl;
+package com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +36,6 @@ import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
-import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -52,46 +51,28 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
+import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
-import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
@@ -106,23 +87,18 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @Service
 public class AssessmentServiceImpl implements AssessmentService {
 
-    @Autowired
-    private FhirAssessmentMapper fhirAssessmentMapper;
 
-    @Autowired
-    private FhirUtils fhirUtils;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final FhirUtils fhirUtils;
 
-    @Autowired
-    private MentalHealthService mentalHealthService;
+    private final RestApiUtil restApiUtil;
 
-    @Autowired
-    private PatientService patientService;
+    private final MentalHealthService mentalHealthService;
 
-    @Autowired
-    private HouseholdService householdService;
+    private final PatientService patientService;
+
+    private final HouseholdService householdService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
@@ -144,12 +120,18 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final ComplianceConverter complianceConverter;
     private final VitalSignsConverter vitalSignsConverter;
 
-    public AssessmentServiceImpl(BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
+    public AssessmentServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, RestApiUtil restApiUtil, MentalHealthService mentalHealthService, PatientService patientService, HouseholdService householdService, BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                  EncounterConverter encounterConverter,
                                  CommonConverter commonConverter, VitalSignsConverter vitalSignsConverter,
                                  QuestionnaireResponseConverter questionnaireResponseConverter,
                                  PatientConverter patientConverter, PregnancyConverter pregnancyConverter,
                                  SymptomConverter symptomConverter, ComplianceConverter complianceConverter) {
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+        this.mentalHealthService = mentalHealthService;
+        this.patientService = patientService;
+        this.householdService = householdService;
         this.questionnaireResponseConverter = questionnaireResponseConverter;
         this.vitalSignsConverter = vitalSignsConverter;
         this.bloodPressureConverter = bloodPressureConverter;

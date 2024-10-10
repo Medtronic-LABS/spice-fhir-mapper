@@ -31,7 +31,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.impl.AssessmentServiceImpl;
+import com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl.AssessmentServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
@@ -84,8 +84,10 @@ public class AssessmentServiceImplTest {
     void createAssessment() {
         TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
+        assessmentDTO.setRequestFrom("London");
         ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
 
         // Mock the behavior of the client search
@@ -151,6 +153,7 @@ public class AssessmentServiceImplTest {
                 TestConstants.STRING_VALUE, TestConstants.URL)).thenReturn(diagnosticReport);
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, diagnosticReport, bundle, assessmentDTO.getEncounter().getProvenance());
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, medicationDispense, bundle, assessmentDTO.getEncounter().getProvenance());
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
@@ -178,6 +181,8 @@ public class AssessmentServiceImplTest {
     void createAssessmentWithPatient() {
         TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        Observation observation = TestDataProvider.getHeightObservation();
+        assessmentDTO.setRequestFrom("Italy");
         assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
@@ -219,6 +224,8 @@ public class AssessmentServiceImplTest {
         when(mockClient.forResource(Encounter.class)).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
+
 
         // Mock the behavior of the client search
         IGenericClient clientPatient = mock(IGenericClient.class, new ReturnsDeepStubs());
@@ -284,7 +291,9 @@ public class AssessmentServiceImplTest {
     void createAssessmentWithPatientANC() {
         TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOAnc();
+        Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.setAssessmentType(Constants.ANC);
+        assessmentDTO.setRequestFrom("Italy");
         assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
@@ -331,6 +340,8 @@ public class AssessmentServiceImplTest {
         when(fhirAssessmentMapper.createSignsObservation(assessmentDTO.getAssessmentDetails().getAnc().getAncSigns(),
                 assessmentDTO.getEncounter(), Constants.SIGNS,
                 assessmentDTO.getAssessmentDetails().getAnc().getOtherSigns())).thenReturn(new Observation());
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
+
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
@@ -344,7 +355,9 @@ public class AssessmentServiceImplTest {
     void createAssessmentWithPatientPNC() {
         TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOPnc();
+        Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.setAssessmentType(Constants.PNC);
+        assessmentDTO.setRequestFrom("Italy");
         assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
@@ -390,6 +403,8 @@ public class AssessmentServiceImplTest {
                 responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(
                 Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
+
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
@@ -403,7 +418,9 @@ public class AssessmentServiceImplTest {
     void createAssessmentWithPatientPNCChild() {
         TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOPncChild();
+        Observation heightObservation = TestDataProvider.getHeightObservation();
         assessmentDTO.setAssessmentType(Constants.CHILDHOOD_VISIT);
+        assessmentDTO.setRequestFrom("Italy");
         assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
@@ -466,6 +483,8 @@ public class AssessmentServiceImplTest {
                 Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.CHILDHOOD, Constants.CHILDHOOD)).thenReturn(observation);
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(heightObservation);
+
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
@@ -479,7 +498,9 @@ public class AssessmentServiceImplTest {
     void createOtherAssessment() {
         TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOOther();
+        Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.getEncounter().setPatientReference(Constants.OTHER_SYMPTOMS);
+        assessmentDTO.setRequestFrom("Italy");
         assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
         assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
         ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
@@ -511,6 +532,7 @@ public class AssessmentServiceImplTest {
 
         //When
         TestDataProvider.getStaticMock();
+        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
         when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
         when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);

@@ -1,4 +1,4 @@
-package com.mdtlabs.coreplatform.fhirmapper.Assessment.controller;
+package com.mdtlabs.coreplatform.fhirmapper.assessment.controller;
 
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
+import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 
 /**

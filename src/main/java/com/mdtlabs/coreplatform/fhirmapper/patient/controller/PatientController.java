@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Patient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -19,6 +20,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -26,6 +28,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 /**
@@ -44,6 +47,9 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 public class PatientController {
     @Autowired
     private PatientService patientService;
+
+    @Autowired
+    private FhirMapper fhirMapper;
 
     /**
      * Creates a new patient resource in the FHIR server.
@@ -322,5 +328,22 @@ public class PatientController {
     @PostMapping("/get-diagnosis-details")
     public ConfirmDiagnosisDTO getPatientDiagnosisDetails(@RequestBody RequestDTO request) {
         return patientService.getPatientDiagnosisDetails(request, Boolean.FALSE);
+    }
+
+    /**
+     * <p>
+     * Get patient data based on patient reference id.
+     * </p>
+     *
+     * @param requestData Request data with patientTrackId
+     * @return PatientDTO Response data with patient of given patient reference id
+     */
+    @PostMapping("/get-by-id")
+    public PatientDTO getPatientById(@RequestBody RequestDTO requestData) {
+        Logger.logInfo("In Patient controller, getting a patient's pregnancy details");
+        PatientDTO patientDTO = new PatientDTO();
+        Bundle bundle = patientService.getPatientDetailsByPatientReference(requestData.getPatientId());
+        Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+        return fhirMapper.toPatient(patient, patientDTO);
     }
 }

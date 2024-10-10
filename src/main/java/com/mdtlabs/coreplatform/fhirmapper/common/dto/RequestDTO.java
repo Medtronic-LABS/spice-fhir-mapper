@@ -113,6 +113,10 @@ public class RequestDTO {
 
     private boolean isNutritionist;
 
+    private Long healthFacilityId;
+
+    private String transferSite;
+
     public RequestDTO() {
     }
 

@@ -594,7 +594,7 @@ class CommonConverterTest {
         ServiceRequest response;
 
         response = commonConverter.createServiceRequest(TestConstants.ONE_TWO_THREE,
-                TestConstants.ONE_TWO_THREE, TestConstants.ONE_TWO_THREE, TestConstants.TEXT, new Date());
+                TestConstants.ONE_TWO_THREE, TestConstants.TEXT, new Date());
         // Assertions
         Assertions.assertNotNull(response);
     }

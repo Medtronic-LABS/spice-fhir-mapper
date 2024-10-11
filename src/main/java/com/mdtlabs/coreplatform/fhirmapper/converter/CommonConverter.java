@@ -1126,15 +1126,14 @@ public class CommonConverter {
      * </p>
      *
      * @param requestOrgId     The id of the requesting organization
-     * @param referredOrgId    The id of the referred organization
      * @param userId           The id of the practitioner
      * @param referredReason   It contains the reason to why this patient is referred
      * @param date             referred date time
      *
      * @return ServiceRequest FHIR entity
      */
-    public ServiceRequest createServiceRequest(String requestOrgId, String referredOrgId,
-                                               String userId, String referredReason, Date date) {
+    public ServiceRequest createServiceRequest(String requestOrgId, String userId,
+                                               String referredReason, Date date) {
         ServiceRequest serviceRequest = new ServiceRequest();
         serviceRequest.addIdentifier()
                 .setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
@@ -1152,10 +1151,6 @@ public class CommonConverter {
         serviceRequest.addPerformer(new Reference(
                 StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
                         Constants.FORWARD_SLASH, userId)));
-        // Add referred organization
-        serviceRequest.addPerformer(new Reference(
-                StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                        Constants.FORWARD_SLASH, referredOrgId)));
         return serviceRequest;
     }
 }

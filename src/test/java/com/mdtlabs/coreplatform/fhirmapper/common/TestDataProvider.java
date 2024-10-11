@@ -1193,7 +1193,6 @@ public class TestDataProvider {
        ScreeningLogRequestDTO screeningLogRequestDTO = new ScreeningLogRequestDTO();
        screeningLogRequestDTO.setBioData(getBioData());
        screeningLogRequestDTO.setSiteId(TestConstants.ONE);
-       screeningLogRequestDTO.setReferredSiteId(TestConstants.ONE);
        screeningLogRequestDTO.setBioMetrics(getBioMetricsDTO());
        screeningLogRequestDTO.setBpLog(getBpLogRequest());
        screeningLogRequestDTO.setGlucoseLog(getGlucoseLogRequest());

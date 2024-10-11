@@ -5,6 +5,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Appointment.AppointmentParticipantComponent;
@@ -64,11 +65,13 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         this.restApiUtil = restApiUtil;
     }
 
-    private static final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?status=active&contributor=RelatedPerson/%s";
-    private static final String GET_CAREPLAN_BY_PATIENT = "CarePlan?status=active&subject=%s";
-    private static final String GET_CAREPLAN_BY_ID = "CarePlan?_id=%s";
-    private static final String GET_APPOINTMENT_BY_IDS = "Appointment?_id=%s";
-    private static final String GET_PREGNANCY_DETAILS = "Observation?performer=RelatedPerson/%s&code:text=%s&_sort=-_lastUpdated&_count=1";
+    private final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?status=active&contributor=RelatedPerson/%s";
+    private final String GET_CAREPLAN_BY_PATIENT = "CarePlan?status=active&subject=%s";
+    private final String GET_CAREPLAN_BY_ID = "CarePlan?_id=%s";
+    private final String GET_APPOINTMENT_BY_IDS = "Appointment?_id=%s";
+    private final String GET_APPOINTMENT_BY_RELATED_PERSON_ID =
+            "Appointment?identifier=" + FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER + "&related-person=%s";
+    private final String GET_PREGNANCY_DETAILS = "Observation?performer=RelatedPerson/%s&code:text=%s&_sort=-_lastUpdated&_count=1";
 
     /**
      * {@inheritDoc}
@@ -172,25 +175,26 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     /**
      * Create appointment for patient.
      * 
-     * @param assesementType
+     * @param assessmentType
      * @param nextVisitDate
-     * @param memeberRef
+     * @param memberRef
      * @param patientRef
-     * @param transcationBundle
+     * @param transactionBundle
      * @param provenance
      * @return appointment url
      */
-    private String createAppointment(String assesementType, Date nextVisitDate, String memeberRef, String patientRef, Bundle transcationBundle,
+    private String createAppointment(String assessmentType, Date nextVisitDate, String memberRef, String patientRef,
+                               Bundle transactionBundle,
             ProvenanceDTO provenance) {
         String uuid =  fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         String url = StringUtil.concatString(String.valueOf(ResourceType.Appointment), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
         Appointment appointment = new Appointment();
-        appointment.addIdentifier().setSystem(FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL).setValue(assesementType);
+        appointment.addIdentifier().setSystem(FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL).setValue(assessmentType);
         appointment.setStatus(AppointmentStatus.PROPOSED);
         appointment.setCreated(new Date());
         AppointmentParticipantComponent participantComponent = new AppointmentParticipantComponent();
-        participantComponent.setActor(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memeberRef));
+        participantComponent.setActor(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberRef));
         appointment.addParticipant(participantComponent);
         if (Objects.nonNull(patientRef)) {
             participantComponent = new AppointmentParticipantComponent();
@@ -198,8 +202,24 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             appointment.addParticipant(participantComponent);
         }
         appointment.setStart(nextVisitDate);
-        fhirUtils.setBundle(url, fullUrl, HTTPVerb.POST, appointment, transcationBundle, provenance);
+        fhirUtils.setBundle(url, fullUrl, HTTPVerb.POST, appointment, transactionBundle, provenance);
         return fullUrl;
+
+    }
+
+    public void updateAppointment(Appointment appointment, Bundle transactionBundle, ProvenanceDTO provenance,
+                                   Date toUpdateDate, String patientRef) {
+        appointment.setStart(toUpdateDate);
+        if (Objects.nonNull(patientRef)
+                && !appointment.getParticipant().isEmpty()
+                && appointment.getParticipant().size() <= Constants.ONE) {
+            AppointmentParticipantComponent participantComponent = new AppointmentParticipantComponent();
+            participantComponent.setActor(fhirUtils.getReferenceUrl(ResourceType.Patient, patientRef));
+            appointment.addParticipant(participantComponent);
+        }
+        fhirUtils.setBundle(StringUtil.concatString(ResourceType.Appointment.toString(), Constants.FORWARD_SLASH, appointment.getIdPart()),
+                        Constants.EMPTY_SPACE,
+                        HTTPVerb.PUT, appointment, transactionBundle, provenance);
 
     }
 
@@ -226,7 +246,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         }
         fhirUtils.setBundle(StringUtil.concatString(ResourceType.CarePlan.toString(), Constants.FORWARD_SLASH, carePlan.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, carePlan.getIdPart()),
-                        Bundle.HTTPVerb.PUT, carePlan, transactioBundle, provenance);
+                        HTTPVerb.PUT, carePlan, transactioBundle, provenance);
         if (appointments.isEmpty()) {
             Bundle appointmentBundle = restApiUtil.getBatchRequest(String.format(GET_APPOINTMENT_BY_IDS, String.join(Constants.COMMA, appointments)));
             if (!appointmentBundle.getEntry().isEmpty()) {
@@ -235,7 +255,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                     appointment.setStatus(AppointmentStatus.NULL);
                     fhirUtils.setBundle(StringUtil.concatString(ResourceType.Appointment.toString(), Constants.FORWARD_SLASH, appointment.getIdPart()),
                         Constants.EMPTY_SPACE,
-                        Bundle.HTTPVerb.PUT, appointment, transactioBundle, provenance);
+                        HTTPVerb.PUT, appointment, transactioBundle, provenance);
                 });
             }
         }
@@ -356,7 +376,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             }
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.CarePlan.toString(), Constants.FORWARD_SLASH, carePlan.getIdPart()),
                         Constants.EMPTY_SPACE,
-                        Bundle.HTTPVerb.PUT, carePlan, transactionBundle, treatmentplan.getProvenance());
+                        HTTPVerb.PUT, carePlan, transactionBundle, treatmentplan.getProvenance());
 
         } else {
             List<FrequencyDTO> frequencies = treatmentplan.getMedicalReviewFrequncies();
@@ -368,8 +388,38 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     /**
      * {@inheritDoc}
      */
+    public void createOrUpdateAppointment(String assessmentType,
+                                          Date nextVisitDate,
+                                          String memberRef,
+                                          String patientRef,
+                                          Bundle transactionBundle,
+                                          ProvenanceDTO provenance) {
+        if (Objects.isNull(transactionBundle)) {
+            transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
+        }
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_APPOINTMENT_BY_RELATED_PERSON_ID,
+                Constants.FREQUNCY_TYPE_VALUE_MAP.get(Constants.FREQUENCY_MEDICAL_REVIEW), memberRef));
+        if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            createAppointment(assessmentType, nextVisitDate, memberRef, patientRef, transactionBundle, provenance);
+        } else {
+            Appointment appointment = null;
+            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+                if (entry.getResource() instanceof Appointment) {
+                    appointment = (Appointment) entry.getResource();
+                }
+            }
+            if (Objects.nonNull(appointment)) {
+                updateAppointment(appointment, transactionBundle, provenance, nextVisitDate, patientRef);
+            }
+        }
+        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     public TreatmentPlanResponseDTO getPatientTreatmentPlanDetails(RequestDTO request) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_BY_PATIENT, request.getPatientReference()));
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_PLAN_MEMBER, request.getMemberReference()));
         TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
         if (!bundle.getEntry().isEmpty()) {
             CarePlan carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();

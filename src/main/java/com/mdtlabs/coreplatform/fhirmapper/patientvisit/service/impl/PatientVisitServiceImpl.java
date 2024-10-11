@@ -37,11 +37,11 @@ import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitServ
 @Service
 public class PatientVisitServiceImpl implements PatientVisitService {
 
-    private FhirUtils fhirUtils;
+    private final FhirUtils fhirUtils;
 
-    private RestApiUtil restApiUtil;
+    private final RestApiUtil restApiUtil;
 
-    private EncounterConverter encounterConverter;
+    private final EncounterConverter encounterConverter;
 
     @Autowired
     public PatientVisitServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, EncounterConverter encounterConverter) {
@@ -58,7 +58,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
     /**
      * {@inheritDoc}
      */
-    public Map<String, String> createPatientVisit(PatientVisitDTO patientVisit) {
+    public Map<String, Object> createPatientVisit(PatientVisitDTO patientVisit) {
         
         Bundle bundle = restApiUtil.getBatchRequest(String.format(VISIT_ENCOUNTER, patientVisit.getMemberReference(), 
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, DateUtil.getStartOfDay().toInstant().toString(), DateUtil.getEndOfDay().toInstant().toString()));
@@ -86,7 +86,8 @@ public class PatientVisitServiceImpl implements PatientVisitService {
 
         } else {
             Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
-            return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, encounter.getIdPart());
+            return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, encounter.getIdPart(),
+                    Constants.INITIAL_REVIEWED, getPatientMedicalReviewStatus(patientVisit.getMemberReference()));
         }   
     } 
 

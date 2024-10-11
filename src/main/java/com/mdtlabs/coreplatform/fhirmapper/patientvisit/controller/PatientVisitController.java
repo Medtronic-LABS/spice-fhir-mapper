@@ -34,7 +34,7 @@ public class PatientVisitController {
      * @return Map<String, String>
      */
     @PostMapping("/create")
-    public Map<String, String> createOrUpdatePatientVisit(@RequestBody PatientVisitDTO patientVisit) {
+    public Map<String, Object> createOrUpdatePatientVisit(@RequestBody PatientVisitDTO patientVisit) {
         return patientVisitService.createPatientVisit(patientVisit);
     }
 }

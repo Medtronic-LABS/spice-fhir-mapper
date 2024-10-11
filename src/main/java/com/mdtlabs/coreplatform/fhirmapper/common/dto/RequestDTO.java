@@ -77,6 +77,8 @@ public class RequestDTO {
 
     private String memberId;
 
+    private String memberReference;
+
     private String childId;
 
     private String neonateId;

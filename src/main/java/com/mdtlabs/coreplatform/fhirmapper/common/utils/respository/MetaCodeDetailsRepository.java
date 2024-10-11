@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils.respository;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -17,4 +19,6 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetail
  */
 @Repository
 public interface MetaCodeDetailsRepository extends JpaRepository<MetaCodeDetails, Long> {
+
+    List<MetaCodeDetails> findAllByIsActiveTrueAndIsDeletedFalse();
 }

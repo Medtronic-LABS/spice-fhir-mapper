@@ -597,7 +597,7 @@ public class FhirAssessmentMapper {
         }
         if (encounterDetails.isDispensed()) {
             if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL))) {
-                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.DISPENSED.toLowerCase());
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.PRESCRIPTION_DISPENSED);
             }
         }
 
@@ -1262,7 +1262,7 @@ public class FhirAssessmentMapper {
                     .setValue(prescriptionRequest.getMedicationId());
             medicationRequest.getMedicationReference().setDisplay(prescriptionRequest.getMedicationName());
         }
-        updateIdentifier(medicationRequest, Constants.PRESCRIBED.toLowerCase());
+        updateIdentifier(medicationRequest, Constants.PRESCRIBED);
         medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.ACTIVE);
         medicationRequest.setAuthoredOn(prescriptionRequest.getPrescribedSince());
         Dosage dosage = new Dosage();
@@ -1327,7 +1327,7 @@ public class FhirAssessmentMapper {
         setMedicationDispenseIdentitifer(medicationDispense, medicationRequest, prescriptionRequest);
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.COMPLETED);
         medicationDispense.setDosageInstruction(medicationRequest.getDosageInstruction());
-        medicationDispense.setMedication(medicationDispense.getMedication());
+        medicationDispense.setMedication(medicationRequest.getMedication());
         medicationDispense.setAuthorizingPrescription(List.of(new Reference(
                 String.format(FhirConstants.MEDICATION_REQUEST_ID, medicationRequest.getIdPart()))));
         medicationDispense.setSubject(medicationRequest.getSubject());
@@ -1373,7 +1373,7 @@ public class FhirAssessmentMapper {
         if (filledDays == prescripedDays) {
             medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.COMPLETED);
         }
-        updateIdentifier(medicationRequest, Constants.DISPENSED.toLowerCase());
+        updateIdentifier(medicationRequest, Constants.PRESCRIPTION_DISPENSED);
         return medicationRequest;
     }
 
@@ -1393,6 +1393,7 @@ public class FhirAssessmentMapper {
                 }
         );
     }
+
     /**
      * <p>
      * Sets FHIR dosage details based on given prescription details
@@ -1415,7 +1416,7 @@ public class FhirAssessmentMapper {
         if (Objects.nonNull(prescriptionRequest.getDosageUnitName()) &&
                 Objects.nonNull(prescriptionRequest.getDosageUnitValue())) {
             Quantity quantity = new Quantity();
-            quantity.setValue(Long.valueOf(prescriptionRequest.getDosageUnitValue()));
+            quantity.setValue(Double.valueOf(prescriptionRequest.getDosageUnitValue()));
             quantity.setUnit(prescriptionRequest.getDosageUnitName());
             dosageDoseAndRateComponent.setDose(quantity);
         }

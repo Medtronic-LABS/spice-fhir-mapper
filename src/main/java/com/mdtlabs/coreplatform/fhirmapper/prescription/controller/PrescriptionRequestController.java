@@ -131,7 +131,12 @@ public class PrescriptionRequestController {
      */
     @PostMapping("/prescribed-details")
     public PrescriptionHistoryDTO getPrescribedDetails(@RequestBody RequestDTO requestDTO) {
-        return prescriptionRequestService.getPrescribedDetails(requestDTO);
+        if (Objects.nonNull(requestDTO.getRequestFrom())
+            && requestDTO.getRequestFrom().equalsIgnoreCase(Constants.AFRICA)) {
+            return prescriptionRequestService.getNcdPrescribedDetails(requestDTO);
+        } else {
+            return prescriptionRequestService.getPrescribedDetails(requestDTO);
+        }
     }
 
     /**

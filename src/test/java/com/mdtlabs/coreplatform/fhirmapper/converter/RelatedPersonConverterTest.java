@@ -42,7 +42,7 @@ class RelatedPersonConverterTest {
         when(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())).thenReturn(new HumanName());
         RelatedPerson response = relatedPersonConverter.createRelatedPerson(relatedPerson, bioDataDTO, bioMetricsDTO, new Date(),
-                TestConstants.TEXT);
+                TestConstants.TEXT, TestConstants.TEXT, TestConstants.TEXT);
         Assertions.assertNotNull(response);
     }
 
@@ -61,7 +61,7 @@ class RelatedPersonConverterTest {
         when(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())).thenReturn(new HumanName());
         RelatedPerson response = relatedPersonConverter.createRelatedPerson(relatedPerson, bioDataDTO, bioMetricsDTO, new Date(),
-                TestConstants.TEXT);
+                TestConstants.TEXT, TestConstants.TEXT, TestConstants.TEXT);
         Assertions.assertNotNull(response);
     }
 }

@@ -77,8 +77,19 @@ public class RegistrationServiceImpl implements RegistrationService {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         RelatedPerson member = createMember(request, bundle);
         Patient patient = createPatient(request, member,bundle);
+        linkPatientToRelatedPerson(member, request);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));  
         return constructResponse(patient, request);
+    }
+
+    /**
+     * Links a patient to a related person
+     *
+     * @param relatedPerson
+     * @param request
+     */
+    private void linkPatientToRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request) {
+        relatedPerson.setPatient(new Reference(request.getPatientId()));
     }
 
     /**
@@ -89,7 +100,10 @@ public class RegistrationServiceImpl implements RegistrationService {
         String url =String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue());
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (!bundle.getEntry().isEmpty()) {
-            throw new Validation(4000);
+            RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
+            if(relatedPerson.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
+                throw new Validation(4000);
+            }
         }
         return null;
     }
@@ -121,6 +135,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                         StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
                         Bundle.HTTPVerb.PUT, patient, transcationBundle, request.getProvenance());
             member.setIdentifier(patient.getIdentifier());
+            request.setPatientId(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
             return patient;
         } else{
             Patient patient = new Patient();
@@ -130,6 +145,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             mapPatient(patient, request);
             createCoverage(request, fullUrl, transcationBundle);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transcationBundle, request.getProvenance());
+            request.setPatientId(url);
             return patient;
         }
     }
@@ -304,16 +320,14 @@ public class RegistrationServiceImpl implements RegistrationService {
     /**
      * Adds identifies for patient.
      * 
-     * @param patient
+     * @param identifiers
      * @param request
      */
     private void updateIdentifiers(List<Identifier> identifiers, EnrollmentRequestDTO request) {
         Map<String, Identifier> identifierMap = new HashMap<>();
-        identifiers.stream().forEach(identifier -> {
-            identifierMap.put(identifier.getSystem(), identifier);
-        });
+        identifiers.forEach(identifier -> identifierMap.put(identifier.getSystem(), identifier));
         if (!StringUtils.isEmpty(request.getBioData().getIdentityType())) {
-            if (identifierMap.keySet().contains(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
                 identifierMap.get(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL).setValue(request.getBioData().getIdentityType());
             } else {
                 identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
@@ -321,7 +335,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
         }
         if (!StringUtils.isEmpty(request.getBioData().getIdentityValue())) {
-            if (identifierMap.keySet().contains(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
                 identifierMap.get(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID).setValue(request.getBioData().getIdentityValue());
             } else {
                 identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
@@ -330,7 +344,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
         if (!Objects.isNull(request.getBioData().getVillage()) && !Objects.isNull(request.getBioData().getVillage().getId())) {
 
-            if (identifierMap.keySet().contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                 identifierMap.get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(request.getBioData().getVillage().getId().toString());
             } else {
                 identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
@@ -338,18 +352,38 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
         }
         if (!StringUtils.isEmpty(request.getVirtualId())) {
-            if (identifierMap.keySet().contains(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
                 identifierMap.get(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL).setValue(request.getVirtualId());
             } else {
                 identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
                     .setValue(request.getVirtualId()));
             }
         }
-        if (identifierMap.keySet().contains(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+        if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
             identifierMap.get(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(Constants.ENROLLED);
         } else {
             identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                 .setValue(Constants.ENROLLED));
+        }
+        if (Objects.nonNull(request.getBioData())
+                && Objects.nonNull(request.getBioData().getCountry())
+                && Objects.nonNull(request.getBioData().getCountry().getId())) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL).setValue(
+                        request.getBioData().getCountry().getId().toString());
+            } else {
+                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)
+                        .setValue(request.getBioData().getCountry().getId().toString()));
+            }
+        }
+        if (Objects.nonNull(request.getHealthFacilityFhirId())) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL).setValue(
+                        request.getHealthFacilityFhirId());
+            } else {
+                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)
+                        .setValue(request.getHealthFacilityFhirId()));
+            }
         }
     }
 }

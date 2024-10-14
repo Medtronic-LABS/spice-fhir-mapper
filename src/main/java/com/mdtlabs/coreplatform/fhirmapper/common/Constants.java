@@ -499,6 +499,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String PRESCRIPTION_DISPENSE_ENCOUNTER_LIST_QUERY = "Encounter?part-of=Encounter/%s&subject=Patient/%s&identifier=%s&_sort=-_lastUpdated";
     public static final String PRESCRIPTION_DISPENSE_HISTORY = "MedicationDispense?context=%s&_sort=-_id";
+    public static final String PRESCRIPTION_PRESCRIBED_HISTORY = "MedicationRequest?encounter=%s&_sort=-_id";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s&_revinclude=Observation:performer&_count=1&_revinclude=QuestionnaireResponse:source&_revinclude=Patient:link";
@@ -597,6 +598,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "&clinical-status:code=active&_count=9999";
 
     public static final String PRESCRIBED = "Prescribed";
+    public static final String PRESCRIPTION_DISPENSED = "Dispensed";
     public static final String PRESCRIPTION = "Prescription";
     public static final String INVESTIGATED = "Investigated";
     public static final String EVERYTHING = "$everything";
@@ -715,10 +717,19 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_VIRTUAL_ID = "virtual-id";
     public static final String SP_PHONE = "phone-search";
     public static final String SP_RELATED_PERSON = "related-person";
+    public static final String SP_PATIENT_STATUS = "patient-status";
+    public static final String SP_PATIENT_REFERRED = "is-patient-referred";
     public static final String ACCURATE = "accurate";
     public static final String CO = "co";
+    public static final String NE = "ne";
+    public static final String EQ = "eq";
     public static final String COLON = ":";
     public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
+    public static final String ROLE_NUTRITIONIST = "NUTRITIONIST";
+    public static final String NUTRITION_LIFESTYLE = "nutritionLifestyle";
+    public static final String STRING_FORMAT_SPECIFIER = "%s";
+    public static final String NOT = "not";
+    public static final String INITIAL_REVIEWED = "initialReviewed";
 
     public static final String CONFIRMED = "confirmed";
     public static final String SUBSTANCE_DISORDER = "Substance Disorder";
@@ -858,6 +869,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
     public static final String ASSESSMENT_START_DATE = "assessmentStartDate";
     public static final String ASSESSMENT_END_DATE = "assessmentEndDate";
+
+    // other
+    public static final String MT_PATIENTS = "my_patients";
 
     private Constants() {
 

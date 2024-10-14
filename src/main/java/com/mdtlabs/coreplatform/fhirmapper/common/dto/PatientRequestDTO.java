@@ -52,4 +52,5 @@ public class PatientRequestDTO {
 
     private PatientSortDTO sort;
 
+    private String countryId;
 }

@@ -28,10 +28,13 @@ import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -65,7 +68,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     private static final String GET_CAREPLAN_BY_PATIENT = "CarePlan?status=active&subject=%s";
     private static final String GET_CAREPLAN_BY_ID = "CarePlan?_id=%s";
     private static final String GET_APPOINTMENT_BY_IDS = "Appointment?_id=%s";
-    private static final String GET_PREGNANCY_DETAILS = "Observation?performer=RelatedPerson/%s&identifier%s|%s";
+    private static final String GET_PREGNANCY_DETAILS = "Observation?performer=RelatedPerson/%s&code:text=%s&_sort=-_lastUpdated&_count=1";
 
     /**
      * {@inheritDoc}
@@ -277,33 +280,44 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * @param frequencyByRisk
      */
     private void createPregnancyFrequecy(TreatmentPlanDTO treatmentPlan, List<FrequencyDTO> frequencyByRisk) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_PREGNANCY_DETAILS, treatmentPlan.getMemberReference(), "", ""));
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_PREGNANCY_DETAILS,
+                treatmentPlan.getMemberReference(), FhirConstants.PREGNANCY));
 
         if (!bundle.getEntry().isEmpty()) {
             Observation pregancyObservation = (Observation) bundle.getEntry().getFirst().getResource();
-            Date lastMenstrualDate = pregancyObservation.getValueDateTimeType().getValue();
-            int gestationalWeeks = DateUtil.getWeeks(lastMenstrualDate);
-            if (gestationalWeeks >= 4 && gestationalWeeks <= 40) {
+            Date lastMenstrualDate = null;
+            for (Observation.ObservationComponentComponent observationComponent : pregancyObservation.getComponent()) {
+                MetaCodeDetails pregnancyMetaCodeDetails =
+                        fhirUtils.getCodeDetails().get(MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY);
+                if (Objects.nonNull(pregnancyMetaCodeDetails) &&
+                        pregnancyMetaCodeDetails.getName().equals(observationComponent.getCode().getText())) {
+                    lastMenstrualDate = observationComponent.getValueDateTimeType().getValue();
+                }
+            }
 
-                List<FrequencyDTO> defaultFrequencies = treatmentPlan.getFrequencies().stream()
-                        .filter(frequency -> frequency.getType().equals(Constants.TREATMENT_PLAN_DEFAULT)).toList();
+            if (Objects.nonNull(lastMenstrualDate)) {
+                int gestationalWeeks = DateUtil.getWeeks(lastMenstrualDate);
+                if (gestationalWeeks >= 4 && gestationalWeeks <= 40) {
+                    List<FrequencyDTO> defaultFrequencies = treatmentPlan.getFrequencies().stream()
+                            .filter(frequency -> frequency.getType().equals(Constants.TREATMENT_PLAN_DEFAULT)).toList();
 
-                List<String> treatmentPlans = Constants.PREGNANCY_TREATMENT_PLANS.entrySet().stream()
-                        .filter(plan -> plan.getValue().contains(gestationalWeeks))
-                        .map(Map.Entry::getKey).toList();
-                List<FrequencyDTO> medicalReviewFrequencies = defaultFrequencies.stream().filter(frequency -> frequency
-                        .getName().equals(treatmentPlan.isPregnancyAnc() ? Constants.EVERY_TWO_WEEKS : treatmentPlans.get(0)))
-                        .toList();
-                frequencyByRisk.removeIf(
-                        frequency -> frequency.getType().equalsIgnoreCase(Constants.FREQUENCY_MEDICAL_REVIEW));
-                medicalReviewFrequencies.get(0).setType(Constants.FREQUENCY_MEDICAL_REVIEW);
-                frequencyByRisk.add(medicalReviewFrequencies.get(0));
-                ModelMapper mapper = new ModelMapper();
-                List<FrequencyDTO> choFrequencies = defaultFrequencies.stream()
-                        .filter(frequency -> frequency.getName().equals(Constants.EVERY_ONE_MONTH)).toList();
-                FrequencyDTO choFrequency = mapper.map(choFrequencies.get(0), FrequencyDTO.class);
-                choFrequency.setType(Constants.FREQUENCY_CHO_CHECK);
-                frequencyByRisk.add(choFrequency);                
+                    List<String> treatmentPlans = Constants.PREGNANCY_TREATMENT_PLANS.entrySet().stream()
+                            .filter(plan -> plan.getValue().contains(gestationalWeeks))
+                            .map(Map.Entry::getKey).toList();
+                    List<FrequencyDTO> medicalReviewFrequencies = defaultFrequencies.stream().filter(frequency -> frequency
+                                    .getName().equals(treatmentPlan.isPregnancyAnc() ? Constants.EVERY_TWO_WEEKS : treatmentPlans.get(0)))
+                            .toList();
+                    frequencyByRisk.removeIf(
+                            frequency -> frequency.getType().equalsIgnoreCase(Constants.FREQUENCY_MEDICAL_REVIEW));
+                    medicalReviewFrequencies.get(0).setType(Constants.FREQUENCY_MEDICAL_REVIEW);
+                    frequencyByRisk.add(medicalReviewFrequencies.get(0));
+                    ModelMapper mapper = new ModelMapper();
+                    List<FrequencyDTO> choFrequencies = defaultFrequencies.stream()
+                            .filter(frequency -> frequency.getName().equals(Constants.EVERY_ONE_MONTH)).toList();
+                    FrequencyDTO choFrequency = mapper.map(choFrequencies.get(0), FrequencyDTO.class);
+                    choFrequency.setType(Constants.FREQUENCY_CHO_CHECK);
+                    frequencyByRisk.add(choFrequency);
+                }
             }
         }
     }

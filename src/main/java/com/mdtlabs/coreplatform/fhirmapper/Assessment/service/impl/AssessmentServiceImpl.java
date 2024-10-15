@@ -213,19 +213,27 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     public AssessmentDTO createNcdAssessment(AssessmentDTO assessmentDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        String url = String.format(Constants.GET_MEMBER_ID, assessmentDTO.getRelatedPersonFhirId());
+        String url = String.format(Constants.GET_MEMBER_ID, assessmentDTO.getMemberReference());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         ProvenanceDTO provenanceDTO = assessmentDTO.getEncounter().getProvenance();
         provenanceDTO.setModifiedDate(assessmentDTO.getAssessmentTakenOn());
         fhirUtils.initiateCodesMap();
         Patient patient = null;
-        if (Objects.isNull(assessmentDTO.getPatientId())) {
+        if (Objects.isNull(assessmentDTO.getPatientReference())) {
             patient = createPatient(assessmentDTO, patient);
+            relatedPerson.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                    identifier.setValue(FhirConstants.ENROLLED);
+                }
+            });
+            fhirUtils.setBundle(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
+                    Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
         } else {
             patient = restApiUtil.getPatientById(
                     StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
-                            assessmentDTO.getPatientId()));
+                            assessmentDTO.getPatientReference()));
         }
         Location location = createLocation(assessmentDTO);
 
@@ -380,7 +388,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             }
         }
         if (Objects.nonNull(relatedPerson)) {
-            assessmentDTO.setRelatedPersonFhirId(relatedPerson.getIdPart());
+            assessmentDTO.setMemberReference(relatedPerson.getIdPart());
         }
     }
 
@@ -400,10 +408,8 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         if (Objects.nonNull(assessmentDTO.getRiskLevel())) {
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_LEVEL, assessmentDTO.getRiskLevel());
-                    riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_LEVEL,
-                    assessmentDTO.getRiskLevel());
         }
-        if (Objects.nonNull(assessmentDTO.getRiskMessage())) {
+        if (Objects.nonNull(assessmentDTO.getRiskMessage()) && !StringUtil.isBlank(assessmentDTO.getRiskMessage())) {
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_MESSAGE, assessmentDTO.getRiskMessage());
         }
         if (Objects.nonNull(assessmentDTO.getCvdRiskScore())) {
@@ -440,7 +446,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         if (Objects.nonNull(assessmentDTO.getGad7())) {
             riskDetailsRequestDTO.getRiskDetails()
-                    .put(FhirConstants.PHQ9_RISK_LEVEL, assessmentDTO.getPhq9().getRiskLevel());
+                    .put(FhirConstants.GAD7_RISK_LEVEL, assessmentDTO.getGad7().getRiskLevel());
         }
         if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
             observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,
@@ -550,6 +556,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Boolean.TRUE.equals(assessmentDTO.getIsReferAssessment())) {
             patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
                     assessmentDTO.getBioMetrics(), assessmentDTO.getDateOfBirth());
+            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                    .setValue(FhirConstants.ENROLLED);
             patient.setManagingOrganization(new
                     Reference(String.format(FhirConstants.ORGANIZATION_ID,
                     assessmentDTO.getEncounter().getProvenance().getOrganizationId())));

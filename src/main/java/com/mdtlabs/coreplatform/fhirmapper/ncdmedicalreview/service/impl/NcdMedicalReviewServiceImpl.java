@@ -246,7 +246,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         PatientStatusDTO patientStatusDTO = constructPatientDiagnosis(exisitingPatientDiagnosis); 
         if (!Objects.isNull(request.getInitialMedicalReview().getDiagnosis())){
             request.getInitialMedicalReview().getDiagnosis().setProvenance(request.getProvenance());
-            request.getInitialMedicalReview().getDiagnosis().setPatientId(request.getPatientReference());
+            request.getInitialMedicalReview().getDiagnosis().setPatientReference(request.getPatientReference());
             request.getInitialMedicalReview().getDiagnosis().setEncounterReference(request.getEncounterReference());
             createPatientDiagnosis(exisitingPatientDiagnosis, request.getInitialMedicalReview().getDiagnosis() , transactionBundle);
         }
@@ -437,7 +437,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             observation.setComponent(componentComponents);
             String observationUrl =  addObservationToBundle(observation, bundle, request.getProvenance());
             currentMedicationDetails.getMedications().stream().forEach(medication -> {
-                MedicationStatement medicationStatement = createMedicationStatement(medication, MetaCodeConstants.CURRUNT_MEDICATION, request, bundle);
+                MedicationStatement medicationStatement = createMedicationStatement(medication.getValue(), MetaCodeConstants.CURRUNT_MEDICATION, request, bundle);
                 medicationStatement.addReasonReference(fhirUtils.getReferenceUrl(ResourceType.Observation, observationUrl));
             });
         }
@@ -740,11 +740,11 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             });         
         } else {
             Condition condition =  patientStatusConverter.createHypertensionStatus(patientStatusDTO, null);
-            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientId()));
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientReference()));
             condition.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, patientStatusDTO.getEncounterReference()));
             transcationCondition.add(condition);
             condition = patientStatusConverter.createDiabetesStatus(patientStatusDTO, null);
-            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientId()));
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientReference()));
             condition.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, patientStatusDTO.getEncounterReference()));
             transcationCondition.add(condition);
         }

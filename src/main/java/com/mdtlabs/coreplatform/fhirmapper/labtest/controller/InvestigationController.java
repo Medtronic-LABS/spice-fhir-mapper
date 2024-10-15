@@ -47,7 +47,7 @@ public class InvestigationController {
      */
     @PostMapping("/create")
     public Map<String, String> createOrUpdateInvestigation(@RequestBody LabTestRequestDTO labTestRequestDTO) {
-        if (Objects.nonNull(labTestRequestDTO.getType()) && labTestRequestDTO.getType().equals(Constants.NCD)) {
+        if (Objects.nonNull(labTestRequestDTO.getRequestFrom()) && labTestRequestDTO.getRequestFrom().equals(Constants.AFRICA)) {
             return investigationService.createOrUpdateNcdInvestigation(labTestRequestDTO);
         }
         return investigationService.createOrUpdateInvestigation(labTestRequestDTO);
@@ -89,7 +89,12 @@ public class InvestigationController {
      */
     @PostMapping("/history-list")
     public LabTestHistoryDTO getInvestigatedDetails(@RequestBody RequestDTO requestDTO) {
-        return investigationService.getInvestigatedDetails(requestDTO);
+        if (Objects.nonNull(requestDTO.getRequestFrom())
+                && requestDTO.getRequestFrom().equalsIgnoreCase(Constants.AFRICA)) {
+            return investigationService.getNcdInvestigatedDetails(requestDTO);
+        } else {
+            return investigationService.getInvestigatedDetails(requestDTO);
+        }
     }
 
     /**

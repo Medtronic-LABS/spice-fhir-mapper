@@ -76,7 +76,7 @@ public class MentalHealthServiceImplTest {
     void createMentalHealth() {
         AssessmentDTO request = TestDataProvider.getAssessmentDTO();
         request.setPhq9(TestDataProvider.getMentalHealthRequest());
-        request.setRelatedPersonFhirId(TestConstants.ONE.toString());
+        request.setMemberReference(TestConstants.ONE.toString());
         request.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
         request.setId(TestConstants.ENCOUNTER_REFERENCE);
         request.setAssessmentTakenOn(new Date());
@@ -90,10 +90,10 @@ public class MentalHealthServiceImplTest {
         ResponseEntity<FhirResponseDTO> response = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         Bundle bundle = new Bundle();
         String bundleDto = "";
-        String url = String.format(Constants.GET_MEMBER_ID, request.getRelatedPersonFhirId());
+        String url = String.format(Constants.GET_MEMBER_ID, request.getMemberReference());
         HttpHeaders headers = new HttpHeaders();
         bundle.addEntry()
-                .setFullUrl(request.getRelatedPersonFhirId())
+                .setFullUrl(request.getMemberReference())
                 .setResource(relatedPerson)
                 .getRequest()
                 .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))

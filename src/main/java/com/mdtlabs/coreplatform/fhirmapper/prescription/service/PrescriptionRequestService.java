@@ -125,4 +125,14 @@ public interface PrescriptionRequestService {
      * @return List<PrescriptionDTO> list of PrescriptionDTO
      */
     List<PrescriptionDTO> getDispenseHistory(RequestDTO requestDTO);
+
+    /**
+     * <p>
+     * Gets Prescription count of a patient.
+     * </p>
+     *
+     * @param request {@link RequestDTO} - request data with patient ID
+     * @return {@link Integer} count of Prescription.
+     */
+    Integer getPrescriptionCount(RequestDTO request);
 }

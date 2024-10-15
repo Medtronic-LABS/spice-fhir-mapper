@@ -373,6 +373,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ACTIVE = "active";
     public static final String PRELIMINARY = "preliminary";
     public static final String FINAl = "final";
+    public static final String AMENDED = "amended";
     public static final String DRAFT = "draft";
     public static final String META = "meta";
     public static final String POST = "POST";
@@ -592,6 +593,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
             "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
+    public static final String GET_OBSERVATION_COUNT = "Observation?status=%s&identifier=%s&subject=%s&_summary=count";
+
 
     // condition query
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
@@ -855,7 +858,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String RENAL_FUNCTION_TEST = "Renal Function Test";
     public static final String DATE_FORMAT_YYYY_MM_DD = "yyyy-MM-dd";
     public static final Map<String,Integer> INVESTIGATION_INTENSIFICATION_CRITERIA = Map.of(Constants.HBA1C, 90, Constants.LIPID_PROFILE, 365, Constants.RENAL_FUNCTION_TEST, 365);
-
+    public static final String INVESTIGATION_COUNT_BY_PATIENT = "DiagnosticReport?status=%s&subject=%s&identifier=%s&_summary=count";
 
 
 
@@ -872,6 +875,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
     public static final String ASSESSMENT_START_DATE = "assessmentStartDate";
     public static final String ASSESSMENT_END_DATE = "assessmentEndDate";
+
+    public static final String COUNT_PRESCRIPTION_DAYS_COMPLETED = "prescriptionDaysCompletedCount";
+    public static final String COUNT_NON_REVIEWED_TEST = "nonReviewedTestCount";
+    public static final String COUNT_NUTRITION_LIFESTYLE_REVIED = "nutritionLifestyleReviewedCount";
+    public static final String COUNT_PSYCHOLOGY_REVIEWED = "psychologicalCount";
 
     // other
     public static final String MT_PATIENTS = "my_patients";

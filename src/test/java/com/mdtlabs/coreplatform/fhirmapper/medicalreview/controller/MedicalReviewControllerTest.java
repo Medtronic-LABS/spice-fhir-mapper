@@ -2,6 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
@@ -15,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.http.HttpStatus;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
@@ -361,5 +364,21 @@ class MedicalReviewControllerTest {
         //then
         medicalReviewController.updateConfirmDiagnosis(confirmDiagnosisDTO);
         verify(generalMedicalReviewService, atLeastOnce()).updateConfirmDiagnosis(confirmDiagnosisDTO);
+    }
+
+    @Test
+    void testMedicalReviewCount() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+
+        Map<String, Integer> response = Map.of(TestConstants.PRESCRIPTION_DAYS_COMPLETED_COUNT, TestConstants.INT_ONE);
+
+        //when
+        when(generalMedicalReviewService.getMedicalReviewCount(request)).thenReturn(response);
+
+        //then
+        Map<String, Integer> actualResponse = medicalReviewController.getMedicalReviewCount(request);
+        assertNotNull(actualResponse);
+        assertEquals(TestConstants.INT_ONE, actualResponse.get(TestConstants.PRESCRIPTION_DAYS_COMPLETED_COUNT));
     }
 }

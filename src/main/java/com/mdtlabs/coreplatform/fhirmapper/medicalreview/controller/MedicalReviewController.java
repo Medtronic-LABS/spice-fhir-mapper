@@ -486,4 +486,14 @@ public class MedicalReviewController {
     public void createSummary(@RequestBody NCDMedicalReviewDTO request) {
         ncdMedicalReviewService.addOrUpdateNextVisitDate(request);
     }
+
+    /**
+     * Gets medical review count.
+     *
+     * @param request {@link RequestDTO} - request dto
+     */
+    @PostMapping("/count")
+    public Map<String, Integer> getMedicalReviewCount(@RequestBody RequestDTO request) {
+        return generalMedicalReviewService.getMedicalReviewCount(request);
+    }
 }

@@ -86,4 +86,6 @@ public class TestConstants {
     public static final String VIRTUAL_ID = "virtualId";
     public static final String ENROLLED = "ENROLLED";
     public static final String PATIENT_LINK = "RelatedPerson/1234";
+    public static final String PRESCRIPTION_DAYS_COMPLETED_COUNT = "prescriptionDaysCompletedCount";
+    public static final Integer INT_ONE = 1;
 }

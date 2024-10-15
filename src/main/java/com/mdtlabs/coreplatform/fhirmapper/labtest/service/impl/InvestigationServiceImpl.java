@@ -786,4 +786,14 @@ public class InvestigationServiceImpl implements InvestigationService {
         });
         return investigations;
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    public int getLabtestCount(RequestDTO request) {
+        String investigationCountUrl = String.format(Constants.INVESTIGATION_COUNT_BY_PATIENT, Constants.FINAl,
+            request.getPatientReference(), FhirConstants.IS_REVIEW_SYSTEM_URL + Constants.VERTICAL_BAR + Boolean.FALSE);
+        Bundle investigationBundle = restApiUtil.getBatchRequest(investigationCountUrl);
+        return investigationBundle.getTotal();
+    }
 }

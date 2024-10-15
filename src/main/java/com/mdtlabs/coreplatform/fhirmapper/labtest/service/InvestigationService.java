@@ -124,4 +124,15 @@ public interface InvestigationService {
      * @return - Returns patient's lab test history details.
      */
     List<LabTestDTO> getInvestigationByNames(RequestDTO requestDTO, List<String> names);
+
+    /**
+     * <p>
+     * Get total number of active labtest of a patient.
+     * </p>
+     *
+     * @param request {@link RequestDTO} - request object with patient details
+     * @return Labtest count
+     */
+    int getLabtestCount(RequestDTO request);
+
 }

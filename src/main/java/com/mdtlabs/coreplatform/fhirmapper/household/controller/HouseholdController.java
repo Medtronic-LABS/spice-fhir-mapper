@@ -1,9 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.controller;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,9 +12,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
-
-import java.util.List;
 
 /**
  * Controller for managing households and their members within the FHIR mapping system.

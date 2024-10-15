@@ -10,7 +10,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Group;
@@ -29,6 +28,7 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -231,17 +231,9 @@ public class HouseholdServiceImpl implements HouseholdService {
         HealthFacilityRequestDTO healthFacilityDTO =
                 adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
                         CommonUtil.getClient(), healthFacilityRequest);
-        Long sequence = Constants.ZERO_LONG;
-        for (HouseholdMemberSequenceDTO sequenceDTO: getHouseholdMemberSequenceByVillage(sequenceRequest)) {
-            if (sequenceDTO.getUserId().equals(householdMemberDTO.getProvenance().getSpiceUserId().toString())) {
-                sequence = sequenceDTO.getSequence();
-                break;
-            }
-        }
         householdMemberDTO.setPatientId(generatePatientId(Integer.parseInt(healthFacilityDTO.getChiefdom().getCode()),
                 Integer.parseInt(householdMemberDTO.getVillageId()),
-                householdMemberDTO.getProvenance().getSpiceUserId(),
-                sequence));
+                householdMemberDTO.getProvenance().getSpiceUserId()));
     }
 
     /**
@@ -250,14 +242,15 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param chiefdomCode   Chiefdom Code
      * @param villageCode    Village Code
      * @param userId         User Id
-     * @param sequenceNumber Sequence Number
      * @return Patient Id
      */
-    private String generatePatientId(int chiefdomCode, int villageCode, Long userId, Long sequenceNumber) {
+    private String generatePatientId(int chiefdomCode, int villageCode, Long userId) {
+        Long count = adminServiceApiInterface.getMemberSequenceByVillageId(CommonUtil.getAuthToken(),
+                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageCode)));
         return StringUtil.concatString(String.format(Constants.THREE_DIGIT_FORMAT_SPECIFIER, chiefdomCode),
                 String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, villageCode),
                 String.valueOf(userId),
-                String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, sequenceNumber + 1));
+                String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, count));
     }
 
     /**
@@ -274,6 +267,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL,
                 householdMemberDTO.getHouseholdHeadRelationship(),
                 uuid);
+        setPatientId(householdMemberDTO);
         RelatedPerson relatedPerson = fhirMapper.setRelatedPerson(householdMemberDTO, new RelatedPerson());
         fhirUtils.setBundle(url,
                 fullUrl,

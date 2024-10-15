@@ -121,4 +121,8 @@ public class RequestDTO {
         this.type = type;
     }
 
+    public RequestDTO(String patientReference, List<String> diagnosisType) {
+        this.patientReference = patientReference;
+        this.diagnosisType = diagnosisType;
+    }
 }

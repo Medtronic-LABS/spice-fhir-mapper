@@ -885,6 +885,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     // other
     public static final String MT_PATIENTS = "my_patients";
 
+    //Medical review history
+    public static final String GET_LATEST_ENCOUNTER_BY_PERIOD = "Encounter?subject=%s&identifier=%s&identifier=%s&_sort=-date&_count=99999999";
+    public static final String GET_LATEST_ENCOUNTER_BY_IDENTIFIER = "Encounter?subject=%s&identifier=%s&_sort=-date&_count=99999999";
+    public static final String GET_ENCOUNTER_BY_PART_OF = "Encounter?part-of=%s&_sort=part-of&status:not=cancelled";
+    public static final String OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=Observation:encounter&_count=9999999";
+    public static final String REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=%s:encounter&_revinclude=%s:encounter&_revinclude=%s:encounter&_count=9999999";
+
     private Constants() {
 
     }

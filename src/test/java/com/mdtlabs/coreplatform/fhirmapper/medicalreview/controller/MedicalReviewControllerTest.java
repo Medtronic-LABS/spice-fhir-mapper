@@ -32,6 +32,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -380,5 +382,30 @@ class MedicalReviewControllerTest {
         Map<String, Integer> actualResponse = medicalReviewController.getMedicalReviewCount(request);
         assertNotNull(actualResponse);
         assertEquals(TestConstants.INT_ONE, actualResponse.get(TestConstants.PRESCRIPTION_DAYS_COMPLETED_COUNT));
+    }
+
+    @Test
+    void getNCDMedicalReviewHistory() {
+        //given
+        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
+
+        //when
+        when(historyService.getNCDMedicalReviewHistory(medicalReviewRequestDTO)).thenReturn(new NCDMedicalReviewHistoryDTO());
+        //then
+        NCDMedicalReviewHistoryDTO response = medicalReviewController.getNCDMedicalReviewHistory(medicalReviewRequestDTO);
+        assertNotNull(response);
+    }
+
+    @Test
+    void getNCDMedicalReviewSummaryHistory() {
+        //given
+        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
+
+        //when
+        when(historyService.getNCDMedicalReviewSummaryHistory(medicalReviewRequestDTO)).thenReturn(new NCDMedicalReviewHistoryDTO());
+
+        //then
+        NCDMedicalReviewHistoryDTO response = medicalReviewController.getNCDMedicalReviewSummaryHistory(medicalReviewRequestDTO);
+        assertNotNull(response);
     }
 }

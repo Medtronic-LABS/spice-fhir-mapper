@@ -131,8 +131,7 @@ public class PrescriptionRequestController {
      */
     @PostMapping("/prescribed-details")
     public PrescriptionHistoryDTO getPrescribedDetails(@RequestBody RequestDTO requestDTO) {
-        if (Objects.nonNull(requestDTO.getRequestFrom())
-            && requestDTO.getRequestFrom().equalsIgnoreCase(Constants.AFRICA)) {
+        if (Constants.NON_COMMUNITY.equals(SelectedAppTypeContextHolder.get())) {
             return prescriptionRequestService.getNcdPrescribedDetails(requestDTO);
         } else {
             return prescriptionRequestService.getPrescribedDetails(requestDTO);

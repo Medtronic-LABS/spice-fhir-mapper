@@ -1,9 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.service;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.when;
-
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -36,6 +32,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -65,17 +65,16 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServi
 public class HouseholdServiceImplTest {
 
     @Mock
-    FhirUtils fhirUtils;
+    private FhirUtils fhirUtils;
 
     @Mock
-    FhirMapper fhirMapper;
+    private FhirMapper fhirMapper;
 
     @Mock
-    RestApiUtil restApiUtil;
+    private RestApiUtil restApiUtil;
 
     @InjectMocks
-    HouseholdServiceImpl householdService;
-
+    private HouseholdServiceImpl householdService;
 
     @Test
     void createHousehold() {
@@ -440,7 +439,7 @@ public class HouseholdServiceImplTest {
     }
 
     @Test
-    void  newupdateHouseholdMember() {
+    void  updateHouseholdMember() {
         //given
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
 
@@ -591,6 +590,151 @@ public class HouseholdServiceImplTest {
 
         //then
         HouseholdDTO response = householdService.getHouseholdByMemberPatientId(householdMemberDTO.getId(), List.of());
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getHouseholdById() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        Group group = new Group();
+        group.setActive(Boolean.TRUE);
+        group.setType(Group.GroupType.PERSON);
+        group.setActual(Boolean.TRUE);
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(group);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+        List<String> groupIds = List.of(TestConstants.STRING_THREE);
+
+        //when
+        when(restApiUtil.getBatchRequest(
+                String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, groupIds), groupIds.size()))).thenReturn(bundle);
+        doNothing().when(fhirMapper).mapHousehold(new HouseholdDTO(), group);
+
+        //then
+        HouseholdDTO response = householdService.getHouseholdById(TestConstants.STRING_THREE);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getRelatedPersonByPatientId() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        HumanName name = new HumanName();
+        name.setText(TestConstants.NAME);
+        name.setPrefix(List.of(new StringType(TestConstants.FIRST_NAME)));
+
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setName(List.of(name));
+        relatedPerson.setPatient(new Reference(TestConstants.PATIENT_REFERENCE));
+        relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(TestConstants.MALE));
+        relatedPerson.setActive(true);
+        relatedPerson.setBirthDate(new Date());
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(relatedPerson);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, TestConstants.STRING_THREE))).thenReturn(bundle);
+
+        //then
+        RelatedPerson response = householdService.getRelatedPersonByPatientId(TestConstants.STRING_THREE);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getRelatedPersonCountByHouseholdId() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        bundle.setTotal(TestConstants.INT_ONE);
+
+        //when
+        when(restApiUtil.getBatchRequest(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
+                FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, TestConstants.STRING_THREE), Constants.PATIENT_ACTIVE_STATUS))).thenReturn(bundle);
+
+        //then
+        int response = householdService.getRelatedPersonCountByHouseholdId(TestConstants.STRING_THREE);
+        Assertions.assertEquals(TestConstants.INT_ONE, response);
+    }
+
+    @Test
+    void getHouseholdMemberByPatientId() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        HumanName name = new HumanName();
+        name.setText(TestConstants.NAME);
+        name.setPrefix(List.of(new StringType(TestConstants.FIRST_NAME)));
+
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setName(List.of(name));
+        relatedPerson.setPatient(new Reference(TestConstants.PATIENT_REFERENCE));
+        relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(TestConstants.MALE));
+        relatedPerson.setActive(true);
+        relatedPerson.setBirthDate(new Date());
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(relatedPerson);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
+                FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(fhirMapper.toHouseholdMembers(bundle)).thenReturn(List.of(householdMemberDTO));
+
+        //then
+        HouseholdMemberDTO response = householdService.getHouseholdMemberByPatientId(TestConstants.STRING_THREE);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getHouseholdMemberById() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
+        //then
+        HouseholdMemberDTO response = householdService.getHouseholdMemberById(TestConstants.STRING_THREE);
+        Assertions.assertNull(response);
+
+        //given
+        HumanName name = new HumanName();
+        name.setText(TestConstants.NAME);
+        name.setPrefix(List.of(new StringType(TestConstants.FIRST_NAME)));
+
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setName(List.of(name));
+        relatedPerson.setPatient(new Reference(TestConstants.PATIENT_REFERENCE));
+        relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(TestConstants.MALE));
+        relatedPerson.setActive(true);
+        relatedPerson.setBirthDate(new Date());
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(relatedPerson);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(fhirMapper.toHouseholdMember(relatedPerson)).thenReturn(householdMemberDTO);
+
+        //then
+        response = householdService.getHouseholdMemberById(TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
     }
 }

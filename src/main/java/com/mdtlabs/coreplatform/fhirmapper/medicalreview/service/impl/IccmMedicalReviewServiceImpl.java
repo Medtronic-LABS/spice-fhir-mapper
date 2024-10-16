@@ -535,7 +535,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getImmunisationStatus(), Constants.IMMUNISATION_STATUS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getBreastFeeding(), Constants.BREAST_FEEDING, componentComponents);
         fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getExclusiveBreastFeeding(), Constants.EXCLUSIVELY_BREASTFEEDING, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getMuac(), Constants.MUAC, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(clinicalSummaryAndSigns.getMuacStatus(), Constants.MUAC, componentComponents);
 
         if (!Objects.isNull(clinicalSummaryAndSigns.getRespirationRate())) {
             for (Double rate : clinicalSummaryAndSigns.getRespirationRate()) {

@@ -82,6 +82,20 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
@@ -97,6 +111,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
@@ -221,10 +241,13 @@ public class TestDataProvider {
      * Set Static Mock details
      */
     public static void getStaticMock() {
+        Country country = new Country();
+        country.setId(TestConstants.ONE);
         UserDTO userDTO = TestDataProvider.getUserDTO();
         userDTO.setId(TestConstants.ONE);
         userDTO.setIsSuperUser(Boolean.FALSE);
         userDTO.setTenantId(TestConstants.ONE);
+        userDTO.setCountry(country);
         commonUtil.when(CommonUtil::getAuthToken).thenReturn(TestConstants.BEARER_TEST);
         commonUtil.when(CommonUtil::getClient).thenReturn(TestConstants.ADMIN);
         userSelectedTenantContextHolder.when(UserSelectedTenantContextHolder::get).thenReturn(1L);
@@ -878,7 +901,7 @@ public class TestDataProvider {
         clinicalSummaryAndSigns.setAlbendazole(true);
         clinicalSummaryAndSigns.setBreastFeeding(true);
         clinicalSummaryAndSigns.setExclusiveBreastFeeding(true);
-        clinicalSummaryAndSigns.setMuac(TestConstants.STRING_VALUE);
+        clinicalSummaryAndSigns.setMuacStatus(TestConstants.STRING_VALUE);
 
         return clinicalSummaryAndSigns;
     }

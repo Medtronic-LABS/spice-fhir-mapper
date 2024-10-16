@@ -23,6 +23,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
@@ -361,5 +362,17 @@ class MedicalReviewControllerTest {
         //then
         medicalReviewController.updateConfirmDiagnosis(confirmDiagnosisDTO);
         verify(generalMedicalReviewService, atLeastOnce()).updateConfirmDiagnosis(confirmDiagnosisDTO);
+    }
+    
+    void createPncChild() {
+        //given
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        //when
+        doNothing().when(medicalPncReviewService).createPncChild(householdMemberDTO);
+
+        //then
+        medicalReviewController.createPncChild(householdMemberDTO);
+        verify(medicalPncReviewService).createPncChild(householdMemberDTO);
     }
 }

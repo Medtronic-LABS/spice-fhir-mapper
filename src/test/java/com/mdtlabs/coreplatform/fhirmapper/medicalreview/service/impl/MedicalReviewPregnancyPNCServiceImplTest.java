@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -8,6 +9,8 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.ICriterion;
 import ca.uhn.fhir.rest.gclient.IQuery;
 import ca.uhn.fhir.rest.gclient.IUntypedQuery;
+
+import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.hl7.fhir.instance.model.api.IBaseBundle;
 import org.hl7.fhir.r4.model.*;
@@ -61,6 +64,10 @@ class MedicalReviewPregnancyPNCServiceImplTest {
 
     @Mock
     RestApiUtil restApiUtil;
+
+    @Mock
+    private LabourServiceImpl labourService;
+
 
     @Test
     void savePncMedicalReview() {
@@ -258,5 +265,45 @@ class MedicalReviewPregnancyPNCServiceImplTest {
                 TestConstants.PATIENT_ID, TestConstants.PATIENT_ID, TestConstants.PATIENT_REFERENCE);
         Assertions.assertNotNull(pncMedicalReviewDTO);
         TestDataProvider.cleanUp();
+    }
+
+    @Test
+    void createPncChild() {
+        //given
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        //then
+        Assertions.assertThrows(SpiceValidation.class, () -> medicalReviewPregnancyPNCService.createPncChild(householdMemberDTO));
+
+        //given
+        householdMemberDTO.setMotherPatientId(TestConstants.ONE_STR);
+        householdMemberDTO.setMemberId(TestConstants.ONE_TWO_THREE);
+        householdMemberDTO.setDateOfBirth(new Date());
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+        String bundleDto = new String();
+        HttpHeaders headers = new HttpHeaders();
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                String.valueOf(ResourceType.RelatedPerson),
+                householdMemberDTO);
+
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
+        responseEntity.getBody().setId(TestConstants.STRING_THREE);
+        ReflectionTestUtils.setField(medicalReviewPregnancyPNCService, "fhirServerUrl", "fhirServerUrl");
+
+        //when
+        when(labourService.createChild(householdMemberDTO.getHouseholdId(),
+                householdMemberDTO)).thenReturn(householdMemberDTO);
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(bundle, encounterDetailsDTO, Constants.NEONATE_PATIENT_ID,
+                householdMemberDTO.getPatientId(), householdMemberDTO.getMotherPatientId());
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(bundle, encounterDetailsDTO, Constants.DATE_OF_DELIVERY,
+                householdMemberDTO.getDateOfBirth(),null);
+        when(restApiUtil.constructRequestEntity(bundle)).thenReturn(new HttpEntity<>(bundleDto, headers));
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+
+        //then
+        medicalReviewPregnancyPNCService.createPncChild(householdMemberDTO);
+        verify(labourService).createChild(householdMemberDTO.getHouseholdId(),
+                householdMemberDTO);
     }
 }

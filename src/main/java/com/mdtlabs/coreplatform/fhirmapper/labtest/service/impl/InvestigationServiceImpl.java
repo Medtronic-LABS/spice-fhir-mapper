@@ -472,6 +472,7 @@ public class InvestigationServiceImpl implements InvestigationService {
             labTestDTO.setComments(diagnosticReport.getConclusion());
             labTestDTO.setRecommendedBy(fhirUtils.getIdFromReference(
                     diagnosticReport.getPerformer().getFirst().getReference()));
+            labTestDTO.setRecommendedName(getPractitionerName(labTestDTO.getRecommendedBy()));
             labTestDTO.setPatientId(fhirUtils.getIdFromReference(diagnosticReport.getSubject().getReference()));
             if (!diagnosticReport.getResultsInterpreter().isEmpty()) {
                 Practitioner resultInterpreter = getPractitionerById(investigationBundle, fhirUtils.getIdFromReference
@@ -517,6 +518,24 @@ public class InvestigationServiceImpl implements InvestigationService {
 
     /**
      *  <p>
+     *  This method is used to get the practitioner name.
+     *  </p>
+     *
+     * @param recommendedBy id of the practitioner
+     * @return String name of the practitioner
+     */
+    private String getPractitionerName(String recommendedBy) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS, recommendedBy));
+        String practitionerName = null;
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            Practitioner practitioner = (Practitioner) entry.getResource();
+            practitionerName = practitioner.getName().getFirst().getText();
+        }
+        return practitionerName;
+    }
+
+    /**
+     *  <p>
      *      To map the investigated result details in labTestResultDetails.
      *  </p>
      *
@@ -528,8 +547,8 @@ public class InvestigationServiceImpl implements InvestigationService {
         labTestResult.setId(observation.getId());
         labTestResult.setName(observation.getIdentifier().getFirst().getValue());
         labTestResult.setPatientId(fhirUtils.getIdFromReference(observation.getSubject().getReference()));
-        labTestResult.setPerformedName(observation.getPerformer().getFirst().getDisplay());
         labTestResult.setPerformedBy(fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference()));
+        labTestResult.setPerformedName(getPractitionerName(labTestResult.getPerformedBy()));
         labTestResult.setTestedOn(observation.getIssued());
         labTestResult.setValue((observation.hasValueQuantity() ? String.valueOf(observation.getValueQuantity().getValue())
                 : (observation.hasValueBooleanType() ? String.valueOf(observation.getValueBooleanType().getValue())

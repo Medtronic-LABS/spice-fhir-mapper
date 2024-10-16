@@ -309,7 +309,7 @@ public class FhirUtils {
      * @return A map with code names as keys and lists of {@link MetaCodeDetails} as values.
      */
     public Map<String, List<MetaCodeDetails>> getFhirCodes() {
-        List<MetaCodeDetails> codes = metaCodeDetailsRepository.findAll();
+        List<MetaCodeDetails> codes = metaCodeDetailsRepository.findAllByIsActiveTrueAndIsDeletedFalse();
         Map<String, List<MetaCodeDetails>> codesMap = new HashMap<>();
         for (MetaCodeDetails codeDetails : codes) {
             if (!codesMap.containsKey(codeDetails.getName())) {
@@ -383,7 +383,7 @@ public class FhirUtils {
      * @return A map of MetaCodeDetails organized by their name.
      */
     public Map<String, MetaCodeDetails> initiateMap() {
-        List<MetaCodeDetails> codes = metaCodeDetailsRepository.findAll();
+        List<MetaCodeDetails> codes = metaCodeDetailsRepository.findAllByIsActiveTrueAndIsDeletedFalse();
         Map<String, MetaCodeDetails> codesMap = new HashMap<>();
         for (MetaCodeDetails codeDetails : codes) {
             codesMap.put(codeDetails.getName(), codeDetails);

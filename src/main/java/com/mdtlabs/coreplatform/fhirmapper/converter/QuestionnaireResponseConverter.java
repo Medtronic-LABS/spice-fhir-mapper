@@ -27,6 +27,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
@@ -231,6 +232,53 @@ public class QuestionnaireResponseConverter {
                         .setValue(coding.setDisplay(mentalHealthDetailsDTO.getAnswer()));
             }
         }
+        return questionnaireResponse;
+    }
+
+    /**
+     * Creates and populates a QuestionnaireResponse object for an HIV questionnaire based on input data.
+     * This method takes a map of request parameters and updates the provided QuestionnaireResponse object with relevant values.
+     *
+     * @param request a Map of key-value pairs where each entry represents a question identifier and its corresponding answer.
+     *        This data will be used to populate the QuestionnaireResponse with specific answers for the HIV questionnaire.
+     * @param questionnaireResponse an existing QuestionnaireResponse object that will be updated with the data from the request map.
+     *        This object represents the response structure for the HIV questionnaire.
+     * @return a populated QuestionnaireResponse object containing the responses from the request map, suitable for inclusion in a FHIR Bundle.
+     */
+    public QuestionnaireResponse createHIVQuestionnaireResponse(Map<String, String> request, QuestionnaireResponse questionnaireResponse) {
+        if (!request.isEmpty()) {
+            for (Map.Entry<String, String> entry : request.entrySet()) {
+
+                String question = entry.getKey();
+                Coding coding = getMentalHealthCode(question);
+                if (Objects.nonNull(coding)) {
+                    questionnaireResponse.addItem()
+                            .setText(question)
+                            .addAnswer()
+                            .setValue(coding.setDisplay(entry.getValue()));
+                }
+            }
+        }
+        return questionnaireResponse;
+    }
+
+    /**
+     * Creates a basic QuestionnaireResponse by setting foundational information such as the date and type.
+     * This method initializes or updates the provided QuestionnaireResponse with essential metadata.
+     *
+     * @param questionnaireResponse the QuestionnaireResponse object that will be populated with basic information.
+     *        This object represents a general response structure for a questionnaire.
+     * @param date the Date object representing when the questionnaire response was completed or recorded.
+     *        This value is set in the response to indicate its completion date.
+     * @param type a String indicating the type or category of the questionnaire (e.g., "HIV", "General Health").
+     *        This value is used to identify or categorize the questionnaire response.
+     * @return the updated QuestionnaireResponse with basic details, which can then be further populated with specific responses.
+     */
+    public QuestionnaireResponse createBasicQuestionnaireResponse(QuestionnaireResponse questionnaireResponse, Date date, String type) {
+        questionnaireResponse.setStatus(QuestionnaireResponse.QuestionnaireResponseStatus.COMPLETED);
+        questionnaireResponse.setAuthoredElement(new DateTimeType(date));
+        questionnaireResponse.setIdentifier(new Identifier().setSystem(FhirIdentifierConstants.HIV_SYSTEM_URL).setValue(
+                type));
         return questionnaireResponse;
     }
 

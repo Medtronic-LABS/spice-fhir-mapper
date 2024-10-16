@@ -575,6 +575,27 @@ public class CommonConverter {
     }
 
     /**
+     * Populates a Bundle with details from a given QuestionnaireResponse, Identifier, and Provenance data.
+     * This method is used specifically for setting HIV-related questionnaire details in the provided Bundle.
+     *
+     * @param bundle the FHIR Bundle to be populated with data. This is the output where the questionnaire details will be added.
+     * @param questionnaireResponse the QuestionnaireResponse object containing responses to the HIV questionnaire.
+     *        This object holds the data that will be extracted and placed into the bundle.
+     * @param identifier a String identifier that uniquely represents this specific questionnaire instance, used for tracking or referencing purposes.
+     * @param provenanceDTO a ProvenanceDTO object that holds information about the origin, authorship, or source of the questionnaire data.
+     *        This is used to provide traceability and context for the information being bundled.
+     */
+    public void setHIVQuestionnarieDetailsInBundle(Bundle bundle,
+                                                QuestionnaireResponse questionnaireResponse,
+                                                String identifier, ProvenanceDTO provenanceDTO) {
+        if (Objects.nonNull(questionnaireResponse)) {
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.QuestionnaireResponse),
+                            Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    questionnaireResponse, bundle, provenanceDTO);
+        }
+    }
+
+    /**
      * Sets Resource details in given bundle using resource identifier url
      *
      * @param bundle FHIR bundle

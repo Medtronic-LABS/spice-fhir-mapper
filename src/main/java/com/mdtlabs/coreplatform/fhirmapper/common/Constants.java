@@ -857,6 +857,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PHQ4 = "PHQ4";
     public static final String PHQ9 = "PHQ9";
     public static final String GAD7 = "GAD7";
+    public static final String HIV = "HIV";
 
     public static final String VALUE = "value";
     public static final String NAME = "name";

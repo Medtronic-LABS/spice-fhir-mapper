@@ -14,6 +14,8 @@ import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
@@ -1213,7 +1215,26 @@ public class TestDataProvider {
        screeningLogRequestDTO.setCategory(TestConstants.TEXT);
        screeningLogRequestDTO.setUserId(TestConstants.ONE);
        screeningLogRequestDTO.setReferredReasons(List.of(TestConstants.TEXT));
-       return  screeningLogRequestDTO;
+        screeningLogRequestDTO.setGeneralHealth(getHiv());
+        screeningLogRequestDTO.setHivHistory(getHiv());
+        screeningLogRequestDTO.setHivRiskBehaviours(getHiv());
+        screeningLogRequestDTO.setStdScreening(getHiv());
+        screeningLogRequestDTO.setTbSymptoms(getHiv());
+        return  screeningLogRequestDTO;
+    }
+
+    /**
+     * Retrieves a map of HIV-related key-value pairs.
+     * This method is intended to provide predefined HIV-related information or configurations,
+     * which can be used throughout the application for consistency and reference.
+     *
+     * @return a Map<String, String> containing HIV-related keys and their corresponding values.
+     *         This map can include various identifiers, codes, or descriptions relevant to HIV.
+     */
+    public static Map<String, String> getHiv() {
+        Map<String, String> hiv = new HashMap<>();
+        hiv.put(MetaCodeConstants.FEELING_NERVOUS_ANXIOUS_OR_ON_EDGE, TestConstants.YES);
+        return hiv;
     }
 
     public static RiskDetailsRequestDTO getRiskDetailsRequest() {

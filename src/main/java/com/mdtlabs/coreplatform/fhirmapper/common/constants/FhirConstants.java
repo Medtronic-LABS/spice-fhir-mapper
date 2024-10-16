@@ -48,6 +48,8 @@ public class FhirConstants {
     public static final String PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq4-questionnaire-response";
     public static final String PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq9-questionnaire-response";
     public static final String GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:gad7-questionnaire-response";
+    public static final String HIV_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:hiv-questionnaire-response";
+
 
     // resource type
     public static final String PATIENT = "Patient";

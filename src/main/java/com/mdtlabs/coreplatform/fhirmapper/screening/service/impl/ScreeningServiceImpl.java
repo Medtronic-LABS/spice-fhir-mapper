@@ -164,6 +164,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                 patient, relatedPerson, encounter);
         Observation mentalHealthObservation = createMentalHealthObservation(request, relatedPerson,
                 questionnaireResponse);
+        QuestionnaireResponse HIVquestionnaireResponse = createHIVQuestionnaireResponse(request, organization,
+                patient, relatedPerson, encounter);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         ResponseEntity<FhirResponseDTO> responseEntity;
         Map<String, List<String>> responseWithFhirIds;
@@ -178,6 +180,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
                 FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
+        commonConverter.setHIVQuestionnarieDetailsInBundle(bundle, HIVquestionnaireResponse,
+                FhirConstants.HIV_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, bpLogObservation,
                 FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, glucoseLogObservation,
@@ -692,6 +696,62 @@ public class ScreeningServiceImpl implements ScreeningService {
             commonConverter.setQuestionnaireResponseReference(questionnaireResponse, organization, encounter);
         }
         return  questionnaireResponse;
+    }
+
+    /**
+     * Creates a new QuestionnaireResponse for an HIV screening, using information from various FHIR resources
+     * such as Organization, Patient, RelatedPerson, and Encounter. This method helps build a comprehensive
+     * response specific to an HIV screening scenario.
+     *
+     * @param requestDTO a ScreeningLogRequestDTO containing the screening details and any related metadata.
+     *        This object holds data required to populate the QuestionnaireResponse for the HIV screening.
+     * @param organization the Organization responsible for conducting the screening.
+     *        This represents the facility or healthcare organization linked to the HIV questionnaire.
+     * @param patient the Patient object representing the individual being screened for HIV.
+     *        This is the primary subject of the questionnaire response.
+     * @param relatedPerson a RelatedPerson who may be involved in the patient's care (e.g., caregiver, family member).
+     *        This provides context or additional relationship data for the HIV questionnaire response.
+     * @param encounter an Encounter object indicating the specific visit or event during which the HIV screening took place.
+     *        This helps associate the questionnaire with a particular clinical encounter.
+     * @return a populated QuestionnaireResponse tailored to the HIV screening context, which can then be added to a FHIR Bundle or used in further processing.
+     */
+    private QuestionnaireResponse createHIVQuestionnaireResponse(ScreeningLogRequestDTO requestDTO,
+                                                              Organization organization, Patient patient,
+                                                              RelatedPerson relatedPerson,
+                                                              Encounter encounter) {
+        QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
+        boolean isQuestionnaireResponse = false;
+        if (Objects.nonNull(requestDTO.getGeneralHealth())) {
+            isQuestionnaireResponse = true;
+            questionnaireResponse = questionnaireResponseConverter
+                    .createHIVQuestionnaireResponse(requestDTO.getGeneralHealth(), questionnaireResponse);
+        }
+        if (Objects.nonNull(requestDTO.getTbSymptoms())) {
+            isQuestionnaireResponse = true;
+            questionnaireResponse = questionnaireResponseConverter
+                    .createHIVQuestionnaireResponse(requestDTO.getTbSymptoms(), questionnaireResponse);
+        }
+        if (Objects.nonNull(requestDTO.getStdScreening())) {
+            isQuestionnaireResponse = true;
+            questionnaireResponse = questionnaireResponseConverter
+                    .createHIVQuestionnaireResponse(requestDTO.getStdScreening(), questionnaireResponse);
+        }
+        if (Objects.nonNull(requestDTO.getHivRiskBehaviours())) {
+            isQuestionnaireResponse = true;
+            questionnaireResponse = questionnaireResponseConverter
+                    .createHIVQuestionnaireResponse(requestDTO.getHivRiskBehaviours(), questionnaireResponse);
+        }
+        if (Objects.nonNull(requestDTO.getHivHistory())) {
+            isQuestionnaireResponse = true;
+            questionnaireResponse = questionnaireResponseConverter
+                    .createHIVQuestionnaireResponse(requestDTO.getHivHistory(), questionnaireResponse);
+        }
+        if (isQuestionnaireResponse) {
+            questionnaireResponse = questionnaireResponseConverter.createBasicQuestionnaireResponse(questionnaireResponse, requestDTO.getScreeningDateTime(), Constants.HIV);
+            questionnaireResponseConverter.setReference(questionnaireResponse, patient, relatedPerson);
+            commonConverter.setQuestionnaireResponseReference(questionnaireResponse, organization, encounter);
+        }
+        return isQuestionnaireResponse ? questionnaireResponse : null;
     }
 
     /**

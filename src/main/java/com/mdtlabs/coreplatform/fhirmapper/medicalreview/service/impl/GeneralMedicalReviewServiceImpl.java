@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
@@ -38,8 +39,8 @@ import org.hl7.fhir.r4.model.PaymentNotice;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -821,10 +822,70 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @return {@link int} - Count of Observation count
      */
     private int getObservationCount(RequestDTO request, String status, String identifier) {
-        String psychologyCountUrl = String.format(Constants.GET_OBSERVATION_COUNT, status,
+        String psychologyCountUrl = String.format(
+                Constants.GET_OBSERVATION_BY_IDENTIFIER + Constants.AND + Constants.TOTAL_COUNT_PARAM, status,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + identifier,
                 request.getPatientReference());
         Bundle bundle = restApiUtil.getBatchRequest(psychologyCountUrl);
         return bundle.getTotal();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Boolean updateViewCount(RequestDTO request) {
+        if (Objects.isNull(request.getPatientReference()) || Objects.isNull(request.getMenuName())) {
+            throw new DataNotAcceptableException(1036);
+        }
+        boolean isUpdated = false;
+        String url = constructObservationCountUrl(request);
+        if (Objects.nonNull(url)) {
+            Bundle observationBundle = restApiUtil.getBatchRequest(url);
+            Bundle postBundle = new Bundle();
+            if (Objects.nonNull(observationBundle) && !observationBundle.getEntry().isEmpty()) {
+                for (Bundle.BundleEntryComponent entry : observationBundle.getEntry()) {
+                    if (entry.getResource() instanceof Observation observation) {
+                        observation.setStatus(Observation.ObservationStatus.FINAL);
+                        if (!observation.getPerformer().isEmpty()) {
+                            observation.getPerformer().removeIf(performer -> performer.getReference().toLowerCase()
+                                    .contains(ResourceType.Organization.toString().toLowerCase()));
+                            observation.getPerformer().add(new Reference(
+                                    StringUtil.concatString(ResourceType.Organization.toString(),
+                                            Constants.FORWARD_SLASH, request.getProvenance().getOrganizationId())));
+                            fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
+                                            .concat(observation.getIdPart()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
+                                    observation, postBundle, request.getProvenance());
+                        }
+                    }
+                }
+                ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                        restApiUtil.constructRequestEntity(postBundle));
+                isUpdated = responseEntity.getStatusCode().equals(HttpStatus.OK);
+            }
+        }
+        return isUpdated;
+    }
+
+    /**
+     * <p>
+     * This method constructs the URL to get Observation for Patient Nutrition lifestyle and Patient psychology
+     * </p>
+     *
+     * @param request the {@link RequestDTO} request object contains Patient reference and Menu name.
+     * @return a {@link String} of URL
+     */
+    private String constructObservationCountUrl(RequestDTO request) {
+        String url = null;
+        if (Constants.LIFESTYLE_REVIEW_STATUS.equals(request.getMenuName())) {
+            url = String.format(Constants.GET_OBSERVATION_BY_IDENTIFIER, Constants.AMENDED,
+                    FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
+                            + Constants.NUTRITION_LIFESTYLE, request.getPatientReference());
+
+        } else if (Constants.PSYCHOLOGICAL_REVIEW_STATUS.equals(request.getMenuName())) {
+            url = String.format(Constants.GET_OBSERVATION_BY_IDENTIFIER, Constants.PRELIMINARY,
+                    FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.PSYCHOLOGY,
+                    request.getPatientReference());
+        }
+        return url;
     }
 }

@@ -8,8 +8,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -523,5 +525,18 @@ public class MedicalReviewController {
     @PostMapping("/ncd/history-summary")
     public NCDMedicalReviewHistoryDTO getNCDMedicalReviewSummaryHistory(@RequestBody MedicalReviewRequestDTO medicalReviewRequestDTO) {
         return historyService.getNCDMedicalReviewSummaryHistory(medicalReviewRequestDTO);
+    }
+
+    /**
+     * <p>
+     * Used to Update Patient Nutrition Lifestyle and Patient Psychology by its Patient Track id and Patient Visit id.
+     * </p>
+     *
+     * @param request the {@link RequestDTO} request object contains Patient reference and Menu name.
+     * @return A {@link Boolean} object corresponds to the View update
+     */
+    @PutMapping("/update-view-status")
+    public Boolean updateViewCount(@RequestBody RequestDTO request) {
+        return generalMedicalReviewService.updateViewCount(request);
     }
 }

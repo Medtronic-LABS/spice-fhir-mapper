@@ -117,4 +117,14 @@ public interface GeneralMedicalReviewService {
      * @return {@link Map} contains medical review related counts.
      */
     Map<String, Integer> getMedicalReviewCount(RequestDTO request);
+
+    /**
+     * <p>
+     * Used to Update Patient Nutrition Lifestyle and Patient Psychology by its Patient Track id and Patient Visit id.
+     * </p>
+     *
+     * @param request the {@link RequestDTO} request object contains Patient reference and Menu name.
+     * @return A {@link Boolean} object corresponds to the View update
+     */
+    Boolean updateViewCount(RequestDTO request);
 }

@@ -601,7 +601,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
             "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
-    public static final String GET_OBSERVATION_COUNT = "Observation?status=%s&identifier=%s&subject=%s&_summary=count";
+    public static final String GET_OBSERVATION_BY_IDENTIFIER = "Observation?status=%s&identifier=%s&subject=%s";
 
 
     // condition query
@@ -899,6 +899,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COUNT_NON_REVIEWED_TEST = "nonReviewedTestCount";
     public static final String COUNT_NUTRITION_LIFESTYLE_REVIED = "nutritionLifestyleReviewedCount";
     public static final String COUNT_PSYCHOLOGY_REVIEWED = "psychologicalCount";
+
+    public static final String LIFESTYLE_REVIEW_STATUS = "lifeStyleReviewStatus";
+    public static final String PSYCHOLOGICAL_REVIEW_STATUS = "psychologicalReviewStatus";
 
     // other
     public static final String MT_PATIENTS = "my_patients";

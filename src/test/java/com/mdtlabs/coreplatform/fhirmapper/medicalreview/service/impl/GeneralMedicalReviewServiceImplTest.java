@@ -355,4 +355,40 @@ class GeneralMedicalReviewServiceImplTest {
         assertEquals(TestConstants.INT_ONE, actualResponse.get(Constants.COUNT_NON_REVIEWED_TEST));
 
     }
+
+    @Test
+    void testUpdateViewStatus() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(TestConstants.TWO_STR);
+        request.setMenuName(Constants.LIFESTYLE_REVIEW_STATUS);
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        Observation observation = new Observation();
+        observation.setStatus(Observation.ObservationStatus.AMENDED);
+
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(observation);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+        String bundleDto = new String();
+        HttpHeaders headers = new HttpHeaders();
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                String.valueOf(ResourceType.Observation),
+                request);
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        doNothing().when(fhirUtils)
+                .setBundle("", "", Bundle.HTTPVerb.PUT, observation, bundle, request.getProvenance());
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+
+        //then
+        Boolean actualResponse = generalMedicalReviewService.updateViewCount(request);
+        assertNotNull(actualResponse);
+    }
 }

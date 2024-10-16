@@ -408,4 +408,18 @@ class MedicalReviewControllerTest {
         NCDMedicalReviewHistoryDTO response = medicalReviewController.getNCDMedicalReviewSummaryHistory(medicalReviewRequestDTO);
         assertNotNull(response);
     }
+
+    @Test
+    void testUpdateViewStatus() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+
+        //when
+        when(generalMedicalReviewService.updateViewCount(request)).thenReturn(Boolean.TRUE);
+
+        //then
+        Boolean actualResponse = medicalReviewController.updateViewCount(request);
+        assertNotNull(actualResponse);
+        assertEquals(Boolean.TRUE, actualResponse);
+    }
 }

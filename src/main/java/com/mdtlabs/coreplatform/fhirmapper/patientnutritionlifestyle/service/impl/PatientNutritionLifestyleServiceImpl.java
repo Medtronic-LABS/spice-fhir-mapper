@@ -96,7 +96,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
                 String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
                         .concat(Constants.FHIR_BASE_URL)
                         .concat(uuid);
-        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle);
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, patientNutritionLifestyle.getProvenance());
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
 

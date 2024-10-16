@@ -170,6 +170,7 @@ public class SearchPersonDetailsConverter {
      */
     public PatientDetailsDTO constructSearchPersonDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
                                                           String type) {
+        fhirUtils.initiateCodesMap();
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();

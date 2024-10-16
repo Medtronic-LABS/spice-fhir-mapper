@@ -8,6 +8,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
@@ -632,6 +633,21 @@ public class ScreeningServiceImpl implements ScreeningService {
                     requestDTO.getPhq4().getRiskLevel());
             riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_SCORE,
                     String.valueOf(requestDTO.getPhq4().getScore()));
+            if (!Objects.isNull(requestDTO.getPhq4().getMentalHealthDetails())) {
+                for (MentalHealthDetailsDTO mentalHealthDetails : requestDTO.getPhq4().getMentalHealthDetails()) {
+                    if (Constants.ONE == mentalHealthDetails.getDisplayOrder()
+                            || Constants.TWO == mentalHealthDetails.getDisplayOrder()) {
+                        requestDTO.getPhq4().setFirstScore(requestDTO.getPhq4().getFirstScore() + mentalHealthDetails.getScore());
+                    } else if (Constants.THREE == mentalHealthDetails.getDisplayOrder()
+                            || Constants.FOUR == mentalHealthDetails.getDisplayOrder()) {
+                        requestDTO.getPhq4().setSecondScore(requestDTO.getPhq4().getSecondScore() + mentalHealthDetails.getScore());
+                    }
+                }
+            }
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_FIRST_SCORE,
+                    String.valueOf(requestDTO.getPhq4().getFirstScore()));
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_SECOND_SCORE,
+                    String.valueOf(requestDTO.getPhq4().getSecondScore()));
         }
         if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
             observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,

@@ -2045,17 +2045,38 @@ public class PatientServiceImpl implements PatientService {
         SearchPersonDetailsDTO searchPersonDetailsDTO;
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             searchPersonDetailsDTO = processSearchPatientDetails(bundle);
-            requestDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
-            ConfirmDiagnosisDTO diagnosisDTOS = getPatientDiagnosisDetails(requestDTO);
             patientDetailsDTO = searchPersonDetailsConverter
                     .constructSearchPersonDetails(searchPersonDetailsDTO, requestDTO.getType());
-            patientDetailsDTO.setConfirmDiagnosis(Objects.isNull(diagnosisDTOS) ? null : diagnosisDTOS);
+            if (!Objects.isNull(searchPersonDetailsDTO.getPatient())) {
+                requestDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
+                ConfirmDiagnosisDTO confirmDiagnosisDTO = getPatientDiagnosisDetails(requestDTO, Boolean.TRUE);
+                ConfirmDiagnosisDTO diagnosisDTOS = addMentalHealthDetails(patientDetailsDTO, confirmDiagnosisDTO);
+                patientDetailsDTO.setConfirmDiagnosis(diagnosisDTOS);
+            }
             patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
 
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
         return patientDetailsDTO;
+    }
+
+    private ConfirmDiagnosisDTO addMentalHealthDetails(PatientDetailsDTO patientDetailsDTO, ConfirmDiagnosisDTO confirmDiagnosisDTO) {
+        List<String> mentalLevels = new ArrayList<>();
+        if (Objects.isNull(confirmDiagnosisDTO) || (!Objects.isNull(confirmDiagnosisDTO) && Objects.isNull(confirmDiagnosisDTO.getMentalHealthLevels()))) {
+            if ((!Objects.isNull(patientDetailsDTO.getPhq4FirstScore()) && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4FirstScore()))) {
+                mentalLevels.add(Constants.GAD7);
+            }
+            if ((!Objects.isNull(patientDetailsDTO.getPhq4SecondScore()) && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4SecondScore()))) {
+                mentalLevels.add(Constants.PHQ9);
+            }
+        }
+        if (Objects.isNull(confirmDiagnosisDTO)) {
+            new ConfirmDiagnosisDTO().setMentalHealthLevels(mentalLevels);
+        } else {
+            confirmDiagnosisDTO.setMentalHealthLevels(mentalLevels);
+        }
+        return confirmDiagnosisDTO;
     }
 
     /**
@@ -2378,15 +2399,20 @@ public class PatientServiceImpl implements PatientService {
     /*
      * {@inheritDoc}
      */
-    public ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request) {
+    public ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request, boolean isFromDetails) {
         ConfirmDiagnosisDTO confirmDiagnosisDTO = new ConfirmDiagnosisDTO();
         if (Objects.isNull(request.getPatientReference())) {
             return new ConfirmDiagnosisDTO();
         }
+        String url = null;
         fhirUtils.initiateCodesMap();
-        String commaSeparatedString = String.join(Constants.COMMA, request.getDiagnosisType());
-        commaSeparatedString = commaSeparatedString.concat(Constants.COMMA_OTHER);
-        String url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, request.getPatientReference(), commaSeparatedString);
+        if (!isFromDetails) {
+            String commaSeparatedString = String.join(Constants.COMMA, request.getDiagnosisType());
+            commaSeparatedString = commaSeparatedString.concat(Constants.COMMA_OTHER);
+            url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER, request.getPatientReference(), commaSeparatedString);
+        } else {
+            url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, request.getPatientReference());
+        }
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             confirmDiagnosisDTO = fhirAssessmentMapper.mapToDiagnosis(bundle);

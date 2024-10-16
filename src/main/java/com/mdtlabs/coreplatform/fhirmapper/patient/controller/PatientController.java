@@ -321,6 +321,6 @@ public class PatientController {
      */
     @PostMapping("/get-diagnosis-details")
     public ConfirmDiagnosisDTO getPatientDiagnosisDetails(@RequestBody RequestDTO request) {
-        return patientService.getPatientDiagnosisDetails(request);
+        return patientService.getPatientDiagnosisDetails(request, Boolean.FALSE);
     }
 }

@@ -137,7 +137,7 @@ public interface PatientService {
      * @param request The {@link RequestDTO} identifying the patient.
      * @return A {@link ConfirmDiagnosisDTO} containing detailed diagnosis information.
      */
-    ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request);
+    ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request, boolean isFromDetails);
 
 
     /**

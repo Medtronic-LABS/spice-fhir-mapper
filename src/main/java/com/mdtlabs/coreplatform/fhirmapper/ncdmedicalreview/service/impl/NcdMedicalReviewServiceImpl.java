@@ -35,6 +35,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.ibm.icu.util.BuddhistCalendar;
+
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -69,6 +71,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
 import lombok.val;
@@ -84,30 +87,33 @@ import lombok.val;
 @Service
 public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
-    private FhirUtils fhirUtils;
+    private final FhirUtils fhirUtils;
 
-    private RestApiUtil restApiUtil;
+    private final RestApiUtil restApiUtil;
 
-    private FhirAssessmentMapper fhirAssessmentMapper;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    private RedRiskService redRiskService;
+    private final RedRiskService redRiskService;
 
-    private PatientConverter patientConverter;
+    private final PatientConverter patientConverter;
 
-    private CommonConverter commonConverter;
+    private final CommonConverter commonConverter;
 
-    private PatientStatusConverter patientStatusConverter;
+    private final PatientStatusConverter patientStatusConverter;
 
-    private EncounterConverter encounterConverter;
+    private final EncounterConverter encounterConverter;
 
-    private PatientVisitService patientVisitService;
+    private final PatientVisitService patientVisitService;
 
-    private VitalSignsConverter vitalSignsConverter;
+    private final VitalSignsConverter vitalSignsConverter;
+
+    private final PatientTreatmentPlanService patientTreatmentPlanService;
 
     @Autowired
     public NcdMedicalReviewServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, FhirAssessmentMapper fhirAssessmentMapper, RedRiskService redRiskService,
-                PatientConverter patientConverter, CommonConverter commonConverter, PatientStatusConverter patientStatusConverter,
-                EncounterConverter encounterConverter, PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter) {
+                                       PatientConverter patientConverter, CommonConverter commonConverter, PatientStatusConverter patientStatusConverter,
+                                       EncounterConverter encounterConverter, PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter,
+                                       PatientTreatmentPlanService patientTreatmentPlanService) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
@@ -118,6 +124,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         this.encounterConverter = encounterConverter;
         this.patientVisitService = patientVisitService;
         this.vitalSignsConverter = vitalSignsConverter;
+        this.patientTreatmentPlanService = patientTreatmentPlanService;
     }
 
     private static final String GET_PATIENT_BY_ID = "Patient?_id=%s";
@@ -248,7 +255,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 diabetesDiagControlledType = request.getInitialMedicalReview().getDiagnosis().getNcdPatientStatus().getDiabetesControlledType();
                 diabetesPatientType = request.getInitialMedicalReview().getDiagnosis().getNcdPatientStatus().getDiabetesStatus();
             } else  {
-                if (!Objects.isNull(patientStatusDTO)) {
+                if (!Objects.isNull(patientStatusDTO) && !Objects.isNull(patientStatusDTO.getNcdPatientStatus())) {
                     diabetesDiagControlledType = patientStatusDTO.getNcdPatientStatus().getDiabetesControlledType();
                     diabetesPatientType = patientStatusDTO.getNcdPatientStatus().getDiabetesStatus();
                 }
@@ -684,7 +691,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     }
 
     private PatientStatusDTO constructPatientDiagnosis(List<Condition> conditions) {
-        PatientStatusDTO patientStatus = null;
+        PatientStatusDTO patientStatus = new PatientStatusDTO();
         if (!conditions.isEmpty()) {
             conditions.stream().forEach(condition -> {
                 if (condition.getIdentifier().stream().anyMatch(identifer -> Constants.HYPERTENSION.equals(identifer.getValue()))) {
@@ -745,6 +752,25 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 }
             });
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void addOrUpdateNextVisitDate(NCDMedicalReviewDTO ncdMedicalReviewDTO) {
+        if (Objects.isNull(ncdMedicalReviewDTO.getNextMedicalReviewDate())) {
+            throw new DataNotFoundException(2005);
+        } else if (Objects.isNull(ncdMedicalReviewDTO.getMemberReference())) {
+            throw new DataNotFoundException(2004);
+        }
+        patientTreatmentPlanService.createOrUpdateAppointment(
+                Constants.MEDICAL_REVIEW,
+                ncdMedicalReviewDTO.getNextMedicalReviewDate(),
+                ncdMedicalReviewDTO.getMemberReference(),
+                ncdMedicalReviewDTO.getPatientReference(),
+                null,
+                ncdMedicalReviewDTO.getProvenance());
+
     }
 }
 

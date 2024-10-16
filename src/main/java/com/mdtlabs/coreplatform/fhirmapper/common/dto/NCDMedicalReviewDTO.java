@@ -31,8 +31,7 @@ public class NCDMedicalReviewDTO  {
 
 	private ProvenanceDTO provenance;
 
-	public String memberReference;
-
+	private String memberReference;
 
 
 }

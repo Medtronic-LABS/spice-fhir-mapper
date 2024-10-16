@@ -21,7 +21,7 @@ public interface PatientVisitService {
      * @param patientVisit
      * @return Map<String, String>
      */
-    Map<String, String> createPatientVisit(PatientVisitDTO patientVisit);
+    Map<String, Object> createPatientVisit(PatientVisitDTO patientVisit);
 
     /**
      * Updates patient visit status

@@ -274,8 +274,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                 && !requestDTO.getReferredReasons().isEmpty()) {
             String reason = String.join(Constants.COMMA, requestDTO.getReferredReasons());
             serviceRequest = commonConverter.createServiceRequest(requestDTO.getSiteId().toString(),
-                    requestDTO.getReferredSiteId().toString(), requestDTO.getUserId().toString(),
-                    reason, requestDTO.getScreeningDateTime());
+                    requestDTO.getUserId().toString(), reason, requestDTO.getScreeningDateTime());
             if (Objects.nonNull(serviceRequest)) {
                 commonConverter.setServiceRequestReference(serviceRequest, patient, relatedPerson, encounter);
             }
@@ -339,14 +338,6 @@ public class ScreeningServiceImpl implements ScreeningService {
             encounter.setType(List.of(codeableConcept));
         }
         commonConverter.setEncounterOrganization(encounter, organization);
-
-        if (Objects.nonNull(requestDTO.getReferredSiteId())) {
-            Encounter.EncounterHospitalizationComponent encounterHospitalizationComponent =
-                    new Encounter.EncounterHospitalizationComponent();
-            encounterHospitalizationComponent.setDestination(new Reference(ResourceType.Organization
-                    + Constants.FORWARD_SLASH + requestDTO.getReferredSiteId().longValue()));
-            encounter.setHospitalization(encounterHospitalizationComponent);
-        }
         return encounter;
     }
 

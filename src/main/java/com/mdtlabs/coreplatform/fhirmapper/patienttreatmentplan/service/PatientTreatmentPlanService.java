@@ -1,5 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service;
 
+import java.util.Date;
+
+import org.hl7.fhir.r4.model.Appointment;
+import org.hl7.fhir.r4.model.Bundle;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
@@ -36,5 +42,20 @@ public interface PatientTreatmentPlanService {
 	 * @return boolean - true or false
 	 */
 	void updateTreatmentPlanData(TreatmentPlanDTO treatmentPlan);
-    
+
+	/**
+	 * <p>
+	 * Creates or updates an appointment for a patient.
+	 * </p>
+	 *
+	 * @param assessmentType The type of assessment being conducted.
+	 * @param nextVisitDate The date of the next visit.
+	 * @param memberRef The reference to the member.
+	 * @param patientRef The reference to the patient.
+	 * @param transactionBundle The transaction bundle containing the appointment details.
+	 * @param provenance The provenance information for the appointment.
+	 */
+	void createOrUpdateAppointment(String assessmentType, Date nextVisitDate, String memberRef, String patientRef,
+			Bundle transactionBundle, ProvenanceDTO provenance);
+
 }

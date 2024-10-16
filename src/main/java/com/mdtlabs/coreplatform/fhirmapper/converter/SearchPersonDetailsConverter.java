@@ -9,11 +9,18 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriberDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Practitioner;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -40,12 +47,15 @@ public class SearchPersonDetailsConverter {
 
     private final PregnancyConverter pregnancyConverter;
 
+    private RestApiUtil restApiUtil;
+
     @Autowired
     public SearchPersonDetailsConverter(SpiceConverter spiceConverter, PregnancyConverter pregnancyConverter,
-                                        FhirUtils fhirUtils) {
+                                        FhirUtils fhirUtils, RestApiUtil restApiUtil) {
         this.spiceConverter = spiceConverter;
         this.pregnancyConverter = pregnancyConverter;
         this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
     }
 
     /**
@@ -164,7 +174,7 @@ public class SearchPersonDetailsConverter {
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
         boolean isAssessment = type.equalsIgnoreCase(Constants.ASSESSMENT);
-
+        boolean isDispense = type.equalsIgnoreCase(Constants.DISPENSE);
         spiceConverter.setRegularSmokerDetails(searchPersonDetailsDTO.getRegularSmokerObservation(),
                 bioMetricsDTO);
         spiceConverter.setBmiDetails(searchPersonDetailsDTO.getBmiObservation(), bioMetricsDTO);
@@ -211,6 +221,10 @@ public class SearchPersonDetailsConverter {
                     .findFirst()
                     .ifPresent(patientDetailsDTO::setPatientStatus);
         }
+        if (isDispense) {
+            setLastRefillDetails(patientDetailsDTO, searchPersonDetailsDTO.getPatient());
+            return patientDetailsDTO;
+        }
         this.setPregnancyDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
         this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
@@ -230,6 +244,73 @@ public class SearchPersonDetailsConverter {
             this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
         }
         return patientDetailsDTO;
+    }
+
+    /**
+     * <p>
+     *   Sets patient last refill details in patient details DTO
+     * </p>
+     *
+     * @param patientDetailsDTO  The PatientDetailsDTO entity
+     * @param patient            FHIR Patient entity
+     */
+    private void setLastRefillDetails(PatientDetailsDTO patientDetailsDTO, Patient patient) {
+        String latestDispenseEncounterUrl = String.format(Constants.GET_ENCOUNTER_BY_PATIENT,
+                patient.getIdPart(), FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL +
+                Constants.VERTICAL_BAR + Constants.PRESCRIPTION_DISPENSED);
+        Bundle latestDispenseBundle = restApiUtil.getBatchRequest(latestDispenseEncounterUrl);
+        PrescriberDetailsDTO prescriberDetailsDTO = null;
+
+        if (Objects.nonNull(latestDispenseBundle) && !latestDispenseBundle.getEntry().isEmpty()) {
+            Encounter encounter = (Encounter) latestDispenseBundle.getEntry().getFirst().getResource();
+
+            if (Objects.nonNull(encounter.getPartOf().getReference())) {
+                String lastVisitEncounterUrl = String.format(Constants.GET_ENCOUNTER_ID,
+                        encounter.getPartOf().getReference().split(Constants.FORWARD_SLASH)[Constants.ONE]);
+                Bundle lastVisitBundle = restApiUtil.getBatchRequest(lastVisitEncounterUrl);
+                Encounter lastVisitEncounter = (Encounter) lastVisitBundle.getEntry().getFirst().getResource();
+                prescriberDetailsDTO = new PrescriberDetailsDTO();
+                prescriberDetailsDTO.setLastRefillVisitId(lastVisitEncounter.getIdPart());
+                prescriberDetailsDTO.setLastRefillDate(lastVisitEncounter.getPeriod().getStart());
+            }
+        }
+        prescriberDetailsDTO = getPrescriberDetails(prescriberDetailsDTO, patient);
+        patientDetailsDTO.setPrescribedDetails(prescriberDetailsDTO);
+    }
+
+    /**
+     * <p>
+     *   Get prescriber details of a particular patient
+     * </p>
+     *
+     * @param prescriberDetailsDTO  The PrescriberDetailsDTO entity
+     * @param patient               FHIR Patient entity
+     *
+     * @return The PrescriberDetailsDTO entity
+     */
+    private PrescriberDetailsDTO getPrescriberDetails(PrescriberDetailsDTO prescriberDetailsDTO, Patient patient) {
+        String url = String.format(Constants.GET_LATEST_MEDICATION_REQUEST_PERFORMER_BY_PATIENT,
+                patient.getIdPart());
+        Bundle responseBundle = restApiUtil.getBatchRequest(url);
+        for (Bundle.BundleEntryComponent component: responseBundle.getEntry()) {
+            if (component.getResource() instanceof Practitioner practitioner) {
+                prescriberDetailsDTO = Objects.isNull(prescriberDetailsDTO)
+                        ? new PrescriberDetailsDTO() : prescriberDetailsDTO;
+                if (!practitioner.getName().isEmpty()) {
+                    prescriberDetailsDTO.setFirstName(practitioner.getName()
+                            .getFirst().getGiven().getFirst().getValue());
+                    prescriberDetailsDTO.setLastName(practitioner.getName()
+                            .getFirst().getFamily());
+                }
+                practitioner.getTelecom().stream()
+                        .filter(contactPoint -> ContactPoint.ContactPointSystem.PHONE.getDisplay()
+                                .equals(contactPoint.getSystem().getDisplay()))
+                        .map(ContactPoint::getValue)
+                        .findFirst()
+                        .ifPresent(prescriberDetailsDTO::setPhoneNumber);
+            }
+        }
+        return prescriberDetailsDTO;
     }
 
     /**

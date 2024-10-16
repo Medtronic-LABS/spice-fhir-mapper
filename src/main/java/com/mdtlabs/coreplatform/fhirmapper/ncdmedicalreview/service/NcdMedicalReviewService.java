@@ -31,4 +31,14 @@ public interface NcdMedicalReviewService {
      * @return
      */
     NcdMedicalReviewResponse ncdMedicalReviewSummary(MedicalReviewRequestDTO request);
+
+    /**
+     * <p>
+     * Creates a summary for the given NCD medical review.
+     * </p>
+     *
+     * @param ncdMedicalReviewDTO The NCDMedicalReviewDTO object containing the details of the medical review to be summarized.
+     */
+    void addOrUpdateNextVisitDate(NCDMedicalReviewDTO ncdMedicalReviewDTO);
+
 }

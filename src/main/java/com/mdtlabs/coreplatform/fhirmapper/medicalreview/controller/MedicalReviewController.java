@@ -474,4 +474,16 @@ public class MedicalReviewController {
     PsychologyDTO getPatientPsychology(@RequestBody PsychologyDTO request) {
         return generalMedicalReviewService.getPatientPsychologyByUserIdAndRelatedPersonId(request);
     }
+
+    /**
+     * <p>
+     * Creates a summary for the given NCD medical review.
+     * </p>
+     *
+     * @param request The NCDMedicalReviewDTO object containing the details of the medical review to be summarized.
+     */
+    @PostMapping("/ncd/summary-create")
+    public void createSummary(@RequestBody NCDMedicalReviewDTO request) {
+        ncdMedicalReviewService.addOrUpdateNextVisitDate(request);
+    }
 }

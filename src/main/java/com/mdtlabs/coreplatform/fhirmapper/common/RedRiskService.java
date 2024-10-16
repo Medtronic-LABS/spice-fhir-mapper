@@ -2,11 +2,9 @@ package com.mdtlabs.coreplatform.fhirmapper.common;
 
 import java.util.Objects;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RedRiskDTO;
-
 
 /**
  * <p>
@@ -103,8 +101,8 @@ public class RedRiskService {
     private String calculateRiskFromBpAndRiskFactors(int riskFactorsCount,
         RedRiskDTO redRiskDto) {
         String riskLevel = null;
-        if (Objects.isNull(redRiskDto.getPatientObservationDetails().getAvgSystolic()) 
-                && Objects.isNull(redRiskDto.getPatientObservationDetails().getAvgDiastolic()) ) {
+        if (Objects.nonNull(redRiskDto.getPatientObservationDetails().getAvgSystolic())
+                && Objects.nonNull(redRiskDto.getPatientObservationDetails().getAvgDiastolic())) {
             if ((redRiskDto.getPatientObservationDetails().getAvgSystolic() >= 180 || redRiskDto.getPatientObservationDetails().getAvgDiastolic() >= 110)) {
                 riskLevel = Constants.HIGH;
             } else if ((redRiskDto.getPatientObservationDetails().getAvgSystolic() >= 160 && redRiskDto.getPatientObservationDetails().getAvgSystolic() <= 179)

@@ -2,9 +2,6 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
@@ -178,4 +175,6 @@ public class PatientDetailsDTO {
     private boolean isInitialReviewed;
 
     private ConfirmDiagnosisDTO confirmDiagnosis;
+
+    private PrescriberDetailsDTO prescribedDetails;
 }

@@ -88,7 +88,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         group.addMember(new Group.GroupMemberComponent().setEntity(new Reference(deviceUrl)));
         if (Objects.nonNull(householdDTO.getHouseholdMembers())) {
             for (HouseholdMemberDTO member : householdDTO.getHouseholdMembers()) {
-                String url = postBundleHouseholdMember(member, bundle);
+                String url = Boolean.TRUE.equals(member.getAssignHousehold()) ? mapMemberToHousehold(member, bundle) : postBundleHouseholdMember(member, bundle);
                 fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), url, member);
             }
         }
@@ -197,7 +197,7 @@ public class HouseholdServiceImpl implements HouseholdService {
             Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()));
             groupValue.getEntry().forEach(entry -> {
                 Group group = (Group) entry.getResource();
-                String memberUrl = postBundleHouseholdMember(householdMemberDTO, bundle);
+                String memberUrl = Boolean.TRUE.equals(householdMemberDTO.getAssignHousehold()) ? mapMemberToHousehold(householdMemberDTO, bundle) : postBundleHouseholdMember(householdMemberDTO, bundle);
 
                 fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, householdMemberDTO);
                 fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Group), Constants.FORWARD_SLASH,
@@ -282,6 +282,31 @@ public class HouseholdServiceImpl implements HouseholdService {
                 bundle,
                 householdMemberDTO.getProvenance());
         return url;
+    }
+
+    /**
+     * Map member to Household
+     *
+     * @param householdMemberDTO member details
+     * @param bundle             FHIR bundle
+     * @return member reference
+     */
+    private String mapMemberToHousehold(HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
+        Bundle bundleResponse = getHouseholdMemberByIds(List.of(householdMemberDTO.getId()));
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
+        bundleResponse.getEntry().forEach(entry -> {
+            RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
+            relatedPerson =fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson);
+            String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                    Constants.FORWARD_SLASH, householdMemberDTO.getId());
+            fhirUtils.setBundle(url,
+                    fullUrl,
+                    Bundle.HTTPVerb.PUT,
+                    relatedPerson,
+                    bundle,
+                    householdMemberDTO.getProvenance());
+        });
+        return fullUrl;
     }
 
     /**
@@ -384,7 +409,14 @@ public class HouseholdServiceImpl implements HouseholdService {
     private void updateMembersInGroup(HouseholdDTO householdDTO, Bundle bundle, Group group) {
         if (Objects.nonNull(householdDTO.getHouseholdMembers())) {
             for (HouseholdMemberDTO member : householdDTO.getHouseholdMembers()) {
-                String url = postBundleHouseholdMember(member, bundle);
+                String url;
+                if (Boolean.TRUE.equals(member.getAssignHousehold())) {
+                    member.setHouseholdId(householdDTO.getId());
+                    url = mapMemberToHousehold(member, bundle);
+                }
+                else {
+                    url = postBundleHouseholdMember(member, bundle);
+                }
                 fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), url, member);
             }
         }
@@ -447,6 +479,19 @@ public class HouseholdServiceImpl implements HouseholdService {
     @Override
     public HouseholdMemberDTO updateHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        if (Boolean.TRUE.equals(householdMemberDTO.getAssignHousehold()) && (Objects.nonNull(householdMemberDTO.getHouseholdId()))) {
+            Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()));
+            groupValue.getEntry().forEach(entry -> {
+                Group group = (Group) entry.getResource();
+                String memberUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
+                fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, householdMemberDTO);
+                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Group), Constants.FORWARD_SLASH,
+                                householdMemberDTO.getHouseholdId()),
+                        StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getHouseholdId()),
+                        Bundle.HTTPVerb.PUT, group, bundle, householdMemberDTO.getProvenance());
+            });
+
+        }
         Bundle bundleResponse = getHouseholdMemberByIds(List.of(householdMemberDTO.getId()));
         bundleResponse.getEntry().forEach(entry -> {
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();

@@ -1812,7 +1812,8 @@ public class PatientServiceImpl implements PatientService {
             }
             url = concatFilterSort(url, requestDTO);
         }
-        url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());
+        url = url.replace(Constants.SEARCH_TEXT_FILL_UP, StringUtil.concatString(Constants.DOUBLE_QUOTE,
+                requestDTO.getSearchText(), Constants.DOUBLE_QUOTE));
         return url;
     }
 

@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.prescription.service;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
@@ -135,4 +136,39 @@ public interface PrescriptionRequestService {
      * @return {@link Integer} count of Prescription.
      */
     Integer getPrescriptionCount(RequestDTO request);
+
+    /**
+     * Get prescription medication details using given prescriptions.
+     * </p>
+     *
+     * @param prescriptionDTOList it contains list od prescriptions
+     *
+     * @return Map<Long, MedicationDTO> Map of medication details
+     */
+    Map<Long, MedicationDTO> getMedicationDetails(List<PrescriptionDTO> prescriptionDTOList);
+
+    /**
+     * <p>
+     *  Get patient prescriptions using given member id
+     * </p>
+     *
+     * @param memberId member id of the patient
+     *
+     * @return list of patient prescriptionDTO entity's
+     *
+     */
+    List<PrescriptionDTO> getPrescriptionsByMemberId(String memberId);
+
+    /**
+     * <p>
+     *  Get patient prescriptions history using given prescription id's
+     * </p>
+     *
+     * @param prescriptionIds list of prescription id's
+     *
+     * @return Map of patient prescription history details
+     *
+     */
+    Map<String, List<PrescriptionDTO>> getPrescriptionHistoryByPrescriptions(List<String> prescriptionIds);
+
 }

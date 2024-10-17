@@ -39,6 +39,7 @@ app:
   cql-service: ${CQL_SERVICE}
   smart-anc: ${SMART_ANC_ENABLED}
   labTestIntensificationList: ${LAB_TEST_INTENSIFICATION_LIST}
+  prescriptionPredictionDays: ${PRESCRIPTION_PREDICTION_DAYS}
 
 spicelog:
   fileName: './log/SpiceApplicationLog.log'

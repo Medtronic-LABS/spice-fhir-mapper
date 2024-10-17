@@ -562,6 +562,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
     public static final String ACTIVE_PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=active,completed&_count=9999&_sort=-_id";
+    public static final String ACTIVE_PRESCRIPTION_LIST_USING_RELATED_PERSON = "MedicationRequest?requester=%s&status=active,completed&_count=9999&_sort=-_id";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?identifier=%s|&subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String PROJECTION_PARAMS = "_elements=%s";
@@ -585,6 +586,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
     public static final String TYPE = "type";
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
+
+    public static final String GET_PRESCRIPTION_VISIT_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_include=Encounter:part-of";
     public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
     public static final String GET_INVESTIGATION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
     public static final String MEDICATION_REQUEST_HISTORY = "MedicationRequest/%s/_history?_count=9999";
@@ -879,6 +882,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
     public static final String ASSESSMENT_START_DATE = "assessmentStartDate";
     public static final String ASSESSMENT_END_DATE = "assessmentEndDate";
+    public static final String CATEGORY_DM = "DM";
 
     public static final String COUNT_PRESCRIPTION_DAYS_COMPLETED = "prescriptionDaysCompletedCount";
     public static final String COUNT_NON_REVIEWED_TEST = "nonReviewedTestCount";

@@ -14,6 +14,18 @@ import lombok.Data;
 @Data
 public class PrescriptionDTO {
 
+    public PrescriptionDTO() {}
+    
+    public PrescriptionDTO(String medicationName, String dosageUnitValue,
+                    String dosageUnitName, String dosageFrequencyName,
+                    String dosageFormName) {
+        this.medicationName = medicationName;
+        this.dosageUnitValue = dosageUnitValue;
+        this.dosageUnitName = dosageUnitName;
+        this.dosageFrequencyName = dosageFrequencyName;
+        this.dosageFormName = dosageFormName;
+    }
+
     private Long prescribedDays;
 
     private String medicationName;

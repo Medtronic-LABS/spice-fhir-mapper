@@ -62,6 +62,20 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    public List<GlucoseLogDTO> getPatientGlucoseLogs(RequestDTO requestDTO) {
+        fhirUtils.initiateCodesMap();
+        Bundle bundle = restApiUtil.getBatchRequest(constructGlucoseLogObservationUrl(requestDTO));
+        List<GlucoseLogDTO> glucoseLogDTOS = new ArrayList<>();
+        for (Bundle.BundleEntryComponent bundleEntryComponent : bundle.getEntry()) {
+            Observation observation = ((Observation) bundleEntryComponent.getResource());
+            glucoseLogDTOS.add(bloodGlucoseConverter.convertObservationToGlucoseLogDTO(observation));
+        }
+        return glucoseLogDTOS;
+    }
+
+    /**
      * Construct the {@link PatientGlucoseLogDTO} which contains the patient glucose log history.
      *
      * @param patientGlucoseLogRequestData the request data to construct the patient glucose log.

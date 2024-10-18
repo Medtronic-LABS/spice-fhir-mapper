@@ -171,13 +171,13 @@ public class MetaCodeConstants {
     public static final String SUDDEN_VISION_LOSS_KEY = "suddenVisionLoss";
 
     public static final String NUMBNESS_ON_SIDE_OF_BODY = "Numbness on side of body/limb";
-    public static final String NUMBNESS_ON_SIDE_OF_BODY_KEY = "numbnessOnSideOfBody";
+    public static final String NUMBNESS_ON_SIDE_OF_BODY_KEY = "numbnessOnSideOfBodyLimb";
 
     public static final String SWELLING_OF_LIMBS = "Swelling of limbs";
     public static final String SWELLING_OF_LIMBS_KEY = "swellingOfLimbs";
 
     public static final String DIZZINESS_UPON_STANDING = "Dizziness upon standing up";
-    public static final String DIZZINESS_UPON_STANDING_KEY = "dizzinessUponStanding";
+    public static final String DIZZINESS_UPON_STANDING_KEY = "dizzinessUponStandingUp";
 
     public static final String CHEST_PAIN_OR_DISCOMFORT = "Chest pain or discomfort";
     public static final String CHEST_PAIN_OR_DISCOMFORT_KEY = "chestPainOrDiscomfort";
@@ -192,7 +192,6 @@ public class MetaCodeConstants {
     public static final String SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES_KEY = "shortnessOfBreathWithUsualActivities";
 
     public static final String FOOT_NUMBNESS_TINGLING_OR_PAIN = "Foot numbness, tingling, and/ or pain";
-    public static final String FOOT_NUMBNESS_TINGLING_OR_PAIN_KEY = "footNumbnessTinglingOrPain";
 
     public static final String RAN_OUT_OF_MEDICATION = "Ran out of medication";
     public static final String RAN_OUT_OF_MEDICATION_KEY = "ranOutOfMedication";

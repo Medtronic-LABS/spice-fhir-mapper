@@ -641,7 +641,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             });
         }
         getMedicalReviewDetailsByVisit(response, getEncounterIdsByVisit(request.getPatientVisitId()));
-        response.setConfirmDiagnosis(patientService.getPatientDiagnosisDetails(new RequestDTO(request.getPatientReference(), request.getDiagnosisType())));
+        response.setConfirmDiagnosis(patientService.getPatientDiagnosisDetails(new RequestDTO(request.getPatientReference(), request.getDiagnosisType()), Boolean.FALSE));
         return response;
     }
 

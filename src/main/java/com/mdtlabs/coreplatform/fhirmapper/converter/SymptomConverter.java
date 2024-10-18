@@ -90,7 +90,7 @@ public class SymptomConverter {
                         symptomComponent.setCode(fhirUtils.setCodes(
                                 MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY));
                 case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN -> symptomComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN_KEY));
+                        MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY));
                 case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY));
                 case MetaCodeConstants.UNPLANNED_WEIGHT_LOSS -> symptomComponent.setCode(fhirUtils.setCodes(
@@ -141,7 +141,7 @@ public class SymptomConverter {
                     case MetaCodeConstants.SIGNIFICANT_HUNGER_KEY -> symptoms.add(MetaCodeConstants.SIGNIFICANT_HUNGER);
                     case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY ->
                             symptoms.add(MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND);
-                    case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN_KEY ->
+                    case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY ->
                             symptoms.add(MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN);
                     case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY ->
                             symptoms.add(MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS);

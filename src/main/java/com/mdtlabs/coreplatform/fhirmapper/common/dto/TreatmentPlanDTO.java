@@ -6,6 +6,8 @@ import java.util.Objects;
 
 import lombok.Data;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+
 /**
  * This DTO class for Treatment plan.
  *
@@ -42,24 +44,69 @@ public class TreatmentPlanDTO {
 
     private String carePlanId;
 
-    public List<FrequencyDTO> getMedicalReviewFrequncies(){
+    public List<FrequencyDTO> getMedicalReviewFrequncies() {
         List<FrequencyDTO> frequencies = new ArrayList<>();
-        if (!Objects.isNull(this.medicalReviewFrequency)) {
-            frequencies.add(this.medicalReviewFrequency);
+        if (Objects.nonNull(this.medicalReviewFrequency)) {
+            frequencies.add(this.getMedicalReviewFrequency());
         }
-        if (!Objects.isNull(this.bpCheckFrequency)) {
-            frequencies.add(this.bpCheckFrequency);
+        if (Objects.nonNull(this.bpCheckFrequency)) {
+            frequencies.add(this.getBpCheckFrequency());
         }
-        if (!Objects.isNull(this.bgCheckFrequency)) {
-            frequencies.add(this.bgCheckFrequency);
+        if (Objects.nonNull(this.bgCheckFrequency)) {
+            frequencies.add(this.getBgCheckFrequency());
         }
-        if (!Objects.isNull(this.hba1cCheckFrequency)) {
-            frequencies.add(this.hba1cCheckFrequency);
+        if (Objects.nonNull(this.hba1cCheckFrequency)) {
+            frequencies.add(this.getHba1cCheckFrequency());
         }
-        if (!Objects.isNull(this.choCheckFrequency)) {
-            frequencies.add(this.choCheckFrequency);
+        if (Objects.nonNull(this.choCheckFrequency)) {
+            frequencies.add(this.getChoCheckFrequency());
         }
         return frequencies;
+    }
+
+    public FrequencyDTO getMedicalReviewFrequency() {
+        if (!Objects.isNull(this.medicalReviewFrequency)) {
+            if (Constants.TREATMENT_PLAN_DEFAULT.equals(this.medicalReviewFrequency.getType())) {
+                this.medicalReviewFrequency.setType(Constants.FREQUENCY_MEDICAL_REVIEW);
+            }
+        }
+        return medicalReviewFrequency;
+    }
+
+    public FrequencyDTO getBpCheckFrequency() {
+        if (!Objects.isNull(this.bpCheckFrequency)) {
+            if (Constants.TREATMENT_PLAN_DEFAULT.equals(this.bpCheckFrequency.getType())) {
+                this.bpCheckFrequency.setType(Constants.FREQUENCY_BP_CHECK);
+            }
+        }
+        return bpCheckFrequency;
+    }
+
+    public FrequencyDTO getBgCheckFrequency() {
+        if (!Objects.isNull(this.bgCheckFrequency)) {
+            if (Constants.TREATMENT_PLAN_DEFAULT.equals(this.bgCheckFrequency.getType())) {
+                this.bgCheckFrequency.setType(Constants.FREQUENCY_BG_CHECK);
+            }
+        }
+        return bgCheckFrequency;
+    }
+
+    public FrequencyDTO getHba1cCheckFrequency() {
+        if (!Objects.isNull(this.hba1cCheckFrequency)) {
+            if (Constants.TREATMENT_PLAN_DEFAULT.equals(this.hba1cCheckFrequency.getType())) {
+                this.hba1cCheckFrequency.setType(Constants.FREQUENCY_HBA1C_CHECK);
+            }
+        }
+        return hba1cCheckFrequency;
+    }
+
+    public FrequencyDTO getChoCheckFrequency() {
+        if (!Objects.isNull(this.choCheckFrequency)) {
+            if (Constants.TREATMENT_PLAN_DEFAULT.equals(this.choCheckFrequency.getType())) {
+                this.choCheckFrequency.setType(Constants.FREQUENCY_CHO_CHECK);
+            }
+        }
+        return choCheckFrequency;
     }
 }
 

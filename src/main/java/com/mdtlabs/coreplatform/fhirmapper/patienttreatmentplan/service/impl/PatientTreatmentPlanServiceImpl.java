@@ -29,6 +29,7 @@ import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -65,8 +66,8 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         this.restApiUtil = restApiUtil;
     }
 
-    private final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?status=active&contributor=RelatedPerson/%s";
-    private final String GET_CAREPLAN_BY_PATIENT = "CarePlan?status=active&subject=%s";
+    private final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?status=active&contributor=RelatedPerson/%s&_sort=-_lastUpdated";
+    private final String GET_CAREPLAN_BY_PATIENT = "CarePlan?status=active&subject=%s&_sort=-_lastUpdated";
     private final String GET_CAREPLAN_BY_ID = "CarePlan?_id=%s";
     private final String GET_APPOINTMENT_BY_IDS = "Appointment?_id=%s";
     private final String GET_APPOINTMENT_BY_RELATED_PERSON_ID =
@@ -419,6 +420,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * {@inheritDoc}
      */
     public TreatmentPlanResponseDTO getPatientTreatmentPlanDetails(RequestDTO request) {
+        if (Objects.isNull(request.getMemberReference())) {
+            throw new DataNotFoundException(2004);
+        }
         Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_PLAN_MEMBER, request.getMemberReference()));
         TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
         if (!bundle.getEntry().isEmpty()) {
@@ -436,6 +440,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      */
     private TreatmentPlanResponseDTO constructTreatmentPlanRespose(CarePlan carePlan) {
         TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
+        response.setCarePlanId(carePlan.getIdPart());
         for (CarePlanActivityComponent carePlanActivityComponent : carePlan.getActivity()) {
             CarePlanActivityDetailComponent detailComponent = carePlanActivityComponent.getDetail();
             switch (detailComponent.getCode().getText()) {

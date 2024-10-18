@@ -728,6 +728,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_RELATED_PERSON = "related-person";
     public static final String SP_PATIENT_STATUS = "patient-status";
     public static final String SP_PATIENT_REFERRED = "is-patient-referred";
+    public static final String SP_LIST_PATIENT_REGISTRATION = "list-patient-type-registration";
     public static final String ACCURATE = "accurate";
     public static final String CO = "co";
     public static final String NE = "ne";

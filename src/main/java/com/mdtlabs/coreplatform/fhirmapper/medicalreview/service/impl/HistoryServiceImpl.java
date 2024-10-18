@@ -604,23 +604,27 @@ public class HistoryServiceImpl implements HistoryService {
      *                     related to those specific encounters.
      */
     private void getMedicalReviewHistoryResponse(NCDMedicalReviewHistoryDTO response, List<String> encounterIds) {
-        Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
-                Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
+        if (!encounterIds.isEmpty()) {
+            Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
+                    Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
 
-        if (!batchRequest.getEntry().isEmpty()) {
-            batchRequest.getEntry().forEach(resource -> {
-                getObservationResponse(response, resource);
+            if (!batchRequest.getEntry().isEmpty()) {
+                batchRequest.getEntry().forEach(resource -> {
+                    getObservationResponse(response, resource);
 
-                if (resource.getResource() instanceof MedicationRequest) {
-                    MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
-                    response.getMedicalReview().getPrescriptions().add(medicationRequest.getMedicationCodeableConcept().getText());
-                }
+                    if (resource.getResource() instanceof MedicationRequest) {
+                        MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
+                        if (medicationRequest.hasMedicationCodeableConcept()) {
+                            response.getMedicalReview().getPrescriptions().add(medicationRequest.getMedicationCodeableConcept().getText());
+                        }
+                    }
 
-                if (resource.getResource() instanceof DiagnosticReport) {
-                    DiagnosticReport diagnosticReport = (DiagnosticReport) resource.getResource();
-                    response.getMedicalReview().getInvestigations().add(diagnosticReport.getCode().getText());
-                }
-            });
+                    if (resource.getResource() instanceof DiagnosticReport) {
+                        DiagnosticReport diagnosticReport = (DiagnosticReport) resource.getResource();
+                        response.getMedicalReview().getInvestigations().add(diagnosticReport.getCode().getText());
+                    }
+                });
+            }
         }
     }
 

@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Device;
@@ -28,7 +27,6 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -38,9 +36,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdReferenceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -192,15 +188,11 @@ public class HouseholdServiceImpl implements HouseholdService {
     @Override
     public HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        if (Objects.isNull(householdMemberDTO.getPatientId())) {
-            setPatientId(householdMemberDTO);
-        }
         if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
             Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()));
             groupValue.getEntry().forEach(entry -> {
                 Group group = (Group) entry.getResource();
                 String memberUrl = Boolean.TRUE.equals(householdMemberDTO.getAssignHousehold()) ? mapMemberToHousehold(householdMemberDTO, bundle) : postBundleHouseholdMember(householdMemberDTO, bundle);
-
                 fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, householdMemberDTO);
                 fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Group), Constants.FORWARD_SLASH,
                                 householdMemberDTO.getHouseholdId()),
@@ -731,83 +723,10 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .filter(resource -> resource instanceof RelatedPerson)
                 .map(resource -> (RelatedPerson) resource)
                 .forEach(relatedPerson -> {
-                    String memberId = fhirUtils.getIdFromHistoryUrl(relatedPerson.getId());
                     HouseholdMemberDTO householdMemberDTO = fhirMapper.toHouseholdMember(relatedPerson);
                     householdMemberList.add(householdMemberDTO);
                 });
         return householdMemberList;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    public HouseholdSequenceDTO getHouseholdSequenceByVillage(RequestDTO request) {
-        HouseholdSequenceDTO householdSequence = new HouseholdSequenceDTO();
-        AtomicReference<Long> maxSequence = new AtomicReference<>(Long.valueOf(Constants.ZERO));
-        Bundle bundle = getHouseholdByVillages(List.of(request.getVillageId()), null, null,
-                List.of(Constants.IDENTIFIER), Constants.ZERO, Constants.MAX_LIMIT);
-        bundle.getEntry().stream()
-                .map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource instanceof Group)
-                .map(resource -> (Group) resource)
-                .forEach(group -> {
-                    group.getIdentifier().stream()
-                            .filter(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL))
-                            .map(Identifier::getValue)
-                            .map(Long::valueOf)
-                            .forEach(value -> {
-                                maxSequence.updateAndGet(currentMax -> Math.max(currentMax, value));
-                            });
-                });
-        householdSequence.setVillageId(request.getVillageId());
-        householdSequence.setSequence(maxSequence.get());
-        return householdSequence;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    public List<HouseholdMemberSequenceDTO> getHouseholdMemberSequenceByVillage(RequestDTO request) {
-        List<HouseholdMemberSequenceDTO> sequenceList = new ArrayList<>();
-        Map<String, Long> sequenceMap = new HashMap<>();
-        Bundle bundle = getHouseholdMemberByVillages(List.of(request.getVillageId()), null, null,
-                List.of(Constants.IDENTIFIER), Constants.ZERO, Constants.MAX_LIMIT);
-        bundle.getEntry().stream()
-                .map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource instanceof RelatedPerson)
-                .map(resource -> (RelatedPerson) resource)
-                .forEach(relatedPerson -> {
-                    relatedPerson.getIdentifier().stream()
-                            .filter(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL))
-                            .map(Identifier::getValue)
-                            .forEach(value -> {
-                                try {
-                                    String chiefdomCode = value.substring(Constants.ZERO, Constants.THREE);
-                                    String villageCode = value.substring(Constants.THREE, Constants.THREE + Constants.FOUR);
-                                    String userId = value.substring(Constants.THREE + Constants.FOUR, value.length() - Constants.FOUR);
-                                    Long sequence = Long.valueOf(value.substring(value.length() - Constants.FOUR));
-                                    String key = StringUtil.concatString(chiefdomCode, Constants.VERTICAL_BAR, villageCode, Constants.VERTICAL_BAR, userId);
-                                    if (!sequenceMap.containsKey(key)) {
-                                        sequenceMap.put(key, Long.valueOf(Constants.ZERO));
-                                        HouseholdMemberSequenceDTO householdMemberSequence = new HouseholdMemberSequenceDTO();
-                                        householdMemberSequence.setChiefdomCode(chiefdomCode);
-                                        householdMemberSequence.setVillageCode(villageCode);
-                                        householdMemberSequence.setUserId(userId);
-                                        sequenceList.add(householdMemberSequence);
-                                    }
-                                    sequenceMap.put(key, Math.max(sequenceMap.get(key), sequence));
-                                } catch (Exception ex) {
-                                    Logger.logInfo("Error while parsing household member sequence");
-                                    Logger.logError(ex.getMessage());
-                                }
-                            });
-                });
-        sequenceList.forEach(sequence -> {
-            String key = StringUtil.concatString(sequence.getChiefdomCode(), Constants.VERTICAL_BAR,
-                    sequence.getVillageCode(), Constants.VERTICAL_BAR, sequence.getUserId());
-            sequence.setSequence(sequenceMap.get(key));
-        });
-        return sequenceList;
     }
 
     /**
@@ -831,7 +750,6 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .filter(resource -> resource instanceof Group)
                 .map(resource -> (Group) resource)
                 .forEach(group -> {
-                    String groupId = fhirUtils.getIdFromHistoryUrl(group.getId());
                     HouseholdDTO householdDTO = new HouseholdDTO();
                     fhirMapper.mapHousehold(householdDTO, group);
                     List<String> memberLocationIds = new ArrayList<>();

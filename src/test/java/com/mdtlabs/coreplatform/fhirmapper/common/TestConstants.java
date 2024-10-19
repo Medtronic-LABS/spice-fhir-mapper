@@ -89,4 +89,5 @@ public class TestConstants {
     public static final String OTHER = "other";
     public static final int INT_ONE = 1;
     public static final String SIGNATURE = "signature";
+    public static final String PRESCRIPTION_DAYS_COMPLETED_COUNT = "prescriptionDaysCompletedCount";
 }

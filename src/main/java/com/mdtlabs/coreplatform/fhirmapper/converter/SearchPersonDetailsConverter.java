@@ -170,6 +170,7 @@ public class SearchPersonDetailsConverter {
      */
     public PatientDetailsDTO constructSearchPersonDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
                                                           String type) {
+        fhirUtils.initiateCodesMap();
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
@@ -409,6 +410,8 @@ public class SearchPersonDetailsConverter {
             patientDetailsDTO.setCvdRiskScoreDisplay(riskDetails.get(FhirConstants.CVD_RISK_SCORE_DISPLAY));
             patientDetailsDTO.setPhq4RiskLevel(riskDetails.get(FhirConstants.PHQ4_RISK_LEVEL));
             patientDetailsDTO.setPhq4score(riskDetails.get(FhirConstants.PHQ4_SCORE));
+            patientDetailsDTO.setPhq4FirstScore(riskDetails.get(FhirConstants.PHQ4_FIRST_SCORE));
+            patientDetailsDTO.setPhq4SecondScore(riskDetails.get(FhirConstants.PHQ4_SECOND_SCORE));
         }
     }
 

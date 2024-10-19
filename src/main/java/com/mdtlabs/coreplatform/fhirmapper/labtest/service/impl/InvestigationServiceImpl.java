@@ -602,9 +602,11 @@ public class InvestigationServiceImpl implements InvestigationService {
     @Override
     public Map<String,String> removeInvestigation(String id, ProvenanceDTO provenance) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle diagnosticReportBundle = restApiUtil.getBatchRequest( String.format(Constants.DIAGNOSTIC_REPORT_QUERY,id));
+        AtomicReference<String> encounterId = new AtomicReference<>();
+        Bundle diagnosticReportBundle = restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY, id));
         diagnosticReportBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
+                encounterId.set(diagnosticReport.getEncounter().getReferenceElement().getIdPart());
                 diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.CANCELLED);
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT,
                                 Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
@@ -613,6 +615,21 @@ public class InvestigationServiceImpl implements InvestigationService {
                 restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
             }
         });
+        Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Bundle diagnosticsBundle = restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY_WITH_ENCOUNTER, encounterId));
+        if (Constants.ZERO == diagnosticsBundle.getTotal()) {
+            Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, encounterId));
+            encounterBundle.getEntry().forEach(resource -> {
+                if (resource.getResource() instanceof Encounter encounter) {
+                    encounter.setStatus(Encounter.EncounterStatus.CANCELLED);
+                    fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
+                                    Constants.FORWARD_SLASH, encounter.getIdPart()),
+                            StringUtil.concatString(Constants.FHIR_BASE_URL, encounter.getIdPart()),
+                            Bundle.HTTPVerb.PUT, encounter, requestBundle, provenance);
+                    restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
+                }
+            });
+        }
         return Map.of(Constants.ID, id);
     }
 
@@ -804,5 +821,15 @@ public class InvestigationServiceImpl implements InvestigationService {
             }
         });
         return investigations;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public int getLabtestCount(RequestDTO request) {
+        String investigationCountUrl = String.format(Constants.INVESTIGATION_COUNT_BY_PATIENT, Constants.FINAl,
+            request.getPatientReference(), FhirConstants.IS_REVIEW_SYSTEM_URL + Constants.VERTICAL_BAR + Boolean.FALSE);
+        Bundle investigationBundle = restApiUtil.getBatchRequest(investigationCountUrl);
+        return investigationBundle.getTotal();
     }
 }

@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service;
 
+import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
@@ -40,5 +41,13 @@ public interface NcdMedicalReviewService {
      * @param ncdMedicalReviewDTO The NCDMedicalReviewDTO object containing the details of the medical review to be summarized.
      */
     void addOrUpdateNextVisitDate(NCDMedicalReviewDTO ncdMedicalReviewDTO);
+
+    /**
+     * The function retrieves a list of encounter IDs based on a given encounter ID.
+     *
+     * @param encounterId It is used to retrieve encounters that are part of the specified encounter.
+     * @return The encounter IDs extracted from a Bundle of Encounters retrieved using a REST API call.
+     */
+    List<String> getEncounterIdsByVisit(String encounterId);
 
 }

@@ -113,6 +113,8 @@ public class FhirConstants {
     public static final String PHQ9_RISK_LEVEL = "phq9RiskLevel";
     public static final String GAD7_RISK_LEVEL = "gad7RiskLevel";
     public static final String PHQ4_SCORE = "phq4Score";
+    public static final String PHQ4_FIRST_SCORE = "phq4FirstScore";
+    public static final String PHQ4_SECOND_SCORE = "phq4SecondScore";
     public static final String RISK_LEVEL = "riskLevel";
     public static final String RISK_MESSAGE = "riskMessage";
     public static final String PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL = "http://mdtlabs.org/patient-diagnosis-status";

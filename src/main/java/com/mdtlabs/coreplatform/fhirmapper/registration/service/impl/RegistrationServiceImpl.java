@@ -8,6 +8,11 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
@@ -18,6 +23,7 @@ import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Patient.PatientLinkComponent;
@@ -55,6 +61,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final RestApiUtil restApiUtil;
     private final FhirUtils fhirUtils;
     private final CommonConverter commonConverter;
+    private final PregnancyConverter pregnancyConverter;
+    private final VitalSignsConverter vitalSignsConverter;
 
     private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s";
     private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s";
@@ -63,23 +71,86 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final String GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE = "RelatedPerson?identifier=%s|%s";
 
 
-    public RegistrationServiceImpl(RestApiUtil restApiUtil,
-                                    FhirUtils fhirUtils, CommonConverter commonConverter) {
+    public RegistrationServiceImpl(RestApiUtil restApiUtil, FhirUtils fhirUtils,
+                                   CommonConverter commonConverter, PregnancyConverter pregnancyConverter,
+                                   VitalSignsConverter vitalSignsConverter) {
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
         this.commonConverter = commonConverter;
+        this.pregnancyConverter = pregnancyConverter;
+        this.vitalSignsConverter = vitalSignsConverter;
     }
 
     /**
      * {@inheritDoc}
      */
+    @Override
     public EnrollmentResponseDTO registerPatientAndMember(EnrollmentRequestDTO request) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         RelatedPerson member = createMember(request, bundle);
         Patient patient = createPatient(request, member,bundle);
         linkPatientToRelatedPerson(member, request);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));  
+        if (Objects.nonNull(request.getBioMetrics()) && Objects.nonNull(request.getBioMetrics().getIsPregnant())) {
+            PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+            pregnancyDetailsDTO.setIsPregnant(request.getBioMetrics().getIsPregnant());
+            pregnancyDetailsDTO.setProvenance(request.getProvenance());
+            Observation pregnancyObservation = pregnancyConverter.createPregnancyObservation(
+                    pregnancyDetailsDTO);
+            pregnancyObservation.addPerformer(new Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                    request.getProvenance().getOrganizationId())));
+            pregnancyObservation.addPerformer(new Reference(StringUtil.concatString(
+                    String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, request.getMemberId())));
+            pregnancyObservation.setSubject(new Reference(request.getPatientId()));
+            commonConverter.setObservationDetailsInBundle(bundle, pregnancyObservation,
+                    FhirConstants.PREGNANCY_IDENTIFIER_URL, request.getProvenance());
+            Observation vitalSignsObservation = createVitalSignsObservation(bundle, request,
+                    pregnancyDetailsDTO.getProvenance());
+            setObservationDetails(bundle, vitalSignsObservation, request, FhirConstants.VITAL_SIGNS_IDENTIFIER_URL,
+                    pregnancyDetailsDTO.getProvenance());
+        }
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(
+                fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
         return constructResponse(patient, request);
+    }
+
+    /**
+     * Process and create FHIR vital signs observation based on given
+     * bundle details
+     *
+     * @param bundle        The FHIR bundle entity it contains patient vital observations.
+     * @param request       EnrollmentRequestDTO instance.
+     * @param provenanceDTO The ProvenanceDTO entity to store performers information
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createVitalSignsObservation(Bundle bundle, EnrollmentRequestDTO request,
+                                                    ProvenanceDTO provenanceDTO) {
+        VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+        vitalSignsDTO.setRelatedPersonId(request.getMemberId());
+        vitalSignsDTO.setProvenanceDTO(provenanceDTO);
+        vitalSignsDTO.setPregnancyObservation(commonConverter.getObservationFromBundleByIdentifier(
+                bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
+        Observation observation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+        commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);
+        return observation;
+    }
+
+    /**
+     * Set observation details in FHIR bundle resource
+     *
+     * @param bundle        The FHIR bundle resource
+     * @param observation   The FHIR Observation entity
+     * @param identifierUrl The Observation identifier url
+     */
+    private void setObservationDetails(Bundle bundle, Observation observation, EnrollmentRequestDTO request,
+                                       String identifierUrl, ProvenanceDTO provenanceDTO) {
+        if (Objects.nonNull(observation)) {
+            commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl, provenanceDTO);
+            observation.addPerformer(new Reference(StringUtil.concatString(String.valueOf(
+                    ResourceType.RelatedPerson), Constants.FORWARD_SLASH, request.getMemberId())));
+            observation.setSubject(new Reference(request.getPatientId()));
+            observation.addPerformer(new Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                    provenanceDTO.getOrganizationId())));
+        }
     }
 
     /**

@@ -734,7 +734,9 @@ public class FhirAssessmentMapper {
         for (Bundle.BundleEntryComponent resource : bundle.getEntry()) {
             Condition condition = (Condition) resource.getResource();
             List<CodeableConcept> categories = condition.getCategory();
-            notes = condition.getNote().getFirst().getText();
+            notes = (Objects.nonNull(condition.getNote()) &&
+                    !condition.getNote().isEmpty())
+                    ? condition.getNote().getFirst().getText() : null;
             categories.stream().forEach(category -> {
 
                 Map<String, String> categoryMap = new HashMap<>();

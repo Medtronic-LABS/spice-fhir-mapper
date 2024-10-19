@@ -16,7 +16,9 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.MedicationStatement;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
@@ -31,6 +33,7 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -60,6 +63,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientObservationDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RedRiskDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -70,7 +74,9 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
@@ -109,11 +115,13 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
     private final PatientTreatmentPlanService patientTreatmentPlanService;
 
+    private final PatientService patientService;
+
     @Autowired
     public NcdMedicalReviewServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, FhirAssessmentMapper fhirAssessmentMapper, RedRiskService redRiskService,
                                        PatientConverter patientConverter, CommonConverter commonConverter, PatientStatusConverter patientStatusConverter,
                                        EncounterConverter encounterConverter, PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter,
-                                       PatientTreatmentPlanService patientTreatmentPlanService) {
+                                       PatientTreatmentPlanService patientTreatmentPlanService, PatientService patientService) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
@@ -125,6 +133,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         this.patientVisitService = patientVisitService;
         this.vitalSignsConverter = vitalSignsConverter;
         this.patientTreatmentPlanService = patientTreatmentPlanService;
+        this.patientService = patientService;
     }
 
     private static final String GET_PATIENT_BY_ID = "Patient?_id=%s";
@@ -611,26 +620,28 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 if (resource.getResource() instanceof Observation) {
                     Observation observation = (Observation) resource.getResource();
                     
-                    if (observation.getCode().getText().equals(MetaCodeConstants.PHYSICAL_EXAMINATION)) {
-                        response.setPhysicalExams(getComponentValuesFromObservation(observation));
+                    if (MetaCodeConstants.PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
+                        response.getPhysicalExams().addAll(getComponentValuesFromObservation(observation));
                         response.setPhysicalExamComments(observation.getNote().isEmpty() ? null : observation.getNote().getFirst().getText());
-                    } else if (observation.getCode().getText().equals(MetaCodeConstants.COMPLAINTS)) {
-                        response.setComplaints(getComponentValuesFromObservation(observation));
+                    } else if (MetaCodeConstants.COMPLAINTS.equals(observation.getCode().getText())) {
+                        response.getComplaints().addAll(getComponentValuesFromObservation(observation));
                         response.setCompliantComments(observation.getNote().isEmpty() ? null : observation.getNote().getFirst().getText());
-                    } else if (observation.getCode().getText().equals(MetaCodeConstants.CLINICAL_NOTES)) {
+                    } else if (MetaCodeConstants.CLINICAL_NOTES.equals(observation.getCode().getText())) {
                         response.setClinicalNote(observation.getValueCodeableConcept().getText());
                     }
                 }
                 if (resource.getResource() instanceof Condition) {
                     Condition condition = (Condition) resource.getResource();
-                    if (condition.getIdentifier().stream().anyMatch(id -> id.getValue().equals(MetaCodeConstants.COMORBIDITIES))) {
+                    if (condition.getIdentifier().stream().anyMatch(id -> MetaCodeConstants.COMORBIDITIES.equals(id.getValue()))) {
                         response.getComorbities().add(fhirUtils.getText(condition.getCode().getText()));
-                    } else if (condition.getIdentifier().stream().anyMatch(id -> id.getValue().equals(MetaCodeConstants.COMPLICATIONS))) {
+                    } else if (condition.getIdentifier().stream().anyMatch(id -> MetaCodeConstants.COMPLICATIONS.equals(id.getValue()))) {
                         response.getComplications().add(fhirUtils.getText(condition.getCode().getText()));
                     }
                 }
             });
         }
+        getMedicalReviewDetailsByVisit(response, getEncounterIdsByVisit(request.getPatientVisitId()));
+        response.setConfirmDiagnosis(patientService.getPatientDiagnosisDetails(new RequestDTO(request.getPatientReference(), request.getDiagnosisType()), Boolean.FALSE));
         return response;
     }
 
@@ -771,6 +782,53 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 null,
                 ncdMedicalReviewDTO.getProvenance());
 
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public List<String> getEncounterIdsByVisit(String encounterId) {
+        List<String> encounterIds = new ArrayList<>();
+        Bundle bundleEncounters = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_PART_OF, encounterId));
+        if (!bundleEncounters.getEntry().isEmpty()) {
+            bundleEncounters.getEntry().forEach(resource -> {
+                if (resource.getResource() instanceof Encounter) {
+                    Encounter partOfEncounter = (Encounter) resource.getResource();
+                    encounterIds.add(partOfEncounter.getIdPart());
+                }
+            });
+        }
+        return encounterIds;
+    }
+
+    /**
+     * This function processes a batch request for medical review
+     * history data, extracting observations, prescriptions, and investigations from the resources
+     * obtained.
+     *
+     * @param response     It is used to store the medical review history
+     *                     response data, including prescriptions and investigations related to the provided encounter IDs.
+     * @param encounterIds The encounterIds are used to retrieve medical review history information
+     *                     related to those specific encounters.
+     */
+    private void getMedicalReviewDetailsByVisit(NcdMedicalReviewResponse response, List<String> encounterIds) {
+        Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
+                Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
+
+        if (!batchRequest.getEntry().isEmpty()) {
+            batchRequest.getEntry().forEach(resource -> {
+
+                if (resource.getResource() instanceof MedicationRequest) {
+                    MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
+                    response.getPrescriptions().add(medicationRequest.getMedicationCodeableConcept().getText());
+                }
+
+                if (resource.getResource() instanceof DiagnosticReport) {
+                    DiagnosticReport diagnosticReport = (DiagnosticReport) resource.getResource();
+                    response.getInvestigations().add(diagnosticReport.getCode().getText());
+                }
+            });
+        }
     }
 }
 

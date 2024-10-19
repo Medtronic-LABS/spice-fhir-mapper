@@ -81,26 +81,19 @@ import static java.util.Objects.nonNull;
 @Service
 public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewService {
 
-    @Autowired
-    private FhirAssessmentMapper fhirAssessmentMapper;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    @Autowired
-    private FhirUtils fhirUtils;
+    private final FhirUtils fhirUtils;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final RestApiUtil restApiUtil;
 
-    @Autowired
-    private PatientService patientService;
+    private final PatientService patientService;
 
-    @Autowired
-    private HouseholdService householdService;
+    private final HouseholdService householdService;
 
-    @Autowired
-    private PrescriptionRequestService prescriptionService;
+    private final PrescriptionRequestService prescriptionService;
 
-    @Autowired
-    private InvestigationService investigationService;
+    private final InvestigationService investigationService;
 
     private final PatientStatusConverter patientStatusConverter;
 
@@ -111,11 +104,21 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    public GeneralMedicalReviewServiceImpl(PatientStatusConverter patientStatusConverter,
-                                           CommonConverter commonConverter, PatientConverter patientConverter) {
+    public GeneralMedicalReviewServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils,
+            PatientService patientService, HouseholdService householdService,
+            PrescriptionRequestService prescriptionService, PatientStatusConverter patientStatusConverter,
+            CommonConverter commonConverter, PatientConverter patientConverter, RestApiUtil restApiUtil,
+            InvestigationService investigationService) {
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.fhirUtils = fhirUtils;
+        this.patientService = patientService;
+        this.householdService = householdService;
+        this.prescriptionService = prescriptionService;
         this.patientStatusConverter = patientStatusConverter;
         this.commonConverter = commonConverter;
         this.patientConverter = patientConverter;
+        this.restApiUtil = restApiUtil;
+        this.investigationService = investigationService;
     }
 
     /**
@@ -791,5 +794,37 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             }
         }
         return diagnosisMap;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Map<String, Integer> getMedicalReviewCount(RequestDTO request) {
+        int nonReviewedTestCount = investigationService.getLabtestCount(request);
+        int psychologyReviewedCount = getObservationCount(request, Constants.PRELIMINARY, Constants.PSYCHOLOGY);
+        int nutritionLifestyleReviewedCount = getObservationCount(request, Constants.AMENDED,
+                Constants.NUTRITION_LIFESTYLE);
+        int prescriptionDaysCompletedCount = prescriptionService.getPrescriptionCount(request);
+        return Map.of(Constants.COUNT_PRESCRIPTION_DAYS_COMPLETED, prescriptionDaysCompletedCount,
+                Constants.COUNT_NON_REVIEWED_TEST, nonReviewedTestCount, Constants.COUNT_NUTRITION_LIFESTYLE_REVIED,
+                nutritionLifestyleReviewedCount, Constants.COUNT_PSYCHOLOGY_REVIEWED, psychologyReviewedCount);
+    }
+
+    /**
+     * <p>
+     * To get count of Observations of a patient.
+     * </p>
+     *
+     * @param request    {@link RequestDTO} - Request data with patient reference ID.
+     * @param status     {@link String} - Observation status
+     * @param identifier {@link String} - identifier value
+     * @return {@link int} - Count of Observation count
+     */
+    private int getObservationCount(RequestDTO request, String status, String identifier) {
+        String psychologyCountUrl = String.format(Constants.GET_OBSERVATION_COUNT, status,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + identifier,
+                request.getPatientReference());
+        Bundle bundle = restApiUtil.getBatchRequest(psychologyCountUrl);
+        return bundle.getTotal();
     }
 }

@@ -1,15 +1,14 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
-import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
  * Service interface for managing general medical reviews.
@@ -108,4 +107,14 @@ public interface GeneralMedicalReviewService {
      */
 
     PsychologyDTO getPatientPsychologyByUserIdAndRelatedPersonId(PsychologyDTO request);
+
+    /**
+     * <p>
+     * Gets medical review count.
+     * </p>
+     *
+     * @param request {@link RequestDTO} - request dto
+     * @return {@link Map} contains medical review related counts.
+     */
+    Map<String, Integer> getMedicalReviewCount(RequestDTO request);
 }

@@ -269,7 +269,7 @@ public class SpiceConverter {
      *
      */
     public void setBpLogDTO(Observation observation, BpLogDTO bpLogDTO) {
-        if (!observation.getCode().isEmpty()) {
+        if (Objects.nonNull(observation.getCode()) && !observation.getCode().getCoding().isEmpty()) {
             bpLogDTO.setIsBeforeHtnDiagnosis(observation.getCode().getCoding().getLast().getDisplay()
                     .equals(MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE));
             bpLogDTO.setIsBeforeHtnDiagnosis(true);

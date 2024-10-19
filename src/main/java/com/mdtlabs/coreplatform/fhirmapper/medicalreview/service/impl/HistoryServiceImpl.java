@@ -6,12 +6,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.ICriterion;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.MedicationRequest;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
@@ -23,6 +27,7 @@ import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
@@ -30,15 +35,17 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySumm
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 /**
@@ -75,6 +82,12 @@ public class HistoryServiceImpl implements HistoryService {
 
     @Autowired
     private PatientService patientService;
+
+    @Autowired
+    private NcdMedicalReviewService ncdMedicalReviewService;
+
+    @Autowired
+    private RestApiUtil restApiUtil;
 
     /**
      * {@inheritDoc}
@@ -256,7 +269,7 @@ public class HistoryServiceImpl implements HistoryService {
         medicalReviewHistory.setId(encounter.getIdPart());
         encounter.getIdentifier().forEach(identifier -> {
             setMedicalReviewHistoryTypeDetails(medicalReviewHistory, identifier, encounter, requestDTO, isPncHistory);
-            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())  && !Objects.isNull(identifier.getValue())) {
+            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && !Objects.isNull(identifier.getValue())) {
                 medicalReviewHistory.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
             }
         });
@@ -443,9 +456,194 @@ public class HistoryServiceImpl implements HistoryService {
      * @return The next visit date.
      */
     private Date getNextVisitDateFromServiceRequest(ServiceRequest serviceRequest) {
-        return  Objects.nonNull(serviceRequest) &&
+        return Objects.nonNull(serviceRequest) &&
                 Objects.nonNull(serviceRequest.getOccurrence()) &&
                 Objects.nonNull(serviceRequest.getOccurrence().dateTimeValue()) ?
                 serviceRequest.getOccurrence().dateTimeValue().getValue() : null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public NCDMedicalReviewHistoryDTO getNCDMedicalReviewHistory(MedicalReviewRequestDTO requestDTO) {
+        fhirUtils.initiateCodesMap();
+        NCDMedicalReviewHistoryDTO response = new NCDMedicalReviewHistoryDTO();
+        List<Map<String, Object>> patientVisits = new ArrayList<>();
+
+        if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getPatientVisitId())) {
+            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_ENCOUNTER_BY_PERIOD, requestDTO.getPatientReference(), Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, Constants.NCD_MEDICAL_REVIEWED));
+            if (!bundle.getEntry().isEmpty()) {
+                bundle.getEntry().forEach(resource -> {
+                    if (resource.getResource() instanceof Encounter) {
+                        Encounter encounter = (Encounter) resource.getResource();
+                        patientVisits.add(Map.of(Constants.ID, encounter.getIdPart(), Constants.DATE, encounter.getPeriod().getStart()));
+                    }
+                    Bundle.BundleEntryComponent encounterComponent = bundle.getEntry().getFirst();
+                    if (encounterComponent.getResource() instanceof Encounter) {
+                        Encounter encounter = (Encounter) encounterComponent.getResource();
+                        requestDTO.setPatientVisitId(encounter.getIdPart());
+                        response.setPatientVisitId(encounter.getIdPart());
+                    }
+                });
+            }
+        }
+
+        if (Objects.nonNull(requestDTO.getPatientVisitId())) {
+            response.setPatientVisitId(requestDTO.getPatientVisitId());
+        }
+        response.setHistory(patientVisits);
+        List<String> encounterIds = ncdMedicalReviewService.getEncounterIdsByVisit(requestDTO.getPatientVisitId());
+        getMedicalReviewResponse(response, encounterIds);
+        return response;
+    }
+
+    /**
+     * The function `getMedicalReviewResponse` retrieves observation responses for a list of encounter IDs
+     * using a batch request.
+     *
+     * @param response     It is used to map the fields in the NcdMedicalReviewResponse DTO
+     * @param encounterIds The encounter ids for which the data to be retrieved is given.
+     */
+    private void getMedicalReviewResponse(NCDMedicalReviewHistoryDTO response, List<String> encounterIds) {
+        Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds)));
+
+        if (!batchRequest.getEntry().isEmpty()) {
+            batchRequest.getEntry().forEach(resource -> {
+                getObservationResponse(response, resource);
+            });
+        }
+    }
+
+
+    /**
+     * The function retrieves a list of component values from a given
+     * Observation object.
+     *
+     * @param observation It contains components, each of which has a code and
+     *                    text.
+     * @return A list of component values extracted from the given Observation object is being returned.
+     */
+    private List<String> getComponentValuesFromObservation(Observation observation) {
+        return observation.getComponent()
+                .stream()
+                .map(component -> Objects.isNull(fhirUtils.getText(component.getCode().getText()))
+                        ? component.getCode().getText() : fhirUtils.getText(component.getCode().getText()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public NCDMedicalReviewHistoryDTO getNCDMedicalReviewSummaryHistory(MedicalReviewRequestDTO requestDTO) {
+        fhirUtils.initiateCodesMap();
+        NCDMedicalReviewHistoryDTO response = new NCDMedicalReviewHistoryDTO();
+        List<Map<String, Object>> patientVisits = new ArrayList<>();
+        Map<String, Object> encounterMap = new HashMap<>();
+        Map<String, Object> visitMap = new HashMap<>();
+        List<String> encounterIds = new ArrayList<>();
+
+        if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getPatientVisitId())) {
+            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_ENCOUNTER_BY_IDENTIFIER, requestDTO.getPatientReference(), Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE));
+            if (!bundle.getEntry().isEmpty()) {
+                bundle.getEntry().forEach(resource -> {
+                    if (resource.getResource() instanceof Encounter) {
+                        Encounter encounter = (Encounter) resource.getResource();
+                        encounterMap.put(encounter.getIdPart(), encounter.getPeriod().getStart());
+                    }
+                });
+            }
+            Bundle bundleEncounters = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_PART_OF, String.join(Constants.COMMA, encounterMap.keySet())));
+            if (!bundleEncounters.getEntry().isEmpty()) {
+                List<String> finalEncounterIds = encounterIds;
+                bundleEncounters.getEntry().forEach(resource -> {
+                            String latestEncounterId = Constants.EMPTY_STRING;
+                            if (resource.getResource() instanceof Encounter) {
+                                Bundle.BundleEntryComponent encounterComponent = bundle.getEntry().getFirst();
+                                Encounter encounter = (Encounter) encounterComponent.getResource();
+                                latestEncounterId = encounter.getIdPart();
+                                requestDTO.setPatientVisitId(latestEncounterId);
+                            }
+
+                            if (resource.getResource() instanceof Encounter) {
+                                Encounter partOfEncounter = (Encounter) resource.getResource();
+                                String encounterReference = fhirUtils.getIdFromReference(partOfEncounter.getPartOf().getReference());
+                                visitMap.put(Constants.ID, encounterReference);
+                                visitMap.put(Constants.DATE, encounterMap.get(encounterReference));
+                                if (latestEncounterId.equals(encounterReference)) {
+                                    finalEncounterIds.add(partOfEncounter.getIdPart());
+                                }
+
+                            }
+                        }
+                );
+            }
+        }
+        if (encounterIds.isEmpty()) {
+            encounterIds = ncdMedicalReviewService.getEncounterIdsByVisit(requestDTO.getPatientVisitId());
+        }
+
+        if (Objects.nonNull(requestDTO.getPatientVisitId())) {
+            response.setPatientVisitId(requestDTO.getPatientVisitId());
+        }
+        patientVisits.add(visitMap);
+        response.setHistory(patientVisits);
+        getMedicalReviewHistoryResponse(response, encounterIds);
+
+        return response;
+    }
+
+
+    /**
+     * This function processes a batch request for medical review
+     * history data, extracting observations, prescriptions, and investigations from the resources
+     * obtained.
+     *
+     * @param response     It is used to store the medical review history
+     *                     response data, including prescriptions and investigations related to the provided encounter IDs.
+     * @param encounterIds The encounterIds are used to retrieve medical review history information
+     *                     related to those specific encounters.
+     */
+    private void getMedicalReviewHistoryResponse(NCDMedicalReviewHistoryDTO response, List<String> encounterIds) {
+        Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
+                Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
+
+        if (!batchRequest.getEntry().isEmpty()) {
+            batchRequest.getEntry().forEach(resource -> {
+                getObservationResponse(response, resource);
+
+                if (resource.getResource() instanceof MedicationRequest) {
+                    MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
+                    response.getMedicalReview().getPrescriptions().add(medicationRequest.getMedicationCodeableConcept().getText());
+                }
+
+                if (resource.getResource() instanceof DiagnosticReport) {
+                    DiagnosticReport diagnosticReport = (DiagnosticReport) resource.getResource();
+                    response.getMedicalReview().getInvestigations().add(diagnosticReport.getCode().getText());
+                }
+            });
+        }
+    }
+
+    /**
+     * The observations from a FHIR resource and populates
+     * different fields in a medical review response object based on the observation code.
+     *
+     * @param response It is used to map the fields in the NcdMedicalReviewResponse DTO
+     * @param resource It represents a single entry in a Bundle resource, which is a
+     *                 collection of resources being sent or received in a transaction.
+     */
+    private void getObservationResponse(NCDMedicalReviewHistoryDTO response, Bundle.BundleEntryComponent resource) {
+        if (resource.getResource() instanceof Observation) {
+            Observation observation = (Observation) resource.getResource();
+            if (MetaCodeConstants.PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
+                response.getMedicalReview().getPhysicalExams().addAll(getComponentValuesFromObservation(observation));
+            }
+            if (MetaCodeConstants.COMPLAINTS.equals(observation.getCode().getText())) {
+                response.getMedicalReview().getComplaints().addAll(getComponentValuesFromObservation(observation));
+            }
+            if (MetaCodeConstants.CLINICAL_NOTES.equals(observation.getCode().getText())) {
+                response.getMedicalReview().getNotes().add(observation.getValueCodeableConcept().getText());
+            }
+        }
     }
 }

@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -419,6 +420,19 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Objects.nonNull(assessmentDTO.getPhq4())) {
             riskDetailsRequestDTO.getRiskDetails()
                     .put(FhirConstants.PHQ4_RISK_LEVEL, assessmentDTO.getPhq4().getRiskLevel());
+            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_SCORE,
+                    String.valueOf(assessmentDTO.getPhq4().getScore()));
+            if (!Objects.isNull(assessmentDTO.getPhq4().getMentalHealthDetails())) {
+                for (MentalHealthDetailsDTO mentalHealthDetails : assessmentDTO.getPhq4().getMentalHealthDetails()) {
+                    if (Constants.ONE == mentalHealthDetails.getDisplayOrder()
+                            || Constants.TWO == mentalHealthDetails.getDisplayOrder()) {
+                        assessmentDTO.getPhq4().setFirstScore(assessmentDTO.getPhq4().getFirstScore() + mentalHealthDetails.getScore());
+                    } else if (Constants.THREE == mentalHealthDetails.getDisplayOrder()
+                            || Constants.FOUR == mentalHealthDetails.getDisplayOrder()) {
+                        assessmentDTO.getPhq4().setSecondScore(assessmentDTO.getPhq4().getSecondScore() + mentalHealthDetails.getScore());
+                    }
+                }
+            }
         }
         if (Objects.nonNull(assessmentDTO.getPhq9())) {
             riskDetailsRequestDTO.getRiskDetails()

@@ -947,4 +947,25 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                         medicationDTO -> medicationDTO
                 ));
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Integer getPrescriptionCount(RequestDTO request) {
+        request.setIsActive(Boolean.TRUE);
+        Bundle bundle = getNcdPrescriptionBundle(request);
+        int count = Constants.ZERO;
+        for (Bundle.BundleEntryComponent component : bundle.getEntry()) {
+            if (component.getResource() instanceof MedicationRequest medicationRequest) {
+                if (medicationRequest.hasDispenseRequest() && medicationRequest.getDispenseRequest()
+                        .hasValidityPeriod()) {
+                    Date endDate = medicationRequest.getDispenseRequest().getValidityPeriod().getEnd();
+                    if (endDate != null && endDate.before(new Date())) {
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
+    }
 }

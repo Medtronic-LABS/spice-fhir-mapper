@@ -128,6 +128,7 @@ public class EncounterConverter {
         Date visitDate = new Date();
         Period period = new Period();
         period.setStart(visitDate);
+        period.setEnd(visitDate);
         encounter.setPeriod(period);
         encounter.addIdentifier().setSystem(systemeUrl).setValue(value);
 

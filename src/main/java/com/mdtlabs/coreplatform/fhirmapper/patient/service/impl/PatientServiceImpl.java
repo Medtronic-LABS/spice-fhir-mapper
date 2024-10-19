@@ -1790,24 +1790,24 @@ public class PatientServiceImpl implements PatientService {
                     Constants.CO, Constants.EMPTY_SPACE,
                     Constants.SEARCH_TEXT_FILL_UP);
         }
-        if (Constants.REGISTRATION.equals(requestDTO.getType())) {
-            url = String.format(StringUtil.concatString(url,
-                            Constants.EMPTY_SPACE, Constants.AND_STRING,
-                            Constants.EMPTY_SPACE, Constants.SP_PATIENT_STATUS,
-                    Constants.EMPTY_SPACE, Constants.NE,
-                    Constants.EMPTY_SPACE, Constants.ENROLLED));
+        if (Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType())) {
+            url = StringUtil.concatString(url, Constants.AND,
+                            Constants.SP_PATIENT_STATUS, Constants.COLON, Constants.NOT,
+                    Constants.EQUAL_SYMBOL, Constants.ENROLLED);
         }
 
         if (Objects.nonNull(requestDTO.getFilter()) || Objects.nonNull(requestDTO.getSort())) {
-            if (!Constants.REGISTRATION.equals(requestDTO.getType())) {
-                if (Objects.nonNull(requestDTO.getFilter()) && Constants.ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
-                    url = StringUtil.concatString(url, Constants.EMPTY_SPACE, Constants.SP_PATIENT_STATUS,
-                            Constants.EMPTY_SPACE, Constants.EQ,
-                            Constants.EMPTY_SPACE, Constants.ENROLLED);
-                } else if (Objects.nonNull(requestDTO.getFilter()) && Constants.NOT_ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
-                    url = StringUtil.concatString(url, Constants.EMPTY_SPACE, Constants.SP_PATIENT_STATUS,
-                            Constants.EMPTY_SPACE, Constants.NE,
-                            Constants.EMPTY_SPACE, Constants.ENROLLED);
+            if (!Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType())) {
+                if (Objects.nonNull(requestDTO.getFilter())
+                        && Constants.ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
+                    url = StringUtil.concatString(url, Constants.AND,
+                            Constants.SP_PATIENT_STATUS,
+                            Constants.EQUAL_SYMBOL, Constants.ENROLLED);
+                } else if (Objects.nonNull(requestDTO.getFilter())
+                        && Constants.NOT_ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
+                    url = StringUtil.concatString(url, Constants.AND,
+                            Constants.SP_PATIENT_STATUS, Constants.COLON, Constants.NOT,
+                            Constants.EQUAL_SYMBOL, Constants.ENROLLED);
                 }
             }
             url = concatFilterSort(url, requestDTO);
@@ -1963,31 +1963,21 @@ public class PatientServiceImpl implements PatientService {
      */
     private String constructListURL(PatientRequestDTO requestDTO) {
         String url =
-                String.format(StringUtil.concatString(ResourceType.RelatedPerson.toString(),
+                StringUtil.concatString( ResourceType.RelatedPerson.toString(),
                                 Constants.QUESTION_MARK, RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE),
-                                Constants.AND, Constants.FILTER_PARAM,
-                                Constants.ORGANIZATION_FILTER, Constants.EMPTY_SPACE,
-                                Constants.AND_STRING, Constants.EMPTY_SPACE,
-                                Constants.SP_PATIENT_REFERRED, Constants.EMPTY_SPACE,
-                                Constants.EQ, Constants.EMPTY_SPACE,
-                                Constants.YES, Constants.EMPTY_SPACE,
-                                Constants.OR, Constants.EMPTY_SPACE,
-                                Constants.SP_PATIENT_STATUS, Constants.EMPTY_SPACE,
-                                Constants.EQ, Constants.EMPTY_SPACE,
-                                Constants.ENROLLED),
+                                Constants.AND, Constants.SP_LIST_PATIENT_REGISTRATION, Constants.EQUAL_SYMBOL,
                         requestDTO.getSiteId(),
                         Constants.AND, Constants.PARAM_SORT_DESC, Constants.EQUAL_SYMBOL,
                         Constants.PARAM_LASTUPDATED);
         if (Objects.nonNull(requestDTO.getFilter()) || Objects.nonNull(requestDTO.getSort())) {
-            if (Constants.NOT_ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
-                url = url.replace(StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EMPTY_SPACE,
-                                Constants.EQ, Constants.EMPTY_SPACE, Constants.ENROLLED),
-                        StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EMPTY_SPACE,
-                                Constants.NE, Constants.EMPTY_SPACE, Constants.ENROLLED));
-            } else if (Constants.ENROLLED.equals(requestDTO.getFilter().getEnrollmentStatus())) {
-                url = url.replace(StringUtil.concatString(Constants.SP_PATIENT_REFERRED, Constants.EMPTY_SPACE,
-                        Constants.EQ, Constants.EMPTY_SPACE, Constants.YES, Constants.EMPTY_SPACE, Constants.OR),
-                        Constants.EMPTY_STRING);
+            if (Constants.NOT_ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
+                url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
+                        StringUtil.concatString(Constants.SP_PATIENT_REFERRED, Constants.EQUAL_SYMBOL,
+                                Constants.YES, Constants.AND, Patient.SP_ORGANIZATION));
+            } else if (Constants.ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
+                url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
+                        StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
+                                Constants.ENROLLED, Constants.AND, Patient.SP_ORGANIZATION));
             }
             url = concatFilterSort(url, requestDTO);
         }
@@ -2045,17 +2035,38 @@ public class PatientServiceImpl implements PatientService {
         SearchPersonDetailsDTO searchPersonDetailsDTO;
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             searchPersonDetailsDTO = processSearchPatientDetails(bundle);
-            requestDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
-            ConfirmDiagnosisDTO diagnosisDTOS = getPatientDiagnosisDetails(requestDTO);
             patientDetailsDTO = searchPersonDetailsConverter
                     .constructSearchPersonDetails(searchPersonDetailsDTO, requestDTO.getType());
-            patientDetailsDTO.setConfirmDiagnosis(Objects.isNull(diagnosisDTOS) ? null : diagnosisDTOS);
+            if (!Objects.isNull(searchPersonDetailsDTO.getPatient())) {
+                requestDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
+                ConfirmDiagnosisDTO confirmDiagnosisDTO = getPatientDiagnosisDetails(requestDTO, Boolean.TRUE);
+                ConfirmDiagnosisDTO diagnosisDTOS = addMentalHealthDetails(patientDetailsDTO, confirmDiagnosisDTO);
+                patientDetailsDTO.setConfirmDiagnosis(diagnosisDTOS);
+            }
             patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
 
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
         return patientDetailsDTO;
+    }
+
+    private ConfirmDiagnosisDTO addMentalHealthDetails(PatientDetailsDTO patientDetailsDTO, ConfirmDiagnosisDTO confirmDiagnosisDTO) {
+        List<String> mentalLevels = new ArrayList<>();
+        if (Objects.isNull(confirmDiagnosisDTO) || (!Objects.isNull(confirmDiagnosisDTO) && Objects.isNull(confirmDiagnosisDTO.getMentalHealthLevels()))) {
+            if ((!Objects.isNull(patientDetailsDTO.getPhq4FirstScore()) && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4FirstScore()))) {
+                mentalLevels.add(Constants.GAD7);
+            }
+            if ((!Objects.isNull(patientDetailsDTO.getPhq4SecondScore()) && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4SecondScore()))) {
+                mentalLevels.add(Constants.PHQ9);
+            }
+        }
+        if (Objects.isNull(confirmDiagnosisDTO)) {
+            new ConfirmDiagnosisDTO().setMentalHealthLevels(mentalLevels);
+        } else {
+            confirmDiagnosisDTO.setMentalHealthLevels(mentalLevels);
+        }
+        return confirmDiagnosisDTO;
     }
 
     /**
@@ -2378,15 +2389,20 @@ public class PatientServiceImpl implements PatientService {
     /*
      * {@inheritDoc}
      */
-    public ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request) {
+    public ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request, boolean isFromDetails) {
         ConfirmDiagnosisDTO confirmDiagnosisDTO = new ConfirmDiagnosisDTO();
         if (Objects.isNull(request.getPatientReference())) {
             return new ConfirmDiagnosisDTO();
         }
+        String url = null;
         fhirUtils.initiateCodesMap();
-        String commaSeparatedString = String.join(Constants.COMMA, request.getDiagnosisType());
-        commaSeparatedString = commaSeparatedString.concat(Constants.COMMA_OTHER);
-        String url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, request.getPatientReference(), commaSeparatedString);
+        if (!isFromDetails) {
+            String commaSeparatedString = String.join(Constants.COMMA, request.getDiagnosisType());
+            commaSeparatedString = commaSeparatedString.concat(Constants.COMMA_OTHER);
+            url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER, request.getPatientReference(), commaSeparatedString);
+        } else {
+            url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, request.getPatientReference());
+        }
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             confirmDiagnosisDTO = fhirAssessmentMapper.mapToDiagnosis(bundle);

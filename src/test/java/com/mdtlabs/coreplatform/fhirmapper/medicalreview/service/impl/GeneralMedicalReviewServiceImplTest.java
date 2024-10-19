@@ -28,6 +28,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -331,5 +333,26 @@ class GeneralMedicalReviewServiceImplTest {
         //then
         generalMedicalReviewService.updateConfirmDiagnosis(confirmDiagnosisDTO);
         verify(fhirUtils, atLeastOnce()).initiateCodesMap();
+    }
+
+    @Test
+    void testMedicalReviewCountTest() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        Bundle bundle = new Bundle();
+        bundle.setTotal(TestConstants.INT_ONE);
+
+        //when
+        when(investigationService.getLabtestCount(request)).thenReturn(TestConstants.INT_ONE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(prescriptionService.getPrescriptionCount(request)).thenReturn(TestConstants.ZERO.intValue());
+
+        //then
+        Map<String, Integer> actualResponse = generalMedicalReviewService.getMedicalReviewCount(request);
+        assertNotNull(actualResponse);
+        assertEquals(TestConstants.ZERO.intValue(),
+                actualResponse.get(TestConstants.PRESCRIPTION_DAYS_COMPLETED_COUNT));
+        assertEquals(TestConstants.INT_ONE, actualResponse.get(Constants.COUNT_NON_REVIEWED_TEST));
+
     }
 }

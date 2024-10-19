@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestCustomizationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
@@ -61,6 +62,36 @@ public interface AdminServiceApiInterface {
     LabTestCustomizationDTO getLabTestCustomizationByName(@RequestHeader(Constants.AUTHORIZATION) String authorization,
                                                           @RequestHeader(Constants.CLIENT) String client,
                                                           @RequestBody SearchRequestDTO requestDTO);
+
+    /**
+     * <p>
+     *     This method used to get village sequence details based on the villageId.
+     * </p>
+     *
+     * @param authorization The authorization token
+     * @param client The client identifier
+     * @param requestDTO The request containing villageId.
+     * @return Long village member sequence details.
+     */
+    @PostMapping("/village/member-sequence")
+    Long getMemberSequenceByVillageId(@RequestHeader(Constants.AUTHORIZATION) String authorization,
+                                            @RequestHeader(Constants.CLIENT) String client,
+                                            @RequestBody SearchRequestDTO requestDTO);
+
+    /**
+     * <p>
+     *     This method used to get village household sequence details based on the villageId.
+     * </p>
+     *
+     * @param authorization The authorization token
+     * @param client The client identifier
+     * @param requestDTO The request containing village id.
+     * @return Long village household sequence details.
+     */
+    @PostMapping("/village/household-sequence")
+    Long getHouseholdSequenceByVillageId(@RequestHeader(Constants.AUTHORIZATION) String authorization,
+                               @RequestHeader(Constants.CLIENT) String client,
+                               @RequestBody SearchRequestDTO requestDTO);
 
     /**
      * <p>

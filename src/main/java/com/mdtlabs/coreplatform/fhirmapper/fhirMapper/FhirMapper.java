@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 import jakarta.validation.constraints.NotNull;
-
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
@@ -243,15 +242,16 @@ public class FhirMapper {
                     .setValue(member.getPatientId());
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                     .setValue(member.getVillageId());
-            if (Objects.nonNull(member.getHouseholdId())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
-                        .setValue(member.getHouseholdId());
-            }
             if (Boolean.TRUE.equals(member.getIsChild())
                     && Objects.nonNull(member.getMotherPatientId())) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)
                         .setValue(member.getMotherPatientId());
             }
+        }
+
+        if (Objects.nonNull(member.getHouseholdId()) && (relatedPerson.getIdentifier().stream().noneMatch(i -> i.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)))) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
+                    .setValue(member.getHouseholdId());
         }
 
         if (!Objects.isNull(member.getHouseholdHeadRelationship())) {

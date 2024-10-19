@@ -123,34 +123,6 @@ public class HouseholdControllerTest {
     }
 
     @Test
-    void getHouseholdSequenceByVillage() {
-        //given
-        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
-        HouseholdSequenceDTO householdSequenceDTO = new HouseholdSequenceDTO();
-
-        //when
-        when(householdService.getHouseholdSequenceByVillage(requestDTO)).thenReturn(householdSequenceDTO);
-
-        //then
-        HouseholdSequenceDTO response = householdController.getHouseholdSequenceByVillage(requestDTO);
-        Assertions.assertNotNull(response);
-    }
-
-    @Test
-    void getHouseholdMemberSequenceByVillage() {
-        //given
-        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
-        List<HouseholdMemberSequenceDTO> householdMemberSequenceDTOS = new ArrayList<>();
-
-        //when
-        when(householdService.getHouseholdMemberSequenceByVillage(requestDTO)).thenReturn(householdMemberSequenceDTOS);
-
-        //then
-        List<HouseholdMemberSequenceDTO> response = householdController.getHouseholdMemberSequenceByVillage(requestDTO);
-        Assertions.assertNotNull(response);
-    }
-
-    @Test
     void getHouseholdMemberById() {
         //given
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();

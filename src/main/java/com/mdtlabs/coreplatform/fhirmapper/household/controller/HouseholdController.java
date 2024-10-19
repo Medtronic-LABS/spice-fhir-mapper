@@ -1,9 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.controller;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberSequenceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdSequenceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,9 +12,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
-
-import java.util.List;
 
 /**
  * Controller for managing households and their members within the FHIR mapping system.
@@ -139,36 +137,6 @@ public class HouseholdController {
     @PostMapping("/member/list")
     public List<HouseholdMemberDTO> getHouseholdMemberList(@RequestBody RequestDTO request) {
         return householdService.getHouseholdMemberList(request);
-    }
-
-    /**
-     * Retrieves the household sequence for a given village.
-     * <p>
-     * Accepts a {@link RequestDTO} object as input and returns a {@link HouseholdSequenceDTO} object containing the sequence information.
-     * The sequence information is determined by the {@link HouseholdService} based on the village criteria.
-     * </p>
-     *
-     * @param request The request data transfer object containing criteria for determining the household sequence.
-     * @return A {@link HouseholdSequenceDTO} object containing the household sequence information.
-     */
-    @PostMapping("/sequence")
-    public HouseholdSequenceDTO getHouseholdSequenceByVillage(@RequestBody RequestDTO request) {
-        return householdService.getHouseholdSequenceByVillage(request);
-    }
-
-    /**
-     * Retrieves the household member sequence for a given village.
-     * <p>
-     * Accepts a {@link RequestDTO} object as input and returns a list of {@link HouseholdMemberSequenceDTO} objects containing the sequence information.
-     * The sequence information for household members is determined by the {@link HouseholdService} based on the village criteria.
-     * </p>
-     *
-     * @param request The request data transfer object containing criteria for determining the household member sequence.
-     * @return A list of {@link HouseholdMemberSequenceDTO} objects containing the household member sequence information.
-     */
-    @PostMapping("/member/sequence")
-    public List<HouseholdMemberSequenceDTO> getHouseholdMemberSequenceByVillage(@RequestBody RequestDTO request) {
-        return householdService.getHouseholdMemberSequenceByVillage(request);
     }
 
     /**

@@ -60,4 +60,5 @@ public class HouseholdMemberDTO {
 
     private String memberId;
 
+    private Boolean assignHousehold;
 }

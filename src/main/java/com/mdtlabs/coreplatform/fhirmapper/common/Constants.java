@@ -895,6 +895,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=Observation:encounter&_count=9999999";
     public static final String REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=%s:encounter&_revinclude=%s:encounter&_revinclude=%s:encounter&_count=9999999";
 
+    
     private Constants() {
 
     }

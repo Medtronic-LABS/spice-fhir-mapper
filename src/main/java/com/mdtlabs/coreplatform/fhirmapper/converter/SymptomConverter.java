@@ -62,10 +62,8 @@ public class SymptomConverter {
                         MetaCodeConstants.FAINTING_KEY));
                 case MetaCodeConstants.SEIZURES -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.SEIZURES_KEY));
-                case MetaCodeConstants.BLURRY_VISION -> symptomComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.BLURRY_VISION_KEY));
-                case MetaCodeConstants.SUDDEN_VISION_LOSS -> symptomComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.SUDDEN_VISION_LOSS_KEY));
+                case MetaCodeConstants.BLURRY_VISION_AND_SUDDEN_VISION_LOSS -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.BLURRY_VISION_AND_SUDDEN_VISION_LOSS_KEY));
                 case MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY_KEY));
                 case MetaCodeConstants.SWELLING_OF_LIMBS -> symptomComponent.setCode(fhirUtils.setCodes(
@@ -122,8 +120,7 @@ public class SymptomConverter {
                     case MetaCodeConstants.FREQUENT_URINATION_KEY -> symptoms.add(MetaCodeConstants.FREQUENT_URINATION);
                     case MetaCodeConstants.FAINTING_KEY -> symptoms.add(MetaCodeConstants.FAINTING);
                     case MetaCodeConstants.SEIZURES_KEY -> symptoms.add(MetaCodeConstants.SEIZURES);
-                    case MetaCodeConstants.BLURRY_VISION_KEY -> symptoms.add(MetaCodeConstants.BLURRY_VISION);
-                    case MetaCodeConstants.SUDDEN_VISION_LOSS_KEY -> symptoms.add(MetaCodeConstants.SUDDEN_VISION_LOSS);
+                    case MetaCodeConstants.BLURRY_VISION_AND_SUDDEN_VISION_LOSS_KEY -> symptoms.add(MetaCodeConstants.BLURRY_VISION_AND_SUDDEN_VISION_LOSS);
                     case MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY_KEY ->
                             symptoms.add(MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY);
                     case MetaCodeConstants.SWELLING_OF_LIMBS_KEY -> symptoms.add(MetaCodeConstants.SWELLING_OF_LIMBS);

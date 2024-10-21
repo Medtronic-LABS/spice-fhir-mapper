@@ -70,6 +70,7 @@ public class ComplianceConverter {
                 case MetaCodeConstants.OTHER -> complianceComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.OTHER_KEY));
             }
+            complianceObservation.addComponent(complianceComponent);
         }
         complianceObservation.setEffective(effectiveDateTime);
         return complianceObservation;

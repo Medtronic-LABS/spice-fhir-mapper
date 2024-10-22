@@ -492,6 +492,7 @@ public class Constants {
     public static final String GET_MEMBER_ID = "RelatedPerson?_id=%s";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
+    public static final String GET_ACTIVE_STATUS_SERVICE_REQUEST = "ServiceRequest?performer=%s&status=%s&_count=0&identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_PATIENT_BY_MEMBER_ID = "Patient?link=%s";
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";

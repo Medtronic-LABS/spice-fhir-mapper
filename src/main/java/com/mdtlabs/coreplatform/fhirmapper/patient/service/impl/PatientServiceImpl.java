@@ -487,6 +487,10 @@ public class PatientServiceImpl implements PatientService {
             patientStatus = existingStatus;
             existingStatus = fhirAssessmentMapper.extractStatus(existingStatus, Constants.SKIP_STATUS);
         }
+        if (!List.of(Constants.REFERRED, Constants.ON_TREATMENT).contains(existingStatus)) {
+            existingStatus = checkActiveTicketStatus(requestDTO.getMemberId()) ? Constants.REFERRED :
+                    checkOnTreatmentStatus(requestDTO.getMemberId()) ? Constants.ON_TREATMENT : Constants.EMPTY_STRING;
+        }
         responseMap.put(Constants.STATUS, existingStatus);
         if (!Objects.isNull(requestDTO.getEncounterType()) && requestDTO.getEncounterType().equals(Constants.PREGNANCY_ANC_MEDICAL_REVIEW)) {
             responseMap.put(Constants.STATUS, fhirAssessmentMapper.setIccmStatus(existingStatus, Constants.PREGNANCY));
@@ -1301,9 +1305,9 @@ public class PatientServiceImpl implements PatientService {
         if (Constants.MEDICAL_REVIEW.equalsIgnoreCase(requestDTO.getTicketType()) &&
                 requestDTO.getPatientStatus().toLowerCase().contains(Constants.RECOVERED.toLowerCase()) &&
                 !Constants.SKIP_STATUS_CATEGORY.contains(requestDTO.getCategory())) {
-            String status = fhirAssessmentMapper.extractStatus(requestDTO.getPatientStatus(), List.of(Constants.RECOVERED));
-            updatePatientOverallStatus(referralBundle, status, requestDTO.getProvenance(),
-                    requestDTO.getMemberId());
+            String status = fhirAssessmentMapper.extractStatus(requestDTO.getPatientStatus(),
+                    List.of(Constants.RECOVERED));
+            updatePatientOverallStatus(referralBundle, status, requestDTO.getProvenance(), requestDTO.getMemberId());
         }
         String recoveredTicketId = (!serviceRequestBundle.getEntry().isEmpty() &&
                 Constants.RECOVERED.toLowerCase().contains(requestDTO.getPatientStatus().toLowerCase())) ?
@@ -1363,7 +1367,34 @@ public class PatientServiceImpl implements PatientService {
             if (!referralBundle.getEntry().isEmpty()) {
                 restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(referralBundle));
             }
+
         });
+    }
+
+    /**
+     * Check Active referral Ticket exists or not for update
+     * Patient status
+     *
+     * @param memberId member Id
+     * @return Exists or not
+     */
+    private boolean checkActiveTicketStatus(String memberId) {
+        Bundle bundle = restApiUtil.getBatchRequest(
+                String.format(Constants.GET_ACTIVE_STATUS_SERVICE_REQUEST, memberId, Constants.ACTIVE, FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL, StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA, Constants.CHILDHOOD_VISIT)));
+        return bundle.getTotal() > Constants.ZERO;
+    }
+
+    /**
+     * Check on Treatment referral Ticket exists or not for update
+     * Patient status
+     *
+     * @param memberId member Id
+     * @return Exists or not
+     */
+    private boolean checkOnTreatmentStatus(String memberId) {
+        Bundle bundle = restApiUtil.getBatchRequest(
+                String.format(Constants.GET_ACTIVE_STATUS_SERVICE_REQUEST, memberId, Constants.ON_HOLD, FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL, StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA, Constants.CHILDHOOD_VISIT)));
+        return bundle.getTotal() > Constants.ZERO;
     }
 
     /**

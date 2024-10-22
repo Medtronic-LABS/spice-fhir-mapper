@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
@@ -329,7 +330,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             Coverage coverage = new Coverage();
             coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
             coverage.setSubscriberId(request.getBioData().getInsuranceId());
-            coverage.setType(fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
+            coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ? 
+                fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) : 
+                fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
             coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference)));
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, coverage, bundle, request.getProvenance());
         }

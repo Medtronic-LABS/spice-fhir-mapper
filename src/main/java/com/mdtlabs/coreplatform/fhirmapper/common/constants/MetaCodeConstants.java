@@ -20,13 +20,17 @@ public class MetaCodeConstants {
     public static final String AVERAGE_SYSTOLIC_BLOOD_PRESSURE = "averageSystolicBloodPressure";
     public static final String SUICIDAL_SCREENER = "Suicide Screener";
     public static final String SUBSTANCE_ABUSE = "Substance Abuse";
-    public static final String RISK_DETAILS = "Risk Details";
+    public static final String MENTAL_HEALTH_DETAILS = "Mental Health Details";
+    public static final String RED_RISK_DETAILS = "Red Risk Details";
     public static final String PULSE = "Pulse";
     public static final String PULSE_KEY = "pulse";
     public static final String BLOOD_GLUCOSE_KEY = "bloodGlucose";
     public static final String BLOOD_GLUCOSE = "bloodGlucose";
     public static final String BLOOD_PRESSURE_KEY = "bloodPressure";
     public static final String HBA1c = "hba1c";
+    public static final String RED_RISK = "red-risk";
+    public static final String MENTAL_HEALTH = "mental-health";
+    public static final String MENTAL_HEALTH_KEY = "mentalHealth";
 
     //Diabetes symptoms
     public static final String FREQUENT_URINATION = "Frequent urination";

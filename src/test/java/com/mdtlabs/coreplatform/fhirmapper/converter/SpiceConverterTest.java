@@ -99,7 +99,7 @@ class SpiceConverterTest {
 
     @Test
     void setRiskDetailsTest() {
-        Observation observation = TestDataProvider.getRiskDetailsObservation();
+        Observation observation = TestDataProvider.getMentalHealthObservation();
         Map<String, String> riskDetails = new HashMap<>();
 
         spiceConverter.setRiskDetails(observation, riskDetails);
@@ -164,7 +164,7 @@ class SpiceConverterTest {
         spiceConverter.setObservationDetails(personDetailsDTO.getWeightObservation(), personDetailsDTO);
         spiceConverter.setObservationDetails(personDetailsDTO.getBmiObservation(), personDetailsDTO);
         spiceConverter.setObservationDetails(personDetailsDTO.getPregnancyObservation(), personDetailsDTO);
-        spiceConverter.setObservationDetails(personDetailsDTO.getRiskDetailsObservation(), personDetailsDTO);
+        spiceConverter.setObservationDetails(personDetailsDTO.getMentalHealthObservation(), personDetailsDTO);
         spiceConverter.setObservationDetails(personDetailsDTO.getRegularSmokerObservation(), personDetailsDTO);
         spiceConverter.setObservationDetails(personDetailsDTO.getSuicideScreenerObservation(), personDetailsDTO);
         spiceConverter.setObservationDetails(personDetailsDTO.getSubstanceAbuseObservation(), personDetailsDTO);
@@ -172,7 +172,7 @@ class SpiceConverterTest {
         //Assertions
         Assertions.assertNotNull(personDetailsDTO.getBpObservation());
         Assertions.assertNotNull(personDetailsDTO.getBgObservation());
-        Assertions.assertNotNull(personDetailsDTO.getRiskDetailsObservation());
+        Assertions.assertNotNull(personDetailsDTO.getMentalHealthObservation());
         Assertions.assertNotNull(personDetailsDTO.getPhq4());
         Assertions.assertNotNull(personDetailsDTO.getPregnancyObservation());
     }

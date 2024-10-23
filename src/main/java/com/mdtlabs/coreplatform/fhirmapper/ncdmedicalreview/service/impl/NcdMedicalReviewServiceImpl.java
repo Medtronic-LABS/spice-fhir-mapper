@@ -27,6 +27,7 @@ import org.hl7.fhir.r4.model.Bundle.BundleEntryComponent;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.Condition.ConditionStageComponent;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.StringType;
 import org.modelmapper.Conditions;
 import org.hl7.fhir.r4.model.MedicationStatement.MedicationStatementStatus;
 import org.hl7.fhir.r4.model.Observation;
@@ -272,7 +273,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             String riskLevel = redRiskService.getPatientRiskLevel(new RedRiskDTO(comorbiditiesCount, diabetesDiagControlledType, 
                     diabetesPatientType, getPatientAssessmentDetails(request.getMemberReference(), patient)));   
              
-            createRiskLevel(riskLevel, request, transactionBundle);           
+            createRedRiskObservation(riskLevel, request, transactionBundle);
         }
         createInitialMedicalReview(request, transactionBundle);
     }
@@ -674,16 +675,58 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     }
 
     /**
-     * Creates risk level.
+     * <p>
+     * Creates patient red risk observation based on given risk level
+     * </p>
      * 
-     * @param riskLevel
-     * @param request
-     * @param bundle
+     * @param riskLevel   The patient red risk level
+     * @param request     The NCDMedicalReviewDTO entity
+     * @param bundle      Fhir bundle entity
      */
-    private void createRiskLevel(String riskLevel, NCDMedicalReviewDTO request, Bundle bundle) {
-        Observation riskObservation = commonConverter.createRiskLevelObservation(riskLevel, request.getEncounterReference(), 
-            request.getPatientReference(), request.getMemberReference());
-        String fullUrl = addObservationToBundle(riskObservation, bundle, request.getProvenance());
+    private void createRedRiskObservation(String riskLevel, NCDMedicalReviewDTO request, Bundle bundle) {
+        Observation riskObservation = commonConverter.createRiskLevelObservation(riskLevel,
+                null, request.getMemberReference());
+
+        if (Objects.nonNull(request.getPatientReference())) {
+            riskObservation.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient,
+                    request.getPatientReference()));
+        }
+        if (Objects.nonNull(request.getEncounterReference())) {
+            riskObservation.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter,
+                    request.getEncounterReference()));
+        }
+        commonConverter.setObservationDetailsInBundle(bundle, riskObservation,
+                FhirConstants.RED_RISK_OBSERVATION_IDENTIFIER_URL, request.getProvenance());
+        Observation vitalSignsObservation =
+                createVitalSignsObservation(bundle, request.getMemberReference(), riskObservation);
+        if (Objects.nonNull(vitalSignsObservation)
+                && Objects.nonNull(request.getPatientReference())) {
+            vitalSignsObservation.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient,
+                    request.getPatientReference()));
+        }
+        commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
+                FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, request.getProvenance());
+    }
+
+    /**
+     * <p>
+     * Create patient vital signs observation based on given red risk details
+     * </p>
+     *
+     * @param bundle                      The FHIR bundle entity
+     * @param memberReference             The FHIR RelatedPerson reference
+     * @param redRiskObservation          The Observation entity
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createVitalSignsObservation(Bundle bundle, String memberReference,
+                                                    Observation redRiskObservation) {
+        VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+        vitalSignsDTO.setRelatedPersonId(memberReference);
+        vitalSignsDTO.setRedRiskObservation(redRiskObservation);
+        Observation observation = vitalSignsConverter
+                .createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+        commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);
+        return observation;
     }
 
     /**

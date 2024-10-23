@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import ca.uhn.fhir.context.FhirContext;
@@ -1241,6 +1242,17 @@ public class TestDataProvider {
         }
     }
 
+    public static Map<String, String> getCvdRiskDetails() {
+        Map<String, String> cvdRiskDetails = new HashMap<>();
+         cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE,
+                    TestConstants.TEXT);
+         cvdRiskDetails.put(FhirConstants.CVD_RISK_LEVEL,
+                 TestConstants.TEXT);
+         cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE_DISPLAY,
+                 TestConstants.TEXT);
+         return cvdRiskDetails;
+    }
+
     public static List<ComplianceDTO> getComplianceList() {
         try {
             return new ObjectMapper().readValue(getComplianceListJsonString(),
@@ -1649,7 +1661,7 @@ public class TestDataProvider {
         SearchPersonDetailsDTO personDetailsDTO = new SearchPersonDetailsDTO();
         personDetailsDTO.setPatient(getPatient());
         personDetailsDTO.setRelatedPerson(getFhirRelatedPerson());
-        personDetailsDTO.setRiskDetailsObservation(getRiskDetailsObservation());
+        personDetailsDTO.setMentalHealthObservation(getMentalHealthObservation());
         personDetailsDTO.setSubstanceAbuseObservation(getSubstanceAbuseObservation());
         personDetailsDTO.setSuicideScreenerObservation(getSuicideScreenerObservation());
         personDetailsDTO.setRegularSmokerObservation(getRegularSmokerObservation());
@@ -1687,8 +1699,8 @@ public class TestDataProvider {
         return getObservation(getRegularSmokerObservationJsonString());
     }
 
-    public static Observation getRiskDetailsObservation() {
-        return getObservation(getRiskDetailsObservationJsonString());
+    public static Observation getMentalHealthObservation() {
+        return getObservation(getMentalHealthObservationJsonString());
     }
 
     public static Observation getSubstanceAbuseObservation() {
@@ -1770,8 +1782,8 @@ public class TestDataProvider {
         return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Regular Smoker</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"83539-7\",\"display\":\"Cardiology Risk assessment and screening note\"}],\"text\":\"riskDetails\"}, \"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}]}";
     }
 
-    public static String getRiskDetailsObservationJsonString() {
-        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Risk Details</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"83539-7\",\"display\":\"Cardiology Risk assessment and screening note\"}],\"text\":\"riskDetails\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"component\":[{\"code\":{\"text\":\"cvdRiskLevel\"},\"valueString\":\"Low risk\"},{\"code\":{\"text\":\"cvdRiskScore\"},\"valueString\":\"4.0\"},{\"code\":{\"text\":\"cvdRiskScoreDisplay\"},\"valueString\":\"4% - Low risk\"},{\"code\":{\"text\":\"phq4RiskLevel\"},\"valueString\":\"Normal\"}]}";
+    public static String getMentalHealthObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Mental Health Details</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"83539-7\",\"display\":\"Cardiology Risk assessment and screening note\"}],\"text\":\"riskDetails\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"component\":[{\"code\":{\"text\":\"cvdRiskLevel\"},\"valueString\":\"Low risk\"},{\"code\":{\"text\":\"cvdRiskScore\"},\"valueString\":\"4.0\"},{\"code\":{\"text\":\"cvdRiskScoreDisplay\"},\"valueString\":\"4% - Low risk\"},{\"code\":{\"text\":\"phq4RiskLevel\"},\"valueString\":\"Normal\"}]}";
     }
 
     public static String getSubstanceAbuseObservationJsonString() {

@@ -73,6 +73,9 @@ public class SearchPersonDetailsConverter {
             BpLogDTO bpLogDTO = new BpLogDTO();
             spiceConverter.setBpLogDTO(observation, bpLogDTO);
             patientDetailsDTO.setBpLogDetails(bpLogDTO.getBpLogDetails());
+            patientDetailsDTO.setCvdRiskScore(bpLogDTO.getCvdRiskScore());
+            patientDetailsDTO.setCvdRiskLevel(bpLogDTO.getCvdRiskLevel());
+            patientDetailsDTO.setCvdRiskScoreDisplay(bpLogDTO.getCvdRiskScoreDisplay());
             patientDetailsDTO.setIsHtnDiagnosis(bpLogDTO.getIsBeforeHtnDiagnosis());
             if (Objects.nonNull(bpLogDTO.getAvgSystolic())
                     && Objects.nonNull(bpLogDTO.getAvgDiastolic())) {
@@ -229,12 +232,19 @@ public class SearchPersonDetailsConverter {
         this.setPregnancyDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
         this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
-        this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
+        this.setMentalHealthDetails(patientDetailsDTO, searchPersonDetailsDTO.getMentalHealthObservation());
 
         if (isAssessment) {
             if (Objects.nonNull(searchPersonDetailsDTO.getBpObservation())
                     && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBpObservation())) {
                 this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
+            } else {
+                this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
+                patientDetailsDTO.setBpLogDetails(null);
+                patientDetailsDTO.setIsHtnDiagnosis(null);
+                patientDetailsDTO.setAvgSystolic(null);
+                patientDetailsDTO.setAvgDiastolic(null);
+                patientDetailsDTO.setAvgBloodPressure(null);
             }
             if (Objects.nonNull(searchPersonDetailsDTO.getBgObservation())
                     && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBgObservation())) {
@@ -400,18 +410,19 @@ public class SearchPersonDetailsConverter {
      * @param observation        The FHIR Observation entity.
      *
      */
-    private void setRiskDetails(PatientDetailsDTO patientDetailsDTO,
+    private void setMentalHealthDetails(PatientDetailsDTO patientDetailsDTO,
                                 Observation observation) {
         if (Objects.nonNull(observation)) {
             Map<String, String> riskDetails = new HashMap<>();
             spiceConverter.setRiskDetails(observation, riskDetails);
-            patientDetailsDTO.setCvdRiskLevel(riskDetails.get(FhirConstants.CVD_RISK_LEVEL));
-            patientDetailsDTO.setCvdRiskScore(riskDetails.get(FhirConstants.CVD_RISK_SCORE));
-            patientDetailsDTO.setCvdRiskScoreDisplay(riskDetails.get(FhirConstants.CVD_RISK_SCORE_DISPLAY));
             patientDetailsDTO.setPhq4RiskLevel(riskDetails.get(FhirConstants.PHQ4_RISK_LEVEL));
             patientDetailsDTO.setPhq4score(riskDetails.get(FhirConstants.PHQ4_SCORE));
             patientDetailsDTO.setPhq4FirstScore(riskDetails.get(FhirConstants.PHQ4_FIRST_SCORE));
             patientDetailsDTO.setPhq4SecondScore(riskDetails.get(FhirConstants.PHQ4_SECOND_SCORE));
+            patientDetailsDTO.setPhq9Score(riskDetails.get(FhirConstants.PHQ9_SCORE));
+            patientDetailsDTO.setGad7Score(riskDetails.get(FhirConstants.GAD7_SCORE));
+            patientDetailsDTO.setPhq9RiskLevel(riskDetails.get(FhirConstants.PHQ9_RISK_LEVEL));
+            patientDetailsDTO.setGad7RiskLevel(riskDetails.get(FhirConstants.GAD7_RISK_LEVEL));
         }
     }
 

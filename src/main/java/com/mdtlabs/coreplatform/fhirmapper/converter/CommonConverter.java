@@ -6,7 +6,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
@@ -15,6 +14,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Attachment;
@@ -71,9 +71,12 @@ public class CommonConverter {
     
     private final FhirUtils fhirUtils;
 
+    private final RestApiUtil restApiUtil;
+
     @Autowired
-    public CommonConverter(FhirUtils fhirUtils) {
+    public CommonConverter(FhirUtils fhirUtils, RestApiUtil restApiUtil) {
         this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
     }
 
     /**
@@ -1084,22 +1087,40 @@ public class CommonConverter {
     }
 
     /**
-     * Creates risk level observation.
+     * <p>
+     * Creates patient red risk observation based on provided risk level and risk message.
+     * </p>
      *
-     * @param riskLevel
-     * @param encounterReference
-     * @param patientReference
-     * @param memberReference
-     * @return
+     * @param riskLevel          The patient red risk level
+     * @param riskMessage        The patient red risk message
+     * @param memberReference    The Fhir related person reference
+     * @return Created FHIR Observation entity
      */
-    public Observation createRiskLevelObservation(String riskLevel, String encounterReference, String patientReference, String memberReference) {
-        Observation riskObservation = new Observation();
-        riskObservation.setStatus(Observation.ObservationStatus.FINAL);
-        riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_LEVEL));
-        riskObservation.setValue(fhirUtils.setCodes(riskLevel));
-        riskObservation.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, encounterReference));
-        riskObservation.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
-        riskObservation.addPerformer(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
+    public Observation createRiskLevelObservation(String riskLevel, String riskMessage, String memberReference) {
+        Observation riskObservation = null;
+        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_RED_RISK_DETAILS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + Constants.VERTICAL_BAR + MetaCodeConstants.RED_RISK, memberReference));
+        if (!resultBundle.getEntry().isEmpty()) {
+            riskObservation = (Observation) resultBundle.getEntry().getFirst().getResource();
+            riskObservation.setValue(new StringType(riskLevel));
+        } else {
+            riskObservation = new Observation();
+            riskObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                    .setValue(MetaCodeConstants.RED_RISK);
+            riskObservation.setStatus(Observation.ObservationStatus.FINAL);
+            riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_LEVEL));
+            riskObservation.setValue(new StringType(riskLevel));
+            riskObservation.addPerformer(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
+        }
+        if (Objects.nonNull(riskMessage)) {
+            riskObservation.setComponent(new ArrayList<>());
+            Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+            component.setCode(fhirUtils.setCodes(FhirConstants.RISK_MESSAGE));
+            component.setValue(new StringType(riskMessage));
+            riskObservation.addComponent(component);
+        }
+        this.setObservationText(riskObservation, MetaCodeConstants.RED_RISK_DETAILS);
         return riskObservation;
     }
 

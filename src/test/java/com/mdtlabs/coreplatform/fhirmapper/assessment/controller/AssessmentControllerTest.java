@@ -28,7 +28,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
-public class AssessmentControllerTest {
+class AssessmentControllerTest {
 
     @Mock
     AssessmentService assessmentService;

@@ -9,8 +9,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
@@ -47,6 +47,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -158,10 +159,11 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation suicideScreener = createSuicideObservation(request, encounter, organization);
         Observation substanceAbuse = createSubstanceAbuseObservation(request, encounter, organization);
         Observation regularSmoker = createRegularSmokerObservation(request, encounter, organization);
-        Observation riskDetails = createRiskDetailsObservation(request, encounter, organization);
         Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization);
         QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(request, organization,
                 patient, relatedPerson, encounter);
+        Observation mentalHealthObservation = createMentalHealthObservation(request, relatedPerson,
+                questionnaireResponse);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         ResponseEntity<FhirResponseDTO> responseEntity;
         Map<String, List<String>> responseWithFhirIds;
@@ -192,10 +194,10 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, substanceAbuse,
                 FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL, provenanceDTO);
-        setObservationDetails(bundle, patient, relatedPerson, riskDetails,
-                FhirConstants.RISK_DETAILS_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, regularSmoker,
                 FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL, provenanceDTO);
+        setObservationDetails(bundle, patient, null, mentalHealthObservation,
+                FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL, provenanceDTO);
         setServiceRequestDetails(bundle, serviceRequest,
                 FhirConstants.REFERRAL_TICKER_IDENTIFIER_URL, provenanceDTO);
         Observation vitalSignsObservation = createVitalSignsObservation(request, bundle, relatedPerson, provenanceDTO);
@@ -371,16 +373,14 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.BMI_IDENTIFIER_URL));
         vitalSignsDTO.setRegularSmokerObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL));
-        vitalSignsDTO.setRiskDetailsObservation(commonConverter
-                .getObservationFromBundleByIdentifier(bundle, FhirConstants.RISK_DETAILS_IDENTIFIER_URL));
         vitalSignsDTO.setSubstanceAbuseObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL));
         vitalSignsDTO.setSuicideObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL));
         vitalSignsDTO.setPregnancyObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
-        vitalSignsDTO.setPhq4(commonConverter
-                .getQuestionnaireResponseFromBundle(bundle, FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
+        vitalSignsDTO.setMentalHealthObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL));
         if (Objects.nonNull(request.getBioData().getLandmark())) {
             vitalSignsDTO.setScreenedLandmark(request.getBioData().getLandmark());
         }
@@ -402,11 +402,25 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     private Observation createBpLogObservation(ScreeningLogRequestDTO requestDTO,
                                                Encounter encounter, Organization organization) {
+        Map<String, String> cvdRiskDetails = new HashMap<>();
         Observation observation =  null;
         if (Objects.nonNull(requestDTO.getBpLog())) {
             requestDTO.getBpLog().setType(Constants.ASSESSMENT_TYPE_SCREENING);
+            if (Objects.nonNull(requestDTO.getCvdRiskScore())) {
+                cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE,
+                        String.valueOf(requestDTO.getCvdRiskScore()));
+            }
+            if (Objects.nonNull(requestDTO.getCvdRiskLevel())) {
+                cvdRiskDetails.put(FhirConstants.CVD_RISK_LEVEL,
+                        requestDTO.getCvdRiskLevel());
+            }
+            if (Objects.nonNull(requestDTO.getCvdRiskScoreDisplay())) {
+                cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE_DISPLAY,
+                        requestDTO.getCvdRiskScoreDisplay());
+            }
             observation = bloodPressureConverter
-                    .createBloodPressureObservation(requestDTO.getBpLog(), requestDTO.getScreeningDateTime());
+                    .createBloodPressureObservation(requestDTO.getBpLog(), requestDTO.getScreeningDateTime(),
+                            cvdRiskDetails);
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
             commonConverter.setObservationText(observation, FhirConstants.BLOOD_PRESSURE);
         }
@@ -600,38 +614,28 @@ public class ScreeningServiceImpl implements ScreeningService {
 
     /**
      * <p>
-     * Process and create FHIR patient risk details observation based on given
+     * Create patient mental health observation based on given
      * screening log details
      * </p>
      *
-     * @param requestDTO    The screening log details
-     * @param encounter     The FHIR Encounter entity
-     * @param organization  The FHIR Organization entity
+     * @param requestDTO              The screening log details
+     * @param relatedPerson           The Fhir RelatedPerson entity
+     * @param questionnaireResponse   The Fhir QuestionnaireResponse entity
      *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createRiskDetailsObservation(ScreeningLogRequestDTO requestDTO,
-                                                 Encounter encounter,
-                                                 Organization organization) {
-        RiskDetailsRequestDTO riskDetailsRequestDTO = new RiskDetailsRequestDTO();
+    private Observation createMentalHealthObservation(ScreeningLogRequestDTO requestDTO,
+                                                      RelatedPerson relatedPerson,
+                                                      QuestionnaireResponse questionnaireResponse) {
+        MentalHealthObservationDTO mentalHealthObservationDTO = new MentalHealthObservationDTO();
+        Map<String, String> riskDetails = new HashMap<>();
+        Map<String, QuestionnaireResponse> questionnaireResponses = new HashMap<>();
         Observation observation = null;
 
-        if (Objects.nonNull(requestDTO.getCvdRiskScore())) {
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.CVD_RISK_SCORE,
-                    String.valueOf(requestDTO.getCvdRiskScore()));
-        }
-        if (Objects.nonNull(requestDTO.getCvdRiskLevel())) {
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.CVD_RISK_LEVEL,
-                    requestDTO.getCvdRiskLevel());
-        }
-        if (Objects.nonNull(requestDTO.getCvdRiskScoreDisplay())) {
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.CVD_RISK_SCORE_DISPLAY,
-                    requestDTO.getCvdRiskScoreDisplay());
-        }
         if (Objects.nonNull(requestDTO.getPhq4())) {
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_RISK_LEVEL,
+            riskDetails.put(FhirConstants.PHQ4_RISK_LEVEL,
                     requestDTO.getPhq4().getRiskLevel());
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_SCORE,
+            riskDetails.put(FhirConstants.PHQ4_SCORE,
                     String.valueOf(requestDTO.getPhq4().getScore()));
             if (!Objects.isNull(requestDTO.getPhq4().getMentalHealthDetails())) {
                 for (MentalHealthDetailsDTO mentalHealthDetails : requestDTO.getPhq4().getMentalHealthDetails()) {
@@ -644,17 +648,16 @@ public class ScreeningServiceImpl implements ScreeningService {
                     }
                 }
             }
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_FIRST_SCORE,
+            riskDetails.put(FhirConstants.PHQ4_FIRST_SCORE,
                     String.valueOf(requestDTO.getPhq4().getFirstScore()));
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_SECOND_SCORE,
+            riskDetails.put(FhirConstants.PHQ4_SECOND_SCORE,
                     String.valueOf(requestDTO.getPhq4().getSecondScore()));
         }
-        if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
-            observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,
-                    requestDTO.getScreeningDateTime(), MetaCodeConstants.RISK_DETAILS_KEY);
-            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
-            commonConverter.setObservationText(observation, MetaCodeConstants.RISK_DETAILS);
-        }
+        questionnaireResponses.put(Constants.PHQ4, questionnaireResponse);
+        mentalHealthObservationDTO.setMentalRiskDetails(riskDetails);
+        mentalHealthObservationDTO.setRelatedPersonId(relatedPerson.getIdPart());
+        mentalHealthObservationDTO.setQuestionnaireResponses(questionnaireResponses);
+        observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO);
         return  observation;
     }
 

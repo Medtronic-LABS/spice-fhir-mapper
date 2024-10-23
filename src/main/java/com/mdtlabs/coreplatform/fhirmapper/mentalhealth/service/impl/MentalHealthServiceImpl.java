@@ -63,7 +63,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
         provenanceDTO.setUserId(mentalHealth.getUserId().toString());
         provenanceDTO.setOrganizationId(mentalHealth.getSiteId().toString());
         provenanceDTO.setModifiedDate(new Date());
-        String url = String.format(Constants.GET_MEMBER_ID, mentalHealth.getRelatedPersonFhirId());
+        String url = String.format(Constants.GET_MEMBER_ID, mentalHealth.getMemberReference());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         Patient patient = Objects.isNull(mentalHealth.getPatientId())

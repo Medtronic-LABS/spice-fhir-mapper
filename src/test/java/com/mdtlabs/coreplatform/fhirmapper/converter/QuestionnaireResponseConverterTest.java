@@ -37,7 +37,7 @@ class QuestionnaireResponseConverterTest {
 
     @Test
     void createPhq4Test() {
-        MentalHealthDTO phq4DTO = TestDataProvider.getPhq4Request();
+        MentalHealthDTO phq4DTO = TestDataProvider.getMentalHealthRequest();
         QuestionnaireResponse questionnaireResponse = null;
 
         // when
@@ -51,7 +51,7 @@ class QuestionnaireResponseConverterTest {
 
     @Test
     void createPhq4TestWithDateAsNull() {
-        MentalHealthDTO phq4DTO = TestDataProvider.getPhq4Request();
+        MentalHealthDTO phq4DTO = TestDataProvider.getMentalHealthRequest();
         QuestionnaireResponse questionnaireResponse = null;
 
         // when
@@ -66,33 +66,33 @@ class QuestionnaireResponseConverterTest {
     @Test
     void testSetReference_PatientWithIdPart() {
         // Mock the Patient and QuestionnaireResponse
-        Patient patient = Mockito.mock(Patient.class);
+        RelatedPerson relatedPerson = Mockito.mock(RelatedPerson.class);
         QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
 
-        // Define behavior for patient.getIdPart()
-        when(patient.getIdPart()).thenReturn("123");
+        // Define behavior for relatedPerson.getIdPart()
+        when(relatedPerson.getIdPart()).thenReturn("123");
 
         // Call the method under test
-        questionnaireResponseConverter.setReference(questionnaireResponse, patient, null);
+        questionnaireResponseConverter.setReference(questionnaireResponse, null, relatedPerson);
 
         // Verify the source is set correctly
-        assertEquals("Patient/123", questionnaireResponse.getSource().getReference());
+        assertEquals("RelatedPerson/123", questionnaireResponse.getSource().getReference());
     }
 
     @Test
     void testSetReference_PatientWithoutIdPart() {
         // Mock the Patient and QuestionnaireResponse
-        Patient patient = Mockito.mock(Patient.class);
+        RelatedPerson relatedPerson = Mockito.mock(RelatedPerson.class);
         QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
 
-        // Define behavior for patient.getIdPart()
-        when(patient.getIdPart()).thenReturn(null);
+        // Define behavior for relatedPerson.getIdPart()
+        when(relatedPerson.getIdPart()).thenReturn(null);
 
         // Call the method under test
-        questionnaireResponseConverter.setReference(questionnaireResponse, patient, null);
+        questionnaireResponseConverter.setReference(questionnaireResponse, null, relatedPerson);
 
         // Verify the source is set correctly
-        assertEquals(FhirConstants.PATIENT_IDENTIFIER_URL, questionnaireResponse.getSource().getReference());
+        assertEquals(FhirConstants.RELATED_PERSON_IDENTIFIER_URL, questionnaireResponse.getSource().getReference());
     }
 
     @Test

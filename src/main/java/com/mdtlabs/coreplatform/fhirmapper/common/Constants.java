@@ -500,8 +500,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
 
     public static final String PRESCRIPTION_DISPENSE_ENCOUNTER_LIST_QUERY = "Encounter?part-of=Encounter/%s&subject=Patient/%s&identifier=%s&_sort=-_lastUpdated";
+    public static final String INVESTIGATION_ENCOUNTER_LIST_QUERY = "Encounter?part-of=Encounter/%s&subject=Patient/%s&identifier=%s&_sort=-_lastUpdated";
     public static final String PRESCRIPTION_DISPENSE_HISTORY = "MedicationDispense?context=%s&_sort=-_id";
     public static final String PRESCRIPTION_PRESCRIBED_HISTORY = "MedicationRequest?encounter=%s&_sort=-_id";
+    public static final String INVESTIGATION_BY_ENCOUNTER = "DiagnosticReport?encounter=%s&_sort=-_id";
     public static final String GET_LATEST_MEDICATION_REQUEST_PERFORMER_BY_PATIENT = "MedicationRequest?subject=%s&_sort=-_lastUpdated&_count=1&_include=MedicationRequest:intended-performer";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
@@ -562,6 +564,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
     public static final String ACTIVE_PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=active,completed&_count=9999&_sort=-_id";
+    public static final String ACTIVE_PRESCRIPTION_LIST_USING_RELATED_PERSON = "MedicationRequest?requester=%s&status=active,completed&_count=9999&_sort=-_id";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?identifier=%s|&subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String PROJECTION_PARAMS = "_elements=%s";
@@ -585,6 +588,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
     public static final String TYPE = "type";
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
+
+    public static final String GET_PRESCRIPTION_VISIT_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_include=Encounter:part-of";
     public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
     public static final String GET_INVESTIGATION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
     public static final String MEDICATION_REQUEST_HISTORY = "MedicationRequest/%s/_history?_count=9999";
@@ -729,6 +734,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_PATIENT_STATUS = "patient-status";
     public static final String SP_PATIENT_REFERRED = "is-patient-referred";
     public static final String SP_LIST_PATIENT_REGISTRATION = "list-patient-type-registration";
+    public static final String SP_ORGANIZATION = "organization";
     public static final String ACCURATE = "accurate";
     public static final String CO = "co";
     public static final String NE = "ne";
@@ -737,6 +743,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
     public static final String ROLE_NUTRITIONIST = "NUTRITIONIST";
     public static final String NUTRITION_LIFESTYLE = "nutritionLifestyle";
+    public static final String INVESTIGATION = "investigation";
     public static final String STRING_FORMAT_SPECIFIER = "%s";
     public static final String NOT = "not";
     public static final String INITIAL_REVIEWED = "initialReviewed";
@@ -747,6 +754,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OTHER = "Other";
     public static final String OTHER_DIAGNOSIS_VALUE = "other";
     public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
+    public static final String YESTERDAY = "yesterday";
+    public static final String DOUBLE_QUOTE = "\"";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -879,6 +888,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
     public static final String ASSESSMENT_START_DATE = "assessmentStartDate";
     public static final String ASSESSMENT_END_DATE = "assessmentEndDate";
+    public static final String LAB_TEST_REFERRED_START_DATE = "labTestReferredStartDate";
+    public static final String LAB_TEST_REFERRED_END_DATE = "labTestReferredEndDate";
+    public static final String PRESCRIPTION_REFERRED_START_DATE = "prescriptionReferredStartDate";
+    public static final String PRESCRIPTION_REFERRED_END_DATE = "prescriptionReferredEndDate";
+    public static final String CATEGORY_DM = "DM";
+    public static final String PATIENT_STATUS_IDENTIFIER = "patient-status";
 
     public static final String COUNT_PRESCRIPTION_DAYS_COMPLETED = "prescriptionDaysCompletedCount";
     public static final String COUNT_NON_REVIEWED_TEST = "nonReviewedTestCount";

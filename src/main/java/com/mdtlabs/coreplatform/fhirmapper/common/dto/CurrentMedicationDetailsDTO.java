@@ -13,7 +13,7 @@ import java.util.Set;
 @Data
 public class CurrentMedicationDetailsDTO {
     
-    private Set<String> medications;
+    private Set<MedicalReviewMetaDTO> medications;
 
     private boolean isDrugAllergies;
 

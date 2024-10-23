@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.mdtlabs.coreplatform.commonservice.common.annotations.ConfigureAppType;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.SelectedAppTypeContextHolder;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.IntensificationAlgorithm;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -45,9 +47,10 @@ public class InvestigationController {
      * @param labTestRequestDTO investigation details
      * @return response of the investigation ids wrapped in Map
      */
+    @ConfigureAppType
     @PostMapping("/create")
     public Map<String, String> createOrUpdateInvestigation(@RequestBody LabTestRequestDTO labTestRequestDTO) {
-        if (Objects.nonNull(labTestRequestDTO.getType()) && labTestRequestDTO.getType().equals(Constants.NCD)) {
+        if (Constants.NON_COMMUNITY.equals(SelectedAppTypeContextHolder.get())) {
             return investigationService.createOrUpdateNcdInvestigation(labTestRequestDTO);
         }
         return investigationService.createOrUpdateInvestigation(labTestRequestDTO);
@@ -87,9 +90,14 @@ public class InvestigationController {
      * @param requestDTO request with patient reference
      * @return list of investigated details
      */
+    @ConfigureAppType
     @PostMapping("/history-list")
     public LabTestHistoryDTO getInvestigatedDetails(@RequestBody RequestDTO requestDTO) {
-        return investigationService.getInvestigatedDetails(requestDTO);
+        if (Constants.NON_COMMUNITY.equals(SelectedAppTypeContextHolder.get())) {
+            return investigationService.getNcdInvestigatedDetails(requestDTO);
+        } else {
+            return investigationService.getInvestigatedDetails(requestDTO);
+        }
     }
 
     /**

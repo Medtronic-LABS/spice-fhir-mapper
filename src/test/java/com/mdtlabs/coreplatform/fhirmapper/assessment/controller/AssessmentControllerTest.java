@@ -1,7 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.controller;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,13 +13,9 @@ import org.springframework.http.ResponseEntity;
 
 import static org.mockito.Mockito.when;
 
-import com.mdtlabs.coreplatform.fhirmapper.Assessment.controller.AssessmentController;
-import com.mdtlabs.coreplatform.fhirmapper.Assessment.service.AssessmentService;
-import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
  * <p>

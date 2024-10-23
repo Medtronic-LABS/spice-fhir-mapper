@@ -3,9 +3,16 @@ package com.mdtlabs.coreplatform.fhirmapper.common;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionPredictionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.glucoselog.service.GlucoseLogService;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -18,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -31,10 +39,21 @@ public class IntensificationAlgorithm {
     @Value("${app.labTestIntensificationList}")
     private String labTestIntensificationList;
 
+    @Value("${app.prescriptionPredictionDays}")
+    private String predictionDays;
+
     private final InvestigationService investigationService;
 
-    public IntensificationAlgorithm(InvestigationService investigationService) {
+    private final GlucoseLogService glucoseLogService;
+
+    private final PrescriptionRequestService prescriptionRequestService;
+
+    public IntensificationAlgorithm(InvestigationService investigationService,
+                                    GlucoseLogService glucoseLogService,
+                                    PrescriptionRequestService prescriptionRequestService) {
         this.investigationService = investigationService;
+        this.glucoseLogService = glucoseLogService;
+        this.prescriptionRequestService = prescriptionRequestService;
     }
 
 
@@ -107,5 +126,126 @@ public class IntensificationAlgorithm {
         }
     }
 
+    /**
+     * Gets patient prescription suggestion using given member id
+     *
+     * @param memberId  member id of the patient
+     * @return PrescriptionPredictionDTO entity
+     */
+    public PrescriptionPredictionDTO getMedicationSuggestion(String memberId) {
+        PrescriptionPredictionDTO prescriptionPrediction = null;
+        List<GlucoseLogDTO> recentBGLogs = this.getRecentGlucoseLog(memberId);
+        List<PrescriptionDTO> prescriptionResults = new ArrayList<>();
+        if (!recentBGLogs.isEmpty()) {
+            GlucoseLogDTO latestGlucoseLog = recentBGLogs.get(0);
+            if ((Constants.RBS.equals(latestGlucoseLog.getGlucoseType())
+                    && 10 < latestGlucoseLog.getGlucoseValue())
+                    || (Constants.FBS.equals(latestGlucoseLog.getGlucoseType())
+                    && 7 < latestGlucoseLog.getGlucoseValue())
+                    || (!Objects.isNull(latestGlucoseLog.getHba1c()) && latestGlucoseLog.getHba1c() > 7 )) {
 
+                List<PrescriptionDTO> prescriptions = prescriptionRequestService.getPrescriptionsByMemberId(memberId);
+                if (!Objects.isNull(prescriptions) &&  !prescriptions.isEmpty()) {
+                    List<String> bgPrescriptions = getBGPrescriptions(prescriptions);
+                    if (!bgPrescriptions.isEmpty()) {
+                        Map<String, List<PrescriptionDTO>> prescriptionHistories
+                                = prescriptionRequestService.getPrescriptionHistoryByPrescriptions(bgPrescriptions);
+                        for (Map.Entry<String, List<PrescriptionDTO>> entry: prescriptionHistories.entrySet()) {
+                            PrescriptionDTO result =  prescriptionHistoryCheck(entry.getValue());
+                            if (!Objects.isNull(result)) {
+                                prescriptionResults.add(new PrescriptionDTO(result.getMedicationName(),
+                                        result.getDosageUnitValue(), result.getDosageUnitName(),
+                                        result.getDosageFrequencyName(), result.getDosageFormName()));
+                            }
+                        }
+                        if (!prescriptionResults.isEmpty()) {
+                            prescriptionPrediction = new PrescriptionPredictionDTO(recentBGLogs, prescriptionResults);
+                        }
+                    }
+                }
+            }
+        }
+        return prescriptionPrediction;
+    }
+
+    /**
+     * Checks a patient have same medication and dosage for long time
+     *
+     * @param histories patient prescription histories
+     * @return PrescriptionDTO entity
+     */
+    private PrescriptionDTO prescriptionHistoryCheck(List<PrescriptionDTO> histories) {
+        PrescriptionDTO result = null;
+        PrescriptionDTO latestHistory = histories.get(0);
+        try {
+            Date prescripionEndDate = latestHistory.getEndDate();
+            if (new Date().after(prescripionEndDate)) {
+                for (PrescriptionDTO history : histories) {
+                    if (compareMedications(latestHistory, history)) { // check dosages
+                        if (Integer.parseInt(predictionDays) <= (DateUtil.getCalendarDiff(
+                                history.getPrescribedSince(), prescripionEndDate) + 1)) {
+                            result = history;
+                            break;
+                        }
+                    } else {
+                        break;
+                    }
+                    latestHistory = history;
+                }
+            }
+        } catch (NumberFormatException e) {
+            Logger.logError(e);
+        }
+        return result;
+    }
+
+    /**
+     * Gets patient recent glucose log details using memberId
+     *
+     * @param memberId member id of the patient
+     * @return recent glucose log details of the patient
+     */
+    public List<GlucoseLogDTO> getRecentGlucoseLog(String memberId) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(memberId);
+        requestDTO.setSkip(Constants.ZERO);
+        requestDTO.setLimit(Constants.THREE);
+       return glucoseLogService.getPatientGlucoseLogs(requestDTO);
+    }
+
+    /**
+     * Gets patient glucose prescriptions using medication category
+     *
+     * @param prescriptions list of patient prescriptions
+     * @return list of glucose prescription ids
+     */
+    private List<String> getBGPrescriptions(List<PrescriptionDTO> prescriptions) {
+        Map<Long, MedicationDTO> medicationDTOMap =
+                prescriptionRequestService.getMedicationDetails(prescriptions);
+        return prescriptions.stream()
+                .filter(prescriptionDTO -> {
+                    MedicationDTO medicationDTO = medicationDTOMap
+                            .get(Long.valueOf(prescriptionDTO.getMedicationId()));
+                    return medicationDTO != null && medicationDTO.getCategory() != null
+                            && Constants.CATEGORY_DM.equals(medicationDTO.getCategory().getName());
+                })
+                .map(PrescriptionDTO::getPrescriptionId)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Compare two prescription dosage values
+     *
+     * @param prescriptionHistoryOne The PrescriptionDTO entity
+     * @param prescriptionHistoryTwo The PrescriptionDTO entity
+     *
+     * @return true if both prescription have  dosage values
+     */
+    private boolean compareMedications(PrescriptionDTO prescriptionHistoryOne,
+                                       PrescriptionDTO prescriptionHistoryTwo) {
+        return ( prescriptionHistoryOne.getDosageFormName().equals(prescriptionHistoryTwo.getDosageFormName())
+                && prescriptionHistoryOne.getDosageFrequencyName().equals(prescriptionHistoryTwo.getDosageFrequencyName())
+                && prescriptionHistoryOne.getDosageUnitName().equals(prescriptionHistoryTwo.getDosageUnitName())
+                && prescriptionHistoryOne.getDosageUnitValue().equals(prescriptionHistoryTwo.getDosageUnitValue()) );
+    }
 }

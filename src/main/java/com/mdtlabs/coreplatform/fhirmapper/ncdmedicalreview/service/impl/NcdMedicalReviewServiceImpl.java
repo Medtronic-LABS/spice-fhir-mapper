@@ -246,7 +246,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         PatientStatusDTO patientStatusDTO = constructPatientDiagnosis(exisitingPatientDiagnosis); 
         if (!Objects.isNull(request.getInitialMedicalReview().getDiagnosis())){
             request.getInitialMedicalReview().getDiagnosis().setProvenance(request.getProvenance());
-            request.getInitialMedicalReview().getDiagnosis().setPatientId(request.getPatientReference());
+            request.getInitialMedicalReview().getDiagnosis().setPatientReference(request.getPatientReference());
             request.getInitialMedicalReview().getDiagnosis().setEncounterReference(request.getEncounterReference());
             createPatientDiagnosis(exisitingPatientDiagnosis, request.getInitialMedicalReview().getDiagnosis() , transactionBundle);
         }
@@ -437,7 +437,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             observation.setComponent(componentComponents);
             String observationUrl =  addObservationToBundle(observation, bundle, request.getProvenance());
             currentMedicationDetails.getMedications().stream().forEach(medication -> {
-                MedicationStatement medicationStatement = createMedicationStatement(medication, MetaCodeConstants.CURRUNT_MEDICATION, request, bundle);
+                MedicationStatement medicationStatement = createMedicationStatement(medication.getValue(), MetaCodeConstants.CURRUNT_MEDICATION, request, bundle);
                 medicationStatement.addReasonReference(fhirUtils.getReferenceUrl(ResourceType.Observation, observationUrl));
             });
         }
@@ -740,11 +740,11 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             });         
         } else {
             Condition condition =  patientStatusConverter.createHypertensionStatus(patientStatusDTO, null);
-            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientId()));
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientReference()));
             condition.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, patientStatusDTO.getEncounterReference()));
             transcationCondition.add(condition);
             condition = patientStatusConverter.createDiabetesStatus(patientStatusDTO, null);
-            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientId()));
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientStatusDTO.getPatientReference()));
             condition.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, patientStatusDTO.getEncounterReference()));
             transcationCondition.add(condition);
         }
@@ -812,22 +812,26 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      *                     related to those specific encounters.
      */
     private void getMedicalReviewDetailsByVisit(NcdMedicalReviewResponse response, List<String> encounterIds) {
-        Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
-                Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
+        if (!encounterIds.isEmpty()) {
+            Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
+                    Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
 
-        if (!batchRequest.getEntry().isEmpty()) {
-            batchRequest.getEntry().forEach(resource -> {
+            if (!batchRequest.getEntry().isEmpty()) {
+                batchRequest.getEntry().forEach(resource -> {
 
-                if (resource.getResource() instanceof MedicationRequest) {
-                    MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
-                    response.getPrescriptions().add(medicationRequest.getMedicationCodeableConcept().getText());
-                }
+                    if (resource.getResource() instanceof MedicationRequest) {
+                        MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
+                        if (medicationRequest.hasMedicationCodeableConcept()) {
+                            response.getPrescriptions().add(medicationRequest.getMedicationCodeableConcept().getText());
+                        }
+                    }
 
-                if (resource.getResource() instanceof DiagnosticReport) {
-                    DiagnosticReport diagnosticReport = (DiagnosticReport) resource.getResource();
-                    response.getInvestigations().add(diagnosticReport.getCode().getText());
-                }
-            });
+                    if (resource.getResource() instanceof DiagnosticReport) {
+                        DiagnosticReport diagnosticReport = (DiagnosticReport) resource.getResource();
+                        response.getInvestigations().add(diagnosticReport.getCode().getText());
+                    }
+                });
+            }
         }
     }
 }

@@ -32,5 +32,7 @@ public class MedicationDTO {
 
     private Code codeDetails;
 
+    private CategoryDTO category;
+
 }
 

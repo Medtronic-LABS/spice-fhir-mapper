@@ -174,4 +174,25 @@ public class RestApiUtil {
                 null : ctx.newJsonParser().parseResource(Encounter.class, response.getBody());
     }
 
+    /**
+     *
+     * Get bundle from the fhir server based on request bundle
+     *
+     * @param requestBundle  The request FHIR Bundle entity
+     * @return response FHIR Bundle entity
+     */
+    public Bundle getBundle(Bundle requestBundle) {
+        HttpEntity<Bundle> entity = constructRequestEntity(requestBundle);
+        ResponseEntity<String> response = restTemplate.exchange(
+                fhirServerUrl,
+                HttpMethod.POST,
+                entity,
+                String.class
+        );
+        // Return the body of the response
+        FhirContext ctx = FhirContext.forR4();
+        // Parse the JSON string
+        return Objects.isNull(response.getBody()) ?
+                null : ctx.newJsonParser().parseResource(Bundle.class, response.getBody());
+    }
 }

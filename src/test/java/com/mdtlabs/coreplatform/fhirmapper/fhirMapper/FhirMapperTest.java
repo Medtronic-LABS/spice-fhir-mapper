@@ -219,6 +219,7 @@ class FhirMapperTest {
         Timing timing = new Timing();
         Timing.TimingRepeatComponent timingRepeatComponent = new Timing.TimingRepeatComponent();
         MedicationRequest medicationRequest = TestDataProvider.getMedicationRequest();
+//        medicationRequest.setDispenseRequest()
         identifier.setSystem(FhirIdentifierConstants.MEDICATION_ID_SYSTEM_URL);
         identifier.setValue(TestConstants.TWO_STR);
         medicationRequest.setIdentifier(List.of(identifier));
@@ -234,6 +235,8 @@ class FhirMapperTest {
         dosage.setTiming(timing);
         dosage.setText(TestConstants.TEXT);
         medicationRequest.setDosageInstruction(List.of(dosage));
+        medicationRequest.getDispenseRequest().getValidityPeriod().setEnd(new Date());
+        medicationRequest.getDispenseRequest().getValidityPeriod().setStart(new Date());
 
         //when
         when(fhirUtils.getIdFromReference(medicationRequest.getEncounter().getReference())).thenReturn(TestConstants.PATIENT_REFERENCE);

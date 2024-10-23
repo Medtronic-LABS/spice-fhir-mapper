@@ -164,11 +164,8 @@ public class MetaCodeConstants {
     public static final String SEIZURES = "Seizures";
     public static final String SEIZURES_KEY = "seizures";
 
-    public static final String BLURRY_VISION = "Blurry vision";
-    public static final String BLURRY_VISION_KEY = "blurryVision";
-
-    public static final String SUDDEN_VISION_LOSS = "Sudden vision loss";
-    public static final String SUDDEN_VISION_LOSS_KEY = "suddenVisionLoss";
+    public static final String BLURRY_VISION_AND_SUDDEN_VISION_LOSS = "Blurry vision, Sudden vision loss";
+    public static final String BLURRY_VISION_AND_SUDDEN_VISION_LOSS_KEY = "blurryVisionAndSuddenVisionLoss";
 
     public static final String NUMBNESS_ON_SIDE_OF_BODY = "Numbness on side of body/limb";
     public static final String NUMBNESS_ON_SIDE_OF_BODY_KEY = "numbnessOnSideOfBodyLimb";

@@ -38,7 +38,6 @@ public class BloodGlucoseConverter {
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    @Autowired
     public BloodGlucoseConverter(FhirUtils fhirUtils,
             FhirAssessmentMapper fhirAssessmentMapper) {
         this.fhirUtils = fhirUtils;

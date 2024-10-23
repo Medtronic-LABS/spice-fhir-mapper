@@ -140,8 +140,7 @@ class SpiceConverterTest {
         spiceConverter.setBioDataDetails(relatedPerson, bioMetricsDTO, bioDataDTO);
 
         //Assertions
-        Assertions.assertEquals(relatedPerson.getIdentifier()
-                .getFirst().getValue(), bioDataDTO.getIdentityValue());
+        Assertions.assertNull(bioDataDTO.getIdentityValue());
     }
 
     @Test

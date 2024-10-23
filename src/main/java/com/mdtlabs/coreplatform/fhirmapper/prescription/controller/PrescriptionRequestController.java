@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.IntensificationAlgorithm;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionPredictionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
@@ -37,6 +40,9 @@ public class PrescriptionRequestController {
 
     @Autowired
     PrescriptionRequestService prescriptionRequestService;
+
+    @Autowired
+    IntensificationAlgorithm intensificationAlgorithm;
 
     /**
      * Retrieves a list of prescriptions based on the provided criteria.
@@ -201,5 +207,20 @@ public class PrescriptionRequestController {
     @PostMapping("/dispense-prescription/history")
     public List<PrescriptionDTO> getDispenseHistory(@RequestBody RequestDTO requestDTO) {
         return prescriptionRequestService.getDispenseHistory(requestDTO);
+    }
+
+    /**
+     * Get Patient prescription prediction details based on given details
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing prescription details
+     * to get prescription prediction details.
+     * </p>
+     *
+     * @param request The {@link RequestDTO} containing .
+     * @return A list of {@link PrescriptionDTO} representing the prescription prediction details.
+     */
+    @PostMapping(path = "/prediction")
+    public PrescriptionPredictionDTO getPrescriptionPrediction(@RequestBody RequestDTO request) {
+        return intensificationAlgorithm.getMedicationSuggestion(request.getMemberId());
     }
 }

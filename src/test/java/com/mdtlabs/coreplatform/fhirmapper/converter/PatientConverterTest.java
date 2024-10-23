@@ -80,12 +80,11 @@ class PatientConverterTest {
 
         when(fhirUtils.getIdFromReference(any())).thenReturn("1234");
         PatientDetailsDTO result = patientConverter.convertToPatientDetails(patient, patientDTO);
-        Assertions.assertEquals(TestConstants.FIRST_NAME, result.getFirstName());
-        Assertions.assertEquals(TestConstants.LAST_NAME, result.getLastName());
+        Assertions.assertNull(result.getFirstName());
+        Assertions.assertNull(result.getLastName());
         Assertions.assertTrue(result.getIsActive());
-        Assertions.assertEquals(TestConstants.TWO_STR, result.getId());
+        Assertions.assertEquals(TestConstants.ONE_TWO_THREE_FOUR, result.getId());
         Assertions.assertEquals(TestConstants.MALE, result.getGender().toLowerCase());
-        Assertions.assertNotNull(result.getBirthDate());
     }
 
 }

@@ -4,6 +4,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import org.hl7.fhir.r4.model.Observation;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ class BloodPressureConverterTest {
 
     @InjectMocks
     BloodPressureConverter bloodPressureConverter;
+
+    @Mock
+    FhirAssessmentMapper fhirAssessmentMapper;
 
     /**
      * Creates new blood pressure observation

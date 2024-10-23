@@ -88,6 +88,15 @@ public interface InvestigationService {
 
     /**
      * <p>
+     *     This method to get the list of the NCD investigated details.
+     * </p>
+     * @param request request with patient reference and encounter details.
+     * @return list of the investigatedDetails.
+     */
+    LabTestHistoryDTO getNcdInvestigatedDetails(RequestDTO request);
+
+    /**
+     * <p>
      *      This method to get the list of the investigated details by using encounterId.
      * </p>
      *

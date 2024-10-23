@@ -470,10 +470,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         fhirUtils.initiateCodesMap();
         patientStatusDto.getProvenance().setModifiedDate(new Date());
-        String url = String.format(Constants.GET_MEMBER_ID, patientStatusDto.getRelatedPersonId());
+        String url = String.format(Constants.GET_MEMBER_ID, patientStatusDto.getMemberReference());
         Bundle resultBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
-        url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientId(),
+        url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientReference(),
                 Constants.PATIENT_STATUS_FIELD);
         resultBundle  = restApiUtil.getBatchRequest(url);
 
@@ -491,7 +491,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     }
                 });
         Patient patient = null;
-        if (Objects.isNull(patientStatusDto.getPatientId())) {
+        if (Objects.isNull(patientStatusDto.getPatientReference())) {
             ScreeningLogRequestDTO screeningLogRequestDTO = commonConverter.setPatientDetails(relatedPerson,
                     patientStatusDto.getProvenance().getOrganizationId());
             patient = patientConverter.createPatient(patient, screeningLogRequestDTO.getBioData(),
@@ -506,18 +506,18 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 hypertensionCondition, Objects.nonNull(diabetesCondition.get()));
         if (Constants.KNOWN_PATIENT.equals(patientStatusDto.getNcdPatientStatus().getDiabetesStatus())
                 || Constants.KNOWN_PATIENT.equals(patientStatusDto.getNcdPatientStatus().getHypertensionStatus())) {
-            Condition confirmedNCDCondition = getConfirmDiagnosis(patientStatusDto.getPatientId(), Constants.NCD);
+            Condition confirmedNCDCondition = getConfirmDiagnosis(patientStatusDto.getPatientReference(), Constants.NCD);
             updateNCDKnownStatus(patientStatusDto, bundle, confirmedNCDCondition, Objects.nonNull(confirmedNCDCondition));
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
 
-        if (Objects.isNull(patientStatusDto.getPatientId())) {
+        if (Objects.isNull(patientStatusDto.getPatientReference())) {
             if (Objects.isNull(responseEntity.getBody())) {
                 throw new Validation(1006);
             }
             Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-            patientStatusDto.setPatientId(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+            patientStatusDto.setPatientReference(!Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
                     !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
                     response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() : null);
         }
@@ -542,8 +542,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     diabetesConditionReference.get());
             Condition hypertensionCondition =  patientStatusConverter.createHypertensionStatus(patientStatusDto,
                     hypertensionConditionReference.get());
-            patientStatusConverter.setReference(diabetesCondition, patientStatusDto.getPatientId());
-            patientStatusConverter.setReference(hypertensionCondition, patientStatusDto.getPatientId());
+            patientStatusConverter.setReference(diabetesCondition, patientStatusDto.getPatientReference());
+            patientStatusConverter.setReference(hypertensionCondition, patientStatusDto.getPatientReference());
             commonConverter.setConditionInBundle(bundle, diabetesCondition,
                     FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
             commonConverter.setConditionInBundle(bundle, hypertensionCondition,
@@ -555,7 +555,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * {@inheritDoc}
      */
     public PatientStatusDTO getPatientStatusDetails(PatientStatusDTO patientStatusDto) {
-        String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientId(),
+        String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientReference(),
                 Constants.PATIENT_STATUS_FIELD);
         Bundle resultBundle  = restApiUtil.getBatchRequest(url);
         PatientStatusDTO response = new PatientStatusDTO();
@@ -690,7 +690,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         ncdPatientStatus.setHypertensionStatus(hypertensionCondition.getVerificationStatus().getText());
         ncdPatientStatus.setHypertensionYearOfDiagnosis(hypertensionCondition.getOnsetStringType().getValue());
         patientStatusDto.setNcdPatientStatus(ncdPatientStatus);
-        patientStatusDto.setPatientId(patientStatusDto.getPatientId());
+        patientStatusDto.setPatientReference(patientStatusDto.getPatientReference());
         return patientStatusDto;
     }
 
@@ -710,7 +710,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                                       Condition condition, Boolean isUpdate) {
         condition = patientStatusConverter.createConfirmedNCDStatus(patientStatusDto,
                 condition);
-        patientStatusConverter.setReference(condition, patientStatusDto.getPatientId());
+        patientStatusConverter.setReference(condition, patientStatusDto.getPatientReference());
         commonConverter.setConditionInBundle(bundle, condition,
                 FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
     }

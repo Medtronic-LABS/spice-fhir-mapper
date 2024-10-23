@@ -734,6 +734,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_PATIENT_STATUS = "patient-status";
     public static final String SP_PATIENT_REFERRED = "is-patient-referred";
     public static final String SP_LIST_PATIENT_REGISTRATION = "list-patient-type-registration";
+    public static final String SP_ORGANIZATION = "organization";
     public static final String ACCURATE = "accurate";
     public static final String CO = "co";
     public static final String NE = "ne";
@@ -742,6 +743,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
     public static final String ROLE_NUTRITIONIST = "NUTRITIONIST";
     public static final String NUTRITION_LIFESTYLE = "nutritionLifestyle";
+    public static final String INVESTIGATION = "investigation";
     public static final String STRING_FORMAT_SPECIFIER = "%s";
     public static final String NOT = "not";
     public static final String INITIAL_REVIEWED = "initialReviewed";
@@ -752,6 +754,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OTHER = "Other";
     public static final String OTHER_DIAGNOSIS_VALUE = "other";
     public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
+    public static final String YESTERDAY = "yesterday";
     public static final String DOUBLE_QUOTE = "\"";
 
     static {
@@ -885,6 +888,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
     public static final String ASSESSMENT_START_DATE = "assessmentStartDate";
     public static final String ASSESSMENT_END_DATE = "assessmentEndDate";
+    public static final String LAB_TEST_REFERRED_START_DATE = "labTestReferredStartDate";
+    public static final String LAB_TEST_REFERRED_END_DATE = "labTestReferredEndDate";
+    public static final String PRESCRIPTION_REFERRED_START_DATE = "prescriptionReferredStartDate";
+    public static final String PRESCRIPTION_REFERRED_END_DATE = "prescriptionReferredEndDate";
     public static final String CATEGORY_DM = "DM";
     public static final String PATIENT_STATUS_IDENTIFIER = "patient-status";
 

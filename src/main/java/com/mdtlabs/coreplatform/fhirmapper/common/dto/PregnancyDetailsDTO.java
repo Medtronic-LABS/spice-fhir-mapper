@@ -6,6 +6,8 @@ import java.util.Map;
 
 import lombok.Data;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
+
 /**
  * <p>
  * This is a DTO class for Pregnancy Details.
@@ -40,7 +42,7 @@ public class PregnancyDetailsDTO {
 
     private Date estimatedDeliveryDate;
 
-    private Integer gestationalAge;
+    private String gestationalAge;
 
     private String noOfFetus;
 
@@ -78,11 +80,27 @@ public class PregnancyDetailsDTO {
 
     private Date diagnosisTime;
 
-    private String patientFhirId;
+    private String patientReference;
 
-    private String relatedPersonFhirId;
+    private String memberReference;
 
     private Boolean isPregnancyAnc;
 
     private ProvenanceDTO provenance;
+
+    private List<PregnancySymptomDTO> pregnancySymptoms;
+
+    private Boolean attendedAncClinic;
+
+    private String pregnancyOtherSymptoms;
+
+    private Boolean isIronFolateProvided;
+
+    private Boolean isInterestedToEnroll;
+
+    private Boolean isMosquitoNetProvided;
+
+    private Boolean isIptDrugProvided;
+
+    private Boolean isPregnancyRisk;
 }

@@ -119,10 +119,22 @@ public class RegistrationServiceImpl implements RegistrationService {
         linkPatientToRelatedPerson(member, request);
         if (Objects.nonNull(request.getBioMetrics()) && Objects.nonNull(request.getBioMetrics().getIsPregnant())) {
             PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
-            pregnancyDetailsDTO.setIsPregnant(request.getBioMetrics().getIsPregnant());
             pregnancyDetailsDTO.setProvenance(request.getProvenance());
-            Observation pregnancyObservation = pregnancyConverter.createPregnancyObservation(
-                    pregnancyDetailsDTO);
+            pregnancyDetailsDTO.setIsPregnant(request.getBioMetrics().getIsPregnant());
+            if (!Boolean.TRUE.equals(pregnancyDetailsDTO.getIsPregnancyAnc())) {
+                pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.FALSE);
+            }
+            String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
+                    Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), request.getMemberId());
+            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            Observation pregnancyObservation = null;
+            if (pregnancyBundle.getEntry().isEmpty()) {
+                pregnancyObservation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
+            } else {
+                Observation oldPregnancyObservation = (Observation) pregnancyBundle.getEntry().getFirst().getResource();
+                pregnancyObservation = pregnancyConverter.updatePregnancyObservation(oldPregnancyObservation,
+                        pregnancyDetailsDTO);
+            }
             pregnancyObservation.addPerformer(new Reference(String.format(FhirConstants.ORGANIZATION_ID,
                     request.getProvenance().getOrganizationId())));
             pregnancyObservation.addPerformer(new Reference(StringUtil.concatString(

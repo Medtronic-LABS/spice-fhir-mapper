@@ -9,7 +9,6 @@ import lombok.Data;
 import org.apache.commons.lang3.StringUtils;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
 /**
  * <p>
@@ -73,7 +72,7 @@ public class AssessmentDTO {
 
     private String memberReference;
 
-    private PregnancyAncDTO pregnancyAnc;
+    private PregnancyDetailsDTO pregnancyAnc;
 
     private List<SymptomDTO> ncdSymptoms;
 

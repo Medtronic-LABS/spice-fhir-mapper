@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coding;
@@ -29,7 +30,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
 
 /**
@@ -452,7 +452,7 @@ public class SpiceConverter {
      * @param pregnancyAncDTO  The PregnancyAnc DTO.
      *
      */
-    public void setPregnancyDetails(Observation observation, PregnancyAncDTO pregnancyAncDTO) {
+    public void setPregnancyDetails(Observation observation, PregnancyDetailsDTO pregnancyAncDTO) {
         pregnancyAncDTO.setPregnancyOtherSymptoms(String.valueOf(getObservationAnnotation(observation,
                 MetaCodeConstants.PREGNANCY_OTHER_SYMPTOMS_KEY)));
         pregnancyAncDTO.setIsInterestedToEnroll(Boolean.valueOf(getObservationAnnotation(observation,
@@ -469,7 +469,7 @@ public class SpiceConverter {
      * @param pregnancyAncDTO  The PregnancyAnc DTO.
      *
      */
-    public void setPregnancySymptomDetails(Observation observation, PregnancyAncDTO pregnancyAncDTO) {
+    public void setPregnancySymptomDetails(Observation observation, PregnancyDetailsDTO pregnancyAncDTO) {
         List<PregnancySymptomDTO> pregnancySymptoms = new ArrayList<>();
 
         for (Observation.ObservationComponentComponent component: observation.getComponent()) {
@@ -505,9 +505,9 @@ public class SpiceConverter {
                 case MetaCodeConstants.OTHER_KEY ->
                         pregnancySymptomDTO.setName(MetaCodeConstants.OTHER);
                 case MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY ->
-                        pregnancyAncDTO.setLastMenstrualPeriodDate(component.getValueDateTimeType().getValue());
+                        pregnancyAncDTO.setLastMenstrualPeriod(component.getValueDateTimeType().getValue());
                 case MetaCodeConstants.GESTATIONAL_PERIOD_KEY ->
-                        pregnancyAncDTO.setGestationalPeriod(component.getValueStringType().getValue());
+                        pregnancyAncDTO.setGestationalAge(component.getValueStringType().getValue());
                 default -> Logger.logInfo(text);
             }
             if (Objects.nonNull(pregnancySymptomDTO.getName())) {

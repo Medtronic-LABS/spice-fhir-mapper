@@ -946,6 +946,25 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Create Observation Component BOOLEAN and add.
+     *
+     * @param value      Boolean value
+     * @param question   Quest value
+     * @return observation component
+     */
+    public ObservationComponentComponent createObservationComponent(Boolean value, String question) {
+        ObservationComponentComponent component = null;
+        if (Objects.nonNull(value)) {
+            component = createObservationComponent(question);
+            component.getValueCodeableConcept().addCoding().setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
+                    .setCode((value ? Constants.YES_CODE : Constants.NO_CODE))
+                    .setDisplay(value ? Constants.YES : Constants.NO);
+            component.getValueCodeableConcept().setText(value ? Constants.YES : Constants.NO);
+        }
+        return component;
+    }
+
+    /**
      * Create Observation Component Date and add.
      *
      * @param value      Date value

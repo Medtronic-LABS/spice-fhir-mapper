@@ -10,7 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -249,6 +251,18 @@ public class PatientController {
     @PostMapping("/pregnancy/info")
     public List<PregnancyInfo> getPregnancyInfoByVillages(@RequestBody RequestDTO request) {
         return patientService.getPregnancyInfoByVillages(request);
+    }
+
+    /**
+     * This function update the pregnancy risk details based on the provided request data.
+     *
+     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} It contains the  necessary information for the
+     *                                                       pregnancy red risk details.
+     * @return true if successfully updated, otherwise false
+     */
+    @PutMapping("/pregnancy-anc-risk/update")
+    public Boolean updatePregnancyANCRisk(@RequestBody PregnancyDetailsDTO pregnancyDetailsDTO) {
+        return patientService.updatePregnancyANCRisk(pregnancyDetailsDTO);
     }
 
     /**

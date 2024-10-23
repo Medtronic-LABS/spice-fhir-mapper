@@ -18,6 +18,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
@@ -364,7 +365,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             });
         }
         condition.setCategory(codeableConcepts);
-        commonConverter.setConditionInBundle(bundle, condition, FhirConstants.CONDITION_IDENTIFIER_URL, isConditionExists ? Boolean.TRUE : Boolean.FALSE, 
+        commonConverter.setConditionInBundle(bundle, condition, FhirConstants.CONDITION_IDENTIFIER_URL, isConditionExists ? Boolean.TRUE : Boolean.FALSE,
                 provenanceDTO);
     }
 
@@ -613,11 +614,20 @@ public class AssessmentServiceImpl implements AssessmentService {
     private Observation createPregnancyObservation(AssessmentDTO assessmentDTO,
                                                    Encounter encounter) {
         Observation observation =  null;
-        if (Objects.nonNull(assessmentDTO.getPregnancyAnc())) {
-            observation = pregnancyConverter.createPregnancyAncObservation(
-                    assessmentDTO.getPregnancyAnc(), assessmentDTO.getAssessmentTakenOn());
+        PregnancyDetailsDTO pregnancyDetailsDTO = assessmentDTO.getPregnancyAnc();
+        if (Objects.nonNull(pregnancyDetailsDTO) && (Boolean.TRUE.equals(pregnancyDetailsDTO.getIsPregnant()))) {
+            ProvenanceDTO provenanceDTO = assessmentDTO.getEncounter().getProvenance();
+            assessmentDTO.getPregnancyAnc().setProvenance(provenanceDTO);
+            String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
+                    Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), assessmentDTO.getMemberReference());
+            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            if (pregnancyBundle.getEntry().isEmpty()) {
+                observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
+            } else {
+                Observation pregnancyObservation = (Observation) pregnancyBundle.getEntry().getFirst().getResource();
+                observation = pregnancyConverter.updatePregnancyObservation(pregnancyObservation, pregnancyDetailsDTO);
+            }
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
-            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY);
         }
         return  observation;
     }
@@ -711,7 +721,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                                                Encounter encounter) {
         Map<String, String> cvdRiskDetails = new HashMap<>();
         Observation observation =  null;
-        
+
         if (Objects.nonNull(assessmentDTO.getBpLog())) {
             if (Objects.isNull(assessmentDTO.getBpLog().getType())) {
                 assessmentDTO.getBpLog().setType(Constants.ASSESSMENT_TYPE_ASSESSMENT);
@@ -1978,14 +1988,14 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     /**
      * Creates Provisional treatment plan for a patient.
-     * 
+     *
      * @param assessmentDto
      * @return TreatmentPlanResponseDTO
      */
     public TreatmentPlanResponseDTO createProvisionalTreatmentPlan(AssessmentDTO assessmentDto) {
         CarePlan patientTreatmentPlan = patientTreatmentPlanService.getCarePlanForPatient(assessmentDto.getMemberReference());
         TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
-        
+
         TreatmentPlanResponseDTO response = null;
         if (!Objects.isNull(patientTreatmentPlan)) {
             if (!Objects.isNull(assessmentDto.getBpLog())) {
@@ -2012,6 +2022,6 @@ public class AssessmentServiceImpl implements AssessmentService {
         assessmentDto.setTreatmentPlanResponse(response);
         return response;
     }
-    
+
 
 }

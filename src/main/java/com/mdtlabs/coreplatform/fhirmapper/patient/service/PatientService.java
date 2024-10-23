@@ -333,4 +333,14 @@ public interface PatientService {
      * @return {@link PregnancyDetailsDTO} object
      */
     PregnancyDetailsDTO getPregnancyDetails(RequestDTO requestData);
+
+    /**
+     * <p>
+     * This method is used to update pregnancy ANC risk status to the patient.
+     * </p>
+     *
+     * @param pregnancyDetailsDTO - pregnancy details
+     * @return Boolean - boolean
+     */
+    Boolean updatePregnancyANCRisk(PregnancyDetailsDTO pregnancyDetailsDTO);
 }

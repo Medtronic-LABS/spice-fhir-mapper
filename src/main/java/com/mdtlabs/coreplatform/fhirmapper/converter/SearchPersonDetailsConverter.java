@@ -418,8 +418,8 @@ public class SearchPersonDetailsConverter {
         patientDetailsResponseDTO.setBmi(bioMetricsDTO.getBmi());
         patientDetailsResponseDTO.setBmiCategory(bioMetricsDTO.getBmiCategory());
         patientDetailsResponseDTO.setHeight(bioMetricsDTO.getHeight());
-        patientDetailsResponseDTO.setWeight(bioMetricsDTO.getWeight());
         patientDetailsResponseDTO.setIsPregnant(bioMetricsDTO.getIsPregnant());
+        patientDetailsResponseDTO.setWeight(bioMetricsDTO.getWeight());
         patientDetailsResponseDTO.setIsRegularSmoker(bioMetricsDTO.getIsRegularSmoker());
     }
 

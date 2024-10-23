@@ -9,6 +9,11 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
@@ -61,6 +66,9 @@ public class RegistrationServiceTest {
     private RegistrationServiceImpl registrationService;
 
     @Mock
+    private PatientConverter patientConverter;
+
+    @Mock
     private FhirUtils fhirUtils;
 
     @Mock
@@ -68,9 +76,6 @@ public class RegistrationServiceTest {
 
     @Mock
     private PregnancyConverter converter;
-
-    @Mock
-    private PatientConverter patientConverter;
 
     @Mock
     private CommonConverter commonConverter;

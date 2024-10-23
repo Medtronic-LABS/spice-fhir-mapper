@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Appointment.AppointmentParticipantComponent;
 import org.hl7.fhir.r4.model.Appointment.AppointmentStatus;
@@ -42,7 +43,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
@@ -314,9 +314,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         if (!bundle.getEntry().isEmpty()) {
             Observation pregancyObservation = (Observation) bundle.getEntry().getFirst().getResource();
             Date lastMenstrualDate = null;
-            PregnancyAncDTO pregnancyAncDTO = new PregnancyAncDTO();
+            PregnancyDetailsDTO pregnancyAncDTO = new PregnancyDetailsDTO();
             spiceConverter.setPregnancySymptomDetails(pregancyObservation, pregnancyAncDTO);
-            lastMenstrualDate = pregnancyAncDTO.getLastMenstrualPeriodDate();
+            lastMenstrualDate = pregnancyAncDTO.getLastMenstrualPeriod();
             boolean isDangerSymptom = !pregnancyAncDTO.getPregnancySymptoms().isEmpty();
 
             if (Objects.nonNull(lastMenstrualDate)) {

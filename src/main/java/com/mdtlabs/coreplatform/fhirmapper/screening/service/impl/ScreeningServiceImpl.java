@@ -40,6 +40,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstan
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
@@ -69,6 +70,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.groupingBy;
+
+import java.util.Date;
 
 /**
  * <p>
@@ -180,7 +183,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation suicideScreener = createSuicideObservation(request, encounter, organization);
         Observation substanceAbuse = createSubstanceAbuseObservation(request, encounter, organization);
         Observation regularSmoker = createRegularSmokerObservation(request, encounter, organization);
-        Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization);
+        Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization, relatedPerson);
         QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(request, organization,
                 patient, relatedPerson, encounter);
         Observation mentalHealthObservation = createMentalHealthObservation(request, relatedPerson,
@@ -560,17 +563,46 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @param requestDTO    The screening log details
      * @param encounter     The FHIR Encounter entity
      * @param organization  The FHIR Organization entity
+     * @param relatedPerson The FHIR related person entity
      *
      * @return Converted FHIR Observation entity.
      */
     private Observation createPregnancyObservation(ScreeningLogRequestDTO requestDTO,
-                                               Encounter encounter, Organization organization) {
+                                                   Encounter encounter, Organization organization,
+                                                   RelatedPerson relatedPerson) {
         Observation observation =  null;
-        if (Objects.nonNull(requestDTO.getPregnancyAnc())) {
-            observation = pregnancyConverter
-                    .createPregnancyAncObservation(requestDTO.getPregnancyAnc(), requestDTO.getScreeningDateTime());
+        PregnancyDetailsDTO pregnancyDetailsDTO = requestDTO.getPregnancyAnc();
+        if (Objects.nonNull(pregnancyDetailsDTO)) {
+            ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+            provenanceDTO.setModifiedDate(requestDTO.getScreeningDateTime());
+            provenanceDTO.setOrganizationId(requestDTO.getSiteId().toString());
+            pregnancyDetailsDTO.setProvenance(provenanceDTO);
+            if (Objects.nonNull(pregnancyDetailsDTO.getLastMenstrualPeriod())) {
+                Date estimatedDeliveryDate = DateUtil.addDate(pregnancyDetailsDTO.getLastMenstrualPeriod(), 280);
+                pregnancyDetailsDTO.setEstimatedDeliveryDate(estimatedDeliveryDate);
+            }
+            if (Objects.nonNull(pregnancyDetailsDTO.getPregnancySymptoms())
+                    && !pregnancyDetailsDTO.getPregnancySymptoms().isEmpty()) {
+                if (pregnancyDetailsDTO.getPregnancySymptoms().size() == 1
+                        && pregnancyDetailsDTO.getPregnancySymptoms().getFirst().getName().equals(Constants.NO_SYMPTOMS)) {
+                    pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.FALSE);
+                } else {
+                    pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.TRUE);
+                }
+            } else if (Objects.nonNull(requestDTO.getBioMetrics())
+                    && (requestDTO.getBioMetrics().getAge() < 18 || requestDTO.getBioMetrics().getAge() > 35)) {
+                pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.TRUE);
+            }
+            String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
+                    Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), relatedPerson.getIdPart());
+            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            if (pregnancyBundle.getEntry().isEmpty()) {
+                observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
+            } else {
+                Observation pregnancyObservation = (Observation) pregnancyBundle.getEntry().getFirst().getResource();
+                observation = pregnancyConverter.updatePregnancyObservation(pregnancyObservation, pregnancyDetailsDTO);
+            }
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
-            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY);
         }
         return  observation;
     }

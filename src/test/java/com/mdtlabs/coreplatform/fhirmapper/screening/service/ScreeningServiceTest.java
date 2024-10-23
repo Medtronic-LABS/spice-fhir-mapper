@@ -131,6 +131,8 @@ class ScreeningServiceTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(httpEntity);
         when(restApiUtil.postBatchRequest(fhirServerUrl,
                 httpEntity)).thenReturn(responseDTOResponseEntity);
+        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer" +
+                "=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-_lastUpdated&_count=1")).thenReturn(new Bundle());
         when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(new HashMap<>());
         response = screeningServiceImpl.processScreeningLog(requestDTO);
         Assertions.assertNotNull(response);

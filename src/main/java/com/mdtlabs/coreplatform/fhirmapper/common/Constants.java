@@ -614,7 +614,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FHIR_RESOURCE_PATIENT = "Patient";
     public static final String FHIR_RESOURCE_MEDICATION_REQUEST = "MedicationRequest";
     public static final String FHIR_RESOURCE_MEDICATION_DISPENSE = "MedicationDispense";
-    public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
+    public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&status=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
             "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
     public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer";
@@ -785,6 +785,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String START_DATE = "startDate";
     public static final String END_DATE = "endDate";
     public static final String PATIENT_STATUS_TYPE = "patient-status";
+    public static final String NO_SYMPTOMS = "No symptoms";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -945,7 +946,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String UPDATE_VIRTUAL_ID = "update_virtual_id";
     public static final String INPUT_TENANT_ID = "in_tenant_id";
     public static final int MINUS_ONE = -1;
-    public static final String NO_SYMPTOMS = "No symptoms";
 
 
     // other

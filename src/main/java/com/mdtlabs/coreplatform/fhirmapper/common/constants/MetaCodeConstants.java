@@ -244,4 +244,6 @@ public class MetaCodeConstants {
 
     public static final String NUTRITION_LIFESTYLE = "nutritionLifestyle";
 
+    public static final String LIFESTYLE_ASSESSMENT = "lifestyleAssessment";
+    public static final String IS_PREGNANT_RISK_KEY = "isPregnancyRisk";
 }

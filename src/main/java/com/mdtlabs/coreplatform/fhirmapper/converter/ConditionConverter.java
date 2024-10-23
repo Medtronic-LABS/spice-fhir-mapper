@@ -8,6 +8,7 @@ import java.util.Objects;
 
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Identifier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -60,6 +61,9 @@ public class ConditionConverter {
                 codeableConceptList.add(codeableConcept);
         }
         condition.setCategory(codeableConceptList);
+
+        // Diagnosis time
+        condition.setOnset(new DateTimeType(pregnancyDetailsDTO.getDiagnosisTime()));
     }
 
 }

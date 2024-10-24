@@ -81,6 +81,7 @@ public class FhirConstants {
     public static final String COMPLIANCE = "Compliance";
     public static final String CONDITION = "Condition";
     public static final String PATIENT_SYMPTOM = "Patient Symptom";
+    public static final String ORGANIZATION = "Organization";
 
     //ORG Urls
     public static final String UNIT_SOFT_MEASURE_ORG_URL = "http://unitsofmeasure.org";

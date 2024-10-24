@@ -1,42 +1,47 @@
-package com.mdtlabs.coreplatform.fhirmapper.registeration.service;
-
-import static org.junit.Assert.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+package com.mdtlabs.coreplatform.fhirmapper.registration.service;
 
 import java.util.ArrayList;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import com.mdtlabs.coreplatform.fhirmapper.registration.service.impl.RegistrationServiceImpl;
-import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
+import com.mdtlabs.coreplatform.fhirmapper.registration.service.impl.RegistrationServiceImpl;
 
 
 
@@ -107,4 +112,26 @@ public class RegistrationServiceTest {
         assertNotNull(response);
     }
 
+
+    @Test
+    public void testIsPatientRegisteredInRelatedPerson() {
+        // Setup
+        BioDataDTO request = new BioDataDTO();
+        BioDataDTO.DataDTO dataDTO = new BioDataDTO.DataDTO();
+        dataDTO.setId(TestConstants.ONE);
+        request.setCountry(dataDTO);
+        PatientValidationResponseDTO responseDTO = new PatientValidationResponseDTO();
+
+        // Call the method
+        assertThrows(DataNotAcceptableException.class, () -> registrationService.validatePatient(request));
+
+        request.setIdentityValue(TestConstants.NATIONAL_ID);
+        request.setMemberReference(TestConstants.ONE_STR);
+
+        when(restApiUtil.getBatchRequest(any())).thenReturn(new Bundle());
+
+        PatientValidationResponseDTO response = registrationService.validatePatient(request);
+        Assertions.assertNotNull(response);
+        Assertions.assertEquals(responseDTO, response);
+    }
 }

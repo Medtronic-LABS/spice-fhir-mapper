@@ -596,6 +596,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
     public static final String TYPE = "type";
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
+    public static final String INCLUDE_PATIENT_ORGANIZATION = "&_include=Patient:organization";
+
 
     public static final String GET_PRESCRIPTION_VISIT_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_include=Encounter:part-of";
     public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
@@ -613,6 +615,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PRACTITIONER_BY_OBSERVATION_ID = "Provenance?target=Observation/%s&_include=Provenance:agent";
     public static final String GET_OBSERVATION_BY_IDENTIFIER = "Observation?status=%s&identifier=%s&subject=%s";
     public static final String CODE_VALUE_PARAM = "value-quantity:missing=false";
+    public static final String FHIR_RESOURCE_MEMBER = "RelatedPerson?";
+    public static final String NAME_AND_TELECOM_PARAM = "name:contains=%s&name:contains=%s&telecom=%s";
+    public static final String GET_ENCOUNTER_BY_MEMBER_ID = "Encounter?identifier=%s|%s&participant=%s";
 
     // condition query
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";

@@ -4,6 +4,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
  * <p>
@@ -29,5 +30,14 @@ public interface RegistrationService {
      * @return PatientValidationResponseDTO
      */
     PatientValidationResponseDTO isPatientPresentInRelatedPerson(BioDataDTO request);
-    
+
+    /**
+     * <p>
+     * Validates patient using national-id.
+     * </p>
+     *
+     * @param request the {@link BioDataDTO} request object contains Patient ID and patient national ID.
+     * @return A {@link PatientValidationResponseDTO} if the patient is valid.
+     */
+    PatientValidationResponseDTO validatePatient(BioDataDTO request);
 }

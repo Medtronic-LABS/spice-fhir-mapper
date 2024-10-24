@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationService;
 
 /**
@@ -43,14 +44,16 @@ public class RegistrationController {
         return registrationService.registerPatientAndMember(request);
     }
 
-    /** 
+    /**
+     * <p>
      * Validates patient from national-id.
-     * 
-     * @param request
-     * @return PatientValidationResponseDTO
+     * </p>
+     *
+     * @param request the {@link BioDataDTO} request object contains Patient ID and patient national ID.
+     * @return A {@link PatientValidationResponseDTO} if the patient is valid.
      */
     @PostMapping("/validate")
     public PatientValidationResponseDTO validatePatient(@RequestBody BioDataDTO request) {
-        return registrationService.isPatientPresentInRelatedPerson(request);
+        return registrationService.validatePatient(request);
     }
 }

@@ -1,10 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -19,14 +17,13 @@ public interface ScreeningService {
 
     /**
      * <p>
-     *     Endpoint for processing the screening log details and saved in FHIR Server
+     * Endpoint for processing the screening log details and saved in FHIR Server
      * </p>
      *
      * @param request The screening log request DTO received in the request body.
-     *
      * @return A String containing the created screening log fhir details.
      */
-    Map<String, List<String>> processScreeningLog(ScreeningLogRequestDTO request) throws Exception;
+    BioDataDTO processScreeningLog(ScreeningLogRequestDTO request) throws Exception;
 
     /**
      * <p>

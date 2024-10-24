@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.ErrorConstants;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -32,6 +33,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
@@ -104,12 +106,16 @@ public class ScreeningServiceImpl implements ScreeningService {
     /**
      * {@inheritDoc}
      */
-    public Map<String, List<String>> processScreeningLog(ScreeningLogRequestDTO request) {
+    public BioDataDTO processScreeningLog(ScreeningLogRequestDTO request) {
         fhirUtils.initiateCodesMap();
         Organization organization = new Organization();
         organization.setId(String.valueOf(request.getSiteId()));
         Patient patient = null;
         RelatedPerson relatedPerson = null;
+        BioDataDTO duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
+        if (Objects.nonNull(duplicateCheckResponse)) {
+            return  duplicateCheckResponse;
+        }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
                 FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + identifier);
@@ -139,7 +145,7 @@ public class ScreeningServiceImpl implements ScreeningService {
      *
      * @return A String containing the created screening log fhir details.
      */
-    private Map<String, List<String>> createScreeningLogInFhir(ScreeningLogRequestDTO request,
+    private BioDataDTO createScreeningLogInFhir(ScreeningLogRequestDTO request,
                                                                Organization organization, Patient patient,
                                                                RelatedPerson relatedPerson ) {
         ProvenanceDTO provenanceDTO = new ProvenanceDTO();
@@ -210,18 +216,91 @@ public class ScreeningServiceImpl implements ScreeningService {
         responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         responseWithFhirIds =  fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-        return responseWithFhirIds;
+        return request.getBioData();
     }
 
     /**
-     * Process and create FHIR Location entity based on given
-     * screening log details
+     * <p>
+     * Checks if the given screening data is duplicate or not and proceed to return duplicate records.
+     * </p>
      *
-     * @param requestDTO    The screening log details
-     * @param organization  The FHIR organization entity
-     *
-     * @return Converted FHIR Location entity.
+     * @param request {@link BioDataDTO} - Screening Request data
+     * @param countryId {@link String} - country ID
+     * @return {@link BioDataDTO} Object with duplicate records if present.
      */
+    private BioDataDTO checkDuplicateNudge(BioDataDTO request, String countryId) {
+        RelatedPerson relatedPerson = null;
+        RelatedPerson relatedPersonByBasicDetails = restApiUtil.getRelatedPerson(String.format(
+            Constants.FHIR_RESOURCE_MEMBER + Constants.NAME_AND_TELECOM_PARAM + Constants.AND
+                + Constants.IDENTIFIER_PARAM + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
+            request.getFirstName(), request.getLastName(), request.getPhoneNumber(),
+            FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, countryId));
+        RelatedPerson relatedPersonByNationalId = restApiUtil.getRelatedPerson(String.format(
+            Constants.FHIR_RESOURCE_MEMBER + Constants.IDENTIFIER_PARAM + Constants.VERTICAL_BAR
+                + Constants.STRING_FORMAT_SPECIFIER + Constants.AND + Constants.IDENTIFIER_PARAM
+                + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
+            FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue(),
+            FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, countryId));
+        if (Objects.nonNull(relatedPersonByBasicDetails) && Objects.nonNull(relatedPersonByNationalId)) {
+            Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, FhirConstants.SCREENING,
+                relatedPersonByBasicDetails.getIdPart() + Constants.COMMA + relatedPersonByNationalId.getIdPart()));
+            if (Objects.nonNull(encounterBundle.getEntry()) && !encounterBundle.getEntry().isEmpty()) {
+                String memberIdAsString = fhirUtils.getRelatedPersonIdFromEncounter(
+                    fhirUtils.getOldestEncounter(encounterBundle));
+                if (Objects.isNull(memberIdAsString))
+                    return null;
+                relatedPerson = memberIdAsString.equals(relatedPersonByNationalId.getIdPart()) ? relatedPersonByNationalId : relatedPersonByBasicDetails;
+                setScreeningResponse(request, relatedPerson);
+            }
+        } else if (Objects.nonNull(relatedPersonByBasicDetails) || Objects.nonNull(relatedPersonByNationalId)) {
+            relatedPerson = Objects.nonNull(relatedPersonByBasicDetails) ? relatedPersonByBasicDetails : relatedPersonByNationalId;
+            setScreeningResponse(request, relatedPerson);
+        }
+        return Objects.isNull(request.getMemberReference()) || request.getMemberReference().isBlank() ? null : request;
+    }
+
+    /**
+     * <p>
+     * This method sets the Screening duplicate validation response.
+     * </p>
+     *
+     * @param request {@link BioDataDTO} - Request data with patient screening details
+     * @param relatedPerson {@link RelatedPerson} - Duplicate record value
+     */
+    private void setScreeningResponse(BioDataDTO request, RelatedPerson relatedPerson) {
+        Map<String, Object> siteDetails = restApiUtil.getSiteDetails(relatedPerson.getPatient().getReference());
+        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
+        Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
+        String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
+        if (Objects.nonNull(patient)) {
+            Logger.logError(ErrorConstants.PATIENT_ALREADY_EXIST);
+            request.setMemberReference(relatedPerson.getIdPart());
+            if (Constants.ENROLLED.equalsIgnoreCase(patient.getIdentifier().stream()
+                    .filter(identifier -> identifier.getSystem()
+                            .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)).toList().getFirst()
+                    .getValue())) {
+                String programIdString = patient.getIdentifier().stream().filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)).toList().getFirst().getValue();
+                BioDataDTO.DataDTO programData = new BioDataDTO.DataDTO();
+                programData.setId((Objects.isNull(programIdString) || programIdString.isBlank())
+                        ? Constants.ZERO_LONG
+                        : Long.valueOf(programIdString));
+                request.setProgram(programData);
+                request.setHealthFacilityName(siteName);
+            }
+        }
+    }
+
+    /**
+         * Process and create FHIR Location entity based on given
+         * screening log details
+         *
+         * @param requestDTO    The screening log details
+         * @param organization  The FHIR organization entity
+         *
+         * @return Converted FHIR Location entity.
+         */
     private Location createLocation(ScreeningLogRequestDTO requestDTO, Organization organization) {
         Location location = null;
         if (Objects.nonNull(requestDTO.getBioData().getLandmark())) {

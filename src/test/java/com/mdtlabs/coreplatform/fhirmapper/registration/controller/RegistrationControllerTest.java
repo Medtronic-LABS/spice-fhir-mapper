@@ -1,7 +1,4 @@
-package com.mdtlabs.coreplatform.fhirmapper.registeration.controller;
-
-import static org.junit.Assert.assertNotNull;
-import static org.mockito.Mockito.when;
+package com.mdtlabs.coreplatform.fhirmapper.registration.controller;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,11 +8,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.junit.Assert.assertNotNull;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationService;
-import com.mdtlabs.coreplatform.fhirmapper.registration.controller.*;;
+
+;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -37,5 +42,10 @@ public class RegistrationControllerTest {
         EnrollmentResponseDTO actualResponse = registrationController.registerPatientAndMember(request);
         assertNotNull(actualResponse);
     }
-    
+
+    @Test
+    public void testValidatePatient() {
+        registrationController.validatePatient(new BioDataDTO());
+        verify(registrationService, times(1)).validatePatient(new BioDataDTO());
+    }
 }

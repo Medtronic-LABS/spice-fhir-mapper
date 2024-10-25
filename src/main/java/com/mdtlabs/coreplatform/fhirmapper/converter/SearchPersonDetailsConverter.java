@@ -104,7 +104,7 @@ public class SearchPersonDetailsConverter {
             spiceConverter.setGlucoseLogDTO(observation, glucoseLogDTO);
             patientDetailsDTO.setGlucoseUnit(glucoseLogDTO.getGlucoseUnit());
             patientDetailsDTO.setGlucoseType(glucoseLogDTO.getGlucoseType());
-            if (Constants.ZERO_DOUBLE < glucoseLogDTO.getGlucoseValue()) {
+            if (Objects.nonNull(glucoseLogDTO.getGlucoseValue())) {
                 patientDetailsDTO.setGlucoseValue(glucoseLogDTO.getGlucoseValue());
                 patientDetailsDTO.setGlucoseDateTime(glucoseLogDTO.getGlucoseDateTime());
             }

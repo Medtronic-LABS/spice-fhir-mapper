@@ -353,7 +353,6 @@ public class TestDataProvider {
      */
     public static GlucoseLogDTO  getDiabetesSymptoms() {
         GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
-        glucoseLogDTO.setGlucose(TestConstants.ONE);
         glucoseLogDTO.setHba1c(TestConstants.ONE.doubleValue());
         glucoseLogDTO.setGlucoseUnit(TestConstants.TEXT);
         glucoseLogDTO.setGlucoseType(TestConstants.TEXT);

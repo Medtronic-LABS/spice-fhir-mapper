@@ -215,6 +215,9 @@ public class MetaCodeConstants {
     public static final String MISSED_A_LOT_OF_MEDICATION = "Missed a lot of medication";
     public static final String MISSED_A_LOT_OF_MEDICATION_KEY = "missedALotOfMedication";
 
+    public static final String MISSED_SOME_MEDICATION = "Missed some medication";
+    public static final String MISSED_SOME_MEDICATION_KEY = "missedSomeMedication";
+
     public static final String DID_NOT_TAKE_ANY_MEDICATION = "Didn’t take any medication";
     public static final String DID_NOT_TAKE_ANY_MEDICATION_KEY = "didNotTakeAnyMedication";
     public static final String RISK_LEVEL_KEY = "riskLevelDetails";

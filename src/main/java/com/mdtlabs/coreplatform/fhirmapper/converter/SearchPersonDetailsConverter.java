@@ -203,8 +203,6 @@ public class SearchPersonDetailsConverter {
         setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
         if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
             patientDetailsDTO.setPatientId(searchPersonDetailsDTO.getPatient().getIdPart());
-            patientDetailsDTO.setEnrollmentAt(searchPersonDetailsDTO.getPatient().getMeta()
-                    .getLastUpdatedElement().getValueAsString());
             searchPersonDetailsDTO.getPatient().getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
                             .equals(identifier.getSystem()))
@@ -224,6 +222,10 @@ public class SearchPersonDetailsConverter {
                     .map(Identifier::getValue)
                     .findFirst()
                     .ifPresent(patientDetailsDTO::setPatientStatus);
+        }
+        if (Objects.nonNull(patientDetailsDTO.getProgramId())) {
+            patientDetailsDTO.setEnrollmentAt(searchPersonDetailsDTO.getPatient().getMeta()
+                    .getLastUpdatedElement().getValueAsString());
         }
         if (isDispense) {
             setLastRefillDetails(patientDetailsDTO, searchPersonDetailsDTO.getPatient());

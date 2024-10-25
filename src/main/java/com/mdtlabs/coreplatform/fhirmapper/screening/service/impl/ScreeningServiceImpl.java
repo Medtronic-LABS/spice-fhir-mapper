@@ -241,11 +241,16 @@ public class ScreeningServiceImpl implements ScreeningService {
     private Patient createPatient(ScreeningLogRequestDTO requestDTO, Patient patient,
                                   Organization organization) {
         if (Boolean.TRUE.equals(requestDTO.getIsReferAssessment())
-          || (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()))) {
+                || (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()))) {
             patient = patientConverter.createPatient(patient, requestDTO.getBioData(),
                     requestDTO.getBioMetrics(), requestDTO.getBioMetrics().getDateOfBirth());
-            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                    .setValue(FhirConstants.SCREENED);
+            boolean identifierExists = patient.getIdentifier().stream()
+                    .anyMatch(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
+                            .equals(identifier.getSystem()));
+            if (!identifierExists) {
+                patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                        .setValue(FhirConstants.SCREENED);
+            }
             commonConverter.setPatientOrganization(patient, organization);
         }
         if (Boolean.TRUE.equals(requestDTO.getIsReferAssessment())) {

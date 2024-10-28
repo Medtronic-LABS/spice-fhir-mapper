@@ -195,9 +195,11 @@ public class MentalHealthServiceImpl implements MentalHealthService {
             mentalRiskDetails
                     .put(FhirConstants.GAD7_RISK_LEVEL, assessmentDTO.getGad7().getRiskLevel());
         }
-        mentalHealthObservationDTO.setMentalRiskDetails(mentalRiskDetails);
-        mentalHealthObservation = questionnaireResponseConverter
-                .processMentalHealthDetails(mentalHealthObservationDTO);
+        if (!mentalRiskDetails.isEmpty()) {
+            mentalHealthObservationDTO.setMentalRiskDetails(mentalRiskDetails);
+            mentalHealthObservation = questionnaireResponseConverter
+                    .processMentalHealthDetails(mentalHealthObservationDTO);
+        }
         return mentalHealthObservation;
     }
 

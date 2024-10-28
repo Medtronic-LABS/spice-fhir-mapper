@@ -7,6 +7,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -71,15 +72,15 @@ public class ComplianceConverter {
                         MetaCodeConstants.MISSED_SOME_MEDICATION_KEY));
                 case MetaCodeConstants.DID_NOT_TAKE_ANY_MEDICATION -> complianceComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.DID_NOT_TAKE_ANY_MEDICATION_KEY));
-                case MetaCodeConstants.OTHER -> complianceComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.OTHER_KEY));
+                case MetaCodeConstants.OTHER -> {
+                    complianceComponent.setCode(fhirUtils.setCodes(
+                            MetaCodeConstants.OTHER_KEY));
+                    if (Objects.nonNull(compliance.getOtherCompliance())) {
+                        complianceComponent.setValue(new StringType(compliance.getOtherCompliance()));
+                    }
+                }
             }
             complianceObservation.addComponent(complianceComponent);
-            if (Objects.nonNull(compliance.getOtherCompliance())) {
-                Annotation annotation = new Annotation();
-                annotation.setText(compliance.getOtherCompliance());
-                complianceObservation.setNote(List.of(annotation));
-            }
         }
         complianceObservation.setEffective(effectiveDateTime);
         return complianceObservation;

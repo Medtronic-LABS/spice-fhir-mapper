@@ -191,13 +191,6 @@ public class SearchPersonDetailsConverter {
             this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
             patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
-            searchPersonDetailsDTO.getRelatedPerson().getIdentifier()
-                    .forEach(identifier -> {
-                        if (FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL.equals(identifier.getSystem())) {
-                            patientDetailsDTO.setProgramId(identifier.getValue());
-                        }
-                    });
-
             patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(searchPersonDetailsDTO.getRelatedPerson().getPatient().getReference()));
         }
         setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
@@ -215,6 +208,10 @@ public class SearchPersonDetailsConverter {
                     .map(Identifier::getValue)
                     .findFirst()
                     .ifPresent(patientDetailsDTO::setProgramId);
+            if (Objects.nonNull(patientDetailsDTO.getProgramId())) {
+                patientDetailsDTO.setEnrollmentAt(searchPersonDetailsDTO.getPatient().getMeta()
+                        .getLastUpdatedElement().getValueAsString());
+            }
         } else {
             searchPersonDetailsDTO.getRelatedPerson().getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
@@ -222,10 +219,6 @@ public class SearchPersonDetailsConverter {
                     .map(Identifier::getValue)
                     .findFirst()
                     .ifPresent(patientDetailsDTO::setPatientStatus);
-        }
-        if (Objects.nonNull(patientDetailsDTO.getProgramId())) {
-            patientDetailsDTO.setEnrollmentAt(searchPersonDetailsDTO.getPatient().getMeta()
-                    .getLastUpdatedElement().getValueAsString());
         }
         if (isDispense) {
             setLastRefillDetails(patientDetailsDTO, searchPersonDetailsDTO.getPatient());

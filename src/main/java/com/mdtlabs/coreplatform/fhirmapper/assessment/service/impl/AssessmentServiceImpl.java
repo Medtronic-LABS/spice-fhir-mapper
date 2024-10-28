@@ -453,10 +453,12 @@ public class AssessmentServiceImpl implements AssessmentService {
             mentalHealthRiskDetails.put(FhirConstants.GAD7_SCORE,
                     String.valueOf(assessmentDTO.getGad7().getScore()));
         }
-        mentalHealthObservationDTO.setMentalRiskDetails(mentalHealthRiskDetails);
-        mentalHealthObservationDTO.setRelatedPersonId(relatedPerson.getIdPart());
-        mentalHealthObservationDTO.setQuestionnaireResponses(questionnaireResponses);
-        observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO);
+        if (!mentalHealthRiskDetails.isEmpty()) {
+            mentalHealthObservationDTO.setMentalRiskDetails(mentalHealthRiskDetails);
+            mentalHealthObservationDTO.setRelatedPersonId(relatedPerson.getIdPart());
+            mentalHealthObservationDTO.setQuestionnaireResponses(questionnaireResponses);
+            observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO);
+        }
         return  observation;
     }
 

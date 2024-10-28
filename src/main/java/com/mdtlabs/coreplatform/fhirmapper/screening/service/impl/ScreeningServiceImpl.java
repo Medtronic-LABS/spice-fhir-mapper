@@ -658,11 +658,13 @@ public class ScreeningServiceImpl implements ScreeningService {
             riskDetails.put(FhirConstants.PHQ4_SECOND_SCORE,
                     String.valueOf(requestDTO.getPhq4().getSecondScore()));
         }
-        questionnaireResponses.put(Constants.PHQ4, questionnaireResponse);
-        mentalHealthObservationDTO.setMentalRiskDetails(riskDetails);
-        mentalHealthObservationDTO.setRelatedPersonId(relatedPerson.getIdPart());
-        mentalHealthObservationDTO.setQuestionnaireResponses(questionnaireResponses);
-        observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO);
+        if (Objects.nonNull(requestDTO.getPhq4()) && !riskDetails.isEmpty()) {
+            questionnaireResponses.put(Constants.PHQ4, questionnaireResponse);
+            mentalHealthObservationDTO.setMentalRiskDetails(riskDetails);
+            mentalHealthObservationDTO.setRelatedPersonId(relatedPerson.getIdPart());
+            mentalHealthObservationDTO.setQuestionnaireResponses(questionnaireResponses);
+            observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO);
+        }
         return  observation;
     }
 

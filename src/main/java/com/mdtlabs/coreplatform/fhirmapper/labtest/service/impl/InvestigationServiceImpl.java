@@ -3,9 +3,11 @@ package com.mdtlabs.coreplatform.fhirmapper.labtest.service.impl;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
@@ -167,6 +169,13 @@ public class InvestigationServiceImpl implements InvestigationService {
                 labTestRequest.getLabTests() : new ArrayList<>();
         if (labTests.isEmpty()) {
             throw new DataNotAcceptableException(1014);
+        }
+        Set<String> uniqueLabTestNames = new HashSet<>();
+        labTestRequest.getLabTests().stream().forEach(test -> {
+            uniqueLabTestNames.add(test.getTestName());
+        });
+        if (uniqueLabTestNames.size() != labTestRequest.getLabTests().size()) {
+            throw new BadRequestException(1302);
         }
         Map<String, String> response = new HashMap<>();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);

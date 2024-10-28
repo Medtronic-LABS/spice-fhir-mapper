@@ -76,7 +76,7 @@ public class FhirConstants {
     public static final String VITAL_SIGNS_IDENTIFIER = "vitalsigns";
     public static final String VITAL_RISK_DETAILS = "Vital Risk Details";
     public static final String SYMPTOM = "Symptom";
-    public static final String COMPLIANCE = "compliance";
+    public static final String COMPLIANCE = "Compliance";
     public static final String CONDITION = "Condition";
     public static final String PATIENT_SYMPTOM = "Patient Symptom";
 

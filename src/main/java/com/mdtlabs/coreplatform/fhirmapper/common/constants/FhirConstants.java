@@ -139,8 +139,8 @@ public class FhirConstants {
     public static final String MENTAL_HEALTH_CONDITION = "mentalHealth";
     public static final String SUBSTANCE_DISORDER_CONDITION = "substanceDisorder";
     public static final String MENTAL_HEALTH = "Mental Health";
-    public static final String DEPRESSION = "Mental Health";
-    public static final String ANXIETY = "Anxiety";
+    public static final String DEPRESSION = "depression";
+    public static final String ANXIETY = "anxiety";
     public static final String GAD7 = "GAD7";
     public static final String PHQ9 = "PHQ9";
 

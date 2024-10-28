@@ -737,19 +737,17 @@ public class FhirAssessmentMapper {
             notes = (Objects.nonNull(condition.getNote()) &&
                     !condition.getNote().isEmpty())
                     ? condition.getNote().getFirst().getText() : null;
-            categories.stream().forEach(category -> {
-
+            categories.forEach(category -> {
                 Map<String, String> categoryMap = new HashMap<>();
-                category.getCoding().stream().forEach(disease -> {
-                    categoryMap.put(Constants.NAME, disease.getDisplay());
-                    categoryMap.put(Constants.VALUE, category.getText());
-                    if (FhirConstants.ANXIETY.equals(disease.getDisplay())) {
-                        mentalHealthLevels.add(Constants.GAD7);
-                    }
-                    if (FhirConstants.DEPRESSION.equals(disease.getDisplay())) {
-                        mentalHealthLevels.add(Constants.PHQ9);
-                    }
-                });
+                String value = category.getText();
+                categoryMap.put(Constants.NAME, fhirUtils.getCodeDetails().get(value).getText());
+                categoryMap.put(Constants.VALUE, value);
+                if (FhirConstants.ANXIETY.equals(category.getText())) {
+                    mentalHealthLevels.add(Constants.GAD7);
+                }
+                if (FhirConstants.DEPRESSION.equals(category.getText())) {
+                    mentalHealthLevels.add(Constants.PHQ9);
+                }
                 diagnosis.add(categoryMap);
             });
         }

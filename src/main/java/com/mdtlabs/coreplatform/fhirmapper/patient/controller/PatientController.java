@@ -19,6 +19,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
@@ -65,6 +67,22 @@ public class PatientController {
     @PostMapping("/create")
     public String createPatientByPatientId(@RequestBody RequestDTO request) {
         return patientService.createPatientByPatientId(request);
+    }
+
+    /**
+     * Creates a new patient resource in the FHIR server.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing patient information and uses it
+     * to create a new patient resource in the FHIR server. The ID of the newly created patient
+     * resource is returned.
+     * </p>
+     *
+     * @param enrollmentRequestDto The {@link EnrollmentRequestDTO} containing the patient information.
+     * @return EnrollmentResponseDTO object.
+     */
+    @PostMapping("/update")
+    public EnrollmentResponseDTO updatePatient(@RequestBody EnrollmentRequestDTO enrollmentRequestDto) {
+        return patientService.updatePatient(enrollmentRequestDto);
     }
 
     /**

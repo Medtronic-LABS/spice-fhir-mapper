@@ -25,6 +25,7 @@ import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
@@ -64,6 +65,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
@@ -675,6 +678,62 @@ public class PatientServiceImpl implements PatientService {
         }
         patientDetail.put(String.valueOf(ResourceType.Patient), url);
         return patientDetail;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public EnrollmentResponseDTO updatePatient(EnrollmentRequestDTO enrollmentRequestDto) {
+        Bundle transcationBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Bundle bundle = null;
+        EnrollmentResponseDTO enrollmentResponseDTO = new EnrollmentResponseDTO();
+        if (!Objects.isNull(enrollmentRequestDto.getId())) {
+            bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE,
+                    enrollmentRequestDto.getId()));
+        }
+        if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
+            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+            patientConverter.mapPatient(patient, enrollmentRequestDto,"FROM_UPDATE_PATIENT");
+            updateCoverage(patient, enrollmentRequestDto, transcationBundle);
+            fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
+                    patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
+                    Bundle.HTTPVerb.PUT, patient, transcationBundle, enrollmentRequestDto.getProvenance()
+            );
+            if (patient.getIdentifier().stream().anyMatch(patientIdentifier -> Objects.equals(patientIdentifier.getValue(),
+                    Constants.ENROLLED))) {
+                bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID,
+                        fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference())));
+                RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
+                patientConverter.mapRelatedPerson(relatedPerson, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
+                fhirUtils.setBundle(
+                        StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH,
+                                relatedPerson.getIdPart()),
+                        StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
+                        Bundle.HTTPVerb.PUT, relatedPerson, transcationBundle, enrollmentRequestDto.getProvenance()
+                );
+            }
+            ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
+                    restApiUtil.constructRequestEntity(transcationBundle));
+            patientConverter.convertToEnrollmentResponseDTO(patient, enrollmentResponseDTO);
+        }
+        return enrollmentResponseDTO;
+    }
+
+    public void updateCoverage(Patient patient, EnrollmentRequestDTO enrollmentRequestDTO, Bundle transactionBundle) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.COVERAGE_BY_PATIENT_PARAMS,
+                patient.getIdPart()));
+        if ( !Objects.isNull(bundle) && !bundle.getEntry().isEmpty() ) {
+            Coverage coverage =  (Coverage) bundle.getEntry().getFirst().getResource();
+            String url = StringUtil.concatString(String.valueOf(ResourceType.Coverage), Constants.FORWARD_SLASH,
+                    coverage.getIdPart());
+            coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
+            coverage.setSubscriberId(enrollmentRequestDTO.getBioData().getInsuranceId());
+            coverage.setType(fhirUtils.createCodeableConcept(enrollmentRequestDTO.getBioData().getInsuranceType()));
+            coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                    Constants.FORWARD_SLASH, patient.getIdPart())));
+            fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, coverage, transactionBundle,
+                    enrollmentRequestDTO.getProvenance());
+        }
     }
 
     /**

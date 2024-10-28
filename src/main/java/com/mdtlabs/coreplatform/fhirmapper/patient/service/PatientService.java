@@ -20,6 +20,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 
 public interface PatientService {
 
@@ -72,6 +74,14 @@ public interface PatientService {
      * @return Patient reference
      */
     public Map<String, String> createPatient(String patientId, Bundle bundle, ProvenanceDTO provenanceDTO);
+
+    /**
+     * Update Patient FHIR
+     *
+     * @param enrollmentRequestDto EnrollmentRequestDTO
+     * @return EnrollmentResponseDTO object.
+     */
+    public EnrollmentResponseDTO updatePatient(EnrollmentRequestDTO enrollmentRequestDto);
 
     /**
      * Get Patient Referral Ticket by PatientId

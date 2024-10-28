@@ -33,6 +33,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
@@ -776,6 +778,28 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(response);
         Assertions.assertTrue(response.containsKey(Constants.PATIENT_LIST));
         Assertions.assertTrue(response.containsKey(Constants.TOTAL_COUNT));
+    }
+
+    @Test
+    void updatePatient(){
+        // given
+        EnrollmentRequestDTO enrollmentRequestDTO = TestDataProvider.getEnrollmentRequestDTO();
+        Patient patient = TestDataProvider.getPatient();
+        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                String.valueOf(ResourceType.Organization),
+                TestDataProvider.getHealthFacilityRequestDTO());
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
+        Bundle bundle = new Bundle();
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(TestDataProvider.getPatient());
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+        // when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        // then
+        EnrollmentResponseDTO enrollmentResponseDto = patientService.updatePatient(enrollmentRequestDTO);
+        Assertions.assertNotNull(enrollmentResponseDto);
     }
 
 }

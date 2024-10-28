@@ -164,6 +164,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String META_ABOVE_FIVE_YEARS = "AboveFiveYears";
     public static final String META_PNC_MOTHER_MEDICAL_REVIEW = "PNC-Mother";
 
+    //Extension Types
+    public static final String EXTENSION_EDUCATION_URL = "http://hl7.org/fhir/StructureDefinition/patientEducationLevel" ;
+    public static final String EXTENSION_ENROLLMENT_URL = "http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt";
 
     //ABOVE FIVE YEARS
     public static final String CLINICAL_NOTES = "clinicalNotes";
@@ -445,6 +448,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NON_BINARY = "non-binary";
     public static final String BREATHING = "BREATHING";
     public static final String NATIONAL_ID = "nationalId";
+    public static final String PATIENT_UPDATION_TYPE = "FROM_UPDATE_PATIENT";
+    public static final String PATIENT_CREATION_TYPE = "FROM_CREATE_PATIENT";
+
     //VITAL OBSERVATION
     public static final String ANC_VISIT_NUMBER = "ancVisitNumber";
     public static final String PNC_VISIT_NUMBER = "pncVisitNumber";
@@ -557,6 +563,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DEVICE_LIST = "Device?_id=%s&_count=%s";
     public static final String PRACTIIONER_PARAMS = "Practitioner?_id=%s";
     public static final String ORGANIZATION_PARAMS = "Organization?_id=%s";
+    public static final String COVERAGE_BY_PATIENT_PARAMS = "Coverage?patient=%s";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
             "&status=preliminary&_count=9999";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +

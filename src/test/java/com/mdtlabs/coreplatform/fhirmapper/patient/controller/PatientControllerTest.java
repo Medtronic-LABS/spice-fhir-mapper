@@ -30,6 +30,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 /**
@@ -234,4 +236,17 @@ class PatientControllerTest {
         Map<String, Object>  patientDetailsDTO = patientController.listPatient(requestDTO);
         Assertions.assertNotNull(patientDetailsDTO);
     }
+
+    @Test
+    void updatePatient(){
+        //given
+        EnrollmentRequestDTO enrollmentRequestDto = TestDataProvider.getEnrollmentRequestDTO();
+        EnrollmentResponseDTO enrollmentResponseDto = new EnrollmentResponseDTO();
+        //when
+        when(patientService.updatePatient(enrollmentRequestDto)).thenReturn(enrollmentResponseDto);
+        //then
+        enrollmentResponseDto = patientController.updatePatient(enrollmentRequestDto);
+        Assertions.assertNotNull(enrollmentResponseDto);
+    }
+
 }

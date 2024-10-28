@@ -44,10 +44,10 @@ public class ScreeningController {
      * @return A String containing the created screening log fhir details.
      */
     @PostMapping("/create")
-    public String processScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
+    public Map<String, List<String>> processScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
         Map<String, List<String>> response = screeningService.processScreeningLog(request);
         Logger.logInfo(MessageConstants.CREATED_SCREENED_LOG + response.toString());
-        return response.toString();
+        return response;
     }
 
     /**

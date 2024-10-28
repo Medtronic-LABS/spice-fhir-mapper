@@ -2,6 +2,10 @@ package com.mdtlabs.coreplatform.fhirmapper.registration.service.impl;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
@@ -75,6 +79,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     public EnrollmentResponseDTO registerPatientAndMember(EnrollmentRequestDTO request) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        EnrollmentResponseDTO response = new EnrollmentResponseDTO();
         RelatedPerson member = createMember(request, bundle);
         Patient patient = createPatient(request, member,bundle);
         linkPatientToRelatedPerson(member, request);
@@ -98,7 +103,9 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(
                 fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
-        return constructResponse(patient, request);
+
+        setPatientId(request, responseEntity, response);
+        return constructResponse(patient, request, response);
     }
 
     /**
@@ -195,6 +202,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                         Bundle.HTTPVerb.PUT, patient, transcationBundle, request.getProvenance());
             member.setIdentifier(patient.getIdentifier());
             request.setPatientId(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
+            request.setPatientReference(patient.getIdPart());
             return patient;
         } else{
             Patient patient = new Patient();
@@ -274,8 +282,7 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @param request
      * @return EnrollmentResponseDTO.
      */
-    private EnrollmentResponseDTO constructResponse(Patient patient, EnrollmentRequestDTO request) {
-        EnrollmentResponseDTO response = new EnrollmentResponseDTO();
+    private EnrollmentResponseDTO constructResponse(Patient patient, EnrollmentRequestDTO request, EnrollmentResponseDTO response) {
         response.setDateOfEnrollment(request.getDateOfEnrollment());
         response.setAge(request.getBioMetrics().getAge());
         response.setName(patient.getName().getFirst().getText());
@@ -286,4 +293,28 @@ public class RegistrationServiceImpl implements RegistrationService {
         return response;
     }
 
+    /**
+     * <p>
+     * Sets the patient ID and member ID of the registered patient.
+     * </p>
+     * @param response the response of the patient to be returned is given
+     * @param request the patient request is given
+     * @param responseEntity the saved response entity is given
+     */
+    private void setPatientId(EnrollmentRequestDTO request, ResponseEntity<FhirResponseDTO> responseEntity, EnrollmentResponseDTO response) {
+        if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
+            Map<String, List<String>> fhirIdsFromResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+
+            response.setMemberId(
+                    Objects.nonNull(request.getId()) ? request.getId() :
+                            fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.RelatedPerson), new ArrayList<>())
+                                    .stream().findFirst().orElse(null)
+            );
+            response.setPatientId(
+                    Objects.nonNull(request.getPatientReference()) ? request.getPatientReference() :
+                            fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.Patient),new ArrayList<>())
+                                    .stream().findFirst().orElse(null)
+            );
+        }
+    }
 }

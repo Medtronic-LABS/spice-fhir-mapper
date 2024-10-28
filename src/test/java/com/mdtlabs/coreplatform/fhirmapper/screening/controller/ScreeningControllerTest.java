@@ -38,7 +38,7 @@ class ScreeningControllerTest {
         ScreeningLogRequestDTO screeningLogRequestDTO = TestDataProvider.getScreeningRequest();
         Map<String, List<String>> response = new HashMap<>();
         when(screeningService.processScreeningLog(screeningLogRequestDTO)).thenReturn(response);
-        String responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
+        Map<String, List<String>> responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
         Assertions.assertNotNull(responseValue);
     }
 

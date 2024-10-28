@@ -123,6 +123,7 @@ public class PatientConverter {
                 && Objects.nonNull(patient.getName().getFirst().getGiven().getFirst())
                 && Objects.nonNull(patient.getName().getFirst().getGiven().getLast())) {
             patientDTO.setName(StringUtil.concatString(patient.getName().getFirst().getGiven().getFirst().asStringValue(),
+                    Constants.EMPTY_SPACE,
                     patient.getName().getFirst().getGiven().getLast().asStringValue()));
         }
         patientDTO.setIsActive(patient.getActive());

@@ -45,20 +45,19 @@ public class RelatedPersonConverter {
      * @param bioDataDTO        The related person bio data details
      * @param bioMetricsDTO     The related person biometrics details
      * @param dateOfBirth       The related person date of birth
-     * @param status            The related person status
      *
      * @return Converted FHIR  Related Person entity.
      */
     public RelatedPerson createRelatedPerson(RelatedPerson relatedPerson,
                                              BioDataDTO bioDataDTO,
                                              BioMetricsDTO bioMetricsDTO,
-                                             Date dateOfBirth, String status,
+                                             Date dateOfBirth,
                                              String siteId, String countryId) {
         if (Objects.isNull(relatedPerson)) {
             relatedPerson = new RelatedPerson();
             relatedPerson.setActive(true);
         }
-        updateIdentifiers(relatedPerson.getIdentifier(), bioDataDTO, status, siteId, countryId);
+        updateIdentifiers(relatedPerson, bioDataDTO, siteId, countryId);
 
         relatedPerson.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
@@ -90,15 +89,22 @@ public class RelatedPersonConverter {
     /**
      * Update identifies for relatedPerson.
      *
-     * @param identifiers list of identifiers
+     * @param relatedPerson RelatedPerson to update
      * @param bioDataDTO bio data
-     * @param status status of the patient
      * @param siteId site id of the patient
      * @param countryId country id of the patient
      */
-    private void updateIdentifiers(List<Identifier> identifiers, BioDataDTO bioDataDTO, String status,
+    private void updateIdentifiers(RelatedPerson relatedPerson, BioDataDTO bioDataDTO,
                                    String siteId, String countryId) {
+        List<Identifier> identifiers = relatedPerson.getIdentifier();
         Map<String, Identifier> identifierMap = new HashMap<>();
+        boolean identifierExists = relatedPerson.getIdentifier().stream()
+                .anyMatch(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
+                        .equals(identifier.getSystem()));
+        if (!identifierExists) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                    .setValue(FhirConstants.SCREENED);
+        }
         identifiers.forEach(identifier -> identifierMap.put(identifier.getSystem(), identifier));
         if (!StringUtils.isEmpty(bioDataDTO.getIdentityType())) {
             if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
@@ -116,14 +122,6 @@ public class RelatedPersonConverter {
             } else {
                 identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
                         .setValue(bioDataDTO.getIdentityValue())));
-            }
-        }
-        if (Objects.nonNull(status)) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(status);
-            } else {
-                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                        .setValue(status));
             }
         }
         if (Objects.nonNull(countryId)) {

@@ -6,45 +6,35 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Bundle.BundleEntryComponent;
+import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.DiagnosticReport;
-import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.MedicationStatement;
-import org.hl7.fhir.r4.model.Reference;
-import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.ResourceType;
-import org.hl7.fhir.r4.model.Bundle.BundleEntryComponent;
-import org.hl7.fhir.r4.model.Bundle.BundleType;
-import org.hl7.fhir.r4.model.Condition.ConditionStageComponent;
-import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.StringType;
-import org.modelmapper.Conditions;
 import org.hl7.fhir.r4.model.MedicationStatement.MedicationStatementStatus;
 import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
-import com.ibm.icu.util.BuddhistCalendar;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.RedRiskService;
@@ -52,12 +42,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ContinuousMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CurrentMedicationDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.InitialMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewMetaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientObservationDetails;
@@ -65,7 +54,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RedRiskDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -75,13 +63,10 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
-
-import lombok.val;
 
 /**
  * <p>
@@ -138,6 +123,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     }
 
     private static final String GET_PATIENT_BY_ID = "Patient?_id=%s";
+    private static final String GET_PATIENT_BY_ID_WITH_RELATED_PERSON = "Patient?_id=%s&_include=Patient:link";
+    private static final String GET_RELATED_PERSON_BY_ID_WITH_PATIENT = "RelatedPerson?_id=%s&_include=RelatedPerson:patient";
     private static final String GET_PATIENT_DIAGNOSIS = "Condition?identifier=%s|&subject=Patient/%s";
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s|%s";
     private static final String GET_PATIENT_ASSESSMENT = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_include=Observation:derived-from";
@@ -151,17 +138,36 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         fhirUtils.initiateCodesMap();
         Bundle transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
         Patient patient = null;
-        String visitId = request.getEncounterReference();
-        if (Objects.isNull(request.getPatientReference())) {
-            patient = createPatient(request, transactionBundle);
-        } else {
-            Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientReference()));
-            if (!bundle.isEmpty()) {
-                patient = (Patient) bundle.getEntry().getFirst().getResource();
-            } else {
-                throw new SpiceValidation(1000);
+        RelatedPerson relatedPerson = null;
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_RELATED_PERSON_BY_ID_WITH_PATIENT,
+                request.getMemberReference()));
+        if (!bundle.isEmpty()) {
+            for (BundleEntryComponent entry : bundle.getEntry()) {
+                if (entry.getResource() instanceof Patient) {
+                    patient = (Patient) entry.getResource();
+                }
+                if (entry.getResource() instanceof RelatedPerson) {
+                    relatedPerson = (RelatedPerson) entry.getResource();
+                }
             }
+        } else {
+            throw new SpiceValidation(1000);
         }
+        String visitId = request.getEncounterReference();
+        if (Objects.isNull(request.getPatientReference()) && Objects.isNull(patient)) {
+            patient = createPatient(request, patient, relatedPerson, transactionBundle);
+        } else {
+            updatePatientStatus(patient, relatedPerson, transactionBundle, request.getProvenance());
+            fhirUtils.setBundle(
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patient.getIdPart()),
+                    Constants.EMPTY_SPACE,
+                    Bundle.HTTPVerb.PUT, patient, transactionBundle, request.getProvenance());
+        }
+        fhirUtils.setBundle(
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
+                        relatedPerson.getIdPart()),
+                Constants.EMPTY_SPACE,
+                Bundle.HTTPVerb.PUT, relatedPerson, transactionBundle, request.getProvenance());
         createEncounter(request, transactionBundle);
         if (!Objects.isNull(request.getInitialMedicalReview())) {
             createInitialEncounter(request, transactionBundle, patient);
@@ -170,7 +176,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             createContinuousMedicalReview(request, transactionBundle);
         }
         Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, false, true, false, request.getPatientReference());
-        updatePatientStatus(patient, transactionBundle, request.getProvenance());
         fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
                     StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
                     Bundle.HTTPVerb.PUT, encounter, transactionBundle, request.getProvenance());
@@ -193,18 +198,39 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
     }
 
-    private void updatePatientStatus(Patient patient, Bundle transactionBundle, ProvenanceDTO provenance) {
-        patient.getIdentifier().stream().forEach(identifier -> {
-        if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()))
-            identifier.setValue("Medicalreview");
-        });
+    /**
+     * <p>
+     * Updates the status of the patient and related person to "MEDICAL_REVIEWED" if their current status is "SCREENED" or "ASSESSED".
+     * </p>
+     *
+     * @param patient The Patient object whose status needs to be updated.
+     * @param relatedPerson The RelatedPerson object whose status needs to be updated.
+     * @param transactionBundle The Bundle object to which the updated resources will be added.
+     * @param provenance The ProvenanceDTO object containing provenance information for the transaction.
+     */
+    private void updatePatientStatus(Patient patient, RelatedPerson relatedPerson, Bundle transactionBundle, ProvenanceDTO provenance) {
+        if (Objects.nonNull(patient)) {
+            patient.getIdentifier().forEach(identifier -> {
+                if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && (FhirConstants.SCREENED.equals(
+                        identifier.getValue())) || FhirConstants.ASSESSED.equals(identifier.getValue())) {
+                    identifier.setValue(FhirConstants.MEDICAL_REVIEWED);
+                }
+            });
+        }
+        if (Objects.nonNull(relatedPerson)) {
+            relatedPerson.getIdentifier().forEach(identifier -> {
+                if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && (FhirConstants.SCREENED.equals(
+                        identifier.getValue())) || FhirConstants.ASSESSED.equals(identifier.getValue())) {
+                    identifier.setValue(FhirConstants.MEDICAL_REVIEWED);
+                }
+            });
+        }
         if (Objects.nonNull(patient.getId())) {
             String id = fhirUtils.getIdFromHistoryUrl(patient.getId());
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id),
             StringUtil.concatString(Constants.FHIR_BASE_URL, id),
             Bundle.HTTPVerb.PUT, patient, transactionBundle, provenance);
         } 
-
     }
 
     /**
@@ -659,18 +685,29 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 .collect(Collectors.toList());
     }
 
-    private Patient createPatient(NCDMedicalReviewDTO request, Bundle transctionBundle) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_RELATED_PERSON, request.getMemberReference())); 
-        Patient patient = null;
-        if (!bundle.isEmpty()) {
-            RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
-            patient = patientConverter.createPatientFromReletedPerson(relatedPerson);
-            String uuid = fhirUtils.getUniqueId();
-            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-            String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
-            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transctionBundle, request.getProvenance());  
-            request.setPatientReference(fullUrl);        
-        }
+    /**
+     * <p>
+     * Creates a new Patient resource from a RelatedPerson resource and updates the patient status.
+     * </p>
+     *
+     * @param request The NCDMedicalReviewDTO object containing the request details.
+     * @param patient The Patient object to be created or updated.
+     * @param relatedPerson The RelatedPerson object from which the Patient is created.
+     * @param transactionBundle The Bundle object to which the created Patient resource will be added.
+     * @return The created Patient object.
+     */
+    private Patient createPatient(NCDMedicalReviewDTO request, Patient patient,
+                                  RelatedPerson relatedPerson, Bundle transactionBundle) {
+        patient = patientConverter.createPatientFromReletedPerson(relatedPerson);
+        updatePatientStatus(patient, relatedPerson, transactionBundle, request.getProvenance());
+        String uuid = fhirUtils.getUniqueId();
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL,
+                uuid);
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transactionBundle, request.getProvenance());
+        request.setPatientReference(fullUrl);
         return patient;
     }
 

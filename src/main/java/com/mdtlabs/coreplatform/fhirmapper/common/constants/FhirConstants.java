@@ -106,6 +106,8 @@ public class FhirConstants {
     public static final String SCREENED = "SCREENED";
     public static final String SCREENING = "screening";
     public static final String ENROLLED = "ENROLLED";
+    public static final String ASSESSED = "ASSESSED";
+    public static final String MEDICAL_REVIEWED = "MEDICAL_REVIEWED";
     public static final String CVD_RISK_LEVEL = "cvdRiskLevel";
     public static final String CVD_RISK_SCORE_DISPLAY = "cvdRiskScoreDisplay";
     public static final String CVD_RISK_SCORE = "cvdRiskScore";

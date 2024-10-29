@@ -8,8 +8,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -475,7 +475,7 @@ public class MedicalReviewController {
 
     @PostMapping("/patient-psychology/list")
     PsychologyDTO getPatientPsychology(@RequestBody PsychologyDTO request) {
-        return generalMedicalReviewService.getPatientPsychologyByUserIdAndRelatedPersonId(request);
+         return generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request);
     }
 
     /**
@@ -538,5 +538,27 @@ public class MedicalReviewController {
     @PutMapping("/update-view-status")
     public Boolean updateViewCount(@RequestBody RequestDTO request) {
         return generalMedicalReviewService.updateViewCount(request);
+    }
+
+    /*
+     * Used to remove the clinical notes
+     *
+     *
+     * @param request The {@link PsychologyDTO} - Contains the patient details.
+     */
+    @DeleteMapping("/patient-psychology/remove")
+    public void removePsychologyNotes(@RequestBody RequestDTO request) {
+        generalMedicalReviewService.removePsychologyDataById(request);
+    }
+
+    /**
+     * Used to update the clinical notes
+     *
+     *
+     * @param request The {@link PsychologyDTO} - Contains the patient details.
+     */
+    @PutMapping("/patient-psychology/update")
+    PsychologyDTO updatePsychology(@RequestBody PsychologyDTO request) {
+        return generalMedicalReviewService.savePatientPsychology(request);
     }
 }

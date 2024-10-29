@@ -609,6 +609,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
             "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
+    public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer";
+    public static final String GET_PRACTITIONER_BY_OBSERVATION_ID = "Provenance?target=Observation/%s&_include=Provenance:agent";
     public static final String GET_OBSERVATION_BY_IDENTIFIER = "Observation?status=%s&identifier=%s&subject=%s";
     public static final String CODE_VALUE_PARAM = "value-quantity:missing=false";
 
@@ -767,6 +769,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
     public static final String YESTERDAY = "yesterday";
     public static final String DOUBLE_QUOTE = "\"";
+    public static final String COUNSELOR = "Counselor";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -871,6 +874,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String RISK_LEVEL = "riskLevel";
     public static final String PATIENT_TREATMENT_PLAN = "patienttreatementplan";
     public static final String PSYCHOLOGY = "psychology";
+    public static final String PSYCHOLOGY_NOTES = "psychology-notes";
+    public static final String PSYCHOLOGY_ASSESSMENT = "psychology-assessment";
 
     // request type
     public static final String AFRICA ="AFRICA";

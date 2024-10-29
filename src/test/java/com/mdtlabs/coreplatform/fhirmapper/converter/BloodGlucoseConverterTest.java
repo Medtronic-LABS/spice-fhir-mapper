@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
@@ -50,7 +51,7 @@ class BloodGlucoseConverterTest {
 
         // when
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
-        observation = bloodGlucoseConverter.createBloodGlucoseObservation(glucoseLogDTO);
+        observation = bloodGlucoseConverter.createBloodGlucoseObservation(new GlucoseLogDTO());
         Assertions.assertNotNull(observation);
     }
 
@@ -61,8 +62,9 @@ class BloodGlucoseConverterTest {
      */
     @Test
     void createBloodGlucoseObservationWithRbs() {
-        GlucoseLogDTO glucoseLogDTO = TestDataProvider.getGlucoseLogRequest();
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
         glucoseLogDTO.setGlucoseType(FhirConstants.RBS);
+        glucoseLogDTO.setDiabetes(List.of(new DiabetesDTO()));
         glucoseLogDTO.getDiabetes().get(0).setName(TestConstants.TEXT);
         glucoseLogDTO.setGlucoseDateTime(null);
         Observation observation = null;

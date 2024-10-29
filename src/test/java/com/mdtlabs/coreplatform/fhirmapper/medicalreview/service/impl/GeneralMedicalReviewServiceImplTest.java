@@ -5,6 +5,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
@@ -30,6 +33,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -41,6 +45,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import org.springframework.web.client.HttpServerErrorException;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -339,6 +344,7 @@ class GeneralMedicalReviewServiceImplTest {
     void testMedicalReviewCountTest() {
         //given
         RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference("");
         Bundle bundle = new Bundle();
         bundle.setTotal(TestConstants.INT_ONE);
 
@@ -391,4 +397,166 @@ class GeneralMedicalReviewServiceImplTest {
         Boolean actualResponse = generalMedicalReviewService.updateViewCount(request);
         assertNotNull(actualResponse);
     }
+
+    @Test
+    void testSavePatientPsychology_Success() {
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        NoteAssessment noteAssessment = new NoteAssessment();
+        noteAssessment.setNote("abc");
+        request.setNoteAssessments(List.of(noteAssessment));
+        request.setProvenanceDTO(new ProvenanceDTO());
+        request.setPatientTrackId(2L);
+
+        Encounter mockEncounter = new Encounter();
+        mockEncounter.setId("1");
+
+        when(restApiUtil.getEncounterById(String.valueOf(request.getPatientVisitId())))
+                .thenReturn(mockEncounter);
+        when(fhirAssessmentMapper.createNoteObservation(any(), any(), anyString(), anyString(), anyString(), anyBoolean(), any()))
+                .thenReturn(new Observation());
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(ResponseEntity.ok(new FhirResponseDTO()));
+
+        PsychologyDTO result = generalMedicalReviewService.savePatientPsychology(request);
+
+        assertNotNull(result);
+        assertEquals(request.getPatientTrackId(), result.getPatientTrackId());
+    }
+
+    @Test
+    void testSavePatientPsychology_NullEncounterThrowsBadRequest() {
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        NoteAssessment noteAssessment = new NoteAssessment();
+        noteAssessment.setNote("abc");
+        request.setNoteAssessments(List.of(noteAssessment));
+
+        when(restApiUtil.getEncounterById(anyString())).thenReturn(null);
+
+        BadRequestException exception = assertThrows(BadRequestException.class,
+                () -> generalMedicalReviewService.savePatientPsychology(request));
+
+        assertEquals(1032, exception.getCode());
+    }
+
+    @Test
+    void testSavePatientPsychology_EmptyNoteAssessmentsThrowsValidation() {
+
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        NoteAssessment noteAssessment = new NoteAssessment();
+        noteAssessment.setNote("abc");
+        request.setProvenanceDTO(new ProvenanceDTO());
+        request.setPatientTrackId(2L);
+        request.setNoteAssessments(null);
+
+        when(restApiUtil.getEncounterById(anyString())).thenReturn(new Encounter());
+        Validation exception = assertThrows(Validation.class,
+                () -> generalMedicalReviewService.savePatientPsychology(request));
+
+        assertEquals(1037, exception.getCode());
+    }
+
+    @Test
+    void testSavePatientPsychology_NullResponseBodyThrowsValidation() {
+
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        NoteAssessment noteAssessment = new NoteAssessment();
+        noteAssessment.setNote("abc");
+        request.setNoteAssessments(List.of(noteAssessment));
+
+        when(restApiUtil.getEncounterById(anyString())).thenReturn(new Encounter());
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(ResponseEntity.ok(null));
+
+        Validation exception = assertThrows(Validation.class,
+                () -> generalMedicalReviewService.savePatientPsychology(request));
+
+        assertEquals(1006, exception.getCode());
+    }
+
+    @Test
+    void testGetPatientPsychologyByRelatedPersonId_Success() {
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        NoteAssessment noteAssessment = new NoteAssessment();
+        noteAssessment.setNote("abc");
+        request.setNoteAssessments(List.of(noteAssessment));
+
+        request.setPatientTrackId(1L);
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        provenance.setUserId("user123");
+        request.setProvenanceDTO(provenance);
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl("123")
+                .setResource(getObservationWithClinicalNotes().setIdentifier(List.of(new Identifier().setValue(Constants.PSYCHOLOGY_ASSESSMENT))).setDerivedFrom(List.of(new Reference("Observation/123"))))
+                .getRequest()
+                .setUrl(String.format(FhirConstants.PATIENT_ID, "123"))
+                .setMethod(Bundle.HTTPVerb.PUT);
+
+        bundle.addEntry()
+                .setFullUrl("123")
+                .setResource(getObservationWithClinicalNotes().setIdentifier(List.of(new Identifier().setValue(Constants.PSYCHOLOGY_NOTES))))
+                .getRequest()
+                .setUrl(String.format(FhirConstants.PATIENT_ID, "123"))
+                .setMethod(Bundle.HTTPVerb.PUT);
+
+        bundle.addEntry()
+                .setFullUrl("123")
+                .setResource(getObservationWithClinicalNotes().setIdentifier(List.of(new Identifier().setValue(Constants.PSYCHOLOGY_NOTES))))
+                .getRequest()
+                .setUrl(String.format(FhirConstants.PATIENT_ID, "456"))
+                .setMethod(Bundle.HTTPVerb.PUT);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        PsychologyDTO result = generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request);
+
+        assertNotNull(result);
+        assertNotNull(result.getUserDTO());
+    }
+
+    private Observation getObservationWithClinicalNotes() {
+        Observation observation = TestDataProvider.getBmiObservation();
+        observation.setIdElement(new IdType(null, null, "123", ""));
+        observation.setNote(List.of(new Annotation().setText("abc")));
+        return observation;
+    }
+
+    @Test
+    void testGetPatientPsychologyByRelatedPersonId_MissingFieldsThrowsValidation() {
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        NoteAssessment noteAssessment = new NoteAssessment();
+        noteAssessment.setNote("abc");
+        request.setNoteAssessments(List.of(noteAssessment));
+        request.setPatientTrackId(null);
+
+        Validation exception = assertThrows(Validation.class,
+                () -> generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request));
+
+        assertEquals(1033, exception.getCode());
+    }
+
+    @Test
+    void testGetPatientPsychologyByRelatedPersonId_ServerErrorThrowsDataNotFoundException() {
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        NoteAssessment noteAssessment = new NoteAssessment();
+        noteAssessment.setNote("abc");
+        request.setNoteAssessments(List.of(noteAssessment));
+        request.setPatientTrackId(1L);
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        provenance.setUserId("user123");
+        request.setProvenanceDTO(provenance);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenThrow(new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR));
+
+        DataNotFoundException exception = assertThrows(DataNotFoundException.class,
+                () -> generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request));
+
+        assertEquals(1035, exception.getCode());
+    }
+
 }

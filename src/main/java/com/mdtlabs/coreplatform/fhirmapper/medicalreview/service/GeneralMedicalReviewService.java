@@ -105,8 +105,7 @@ public interface GeneralMedicalReviewService {
      * Used to get the patient clinical note details based on the patient.
      *  <p>
      */
-
-    PsychologyDTO getPatientPsychologyByUserIdAndRelatedPersonId(PsychologyDTO request);
+    PsychologyDTO getPatientPsychologyByRelatedPersonId(PsychologyDTO request);
 
     /**
      * <p>
@@ -127,4 +126,11 @@ public interface GeneralMedicalReviewService {
      * @return A {@link Boolean} object corresponds to the View update
      */
     Boolean updateViewCount(RequestDTO request);
+
+    /**
+     * <p>
+     * Used to remove the patient clinical note details based on the request.
+     *  <p>
+     */
+    void removePsychologyDataById(RequestDTO request);
 }

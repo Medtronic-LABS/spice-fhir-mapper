@@ -8,6 +8,7 @@ import java.util.ArrayList;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import org.hl7.fhir.r4.model.Bundle;
@@ -55,6 +56,9 @@ public class RegistrationServiceTest {
 
     @Mock
     private PregnancyConverter converter;
+
+    @Mock
+    private PatientConverter patientConverter;
 
     @Mock
     private CommonConverter commonConverter;

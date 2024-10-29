@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.impl;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -538,16 +539,18 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @param bundle
      */
     private void createComplaints(Set<MedicalReviewMetaDTO> complaints, String notes, NCDMedicalReviewDTO request, Bundle bundle) {
-        if (!Objects.isNull(complaints)
-                && !complaints.isEmpty()) {
+        if ((!Objects.isNull(complaints) && !complaints.isEmpty()) || !StringUtil.isBlank(notes)) {
             Observation observation = createObservation(MetaCodeConstants.COMPLAINTS, request);
-            List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-            for (MedicalReviewMetaDTO complaint : complaints) {
-                fhirAssessmentMapper.createObservationComponent(complaint.getValue(), 
-                     componentComponents);
+
+            if (!Objects.isNull(complaints) && !complaints.isEmpty()) {
+                List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+                for (MedicalReviewMetaDTO complaint : complaints) {
+                    fhirAssessmentMapper.createObservationComponent(complaint.getValue(),
+                            componentComponents);
+                    observation.setComponent(componentComponents);
+                }
             }
             observation.setNote(List.of(new Annotation().setText(notes)));
-            observation.setComponent(componentComponents);
             addObservationToBundle(observation, bundle, request.getProvenance());
         }
     }
@@ -561,17 +564,19 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @param bundle
      */
     private void createPhysicalExaminations(Set<MedicalReviewMetaDTO> physicalExaminations, String notes, NCDMedicalReviewDTO request, Bundle bundle) {
-
-        if (!Objects.isNull(physicalExaminations)
-                    && !physicalExaminations.isEmpty()) {
+        if ((!Objects.isNull(physicalExaminations)
+                && !physicalExaminations.isEmpty()) || !StringUtil.isBlank(notes)) {
             Observation observation = createObservation(MetaCodeConstants.PHYSICAL_EXAMINATION, request);
-            List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-            for (MedicalReviewMetaDTO physicalExamination : physicalExaminations) {
-                fhirAssessmentMapper.createObservationComponent(physicalExamination.getValue(), 
-                    componentComponents);
+
+            if (!Objects.isNull(physicalExaminations) && !physicalExaminations.isEmpty()) {
+                List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+                for (MedicalReviewMetaDTO physicalExamination : physicalExaminations) {
+                    fhirAssessmentMapper.createObservationComponent(physicalExamination.getValue(),
+                            componentComponents);
+                }
+                observation.setComponent(componentComponents);
             }
             observation.setNote(List.of(new Annotation().setText(notes)));
-            observation.setComponent(componentComponents);
             addObservationToBundle(observation, bundle, request.getProvenance());
         }
     }

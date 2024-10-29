@@ -144,6 +144,9 @@ public class FhirConstants {
     public static final String GAD7 = "GAD7";
     public static final String PHQ9 = "PHQ9";
 
+    // extension url
+    public static final String EDUCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/patientEducationLevel";
+    public static final String ENROLLED_AT_EXTENSION_URL = "http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt";
 
     public static final Map<String, String> CONFIRM_DIAGNOSIS_TYPE_MAP = Map.of(Constants.NCD, Constants.NCD,
             Constants.MENTAL_HEALTH, Constants.MENTAL_HEALTH, Constants.MATERNAL_HEALTH, Constants.MATERNAL_HEALTH,

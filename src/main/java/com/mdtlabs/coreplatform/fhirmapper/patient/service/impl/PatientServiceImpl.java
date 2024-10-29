@@ -2186,7 +2186,9 @@ public class PatientServiceImpl implements PatientService {
 
     private ConfirmDiagnosisDTO addMentalHealthDetails(PatientDetailsDTO patientDetailsDTO, ConfirmDiagnosisDTO confirmDiagnosisDTO) {
         List<String> mentalLevels = new ArrayList<>();
-        if (Objects.isNull(confirmDiagnosisDTO) || (!Objects.isNull(confirmDiagnosisDTO) && confirmDiagnosisDTO.getMentalHealthLevels().isEmpty())) {
+        if (Objects.isNull(confirmDiagnosisDTO) || (Objects.nonNull(confirmDiagnosisDTO)
+                && (Objects.isNull(confirmDiagnosisDTO.getMentalHealthLevels())
+                || confirmDiagnosisDTO.getMentalHealthLevels().isEmpty()))) {
             if ((!Objects.isNull(patientDetailsDTO.getPhq4FirstScore()) && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4FirstScore()))) {
                 mentalLevels.add(Constants.GAD7);
             }

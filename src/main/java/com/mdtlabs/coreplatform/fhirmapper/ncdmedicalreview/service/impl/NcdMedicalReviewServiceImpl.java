@@ -620,8 +620,11 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                     } else if (MetaCodeConstants.BMI_KEY.equals(observation.getCode().getText())) {
                         patientObservationDetails.setBmi(observation.getValueQuantity().getValue().doubleValue());
                     } else if (MetaCodeConstants.BLOOD_GLUCOSE_KEY.equals(observation.getCode().getText())) {
-                        patientObservationDetails.setGlucoseValue(observation.getValueQuantity().getValue().doubleValue());
-                        patientObservationDetails.setGlucoseType(observation.getCode().getCodingFirstRep().getDisplay());          
+                        if (Objects.nonNull(observation.getValueQuantity())
+                                && Objects.nonNull(observation.getValueQuantity().getValue())) {
+                            patientObservationDetails.setGlucoseValue(observation.getValueQuantity().getValue().doubleValue());
+                            patientObservationDetails.setGlucoseType(observation.getCode().getCodingFirstRep().getDisplay());
+                        }
                     } 
                 }
 

@@ -245,11 +245,11 @@ public class RegistrationServiceImpl implements RegistrationService {
         patient.setTelecom(List.of(createContactPoint(request.getBioData().getPhoneNumber(), request.getBioData().getPhoneNumberCategory())));
 
         Extension educationextension = new Extension();
-        educationextension.setUrl("http://hl7.org/fhir/StructureDefinition/patientEducationLevel");
+        educationextension.setUrl(FhirConstants.EDUCATION_EXTENSION_URL);
         educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
 
         Extension enrollmentAtExtension = new Extension();
-        enrollmentAtExtension.setUrl("http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt");
+        enrollmentAtExtension.setUrl(FhirConstants.ENROLLED_AT_EXTENSION_URL);
         enrollmentAtExtension.setValue(new DateTimeType(request.getDateOfEnrollment()));
 
         patient.addExtension(educationextension).addExtension(enrollmentAtExtension);

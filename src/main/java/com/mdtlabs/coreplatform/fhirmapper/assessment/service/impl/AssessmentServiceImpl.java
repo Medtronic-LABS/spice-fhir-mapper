@@ -204,6 +204,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         Patient patient = null;
         if (Objects.isNull(assessmentDTO.getPatientReference())) {
             patient = createPatient(assessmentDTO, patient);
+            relatedPerson.setPatient(new Reference(StringUtil.concatString(ResourceType.Patient.toString(),
+                    Constants.FORWARD_SLASH, FhirConstants.PATIENT_IDENTIFIER_URL)));
         } else {
             patient = restApiUtil.getPatientById(
                     StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
@@ -581,15 +583,16 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @return {@link Observation} Converted FHIR Observation entity.
      */
     private Patient createPatient(AssessmentDTO assessmentDTO, Patient patient) {
-        if (Boolean.TRUE.equals(assessmentDTO.getIsReferAssessment())) {
-            patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
-                    assessmentDTO.getBioMetrics(), assessmentDTO.getDateOfBirth());
-            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                    .setValue(FhirConstants.ASSESSED);
-            patient.setManagingOrganization(new
-                    Reference(String.format(FhirConstants.ORGANIZATION_ID,
-                    assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
-        }
+        patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
+                assessmentDTO.getBioMetrics(), assessmentDTO.getDateOfBirth());
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(FhirConstants.ASSESSED);
+        patient.setManagingOrganization(new
+                Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
+        patient.setLink(List.of(new Patient.PatientLinkComponent().setOther(
+                new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                        Constants.FORWARD_SLASH, assessmentDTO.getMemberReference())))));
         return patient;
     }
 

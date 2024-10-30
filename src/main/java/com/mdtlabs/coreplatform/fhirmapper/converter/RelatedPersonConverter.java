@@ -52,12 +52,12 @@ public class RelatedPersonConverter {
                                              BioDataDTO bioDataDTO,
                                              BioMetricsDTO bioMetricsDTO,
                                              Date dateOfBirth,
-                                             String siteId, String countryId) {
+                                             String siteId, String countryId, String isReferredYesOrNo) {
         if (Objects.isNull(relatedPerson)) {
             relatedPerson = new RelatedPerson();
             relatedPerson.setActive(true);
         }
-        updateIdentifiers(relatedPerson, bioDataDTO, siteId, countryId);
+        updateIdentifiers(relatedPerson, bioDataDTO, siteId, countryId, isReferredYesOrNo);
 
         relatedPerson.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
@@ -95,7 +95,7 @@ public class RelatedPersonConverter {
      * @param countryId country id of the patient
      */
     private void updateIdentifiers(RelatedPerson relatedPerson, BioDataDTO bioDataDTO,
-                                   String siteId, String countryId) {
+                                   String siteId, String countryId, String isReferredYesOrNo) {
         List<Identifier> identifiers = relatedPerson.getIdentifier();
         Map<String, Identifier> identifierMap = new HashMap<>();
         boolean identifierExists = relatedPerson.getIdentifier().stream()
@@ -138,6 +138,14 @@ public class RelatedPersonConverter {
             } else {
                 identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)
                         .setValue(siteId));
+            }
+        }
+        if (Objects.nonNull(siteId)) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL).setValue(isReferredYesOrNo);
+            } else {
+                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)
+                        .setValue(isReferredYesOrNo));
             }
         }
     }

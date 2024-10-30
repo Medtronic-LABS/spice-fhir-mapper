@@ -157,21 +157,10 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         String visitId = request.getEncounterReference();
         if (Objects.isNull(request.getPatientReference()) && Objects.isNull(patient)) {
             patient = createPatient(request, patient, relatedPerson, transactionBundle);
-        } else {
-            updatePatientStatus(patient, relatedPerson, transactionBundle, request.getProvenance());
-            fhirUtils.setBundle(
-                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patient.getIdPart()),
-                    Constants.EMPTY_SPACE,
-                    Bundle.HTTPVerb.PUT, patient, transactionBundle, request.getProvenance());
         }
-        fhirUtils.setBundle(
-                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
-                        relatedPerson.getIdPart()),
-                Constants.EMPTY_SPACE,
-                Bundle.HTTPVerb.PUT, relatedPerson, transactionBundle, request.getProvenance());
         createEncounter(request, transactionBundle);
         if (!Objects.isNull(request.getInitialMedicalReview())) {
-            createInitialEncounter(request, transactionBundle, patient);
+            createInitialEncounter(request, transactionBundle, patient, relatedPerson);
         } 
         if (!Objects.isNull(request.getContinuousMedicalReview())) {
             createContinuousMedicalReview(request, transactionBundle);
@@ -231,7 +220,11 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id),
             StringUtil.concatString(Constants.FHIR_BASE_URL, id),
             Bundle.HTTPVerb.PUT, patient, transactionBundle, provenance);
-        } 
+        }
+        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, relatedPerson.getIdPart()),
+                            Constants.EMPTY_SPACE,
+                            Bundle.HTTPVerb.PUT, relatedPerson, transactionBundle, provenance);
+
     }
 
     /**
@@ -266,7 +259,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @param transactionBundle
      * @param patient
      */
-    public void createInitialEncounter(NCDMedicalReviewDTO request, Bundle transactionBundle, Patient patient) {
+    public void createInitialEncounter(NCDMedicalReviewDTO request, Bundle transactionBundle, Patient patient, RelatedPerson relatedPerson) {
         boolean isEnrolled = patient.getIdentifier().stream().anyMatch(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())
             && Constants.ENROLLED.equals(identifier.getValue()));
 
@@ -302,7 +295,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
              
             createRedRiskObservation(riskLevel, request, transactionBundle);
         }
-        createInitialMedicalReview(request, transactionBundle);
+        createInitialMedicalReview(request, transactionBundle, patient, relatedPerson);
     }
 
     /**
@@ -311,12 +304,13 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @param request
      * @param bundle
      */
-    private void createInitialMedicalReview(NCDMedicalReviewDTO request, Bundle bundle) {
+    private void createInitialMedicalReview(NCDMedicalReviewDTO request, Bundle bundle, Patient patient, RelatedPerson relatedPerson) {
         InitialMedicalReviewDTO initialMedicalReview = request.getInitialMedicalReview();
         createCurrentMedication(initialMedicalReview.getCurrentMedications(), request, bundle);
         createComorbidity(initialMedicalReview.getComorbidities(), request, bundle);
         createComplications(initialMedicalReview.getComplications(), request, bundle);
         createLifestyle(initialMedicalReview.getLifestyle(), request, bundle);
+        updatePatientStatus(patient, relatedPerson, bundle, request.getProvenance());
     }
 
     /**
@@ -707,7 +701,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     private Patient createPatient(NCDMedicalReviewDTO request, Patient patient,
                                   RelatedPerson relatedPerson, Bundle transactionBundle) {
         patient = patientConverter.createPatientFromReletedPerson(relatedPerson);
-        updatePatientStatus(patient, relatedPerson, transactionBundle, request.getProvenance());
         String uuid = fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         String url = StringUtil.concatString(String.valueOf(ResourceType.Patient),

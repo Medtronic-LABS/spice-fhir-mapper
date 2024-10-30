@@ -178,7 +178,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     /**
      * {@inheritDoc}
      */
-    public void removePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle) {
+    public PatientNutritionLifestyle removePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle) {
         if (Objects.isNull(patientNutritionLifestyle.getId())) {
             throw new DataNotFoundException(1009);
         }
@@ -195,22 +195,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(postBundle));
-    }
-
-    /**
-     * <p>
-     * Sets the lifestyle assessment for the given observation.
-     * </p>
-     *
-     * @param observation the Observation object
-     * @param patientNutritionLifestyle the PatientNutritionLifestyle object containing the assessment details
-     */
-    private void setLifestyleAssessment(Observation observation,
-                                        PatientNutritionLifestyle patientNutritionLifestyle) {
-        if (Objects.nonNull(patientNutritionLifestyle.getLifestyleAssessment())) {
-            observation.setCode(fhirUtils.setCodes(MetaCodeConstants.LIFESTYLE_ASSESSMENT));
-            observation.setValue(new StringType(patientNutritionLifestyle.getLifestyleAssessment()));
-        }
+        return patientNutritionLifestyle;
     }
 
     /**
@@ -225,22 +210,25 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         Annotation note = new Annotation();
         if (Constants.ROLE_NUTRITIONIST.equals(patientNutritionLifestyle.getRoleName())) {
             observation.setStatus(Observation.ObservationStatus.AMENDED);
-            note.setAuthor(new StringType(StringUtil.concatString(ResourceType.Practitioner.toString(),
-                    Constants.VERTICAL_BAR, Constants.ROLE_NUTRITIONIST,
-                    Constants.FORWARD_SLASH,
-                    patientNutritionLifestyle.getAssessedBy())));
-            note.setText(patientNutritionLifestyle.getOtherNote());
-            note.setTime(patientNutritionLifestyle.getAssessedDate());
         } else {
             if (Objects.nonNull(patientNutritionLifestyle.getClinicianNote())) {
                 observation.setStatus(Observation.ObservationStatus.REGISTERED);
-                note.setAuthor(new StringType(StringUtil.concatString(ResourceType.Practitioner.toString(),
-                        Constants.FORWARD_SLASH,
-                        patientNutritionLifestyle.getReferredBy())));
+                note.setAuthor(new StringType(Constants.CLINICIAN_NOTE));
                 note.setText(patientNutritionLifestyle.getClinicianNote());
                 note.setTime(patientNutritionLifestyle.getReferredDate());
             }
         }
+        if (Objects.nonNull(patientNutritionLifestyle.getOtherNote())) {
+            note.setAuthor(new StringType(Constants.OTHER_NOTE));
+            note.setText(patientNutritionLifestyle.getOtherNote());
+            note.setTime(patientNutritionLifestyle.getAssessedDate());
+        }
+        if (Objects.nonNull(patientNutritionLifestyle.getLifestyleAssessment())) {
+            note.setAuthor(new StringType(Constants.LIFESTYLE_ASSESSMENT));
+            note.setText(patientNutritionLifestyle.getLifestyleAssessment());
+            note.setTime(patientNutritionLifestyle.getReferredDate());
+        }
+
         observation.getNote().add(note);
     }
 
@@ -262,12 +250,19 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
             observation.getIdentifier().add(identifier);
         }
 
+        observation.setCode(fhirUtils.setCodes(MetaCodeConstants.NUTRITION_LIFESTYLE));
+
         observation.setSubject(new Reference(StringUtil.concatString(ResourceType.Patient.toString(),
                 Constants.FORWARD_SLASH,
                 patientNutritionLifestyle.getPatientReference())));
         observation.setEncounter(new Reference(StringUtil.concatString(ResourceType.Encounter.toString(),
                 Constants.FORWARD_SLASH,
                 patientNutritionLifestyle.getVisitId())));
+        if (Objects.nonNull(patientNutritionLifestyle.getReferredBy())) {
+            observation.setFocus(List.of(new Reference(StringUtil.concatString(ResourceType.Practitioner.toString(),
+                    Constants.FORWARD_SLASH,
+                    patientNutritionLifestyle.getReferredBy()))));
+        }
 
         if (Objects.isNull(observation.getId())) {
             for (String lifestyle : patientNutritionLifestyle.getLifestyles()) {
@@ -283,9 +278,11 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         observation.setEffective(new DateTimeType(patientNutritionLifestyle.getReferredDate()));
 
         List<Reference> performer = new ArrayList<>();
-        performer.add(new Reference(StringUtil.concatString(ResourceType.Practitioner.toString(),
-                Constants.FORWARD_SLASH,
-                patientNutritionLifestyle.getAssessedBy())));
+        if (Objects.nonNull(patientNutritionLifestyle.getAssessedBy())) {
+            performer.add(new Reference(StringUtil.concatString(ResourceType.Practitioner.toString(),
+                    Constants.FORWARD_SLASH,
+                    patientNutritionLifestyle.getAssessedBy())));
+        }
         performer.add(new Reference(StringUtil.concatString(ResourceType.RelatedPerson.toString(),
                 Constants.FORWARD_SLASH,
                 patientNutritionLifestyle.getMemberReference())));
@@ -294,7 +291,6 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
                 patientNutritionLifestyle.getProvenance().getOrganizationId())));
         observation.setPerformer(performer);
 
-        setLifestyleAssessment(observation, patientNutritionLifestyle);
         addNotes(observation, patientNutritionLifestyle);
         if (patientNutritionLifestyle.isViewed()) {
             observation.setStatus(Observation.ObservationStatus.FINAL);
@@ -319,7 +315,6 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
                 .getReference()));
         patientNutritionLifestyle.setAssessedDate(observation.getIssued());
         patientNutritionLifestyle.setReferredDate(observation.getEffectiveDateTimeType().getValue());
-        patientNutritionLifestyle.setLifestyleAssessment(observation.getValueStringType().getValue());
         patientNutritionLifestyle.setLifestyles(observation.getComponent().stream()
                 .map(component -> component.getValueStringType().getValue()).collect(Collectors.toSet()));
         for (Reference reference : observation.getPerformer()) {
@@ -331,32 +326,20 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
                 patientNutritionLifestyle.setMemberReference(reference.getReferenceElement().getIdPart());
             }
         }
+        if (Objects.nonNull(observation.getFocus()) && !observation.getFocus().isEmpty()) {
+            patientNutritionLifestyle.setReferredBy(observation.getFocus().getFirst().getReferenceElement().getIdPart());
+            patientNutritionLifestyle.setReferredByDisplay(
+                    getUserFullNameById(patientNutritionLifestyle.getReferredBy()));
+        }
 
         if (Objects.nonNull(observation.getNote()) && !observation.getNote().isEmpty()) {
-            if (Objects.nonNull(observation.getNote().getLast())) {
-                if (Observation.ObservationStatus.AMENDED.equals(observation.getStatus())
-                        || Observation.ObservationStatus.FINAL.equals(observation.getStatus())) {
-                    patientNutritionLifestyle.setAssessedBy(fhirUtils.getIdFromReference(observation.getNote()
-                            .getLast()
-                            .getAuthor()
-                            .toString()));
-                    patientNutritionLifestyle.setOtherNote(observation.getNote().getLast().getText());
-                    if (Objects.nonNull(observation.getNote().getFirst()) && observation.getNote()
-                            .size() > Constants.ONE) {
-                        patientNutritionLifestyle.setReferredBy(fhirUtils.getIdFromReference(observation.getNote()
-                                .getFirst()
-                                .getAuthor()
-                                .toString()));
-                        patientNutritionLifestyle.setReferredByDisplay(getUserFullNameById(patientNutritionLifestyle.getReferredBy()));
-                        patientNutritionLifestyle.setClinicianNote(observation.getNote().getFirst().getText());
-                    }
-                } else if (Observation.ObservationStatus.REGISTERED.equals(observation.getStatus())) {
-                    patientNutritionLifestyle.setReferredBy(fhirUtils.getIdFromReference(observation.getNote()
-                            .getLast()
-                            .getAuthor()
-                            .toString()));
-                    patientNutritionLifestyle.setReferredByDisplay(getUserFullNameById(patientNutritionLifestyle.getReferredBy()));
-                    patientNutritionLifestyle.setClinicianNote(observation.getNote().getLast().getText());
+            for (Annotation note : observation.getNote()) {
+                if (Constants.OTHER_NOTE.equals(note.getAuthorStringType().getValue())) {
+                    patientNutritionLifestyle.setOtherNote(note.getText());
+                } else if (Constants.CLINICIAN_NOTE.equals(note.getAuthorStringType().getValue())) {
+                    patientNutritionLifestyle.setClinicianNote(note.getText());
+                } else if (Constants.LIFESTYLE_ASSESSMENT.equals(note.getAuthorStringType().getValue())) {
+                    patientNutritionLifestyle.setLifestyleAssessment(note.getText());
                 }
             }
         }

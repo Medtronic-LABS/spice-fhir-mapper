@@ -53,6 +53,7 @@ public interface PatientNutritionLifestyleService {
      * </p>
      *
      * @param patientNutritionLifestyle the PatientNutritionLifestyle object to be removed
+     * @return the removed PatientNutritionLifestyle object
      */
-    void removePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle);
+    PatientNutritionLifestyle removePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle);
 }

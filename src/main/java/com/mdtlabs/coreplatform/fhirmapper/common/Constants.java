@@ -750,7 +750,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COLON = ":";
     public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
     public static final String ROLE_NUTRITIONIST = "NUTRITIONIST";
+    public static final String CLINICIAN_NOTE = "ClinicianNote";
+    public static final String OTHER_NOTE = "OtherNote";
     public static final String NUTRITION_LIFESTYLE = "nutritionLifestyle";
+    public static final String LIFESTYLE_ASSESSMENT = "LifestyleAssessment";
     public static final String INVESTIGATION = "investigation";
     public static final String STRING_FORMAT_SPECIFIER = "%s";
     public static final String NOT = "not";

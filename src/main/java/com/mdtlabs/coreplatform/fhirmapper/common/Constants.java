@@ -735,8 +735,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NOT_ENROLLED = "NOT_ENROLLED";
     public static final String PERIOD = ".";
     public static final String EQUAL_SYMBOL = "=";
+    public static final String HYPHEN = "-";
     public static final String RED_RISK = "Red Risk";
-    public static final String SP_RISK = "risk";
+    public static final String SP_RISK_LEVEL = "risk-level";
     public static final String SP_CVD_RISK = "cvd-risk";
     public static final String SP_BLOOD_GLUCOSE = "blood-glucose";
     public static final String SP_AVERAGE_SYSTOLIC = "average-systolic";
@@ -840,6 +841,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String BOTH_MODERATE = "Both Moderate";
     public static final String BOTH_HIGHER_MODERATE = "Both Higher Moderate";
     public static final String GLUCOSE_MODERATE = "Glucose Moderate";
+    public static final String COLOR_CODE_HIGH = "#E47676";
+    public static final String COLOR_CODE_LOW = "#B1CD77";
+    public static final String COLOR_CODE_MODERATE = "#E4CC76";
+    public static final String COLOR_CODE_HIGHER_MODERATE = "#E4A476";
+    public static final Map<String, String> RISK_COLOR_CODE = Map.of(LOW, COLOR_CODE_LOW, MODERATE, COLOR_CODE_MODERATE,
+            HIGHER_MODERATE, COLOR_CODE_HIGHER_MODERATE, HIGH, COLOR_CODE_HIGH);
 
     public static final String GENDER_MALE = "Male";
     public static final String GENDER_FEMALE = "Female";

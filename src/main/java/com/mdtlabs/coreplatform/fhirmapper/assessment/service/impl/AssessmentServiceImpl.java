@@ -212,6 +212,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                             assessmentDTO.getPatientReference()));
         }
         updatePatientStatus(relatedPerson, patient);
+        commonConverter.updateRiskLevel(assessmentDTO.getRiskLevel(), patient);
         fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, relatedPerson.getIdPart()),
                 Constants.EMPTY_SPACE,
                 Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);

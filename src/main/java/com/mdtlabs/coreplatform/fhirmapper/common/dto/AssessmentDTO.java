@@ -1,11 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
-import lombok.Data;
-
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
+import lombok.Data;
+import org.apache.commons.lang3.StringUtils;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
 /**
  * <p>
@@ -100,4 +104,13 @@ public class AssessmentDTO {
     private Long userId;
 
     private String patientReference;
+
+    private String riskColorCode;
+
+    public String getRiskColorCode() {
+        if (!StringUtils.isBlank(this.riskLevel) && !Objects.equals(Constants.LOW, this.riskLevel)) {
+            return Constants.RISK_COLOR_CODE.get(this.riskLevel);
+        }
+        return null;
+    }
 }

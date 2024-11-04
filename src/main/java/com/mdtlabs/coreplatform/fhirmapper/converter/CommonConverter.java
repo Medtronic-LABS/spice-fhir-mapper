@@ -1,21 +1,19 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import javax.xml.bind.DatatypeConverter;
+
 import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
@@ -26,6 +24,7 @@ import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Narrative;
 import org.hl7.fhir.r4.model.Observation;
@@ -39,21 +38,23 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
-import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-
-import javax.xml.bind.DatatypeConverter;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 /**
  * <p>
@@ -1194,5 +1195,29 @@ public class CommonConverter {
                 StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
                         Constants.FORWARD_SLASH, userId)));
         return serviceRequest;
+    }
+
+    /**
+     * Updates the risk level of a patient. If the patient already has a risk level identifier, it updates the value.
+     * Otherwise, it adds a new identifier with the given risk level.
+     *
+     * @param riskLevel The new risk level to be set for the patient.
+     * @param patient The Patient object whose risk level needs to be updated.
+     */
+    public void updateRiskLevel(String riskLevel, Patient patient) {
+        boolean hasRiskIdentifier = false;
+        List<Identifier> identifiers = patient.getIdentifier();
+        for (Identifier identifier : identifiers) {
+            if (FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL.equals(identifier.getSystem())) {
+                identifier.setValue(riskLevel);
+                hasRiskIdentifier = true;
+            }
+        }
+        if (!hasRiskIdentifier) {
+            Identifier identifier = new Identifier();
+            identifier.setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL);
+            identifier.setValue(riskLevel);
+            patient.addIdentifier(identifier);
+        }
     }
 }

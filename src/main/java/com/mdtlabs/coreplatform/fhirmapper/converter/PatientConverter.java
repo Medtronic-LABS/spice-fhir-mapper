@@ -77,6 +77,9 @@ public class PatientConverter {
             patient.addIdentifier()
                     .setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)
                     .setValue(Constants.NO);
+            patient.addIdentifier()
+                    .setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
+                    .setValue(Constants.NA);
         }
         patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
@@ -166,7 +169,10 @@ public class PatientConverter {
                     patientDTO.setProgramId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                     patientDTO.setVillageId(identifier.getValue());
-                }
+                }  else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
+                       && !Constants.NA.equals(identifier.getValue())) {
+                    patientDTO.setRiskLevel(identifier.getValue());
+               }
             });
         }
         if (Objects.nonNull(patient.getAddress())
@@ -297,6 +303,14 @@ public class PatientConverter {
         } else {
             identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                     .setValue(Constants.ENROLLED));
+        }
+        if (!identifierMap.containsKey(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)) {
+            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
+                    .setValue(Constants.NA));
+        }
+        if (!identifierMap.containsKey(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
+            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)
+                    .setValue(Constants.NO));
         }
         if (Objects.nonNull(request.getBioData())
                 && Objects.nonNull(request.getBioData().getCountry())

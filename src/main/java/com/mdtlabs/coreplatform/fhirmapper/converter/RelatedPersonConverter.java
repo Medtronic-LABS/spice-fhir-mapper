@@ -1,9 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -13,12 +15,11 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 
 /**
  * <p>
@@ -140,13 +141,17 @@ public class RelatedPersonConverter {
                         .setValue(siteId));
             }
         }
-        if (Objects.nonNull(siteId)) {
+        if (Objects.nonNull(isReferredYesOrNo)) {
             if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
                 identifierMap.get(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL).setValue(isReferredYesOrNo);
             } else {
                 identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)
                         .setValue(isReferredYesOrNo));
             }
+        }
+        if (!identifierMap.containsKey(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)) {
+            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
+                    .setValue(Constants.NA));
         }
     }
 }

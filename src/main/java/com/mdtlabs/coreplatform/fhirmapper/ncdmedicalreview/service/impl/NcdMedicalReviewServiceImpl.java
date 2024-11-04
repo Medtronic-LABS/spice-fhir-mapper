@@ -294,6 +294,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                     diabetesPatientType, getPatientAssessmentDetails(request.getMemberReference(), patient)));   
              
             createRedRiskObservation(riskLevel, request, transactionBundle);
+            commonConverter.updateRiskLevel(riskLevel, patient);
         }
         createInitialMedicalReview(request, transactionBundle, patient, relatedPerson);
     }

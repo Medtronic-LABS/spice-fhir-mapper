@@ -2,9 +2,13 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
+import org.apache.commons.lang3.StringUtils;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 
 /**
  * <p>
@@ -183,4 +187,15 @@ public class PatientDetailsDTO {
     private PrescriberDetailsDTO prescribedDetails;
 
     private List<String> mentalHealthLevels;
+
+    private String riskColorCode;
+
+    private String riskLevel;
+
+    public String getRiskColorCode() {
+        if (!StringUtils.isBlank(this.riskLevel) && !Objects.equals(Constants.LOW, this.riskLevel)) {
+            return Constants.RISK_COLOR_CODE.get(this.riskLevel);
+        }
+        return null;
+    }
 }

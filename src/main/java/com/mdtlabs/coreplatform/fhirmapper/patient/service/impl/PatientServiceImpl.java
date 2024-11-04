@@ -33,7 +33,6 @@ import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
-import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
@@ -1918,21 +1917,15 @@ public class PatientServiceImpl implements PatientService {
      */
     private String concatFilterSort(String url, PatientRequestDTO requestDTO) {
         if ((Objects.nonNull(requestDTO.getFilter())
-                && (Objects.nonNull(requestDTO.getFilter().getIsRedRiskPatient())
-                || Objects.nonNull(requestDTO.getFilter().getCvdRiskLevel())))
+                && (Objects.nonNull(requestDTO.getFilter().getCvdRiskLevel())))
                 || (Objects.nonNull(requestDTO.getSort())
                 && (Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBp())
-                || Boolean.TRUE.equals(requestDTO.getSort().getIsRedRisk())
                 || Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBg())))) {
             url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Observation.toString());
             url = replaceSearchParams(url);
             url = StringUtil.concatString(url, Constants.AND,
                     Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL, ResourceType.Observation.toString(),
                     Constants.COLON, Constants.SP_RELATED_PERSON);
-            if (Boolean.TRUE.equals(requestDTO.getFilter().getIsRedRiskPatient())) {
-                url = StringUtil.concatString(url, Constants.AND, Constants.SP_RISK, Constants.EQUAL_SYMBOL,
-                        Constants.RED_RISK);
-            }
             if (Objects.nonNull(requestDTO.getFilter().getCvdRiskLevel())) {
                 url = StringUtil.concatString(url,
                         Constants.AND,
@@ -1941,10 +1934,7 @@ public class PatientServiceImpl implements PatientService {
                         requestDTO.getFilter().getCvdRiskLevel());
             }
             if (Objects.nonNull(requestDTO.getSort())) {
-                if (Boolean.TRUE.equals(requestDTO.getSort().getIsRedRisk())) {
-                    url = StringUtil.concatString(url, Constants.AND,
-                            Constants.PARAM_SORT_DESC, Constants.EQUAL_SYMBOL, Constants.SP_RISK);
-                } else if (Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBg())) {
+                if (Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBg())) {
                     url = StringUtil.concatString(url, Constants.AND,
                             Constants.PARAM_SORT_DESC, Constants.EQUAL_SYMBOL, Constants.SP_BLOOD_GLUCOSE);
                 } else if (Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBp())) {
@@ -2060,7 +2050,7 @@ public class PatientServiceImpl implements PatientService {
                                 Constants.QUESTION_MARK, RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE),
                                 Constants.AND, Constants.SP_LIST_PATIENT_REGISTRATION, Constants.EQUAL_SYMBOL,
                         requestDTO.getSiteId(),
-                        Constants.AND, Constants.PARAM_SORT_DESC, Constants.EQUAL_SYMBOL,
+                        Constants.AND, Constants.PARAM_SORT, Constants.EQUAL_SYMBOL, Constants.HYPHEN,
                         Constants.PARAM_LASTUPDATED);
         if (Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(requestDTO.getType())) {
             url = constructUrlForNutrition(url);
@@ -2100,14 +2090,29 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         if (Objects.nonNull(requestDTO.getFilter()) || Objects.nonNull(requestDTO.getSort())) {
-            if (Constants.NOT_ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
-                url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
-                        StringUtil.concatString(Constants.SP_PATIENT_REFERRED, Constants.EQUAL_SYMBOL,
-                                Constants.YES, Constants.AND, Patient.SP_ORGANIZATION));
-            } else if (Constants.ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
-                url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
-                        StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
-                                Constants.ENROLLED, Constants.AND, Patient.SP_ORGANIZATION));
+            if (Objects.nonNull(requestDTO.getFilter())) {
+                if (Constants.NOT_ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
+                    url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
+                            StringUtil.concatString(Constants.SP_PATIENT_REFERRED, Constants.EQUAL_SYMBOL,
+                                    Constants.YES, Constants.AND, Patient.SP_ORGANIZATION));
+                } else if (Constants.ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
+                    url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
+                            StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
+                                    Constants.ENROLLED, Constants.AND, Patient.SP_ORGANIZATION));
+                }
+                if (Boolean.TRUE.equals(requestDTO.getFilter().getIsRedRiskPatient())) {
+                    url = StringUtil.concatString(url, Constants.AND,
+                            Constants.SP_RISK_LEVEL, Constants.EQUAL_SYMBOL, Constants.HIGH);
+                }
+            }
+            if (Objects.nonNull(requestDTO.getSort())) {
+                if (Boolean.TRUE.equals(requestDTO.getSort().getIsRedRisk())) {
+                    url = url.replace(StringUtil.concatString(Constants.PARAM_SORT, Constants.EQUAL_SYMBOL,
+                            Constants.HYPHEN,
+                                    Constants.PARAM_LASTUPDATED), StringUtil.concatString(Constants.PARAM_SORT,
+                            Constants.EQUAL_SYMBOL, Constants.SP_RISK_LEVEL, Constants.COMMA, Constants.HYPHEN,
+                                    Constants.PARAM_LASTUPDATED));
+                }
             }
             url = concatFilterSort(url, requestDTO);
         }

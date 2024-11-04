@@ -208,7 +208,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
      */
     private void addNotes(Observation observation, PatientNutritionLifestyle patientNutritionLifestyle) {
         Annotation note = new Annotation();
-        if (Constants.ROLE_NUTRITIONIST.equals(patientNutritionLifestyle.getRoleName())) {
+        if (Boolean.TRUE.equals(patientNutritionLifestyle.getIsNutritionist())) {
             observation.setStatus(Observation.ObservationStatus.AMENDED);
         } else {
             if (Objects.nonNull(patientNutritionLifestyle.getClinicianNote())) {

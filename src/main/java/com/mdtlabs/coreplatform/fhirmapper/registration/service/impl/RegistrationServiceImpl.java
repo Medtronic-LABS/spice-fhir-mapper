@@ -466,11 +466,13 @@ public class RegistrationServiceImpl implements RegistrationService {
     private EnrollmentResponseDTO constructResponse(Patient patient, EnrollmentRequestDTO request, EnrollmentResponseDTO response) {
         response.setDateOfEnrollment(request.getDateOfEnrollment());
         response.setAge(request.getBioMetrics().getAge());
-        response.setName(patient.getName().getFirst().getText());
+        response.setName(StringUtil.constructString(request.getBioData().getFirstName(),
+                Objects.nonNull(request.getBioData().getMiddleName()) ? request.getBioData().getMiddleName() :
+                        Constants.EMPTY_STRING, request.getBioData().getLastName()));
         response.setNationalId(request.getBioData().getIdentityValue());
         response.setProgramId(request.getVirtualId());
         response.setPhoneNumber(request.getBioData().getPhoneNumber());
-        response.setGender(request.getBioMetrics().getGender());
+        response.setGender(patient.getGender().getDisplay());
         return response;
     }
 

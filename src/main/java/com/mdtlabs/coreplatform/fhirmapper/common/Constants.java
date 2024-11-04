@@ -138,6 +138,7 @@ public class Constants {
 
     //childHood
     public static final String MUAC = "MUAC";
+    public static final String MUAC_CM = "muacInCentimeter";
     public static final String DEATH_OF_BABY = "deathOfBaby";
     public static final String FED_FROM_4FOOD_GROUPS = "fedFrom4FoodGroups";
     public static final String MOTHER_OR_PARTNER_USING_FAMILY_PLANNING = "motherOrPartnerUsingFamilyPlanning";
@@ -185,6 +186,7 @@ public class Constants {
     public static final String BPM = "BPM";
     public static final String CMS = "cms";
     public static final String CM = "cm";
+    public static final String MIN = "min";
     public static final String KGM2 = "kg/m2";
     public static final String KG = "kg";
     public static final String DIASTOLIC = "diastolic";

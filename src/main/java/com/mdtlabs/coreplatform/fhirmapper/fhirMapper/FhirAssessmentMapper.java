@@ -717,6 +717,26 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * <p>
+     * This method extracts the provisional diagnosis details from a given Bundle.
+     * </p>
+     *
+     * @param bundle the FHIR Bundle containing Condition resources
+     * @return a List of Strings containing the text of each provisional diagnosis
+     */
+    public List<String> getProvisionalDiagnosisDetails(Bundle bundle) {
+        List<String> provisionalDiagnosis = new ArrayList<>();
+        for (Bundle.BundleEntryComponent resource : bundle.getEntry()) {
+            Condition condition = (Condition) resource.getResource();
+            List<CodeableConcept> categories = condition.getCategory();
+            categories.forEach(category -> {
+                provisionalDiagnosis.add(category.getText());
+            });
+        }
+        return provisionalDiagnosis;
+    }
+
+    /**
      * Map diagnosis details for a patient.
      * <p>
      * This method accepts a {@link Bundle} identifying the patient and returns detailed information

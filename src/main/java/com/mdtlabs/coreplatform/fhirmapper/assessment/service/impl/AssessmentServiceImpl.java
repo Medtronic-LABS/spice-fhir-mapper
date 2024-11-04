@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
@@ -287,6 +289,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 FhirConstants.PATIENT_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
+        createProvsionalDiagnosisCondition(bundle, assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, bpLogObservation, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, glucoseLogObservation, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL,
@@ -323,6 +326,44 @@ public class AssessmentServiceImpl implements AssessmentService {
         setResourceIds(assessmentDTO, responseEntity, relatedPerson);
         createProvisionalTreatmentPlan(assessmentDTO);
         return assessmentDTO;
+    }
+
+    /**
+     * <p>
+     * Creates a FHIR Condition resource based on the provided assessment data, patient, and related person.
+     * </p>
+     *
+     * @param bundle          The FHIR Bundle containing Condition resources
+     * @param assessmentDTO   The data transfer object containing assessment details.
+     * @param patient         The patient associated with the condition.
+     * @param relatedPerson   The related person asserting the condition.
+     */
+    private void createProvsionalDiagnosisCondition(Bundle bundle, AssessmentDTO assessmentDTO, Patient patient, RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
+        Condition condition = new Condition();
+        boolean isConditionExists = Boolean.FALSE;
+        String url = String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, patient.getIdPart());
+        Bundle conditionBundle = restApiUtil.getBatchRequest(url);
+        if (!Objects.isNull(conditionBundle.getEntry()) && !conditionBundle.getEntry().isEmpty()) {
+            isConditionExists = Boolean.TRUE;
+            for (Bundle.BundleEntryComponent resource : conditionBundle.getEntry()) {
+                condition = (Condition) resource.getResource();
+            }
+        } else {
+            condition.setVerificationStatus(fhirUtils.setCodes(Constants.PROVISIONAL));
+            condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
+            condition.setRecordedDate(new Date());
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patient.getIdPart()));
+            condition.setAsserter(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, relatedPerson.getIdPart()));
+        }
+        List<CodeableConcept> codeableConcepts = new ArrayList<>();
+        if (Objects.nonNull(assessmentDTO.getProvisionalDiagnosis()) && !assessmentDTO.getProvisionalDiagnosis().isEmpty()) {
+            assessmentDTO.getProvisionalDiagnosis().forEach(diagnosis -> {
+                codeableConcepts.add(fhirUtils.createCodeableConcept(diagnosis));
+            });
+        }
+        condition.setCategory(codeableConcepts);
+        commonConverter.setConditionInBundle(bundle, condition, FhirConstants.CONDITION_IDENTIFIER_URL, isConditionExists ? Boolean.TRUE : Boolean.FALSE, 
+                provenanceDTO);
     }
 
     /**

@@ -581,6 +581,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "&verification-status:code=confirmed&identifier=%s&_count=9999";
     public static final String CONDITION_QUERY_VERIFICATION_STATUS = "Condition?subject=Patient/%s" +
             "&verification-status:code=confirmed&_count=9999";
+    public static final String PROVISIONAL_DIAGNOSIS_QUERY = "Condition?subject=Patient/%s" +
+            "&verification-status:code=provisional&_count=9999";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_ENCOUNTER = "DiagnosticReport?encounter=%s&status:not=cancelled";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_include=DiagnosticReport:result&_sort=-_lastUpdated";
@@ -768,6 +770,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String INITIAL_REVIEWED = "initialReviewed";
 
     public static final String CONFIRMED = "confirmed";
+    public static final String PROVISIONAL = "provisional";
     public static final String SUBSTANCE_DISORDER = "Substance Disorder";
     public static final String PREGNANCY_TYPE = "Pregnancy";
     public static final String OTHER = "Other";

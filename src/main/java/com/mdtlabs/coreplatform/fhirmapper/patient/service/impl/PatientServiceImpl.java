@@ -2241,11 +2241,29 @@ public class PatientServiceImpl implements PatientService {
                 patientDetailsDTO.setConfirmDiagnosis(diagnosisDTOS);
             }
             patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
-
+            patientDetailsDTO.setProvisionalDiagnosis(getProvisionalDiagnosisDetails(searchPersonDetailsDTO.getPatient().getIdPart()));
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
         return patientDetailsDTO;
+    }
+
+    /**
+     * <P>
+     * Retrieves the provisional diagnosis details for a given patient.
+     * </P>
+     *
+     * @param patientId the ID of the patient whose provisional diagnosis details are to be retrieved
+     * @return a List of Strings containing the text of each provisional diagnosis
+     */
+    private List<String> getProvisionalDiagnosisDetails(String patientId) {
+        List<String> provisionalDiagnosis = new ArrayList<>();
+        String url =  String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, patientId);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+            provisionalDiagnosis = fhirAssessmentMapper.getProvisionalDiagnosisDetails(bundle);
+        }
+        return provisionalDiagnosis;
     }
 
     private ConfirmDiagnosisDTO addMentalHealthDetails(PatientDetailsDTO patientDetailsDTO, ConfirmDiagnosisDTO confirmDiagnosisDTO) {

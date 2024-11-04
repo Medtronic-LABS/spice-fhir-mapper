@@ -109,11 +109,13 @@ public class AssessmentDTO {
 
     private TreatmentPlanResponseDTO treatmentPlanResponse;
 
+    private List<String> provisionalDiagnosis;
+
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && !Objects.equals(Constants.LOW, this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);
         }
         return null;
     }
-    
+
 }

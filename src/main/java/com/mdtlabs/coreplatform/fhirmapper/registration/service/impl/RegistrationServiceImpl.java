@@ -8,6 +8,21 @@ import java.util.stream.Collectors;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coverage;
+import javax.sql.DataSource;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Coverage;
+
+import org.hl7.fhir.r4.model.Coverage.ClassComponent;
+import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
@@ -17,6 +32,9 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.jdbc.core.simple.SimpleJdbcCall;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.ErrorConstants;
@@ -24,6 +42,9 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataConflictExcep
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.repository.OrganizationRepository;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -61,6 +82,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private PatientConverter patientConverter;
     private final PregnancyConverter pregnancyConverter;
     private final VitalSignsConverter vitalSignsConverter;
+    private final OrganizationRepository organizationRepository;
+    private final DataSource dataSource;
 
     private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s";
     private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s";
@@ -71,13 +94,17 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     public RegistrationServiceImpl(RestApiUtil restApiUtil, FhirUtils fhirUtils,
                                    CommonConverter commonConverter, PregnancyConverter pregnancyConverter,
-                                   VitalSignsConverter vitalSignsConverter, PatientConverter patientConverter) {
+                                   VitalSignsConverter vitalSignsConverter, PatientConverter patientConverter,
+                                   OrganizationRepository organizationRepository, DataSource dataSource) {
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
         this.commonConverter = commonConverter;
         this.patientConverter = patientConverter;
         this.pregnancyConverter = pregnancyConverter;
         this.vitalSignsConverter = vitalSignsConverter;
+        this.organizationRepository = organizationRepository;
+        this.dataSource = dataSource;
+
     }
 
     /**
@@ -324,7 +351,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private void setPatientValidationResponse(PatientValidationResponseDTO patientValidationResponse,
             String memberId) {
         patientValidationResponse.setShowAlert(Boolean.TRUE);
-        Organization organization = (Organization) restApiUtil.getSiteDetails(memberId).get(FhirConstants.ORGANIZATION);
+         Organization organization = (Organization) restApiUtil.getSiteDetails(memberId).get(FhirConstants.ORGANIZATION);
         String siteName = Objects.isNull(organization) ? Constants.EMPTY_STRING : organization.getName();
         patientValidationResponse.setMessage(String.format(ErrorConstants.PATIENT_VALIDATION_ALERT_MESSAGE, siteName));
     }
@@ -368,7 +395,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()));
         }
-
+        updateVirtualId(request);
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
             if(patient.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
@@ -499,5 +526,25 @@ public class RegistrationServiceImpl implements RegistrationService {
                                     .stream().findFirst().orElse(null)
             );
         }
+    }
+
+    /**
+     * Updates patient virtual Id.
+     *
+     * @param enrolledPatient - enrolled patient data.
+     * @return Long - virtual Id
+     */
+    private void updateVirtualId(EnrollmentRequestDTO request) {
+        SimpleJdbcCall jdbcCall = new SimpleJdbcCall(dataSource).withFunctionName(Constants.UPDATE_VIRTUAL_ID);
+        com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization organization = organizationRepository.findByFormDataIdAndFormName(request.getBioData().getCountry().getId(), Constants.FORM_NAME_COUNTRY);
+        if (Objects.isNull(organization)) {
+            throw new DataNotFoundException();
+        }
+        SqlParameterSource in = new MapSqlParameterSource().addValue(Constants.INPUT_TENANT_ID, organization.getId());
+        Long virtualId = jdbcCall.executeFunction(Long.class, in);
+        if (Constants.MINUS_ONE == virtualId) {
+        	throw new Validation(1205);
+        }
+        request.setVirtualId(virtualId.toString());
     }
 }

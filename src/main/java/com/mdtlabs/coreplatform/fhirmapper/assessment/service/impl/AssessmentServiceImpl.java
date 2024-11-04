@@ -8,7 +8,30 @@ import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -32,11 +55,13 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -46,6 +71,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
@@ -75,6 +101,7 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 
 /**
  * <p>
@@ -119,13 +146,17 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final SymptomConverter symptomConverter;
     private final ComplianceConverter complianceConverter;
     private final VitalSignsConverter vitalSignsConverter;
+    private final PatientTreatmentPlanService patientTreatmentPlanService;
+    private final SpiceServiceApiInterface spiceServiceApiInterface;
 
     public AssessmentServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, RestApiUtil restApiUtil, MentalHealthService mentalHealthService, PatientService patientService, HouseholdService householdService, BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                  EncounterConverter encounterConverter,
                                  CommonConverter commonConverter, VitalSignsConverter vitalSignsConverter,
                                  QuestionnaireResponseConverter questionnaireResponseConverter,
                                  PatientConverter patientConverter, PregnancyConverter pregnancyConverter,
-                                 SymptomConverter symptomConverter, ComplianceConverter complianceConverter) {
+                                 SymptomConverter symptomConverter, ComplianceConverter complianceConverter,
+                                PatientTreatmentPlanService patientTreatmentPlanService,
+                                SpiceServiceApiInterface spiceServiceApiInterface) {
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -142,6 +173,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         this.pregnancyConverter = pregnancyConverter;
         this.symptomConverter = symptomConverter;
         this.complianceConverter = complianceConverter;
+        this.patientTreatmentPlanService = patientTreatmentPlanService;
+        this.spiceServiceApiInterface = spiceServiceApiInterface;
     }
 
 
@@ -194,6 +227,9 @@ public class AssessmentServiceImpl implements AssessmentService {
      * {@inheritDoc}
      */
     public AssessmentDTO createNcdAssessment(AssessmentDTO assessmentDTO) {
+        if (Objects.isNull(assessmentDTO.getMemberReference())) {
+            throw new SpiceValidation(2004);
+        }
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url = String.format(Constants.GET_MEMBER_ID, assessmentDTO.getMemberReference());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
@@ -285,6 +321,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         setResourceIds(assessmentDTO, responseEntity, relatedPerson);
+        createProvisionalTreatmentPlan(assessmentDTO);
         return assessmentDTO;
     }
 
@@ -1895,5 +1932,43 @@ public class AssessmentServiceImpl implements AssessmentService {
         request.setMemberId(memberId);
         return patientService.getPatientVitals(request);
     }
+
+    /**
+     * Creates Provisional treatment plan for a patient.
+     * 
+     * @param assessmentDto
+     * @return TreatmentPlanResponseDTO
+     */
+    public TreatmentPlanResponseDTO createProvisionalTreatmentPlan(AssessmentDTO assessmentDto) {
+        CarePlan patientTreatmentPlan = patientTreatmentPlanService.getCarePlanForPatient(assessmentDto.getMemberReference());
+        TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
+        
+        TreatmentPlanResponseDTO response = null;
+        if (!Objects.isNull(patientTreatmentPlan)) {
+            if (!Objects.isNull(assessmentDto.getBpLog())) {
+                patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BP_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+            }
+            if (!Objects.isNull(assessmentDto.getGlucoseLog())
+                    && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())
+                    || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c()))) {
+                patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+            }
+        } else if (Constants.ASSESSMENT.equals(assessmentDto.getAssessmentType())) {
+            boolean isPregnancyAnc = Objects.isNull(assessmentDto.getPregnancyAnc()) ? false : true;
+            treatmentPlanDTO.setBGDefaultFrequency(Objects.isNull(assessmentDto.getGlucoseLog()) ? Boolean.FALSE : Boolean.TRUE);
+            treatmentPlanDTO.setHba1c(!Objects.isNull(assessmentDto.getGlucoseLog()) && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())
+                                    || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c())) ? Boolean.TRUE : Boolean.FALSE);
+            treatmentPlanDTO.setPregnancyAnc(isPregnancyAnc);
+            treatmentPlanDTO.setCvdRiskLevel(assessmentDto.getCvdRiskLevel());
+            treatmentPlanDTO.setProvenance(assessmentDto.getEncounter().getProvenance());
+            treatmentPlanDTO.setMemberReference(assessmentDto.getMemberReference());
+            treatmentPlanDTO.setPatientReference(assessmentDto.getPatientId());
+            treatmentPlanDTO.setFrequencies(spiceServiceApiInterface.getFrequencies(CommonUtil.getAuthToken(), CommonUtil.getClient()));
+            response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, null);
+        }
+        assessmentDto.setTreatmentPlanResponse(response);
+        return response;
+    }
+    
 
 }

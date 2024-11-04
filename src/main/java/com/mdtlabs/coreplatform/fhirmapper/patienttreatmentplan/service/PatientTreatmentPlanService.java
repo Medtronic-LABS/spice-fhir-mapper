@@ -4,6 +4,7 @@ import java.util.Date;
 
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CarePlan;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -25,7 +26,7 @@ public interface PatientTreatmentPlanService {
 	 * @param treatmentplan request
 	 * @return TreatmentPlanResponseDTO 
 	 */
-    TreatmentPlanResponseDTO createOrUpdateTreatmentPlan(TreatmentPlanDTO treatmentplan);
+    TreatmentPlanResponseDTO createProvisionalPlan(TreatmentPlanDTO treatmentplan, Bundle bundle);
 
     /**
 	 * This method is used to get patient treatment plan details.
@@ -57,5 +58,25 @@ public interface PatientTreatmentPlanService {
 	 */
 	void createOrUpdateAppointment(String assessmentType, Date nextVisitDate, String memberRef, String patientRef,
 			Bundle transactionBundle, ProvenanceDTO provenance);
+
+
+	/**
+	 * Gets Care plan resource for patient.
+	 *  
+	 * @param memeberReference
+	 * @return CarePlan
+	 */
+	public CarePlan getCarePlanForPatient(String memeberReference);
+
+	/**
+	 * Updates next visit date for patient.
+	 * 
+	 * @param memberReference
+	 * @param patientReference
+	 * @param appointmentType
+	 * @param carePlan
+	 * @param provenance
+	 */
+	public void updateNextVisitDateForPatient(String memberReference,String patientReference, String appointmentType, CarePlan carePlan, ProvenanceDTO provenance);
 
 }

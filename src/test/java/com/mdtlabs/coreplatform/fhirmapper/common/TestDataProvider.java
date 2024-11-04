@@ -1979,7 +1979,7 @@ public class TestDataProvider {
         patientNutritionLifestyle.setViewed(Boolean.TRUE);
         patientNutritionLifestyle.setProvenance(getProvenance());
         patientNutritionLifestyle.setMemberReference("RelatedPerson/1");
-        patientNutritionLifestyle.setRoleName("NUTRITIONIST");
+        patientNutritionLifestyle.setIsNutritionist(true);
 
         return patientNutritionLifestyle;
     }

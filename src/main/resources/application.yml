@@ -36,6 +36,7 @@ app:
   fhir-identifier-url: ${HAPI_IDENTIFIER_URL}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
+  spice-service: ${SPICE_SERVICE}
   cql-service: ${CQL_SERVICE}
   smart-anc: ${SMART_ANC_ENABLED}
   labTestIntensificationList: ${LAB_TEST_INTENSIFICATION_LIST}

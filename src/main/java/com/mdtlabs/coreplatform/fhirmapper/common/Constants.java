@@ -805,7 +805,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PROVISIONAL_DM = "DM";
     public static final String BG_DEFAULT_FREQUENCY = "Every 1 month";
     public static final String HBA1C_DEFAULT_FREQUENCY = "Every 3 months";
-    public static final String BG_DEFAULT_FREQUENCY_PERIOD = "month";
+    public static final String BG_DEFAULT_FREQUENCY_PERIOD = "mo";
     public static final Integer BG_DEFAULT_FRQUENCY_DURATION = 1;
     public static final String PATIENT_TREATMENT_PLAN_TITLE = "Patient Treatment plan";
     public static final String HOME = "home";
@@ -931,6 +931,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String LIFESTYLE_REVIEW_STATUS = "lifeStyleReviewStatus";
     public static final String PSYCHOLOGICAL_REVIEW_STATUS = "psychologicalReviewStatus";
+    public static final String FORM_NAME_COUNTRY = "country";
+    public static final String UPDATE_VIRTUAL_ID = "update_virtual_id";
+    public static final String INPUT_TENANT_ID = "in_tenant_id";
+    public static final int MINUS_ONE = -1;
+    public static final String NO_SYMPTOMS = "No symptoms";
+
 
     // other
     public static final String MT_PATIENTS = "my_patients";

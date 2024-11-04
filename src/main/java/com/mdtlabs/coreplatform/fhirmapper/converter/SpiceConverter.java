@@ -469,7 +469,7 @@ public class SpiceConverter {
      * @param pregnancyAncDTO  The PregnancyAnc DTO.
      *
      */
-    private void setPregnancySymptomDetails(Observation observation, PregnancyAncDTO pregnancyAncDTO) {
+    public void setPregnancySymptomDetails(Observation observation, PregnancyAncDTO pregnancyAncDTO) {
         List<PregnancySymptomDTO> pregnancySymptoms = new ArrayList<>();
 
         for (Observation.ObservationComponentComponent component: observation.getComponent()) {
@@ -505,7 +505,7 @@ public class SpiceConverter {
                 case MetaCodeConstants.OTHER_KEY ->
                         pregnancySymptomDTO.setName(MetaCodeConstants.OTHER);
                 case MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY ->
-                        pregnancyAncDTO.setLastMenstrualPeriodDate(component.getValueDateTimeType().getValueAsString());
+                        pregnancyAncDTO.setLastMenstrualPeriodDate(component.getValueDateTimeType().getValue());
                 case MetaCodeConstants.GESTATIONAL_PERIOD_KEY ->
                         pregnancyAncDTO.setGestationalPeriod(component.getValueStringType().getValue());
                 default -> Logger.logInfo(text);

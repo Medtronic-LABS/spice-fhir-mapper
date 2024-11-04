@@ -2255,11 +2255,10 @@ public class PatientServiceImpl implements PatientService {
                 mentalLevels.add(Constants.PHQ9);
             }
         }
-        if (Objects.isNull(confirmDiagnosisDTO)) {
-            new ConfirmDiagnosisDTO().setMentalHealthLevels(mentalLevels);
-        } else {
-            confirmDiagnosisDTO.setMentalHealthLevels(mentalLevels);
+        if(mentalLevels.isEmpty()) {
+            mentalLevels.add(Constants.PHQ4);
         }
+        patientDetailsDTO.setMentalHealthLevels(mentalLevels);
         return confirmDiagnosisDTO;
     }
 

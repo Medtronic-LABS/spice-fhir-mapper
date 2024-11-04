@@ -181,4 +181,6 @@ public class PatientDetailsDTO {
     private ConfirmDiagnosisDTO confirmDiagnosis;
 
     private PrescriberDetailsDTO prescribedDetails;
+
+    private List<String> mentalHealthLevels;
 }

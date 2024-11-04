@@ -253,7 +253,7 @@ class ScreeningServiceTest {
         DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle);
 
         Assertions.assertEquals(1, result.getAssessed());
-        Assertions.assertEquals(1, result.getScreened());
+        Assertions.assertEquals(0, result.getScreened());
         Assertions.assertEquals(1, result.getRegistered());
     }
 

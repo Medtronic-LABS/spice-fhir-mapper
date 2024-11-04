@@ -470,7 +470,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, fullUrl);
             patientConverter.mapRelatedPerson(member, request, "FROM_CREATE_PATIENT");
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, member, transcationBundle, request.getProvenance());
-            request.setMemberId(fullUrl);
+            request.setMemberReference(fullUrl);
             return member;
         }
     }

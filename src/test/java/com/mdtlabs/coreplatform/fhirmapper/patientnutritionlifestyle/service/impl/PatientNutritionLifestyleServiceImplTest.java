@@ -106,6 +106,7 @@ class PatientNutritionLifestyleServiceImplTest {
     @Test
     void updatePatientNutritionLifestyle() {
         PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
+        patientNutritionLifestyles.setPatientNutritionLifestyles(new ArrayList<>());
         PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
         patientNutritionLifestyle.setId("obs-id");
         patientNutritionLifestyles.getPatientNutritionLifestyles().add(patientNutritionLifestyle);
@@ -123,6 +124,7 @@ class PatientNutritionLifestyleServiceImplTest {
     @Test
     void updatePatientNutritionLifestyle_nullId() {
         PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
+        patientNutritionLifestyles.setPatientNutritionLifestyles(new ArrayList<>());
         PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
         patientNutritionLifestyle.setId(null);
         patientNutritionLifestyles.getPatientNutritionLifestyles().add(patientNutritionLifestyle);

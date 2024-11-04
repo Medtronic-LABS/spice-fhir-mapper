@@ -243,11 +243,9 @@ public class PatientConverter {
         }
         patient.setLink(List.of(
                 new Patient.PatientLinkComponent().setOther(
-                        Objects.nonNull(request.getMemberReference()) ?
-                                new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                                        Constants.FORWARD_SLASH,
-                                        request.getMemberReference())) :
-                                new Reference(relatedPerson.getId()))));
+                        new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                                Constants.FORWARD_SLASH,
+                                request.getMemberReference())))));
         patient.setManagingOrganization(
                 new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                         Constants.FORWARD_SLASH,

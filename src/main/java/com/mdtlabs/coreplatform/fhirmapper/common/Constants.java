@@ -118,6 +118,7 @@ public class Constants {
     public static final String PRIORITY_PREGNANCY = "priorityPregnancy";
     public static final String MISCARRIAGE = "miscarriageOrStillbirth";
     public static final String PLACE_OF_DELIVERY = "placeOfDelivery";
+    public static final String OTHER_PLACE_OF_DELIVERY = "otherPlaceOfDelivery";
     public static final String EATS_4GROUP_IRON_VITA_RICH_FOODS = "eats4GroupIronAndVitaminARichFoods";
     public static final String GESTATIONAL_AGE = "gestationalAge";
     public static final String BIRTH_PLAN_MADE = "birthPlanMade";

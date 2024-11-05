@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
+import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
@@ -22,6 +23,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
@@ -560,5 +562,15 @@ public class MedicalReviewController {
     @PutMapping("/patient-psychology/update")
     PsychologyDTO updatePsychology(@RequestBody PsychologyDTO request) {
         return generalMedicalReviewService.savePatientPsychology(request);
+    }
+
+    /**
+     * Gets patient lifestyle details
+     *
+     * @param request
+     */
+    @PostMapping("/patient-lifestyle-details")
+    List<LifestyleResponseDTO> getPatientLifestyleDetails(@RequestBody RequestDTO request) {
+        return ncdMedicalReviewService.getPatientLifestyle(request);
     }
 }

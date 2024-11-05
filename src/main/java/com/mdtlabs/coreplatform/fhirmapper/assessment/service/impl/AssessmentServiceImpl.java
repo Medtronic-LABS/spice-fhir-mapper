@@ -31,6 +31,8 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
+
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -1994,7 +1996,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c()))) {
                 patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
             }
-        } else if (Constants.ASSESSMENT.equals(assessmentDto.getAssessmentType())) {
+        } else if (Constants.ASSESSMENT.equals(assessmentDto.getAssessmentType()) && StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel())) {
             boolean isPregnancyAnc = Objects.isNull(assessmentDto.getPregnancyAnc()) ? false : true;
             treatmentPlanDTO.setBGDefaultFrequency(Objects.isNull(assessmentDto.getGlucoseLog()) ? Boolean.FALSE : Boolean.TRUE);
             treatmentPlanDTO.setHba1c(!Objects.isNull(assessmentDto.getGlucoseLog()) && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())

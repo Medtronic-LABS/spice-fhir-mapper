@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.coyote.BadRequestException;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleEntryComponent;
@@ -56,6 +57,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ContinuousMedicalReviewDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CurrentMedicationDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.InitialMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewMetaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
@@ -142,6 +144,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     private static final String GET_PATIENT_ASSESSMENT = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_include=Observation:derived-from";
     private static final String GET_ENCOUNTER_DETAILS = "Encounter/%s/$everything";
     private static final String GET_RELATED_PERSON = "RelatedPerson?_id=%s";
+    private static final String GET_LIFESTYLE_DETAILS = "Observation?identifier=%s|%s&subject=Patient/%s";
 
     /**
      * {@inheritDoc}
@@ -447,10 +450,10 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             Observation observation = createObservation(MetaCodeConstants.LIFESTYLE, request);
             List<ObservationComponentComponent> componentComponents = new ArrayList<>();
             for (MedicalReviewMetaDTO lifestyle : lifestyles) {
-                fhirAssessmentMapper.createObservationComponent( lifestyle.getAnswer().getValue(), 
+                fhirAssessmentMapper.createObservationComponent(lifestyle.getAnswer().getName(), 
                     lifestyle.getValue(),  componentComponents);
                 if (!StringUtils.isEmpty(lifestyle.getComments())) {
-                    observation.addNote(new Annotation().setText(lifestyle.getValue() + Constants.HIGHFIN + lifestyle.getComments()));
+                    observation.addNote(new Annotation().setText(lifestyle.getComments()).setAuthor(new StringType(lifestyle.getValue())));
                 }
             }
             observation.setComponent(componentComponents);
@@ -859,6 +862,38 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 });
             }
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public List<LifestyleResponseDTO> getPatientLifestyle(RequestDTO requestDTO) {
+        if (Objects.isNull(requestDTO.getPatientReference())) {
+            throw new SpiceValidation();
+        }
+        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(GET_LIFESTYLE_DETAILS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, MetaCodeConstants.LIFESTYLE, requestDTO.getPatientReference()));
+        List<LifestyleResponseDTO> lifestyleResponses = new ArrayList<>();
+        Map<String, String> valueComments = new HashMap<>();
+
+        if (!resultBundle.getEntry().isEmpty()) {
+            Observation observation = (Observation) resultBundle.getEntry().getFirst().getResource();
+            observation.getComponent().forEach(component -> {
+                
+                LifestyleResponseDTO lifestyleResponse = new LifestyleResponseDTO();
+                lifestyleResponse.setValue(component.getCode().getText());
+                lifestyleResponse.setLifestyle(fhirUtils.getText(component.getCode().getText()));
+                lifestyleResponses.add(lifestyleResponse);
+                
+            });
+
+            if (!observation.getNote().isEmpty()) {
+                observation.getNote().stream().forEach(note -> valueComments.put(note.getAuthorStringType().getValue(), note.getText()));
+            }
+            
+            lifestyleResponses.forEach(lifestyleResponse -> lifestyleResponse.setComments(valueComments.get(lifestyleResponse.getValue())));
+
+        }
+        return lifestyleResponses;
     }
 }
 

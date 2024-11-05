@@ -317,7 +317,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             PregnancyAncDTO pregnancyAncDTO = new PregnancyAncDTO();
             spiceConverter.setPregnancySymptomDetails(pregancyObservation, pregnancyAncDTO);
             lastMenstrualDate = pregnancyAncDTO.getLastMenstrualPeriodDate();
-            boolean isDangerSymptom = pregnancyAncDTO.getPregnancySymptoms().isEmpty();
+            boolean isDangerSymptom = !pregnancyAncDTO.getPregnancySymptoms().isEmpty();
 
             if (Objects.nonNull(lastMenstrualDate)) {
                 int gestationalWeeks = DateUtil.getWeeks(lastMenstrualDate);

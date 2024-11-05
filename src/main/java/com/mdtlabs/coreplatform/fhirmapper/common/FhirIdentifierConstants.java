@@ -59,8 +59,10 @@ public class FhirIdentifierConstants {
             "-medicalreview-status");
     public static final String IDENTITY_TYPE_NATIONAL_ID =  StringUtil.concatString(BASE_URL, "national-id");
     public static final String MENTAL_HEALTH_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mental-health");
+    public static final String HIV_SYSTEM_URL = StringUtil.concatString(BASE_URL, "hiv");
     public static final String PATIENT_REFERRAL_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "is-patient",
             "-referred");
+    public static final String PATIENT_RISK_LEVEL_URL = StringUtil.concatString(BASE_URL, "risk-level");
 
     //confirm-diagnosis
     public static final String PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL = "http://mdtlabs.org/patient-diagnosis-ncd";

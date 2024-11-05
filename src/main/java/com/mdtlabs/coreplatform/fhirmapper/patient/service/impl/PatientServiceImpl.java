@@ -25,6 +25,7 @@ import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
@@ -32,7 +33,6 @@ import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
-import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
@@ -64,6 +64,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
@@ -675,6 +677,62 @@ public class PatientServiceImpl implements PatientService {
         }
         patientDetail.put(String.valueOf(ResourceType.Patient), url);
         return patientDetail;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public EnrollmentResponseDTO updatePatient(EnrollmentRequestDTO enrollmentRequestDto) {
+        Bundle transcationBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Bundle bundle = null;
+        EnrollmentResponseDTO enrollmentResponseDTO = new EnrollmentResponseDTO();
+        if (!Objects.isNull(enrollmentRequestDto.getId())) {
+            bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE,
+                    enrollmentRequestDto.getId()));
+        }
+        if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
+            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+            patientConverter.mapPatient(patient, enrollmentRequestDto,"FROM_UPDATE_PATIENT");
+            updateCoverage(patient, enrollmentRequestDto, transcationBundle);
+            fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
+                    patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
+                    Bundle.HTTPVerb.PUT, patient, transcationBundle, enrollmentRequestDto.getProvenance()
+            );
+            if (patient.getIdentifier().stream().anyMatch(patientIdentifier -> Objects.equals(patientIdentifier.getValue(),
+                    Constants.ENROLLED))) {
+                bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID,
+                        fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference())));
+                RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
+                patientConverter.mapRelatedPerson(relatedPerson, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
+                fhirUtils.setBundle(
+                        StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH,
+                                relatedPerson.getIdPart()),
+                        StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
+                        Bundle.HTTPVerb.PUT, relatedPerson, transcationBundle, enrollmentRequestDto.getProvenance()
+                );
+            }
+            ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
+                    restApiUtil.constructRequestEntity(transcationBundle));
+            patientConverter.convertToEnrollmentResponseDTO(patient, enrollmentResponseDTO);
+        }
+        return enrollmentResponseDTO;
+    }
+
+    public void updateCoverage(Patient patient, EnrollmentRequestDTO enrollmentRequestDTO, Bundle transactionBundle) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.COVERAGE_BY_PATIENT_PARAMS,
+                patient.getIdPart()));
+        if ( !Objects.isNull(bundle) && !bundle.getEntry().isEmpty() ) {
+            Coverage coverage =  (Coverage) bundle.getEntry().getFirst().getResource();
+            String url = StringUtil.concatString(String.valueOf(ResourceType.Coverage), Constants.FORWARD_SLASH,
+                    coverage.getIdPart());
+            coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
+            coverage.setSubscriberId(enrollmentRequestDTO.getBioData().getInsuranceId());
+            coverage.setType(fhirUtils.createCodeableConcept(enrollmentRequestDTO.getBioData().getInsuranceType()));
+            coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                    Constants.FORWARD_SLASH, patient.getIdPart())));
+            fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, coverage, transactionBundle,
+                    enrollmentRequestDTO.getProvenance());
+        }
     }
 
     /**
@@ -1859,21 +1917,15 @@ public class PatientServiceImpl implements PatientService {
      */
     private String concatFilterSort(String url, PatientRequestDTO requestDTO) {
         if ((Objects.nonNull(requestDTO.getFilter())
-                && (Objects.nonNull(requestDTO.getFilter().getIsRedRiskPatient())
-                || Objects.nonNull(requestDTO.getFilter().getCvdRiskLevel())))
+                && (Objects.nonNull(requestDTO.getFilter().getCvdRiskLevel())))
                 || (Objects.nonNull(requestDTO.getSort())
                 && (Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBp())
-                || Boolean.TRUE.equals(requestDTO.getSort().getIsRedRisk())
                 || Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBg())))) {
             url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Observation.toString());
             url = replaceSearchParams(url);
             url = StringUtil.concatString(url, Constants.AND,
                     Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL, ResourceType.Observation.toString(),
                     Constants.COLON, Constants.SP_RELATED_PERSON);
-            if (Boolean.TRUE.equals(requestDTO.getFilter().getIsRedRiskPatient())) {
-                url = StringUtil.concatString(url, Constants.AND, Constants.SP_RISK, Constants.EQUAL_SYMBOL,
-                        Constants.RED_RISK);
-            }
             if (Objects.nonNull(requestDTO.getFilter().getCvdRiskLevel())) {
                 url = StringUtil.concatString(url,
                         Constants.AND,
@@ -1882,10 +1934,7 @@ public class PatientServiceImpl implements PatientService {
                         requestDTO.getFilter().getCvdRiskLevel());
             }
             if (Objects.nonNull(requestDTO.getSort())) {
-                if (Boolean.TRUE.equals(requestDTO.getSort().getIsRedRisk())) {
-                    url = StringUtil.concatString(url, Constants.AND,
-                            Constants.PARAM_SORT_DESC, Constants.EQUAL_SYMBOL, Constants.SP_RISK);
-                } else if (Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBg())) {
+                if (Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBg())) {
                     url = StringUtil.concatString(url, Constants.AND,
                             Constants.PARAM_SORT_DESC, Constants.EQUAL_SYMBOL, Constants.SP_BLOOD_GLUCOSE);
                 } else if (Boolean.TRUE.equals(requestDTO.getSort().getIsHighLowBp())) {
@@ -2001,7 +2050,7 @@ public class PatientServiceImpl implements PatientService {
                                 Constants.QUESTION_MARK, RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE),
                                 Constants.AND, Constants.SP_LIST_PATIENT_REGISTRATION, Constants.EQUAL_SYMBOL,
                         requestDTO.getSiteId(),
-                        Constants.AND, Constants.PARAM_SORT_DESC, Constants.EQUAL_SYMBOL,
+                        Constants.AND, Constants.PARAM_SORT, Constants.EQUAL_SYMBOL, Constants.HYPHEN,
                         Constants.PARAM_LASTUPDATED);
         if (Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(requestDTO.getType())) {
             url = constructUrlForNutrition(url);
@@ -2041,14 +2090,29 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         if (Objects.nonNull(requestDTO.getFilter()) || Objects.nonNull(requestDTO.getSort())) {
-            if (Constants.NOT_ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
-                url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
-                        StringUtil.concatString(Constants.SP_PATIENT_REFERRED, Constants.EQUAL_SYMBOL,
-                                Constants.YES, Constants.AND, Patient.SP_ORGANIZATION));
-            } else if (Constants.ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
-                url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
-                        StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
-                                Constants.ENROLLED, Constants.AND, Patient.SP_ORGANIZATION));
+            if (Objects.nonNull(requestDTO.getFilter())) {
+                if (Constants.NOT_ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
+                    url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
+                            StringUtil.concatString(Constants.SP_PATIENT_REFERRED, Constants.EQUAL_SYMBOL,
+                                    Constants.YES, Constants.AND, Patient.SP_ORGANIZATION));
+                } else if (Constants.ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
+                    url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
+                            StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
+                                    Constants.ENROLLED, Constants.AND, Patient.SP_ORGANIZATION));
+                }
+                if (Boolean.TRUE.equals(requestDTO.getFilter().getIsRedRiskPatient())) {
+                    url = StringUtil.concatString(url, Constants.AND,
+                            Constants.SP_RISK_LEVEL, Constants.EQUAL_SYMBOL, Constants.HIGH);
+                }
+            }
+            if (Objects.nonNull(requestDTO.getSort())) {
+                if (Boolean.TRUE.equals(requestDTO.getSort().getIsRedRisk())) {
+                    url = url.replace(StringUtil.concatString(Constants.PARAM_SORT, Constants.EQUAL_SYMBOL,
+                            Constants.HYPHEN,
+                                    Constants.PARAM_LASTUPDATED), StringUtil.concatString(Constants.PARAM_SORT,
+                            Constants.EQUAL_SYMBOL, Constants.SP_RISK_LEVEL, Constants.COMMA, Constants.HYPHEN,
+                                    Constants.PARAM_LASTUPDATED));
+                }
             }
             url = concatFilterSort(url, requestDTO);
         }
@@ -2186,7 +2250,9 @@ public class PatientServiceImpl implements PatientService {
 
     private ConfirmDiagnosisDTO addMentalHealthDetails(PatientDetailsDTO patientDetailsDTO, ConfirmDiagnosisDTO confirmDiagnosisDTO) {
         List<String> mentalLevels = new ArrayList<>();
-        if (Objects.isNull(confirmDiagnosisDTO) || (!Objects.isNull(confirmDiagnosisDTO) && Objects.isNull(confirmDiagnosisDTO.getMentalHealthLevels()))) {
+        if (Objects.isNull(confirmDiagnosisDTO) || (Objects.nonNull(confirmDiagnosisDTO)
+                && (Objects.isNull(confirmDiagnosisDTO.getMentalHealthLevels())
+                || confirmDiagnosisDTO.getMentalHealthLevels().isEmpty()))) {
             if ((!Objects.isNull(patientDetailsDTO.getPhq4FirstScore()) && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4FirstScore()))) {
                 mentalLevels.add(Constants.GAD7);
             }
@@ -2194,11 +2260,10 @@ public class PatientServiceImpl implements PatientService {
                 mentalLevels.add(Constants.PHQ9);
             }
         }
-        if (Objects.isNull(confirmDiagnosisDTO)) {
-            new ConfirmDiagnosisDTO().setMentalHealthLevels(mentalLevels);
-        } else {
-            confirmDiagnosisDTO.setMentalHealthLevels(mentalLevels);
+        if(mentalLevels.isEmpty()) {
+            mentalLevels.add(Constants.PHQ4);
         }
+        patientDetailsDTO.setMentalHealthLevels(mentalLevels);
         return confirmDiagnosisDTO;
     }
 
@@ -2219,8 +2284,6 @@ public class PatientServiceImpl implements PatientService {
                         searchPersonDetailsDTO.setRelatedPerson(relatedPersonResource);
                     } else if (resource instanceof Observation observationResource) {
                         spiceConverter.setObservationDetails(observationResource, searchPersonDetailsDTO);
-                    } else if (resource instanceof QuestionnaireResponse questionnaireResponseResource) {
-                        spiceConverter.setMentalHealthDetails(questionnaireResponseResource, searchPersonDetailsDTO);
                     } else if (resource instanceof Patient patientResource) {
                         searchPersonDetailsDTO.setPatient(patientResource);
                     }

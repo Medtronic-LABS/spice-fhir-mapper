@@ -24,7 +24,8 @@ public class BpLogDTO {
     private String bmiCategory;
     private Double temperature;
     private String cvdRiskLevel;
-    private Integer cvdRiskScore;
+    private String cvdRiskScore;
+    private String cvdRiskScoreDisplay;
     private Boolean isRegularSmoker;
     private String type;
     private String patientId;

@@ -33,9 +33,9 @@ public class FhirConstants {
     public static final String SUBSTANCE_ABUSE_IDENTIFIER_URL = "urn:uuid:substance-abuse";
     public static final String REFERRAL_TICKER_IDENTIFIER_URL = "urn:uuid:referral-ticket";
     public static final String REGULAR_SMOKER_IDENTIFIER_URL = "urn:uuid:regular-smoker";
-    public static final String RISK_DETAILS_IDENTIFIER_URL = "urn:uuid:risk-details";
-    public static final String VITAL_RISK_DETAILS_IDENTIFIER_URL = "urn:uuid:vital-risk-details";
     public static final String VITAL_SIGNS_IDENTIFIER_URL = "urn:uuid:vital-signs";
+    public static final String MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL = "urn:uuid:mental-health-observation";
+    public static final String RED_RISK_OBSERVATION_IDENTIFIER_URL = "urn:uuid:red-risk-observation";
     public static final String LOCATION_IDENTIFIER_URL = "urn:uuid:location";
     public static final String QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:questionnaire-response";
     public static final String SYMPTOM_IDENTIFIER_URL = "urn:uuid:symptom";
@@ -48,6 +48,8 @@ public class FhirConstants {
     public static final String PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq4-questionnaire-response";
     public static final String PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq9-questionnaire-response";
     public static final String GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:gad7-questionnaire-response";
+    public static final String HIV_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:hiv-questionnaire-response";
+
 
     // resource type
     public static final String PATIENT = "Patient";
@@ -76,9 +78,10 @@ public class FhirConstants {
     public static final String VITAL_SIGNS_IDENTIFIER = "vitalsigns";
     public static final String VITAL_RISK_DETAILS = "Vital Risk Details";
     public static final String SYMPTOM = "Symptom";
-    public static final String COMPLIANCE = "compliance";
+    public static final String COMPLIANCE = "Compliance";
     public static final String CONDITION = "Condition";
     public static final String PATIENT_SYMPTOM = "Patient Symptom";
+    public static final String ORGANIZATION = "Organization";
 
     //ORG Urls
     public static final String UNIT_SOFT_MEASURE_ORG_URL = "http://unitsofmeasure.org";
@@ -106,6 +109,8 @@ public class FhirConstants {
     public static final String SCREENED = "SCREENED";
     public static final String SCREENING = "screening";
     public static final String ENROLLED = "ENROLLED";
+    public static final String ASSESSED = "ASSESSED";
+    public static final String MEDICAL_REVIEWED = "MEDICAL_REVIEWED";
     public static final String CVD_RISK_LEVEL = "cvdRiskLevel";
     public static final String CVD_RISK_SCORE_DISPLAY = "cvdRiskScoreDisplay";
     public static final String CVD_RISK_SCORE = "cvdRiskScore";
@@ -113,6 +118,8 @@ public class FhirConstants {
     public static final String PHQ9_RISK_LEVEL = "phq9RiskLevel";
     public static final String GAD7_RISK_LEVEL = "gad7RiskLevel";
     public static final String PHQ4_SCORE = "phq4Score";
+    public static final String PHQ9_SCORE = "phq9Score";
+    public static final String GAD7_SCORE = "gad7Score";
     public static final String PHQ4_FIRST_SCORE = "phq4FirstScore";
     public static final String PHQ4_SECOND_SCORE = "phq4SecondScore";
     public static final String RISK_LEVEL = "riskLevel";
@@ -135,11 +142,14 @@ public class FhirConstants {
     public static final String MENTAL_HEALTH_CONDITION = "mentalHealth";
     public static final String SUBSTANCE_DISORDER_CONDITION = "substanceDisorder";
     public static final String MENTAL_HEALTH = "Mental Health";
-    public static final String DEPRESSION = "Mental Health";
-    public static final String ANXIETY = "Anxiety";
+    public static final String DEPRESSION = "depression";
+    public static final String ANXIETY = "anxiety";
     public static final String GAD7 = "GAD7";
     public static final String PHQ9 = "PHQ9";
 
+    // extension url
+    public static final String EDUCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/patientEducationLevel";
+    public static final String ENROLLED_AT_EXTENSION_URL = "http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt";
 
     public static final Map<String, String> CONFIRM_DIAGNOSIS_TYPE_MAP = Map.of(Constants.NCD, Constants.NCD,
             Constants.MENTAL_HEALTH, Constants.MENTAL_HEALTH, Constants.MATERNAL_HEALTH, Constants.MATERNAL_HEALTH,

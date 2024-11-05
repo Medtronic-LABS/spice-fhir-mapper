@@ -73,8 +73,10 @@ public class BloodGlucoseConverter {
                     .setDisplay(glucoseLogDTO.getGlucoseType());
         }
         Quantity glucoseQuantity = new Quantity();
-        glucoseQuantity.setValue(glucoseLogDTO.getGlucoseValue());
-        glucoseQuantity.setUnit(glucoseLogDTO.getGlucoseUnit());
+        if (Objects.nonNull(glucoseLogDTO.getGlucoseValue())) {
+            glucoseQuantity.setValue(glucoseLogDTO.getGlucoseValue());
+            glucoseQuantity.setUnit(glucoseLogDTO.getGlucoseUnit());
+        }
         glucoseLogObservation.setValue(glucoseQuantity);
         setHba1cComponent(glucoseLogDTO, glucoseLogObservation);
         if (Objects.nonNull(glucoseLogDTO.getGlucoseDateTime())) {
@@ -191,7 +193,8 @@ public class BloodGlucoseConverter {
                 glucoseLogDTO.setGlucoseType(coding.getDisplay());
             }
         }
-        if (Objects.nonNull(observation.getValueQuantity())) {
+        if (Objects.nonNull(observation.getValueQuantity())
+                && Objects.nonNull(observation.getValueQuantity().getValue())) {
             glucoseLogDTO.setGlucoseUnit(observation.getValueQuantity().getUnit());
             glucoseLogDTO.setGlucoseValue(Double.parseDouble(observation.getValueQuantity().getValue().toString()));
         }

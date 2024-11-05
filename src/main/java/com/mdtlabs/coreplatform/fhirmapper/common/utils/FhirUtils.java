@@ -2,11 +2,13 @@ package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import ca.uhn.fhir.context.FhirContext;
@@ -15,13 +17,12 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 import ca.uhn.fhir.validation.FhirValidator;
 import ca.uhn.fhir.validation.ValidationResult;
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
@@ -31,6 +32,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import static java.util.Objects.nonNull;
+
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
@@ -39,8 +42,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.MetaCodeDetailsRepository;
-
-import static java.util.Objects.nonNull;
 
 /**
  * <p>
@@ -532,5 +533,43 @@ public class FhirUtils {
 
     public Reference getReferenceUrl(ResourceType resourceType, String id) {
         return new Reference(StringUtil.concatString(String.valueOf(resourceType), Constants.FORWARD_SLASH, id));
+    }
+
+    /**
+     * Gets Oldest Encounter from a bundle.
+     * <p>
+     * This method retrieves the earliest Encounter resource from the provided bundle by examining the Encounter periods
+     * and selecting the one with the earliest start date. It assumes that the bundle contains a collection of Encounter
+     * resources and compares each Encounter’s period.start to determine which one occurred first. The method returns
+     * this Encounter resource as the earliest documented encounter from the bundle.
+     * </p>
+     *
+     * @param encounterBundle {@link Bundle} - Bundle with encounter details
+     * @return The {@link Encounter} is the earliest documented encounter.
+     */
+    public Encounter getOldestEncounter(Bundle encounterBundle) {
+        Optional<Bundle.BundleEntryComponent> earliestEncounter = encounterBundle.getEntry().stream()
+                .min(Comparator.comparing(encounter -> ((Encounter) encounter.getResource()).getPeriod().getStart()));
+        return earliestEncounter.map(bundleEntryComponent -> (Encounter) bundleEntryComponent.getResource())
+                .orElse(null);
+
+    }
+
+    /**
+     * Gets a Related person's ID from Encounter resource.
+     * <p>
+     * This method extracts the ID of a RelatedPerson associated with a specific Encounter resource. It navigates
+     * through the Encounter resource’s participant or subject fields, depending on how the RelatedPerson is linked
+     * within the Encounter, to locate the reference to the RelatedPerson resource. Once the reference is found, it
+     * parses the ID from the reference URL, isolating the unique identifier of the RelatedPerson associated with the
+     * Encounter.
+     * </p>
+     *
+     * @param encounter {@link Encounter} - encounter resource
+     * @return {@link String} of Releted person ID from Encounter.
+     */
+    public String getRelatedPersonIdFromEncounter(Encounter encounter) {
+        String stringId = encounter.getParticipant().getFirst().getIndividual().getReference();
+        return Objects.nonNull(stringId) && !stringId.isBlank() ? getIdFromReference(stringId) : null;
     }
 }

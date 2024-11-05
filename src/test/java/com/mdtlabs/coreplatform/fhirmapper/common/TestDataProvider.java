@@ -7,12 +7,15 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
@@ -375,7 +378,6 @@ public class TestDataProvider {
      */
     public static GlucoseLogDTO  getDiabetesSymptoms() {
         GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
-        glucoseLogDTO.setGlucose(TestConstants.ONE);
         glucoseLogDTO.setHba1c(TestConstants.ONE.doubleValue());
         glucoseLogDTO.setGlucoseUnit(TestConstants.TEXT);
         glucoseLogDTO.setGlucoseType(TestConstants.TEXT);
@@ -1236,7 +1238,26 @@ public class TestDataProvider {
        screeningLogRequestDTO.setCategory(TestConstants.TEXT);
        screeningLogRequestDTO.setUserId(TestConstants.ONE);
        screeningLogRequestDTO.setReferredReasons(List.of(TestConstants.TEXT));
-       return  screeningLogRequestDTO;
+        screeningLogRequestDTO.setGeneralHealth(getHiv());
+        screeningLogRequestDTO.setHivHistory(getHiv());
+        screeningLogRequestDTO.setHivRiskBehaviours(getHiv());
+        screeningLogRequestDTO.setStdScreening(getHiv());
+        screeningLogRequestDTO.setTbSymptoms(getHiv());
+        return  screeningLogRequestDTO;
+    }
+
+    /**
+     * Retrieves a map of HIV-related key-value pairs.
+     * This method is intended to provide predefined HIV-related information or configurations,
+     * which can be used throughout the application for consistency and reference.
+     *
+     * @return a Map<String, String> containing HIV-related keys and their corresponding values.
+     *         This map can include various identifiers, codes, or descriptions relevant to HIV.
+     */
+    public static Map<String, String> getHiv() {
+        Map<String, String> hiv = new HashMap<>();
+        hiv.put(MetaCodeConstants.FEELING_NERVOUS_ANXIOUS_OR_ON_EDGE, TestConstants.YES);
+        return hiv;
     }
 
     public static RiskDetailsRequestDTO getRiskDetailsRequest() {
@@ -1262,6 +1283,17 @@ public class TestDataProvider {
         } catch (JsonProcessingException exception) {
             return null;
         }
+    }
+
+    public static Map<String, String> getCvdRiskDetails() {
+        Map<String, String> cvdRiskDetails = new HashMap<>();
+         cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE,
+                    TestConstants.TEXT);
+         cvdRiskDetails.put(FhirConstants.CVD_RISK_LEVEL,
+                 TestConstants.TEXT);
+         cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE_DISPLAY,
+                 TestConstants.TEXT);
+         return cvdRiskDetails;
     }
 
     public static List<ComplianceDTO> getComplianceList() {
@@ -1672,7 +1704,7 @@ public class TestDataProvider {
         SearchPersonDetailsDTO personDetailsDTO = new SearchPersonDetailsDTO();
         personDetailsDTO.setPatient(getPatient());
         personDetailsDTO.setRelatedPerson(getFhirRelatedPerson());
-        personDetailsDTO.setRiskDetailsObservation(getRiskDetailsObservation());
+        personDetailsDTO.setMentalHealthObservation(getMentalHealthObservation());
         personDetailsDTO.setSubstanceAbuseObservation(getSubstanceAbuseObservation());
         personDetailsDTO.setSuicideScreenerObservation(getSuicideScreenerObservation());
         personDetailsDTO.setRegularSmokerObservation(getRegularSmokerObservation());
@@ -1710,8 +1742,8 @@ public class TestDataProvider {
         return getObservation(getRegularSmokerObservationJsonString());
     }
 
-    public static Observation getRiskDetailsObservation() {
-        return getObservation(getRiskDetailsObservationJsonString());
+    public static Observation getMentalHealthObservation() {
+        return getObservation(getMentalHealthObservationJsonString());
     }
 
     public static Observation getSubstanceAbuseObservation() {
@@ -1793,8 +1825,8 @@ public class TestDataProvider {
         return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Regular Smoker</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"83539-7\",\"display\":\"Cardiology Risk assessment and screening note\"}],\"text\":\"riskDetails\"}, \"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}]}";
     }
 
-    public static String getRiskDetailsObservationJsonString() {
-        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Risk Details</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"83539-7\",\"display\":\"Cardiology Risk assessment and screening note\"}],\"text\":\"riskDetails\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"component\":[{\"code\":{\"text\":\"cvdRiskLevel\"},\"valueString\":\"Low risk\"},{\"code\":{\"text\":\"cvdRiskScore\"},\"valueString\":\"4.0\"},{\"code\":{\"text\":\"cvdRiskScoreDisplay\"},\"valueString\":\"4% - Low risk\"},{\"code\":{\"text\":\"phq4RiskLevel\"},\"valueString\":\"Normal\"}]}";
+    public static String getMentalHealthObservationJsonString() {
+        return "{\"resourceType\":\"Observation\",\"text\":{\"status\":\"generated\",\"div\":\"<div xmlns=\\\"http://www.w3.org/1999/xhtml\\\">Mental Health Details</div>\"},\"status\":\"final\",\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"83539-7\",\"display\":\"Cardiology Risk assessment and screening note\"}],\"text\":\"riskDetails\"},\"subject\":{\"reference\":\"Patient/2682\"},\"encounter\":{\"reference\":\"Encounter/2698\"},\"effectiveDateTime\":\"2024-08-26T13:48:14+00:00\",\"performer\":[{\"reference\":\"RelatedPerson/2684\"}],\"component\":[{\"code\":{\"text\":\"cvdRiskLevel\"},\"valueString\":\"Low risk\"},{\"code\":{\"text\":\"cvdRiskScore\"},\"valueString\":\"4.0\"},{\"code\":{\"text\":\"cvdRiskScoreDisplay\"},\"valueString\":\"4% - Low risk\"},{\"code\":{\"text\":\"phq4RiskLevel\"},\"valueString\":\"Normal\"}]}";
     }
 
     public static String getSubstanceAbuseObservationJsonString() {
@@ -1970,8 +2002,6 @@ public class TestDataProvider {
         patientNutritionLifestyle.setViewed(Boolean.TRUE);
         patientNutritionLifestyle.setProvenance(getProvenance());
         patientNutritionLifestyle.setMemberReference("RelatedPerson/1");
-        patientNutritionLifestyle.setRoleName("NUTRITIONIST");
-
         return patientNutritionLifestyle;
     }
     public static LabTestDTO getLabTestDTO() {

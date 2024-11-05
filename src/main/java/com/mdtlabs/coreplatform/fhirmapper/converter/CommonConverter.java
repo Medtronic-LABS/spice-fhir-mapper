@@ -1,21 +1,19 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+import javax.xml.bind.DatatypeConverter;
 
 import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
@@ -26,6 +24,7 @@ import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Narrative;
 import org.hl7.fhir.r4.model.Observation;
@@ -39,21 +38,23 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
-import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-
-import javax.xml.bind.DatatypeConverter;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 /**
  * <p>
@@ -71,9 +72,12 @@ public class CommonConverter {
     
     private final FhirUtils fhirUtils;
 
+    private final RestApiUtil restApiUtil;
+
     @Autowired
-    public CommonConverter(FhirUtils fhirUtils) {
+    public CommonConverter(FhirUtils fhirUtils, RestApiUtil restApiUtil) {
         this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
     }
 
     /**
@@ -567,6 +571,27 @@ public class CommonConverter {
         if (Objects.nonNull(questionnaireResponse)) {
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.QuestionnaireResponse),
                     Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    questionnaireResponse, bundle, provenanceDTO);
+        }
+    }
+
+    /**
+     * Populates a Bundle with details from a given QuestionnaireResponse, Identifier, and Provenance data.
+     * This method is used specifically for setting HIV-related questionnaire details in the provided Bundle.
+     *
+     * @param bundle the FHIR Bundle to be populated with data. This is the output where the questionnaire details will be added.
+     * @param questionnaireResponse the QuestionnaireResponse object containing responses to the HIV questionnaire.
+     *        This object holds the data that will be extracted and placed into the bundle.
+     * @param identifier a String identifier that uniquely represents this specific questionnaire instance, used for tracking or referencing purposes.
+     * @param provenanceDTO a ProvenanceDTO object that holds information about the origin, authorship, or source of the questionnaire data.
+     *        This is used to provide traceability and context for the information being bundled.
+     */
+    public void setHIVQuestionnarieDetailsInBundle(Bundle bundle,
+                                                QuestionnaireResponse questionnaireResponse,
+                                                String identifier, ProvenanceDTO provenanceDTO) {
+        if (Objects.nonNull(questionnaireResponse)) {
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.QuestionnaireResponse),
+                            Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
                     questionnaireResponse, bundle, provenanceDTO);
         }
     }
@@ -1084,22 +1109,40 @@ public class CommonConverter {
     }
 
     /**
-     * Creates risk level observation.
+     * <p>
+     * Creates patient red risk observation based on provided risk level and risk message.
+     * </p>
      *
-     * @param riskLevel
-     * @param encounterReference
-     * @param patientReference
-     * @param memberReference
-     * @return
+     * @param riskLevel          The patient red risk level
+     * @param riskMessage        The patient red risk message
+     * @param memberReference    The Fhir related person reference
+     * @return Created FHIR Observation entity
      */
-    public Observation createRiskLevelObservation(String riskLevel, String encounterReference, String patientReference, String memberReference) {
-        Observation riskObservation = new Observation();
-        riskObservation.setStatus(Observation.ObservationStatus.FINAL);
-        riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_LEVEL));
-        riskObservation.setValue(fhirUtils.setCodes(riskLevel));
-        riskObservation.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter, encounterReference));
-        riskObservation.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
-        riskObservation.addPerformer(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
+    public Observation createRiskLevelObservation(String riskLevel, String riskMessage, String memberReference) {
+        Observation riskObservation = null;
+        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_RED_RISK_DETAILS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + Constants.VERTICAL_BAR + MetaCodeConstants.RED_RISK, memberReference));
+        if (!resultBundle.getEntry().isEmpty()) {
+            riskObservation = (Observation) resultBundle.getEntry().getFirst().getResource();
+            riskObservation.setValue(new StringType(riskLevel));
+        } else {
+            riskObservation = new Observation();
+            riskObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                    .setValue(MetaCodeConstants.RED_RISK);
+            riskObservation.setStatus(Observation.ObservationStatus.FINAL);
+            riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_LEVEL));
+            riskObservation.setValue(new StringType(riskLevel));
+            riskObservation.addPerformer(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
+        }
+        if (Objects.nonNull(riskMessage)) {
+            riskObservation.setComponent(new ArrayList<>());
+            Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+            component.setCode(fhirUtils.setCodes(FhirConstants.RISK_MESSAGE));
+            component.setValue(new StringType(riskMessage));
+            riskObservation.addComponent(component);
+        }
+        this.setObservationText(riskObservation, MetaCodeConstants.RED_RISK_DETAILS);
         return riskObservation;
     }
 
@@ -1152,5 +1195,29 @@ public class CommonConverter {
                 StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
                         Constants.FORWARD_SLASH, userId)));
         return serviceRequest;
+    }
+
+    /**
+     * Updates the risk level of a patient. If the patient already has a risk level identifier, it updates the value.
+     * Otherwise, it adds a new identifier with the given risk level.
+     *
+     * @param riskLevel The new risk level to be set for the patient.
+     * @param patient The Patient object whose risk level needs to be updated.
+     */
+    public void updateRiskLevel(String riskLevel, Patient patient) {
+        boolean hasRiskIdentifier = false;
+        List<Identifier> identifiers = patient.getIdentifier();
+        for (Identifier identifier : identifiers) {
+            if (FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL.equals(identifier.getSystem())) {
+                identifier.setValue(riskLevel);
+                hasRiskIdentifier = true;
+            }
+        }
+        if (!hasRiskIdentifier) {
+            Identifier identifier = new Identifier();
+            identifier.setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL);
+            identifier.setValue(riskLevel);
+            patient.addIdentifier(identifier);
+        }
     }
 }

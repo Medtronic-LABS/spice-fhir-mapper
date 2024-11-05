@@ -1,31 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
-import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -51,28 +33,46 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
@@ -204,19 +204,19 @@ public class AssessmentServiceImpl implements AssessmentService {
         Patient patient = null;
         if (Objects.isNull(assessmentDTO.getPatientReference())) {
             patient = createPatient(assessmentDTO, patient);
-            relatedPerson.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
-                    identifier.setValue(FhirConstants.ENROLLED);
-                }
-            });
-            fhirUtils.setBundle(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()),
-                    StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
-                    Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
+            relatedPerson.setPatient(new Reference(StringUtil.concatString(ResourceType.Patient.toString(),
+                    Constants.FORWARD_SLASH, FhirConstants.PATIENT_IDENTIFIER_URL)));
         } else {
             patient = restApiUtil.getPatientById(
                     StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                             assessmentDTO.getPatientReference()));
         }
+        updatePatientStatus(relatedPerson, patient);
+        commonConverter.updateRiskLevel(assessmentDTO.getRiskLevel(), patient);
+        fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, relatedPerson.getIdPart()),
+                Constants.EMPTY_SPACE,
+                Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
+
         Location location = createLocation(assessmentDTO);
 
         Encounter encounter = encounterConverter.createEncounter(patient, relatedPerson, location,
@@ -241,10 +241,12 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation substanceAbuse = createSubstanceAbuseObservation(assessmentDTO, encounter);
         Observation symptomObservation = createSymptomObservation(assessmentDTO, encounter);
         Observation complianceObservation = createComplianceObservation(assessmentDTO, encounter);
-        Observation riskObservation = createRiskDetailsObservation(assessmentDTO, encounter);
         Observation temperatureObservation = createTemperatureObservation(assessmentDTO, encounter);
-        Map<String, QuestionnaireResponse> questionnaireResponses = mentalHealthService.createQuestionnaireResponse(assessmentDTO, patient,
-            relatedPerson, encounter, bundle, provenanceDTO);
+        Map<String, QuestionnaireResponse> questionnaireResponses = mentalHealthService.createQuestionnaireResponse(assessmentDTO,
+                patient, relatedPerson, encounter, bundle, provenanceDTO);
+        Observation mentalHealthObservation = createMentalHealthObservation(assessmentDTO, relatedPerson, questionnaireResponses);
+        Observation redRiskObservation = createRedRiskObservation(assessmentDTO, relatedPerson);
+
         commonConverter.setPatientDetailsInBundle(bundle, patient,
                 FhirConstants.PATIENT_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
@@ -269,14 +271,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, complianceObservation, FhirConstants.COMPLIANCE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
-        setObservationDetails(bundle, riskObservation, FhirConstants.RISK_DETAILS_IDENTIFIER_URL,
-                assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, temperatureObservation, FhirConstants.TEMPERATURE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setPatientRiskDetailsInBundle(redRiskObservation, mentalHealthObservation, patient,
+                null, provenanceDTO, bundle);
         commonConverter.setLocationDetailsInBundle(bundle, location,
                 FhirConstants.LOCATION_IDENTIFIER_URL, provenanceDTO);
         Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson,
-                questionnaireResponses, provenanceDTO);
+                provenanceDTO);
         commonConverter.setObservationReference(vitalSignsObservation, patient, null);
         commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
@@ -287,17 +289,71 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
+     * <p>
+     * Updates the status of the patient.
+     * </p>
+     * 
+     * @param relatedPerson The RelatedPerson object whose status needs to be updated.
+     * @param patient The Patient object whose status needs to be updated.
+     */
+    private void updatePatientStatus(RelatedPerson relatedPerson, Patient patient) {
+        if (Objects.nonNull(relatedPerson)) {
+            relatedPerson.getIdentifier().forEach(identifier -> {
+                if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && FhirConstants.SCREENED.equals(
+                        identifier.getValue())) {
+                    identifier.setValue(FhirConstants.ASSESSED);
+                }
+            });
+        }
+        if (Objects.nonNull(patient)) {
+            patient.getIdentifier().forEach(identifier -> {
+                if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && FhirConstants.SCREENED.equals(
+                        identifier.getValue())) {
+                    identifier.setValue(FhirConstants.ASSESSED);
+                }
+            });
+        }
+    }
+
+    /**
+     * <p>
+     * Sets patient mental health and red risk details in bundle
+     * </p>
+     *
+     * @param redRiskObservation          The FHIR Observation entity
+     * @param mentalHealthObservation     The FHIR Observation entity
+     * @param patient                     The FHIR Patient entity.
+     * @param relatedPerson               The FHIR RelatedPerson entity.
+     * @param provenanceDTO               The ProvenanceDTO entity to store performers information
+     * @param bundle                      The FHIR bundle entity it contains patient vital observations
+     */
+    private void setPatientRiskDetailsInBundle(Observation redRiskObservation,
+                                               Observation mentalHealthObservation,
+                                               Patient patient, RelatedPerson relatedPerson,
+                                               ProvenanceDTO provenanceDTO, Bundle bundle) {
+        if (Objects.nonNull(mentalHealthObservation)) {
+            commonConverter.setObservationReference(mentalHealthObservation, patient, relatedPerson);
+            commonConverter.setObservationDetailsInBundle(bundle, mentalHealthObservation,
+                    FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL, provenanceDTO);
+        }
+        if (Objects.nonNull(redRiskObservation)) {
+            commonConverter.setObservationReference(redRiskObservation, patient, relatedPerson);
+            commonConverter.setObservationDetailsInBundle(bundle, redRiskObservation,
+                    FhirConstants.RED_RISK_OBSERVATION_IDENTIFIER_URL, provenanceDTO);
+        }
+    }
+
+    /**
      * Process and create FHIR vital signs observation based on given
      * bundle details
      *
      * @param bundle                 The FHIR bundle entity it contains patient vital observations.
      * @param relatedPerson          The FHIR RelatedPerson entity.
-     * @param questionnaireResponses  Questionnaire response list
-     * @param provenanceDTO   The ProvenanceDTO entity to store performers information
+     * @param provenanceDTO          The ProvenanceDTO entity to store performers information
      * @return Converted FHIR Observation entity.
      */
     private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson,
-            Map<String, QuestionnaireResponse> questionnaireResponses, ProvenanceDTO provenanceDTO) {
+                                                    ProvenanceDTO provenanceDTO) {
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
         vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
         vitalSignsDTO.setProvenanceDTO(provenanceDTO);
@@ -313,40 +369,20 @@ public class AssessmentServiceImpl implements AssessmentService {
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.WEIGHT_IDENTIFIER_URL));
         vitalSignsDTO.setBmiObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.BMI_IDENTIFIER_URL));
-        vitalSignsDTO.setRiskDetailsObservation(commonConverter
-                .getObservationFromBundleByIdentifier(bundle, FhirConstants.RISK_DETAILS_IDENTIFIER_URL));
         vitalSignsDTO.setSubstanceAbuseObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL));
         vitalSignsDTO.setSuicideObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL));
         vitalSignsDTO.setPregnancyObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
-        setMentalHealthQuestionnaires(questionnaireResponses, vitalSignsDTO);
+        vitalSignsDTO.setMentalHealthObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL));
+        vitalSignsDTO.setRedRiskObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.RED_RISK_OBSERVATION_IDENTIFIER_URL));
         Observation observation = vitalSignsConverter
                 .createOrUpdateVitalSigns(vitalSignsDTO, bundle);
         commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);
         return observation;
-    }
-
-    /**
-     * <p>
-     * This methos is used to set mental health questionnaire entity.
-     * </p>
-     *
-     * @param questionnaireResponses {@link Map} - A collection of questionnaireResponse.
-     * @param vitalSignsDTO          {@link VitalSignsDTO} - Vital Signs entity
-     */
-    private static void setMentalHealthQuestionnaires(Map<String, QuestionnaireResponse> questionnaireResponses,
-            VitalSignsDTO vitalSignsDTO) {
-        if (questionnaireResponses.containsKey(Constants.PHQ4)) {
-            vitalSignsDTO.setPhq4(questionnaireResponses.get(Constants.PHQ4));
-        }
-        if (questionnaireResponses.containsKey(Constants.PHQ9)) {
-            vitalSignsDTO.setPhq9(questionnaireResponses.get(Constants.PHQ9));
-        }
-        if (questionnaireResponses.containsKey(Constants.GAD7)) {
-            vitalSignsDTO.setGad7(questionnaireResponses.get(Constants.GAD7));
-        }
     }
 
     /**
@@ -376,39 +412,48 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     /**
      * <p>
-     * Process and create FHIR patient risk details observation based on given
+     * Create patient red risk observation based on given
      * assessment details
      * </p>
      *
-     * @param assessmentDTO The assessment details
-     * @param encounter     The FHIR Encounter entity
+     * @param assessmentDTO            The patient assessment details
+     * @param relatedPerson            The Fhir RelatedPerson entity
+     *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createRiskDetailsObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
-        RiskDetailsRequestDTO riskDetailsRequestDTO = new RiskDetailsRequestDTO();
+    private Observation createRedRiskObservation(AssessmentDTO assessmentDTO,
+                                                 RelatedPerson relatedPerson) {
+        Observation redRiskObservation = null;
+        if (Objects.nonNull(assessmentDTO.getRiskLevel())) {
+            redRiskObservation = commonConverter.createRiskLevelObservation(assessmentDTO.getRiskLevel(),
+                    assessmentDTO.getRiskMessage(), relatedPerson.getIdPart());
+        }
+        return redRiskObservation;
+    }
+
+    /**
+     * <p>
+     * Create patient mental health observation based on given
+     * assessment details
+     * </p>
+     *
+     * @param assessmentDTO            The patient assessment details
+     * @param relatedPerson            The Fhir RelatedPerson entity
+     * @param questionnaireResponses   The Map of Fhir QuestionnaireResponse entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    private Observation createMentalHealthObservation(AssessmentDTO assessmentDTO,
+                                                      RelatedPerson relatedPerson,
+                                                      Map<String, QuestionnaireResponse> questionnaireResponses) {
+        MentalHealthObservationDTO mentalHealthObservationDTO = new MentalHealthObservationDTO();
+        Map<String, String> mentalHealthRiskDetails = new HashMap<>();
         Observation observation = null;
 
-        if (Objects.nonNull(assessmentDTO.getRiskLevel())) {
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_LEVEL, assessmentDTO.getRiskLevel());
-        }
-        if (Objects.nonNull(assessmentDTO.getRiskMessage()) && !StringUtil.isBlank(assessmentDTO.getRiskMessage())) {
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.RISK_MESSAGE, assessmentDTO.getRiskMessage());
-        }
-        if (Objects.nonNull(assessmentDTO.getCvdRiskScore())) {
-            riskDetailsRequestDTO.getRiskDetails()
-                    .put(FhirConstants.CVD_RISK_SCORE, String.valueOf(assessmentDTO.getCvdRiskScore()));
-        }
-        if (Objects.nonNull(assessmentDTO.getCvdRiskLevel())) {
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.CVD_RISK_LEVEL, assessmentDTO.getCvdRiskLevel());
-        }
-        if (Objects.nonNull(assessmentDTO.getCvdRiskScoreDisplay())) {
-            riskDetailsRequestDTO.getRiskDetails()
-                    .put(FhirConstants.CVD_RISK_SCORE_DISPLAY, assessmentDTO.getCvdRiskScoreDisplay());
-        }
         if (Objects.nonNull(assessmentDTO.getPhq4())) {
-            riskDetailsRequestDTO.getRiskDetails()
+            mentalHealthRiskDetails
                     .put(FhirConstants.PHQ4_RISK_LEVEL, assessmentDTO.getPhq4().getRiskLevel());
-            riskDetailsRequestDTO.getRiskDetails().put(FhirConstants.PHQ4_SCORE,
+            mentalHealthRiskDetails.put(FhirConstants.PHQ4_SCORE,
                     String.valueOf(assessmentDTO.getPhq4().getScore()));
             if (!Objects.isNull(assessmentDTO.getPhq4().getMentalHealthDetails())) {
                 for (MentalHealthDetailsDTO mentalHealthDetails : assessmentDTO.getPhq4().getMentalHealthDetails()) {
@@ -423,20 +468,24 @@ public class AssessmentServiceImpl implements AssessmentService {
             }
         }
         if (Objects.nonNull(assessmentDTO.getPhq9())) {
-            riskDetailsRequestDTO.getRiskDetails()
+            mentalHealthRiskDetails
                     .put(FhirConstants.PHQ9_RISK_LEVEL, assessmentDTO.getPhq9().getRiskLevel());
+            mentalHealthRiskDetails.put(FhirConstants.PHQ9_SCORE,
+                    String.valueOf(assessmentDTO.getPhq9().getScore()));
         }
         if (Objects.nonNull(assessmentDTO.getGad7())) {
-            riskDetailsRequestDTO.getRiskDetails()
+            mentalHealthRiskDetails
                     .put(FhirConstants.GAD7_RISK_LEVEL, assessmentDTO.getGad7().getRiskLevel());
+            mentalHealthRiskDetails.put(FhirConstants.GAD7_SCORE,
+                    String.valueOf(assessmentDTO.getGad7().getScore()));
         }
-        if (!riskDetailsRequestDTO.getRiskDetails().isEmpty()) {
-            observation = commonConverter.createRiskDetailsObservation(riskDetailsRequestDTO,
-                    assessmentDTO.getAssessmentTakenOn(), MetaCodeConstants.RISK_DETAILS_KEY);
-            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
-            commonConverter.setObservationText(observation, MetaCodeConstants.RISK_DETAILS);
+        if (!mentalHealthRiskDetails.isEmpty()) {
+            mentalHealthObservationDTO.setMentalRiskDetails(mentalHealthRiskDetails);
+            mentalHealthObservationDTO.setRelatedPersonId(relatedPerson.getIdPart());
+            mentalHealthObservationDTO.setQuestionnaireResponses(questionnaireResponses);
+            observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO);
         }
-        return observation;
+        return  observation;
     }
 
     /**
@@ -535,15 +584,16 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @return {@link Observation} Converted FHIR Observation entity.
      */
     private Patient createPatient(AssessmentDTO assessmentDTO, Patient patient) {
-        if (Boolean.TRUE.equals(assessmentDTO.getIsReferAssessment())) {
-            patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
-                    assessmentDTO.getBioMetrics(), assessmentDTO.getDateOfBirth());
-            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                    .setValue(FhirConstants.ENROLLED);
-            patient.setManagingOrganization(new
-                    Reference(String.format(FhirConstants.ORGANIZATION_ID,
-                    assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
-        }
+        patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
+                assessmentDTO.getBioMetrics(), assessmentDTO.getDateOfBirth());
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(FhirConstants.ASSESSED);
+        patient.setManagingOrganization(new
+                Reference(String.format(FhirConstants.ORGANIZATION_ID,
+                assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
+        patient.setLink(List.of(new Patient.PatientLinkComponent().setOther(
+                new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                        Constants.FORWARD_SLASH, assessmentDTO.getMemberReference())))));
         return patient;
     }
 
@@ -568,7 +618,6 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
     }
 
-
     /**
      * Process and create FHIR bp log observation based on given
      * assessment details
@@ -580,13 +629,27 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private Observation createBpLogObservation(AssessmentDTO assessmentDTO,
                                                Encounter encounter) {
+        Map<String, String> cvdRiskDetails = new HashMap<>();
         Observation observation =  null;
+        
         if (Objects.nonNull(assessmentDTO.getBpLog())) {
             if (Objects.isNull(assessmentDTO.getBpLog().getType())) {
                 assessmentDTO.getBpLog().setType(Constants.ASSESSMENT_TYPE_ASSESSMENT);
+                if (Objects.nonNull(assessmentDTO.getCvdRiskScore())) {
+                    cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE,
+                            String.valueOf(assessmentDTO.getCvdRiskScore()));
+                }
+                if (Objects.nonNull(assessmentDTO.getCvdRiskLevel())) {
+                    cvdRiskDetails.put(FhirConstants.CVD_RISK_LEVEL,
+                            assessmentDTO.getCvdRiskLevel());
+                }
+                if (Objects.nonNull(assessmentDTO.getCvdRiskScoreDisplay())) {
+                    cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE_DISPLAY,
+                            assessmentDTO.getCvdRiskScoreDisplay());
+                }
             }
-            observation = bloodPressureConverter
-                    .createBloodPressureObservation(assessmentDTO.getBpLog(), assessmentDTO.getAssessmentTakenOn());
+            observation = bloodPressureConverter.createBloodPressureObservation(assessmentDTO.getBpLog(),
+                    assessmentDTO.getAssessmentTakenOn(), cvdRiskDetails);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.BLOOD_PRESSURE);
         }

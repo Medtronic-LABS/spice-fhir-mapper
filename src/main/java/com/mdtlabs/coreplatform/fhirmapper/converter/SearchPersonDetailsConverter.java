@@ -16,7 +16,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
@@ -73,6 +75,9 @@ public class SearchPersonDetailsConverter {
             BpLogDTO bpLogDTO = new BpLogDTO();
             spiceConverter.setBpLogDTO(observation, bpLogDTO);
             patientDetailsDTO.setBpLogDetails(bpLogDTO.getBpLogDetails());
+            patientDetailsDTO.setCvdRiskScore(bpLogDTO.getCvdRiskScore());
+            patientDetailsDTO.setCvdRiskLevel(bpLogDTO.getCvdRiskLevel());
+            patientDetailsDTO.setCvdRiskScoreDisplay(bpLogDTO.getCvdRiskScoreDisplay());
             patientDetailsDTO.setIsHtnDiagnosis(bpLogDTO.getIsBeforeHtnDiagnosis());
             if (Objects.nonNull(bpLogDTO.getAvgSystolic())
                     && Objects.nonNull(bpLogDTO.getAvgDiastolic())) {
@@ -101,7 +106,7 @@ public class SearchPersonDetailsConverter {
             spiceConverter.setGlucoseLogDTO(observation, glucoseLogDTO);
             patientDetailsDTO.setGlucoseUnit(glucoseLogDTO.getGlucoseUnit());
             patientDetailsDTO.setGlucoseType(glucoseLogDTO.getGlucoseType());
-            if (Constants.ZERO_DOUBLE < glucoseLogDTO.getGlucoseValue()) {
+            if (Objects.nonNull(glucoseLogDTO.getGlucoseValue())) {
                 patientDetailsDTO.setGlucoseValue(glucoseLogDTO.getGlucoseValue());
                 patientDetailsDTO.setGlucoseDateTime(glucoseLogDTO.getGlucoseDateTime());
             }
@@ -194,14 +199,11 @@ public class SearchPersonDetailsConverter {
                             patientDetailsDTO.setProgramId(identifier.getValue());
                         }
                     });
-
             patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(searchPersonDetailsDTO.getRelatedPerson().getPatient().getReference()));
         }
         setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
         if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
             patientDetailsDTO.setPatientId(searchPersonDetailsDTO.getPatient().getIdPart());
-            patientDetailsDTO.setEnrollmentAt(searchPersonDetailsDTO.getPatient().getMeta()
-                    .getLastUpdatedElement().getValueAsString());
             searchPersonDetailsDTO.getPatient().getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
                             .equals(identifier.getSystem()))
@@ -214,6 +216,7 @@ public class SearchPersonDetailsConverter {
                     .map(Identifier::getValue)
                     .findFirst()
                     .ifPresent(patientDetailsDTO::setProgramId);
+            setEnrolledDate(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
         } else {
             searchPersonDetailsDTO.getRelatedPerson().getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
@@ -229,12 +232,19 @@ public class SearchPersonDetailsConverter {
         this.setPregnancyDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
         this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
-        this.setRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRiskDetailsObservation());
+        this.setMentalHealthDetails(patientDetailsDTO, searchPersonDetailsDTO.getMentalHealthObservation());
 
         if (isAssessment) {
             if (Objects.nonNull(searchPersonDetailsDTO.getBpObservation())
                     && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBpObservation())) {
                 this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
+            } else {
+                this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
+                patientDetailsDTO.setBpLogDetails(null);
+                patientDetailsDTO.setIsHtnDiagnosis(null);
+                patientDetailsDTO.setAvgSystolic(null);
+                patientDetailsDTO.setAvgDiastolic(null);
+                patientDetailsDTO.setAvgBloodPressure(null);
             }
             if (Objects.nonNull(searchPersonDetailsDTO.getBgObservation())
                     && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBgObservation())) {
@@ -245,6 +255,28 @@ public class SearchPersonDetailsConverter {
             this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
         }
         return patientDetailsDTO;
+    }
+
+    /**
+     * <p>
+     * Set patient enrolled date in patient details using patient extension
+     * </p>
+     *
+     * @param patient             The FHIR Patient entity.
+     * @param patientDetailsDTO   The search patient details DTO
+     *
+     */
+    private void setEnrolledDate(Patient patient, PatientDetailsDTO patientDetailsDTO) {
+        if (Objects.nonNull(patientDetailsDTO.getProgramId())) {
+            patient.getExtension().stream()
+                    .filter(ext -> FhirConstants.ENROLLED_AT_EXTENSION_URL.equals(ext.getUrl()))
+                    .map(Extension::getValue)
+                    .forEach(value -> {
+                        if (value instanceof DateTimeType dateTimeValue) {
+                            patientDetailsDTO.setEnrollmentAt(dateTimeValue.getValueAsString());
+                        }
+                    });
+        }
     }
 
     /**
@@ -400,18 +432,19 @@ public class SearchPersonDetailsConverter {
      * @param observation        The FHIR Observation entity.
      *
      */
-    private void setRiskDetails(PatientDetailsDTO patientDetailsDTO,
+    private void setMentalHealthDetails(PatientDetailsDTO patientDetailsDTO,
                                 Observation observation) {
         if (Objects.nonNull(observation)) {
             Map<String, String> riskDetails = new HashMap<>();
             spiceConverter.setRiskDetails(observation, riskDetails);
-            patientDetailsDTO.setCvdRiskLevel(riskDetails.get(FhirConstants.CVD_RISK_LEVEL));
-            patientDetailsDTO.setCvdRiskScore(riskDetails.get(FhirConstants.CVD_RISK_SCORE));
-            patientDetailsDTO.setCvdRiskScoreDisplay(riskDetails.get(FhirConstants.CVD_RISK_SCORE_DISPLAY));
             patientDetailsDTO.setPhq4RiskLevel(riskDetails.get(FhirConstants.PHQ4_RISK_LEVEL));
             patientDetailsDTO.setPhq4score(riskDetails.get(FhirConstants.PHQ4_SCORE));
             patientDetailsDTO.setPhq4FirstScore(riskDetails.get(FhirConstants.PHQ4_FIRST_SCORE));
             patientDetailsDTO.setPhq4SecondScore(riskDetails.get(FhirConstants.PHQ4_SECOND_SCORE));
+            patientDetailsDTO.setPhq9Score(riskDetails.get(FhirConstants.PHQ9_SCORE));
+            patientDetailsDTO.setGad7Score(riskDetails.get(FhirConstants.GAD7_SCORE));
+            patientDetailsDTO.setPhq9RiskLevel(riskDetails.get(FhirConstants.PHQ9_RISK_LEVEL));
+            patientDetailsDTO.setGad7RiskLevel(riskDetails.get(FhirConstants.GAD7_RISK_LEVEL));
         }
     }
 

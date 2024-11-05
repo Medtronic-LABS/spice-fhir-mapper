@@ -737,19 +737,17 @@ public class FhirAssessmentMapper {
             notes = (Objects.nonNull(condition.getNote()) &&
                     !condition.getNote().isEmpty())
                     ? condition.getNote().getFirst().getText() : null;
-            categories.stream().forEach(category -> {
-
+            categories.forEach(category -> {
                 Map<String, String> categoryMap = new HashMap<>();
-                category.getCoding().stream().forEach(disease -> {
-                    categoryMap.put(Constants.NAME, disease.getDisplay());
-                    categoryMap.put(Constants.VALUE, category.getText());
-                    if (FhirConstants.ANXIETY.equals(disease.getDisplay())) {
-                        mentalHealthLevels.add(Constants.GAD7);
-                    }
-                    if (FhirConstants.DEPRESSION.equals(disease.getDisplay())) {
-                        mentalHealthLevels.add(Constants.PHQ9);
-                    }
-                });
+                String value = category.getText();
+                categoryMap.put(Constants.NAME, fhirUtils.getCodeDetails().get(value).getText());
+                categoryMap.put(Constants.VALUE, value);
+                if (FhirConstants.ANXIETY.equals(category.getText())) {
+                    mentalHealthLevels.add(Constants.GAD7);
+                }
+                if (FhirConstants.DEPRESSION.equals(category.getText())) {
+                    mentalHealthLevels.add(Constants.PHQ9);
+                }
                 diagnosis.add(categoryMap);
             });
         }
@@ -1734,28 +1732,40 @@ public class FhirAssessmentMapper {
      *
      * @param encounterDetailsDTO      details containing encounter
      * @param identifier   The identifier of the observation-type
-     * @param notes the notes to be added in the Observation Component
+     * @param code this code is to be added on observation
+     * @param note the note to be added in the Observation Component
+     * @param isCounselorAssessment this boolean is to differentiate between the clinical note type
+     * @param noteObservationId this will be used if isCounselorAssessment is true
      *
-     * @return {@link Observation} an observation entity has been constructed with the notes added in it.
+     * @return {@link Observation} an observation entity has been constructed with the note added in it.
      */
-    public Observation createNoteObservation(EncounterDetailsDTO encounterDetailsDTO,
-                                         String identifier, List<String> notes) {
+    public Observation createNoteObservation(EncounterDetailsDTO encounterDetailsDTO, ProvenanceDTO provenanceDTO,
+                                         String identifier, String code, String note, boolean isCounselorAssessment, Long noteObservationId) {
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
-        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        observation.setStatus(Observation.ObservationStatus.REGISTERED);
+        observation.setIssued(new Date());
         observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
-        if (!CollectionUtils.isEmpty(notes)) {
-            notes.forEach(note -> {
-                observation.addNote(new Annotation().setText(note));
-            });
+        if (StringUtils.isNotBlank(note)) {
+            observation.addNote(new Annotation().setText(note));
         }
-        observation.setCode(fhirUtils.setCodes(identifier));
+        observation.setCode(fhirUtils.setCodes(code));
+        if (isCounselorAssessment) {
+            observation.setStatus(Observation.ObservationStatus.FINAL);
+            if (Objects.nonNull(noteObservationId)) {
+                observation.setDerivedFrom(List.of(new Reference(ResourceType.Observation.name().concat(Constants.FORWARD_SLASH)
+                        .concat(String.valueOf(noteObservationId)))));
+            }
+        }
         if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
             observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
         }
         if (!Objects.isNull(encounterDetailsDTO.getMemberId())) {
             // adding related person in performer if any.
             observation.addPerformer(new Reference(encounterDetailsDTO.getMemberId()));
+        }
+        if (!Objects.isNull(provenanceDTO) && StringUtil.isNotBlank(provenanceDTO.getUserId())) {
+            observation.addPerformer(new Reference(ResourceType.Practitioner.name().concat(Constants.FORWARD_SLASH).concat(provenanceDTO.getUserId())));
         }
         return observation;
     }

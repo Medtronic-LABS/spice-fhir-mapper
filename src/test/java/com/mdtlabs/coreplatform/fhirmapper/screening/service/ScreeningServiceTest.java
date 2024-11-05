@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -99,7 +100,7 @@ class ScreeningServiceTest {
         Observation substanceAbuseObservation = TestDataProvider.getSubstanceAbuseObservation();
         Location location = TestDataProvider.getLocation();
         Encounter encounter = TestDataProvider.getEncounter();
-        Map<String, List<String>> response = null;
+        BioDataDTO response = null;
         String fhirServerUrl = TestConstants.FHIR_SERVER_URL;
         HttpEntity httpEntity = new HttpEntity<>(bundle, new HttpHeaders());
         ResponseEntity<FhirResponseDTO> responseDTOResponseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);

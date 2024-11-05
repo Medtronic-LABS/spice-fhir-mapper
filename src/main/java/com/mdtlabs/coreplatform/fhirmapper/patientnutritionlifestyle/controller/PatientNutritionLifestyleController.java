@@ -85,7 +85,7 @@ public class PatientNutritionLifestyleController {
      * @param patientNutritionLifestyle the Patient Nutrition Lifestyle object to be deleted
      */
     @PostMapping("/remove")
-    public void deletePatientNutritionLifestyle(@RequestBody PatientNutritionLifestyle patientNutritionLifestyle) {
-        patientNutritionLifestyleService.removePatientNutritionLifestyle(patientNutritionLifestyle);
+    public PatientNutritionLifestyle deletePatientNutritionLifestyle(@RequestBody PatientNutritionLifestyle patientNutritionLifestyle) {
+        return patientNutritionLifestyleService.removePatientNutritionLifestyle(patientNutritionLifestyle);
     }
 }

@@ -104,8 +104,6 @@ public class MentalHealthServiceImplTest {
         ReflectionTestUtils.setField(mentalHealthService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         Bundle relatedBundle = TestDataProvider.getRelatedPersonBundle();
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
-        vitalSignsDTO.setPhq9(TestDataProvider.getQuestionnaireResponse());
-
 
         when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
         when(encounterConverter.createEncounter(null, relatedPerson, location,

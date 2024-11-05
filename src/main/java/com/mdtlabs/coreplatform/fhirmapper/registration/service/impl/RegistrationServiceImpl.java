@@ -1,51 +1,48 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.service.impl;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
-import org.apache.commons.lang3.StringUtils;
-import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Coverage;
-import org.hl7.fhir.r4.model.DateTimeType;
-import org.hl7.fhir.r4.model.Enumerations;
-import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
-import org.hl7.fhir.r4.model.Patient.PatientLinkComponent;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.ResourceType;
-import org.hl7.fhir.r4.model.Address.AddressUse;
 
+import com.mdtlabs.coreplatform.commonservice.common.ErrorConstants;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataConflictException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationService;
 
 /**
@@ -61,6 +58,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final RestApiUtil restApiUtil;
     private final FhirUtils fhirUtils;
     private final CommonConverter commonConverter;
+    private PatientConverter patientConverter;
     private final PregnancyConverter pregnancyConverter;
     private final VitalSignsConverter vitalSignsConverter;
 
@@ -69,14 +67,15 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final String GET_PATIENT_BY_ID = "Patient?_id=%s";
     private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
     private final String GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE = "RelatedPerson?identifier=%s|%s";
-
+    private final String GET_MEMBER_BY_BASIC_DETAILS = "RelatedPerson?identifier=%s|%s&name=%s&telecom=%s";
 
     public RegistrationServiceImpl(RestApiUtil restApiUtil, FhirUtils fhirUtils,
                                    CommonConverter commonConverter, PregnancyConverter pregnancyConverter,
-                                   VitalSignsConverter vitalSignsConverter) {
+                                   VitalSignsConverter vitalSignsConverter, PatientConverter patientConverter) {
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
         this.commonConverter = commonConverter;
+        this.patientConverter = patientConverter;
         this.pregnancyConverter = pregnancyConverter;
         this.vitalSignsConverter = vitalSignsConverter;
     }
@@ -87,6 +86,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     public EnrollmentResponseDTO registerPatientAndMember(EnrollmentRequestDTO request) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        EnrollmentResponseDTO response = new EnrollmentResponseDTO();
         RelatedPerson member = createMember(request, bundle);
         Patient patient = createPatient(request, member,bundle);
         linkPatientToRelatedPerson(member, request);
@@ -110,7 +110,9 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(
                 fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
-        return constructResponse(patient, request);
+
+        setPatientId(request, responseEntity, response);
+        return constructResponse(patient, request, response);
     }
 
     /**
@@ -180,6 +182,179 @@ public class RegistrationServiceImpl implements RegistrationService {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    public PatientValidationResponseDTO validatePatient(BioDataDTO request) {
+        if (Objects.isNull(request.getIdentityValue())) {
+            throw new DataNotAcceptableException(20100);
+        }
+        PatientValidationResponseDTO patientValidationResponse = new PatientValidationResponseDTO();
+        Bundle basicDetailBundle = restApiUtil.getBatchRequest(String.format(
+                Constants.FHIR_RESOURCE_MEMBER + Constants.NAME_AND_TELECOM_PARAM + Constants.PATIENT_IDENTIFIER
+                        + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER, request.getFirstName(),
+                request.getLastName(), request.getPhoneNumber(), FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL,
+                request.getCountry().getId()));
+
+        RelatedPerson relatedPersonByNationalId = restApiUtil.getRelatedPerson(String.format(
+                Constants.FHIR_RESOURCE_MEMBER + Constants.IDENTIFIER_PARAM + Constants.VERTICAL_BAR
+                        + Constants.STRING_FORMAT_SPECIFIER + Constants.AND + Constants.IDENTIFIER_PARAM
+                        + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
+                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue(),
+                FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getCountry().getId()));
+
+        Map<String, RelatedPerson> relatedPersonList = getRelatedPersons(request, basicDetailBundle);
+        if (!relatedPersonList.isEmpty()) {
+            if ((Objects.nonNull(relatedPersonByNationalId)) && !Objects.equals(relatedPersonByNationalId.getIdPart(),
+                    request.getMemberReference()))
+                relatedPersonList.put(relatedPersonByNationalId.getIdPart(), relatedPersonByNationalId);
+            if (getDuplicateRecordFromEncounter(relatedPersonList, patientValidationResponse))
+                return null;
+        } else if (Objects.nonNull(relatedPersonByNationalId) && !Objects.equals(relatedPersonByNationalId.getIdPart(),
+                request.getMemberReference())) {
+            setValidatePatientResponse(relatedPersonByNationalId, patientValidationResponse);
+        }
+        return patientValidationResponse;
+    }
+
+    /**
+     * <p>
+     * To get duplicate record details from encounter resource.
+     * </p>
+     *
+     * @param relatedPersonList         {@link Map} - Collection of Related person details
+     * @param patientValidationResponse {@link PatientValidationResponseDTO} - Response object with duplicate record
+     *                                  details
+     * @return a {@link Boolean} type value
+     */
+    private boolean getDuplicateRecordFromEncounter(Map<String, RelatedPerson> relatedPersonList,
+            PatientValidationResponseDTO patientValidationResponse) {
+        if (Objects.nonNull(relatedPersonList) && !relatedPersonList.isEmpty()) {
+            RelatedPerson duplicateRelatedPerson;
+            String relatedPersonIds = String.join(",", relatedPersonList.keySet());
+            Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
+                    FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, FhirConstants.SCREENING, relatedPersonIds));
+            if (Objects.nonNull(encounterBundle) && !encounterBundle.getEntry().isEmpty()) {
+                String memberIdAsString = fhirUtils.getRelatedPersonIdFromEncounter(
+                        fhirUtils.getOldestEncounter(encounterBundle));
+                if (Objects.isNull(memberIdAsString)) {
+                    return true;
+                }
+                duplicateRelatedPerson = relatedPersonList.getOrDefault(memberIdAsString, null);
+                if (Objects.nonNull(duplicateRelatedPerson)) {
+                    setValidatePatientResponse(duplicateRelatedPerson, patientValidationResponse);
+                }
+            } else {
+                List<RelatedPerson> enrolledMembers = relatedPersonList.values().stream()
+                        .filter(entry -> entry.getIdentifier().stream()
+                            .anyMatch(identifier ->
+                                    Objects.equals(identifier.getSystem(), FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                                    && Objects.equals(identifier.getValue(), Constants.ENROLLED))).collect(Collectors.toList());
+                if (!enrolledMembers.isEmpty()) {
+                    setValidatePatientResponse(enrolledMembers.getFirst(), patientValidationResponse);
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * <p>
+     * Gets collection of Related persons from the given bundle.
+     * </p>
+     *
+     * @param request {@link BioDataDTO} - Patient data to validate
+     * @param basicDetailBundle {@link Bundle} - contains Related person entries.
+     * @return A {@link Map} collection of converted Related person values.
+     */
+    private Map<String, RelatedPerson> getRelatedPersons(BioDataDTO request, Bundle basicDetailBundle) {
+        return basicDetailBundle.getEntry().stream()
+                .map(entry -> (RelatedPerson) entry.getResource()).filter( entry -> request.getFirstName().equalsIgnoreCase(entry.getName().getFirst().getGiven().getFirst().toString())
+                &&  request.getLastName().equalsIgnoreCase(entry.getName().getFirst().getGiven().getLast().toString())
+                && !Objects.equals(entry.getIdPart(), request.getMemberReference()))
+                .collect(Collectors.toMap(Resource::getIdPart, relatedPerson -> relatedPerson));
+    }
+
+    /**
+     * <p>
+     * This method sets the patient validation response with duplicate record values.
+     * </p>
+     *
+     * @param relatedPerson {@link RelatedPerson} - Duplicate Record
+     * @param patientValidationResponse {@link PatientValidationResponseDTO} - Response object
+     */
+    private void setValidatePatientResponse(RelatedPerson relatedPerson,
+            PatientValidationResponseDTO patientValidationResponse) {
+        BioDataDTO patientDetail = new BioDataDTO();
+        patientDetail.setMemberReference(relatedPerson.getIdPart());
+        patientDetail.setFirstName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getFirst()));
+        patientDetail.setLastName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getLast()));
+        patientDetail.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        patientDetail.setNationalId(relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
+                .findFirst().orElse(null));
+        patientValidationResponse.setPatientStatus(relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)).map(Identifier::getValue)
+                .findFirst().orElse(null));
+        Map<String, Object> siteDetails = restApiUtil.getSiteDetails(
+                relatedPerson.getPatient().getReference());
+        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
+        Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
+        String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
+        String programId = Constants.EMPTY_STRING;
+        if (Objects.nonNull(patient))
+            programId = patient.getIdentifier().stream().map(identifier -> identifier.getSystem()
+                    .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
+                    ? identifier.getValue()
+                    : Constants.EMPTY_STRING).findFirst().orElse(null);
+        patientValidationResponse.setProgramId(programId);
+        patientValidationResponse.setPatientDetails(patientDetail);
+        patientValidationResponse.setSiteName(siteName);
+    }
+
+    /**
+     * <p>
+     * This method is used to set alert message for patient validation
+     * </p>
+     *
+     * @param patientValidationResponse {@link PatientValidationResponseDTO} - Patient validation response
+     * @param memberId                  {@link String}          - Patient member ID
+     */
+    private void setPatientValidationResponse(PatientValidationResponseDTO patientValidationResponse,
+            String memberId) {
+        patientValidationResponse.setShowAlert(Boolean.TRUE);
+        Organization organization = (Organization) restApiUtil.getSiteDetails(memberId).get(FhirConstants.ORGANIZATION);
+        String siteName = Objects.isNull(organization) ? Constants.EMPTY_STRING : organization.getName();
+        patientValidationResponse.setMessage(String.format(ErrorConstants.PATIENT_VALIDATION_ALERT_MESSAGE, siteName));
+    }
+
+    /**
+     * <p>
+     * Validates a patient's enrollment status and throws Data conflict exception if the Patient is already
+     * enrolled.
+     * </p>
+     *
+     * @param relatedPerson {@link RelatedPerson} - Related person details
+     */
+    private void validateEnrollmentStatus(RelatedPerson relatedPerson) {
+        if (Objects.nonNull(relatedPerson) && relatedPerson.getIdentifier().stream().anyMatch(
+                identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                        && identifier.getValue().equals(FhirConstants.ENROLLED))) {
+            Logger.logError("Patient already Enrolled.");
+            Map<String, Object> siteDetails = restApiUtil.getSiteDetails(relatedPerson.getPatient().getReference());
+            Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
+            Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
+            String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
+            String programId = Constants.EMPTY_STRING;
+            if (Objects.nonNull(patient))
+                programId = patient.getIdentifier().stream().filter(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)).toList().getFirst().getValue();
+            throw new DataConflictException(20101, programId, siteName);
+        }
+
+    }
+
+    /**
      * Create a patient resource and updated is patient is present.
      * 
      * @param request
@@ -199,7 +374,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             if(patient.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
                 throw new Validation(4000);
             }
-            mapPatient(patient, request);
+            patientConverter.mapPatient(patient, request, Constants.PATIENT_CREATION_TYPE);
             createCoverage(request , patient.getIdPart(), transcationBundle);
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
                             patient.getIdPart()),
@@ -207,56 +382,19 @@ public class RegistrationServiceImpl implements RegistrationService {
                         Bundle.HTTPVerb.PUT, patient, transcationBundle, request.getProvenance());
             member.setIdentifier(patient.getIdentifier());
             request.setPatientId(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
+            request.setPatientReference(patient.getIdPart());
             return patient;
         } else{
             Patient patient = new Patient();
             String uuid =  fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
-            mapPatient(patient, request);
+            patientConverter.mapPatient(patient, request, "FROM_CREATE_PATIENT");
             createCoverage(request, fullUrl, transcationBundle);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transcationBundle, request.getProvenance());
             request.setPatientId(url);
             return patient;
         }
-    }
-
-    /**
-     * Maps requests values to patient resource.
-     * 
-     * @param patient 
-     * @param request
-     */
-    private void mapPatient(Patient patient, EnrollmentRequestDTO request) {
-        updateIdentifiers(patient.getIdentifier(), request);
-        patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
-                request.getBioData().getMiddleName(), request.getBioData().getLastName())));
-
-        patient.setAddress(new ArrayList<>());
-		patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 
-            request.getBioData().getChiefdom(), request.getBioData().getVillage()));
-
-        patient.addAddress(new Address().setUse(AddressUse.TEMP).setText(request.getBioData().getLandmark()));
-        
-        patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
-        patient.setActive(true);
-        patient.setBirthDate(request.getBioMetrics().getDateOfBirth());  //
-        patient.setTelecom(List.of(createContactPoint(request.getBioData().getPhoneNumber(), request.getBioData().getPhoneNumberCategory())));
-
-        Extension educationextension = new Extension();
-        educationextension.setUrl("http://hl7.org/fhir/StructureDefinition/patientEducationLevel");
-        educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
-
-        Extension enrollmentAtExtension = new Extension();
-        enrollmentAtExtension.setUrl("http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt");
-        enrollmentAtExtension.setValue(new DateTimeType(request.getDateOfEnrollment()));
-
-        patient.addExtension(educationextension).addExtension(enrollmentAtExtension);
-        if (!StringUtils.isEmpty(request.getQrCode())) {
-            patient.addPhoto(commonConverter.createAttachment(request.getQrCode()));
-        }
-        patient.setLink(List.of(new PatientLinkComponent().setOther(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, request.getMemberId())))));
-        patient.setManagingOrganization(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH, request.getHealthFacilityFhirId())));
     }
 
     /**
@@ -275,7 +413,8 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             RelatedPerson member = (RelatedPerson) bundle.getEntry().getFirst().getResource();
-            mapRelatedPerson(member, request);
+            validateEnrollmentStatus(member);
+            patientConverter.mapRelatedPerson(member, request, Constants.PATIENT_CREATION_TYPE);
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, member.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, member.getIdPart()),
                         Bundle.HTTPVerb.PUT, member, transcationBundle, request.getProvenance());
@@ -287,31 +426,11 @@ public class RegistrationServiceImpl implements RegistrationService {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, fullUrl);
-            mapRelatedPerson(member, request);
+            patientConverter.mapRelatedPerson(member, request, "FROM_CREATE_PATIENT");
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, member, transcationBundle, request.getProvenance());
             request.setMemberId(fullUrl);
             return member;
         }
-    } 
-    
-    /**
-     * Maps requests values to RelatedPerson resource.
-     * 
-     * @param patient 
-     * @param request 
-     */
-    private void mapRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request) {
-        updateIdentifiers(relatedPerson.getIdentifier(), request);
-            
-        relatedPerson.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(), request.getBioData().getLastName())));
-        relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
-        relatedPerson.setActive(true);
-        relatedPerson.setBirthDate(request.getBioMetrics().getDateOfBirth());  // if age given data should be calculated.
-        relatedPerson.setTelecom(new ArrayList<>());
-        relatedPerson.addTelecom(createContactPoint(request.getBioData().getPhoneNumber(), request.getBioData().getPhoneNumberCategory()));
-
-        relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(), request.getBioData().getDistrict(), 
-                    request.getBioData().getChiefdom(), request.getBioData().getVillage())));
     }
 
     /**
@@ -329,44 +448,12 @@ public class RegistrationServiceImpl implements RegistrationService {
             Coverage coverage = new Coverage();
             coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
             coverage.setSubscriberId(request.getBioData().getInsuranceId());
-            coverage.setType(fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
+            coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ? 
+                fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) : 
+                fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
             coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference)));
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, coverage, bundle, request.getProvenance());
         }
-    }
-
-    /**
-     * Creates Contact point where patients telecom details added.
-     * 
-     * @param phoneNumber
-     * @param phoneNumberCategory
-     * @return ContactPoint
-     */
-    private ContactPoint createContactPoint(String phoneNumber, String phoneNumberCategory) {
-        ContactPoint contactPoint = new ContactPoint();
-        contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
-        contactPoint.setValue(phoneNumber);
-        contactPoint.setUse(commonConverter.getFhirPhoneNumberCategory(phoneNumberCategory.toLowerCase()));
-        return contactPoint;
-    }
-
-
-    /**
-     * Creates Address where patients address details added.
-     * 
-     * @param country
-     * @param district
-     * @param chiefdom
-     * @param village
-     * @return
-     */
-    private Address createAddress(DataDTO country, DataDTO district, DataDTO chiefdom, DataDTO village) {
-        Address address = new Address();
-        address.setCountry(country.getName());
-		address.setDistrict(district.getName());
-		address.setCity(chiefdom.getName());
-        address.setText(village.getName());
-        return address;
     }
 
     /**
@@ -376,85 +463,41 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @param request
      * @return EnrollmentResponseDTO.
      */
-    private EnrollmentResponseDTO constructResponse(Patient patient, EnrollmentRequestDTO request) {
-        EnrollmentResponseDTO response = new EnrollmentResponseDTO();
+    private EnrollmentResponseDTO constructResponse(Patient patient, EnrollmentRequestDTO request, EnrollmentResponseDTO response) {
         response.setDateOfEnrollment(request.getDateOfEnrollment());
         response.setAge(request.getBioMetrics().getAge());
-        response.setName(patient.getName().getFirst().getText());
+        response.setName(StringUtil.constructString(request.getBioData().getFirstName(),
+                Objects.nonNull(request.getBioData().getMiddleName()) ? request.getBioData().getMiddleName() :
+                        Constants.EMPTY_STRING, request.getBioData().getLastName()));
         response.setNationalId(request.getBioData().getIdentityValue());
         response.setProgramId(request.getVirtualId());
         response.setPhoneNumber(request.getBioData().getPhoneNumber());
-        response.setGender(request.getBioMetrics().getGender());
+        response.setGender(patient.getGender().getDisplay());
         return response;
     }
 
     /**
-     * Adds identifies for patient.
-     * 
-     * @param identifiers
-     * @param request
+     * <p>
+     * Sets the patient ID and member ID of the registered patient.
+     * </p>
+     * @param response the response of the patient to be returned is given
+     * @param request the patient request is given
+     * @param responseEntity the saved response entity is given
      */
-    private void updateIdentifiers(List<Identifier> identifiers, EnrollmentRequestDTO request) {
-        Map<String, Identifier> identifierMap = new HashMap<>();
-        identifiers.forEach(identifier -> identifierMap.put(identifier.getSystem(), identifier));
-        if (!StringUtils.isEmpty(request.getBioData().getIdentityType())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL).setValue(request.getBioData().getIdentityType());
-            } else {
-                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
-                    .setValue(request.getBioData().getIdentityType())));
-            }
-        }
-        if (!StringUtils.isEmpty(request.getBioData().getIdentityValue())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
-                identifierMap.get(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID).setValue(request.getBioData().getIdentityValue());
-            } else {
-                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
-                    .setValue(request.getBioData().getIdentityValue())));
-            }
-        }
-        if (!Objects.isNull(request.getBioData().getVillage()) && !Objects.isNull(request.getBioData().getVillage().getId())) {
+    private void setPatientId(EnrollmentRequestDTO request, ResponseEntity<FhirResponseDTO> responseEntity, EnrollmentResponseDTO response) {
+        if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
+            Map<String, List<String>> fhirIdsFromResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
 
-            if (identifierMap.containsKey(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(request.getBioData().getVillage().getId().toString());
-            } else {
-                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                    .setValue(request.getBioData().getVillage().getId().toString())));
-            }
-        }
-        if (!StringUtils.isEmpty(request.getVirtualId())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL).setValue(request.getVirtualId());
-            } else {
-                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
-                    .setValue(request.getVirtualId()));
-            }
-        }
-        if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
-            identifierMap.get(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(Constants.ENROLLED);
-        } else {
-            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                .setValue(Constants.ENROLLED));
-        }
-        if (Objects.nonNull(request.getBioData())
-                && Objects.nonNull(request.getBioData().getCountry())
-                && Objects.nonNull(request.getBioData().getCountry().getId())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL).setValue(
-                        request.getBioData().getCountry().getId().toString());
-            } else {
-                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)
-                        .setValue(request.getBioData().getCountry().getId().toString()));
-            }
-        }
-        if (Objects.nonNull(request.getHealthFacilityFhirId())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL).setValue(
-                        request.getHealthFacilityFhirId());
-            } else {
-                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)
-                        .setValue(request.getHealthFacilityFhirId()));
-            }
+            response.setMemberId(
+                    Objects.nonNull(request.getId()) ? request.getId() :
+                            fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.RelatedPerson), new ArrayList<>())
+                                    .stream().findFirst().orElse(null)
+            );
+            response.setPatientId(
+                    Objects.nonNull(request.getPatientReference()) ? request.getPatientReference() :
+                            fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.Patient),new ArrayList<>())
+                                    .stream().findFirst().orElse(null)
+            );
         }
     }
 }

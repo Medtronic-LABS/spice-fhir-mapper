@@ -1,9 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -14,16 +12,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
-import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -40,14 +35,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class VitalSignsConverter {
     private final RestApiUtil restApiUtil;
-    private final FhirUtils fhirUtils;
-    private final CommonConverter commonConverter;
 
     @Autowired
-    public VitalSignsConverter(RestApiUtil restApiUtil, FhirUtils fhirUtils, CommonConverter commonConverter) {
+    public VitalSignsConverter(RestApiUtil restApiUtil) {
         this.restApiUtil = restApiUtil;
-        this.fhirUtils = fhirUtils;
-        this.commonConverter = commonConverter;
     }
 
     /**
@@ -68,47 +59,41 @@ public class VitalSignsConverter {
 
         if (!vitalResponseBundle.getEntry().isEmpty()) {
             vitalSignsObservation = (Observation) vitalResponseBundle.getEntry().getFirst().getResource();
-            List<Reference> referenceList = processVitalSigns(vitalSignsDTO, vitalSignsObservation, bundle);
+            List<Reference> referenceList = processVitalSigns(vitalSignsDTO, vitalSignsObservation);
             if (!referenceList.isEmpty()) {
                 vitalSignsObservation.setDerivedFrom(referenceList);
             }
         } else {
-            vitalSignsObservation = createVitalSignsObservation(vitalSignsDTO, bundle);
+            vitalSignsObservation = createVitalSignsObservation(vitalSignsDTO);
         }
         if (Objects.nonNull(vitalSignsDTO.getBpObservation())) {
             setBloodPressureInVitals(vitalSignsObservation, vitalSignsDTO.getBpObservation());
+            setCvdRiskLevelInVitalsComponent(vitalSignsObservation, vitalSignsDTO.getBpObservation());
         }
         if (Objects.nonNull(vitalSignsDTO.getBgObservation())) {
             setBloodGlucoseInVitals(vitalSignsObservation, vitalSignsDTO.getBgObservation());
         }
-        if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())) {
-            setRiskLevelInVitals(vitalSignsObservation, vitalSignsDTO.getRiskDetailsObservation());
+        if (Objects.nonNull(vitalSignsDTO.getRedRiskObservation())) {
+            setRedRiskInVitalsComponent(vitalSignsObservation, vitalSignsDTO.getRedRiskObservation());
         }
         return vitalSignsObservation;
     }
 
     /**
-     * Set Cvd risk level and patient risk level in patient vital signs observation
+     * Set Cvd risk level in patient vital signs observation component
      *
      * @param vitalSignsObservation     The patient Vital Observation entity
      * @param riskObservation           The patient risk Observation entity
      *
      */
-    private void setRiskLevelInVitals(Observation vitalSignsObservation, Observation riskObservation) {
+    private void setCvdRiskLevelInVitalsComponent(Observation vitalSignsObservation, Observation riskObservation) {
         Optional<Observation.ObservationComponentComponent> cvdRiskLevelComponentOpt = riskObservation.getComponent().stream()
                 .filter(component -> FhirConstants.CVD_RISK_LEVEL.equals(component.getCode().getText()))
                 .findFirst();
-        Optional<Observation.ObservationComponentComponent> riskLevelComponentOpt = riskObservation.getComponent().stream()
-                .filter(component -> FhirConstants.RISK_LEVEL.equals(component.getCode().getText()))
-                .findFirst();
         Observation.ObservationComponentComponent cvdRiskLevelComponent = cvdRiskLevelComponentOpt.orElse(null);
-        Observation.ObservationComponentComponent riskLevelComponent = riskLevelComponentOpt.orElse(null);
 
         Optional<Observation.ObservationComponentComponent> existingCvdRiskLevel = vitalSignsObservation.getComponent().stream()
                 .filter(component -> FhirConstants.CVD_RISK_LEVEL.equals(component.getCode().getText()))
-                .findFirst();
-        Optional<Observation.ObservationComponentComponent> existingRiskLevel = vitalSignsObservation.getComponent().stream()
-                .filter(component -> FhirConstants.RISK_LEVEL.equals(component.getCode().getText()))
                 .findFirst();
 
         if (Objects.nonNull(cvdRiskLevelComponent)) {
@@ -126,18 +111,32 @@ public class VitalSignsConverter {
                     }
             );
         }
+    }
 
-        if (Objects.nonNull(riskLevelComponent)) {
+    /**
+     * Set red risk details in patient vital signs observation
+     *
+     * @param vitalSignsObservation     The patient Vital Observation entity
+     * @param riskObservation           The patient risk Observation entity
+     *
+     */
+    private void setRedRiskInVitalsComponent(Observation vitalSignsObservation, Observation riskObservation) {
+        String riskLevel = riskObservation.getValueStringType().getValue();
+        Optional<Observation.ObservationComponentComponent> existingRiskLevel = vitalSignsObservation.getComponent().stream()
+                .filter(component -> FhirConstants.RISK_LEVEL.equals(component.getCode().getText()))
+                .findFirst();
+
+        if (Objects.nonNull(riskLevel)) {
             existingRiskLevel.ifPresentOrElse(
                     component -> {
-                        component.setCode(riskLevelComponent.getCode());
-                        component.setValue(riskLevelComponent.getValueStringType());
+                        component.setCode(riskObservation.getCode());
+                        component.setValue(riskObservation.getValueStringType());
                     },
                     () -> {
                         Observation.ObservationComponentComponent newRiskLevelComponent
                                 = new Observation.ObservationComponentComponent();
-                        newRiskLevelComponent.setCode(riskLevelComponent.getCode());
-                        newRiskLevelComponent.setValue(riskLevelComponent.getValueStringType());
+                        newRiskLevelComponent.setCode(riskObservation.getCode());
+                        newRiskLevelComponent.setValue(riskObservation.getValueStringType());
                         vitalSignsObservation.addComponent(newRiskLevelComponent);
                     }
             );
@@ -259,11 +258,10 @@ public class VitalSignsConverter {
      * given patient vital signs details
      *
      * @param vitalSignsDTO   The vital signs details of the patient.
-     * @param bundle          The Fhir bundle entity.
      *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createVitalSignsObservation(VitalSignsDTO vitalSignsDTO, Bundle bundle) {
+    private Observation createVitalSignsObservation(VitalSignsDTO vitalSignsDTO) {
         Observation vitalSignsObservation = new Observation();
         vitalSignsObservation.setStatus(Observation.ObservationStatus.FINAL);
         vitalSignsObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
@@ -279,45 +277,27 @@ public class VitalSignsConverter {
             vitalSignsObservation.addIdentifier().setSystem(FhirIdentifierConstants.SCREENED_LANDMARK_SYSTEM_URL)
                     .setValue(vitalSignsDTO.getScreenedLandmark());
         }
-
         if (Objects.nonNull(vitalSignsDTO.getBpObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL)));
         }
-
         if (Objects.nonNull(vitalSignsDTO.getBgObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL)));
         }
-
         if (Objects.nonNull(vitalSignsDTO.getHeightObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.HEIGHT_IDENTIFIER_URL)));
         }
-
         if (Objects.nonNull(vitalSignsDTO.getWeightObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.WEIGHT_IDENTIFIER_URL)));
         }
-
         if (Objects.nonNull(vitalSignsDTO.getBmiObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.BMI_IDENTIFIER_URL)));
         }
-
         if (Objects.nonNull(vitalSignsDTO.getTemperatureObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.TEMPERATURE_IDENTIFIER_URL)));
         }
-
-        if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())) {
-            Map<String, String> riskDetails = new HashMap<>();
-            this.setRiskDetails(vitalSignsDTO.getRiskDetailsObservation(), riskDetails);
-            Observation riskDetailsObservation =
-                    createVitalRiskDetails(riskDetails, vitalSignsDTO.getRiskDetailsObservation());
-            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL)));
-            commonConverter.setObservationDetailsInBundle(bundle, riskDetailsObservation, FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL,
-                    vitalSignsDTO.getProvenanceDTO());
-        }
-
         if (Objects.nonNull(vitalSignsDTO.getRegularSmokerObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL)));
         }
-
         if (Objects.nonNull(vitalSignsDTO.getSuicideObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL)));
         }
@@ -327,14 +307,11 @@ public class VitalSignsConverter {
         if (Objects.nonNull(vitalSignsDTO.getPregnancyObservation())) {
             vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.PREGNANCY_IDENTIFIER_URL)));
         }
-        if (Objects.nonNull(vitalSignsDTO.getPhq4())) {
-            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL)));
+        if (Objects.nonNull(vitalSignsDTO.getMentalHealthObservation())) {
+            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL)));
         }
-        if (Objects.nonNull(vitalSignsDTO.getPhq9())) {
-            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL)));
-        }
-        if (Objects.nonNull(vitalSignsDTO.getGad7())) {
-            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL)));
+        if (Objects.nonNull(vitalSignsDTO.getRedRiskObservation())) {
+            vitalSignsObservation.addDerivedFrom((new Reference(FhirConstants.RED_RISK_OBSERVATION_IDENTIFIER_URL)));
         }
         return vitalSignsObservation;
     }
@@ -345,12 +322,11 @@ public class VitalSignsConverter {
      *
      * @param vitalSignsDTO          The vital signs details of the patient.
      * @param vitalSignsObservation  The FHIR observation entity
-     * @param bundle                 The Fhir bundle entity.
      *
      * @return Converted FHIR Observation entity.
      */
     private List<Reference> processVitalSigns(VitalSignsDTO vitalSignsDTO,
-                                  Observation vitalSignsObservation, Bundle bundle) {
+                                  Observation vitalSignsObservation) {
         String searchVitalSigns = String.format(
                 Constants.SEARCH_VITAL_SIGNS,
                 vitalSignsObservation.getIdPart());
@@ -362,13 +338,10 @@ public class VitalSignsConverter {
             if (resource instanceof Observation observation) {
                 this.setObservationDetails(personDetailsDTO, observation,
                         observation.getText().getDivAsString());
-            } else if (resource instanceof QuestionnaireResponse questionnaireResponse) {
-                this.setMentalHealthDetails(personDetailsDTO, questionnaireResponse,
-                        questionnaireResponse.getIdentifier().getValue());
             }
         }
         setScreenedLandmarkInVitals(vitalSignsDTO, vitalSignsObservation);
-        return constructVitalSignsReference(vitalSignsDTO, personDetailsDTO, bundle);
+        return constructVitalSignsReference(vitalSignsDTO, personDetailsDTO);
     }
 
     /**
@@ -402,26 +375,10 @@ public class VitalSignsConverter {
             searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
         } else if (text.contains(FhirConstants.PREGNANCY)) {
             searchPersonDetailsDTO.setPregnancyObservation(observation);
-        } else if (text.contains(FhirConstants.VITAL_RISK_DETAILS)) {
-            searchPersonDetailsDTO.setRiskDetailsObservation(observation);
-        }
-    }
-
-    /**
-     * <p>
-     * Sets questionnaireResponse details in Person Details DTO based on given text
-     * </p>
-     *
-     * @param searchPersonDetailsDTO {@link SearchPersonDetailsDTO}  The Search PersonDetails DTO
-     * @param questionnaireResponse  {@link QuestionnaireResponse }    The FHIR questionnaireResponse entity
-     * @param text                   {@link String }              The observation type
-     */
-    private void setMentalHealthDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
-            QuestionnaireResponse questionnaireResponse, String text) {
-        switch (text) {
-        case Constants.PHQ4 -> searchPersonDetailsDTO.setPhq4(questionnaireResponse);
-        case Constants.PHQ9 -> searchPersonDetailsDTO.setPhq9(questionnaireResponse);
-        case Constants.GAD7 -> searchPersonDetailsDTO.setGad7(questionnaireResponse);
+        } else if (text.contains(MetaCodeConstants.MENTAL_HEALTH_DETAILS)) {
+            searchPersonDetailsDTO.setMentalHealthObservation(observation);
+        }  else if (text.contains(MetaCodeConstants.RED_RISK_DETAILS)) {
+            searchPersonDetailsDTO.setRedRiskObservation(observation);
         }
     }
 
@@ -629,25 +586,19 @@ public class VitalSignsConverter {
      *
      */
     private void setMentalHealthDetailsInVitals(VitalSignsDTO vitalSignsDTO,
-                                                SearchPersonDetailsDTO personDetailsDTO,
-                                                List<Reference> referenceList) {
-        if (Objects.nonNull(vitalSignsDTO.getPhq4())) {
-            referenceList.add(new Reference(FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
-        } else if (Objects.nonNull(personDetailsDTO.getPhq4())) {
-            referenceList.add(new Reference(
-                    String.format(FhirConstants.QUESTIONNAIRE_RESPONSE_ID, personDetailsDTO.getPhq4().getIdPart())));
-        }
-        if (Objects.nonNull(vitalSignsDTO.getPhq9())) {
-            referenceList.add(new Reference(FhirConstants.PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
-        } else if (Objects.nonNull(personDetailsDTO.getPhq9())) {
-            referenceList.add(new Reference(
-                    String.format(FhirConstants.QUESTIONNAIRE_RESPONSE_ID, personDetailsDTO.getPhq9().getIdPart())));
-        }
-        if (Objects.nonNull(vitalSignsDTO.getGad7())) {
-            referenceList.add(new Reference(FhirConstants.GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL));
-        } else if (Objects.nonNull(personDetailsDTO.getGad7())) {
-            referenceList.add(new Reference(
-                    String.format(FhirConstants.QUESTIONNAIRE_RESPONSE_ID, personDetailsDTO.getGad7().getIdPart())));
+                                             SearchPersonDetailsDTO personDetailsDTO,
+                                             List<Reference> referenceList) {
+        if (Objects.nonNull(vitalSignsDTO.getMentalHealthObservation())) {
+            if (Objects.nonNull(vitalSignsDTO.getMentalHealthObservation())
+                    && Objects.nonNull(vitalSignsDTO.getMentalHealthObservation().getIdPart())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, vitalSignsDTO.getMentalHealthObservation().getIdPart())));
+            } else {
+                referenceList.add(new Reference(FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL));
+            }
+        } else if (Objects.nonNull(personDetailsDTO.getMentalHealthObservation())) {
+            referenceList.add(new Reference(String.format(
+                    FhirConstants.OBSERVATION_ID, personDetailsDTO.getMentalHealthObservation().getIdPart())));
         }
     }
 
@@ -676,20 +627,42 @@ public class VitalSignsConverter {
     }
 
     /**
+     * Set red risk details in patient vital signs observation
+     *
+     * @param vitalSignsDTO     The Vital Signs DTO
+     * @param personDetailsDTO  The SearchPersonDetailsDTO entity
+     * @param referenceList     The patient observation reference list
+     *
+     */
+    private void setRedRiskDetailsInVitals(VitalSignsDTO vitalSignsDTO,
+                                                SearchPersonDetailsDTO personDetailsDTO,
+                                                List<Reference> referenceList) {
+        if (Objects.nonNull(vitalSignsDTO.getRedRiskObservation())) {
+            if (Objects.nonNull(vitalSignsDTO.getRedRiskObservation())
+                    && Objects.nonNull(vitalSignsDTO.getRedRiskObservation().getIdPart())) {
+                referenceList.add(new Reference(String.format(
+                        FhirConstants.OBSERVATION_ID, vitalSignsDTO.getRedRiskObservation().getIdPart())));
+            } else {
+                referenceList.add(new Reference(FhirConstants.RED_RISK_OBSERVATION_IDENTIFIER_URL));
+            }
+        } else if (Objects.nonNull(personDetailsDTO.getRedRiskObservation())) {
+            referenceList.add(new Reference(String.format(
+                    FhirConstants.OBSERVATION_ID, personDetailsDTO.getRedRiskObservation().getIdPart())));
+        }
+    }
+
+    /**
      * Process the patient vital details from given vitalSignsDTO
      * and set vital observations references in reference list
      *
      * @param vitalSignsDTO      The vital signs details of the patient.
      * @param personDetailsDTO   The PersonDetailsDTO entity
-     * @param bundle             The Fhir bundle entity.
      *
      * @return list of vital observation references.
      */
     private List<Reference> constructVitalSignsReference(VitalSignsDTO vitalSignsDTO,
-                                                         SearchPersonDetailsDTO personDetailsDTO,
-                                                         Bundle bundle) {
+                                                         SearchPersonDetailsDTO personDetailsDTO) {
         List<Reference> referenceList = new ArrayList<>();
-
         setHeightInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
         setWeightInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
         setBmiInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
@@ -701,96 +674,7 @@ public class VitalSignsConverter {
         setSubstanceDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
         setPregnancyDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
         setMentalHealthDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
-
-        if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())
-           && Objects.nonNull(personDetailsDTO.getRiskDetailsObservation())) {
-            Observation riskObservation = updateRiskDetails(vitalSignsDTO.getRiskDetailsObservation(),
-                    personDetailsDTO.getRiskDetailsObservation());
-            commonConverter.setObservationDetailsInBundle(bundle, riskObservation,
-                    FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL, vitalSignsDTO.getProvenanceDTO());
-            referenceList.add(new Reference(String.format(
-                    FhirConstants.OBSERVATION_ID, riskObservation.getIdPart())));
-        } else if (Objects.nonNull(vitalSignsDTO.getRiskDetailsObservation())) {
-            Map<String, String> riskDetails = new HashMap<>();
-            this.setRiskDetails(vitalSignsDTO.getRiskDetailsObservation(), riskDetails);
-            Observation riskDetailsObservation =
-                    createVitalRiskDetails(riskDetails, vitalSignsDTO.getRiskDetailsObservation());
-            referenceList.add((new Reference(FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL)));
-            commonConverter.setObservationDetailsInBundle(bundle, riskDetailsObservation,
-                    FhirConstants.VITAL_RISK_DETAILS_IDENTIFIER_URL, vitalSignsDTO.getProvenanceDTO());
-        } else if (Objects.nonNull(personDetailsDTO.getRiskDetailsObservation())) {
-            referenceList.add(new Reference(String.format(
-                    FhirConstants.OBSERVATION_ID, personDetailsDTO.getRiskDetailsObservation().getIdPart())));
-        }
+        setRedRiskDetailsInVitals(vitalSignsDTO, personDetailsDTO, referenceList);
         return referenceList;
-    }
-
-    /**
-     * Create vital risk details based on given risk details
-     *
-     * @param riskDetails  The patient risk details.
-     * @param observation  The
-     *
-     * @return Converted FHIR Observation entity.
-     */
-    public Observation createVitalRiskDetails(Map<String, String> riskDetails,
-                                              Observation observation) {
-        Observation riskObservation = new Observation();
-        riskObservation.setStatus(Observation.ObservationStatus.FINAL);
-        riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_DETAILS_KEY));
-
-        for (Map.Entry<String, String> entry :riskDetails.entrySet()) {
-            Observation.ObservationComponentComponent
-                    riskComponent = new Observation.ObservationComponentComponent();
-            riskComponent.getCode().setText(entry.getKey());
-            riskComponent.setValue(new StringType(entry.getValue()));
-            riskObservation.addComponent(riskComponent);
-        }
-        riskObservation.setEffective(observation.getEffective());
-        riskObservation.setSubject(observation.getSubject());
-        riskObservation.setPerformer(observation.getPerformer());
-        commonConverter.setObservationText(riskObservation, FhirConstants.VITAL_RISK_DETAILS);
-        return riskObservation;
-    }
-
-    /**
-     * Update existing risk details based on new risk details
-     *
-     * @param newObservation       The existing risk details Observation.
-     * @param existingObservation  The existing risk details Observation.
-     *
-     * @return Converted FHIR Observation entity.
-     */
-    private Observation updateRiskDetails(Observation newObservation,
-                                          Observation existingObservation) {
-        Map<String, String> riskDetails = new HashMap<>();
-        this.setRiskDetails(existingObservation, riskDetails);
-        this.setRiskDetails(newObservation, riskDetails);
-        existingObservation.setComponent(new ArrayList<>());
-        for (Map.Entry<String, String> entry : riskDetails.entrySet()) {
-            Observation.ObservationComponentComponent
-                    riskComponent = new Observation.ObservationComponentComponent();
-            riskComponent.getCode().setText(entry.getKey());
-            riskComponent.setValue(new StringType(entry.getValue()));
-            existingObservation.addComponent(riskComponent);
-        }
-        return existingObservation;
-    }
-
-    /**
-     * <p>
-     * Set patient risk details using FHIR Observation entity.
-     * </p>
-     *
-     * @param observation     The FHIR Observation entity.
-     * @param riskDetails     The risk details map entity
-     *
-     */
-    public void setRiskDetails(Observation observation, Map<String, String> riskDetails) {
-        if (!observation.getComponent().isEmpty()) {
-            for (Observation.ObservationComponentComponent component: observation.getComponent()) {
-                riskDetails.put(component.getCode().getText(), component.getValueStringType().getValue());
-            }
-        }
     }
 }

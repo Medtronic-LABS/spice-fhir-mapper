@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.controller;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
@@ -36,9 +37,9 @@ class ScreeningControllerTest {
     @Test
     void processScreeningLogTest() throws Exception {
         ScreeningLogRequestDTO screeningLogRequestDTO = TestDataProvider.getScreeningRequest();
-        Map<String, List<String>> response = new HashMap<>();
+        BioDataDTO response = new BioDataDTO();
         when(screeningService.processScreeningLog(screeningLogRequestDTO)).thenReturn(response);
-        String responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
+        BioDataDTO responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
         Assertions.assertNotNull(responseValue);
     }
 

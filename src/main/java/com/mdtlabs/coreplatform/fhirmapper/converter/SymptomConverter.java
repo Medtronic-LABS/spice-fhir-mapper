@@ -8,6 +8,7 @@ import java.util.Objects;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -95,8 +96,13 @@ public class SymptomConverter {
                         MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY));
                 case MetaCodeConstants.NO_SYMPTOMS -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.NO_SYMPTOMS_KEY));
-                case MetaCodeConstants.OTHER -> symptomComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.OTHER_KEY));
+                case MetaCodeConstants.OTHER -> {
+                    symptomComponent.setCode(fhirUtils.setCodes(
+                            MetaCodeConstants.OTHER_KEY));
+                    if (Objects.nonNull(symptomDTO.getOtherSymptom())) {
+                        symptomComponent.setValue(new StringType(symptomDTO.getOtherSymptom()));
+                    }
+                }
             }
             symptomObservation.addComponent(symptomComponent);
         }

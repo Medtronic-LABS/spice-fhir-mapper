@@ -14,7 +14,6 @@ import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
-import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.stereotype.Component;
 
@@ -322,9 +321,16 @@ public class SpiceConverter {
                         bpLogDTO.setAvgSystolic(component.getValueQuantity().getValue().doubleValue());
                 case MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE ->
                         bpLogDTO.setAvgDiastolic(component.getValueQuantity().getValue().doubleValue());
+                case FhirConstants.CVD_RISK_SCORE ->
+                        bpLogDTO.setCvdRiskScore(component.getValueStringType().getValue());
+                case FhirConstants.CVD_RISK_LEVEL ->
+                        bpLogDTO.setCvdRiskLevel(component.getValueStringType().getValue());
+                case FhirConstants.CVD_RISK_SCORE_DISPLAY ->
+                        bpLogDTO.setCvdRiskScoreDisplay(component.getValueStringType().getValue());
                 case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE ->
                         bpLogDTO.setIsBeforeHtnDiagnosis(
                                 Constants.YES.equals(component.getValueCodeableConcept().getText()) ? true : false);
+
                 default -> Logger.logInfo(codeText);
             }
         }
@@ -613,31 +619,12 @@ public class SpiceConverter {
             searchPersonDetailsDTO.setRegularSmokerObservation(observation);
         } else if (text.contains(FhirConstants.PREGNANCY)) {
             searchPersonDetailsDTO.setPregnancyObservation(observation);
-        } else if (text.contains(MetaCodeConstants.RISK_DETAILS)) {
-            searchPersonDetailsDTO.setRiskDetailsObservation(observation);
+        } else if (text.contains(MetaCodeConstants.MENTAL_HEALTH_DETAILS)) {
+            searchPersonDetailsDTO.setMentalHealthObservation(observation);
         } else if (text.contains(FhirConstants.VITAL_SIGNS)) {
             searchPersonDetailsDTO.setVitalSignsObservation(observation);
         } else if (text.contains(FhirConstants.TEMPERATURE)) {
             searchPersonDetailsDTO.setTemperatureObservation(observation);
-        }
-    }
-
-    /**
-     * <p>
-     * Sets questionnaireResponse details in Person Details DTO based on given text
-     * </p>
-     *
-     * @param searchPersonDetailsDTO {@link SearchPersonDetailsDTO}  The Search PersonDetails DTO
-     * @param questionnaireResponse  {@link QuestionnaireResponse}   The FHIR questionnaireResponse entity
-     */
-    public void setMentalHealthDetails(QuestionnaireResponse questionnaireResponse,
-            SearchPersonDetailsDTO searchPersonDetailsDTO) {
-        String text = questionnaireResponse.getIdentifier().getValue();
-
-        switch (text) {
-        case Constants.PHQ4 -> searchPersonDetailsDTO.setPhq4(questionnaireResponse);
-        case Constants.PHQ9 -> searchPersonDetailsDTO.setPhq9(questionnaireResponse);
-        case Constants.GAD7 -> searchPersonDetailsDTO.setGad7(questionnaireResponse);
         }
     }
 

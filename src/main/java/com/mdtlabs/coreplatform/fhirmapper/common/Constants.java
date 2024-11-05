@@ -164,6 +164,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String META_ABOVE_FIVE_YEARS = "AboveFiveYears";
     public static final String META_PNC_MOTHER_MEDICAL_REVIEW = "PNC-Mother";
 
+    //Extension Types
+    public static final String EXTENSION_EDUCATION_URL = "http://hl7.org/fhir/StructureDefinition/patientEducationLevel" ;
+    public static final String EXTENSION_ENROLLMENT_URL = "http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt";
 
     //ABOVE FIVE YEARS
     public static final String CLINICAL_NOTES = "clinicalNotes";
@@ -445,6 +448,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NON_BINARY = "non-binary";
     public static final String BREATHING = "BREATHING";
     public static final String NATIONAL_ID = "nationalId";
+    public static final String PATIENT_UPDATION_TYPE = "FROM_UPDATE_PATIENT";
+    public static final String PATIENT_CREATION_TYPE = "FROM_CREATE_PATIENT";
+
     //VITAL OBSERVATION
     public static final String ANC_VISIT_NUMBER = "ancVisitNumber";
     public static final String PNC_VISIT_NUMBER = "pncVisitNumber";
@@ -498,7 +504,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
-
+    public static final String MENTAL_HEALTH_OBSERVATION_QUERY = "Observation?identifier=%s&performer=%s&_sort=-_lastUpdated&_count=1&_include=Observation:has-member";
+    public static final String GET_RED_RISK_DETAILS = "Observation?identifier=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
     public static final String PRESCRIPTION_DISPENSE_ENCOUNTER_LIST_QUERY = "Encounter?part-of=Encounter/%s&subject=Patient/%s&identifier=%s&_sort=-_lastUpdated";
     public static final String INVESTIGATION_ENCOUNTER_LIST_QUERY = "Encounter?part-of=Encounter/%s&subject=Patient/%s&identifier=%s&_sort=-_lastUpdated";
     public static final String PRESCRIPTION_DISPENSE_HISTORY = "MedicationDispense?context=%s&_sort=-_id";
@@ -556,6 +563,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DEVICE_LIST = "Device?_id=%s&_count=%s";
     public static final String PRACTIIONER_PARAMS = "Practitioner?_id=%s";
     public static final String ORGANIZATION_PARAMS = "Organization?_id=%s";
+    public static final String COVERAGE_BY_PATIENT_PARAMS = "Coverage?patient=%s";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
             "&status=preliminary&_count=9999";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
@@ -588,6 +596,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CLINCAL_STATUS_DISPLAY_INACTIVE = "Inactive";
     public static final String TYPE = "type";
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
+    public static final String INCLUDE_PATIENT_ORGANIZATION = "&_include=Patient:organization";
+
 
     public static final String GET_PRESCRIPTION_VISIT_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_include=Encounter:part-of";
     public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
@@ -601,8 +611,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
             "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
-    public static final String GET_OBSERVATION_COUNT = "Observation?status=%s&identifier=%s&subject=%s&_summary=count";
-
+    public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer";
+    public static final String GET_PRACTITIONER_BY_OBSERVATION_ID = "Provenance?target=Observation/%s&_include=Provenance:agent";
+    public static final String GET_OBSERVATION_BY_IDENTIFIER = "Observation?status=%s&identifier=%s&subject=%s";
+    public static final String CODE_VALUE_PARAM = "value-quantity:missing=false";
+    public static final String FHIR_RESOURCE_MEMBER = "RelatedPerson?";
+    public static final String NAME_AND_TELECOM_PARAM = "name:contains=%s&name:contains=%s&telecom=%s";
+    public static final String GET_ENCOUNTER_BY_MEMBER_ID = "Encounter?identifier=%s|%s&participant=%s";
 
     // condition query
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
@@ -720,8 +735,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NOT_ENROLLED = "NOT_ENROLLED";
     public static final String PERIOD = ".";
     public static final String EQUAL_SYMBOL = "=";
+    public static final String HYPHEN = "-";
     public static final String RED_RISK = "Red Risk";
-    public static final String SP_RISK = "risk";
+    public static final String SP_RISK_LEVEL = "risk-level";
     public static final String SP_CVD_RISK = "cvd-risk";
     public static final String SP_BLOOD_GLUCOSE = "blood-glucose";
     public static final String SP_AVERAGE_SYSTOLIC = "average-systolic";
@@ -742,7 +758,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COLON = ":";
     public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
     public static final String ROLE_NUTRITIONIST = "NUTRITIONIST";
+    public static final String CLINICIAN_NOTE = "ClinicianNote";
+    public static final String OTHER_NOTE = "OtherNote";
     public static final String NUTRITION_LIFESTYLE = "nutritionLifestyle";
+    public static final String LIFESTYLE_ASSESSMENT = "LifestyleAssessment";
     public static final String INVESTIGATION = "investigation";
     public static final String STRING_FORMAT_SPECIFIER = "%s";
     public static final String NOT = "not";
@@ -756,6 +775,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
     public static final String YESTERDAY = "yesterday";
     public static final String DOUBLE_QUOTE = "\"";
+    public static final String COUNSELOR = "Counselor";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -821,6 +841,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String BOTH_MODERATE = "Both Moderate";
     public static final String BOTH_HIGHER_MODERATE = "Both Higher Moderate";
     public static final String GLUCOSE_MODERATE = "Glucose Moderate";
+    public static final String COLOR_CODE_HIGH = "#E47676";
+    public static final String COLOR_CODE_LOW = "#B1CD77";
+    public static final String COLOR_CODE_MODERATE = "#E4CC76";
+    public static final String COLOR_CODE_HIGHER_MODERATE = "#E4A476";
+    public static final Map<String, String> RISK_COLOR_CODE = Map.of(LOW, COLOR_CODE_LOW, MODERATE, COLOR_CODE_MODERATE,
+            HIGHER_MODERATE, COLOR_CODE_HIGHER_MODERATE, HIGH, COLOR_CODE_HIGH);
 
     public static final String GENDER_MALE = "Male";
     public static final String GENDER_FEMALE = "Female";
@@ -849,6 +875,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PHQ4 = "PHQ4";
     public static final String PHQ9 = "PHQ9";
     public static final String GAD7 = "GAD7";
+    public static final String HIV = "HIV";
 
     public static final String VALUE = "value";
     public static final String NAME = "name";
@@ -859,6 +886,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String RISK_LEVEL = "riskLevel";
     public static final String PATIENT_TREATMENT_PLAN = "patienttreatementplan";
     public static final String PSYCHOLOGY = "psychology";
+    public static final String PSYCHOLOGY_NOTES = "psychology-notes";
+    public static final String PSYCHOLOGY_ASSESSMENT = "psychology-assessment";
 
     // request type
     public static final String NON_COMMUNITY ="NON_COMMUNITY";
@@ -899,6 +928,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COUNT_NON_REVIEWED_TEST = "nonReviewedTestCount";
     public static final String COUNT_NUTRITION_LIFESTYLE_REVIED = "nutritionLifestyleReviewedCount";
     public static final String COUNT_PSYCHOLOGY_REVIEWED = "psychologicalCount";
+
+    public static final String LIFESTYLE_REVIEW_STATUS = "lifeStyleReviewStatus";
+    public static final String PSYCHOLOGICAL_REVIEW_STATUS = "psychologicalReviewStatus";
 
     // other
     public static final String MT_PATIENTS = "my_patients";

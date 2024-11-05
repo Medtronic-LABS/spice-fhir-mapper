@@ -105,8 +105,7 @@ public interface GeneralMedicalReviewService {
      * Used to get the patient clinical note details based on the patient.
      *  <p>
      */
-
-    PsychologyDTO getPatientPsychologyByUserIdAndRelatedPersonId(PsychologyDTO request);
+    PsychologyDTO getPatientPsychologyByRelatedPersonId(PsychologyDTO request);
 
     /**
      * <p>
@@ -117,4 +116,21 @@ public interface GeneralMedicalReviewService {
      * @return {@link Map} contains medical review related counts.
      */
     Map<String, Integer> getMedicalReviewCount(RequestDTO request);
+
+    /**
+     * <p>
+     * Used to Update Patient Nutrition Lifestyle and Patient Psychology by its Patient Track id and Patient Visit id.
+     * </p>
+     *
+     * @param request the {@link RequestDTO} request object contains Patient reference and Menu name.
+     * @return A {@link Boolean} object corresponds to the View update
+     */
+    Boolean updateViewCount(RequestDTO request);
+
+    /**
+     * <p>
+     * Used to remove the patient clinical note details based on the request.
+     *  <p>
+     */
+    void removePsychologyDataById(RequestDTO request);
 }

@@ -20,4 +20,14 @@ public interface PatientTransferService {
      * @return Success response
      */
     Map<String, String> validatePatientTransfer(RequestDTO requestDTO);
+
+    /**
+     * <p>
+     * This method is used to update patient organization for given patient reference.
+     * </p>
+     *
+     * @param requestDTO {@link RequestDTO} The requestDTO contains necessary information
+     *                         with patient reference and organization data
+     */
+    void updatePatientRecords(RequestDTO requestDTO);
 }

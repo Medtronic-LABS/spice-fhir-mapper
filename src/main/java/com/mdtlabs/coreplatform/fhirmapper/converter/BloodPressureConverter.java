@@ -11,10 +11,12 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.Date;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -46,7 +48,8 @@ public class BloodPressureConverter {
      *
      * @return The FHIR Observation entity representing the Blood Pressure observation.
      */
-    public Observation createBloodPressureObservation(BpLogDTO bpLogDTO, Date bpTakenTime) {
+    public Observation createBloodPressureObservation(BpLogDTO bpLogDTO, Date bpTakenTime,
+                                                      Map<String, String> cvdRiskDetails) {
         Observation observation = new Observation();
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_PRESSURE_KEY));
@@ -81,6 +84,13 @@ public class BloodPressureConverter {
         fhirAssessmentMapper.createObservationComponent(bpLogDTO.getIsBeforeHtnDiagnosis(), 
             MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE, 
             observation.getComponent());
+        for (Map.Entry<String, String> entry : cvdRiskDetails.entrySet()) {
+            Observation.ObservationComponentComponent
+                    cvdRiskComponent = new Observation.ObservationComponentComponent();
+            cvdRiskComponent.getCode().setText(entry.getKey());
+            cvdRiskComponent.setValue(new StringType(entry.getValue()));
+            observation.addComponent(cvdRiskComponent);
+        }
         return observation;
     }
 

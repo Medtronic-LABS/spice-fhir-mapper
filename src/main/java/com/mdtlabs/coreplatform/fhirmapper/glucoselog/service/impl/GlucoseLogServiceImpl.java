@@ -4,6 +4,7 @@ package com.mdtlabs.coreplatform.fhirmapper.glucoselog.service.impl;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Observation;
@@ -161,7 +162,8 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                         fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_GLUCOSE).getCodes().getFirst().getSystem(),
                         Constants.VERTICAL_BAR,
                         fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_GLUCOSE).getCodes().getFirst().getCode())),
-                Constants.AND, String.format(Constants.PERFORMER_PARAM, patientGlucoseLogRequestData.getMemberId()),
+                Constants.AND, Constants.CODE_VALUE_PARAM, Constants.AND,
+                String.format(Constants.PERFORMER_PARAM, patientGlucoseLogRequestData.getMemberId()),
                 Constants.AND, Constants.DATE_PARAM_ASC, Constants.AND,
                 String.format(Constants.COUNT_PARAM, patientGlucoseLogRequestData.getLimit()),
                 Constants.AND, String.format(Constants.OFFSET_PARAM, patientGlucoseLogRequestData.getSkip()));

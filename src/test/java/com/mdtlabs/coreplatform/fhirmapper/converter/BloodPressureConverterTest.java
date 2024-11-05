@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.util.Date;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -39,11 +40,12 @@ class BloodPressureConverterTest {
     @Test
     void createBloodPressure() {
         BpLogDTO bpLogDTO = TestDataProvider.getBpLogRequest();
+        Map<String, String> cvdRiskDetails = TestDataProvider.getCvdRiskDetails();
         Observation observation = null;
 
         // when
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
-        observation = bloodPressureConverter.createBloodPressureObservation(bpLogDTO, new Date());
+        observation = bloodPressureConverter.createBloodPressureObservation(bpLogDTO, new Date(), cvdRiskDetails);
         Assertions.assertNotNull(observation);
     }
 
@@ -54,11 +56,12 @@ class BloodPressureConverterTest {
     @Test
     void createBloodPressureWithNullDate() {
         BpLogDTO bpLogDTO = TestDataProvider.getBpLogRequest();
+        Map<String, String> cvdRiskDetails = TestDataProvider.getCvdRiskDetails();
         Observation observation = null;
 
         // when
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
-        observation = bloodPressureConverter.createBloodPressureObservation(bpLogDTO, null);
+        observation = bloodPressureConverter.createBloodPressureObservation(bpLogDTO, null, cvdRiskDetails);
         Assertions.assertNotNull(observation);
     }
 }

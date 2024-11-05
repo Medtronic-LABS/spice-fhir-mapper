@@ -3,8 +3,11 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ComplianceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -65,15 +68,21 @@ public class ComplianceConverter {
                         MetaCodeConstants.NOT_PRESCRIBED_ANY_MEDICATION_KEY));
                 case MetaCodeConstants.MISSED_A_LOT_OF_MEDICATION -> complianceComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.MISSED_A_LOT_OF_MEDICATION_KEY));
+                case MetaCodeConstants.MISSED_SOME_MEDICATION -> complianceComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.MISSED_SOME_MEDICATION_KEY));
                 case MetaCodeConstants.DID_NOT_TAKE_ANY_MEDICATION -> complianceComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.DID_NOT_TAKE_ANY_MEDICATION_KEY));
-                case MetaCodeConstants.OTHER -> complianceComponent.setCode(fhirUtils.setCodes(
-                        MetaCodeConstants.OTHER_KEY));
+                case MetaCodeConstants.OTHER -> {
+                    complianceComponent.setCode(fhirUtils.setCodes(
+                            MetaCodeConstants.OTHER_KEY));
+                    if (Objects.nonNull(compliance.getOtherCompliance())) {
+                        complianceComponent.setValue(new StringType(compliance.getOtherCompliance()));
+                    }
+                }
             }
             complianceObservation.addComponent(complianceComponent);
         }
         complianceObservation.setEffective(effectiveDateTime);
         return complianceObservation;
     }
-
 }

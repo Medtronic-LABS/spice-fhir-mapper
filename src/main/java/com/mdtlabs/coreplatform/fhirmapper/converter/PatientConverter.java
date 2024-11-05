@@ -244,8 +244,7 @@ public class PatientConverter {
                     new Patient.PatientLinkComponent().setOther(
                             new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                                     Constants.FORWARD_SLASH,
-                                    request.getMemberId()))))
-            );
+                                    request.getMemberReference())))));
             patient.setManagingOrganization(
                     new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                             Constants.FORWARD_SLASH,
@@ -365,9 +364,12 @@ public class PatientConverter {
         relatedPerson.setTelecom(new ArrayList<>());
         relatedPerson.addTelecom(createContactPoint(request.getBioData().getPhoneNumber(),
                 request.getBioData().getPhoneNumberCategory()));
-        relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(),
-                request.getBioData().getDistrict(),
-                request.getBioData().getChiefdom(), request.getBioData().getVillage())));
+        if (Objects.nonNull(request.getBioData().getCountry()) && Objects.nonNull(request.getBioData().getDistrict())
+                && Objects.nonNull(request.getBioData().getChiefdom()) && Objects.nonNull(request.getBioData().getVillage())) {
+            relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(),
+                    request.getBioData().getDistrict(),
+                    request.getBioData().getChiefdom(), request.getBioData().getVillage())));
+        }
     }
     /**
      * Creates Address where patients address details added.

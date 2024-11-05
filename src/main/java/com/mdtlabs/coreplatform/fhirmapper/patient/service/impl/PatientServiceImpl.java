@@ -686,13 +686,13 @@ public class PatientServiceImpl implements PatientService {
         Bundle transcationBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         Bundle bundle = null;
         EnrollmentResponseDTO enrollmentResponseDTO = new EnrollmentResponseDTO();
-        if (!Objects.isNull(enrollmentRequestDto.getId())) {
+        if (!Objects.isNull(enrollmentRequestDto.getPatientReference())) {
             bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE,
-                    enrollmentRequestDto.getId()));
+                    enrollmentRequestDto.getPatientReference()));
         }
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
-            patientConverter.mapPatient(patient, enrollmentRequestDto,"FROM_UPDATE_PATIENT");
+            patientConverter.mapPatient(patient, enrollmentRequestDto,Constants.PATIENT_UPDATION_TYPE);
             updateCoverage(patient, enrollmentRequestDto, transcationBundle);
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
                     patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),

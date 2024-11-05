@@ -233,6 +233,7 @@ public class SearchPersonDetailsConverter {
         this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
         this.setMentalHealthDetails(patientDetailsDTO, searchPersonDetailsDTO.getMentalHealthObservation());
+        this.setRedRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRedRiskObservation());
 
         if (isAssessment) {
             if (Objects.nonNull(searchPersonDetailsDTO.getBpObservation())
@@ -273,7 +274,7 @@ public class SearchPersonDetailsConverter {
                     .map(Extension::getValue)
                     .forEach(value -> {
                         if (value instanceof DateTimeType dateTimeValue) {
-                            patientDetailsDTO.setEnrollmentAt(dateTimeValue.getValueAsString());
+                            patientDetailsDTO.setEnrollmentAt(dateTimeValue.getValue().toString());
                         }
                     });
         }
@@ -445,6 +446,30 @@ public class SearchPersonDetailsConverter {
             patientDetailsDTO.setGad7Score(riskDetails.get(FhirConstants.GAD7_SCORE));
             patientDetailsDTO.setPhq9RiskLevel(riskDetails.get(FhirConstants.PHQ9_RISK_LEVEL));
             patientDetailsDTO.setGad7RiskLevel(riskDetails.get(FhirConstants.GAD7_RISK_LEVEL));
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient red risk details using FHIR
+     * Observation entity.
+     * </p>
+     *
+     * @param patientDetailsDTO  The search patient details DTO
+     * @param observation        The FHIR Observation entity.
+     *
+     */
+    private void setRedRiskDetails(PatientDetailsDTO patientDetailsDTO,
+                                        Observation observation) {
+        if (Objects.nonNull(observation)) {
+            if (Objects.nonNull(observation.getValueStringType())) {
+                patientDetailsDTO.setRiskLevel(observation.getValueStringType().getValue());
+            }
+            if (!observation.getComponent().isEmpty() &&
+                Objects.nonNull(observation.getComponent().getFirst().getValueStringType())) {
+                patientDetailsDTO.setRiskMessage(observation.getComponent().getFirst()
+                        .getValueStringType().getValue());
+            }
         }
     }
 

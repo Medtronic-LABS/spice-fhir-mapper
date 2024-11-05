@@ -625,6 +625,8 @@ public class SpiceConverter {
             searchPersonDetailsDTO.setVitalSignsObservation(observation);
         } else if (text.contains(FhirConstants.TEMPERATURE)) {
             searchPersonDetailsDTO.setTemperatureObservation(observation);
+        } else if (text.contains(MetaCodeConstants.RED_RISK_DETAILS)) {
+            searchPersonDetailsDTO.setRedRiskObservation(observation);
         }
     }
 

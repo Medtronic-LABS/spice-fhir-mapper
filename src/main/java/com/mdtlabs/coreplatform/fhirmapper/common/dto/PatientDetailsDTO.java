@@ -114,6 +114,8 @@ public class PatientDetailsDTO {
 
     private String cageAid;
 
+    private String riskMessage;
+
     private String cvdRiskLevel;
 
     private String cvdRiskScoreDisplay;

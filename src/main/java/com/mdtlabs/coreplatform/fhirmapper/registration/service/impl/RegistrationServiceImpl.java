@@ -6,13 +6,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coverage;
 import javax.sql.DataSource;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
@@ -558,5 +561,32 @@ public class RegistrationServiceImpl implements RegistrationService {
         	throw new Validation(1205);
         }
         request.setVirtualId(virtualId.toString());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public boolean updateMemberSignature(RequestDTO requestDTO) {
+        ResponseEntity<FhirResponseDTO> response = null;
+        if (Objects.nonNull(requestDTO.getMemberId())) {
+            Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+            Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.RELATED_PERSON_QUERY_ID, requestDTO.getMemberId()));
+
+            for (Bundle.BundleEntryComponent entry : responseBundle.getEntry()) {
+                if (entry.getResource() instanceof RelatedPerson relatedPersonResource) {
+                    Logger.logInfo(MessageConstants.EXIST_SCREENED_PATIENT_LOG);
+                    Attachment attachment = new Attachment().setUrl(requestDTO.getSignatureUrl());
+                    if (relatedPersonResource.hasPhoto()) {
+                        relatedPersonResource.getPhoto().add(attachment);
+                    } else {
+                        relatedPersonResource.addPhoto(attachment);
+                    }
+                    commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPersonResource,
+                            null, requestDTO.getProvenance());
+                }
+            }
+            response = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
+        }
+        return Objects.nonNull(response);
     }
 }

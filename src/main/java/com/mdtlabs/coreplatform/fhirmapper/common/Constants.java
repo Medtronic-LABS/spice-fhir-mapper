@@ -960,6 +960,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=%s:encounter&_revinclude=%s:encounter&_revinclude=%s:encounter&_count=9999999";
     public static final String USER_PRACTIONER = "Practitioner/";
 
+    public static final String RELATED_PERSON_QUERY_ID = "RelatedPerson?_id=%s";
+
     private Constants() {
 
     }

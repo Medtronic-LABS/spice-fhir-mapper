@@ -133,7 +133,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         RelatedPerson relatedPerson = null;
         BioDataDTO duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
         if (Objects.nonNull(duplicateCheckResponse)) {
-            return  duplicateCheckResponse;
+            duplicateCheckResponse.setDuplicatePatient(Boolean.TRUE);
+            return duplicateCheckResponse;
         }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
@@ -234,7 +235,11 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
         responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
-        responseWithFhirIds =  fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
+            responseWithFhirIds =  fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+            request.getBioData().setMemberReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON)) ? responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst() : null);
+            request.getBioData().setPatientReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.PATIENT)) ? responseWithFhirIds.get(FhirConstants.PATIENT).getFirst() : null);
+        }
         return request.getBioData();
     }
 

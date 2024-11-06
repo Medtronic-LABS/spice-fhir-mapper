@@ -932,6 +932,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         setMedicationDetails(prescriptionDTOList);
         prescriptionHistoryDTO.setPrescriptions(prescriptionDTOList);
         prescriptionHistoryDTO.setPatientReference(request.getPatientReference());
+        prescriptionHistoryDTO.setEncounterId(request.getPatientVisitId());
         return prescriptionHistoryDTO;
     }
 

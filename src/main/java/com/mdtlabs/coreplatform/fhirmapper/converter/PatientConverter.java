@@ -82,7 +82,7 @@ public class PatientConverter {
                     .setValue(Constants.NA);
         }
         patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
-                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), bioDataDTO.getInitial())));
         patient.setActive(true);
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
@@ -207,7 +207,7 @@ public class PatientConverter {
     public void mapPatient(Patient patient, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(patient.getIdentifier(), request, mapType);
         patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
-                request.getBioData().getMiddleName(), request.getBioData().getLastName())));
+                request.getBioData().getMiddleName(), request.getBioData().getLastName(), request.getBioData().getInitial())));
         patient.setAddress(new ArrayList<>());
         patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(),
                 request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
@@ -355,7 +355,7 @@ public class PatientConverter {
     public void mapRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(relatedPerson.getIdentifier(), request, mapType);
         relatedPerson.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
-                request.getBioData().getMiddleName(), request.getBioData().getLastName())));
+                request.getBioData().getMiddleName(), request.getBioData().getLastName(), request.getBioData().getInitial())));
         if (!Objects.isNull(request.getBioMetrics())) {
             relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
             relatedPerson.setBirthDate(request.getBioMetrics().getDateOfBirth());  // if age given data should be calculated.

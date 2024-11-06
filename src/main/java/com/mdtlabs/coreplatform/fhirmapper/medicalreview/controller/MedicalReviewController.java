@@ -476,7 +476,7 @@ public class MedicalReviewController {
      */
 
     @PostMapping("/patient-psychology/list")
-    PsychologyDTO getPatientPsychology(@RequestBody PsychologyDTO request) {
+    List<PsychologyDTO> getPatientPsychology(@RequestBody PsychologyDTO request) {
          return generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request);
     }
 

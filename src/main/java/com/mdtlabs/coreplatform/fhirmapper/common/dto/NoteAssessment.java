@@ -16,21 +16,8 @@ import java.util.Date;
 @Data
 public class NoteAssessment {
 
-    private Long noteId;
+    private Long id;
 
-    private String note;
-
-    private UserDTO referredBy;
-
-    private Date referredDate;
-
-    private Long assessmentId;
-
-    private String assessment;
-
-    private Date assessedDate;
-
-    private UserDTO assessedBy;
-
+    private String counsellorAssessment;
 
 }

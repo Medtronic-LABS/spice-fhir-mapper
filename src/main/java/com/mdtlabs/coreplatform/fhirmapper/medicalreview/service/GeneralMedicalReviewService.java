@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
+import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
@@ -105,7 +106,7 @@ public interface GeneralMedicalReviewService {
      * Used to get the patient clinical note details based on the patient.
      *  <p>
      */
-    PsychologyDTO getPatientPsychologyByRelatedPersonId(PsychologyDTO request);
+    List<PsychologyDTO> getPatientPsychologyByRelatedPersonId(PsychologyDTO request);
 
     /**
      * <p>

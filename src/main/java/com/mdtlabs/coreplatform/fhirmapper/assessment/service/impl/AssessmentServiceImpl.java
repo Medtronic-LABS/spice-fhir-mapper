@@ -546,6 +546,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                         assessmentDTO.getPhq4().setSecondScore(assessmentDTO.getPhq4().getSecondScore() + mentalHealthDetails.getScore());
                     }
                 }
+                mentalHealthRiskDetails.put(FhirConstants.PHQ4_FIRST_SCORE,
+                        String.valueOf(assessmentDTO.getPhq4().getFirstScore()));
+                mentalHealthRiskDetails.put(FhirConstants.PHQ4_SECOND_SCORE,
+                        String.valueOf(assessmentDTO.getPhq4().getSecondScore()));
             }
         }
         if (Objects.nonNull(assessmentDTO.getPhq9())) {

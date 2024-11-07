@@ -29,6 +29,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundExcep
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -234,15 +235,17 @@ public class HouseholdServiceImpl implements HouseholdService {
      * Generate Patient Id
      *
      * @param chiefdomCode   Chiefdom Code
-     * @param villageCode    Village Code
+     * @param villageId      VillageId
      * @param userId         User Id
      * @return Patient Id
      */
-    private String generatePatientId(int chiefdomCode, int villageCode, Long userId) {
+    private String generatePatientId(int chiefdomCode, int villageId, Long userId) {
         Long count = adminServiceApiInterface.getMemberSequenceByVillageId(CommonUtil.getAuthToken(),
-                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageCode)));
+                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageId)));
+        String villageCode = adminServiceApiInterface.getVillageDetailsByVillageId(CommonUtil.getAuthToken(),
+                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageId))).getCode();
         return StringUtil.concatString(String.format(Constants.THREE_DIGIT_FORMAT_SPECIFIER, chiefdomCode),
-                String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, villageCode),
+                String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, Long.valueOf(villageCode)),
                 String.valueOf(userId),
                 String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, count));
     }

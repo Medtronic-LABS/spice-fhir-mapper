@@ -37,6 +37,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityReq
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserResponseDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.District;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
@@ -1123,5 +1124,13 @@ public class TestDataProvider {
 
     public static LabTestDTO getLabTestDTO() {
         return new LabTestDTO();
+    }
+
+    public static VillageDTO getVillageDTO() {
+        VillageDTO villageDTO = new VillageDTO();
+        villageDTO.setId(1l);
+        villageDTO.setName(TestConstants.NAME);
+        villageDTO.setCode("1234");
+        return villageDTO;
     }
 }

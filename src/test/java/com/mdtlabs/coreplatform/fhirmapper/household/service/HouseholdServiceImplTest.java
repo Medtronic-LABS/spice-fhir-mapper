@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
@@ -36,7 +37,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.Chiefdom;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.CodeDetailsConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -45,6 +50,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
@@ -76,9 +82,13 @@ public class HouseholdServiceImplTest {
     @InjectMocks
     private HouseholdServiceImpl householdService;
 
+    @Mock
+    private AdminServiceApiInterface adminServiceApiInterface;
+
     @Test
     void createHousehold() {
         //given
+        TestDataProvider.init();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
 
         HouseholdDTO householdDTO = new HouseholdDTO();
@@ -181,8 +191,10 @@ public class HouseholdServiceImplTest {
 
         ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
         //when
+        TestDataProvider.getStaticMock();
         when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
         when(fhirMapper.setGroup(any(), any())).thenReturn(group);
+        when(adminServiceApiInterface.getHouseholdSequenceByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class))).thenReturn(1l);
         when(fhirMapper.setLocation(new Location(), householdDTO)).thenReturn(location);
         doNothing().when(fhirUtils).setBundle("",
                 "", Bundle.HTTPVerb.POST, location, bundle,
@@ -200,6 +212,7 @@ public class HouseholdServiceImplTest {
 
         //then
         householdService.createHousehold(householdDTO);
+        TestDataProvider.cleanUp();
     }
 
     @Test
@@ -367,6 +380,8 @@ public class HouseholdServiceImplTest {
         householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
         householdMemberDTO.setId(TestConstants.STRING_THREE);
+        householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
+        householdMemberDTO.setChildren(List.of());
 
         householdDTO.setHouseholdMembers(List.of(householdMemberDTO));
 
@@ -414,10 +429,21 @@ public class HouseholdServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
         ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
+        TestDataProvider.init();
 
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setFhirId("1234");
+
+        HealthFacilityRequestDTO healthFacilityRequestDTO = new HealthFacilityRequestDTO();
+        Chiefdom chiefdom = new Chiefdom("Chiefdom", "1234", 1l, 1l, 1l);
+        healthFacilityRequestDTO.setChiefdom(chiefdom);
         //when
+        TestDataProvider.getStaticMock();
         when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
         when(fhirMapper.setGroup(any(), any())).thenReturn(group);
+        when(adminServiceApiInterface.getHealthFacilityByFhirId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(RequestDTO.class))).thenReturn(healthFacilityRequestDTO);
+        when(adminServiceApiInterface.getMemberSequenceByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class))).thenReturn(1l);
+        when(adminServiceApiInterface.getVillageDetailsByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class))).thenReturn(TestDataProvider.getVillageDTO());
         doNothing().when(fhirUtils).setBundle(StringUtil.concatString(String.valueOf(ResourceType.Group), Constants.FORWARD_SLASH,
                         householdDTO.getId()),
                 Constants.EMPTY_SPACE,
@@ -425,7 +451,6 @@ public class HouseholdServiceImplTest {
                 group,
                 bundle,
                 householdDTO.getProvenance());
-
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
@@ -435,7 +460,9 @@ public class HouseholdServiceImplTest {
 
         //then
         HouseholdDTO response = householdService.updateHousehold(householdDTO);
+        TestDataProvider.cleanUp();
         Assertions.assertNotNull(response);
+        Assertions.assertEquals(response, householdDTO);
     }
 
     @Test

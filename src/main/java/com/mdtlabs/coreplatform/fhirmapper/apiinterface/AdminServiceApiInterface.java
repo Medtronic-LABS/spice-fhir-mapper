@@ -89,4 +89,19 @@ public interface AdminServiceApiInterface {
     Long getHouseholdSequenceByVillageId(@RequestHeader(Constants.AUTHORIZATION) String authorization,
                                @RequestHeader(Constants.CLIENT) String client,
                                @RequestBody SearchRequestDTO requestDTO);
+
+    /**
+     * <p>
+     *     This method used to get village details based on the villageId.
+     * </p>
+     *
+     * @param authorization The authorization token
+     * @param client The client identifier
+     * @param requestDTO The request containing village id.
+     * @return Long village household sequence details.
+     */
+    @PostMapping("/village")
+    VillageDTO getVillageDetailsByVillageId(@RequestHeader(Constants.AUTHORIZATION) String authorization,
+                                         @RequestHeader(Constants.CLIENT) String client,
+                                         @RequestBody SearchRequestDTO requestDTO);
 }

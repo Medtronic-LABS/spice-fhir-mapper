@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service;
 import java.util.List;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyleUpdateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
@@ -42,10 +43,10 @@ public interface PatientNutritionLifestyleService {
      * Updates an existing PatientNutritionLifestyle entry.
      * </p>
      *
-     * @param patientNutritionLifestyle the PatientNutritionLifestyle object to be updated
-     * @return the updated PatientNutritionLifestyle object
+     * @param patientNutritionLifestyles the PatientNutritionLifestyle list to be updated
+     * @return the updated PatientNutritionLifestyle entries
      */
-    PatientNutritionLifestyle updatePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle);
+    PatientNutritionLifestyleUpdateDTO updatePatientNutritionLifestyle(PatientNutritionLifestyleUpdateDTO patientNutritionLifestyleUpdateDTO);
 
     /**
      * <p>

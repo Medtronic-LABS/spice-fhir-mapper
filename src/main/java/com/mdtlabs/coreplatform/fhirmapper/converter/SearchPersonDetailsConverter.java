@@ -193,16 +193,16 @@ public class SearchPersonDetailsConverter {
             this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
             patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
-            searchPersonDetailsDTO.getRelatedPerson().getIdentifier()
+            patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(searchPersonDetailsDTO.getRelatedPerson().getPatient().getReference()));
+        }
+        setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
+        if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
+            searchPersonDetailsDTO.getPatient().getIdentifier()
                     .forEach(identifier -> {
                         if (FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL.equals(identifier.getSystem())) {
                             patientDetailsDTO.setProgramId(identifier.getValue());
                         }
                     });
-            patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(searchPersonDetailsDTO.getRelatedPerson().getPatient().getReference()));
-        }
-        setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
-        if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
             patientDetailsDTO.setPatientId(searchPersonDetailsDTO.getPatient().getIdPart());
             searchPersonDetailsDTO.getPatient().getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL

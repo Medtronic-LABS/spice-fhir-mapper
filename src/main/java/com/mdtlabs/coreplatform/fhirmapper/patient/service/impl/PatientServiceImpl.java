@@ -694,7 +694,7 @@ public class PatientServiceImpl implements PatientService {
         }
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
-            patientConverter.mapPatient(patient, enrollmentRequestDto,Constants.PATIENT_UPDATION_TYPE);
+            patientConverter.mapPatient(patient, null, enrollmentRequestDto,Constants.PATIENT_UPDATION_TYPE);
             updateCoverage(patient, enrollmentRequestDto, transcationBundle);
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
                     patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),

@@ -204,10 +204,12 @@ public class PatientConverter {
      * @param request The EnrollmentRequestDTO to populate with patient details.
      * @param mapType Type of conversion create or update patient.
      */
-    public void mapPatient(Patient patient, EnrollmentRequestDTO request, String mapType) {
+    public void mapPatient(Patient patient, RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(patient.getIdentifier(), request, mapType);
         patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
-                request.getBioData().getMiddleName(), request.getBioData().getLastName(), request.getBioData().getInitial())));
+                request.getBioData().getMiddleName(),
+                request.getBioData().getLastName(),
+                request.getBioData().getInitial())));
         patient.setAddress(new ArrayList<>());
         patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(),
                 request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
@@ -239,19 +241,19 @@ public class PatientConverter {
             enrollmentAtExtension.setValue(new DateTimeType(request.getDateOfEnrollment()));
             patient.addExtension(enrollmentAtExtension);
         }
-        if (Constants.PATIENT_UPDATION_TYPE.equals(mapType)) {
-            patient.setLink(List.of(
-                    new Patient.PatientLinkComponent().setOther(
-                            new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                                    Constants.FORWARD_SLASH,
-                                    request.getMemberReference())))));
-            patient.setManagingOrganization(
-                    new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                            Constants.FORWARD_SLASH,
-                            request.getHealthFacilityFhirId()))
-            );
-        }
+        patient.setLink(List.of(
+                new Patient.PatientLinkComponent().setOther(
+                        Objects.nonNull(request.getMemberReference()) ?
+                                new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                                        Constants.FORWARD_SLASH,
+                                        request.getMemberReference())) :
+                                new Reference(relatedPerson.getId()))));
+        patient.setManagingOrganization(
+                new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                        Constants.FORWARD_SLASH,
+                        request.getHealthFacilityFhirId())));
     }
+
     /**
      * Adds identifies for patient.
      *

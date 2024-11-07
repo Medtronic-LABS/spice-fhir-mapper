@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyleUpdateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service.PatientNutritionLifestyleService;
 
@@ -68,13 +69,13 @@ public class PatientNutritionLifestyleController {
      * Endpoint to update an existing Patient Nutrition Lifestyle entry.
      * </p>
      *
-     * @param patientNutritionLifestyle the Patient Nutrition Lifestyle object to be updated
-     * @return the updated Patient Nutrition Lifestyle object
+     * @param patientNutritionLifestyles the Patient Nutrition Lifestyle list to be updated
+     * @return the updated Patient Nutrition Lifestyle list entries
      */
     @PutMapping("/update")
-    public PatientNutritionLifestyle updatePatientNutritionLifestyle(
-            @RequestBody PatientNutritionLifestyle patientNutritionLifestyle) {
-        return patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyle);
+    public PatientNutritionLifestyleUpdateDTO updatePatientNutritionLifestyle(
+            @RequestBody PatientNutritionLifestyleUpdateDTO patientNutritionLifestyleUpdateDTO) {
+        return patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyleUpdateDTO);
     }
 
     /**

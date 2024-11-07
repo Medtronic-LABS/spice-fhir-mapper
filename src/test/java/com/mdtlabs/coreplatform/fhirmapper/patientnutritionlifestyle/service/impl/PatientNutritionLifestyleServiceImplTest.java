@@ -23,6 +23,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundExcep
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyleUpdateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -104,25 +105,28 @@ class PatientNutritionLifestyleServiceImplTest {
 
     @Test
     void updatePatientNutritionLifestyle() {
+        PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
         PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
         patientNutritionLifestyle.setId("obs-id");
+        patientNutritionLifestyles.getPatientNutritionLifestyles().add(patientNutritionLifestyle);
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
         ResponseEntity<FhirResponseDTO> responseEntity = ResponseEntity.ok(new FhirResponseDTO());
         when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
 
-        PatientNutritionLifestyle result = patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyle);
+        PatientNutritionLifestyleUpdateDTO result = patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyles);
 
-        assertEquals("obs-id", result.getId());
+        assertEquals("obs-id", result.getPatientNutritionLifestyles().getFirst().getId());
     }
 
     @Test
     void updatePatientNutritionLifestyle_nullId() {
+        PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
         PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
         patientNutritionLifestyle.setId(null);
-
-        assertThrows(DataNotFoundException.class, () -> patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyle));
+        patientNutritionLifestyles.getPatientNutritionLifestyles().add(patientNutritionLifestyle);
+        assertThrows(DataNotFoundException.class, () -> patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyles));
     }
 
     @Test

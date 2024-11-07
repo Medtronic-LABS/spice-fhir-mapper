@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.controller;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -16,6 +17,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyleUpdateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service.PatientNutritionLifestyleService;
 
@@ -64,14 +66,13 @@ class PatientNutritionLifestyleControllerTest {
 
     @Test
     void updatePatientNutritionLifestyle_success() {
-        PatientNutritionLifestyle patientNutritionLifestyle = new PatientNutritionLifestyle();
-        when(patientNutritionLifestyleService.updatePatientNutritionLifestyle(any(PatientNutritionLifestyle.class)))
-                .thenReturn(patientNutritionLifestyle);
+        PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
+        when(patientNutritionLifestyleService.updatePatientNutritionLifestyle(any()))
+                .thenReturn(patientNutritionLifestyles);
+        PatientNutritionLifestyleUpdateDTO response = patientNutritionLifestyleController
+                .updatePatientNutritionLifestyle(patientNutritionLifestyles);
 
-        PatientNutritionLifestyle response = patientNutritionLifestyleController
-                .updatePatientNutritionLifestyle(patientNutritionLifestyle);
-
-        assertEquals(patientNutritionLifestyle, response);
+        assertEquals(patientNutritionLifestyles, response);
     }
 
     @Test

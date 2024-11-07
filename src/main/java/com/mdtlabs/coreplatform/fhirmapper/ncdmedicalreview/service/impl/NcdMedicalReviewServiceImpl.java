@@ -142,7 +142,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     private static final String GET_PATIENT_DIAGNOSIS = "Condition?identifier=%s|&subject=Patient/%s";
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s|%s";
     private static final String GET_PATIENT_ASSESSMENT = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_include=Observation:derived-from";
-    private static final String GET_ENCOUNTER_DETAILS = "Encounter/%s/$everything";
+    private static final String GET_ENCOUNTER_DETAILS = "Encounter/%s/$everything?_count=9999999";
     private static final String GET_RELATED_PERSON = "RelatedPerson?_id=%s";
     private static final String GET_LIFESTYLE_DETAILS = "Observation?identifier=%s|%s&subject=Patient/%s";
 

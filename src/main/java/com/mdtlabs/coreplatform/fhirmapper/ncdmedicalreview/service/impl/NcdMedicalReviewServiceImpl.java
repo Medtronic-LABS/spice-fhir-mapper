@@ -99,8 +99,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
     private final RestApiUtil restApiUtil;
 
-    private final FhirMapper fhirMapper;
-
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final RedRiskService redRiskService;
@@ -122,13 +120,12 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     private final PatientService patientService;
 
     @Autowired
-    public NcdMedicalReviewServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, FhirMapper fhirMapper, FhirAssessmentMapper fhirAssessmentMapper, RedRiskService redRiskService,
+    public NcdMedicalReviewServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, FhirAssessmentMapper fhirAssessmentMapper, RedRiskService redRiskService,
                                        PatientConverter patientConverter, CommonConverter commonConverter, PatientStatusConverter patientStatusConverter,
                                        EncounterConverter encounterConverter, PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter,
                                        PatientTreatmentPlanService patientTreatmentPlanService, PatientService patientService) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
-        this.fhirMapper = fhirMapper;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.redRiskService = redRiskService;
         this.patientConverter = patientConverter;
@@ -853,12 +850,10 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             if (!batchRequest.getEntry().isEmpty()) {
                 batchRequest.getEntry().forEach(resource -> {
 
-                    if (resource.getResource() instanceof MedicationRequest medicationRequest) {
-                        if (!medicationRequest.getStatus().getDisplay().equals(MedicationRequest.MedicationRequestStatus.CANCELLED.getDisplay())
-                                && medicationRequest.hasMedicationCodeableConcept()) {
-                            PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
-                            prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
-                            response.getPrescriptions().add(prescriptionDTO);
+                    if (resource.getResource() instanceof MedicationRequest) {
+                        MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
+                        if (medicationRequest.hasMedicationCodeableConcept()) {
+                            response.getPrescriptions().add(medicationRequest.getMedicationCodeableConcept().getText());
                         }
                     }
 

@@ -7,9 +7,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
@@ -19,6 +21,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -30,11 +33,15 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
@@ -52,6 +59,15 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
 
     @Autowired
     private FhirAssessmentMapper fhirAssessmentMapper;
+
+    @Autowired
+    private RelationshipAlgorithm relationshipAlgoritham;
+
+    @Autowired
+    private SpiceServiceApiInterface spiceServiceApiInterface;
+
+    @Autowired
+    private HouseholdService householdService;
 
     @Autowired
     private FhirUtils fhirUtils;
@@ -91,6 +107,15 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, String> savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO) {
         fhirUtils.initiateCodesMap();
+        if (Objects.nonNull(pncMedicalReviewDTO.getChild())) {
+            HouseholdMemberDTO householdMemberDTO = createChild(pncMedicalReviewDTO.getPncMother().getEncounter().getHouseholdId(), pncMedicalReviewDTO.getChild());
+            pncMedicalReviewDTO.getPncChild().getEncounter().setPatientId(householdMemberDTO.getPatientId());
+            pncMedicalReviewDTO.getPncChild().getEncounter().setMemberId(householdMemberDTO.getId());
+            pncMedicalReviewDTO.getPncMother().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
+            if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
+                spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
+            }
+        }
         if (!(pncMedicalReviewDTO.getPncMother().getEncounter().getPatientId()
                 .equals(pncMedicalReviewDTO.getPncChild().getEncounter().getPatientId()))) {
             Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother());
@@ -100,6 +125,31 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         } else {
             throw new SpiceValidation(1012);
         }
+    }
+
+    /**
+     * Create Child from Mother Delivery Details
+     *
+     * @param householdId        Mother household Id
+     * @param householdMemberDTO Neonate Details
+     * @return HouseHoldMember
+     */
+    public HouseholdMemberDTO createChild(String householdId, HouseholdMemberDTO householdMemberDTO) {
+        householdMemberDTO.setPatientId(null);
+        householdMemberDTO.setHouseholdHeadRelationship(
+                relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
+        if (Objects.nonNull(householdId)) {
+            householdMemberDTO.setHouseholdId(householdId);
+            HouseholdDTO householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
+            householdDTO.setProvenance(householdMemberDTO.getProvenance());
+            int relatedPersonCount = householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId());
+            if (householdDTO.getNoOfPeople() == relatedPersonCount) {
+                householdDTO.setNoOfPeople(householdDTO.getNoOfPeople() + Constants.ONE);
+                householdService.updateHousehold(householdDTO);
+            }
+        }
+        householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
+        return householdMemberDTO;
     }
 
     /**
@@ -123,6 +173,9 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.MOTHER_ALIVE, Constants.PNC_MOTHER_MEDICAL_REVIEW);
         fhirAssessmentMapper.setValuesToObservation(observation, null, pncMedicalReviewDTO.getIsMotherAlive(), null);
 
+        if (Objects.nonNull(pncMedicalReviewDTO.getLabourDTO())) {
+            observation.addHasMember(new Reference(createLabourMedicalReview(pncMedicalReviewDTO, bundle)));
+        }
         if (!Objects.isNull(pncMedicalReviewDTO.getClinicalNotes())) {
             Observation observationNotes = fhirAssessmentMapper.createNotes(Constants.CLINICAL_NOTES,
                     pncMedicalReviewDTO.getClinicalNotes(), pncMedicalReviewDTO.getEncounter());
@@ -196,6 +249,53 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         fhirUtils.getIdFromReference(pncMedicalReviewDTO.getEncounter().getPatientReference()));
         pncMedicalReviewDTO.setId(responseMap.get(Constants.KEY_ENCOUNTER_ID));
         return responseMap;
+    }
+
+    /**
+     * Creates a medical review for a labour.
+     *
+     * @param motherDTO The LabourDTO object containing information about the labour.
+     */
+    public String createLabourMedicalReview(PncMotherMedicalReviewDTO motherDTO, Bundle bundle) {
+        LabourDTO labourDTO = motherDTO.getLabourDTO();
+        Observation observation = fhirAssessmentMapper.setObservation(motherDTO.getEncounter(),
+                Constants.LABOUR_DETAILS, Constants.LABOUR_DETAILS);
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDateAndTimeOfDelivery(),
+                Constants.DATE_AND_TIME_OF_DELIVERY, observation.getComponent());
+        fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.PNC_VISIT_NUMBER,
+                Constants.ONE, motherDTO.getEncounter().getPatientReference());
+        if (!Objects.isNull(labourDTO.getDateAndTimeOfDelivery())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.DATE_OF_DELIVERY,
+                    labourDTO.getDateAndTimeOfDelivery(), motherDTO.getEncounter().getPatientReference());
+        }
+        if (!Objects.isNull(labourDTO.getNoOfNeoNates())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.NO_OF_NEONATES,
+                    labourDTO.getNoOfNeoNates(), motherDTO.getEncounter().getPatientReference());
+        }
+        if (!Objects.isNull(labourDTO.getNeonatePatientId())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.NEONATE_PATIENT_ID,
+                    labourDTO.getNeonatePatientId(), motherDTO.getEncounter().getPatientReference());
+        }
+        if (!Objects.isNull(labourDTO.getDeliveryByOther())) {
+            fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryByOther(), Constants.DELIVERY_BY_OTHER,
+                    observation.getComponent());
+        }
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDateAndTimeOfLabourOnset(),
+                Constants.DATE_AND_TIME_OF_LABOUR_ONSET, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryType(), Constants.DELIVERY_TYPE,
+                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryBy(), Constants.DELIVERY_BY,
+                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryAt(), Constants.DELIVERY_AT,
+                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryStatus(),
+                Constants.DELIVERY_STATUS, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getNeonateOutcome(),
+                Constants.NEONATE_OUTCOME, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(labourDTO.getNoOfNeoNates(),
+                Constants.NO_OF_NEONATES, observation.getComponent());
+        return fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                motherDTO.getEncounter().getProvenance());
     }
 
     /**

@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.IdType;
@@ -62,6 +63,9 @@ public class LabourServiceImpl implements LabourService {
 
     @Autowired
     private FhirAssessmentMapper fhirAssessmentMapper;
+
+    @Autowired
+    private SpiceServiceApiInterface spiceServiceApiInterface;
 
     @Autowired
     private FhirUtils fhirUtils;
@@ -318,6 +322,9 @@ public class LabourServiceImpl implements LabourService {
         motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
         motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
         motherNeonateDTO.getMotherDTO().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
+        if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
+            spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
+        }
         createMotherMedicalReview(motherNeonateDTO.getMotherDTO(), responseMap);
         createNeonateMedicalReview(motherNeonateDTO.getNeonateDTO(), responseMap);
         return responseMap;

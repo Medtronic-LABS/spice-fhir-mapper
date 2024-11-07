@@ -38,6 +38,7 @@ app:
   admin-service: ${ADMIN_SERVICE}
   cql-service: ${CQL_SERVICE}
   smart-anc: ${SMART_ANC_ENABLED}
+  spice-service: ${SPICE_SERVICE}
 
 spicelog:
   fileName: './log/SpiceApplicationLog.log'

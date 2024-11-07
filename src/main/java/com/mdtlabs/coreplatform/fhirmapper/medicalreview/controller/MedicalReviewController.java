@@ -573,4 +573,16 @@ public class MedicalReviewController {
     List<LifestyleResponseDTO> getPatientLifestyleDetails(@RequestBody RequestDTO request) {
         return ncdMedicalReviewService.getPatientLifestyle(request);
     }
+
+    /**
+     * <p>
+     * Creates or updates an appointment of the given NCD medical review.
+     * </p>
+     *
+     * @param request The NCDMedicalReviewDTO object containing the details of the medical review to be summarized.
+     */
+    @PostMapping("/ncd/date/update")
+    public void updateAppointmentDate(@RequestBody NCDMedicalReviewDTO request) {
+        ncdMedicalReviewService.addOrUpdateNextVisitDate(request);
+    }
 }

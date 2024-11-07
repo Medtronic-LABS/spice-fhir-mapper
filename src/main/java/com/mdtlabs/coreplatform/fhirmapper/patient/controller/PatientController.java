@@ -32,6 +32,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
@@ -263,6 +264,19 @@ public class PatientController {
     @PutMapping("/pregnancy-anc-risk/update")
     public Boolean updatePregnancyANCRisk(@RequestBody PregnancyDetailsDTO pregnancyDetailsDTO) {
         return patientService.updatePregnancyANCRisk(pregnancyDetailsDTO);
+    }
+
+    /**
+     * <p>
+     * This function is to update referred site in patient.
+     * </p>
+     *
+     * @param requestDTO {@link ScreeningLogRequestDTO} It contains the  necessary information to
+     *                                                   update referred site.
+     */
+    @PostMapping("/referred-site-update")
+    public void updateReferredSite(@RequestBody ScreeningLogRequestDTO requestDTO) {
+        patientService.updateReferredSite(requestDTO);
     }
 
     /**

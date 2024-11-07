@@ -31,6 +31,7 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
@@ -79,6 +80,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
@@ -2241,7 +2243,7 @@ public class PatientServiceImpl implements PatientService {
                 patientDetailsDTO.setConfirmDiagnosis(diagnosisDTOS);
             }
             patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
-            patientDetailsDTO.setProvisionalDiagnosis(getProvisionalDiagnosisDetails(searchPersonDetailsDTO.getPatient().getIdPart()));
+            patientDetailsDTO.setProvisionalDiagnosis(getProvisionalDiagnosisDetails(searchPersonDetailsDTO.getRelatedPerson().getIdPart()));
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
@@ -2253,12 +2255,12 @@ public class PatientServiceImpl implements PatientService {
      * Retrieves the provisional diagnosis details for a given patient.
      * </P>
      *
-     * @param patientId the ID of the patient whose provisional diagnosis details are to be retrieved
+     * @param memberId the ID of the patient whose provisional diagnosis details are to be retrieved
      * @return a List of Strings containing the text of each provisional diagnosis
      */
-    private List<String> getProvisionalDiagnosisDetails(String patientId) {
+    private List<String> getProvisionalDiagnosisDetails(String memberId) {
         List<String> provisionalDiagnosis = new ArrayList<>();
-        String url =  String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, patientId);
+        String url =  String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, memberId);
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             provisionalDiagnosis = fhirAssessmentMapper.getProvisionalDiagnosisDetails(bundle);
@@ -2654,6 +2656,53 @@ public class PatientServiceImpl implements PatientService {
             confirmDiagnosisDTO = fhirAssessmentMapper.mapToDiagnosis(bundle);
         }
         return confirmDiagnosisDTO;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void updateReferredSite(ScreeningLogRequestDTO requestDTO) {
+        String memberFhirId = requestDTO.getMemberReference();
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+        provenanceDTO.setUserId(requestDTO.getUserId().toString());
+        provenanceDTO.setOrganizationId(requestDTO.getSiteId().toString());
+        provenanceDTO.setModifiedDate(requestDTO.getScreeningDateTime());
+        Bundle relatedPersonbundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, memberFhirId));
+        List<Bundle.BundleEntryComponent> entries = relatedPersonbundle.getEntry();
+        RelatedPerson relatedPerson = null;
+        if (entries.isEmpty()) {
+            throw new DataNotAcceptableException(2004);
+        } else {
+            relatedPerson = (RelatedPerson) relatedPersonbundle.getEntry().getFirst().getResource();
+        }
+        String patientFhirId = relatedPerson.getPatient().getReferenceElement().getIdPart();
+        relatedPerson.getIdentifier().forEach(identifier -> {
+            if (FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                identifier.setValue(String.valueOf(requestDTO.getSiteId()));
+            }
+        });
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        fhirUtils.setBundle(StringUtil.concatString(FhirConstants.RELATED_PERSON,
+                        Constants.FORWARD_SLASH, memberFhirId),
+                StringUtil.concatString(Constants.FHIR_BASE_URL, memberFhirId),
+                Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
+
+        if (!Objects.isNull(patientFhirId)) {
+            Bundle patientBundle = getPatientDetailsByPatientReference(patientFhirId);
+            List<Bundle.BundleEntryComponent> patientBundleEntries = patientBundle.getEntry();
+            Patient patient = null;
+            if (!patientBundleEntries.isEmpty()) {
+                patient = (Patient) patientBundle.getEntry().getFirst().getResource();
+            }
+            Organization organization = new Organization();
+            organization.setId(String.valueOf(requestDTO.getSiteId()));
+            commonConverter.setPatientOrganization(patient, organization);
+            fhirUtils.setBundle(StringUtil.concatString(FhirConstants.PATIENT, Constants.FORWARD_SLASH, patientFhirId),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, patientFhirId), Bundle.HTTPVerb.PUT, patient, bundle, provenanceDTO);
+        }
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
     }
 
     /**

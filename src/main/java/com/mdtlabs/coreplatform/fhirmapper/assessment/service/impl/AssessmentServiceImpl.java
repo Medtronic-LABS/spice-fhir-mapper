@@ -344,7 +344,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void createProvsionalDiagnosisCondition(Bundle bundle, AssessmentDTO assessmentDTO, Patient patient, RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
         Condition condition = new Condition();
         boolean isConditionExists = Boolean.FALSE;
-        String url = String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, patient.getIdPart());
+        String url = String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, relatedPerson.getIdPart());
         Bundle conditionBundle = restApiUtil.getBatchRequest(url);
         if (!Objects.isNull(conditionBundle.getEntry()) && !conditionBundle.getEntry().isEmpty()) {
             isConditionExists = Boolean.TRUE;

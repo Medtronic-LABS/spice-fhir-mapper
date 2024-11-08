@@ -35,4 +35,6 @@ public class LabourDTO {
 
     private String deliveryByOther;
 
+    private String neonateOutcome;
+
 }

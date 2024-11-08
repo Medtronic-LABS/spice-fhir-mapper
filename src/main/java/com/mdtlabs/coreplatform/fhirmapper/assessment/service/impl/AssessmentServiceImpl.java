@@ -1739,6 +1739,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createObservationComponent(anc.getPlaceOfDelivery(),
                 Constants.PLACE_OF_DELIVERY,
                 componentComponents);
+        fhirAssessmentMapper.createObservationComponent(anc.getOtherPlaceOfDelivery(),
+                Constants.OTHER_PLACE_OF_DELIVERY,
+                componentComponents);
         fhirAssessmentMapper.createObservationComponent(anc.getEats4GroupIronVitARichFoods(),
                 Constants.EATS_4GROUP_IRON_VITA_RICH_FOODS,
                 componentComponents);

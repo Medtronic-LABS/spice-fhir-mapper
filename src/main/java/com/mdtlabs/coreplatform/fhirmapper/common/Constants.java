@@ -122,6 +122,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PRIORITY_PREGNANCY = "priorityPregnancy";
     public static final String MISCARRIAGE = "miscarriageOrStillbirth";
     public static final String PLACE_OF_DELIVERY = "placeOfDelivery";
+    public static final String OTHER_PLACE_OF_DELIVERY = "otherPlaceOfDelivery";
     public static final String EATS_4GROUP_IRON_VITA_RICH_FOODS = "eats4GroupIronAndVitaminARichFoods";
     public static final String GESTATIONAL_AGE = "gestationalAge";
     public static final String BIRTH_PLAN_MADE = "birthPlanMade";
@@ -553,6 +554,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_ENCOUNTER_BY_PATIENT = "Encounter?subject=Patient/%s&identifier=%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
+    public static final String GET_ACTIVE_STATUS_SERVICE_REQUEST = "ServiceRequest?performer=%s&status=%s&_count=0&identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_PATIENT_BY_MEMBER_ID = "Patient?link=%s";
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";

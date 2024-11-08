@@ -11,6 +11,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
@@ -111,7 +112,7 @@ class ScreeningServiceTest {
         Observation substanceAbuseObservation = TestDataProvider.getSubstanceAbuseObservation();
         Location location = TestDataProvider.getLocation();
         Encounter encounter = TestDataProvider.getEncounter();
-        BioDataDTO response = null;
+        ScreeningLogResponseDTO response = null;
         String fhirServerUrl = TestConstants.FHIR_SERVER_URL;
         HttpEntity httpEntity = new HttpEntity<>(bundle, new HttpHeaders());
         ResponseEntity<FhirResponseDTO> responseDTOResponseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);

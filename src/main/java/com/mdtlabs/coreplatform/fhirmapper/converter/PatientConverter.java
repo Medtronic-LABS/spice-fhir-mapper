@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -66,8 +67,7 @@ public class PatientConverter {
      * @return Converted FHIR Patient entity.
      */
     public Patient createPatient(Patient patient, BioDataDTO bioDataDTO,
-                                  BioMetricsDTO bioMetricsDTO,
-                                  Date dateOfBirth) {
+                                 BioMetricsDTO bioMetricsDTO, Date dateOfBirth) {
         if (Objects.isNull(patient)) {
             patient = new Patient();
             patient.addIdentifier()
@@ -195,6 +195,64 @@ public class PatientConverter {
                 && Objects.nonNull(patient.getLink().getFirst().getOther())
                 && Objects.nonNull(patient.getLink().getFirst().getOther().getReference())) {
             patientDTO.setId(fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference()));
+        }
+        return patientDTO;
+    }
+
+    /**
+     * Converts a FHIR Patient entity to a PatientDetailsDTO.
+     *
+     * @param patient The FHIR Patient entity to convert.
+     * @param patientDTO The PatientDetailsDTO to populate with patient details.
+     * @return The populated PatientDetailsDTO.
+     */
+    public PatientDTO convertToPatientDetails(Patient patient, PatientDTO patientDTO) {
+        if (Objects.nonNull(patient.getName())
+                && Objects.nonNull(patient.getName().getFirst())
+                && Objects.nonNull(patient.getName().getFirst().getGiven())
+                && !patient.getName().getFirst().getGiven().isEmpty()
+                && Objects.nonNull(patient.getName().getFirst().getGiven().getFirst())
+                && Objects.nonNull(patient.getName().getFirst().getGiven().getLast())) {
+            patientDTO.setName(StringUtil.concatString(patient.getName().getFirst().getGiven().getFirst().asStringValue(),
+                    Constants.EMPTY_SPACE, patient.getName().getFirst().getGiven().getLast().asStringValue()));
+        }
+        patientDTO.setIsActive(patient.getActive());
+        if (Objects.nonNull(patient.getId())) {
+            patientDTO.setPatientId(patient.getIdPart());
+        }
+        if (Objects.nonNull(patient.getGender())) {
+            patientDTO.setGender(patient.getGender().toCode());
+        }
+        if (Objects.nonNull(patient.getIdentifier())) {
+            patient.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                    patientDTO.setPatientStatus(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+                    patientDTO.setIdentityType(Constants.NATIONAL_ID);
+                    patientDTO.setIdentityValue(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    patientDTO.setVillageId(identifier.getValue());
+                }
+            });
+        }
+        if (Objects.nonNull(patient.getTelecom())
+                && !patient.getTelecom().isEmpty()
+                && Objects.nonNull(patient.getTelecom().getFirst())
+                && Objects.nonNull(patient.getTelecom().getFirst().getValue())) {
+            patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
+        }
+        if (Objects.nonNull(patient.getLink())
+                && !patient.getLink().isEmpty()
+                && Objects.nonNull(patient.getLink().getFirst())
+                && Objects.nonNull(patient.getLink().getFirst().getOther())
+                && Objects.nonNull(patient.getLink().getFirst().getOther().getReference())) {
+            patientDTO.setId(fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference()));
+        }
+        if (Objects.nonNull(patient.getBirthDate())) {
+            BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+            bioMetricsDTO.setDateOfBirth(patient.getBirthDate());
+            patientDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
+            patientDTO.setAge(Long.parseLong(bioMetricsDTO.getAge().toString()));
         }
         return patientDTO;
     }

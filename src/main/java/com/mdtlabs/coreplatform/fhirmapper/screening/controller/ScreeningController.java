@@ -5,6 +5,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
@@ -44,8 +45,8 @@ public class ScreeningController {
      * @return A String containing the created screening log fhir details.
      */
     @PostMapping("/create")
-    public BioDataDTO processScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
-        BioDataDTO response = screeningService.processScreeningLog(request);
+    public ScreeningLogResponseDTO processScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
+        ScreeningLogResponseDTO response = screeningService.processScreeningLog(request);
         Logger.logInfo(MessageConstants.CREATED_SCREENED_LOG + response.toString());
         return response;
     }

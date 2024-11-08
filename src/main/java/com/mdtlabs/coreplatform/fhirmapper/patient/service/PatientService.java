@@ -2,7 +2,9 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
@@ -326,6 +328,30 @@ public interface PatientService {
      * @return a map containing the list of patients and a reference patient ID
      */
     Map<String, Object> listPatients(PatientRequestDTO request);
+
+    /**
+     * To Get list of patients based on search criteria
+     *
+     * @param patientRequestDTO Request DTO
+     * @return PatientDTO Object
+     */
+    Map<String, PatientDetailsDTO> listPatientsBySearchText(PatientRequestDTO patientRequestDTO);
+
+    /**
+     * Retrieves a map of patients based on the provided patient fhir ids.
+     *
+     * @param patientIds set of the patient fhir ids.
+     * @return map of patients.
+     */
+    Map<String, PatientDetailsDTO> listPatients(Set<String> patientIds);
+
+    /**
+     * To get patient list
+     *
+     * @param requestDTO
+     * @return The method is returning a PatientRequestDTO object.
+     */
+    List<PatientDTO> getPatientList(RequestDTO requestDTO);
 
     /**
      * Fetch the patient pregnancy details

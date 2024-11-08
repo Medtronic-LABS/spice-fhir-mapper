@@ -4,6 +4,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
 import org.junit.jupiter.api.Assertions;
@@ -37,9 +38,9 @@ class ScreeningControllerTest {
     @Test
     void processScreeningLogTest() throws Exception {
         ScreeningLogRequestDTO screeningLogRequestDTO = TestDataProvider.getScreeningRequest();
-        BioDataDTO response = new BioDataDTO();
+        ScreeningLogResponseDTO response = new ScreeningLogResponseDTO();
         when(screeningService.processScreeningLog(screeningLogRequestDTO)).thenReturn(response);
-        BioDataDTO responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
+        ScreeningLogResponseDTO responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
         Assertions.assertNotNull(responseValue);
     }
 

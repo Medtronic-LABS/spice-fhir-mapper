@@ -48,4 +48,5 @@ public class ScreeningLogRequestDTO {
         private Map<String, String> stdScreening;
         private Map<String, String> risksOfHIVInfection;
         private Map<String, String>  hivRiskBehaviours;
+        private String villageId;
 }

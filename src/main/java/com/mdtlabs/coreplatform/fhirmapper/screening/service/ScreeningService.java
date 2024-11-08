@@ -5,6 +5,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 
 /**
  * <p>
@@ -25,7 +26,7 @@ public interface ScreeningService {
      * @param request The screening log request DTO received in the request body.
      * @return A String containing the created screening log fhir details.
      */
-    BioDataDTO processScreeningLog(ScreeningLogRequestDTO request) throws Exception;
+    ScreeningLogResponseDTO processScreeningLog(ScreeningLogRequestDTO request) throws Exception;
 
     /**
      * <p>

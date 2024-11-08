@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -129,7 +130,7 @@ public class ScreeningServiceImpl implements ScreeningService {
     /**
      * {@inheritDoc}
      */
-    public BioDataDTO processScreeningLog(ScreeningLogRequestDTO request) {
+    public ScreeningLogResponseDTO processScreeningLog(ScreeningLogRequestDTO request) {
         fhirUtils.initiateCodesMap();
         Organization organization = new Organization();
         organization.setId(String.valueOf(request.getSiteId()));
@@ -137,10 +138,12 @@ public class ScreeningServiceImpl implements ScreeningService {
         RelatedPerson relatedPerson = null;
         BioDataDTO bioDataDTO = null;
         RelatedPerson duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
+        ScreeningLogResponseDTO screeningLogResponseDTO = new ScreeningLogResponseDTO();
         if (Objects.nonNull(duplicateCheckResponse)) {
             bioDataDTO.setDuplicatePatient(Boolean.TRUE);
             setValidatePatientResponse(relatedPerson, bioDataDTO);
-            return bioDataDTO;
+            screeningLogResponseDTO.setBioDataDTO(bioDataDTO);
+            return screeningLogResponseDTO;
         }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
@@ -249,6 +252,38 @@ public class ScreeningServiceImpl implements ScreeningService {
         return request.getBioData();
     }
 
+    /**
+     * Construct the screening log response
+     *
+     * @param responseEntity response entity which contains the ids of the resources
+     * @param patient patient resource
+     * @param relatedPerson related person resource
+     * @return ScreeningLogResponseDTO
+     */
+    private void constructScreeningLogResponseDTO(ScreeningLogResponseDTO screeningLogResponseDTO,
+                                                  ResponseEntity<FhirResponseDTO> responseEntity,
+                                                  Patient patient, RelatedPerson relatedPerson) {
+        if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
+            Map<String, List<String>> responseWithFhirIds = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+            screeningLogResponseDTO.setResourceIds(responseWithFhirIds);
+            screeningLogResponseDTO.setRelatedPersonFhirId(
+                    Objects.isNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON))
+                            ? relatedPerson.getIdPart() : responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst());
+            screeningLogResponseDTO.setPatientFhirId(Objects.isNull(responseWithFhirIds.get(FhirConstants.PATIENT))
+                    ? relatedPerson.getIdPart() : responseWithFhirIds.get(FhirConstants.PATIENT).getFirst());
+        }
+        List<Identifier> patientIdentifiers = patient.getIdentifier().stream().filter(
+                identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();
+        if (!patientIdentifiers.isEmpty()) {
+            screeningLogResponseDTO.setPatientStatus(patientIdentifiers.stream().findFirst().get().getValue());
+        }
+        List<Identifier> relatedPersonIdentifiers = relatedPerson.getIdentifier().stream().filter(
+                identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();
+        if (!relatedPersonIdentifiers.isEmpty()) {
+            screeningLogResponseDTO.setRelatedPersonStatus(
+                    relatedPersonIdentifiers.stream().findFirst().get().getValue());
+        }
+    }
 
     /**
      * <p>

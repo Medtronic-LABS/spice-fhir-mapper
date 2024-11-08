@@ -133,5 +133,5 @@ public interface GeneralMedicalReviewService {
      * Used to remove the patient clinical note details based on the request.
      *  <p>
      */
-    void removePsychologyDataById(RequestDTO request);
+    PsychologyDTO removePsychologyDataById(PsychologyDTO request);
 }

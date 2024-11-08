@@ -617,7 +617,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&status=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
             "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
-    public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer";
+    public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer&_count=99999";
     public static final String GET_OBSERVATION_BY_DERIVED_FROM = "Observation?derived-from=%s";
     public static final String GET_PRACTITIONER_BY_OBSERVATION_ID = "Provenance?target=Observation/%s&_include=Provenance:agent";
     public static final String GET_OBSERVATION_BY_IDENTIFIER = "Observation?status=%s&identifier=%s&subject=%s";

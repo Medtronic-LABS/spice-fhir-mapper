@@ -548,9 +548,9 @@ public class MedicalReviewController {
      *
      * @param request The {@link PsychologyDTO} - Contains the patient details.
      */
-    @DeleteMapping("/patient-psychology/remove")
-    public void removePsychologyNotes(@RequestBody RequestDTO request) {
-        generalMedicalReviewService.removePsychologyDataById(request);
+    @PostMapping("/patient-psychology/remove")
+    public PsychologyDTO removePsychologyNotes(@RequestBody PsychologyDTO request) {
+        return generalMedicalReviewService.removePsychologyDataById(request);
     }
 
     /**

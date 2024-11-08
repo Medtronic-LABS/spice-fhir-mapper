@@ -3,9 +3,11 @@ package com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
  * <p>
@@ -49,5 +51,13 @@ public interface NcdMedicalReviewService {
      * @return The encounter IDs extracted from a Bundle of Encounters retrieved using a REST API call.
      */
     List<String> getEncounterIdsByVisit(String encounterId);
+
+    /**
+     * Gets patient lifestyle details
+     * 
+     * @param requestDTO
+     * @return List<LifestyleResponseDTO>
+     */
+    List<LifestyleResponseDTO> getPatientLifestyle(RequestDTO requestDTO);
 
 }

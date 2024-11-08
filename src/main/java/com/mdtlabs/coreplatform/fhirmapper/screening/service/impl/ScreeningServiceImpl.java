@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -26,7 +27,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.ErrorConstants;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -34,10 +37,14 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
@@ -54,6 +61,18 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConver
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
+
+import org.hl7.fhir.r4.model.Resource;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static java.util.Objects.isNull;
+import static java.util.Objects.nonNull;
+import static java.util.stream.Collectors.groupingBy;
+
+import java.util.Date;
 
 /**
  * <p>
@@ -114,7 +133,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         RelatedPerson relatedPerson = null;
         BioDataDTO duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
         if (Objects.nonNull(duplicateCheckResponse)) {
-            return  duplicateCheckResponse;
+            duplicateCheckResponse.setDuplicatePatient(Boolean.TRUE);
+            return duplicateCheckResponse;
         }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
@@ -165,7 +185,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation suicideScreener = createSuicideObservation(request, encounter, organization);
         Observation substanceAbuse = createSubstanceAbuseObservation(request, encounter, organization);
         Observation regularSmoker = createRegularSmokerObservation(request, encounter, organization);
-        Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization);
+        Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization, relatedPerson);
         QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(request, organization,
                 patient, relatedPerson, encounter);
         Observation mentalHealthObservation = createMentalHealthObservation(request, relatedPerson,
@@ -215,7 +235,11 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
         responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
-        responseWithFhirIds =  fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
+            responseWithFhirIds =  fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+            request.getBioData().setMemberReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON)) ? responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst() : null);
+            request.getBioData().setPatientReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.PATIENT)) ? responseWithFhirIds.get(FhirConstants.PATIENT).getFirst() : null);
+        }
         return request.getBioData();
     }
 
@@ -545,17 +569,46 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @param requestDTO    The screening log details
      * @param encounter     The FHIR Encounter entity
      * @param organization  The FHIR Organization entity
+     * @param relatedPerson The FHIR related person entity
      *
      * @return Converted FHIR Observation entity.
      */
     private Observation createPregnancyObservation(ScreeningLogRequestDTO requestDTO,
-                                               Encounter encounter, Organization organization) {
+                                                   Encounter encounter, Organization organization,
+                                                   RelatedPerson relatedPerson) {
         Observation observation =  null;
-        if (Objects.nonNull(requestDTO.getPregnancyAnc())) {
-            observation = pregnancyConverter
-                    .createPregnancyAncObservation(requestDTO.getPregnancyAnc(), requestDTO.getScreeningDateTime());
+        PregnancyDetailsDTO pregnancyDetailsDTO = requestDTO.getPregnancyAnc();
+        if (Objects.nonNull(pregnancyDetailsDTO)) {
+            ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+            provenanceDTO.setModifiedDate(requestDTO.getScreeningDateTime());
+            provenanceDTO.setOrganizationId(requestDTO.getSiteId().toString());
+            pregnancyDetailsDTO.setProvenance(provenanceDTO);
+            if (Objects.nonNull(pregnancyDetailsDTO.getLastMenstrualPeriod())) {
+                Date estimatedDeliveryDate = DateUtil.addDate(pregnancyDetailsDTO.getLastMenstrualPeriod(), 280);
+                pregnancyDetailsDTO.setEstimatedDeliveryDate(estimatedDeliveryDate);
+            }
+            if (Objects.nonNull(pregnancyDetailsDTO.getPregnancySymptoms())
+                    && !pregnancyDetailsDTO.getPregnancySymptoms().isEmpty()) {
+                if (pregnancyDetailsDTO.getPregnancySymptoms().size() == 1
+                        && pregnancyDetailsDTO.getPregnancySymptoms().getFirst().getName().equals(Constants.NO_SYMPTOMS)) {
+                    pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.FALSE);
+                } else {
+                    pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.TRUE);
+                }
+            } else if (Objects.nonNull(requestDTO.getBioMetrics())
+                    && (requestDTO.getBioMetrics().getAge() < 18 || requestDTO.getBioMetrics().getAge() > 35)) {
+                pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.TRUE);
+            }
+            String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
+                    Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), relatedPerson.getIdPart());
+            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            if (pregnancyBundle.getEntry().isEmpty()) {
+                observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
+            } else {
+                Observation pregnancyObservation = (Observation) pregnancyBundle.getEntry().getFirst().getResource();
+                observation = pregnancyConverter.updatePregnancyObservation(pregnancyObservation, pregnancyDetailsDTO);
+            }
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
-            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY);
         }
         return  observation;
     }
@@ -912,5 +965,107 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .ifPresent(identifier -> screeningLog.setPatientStatus(identifier.getValue()));
 
         return  screeningLog;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public DashboardDetails getPatientCountOfUsers(DashboardDetailsRequestDTO requestDTO) {
+        String startDate = "";
+        String endDate = "";
+        if (isNull(requestDTO.getUserId())) {
+            throw new BadRequestException(1016);
+        }
+        try {
+        if (!Objects.isNull(requestDTO.getSortField())) {
+            endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                    .format(DateUtil.getEndOfDay());
+            if (Constants.TODAY.equals(requestDTO.getSortField())) {
+                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(DateUtil.getStartOfDay());
+            } else if (Constants.YESTERDAY.equals(requestDTO.getSortField())) {
+                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(DateUtil.getYesterdayStartOfTheDay());
+                endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(DateUtil.getYesterdayEndOfTheDay());
+            } else if (Constants.THIS_WEEK.equals(requestDTO.getSortField())) {
+                Date startDayOfWeek = DateUtil.getStartDayOfWeek();
+                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(startDayOfWeek);
+            } else if (Constants.THIS_MONTH.equals(requestDTO.getSortField())) {
+                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                        .format(DateUtil.getFirstDayOfMonth());
+            }
+            else {
+                throw new BadRequestException(1015);
+            }
+        }
+        else if (nonNull(requestDTO.getCustomDate()) &&
+                nonNull(requestDTO.getCustomDate().get(Constants.START_DATE)) &&
+                nonNull(requestDTO.getCustomDate().get(Constants.END_DATE))) {
+            startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                    .format(Date.from(requestDTO.getCustomDate().get(Constants.START_DATE).toInstant()));
+            endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
+                    .format(Date.from(requestDTO.getCustomDate().get(Constants.END_DATE).toInstant()));
+        } else {
+            throw new BadRequestException(1015);
+        }
+        } catch (RuntimeException runtimeException) {
+            throw new BadRequestException(1015);
+        }
+        String url = String.format(Constants.PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER, Constants.USER_PRACTIONER.concat(requestDTO.getUserId()),
+                startDate, endDate);
+        Logger.logInfo("The url to fetch dashboard count is: " + url);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        return getCountOfPatients(bundle);
+    }
+
+    /**
+     * Get the patient count details from FHIR bundle resource
+     *
+     * @param bundle          The FHIR bundle resource
+     *
+     * @return patient count details entity.
+     */
+    public DashboardDetails getCountOfPatients(Bundle bundle) {
+        DashboardDetails dashboardDetails = new DashboardDetails();
+        AtomicLong screened = new AtomicLong();
+        AtomicLong assessed = new AtomicLong();
+        AtomicLong enrolled = new AtomicLong();
+        AtomicLong referred = new AtomicLong();
+        if (!bundle.getEntry().isEmpty()) {
+
+            Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
+            List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
+            List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
+            relatedPersons.stream().map(relatedPerson -> relatedPerson.getIdentifier().stream()
+                            .filter(identifier -> identifier.getSystem().contains(Constants.PATIENT_STATUS_TYPE) || identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED)).findFirst().orElse(null))
+                    .forEach(status -> {
+                        if (nonNull(status)) {
+                            if (PatientStatusConstants.ENROLLED.equalsIgnoreCase(status.getValue())) {
+                                enrolled.addAndGet(1);
+                            } else if (Constants.YES.equalsIgnoreCase(status.getValue())) {
+                                referred.addAndGet(1);
+                            }
+                        }
+                    });
+            encounters.stream().map(encounter -> encounter.getIdentifier().stream()
+                            .filter(identifier -> identifier.getSystem().contains(Constants.TYPE)).findFirst().orElse(null))
+                    .forEach(status -> {
+                        if (nonNull(status)) {
+                            switch (status.getValue()) {
+                                case PatientStatusConstants.ASSESSMENT -> assessed.addAndGet(1);
+                                case PatientStatusConstants.SCREENING -> screened.addAndGet(1);
+                            }
+                        }
+                    });
+            dashboardDetails.setScreened(screened.get());
+            dashboardDetails.setAssessed(assessed.get());
+            dashboardDetails.setRegistered(enrolled.get());
+            dashboardDetails.setReferred(referred.get());
+        }
+        return dashboardDetails;
     }
 }

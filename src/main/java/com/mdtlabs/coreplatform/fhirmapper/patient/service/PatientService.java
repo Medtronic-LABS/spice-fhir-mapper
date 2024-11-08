@@ -22,6 +22,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 
 public interface PatientService {
 
@@ -333,4 +334,24 @@ public interface PatientService {
      * @return {@link PregnancyDetailsDTO} object
      */
     PregnancyDetailsDTO getPregnancyDetails(RequestDTO requestData);
+
+    /**
+     * <p>
+     * This method is used to update pregnancy ANC risk status to the patient.
+     * </p>
+     *
+     * @param pregnancyDetailsDTO - pregnancy details
+     * @return Boolean - boolean
+     */
+    Boolean updatePregnancyANCRisk(PregnancyDetailsDTO pregnancyDetailsDTO);
+
+    /**
+     * <p>
+     * This function is to update referred site in patient.
+     * </p>
+     *
+     * @param requestDTO {@link ScreeningLogRequestDTO} It contains the  necessary information to
+     *                                                   update referred site.
+     */
+    void updateReferredSite(ScreeningLogRequestDTO requestDTO);
 }

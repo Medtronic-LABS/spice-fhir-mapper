@@ -82,7 +82,7 @@ public class PatientConverter {
                     .setValue(Constants.NA);
         }
         patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
-                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), bioDataDTO.getInitial())));
         patient.setActive(true);
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {
@@ -204,10 +204,12 @@ public class PatientConverter {
      * @param request The EnrollmentRequestDTO to populate with patient details.
      * @param mapType Type of conversion create or update patient.
      */
-    public void mapPatient(Patient patient, EnrollmentRequestDTO request, String mapType) {
+    public void mapPatient(Patient patient, RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(patient.getIdentifier(), request, mapType);
         patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
-                request.getBioData().getMiddleName(), request.getBioData().getLastName())));
+                request.getBioData().getMiddleName(),
+                request.getBioData().getLastName(),
+                request.getBioData().getInitial())));
         patient.setAddress(new ArrayList<>());
         patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(),
                 request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
@@ -239,20 +241,19 @@ public class PatientConverter {
             enrollmentAtExtension.setValue(new DateTimeType(request.getDateOfEnrollment()));
             patient.addExtension(enrollmentAtExtension);
         }
-        if (Constants.PATIENT_UPDATION_TYPE.equals(mapType)) {
-            patient.setLink(List.of(
-                    new Patient.PatientLinkComponent().setOther(
-                            new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                                    Constants.FORWARD_SLASH,
-                                    request.getMemberId()))))
-            );
-            patient.setManagingOrganization(
-                    new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                            Constants.FORWARD_SLASH,
-                            request.getHealthFacilityFhirId()))
-            );
-        }
+        patient.setLink(List.of(
+                new Patient.PatientLinkComponent().setOther(
+                        Objects.nonNull(request.getMemberReference()) ?
+                                new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                                        Constants.FORWARD_SLASH,
+                                        request.getMemberReference())) :
+                                new Reference(relatedPerson.getId()))));
+        patient.setManagingOrganization(
+                new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                        Constants.FORWARD_SLASH,
+                        request.getHealthFacilityFhirId())));
     }
+
     /**
      * Adds identifies for patient.
      *
@@ -356,7 +357,7 @@ public class PatientConverter {
     public void mapRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(relatedPerson.getIdentifier(), request, mapType);
         relatedPerson.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
-                request.getBioData().getMiddleName(), request.getBioData().getLastName())));
+                request.getBioData().getMiddleName(), request.getBioData().getLastName(), request.getBioData().getInitial())));
         if (!Objects.isNull(request.getBioMetrics())) {
             relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
             relatedPerson.setBirthDate(request.getBioMetrics().getDateOfBirth());  // if age given data should be calculated.
@@ -365,9 +366,12 @@ public class PatientConverter {
         relatedPerson.setTelecom(new ArrayList<>());
         relatedPerson.addTelecom(createContactPoint(request.getBioData().getPhoneNumber(),
                 request.getBioData().getPhoneNumberCategory()));
-        relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(),
-                request.getBioData().getDistrict(),
-                request.getBioData().getChiefdom(), request.getBioData().getVillage())));
+        if (Objects.nonNull(request.getBioData().getCountry()) && Objects.nonNull(request.getBioData().getDistrict())
+                && Objects.nonNull(request.getBioData().getChiefdom()) && Objects.nonNull(request.getBioData().getVillage())) {
+            relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(),
+                    request.getBioData().getDistrict(),
+                    request.getBioData().getChiefdom(), request.getBioData().getVillage())));
+        }
     }
     /**
      * Creates Address where patients address details added.

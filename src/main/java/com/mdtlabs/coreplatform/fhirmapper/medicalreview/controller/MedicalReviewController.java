@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
+import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
@@ -23,6 +24,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummar
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
@@ -488,7 +490,7 @@ public class MedicalReviewController {
      */
 
     @PostMapping("/patient-psychology/list")
-    PsychologyDTO getPatientPsychology(@RequestBody PsychologyDTO request) {
+    List<PsychologyDTO> getPatientPsychology(@RequestBody PsychologyDTO request) {
          return generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request);
     }
 
@@ -574,5 +576,27 @@ public class MedicalReviewController {
     @PutMapping("/patient-psychology/update")
     PsychologyDTO updatePsychology(@RequestBody PsychologyDTO request) {
         return generalMedicalReviewService.savePatientPsychology(request);
+    }
+
+    /**
+     * Gets patient lifestyle details
+     *
+     * @param request
+     */
+    @PostMapping("/patient-lifestyle-details")
+    List<LifestyleResponseDTO> getPatientLifestyleDetails(@RequestBody RequestDTO request) {
+        return ncdMedicalReviewService.getPatientLifestyle(request);
+    }
+
+    /**
+     * <p>
+     * Creates or updates an appointment of the given NCD medical review.
+     * </p>
+     *
+     * @param request The NCDMedicalReviewDTO object containing the details of the medical review to be summarized.
+     */
+    @PostMapping("/ncd/date/update")
+    public void updateAppointmentDate(@RequestBody NCDMedicalReviewDTO request) {
+        ncdMedicalReviewService.addOrUpdateNextVisitDate(request);
     }
 }

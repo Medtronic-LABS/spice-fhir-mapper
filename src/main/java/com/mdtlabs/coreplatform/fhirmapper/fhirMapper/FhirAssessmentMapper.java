@@ -717,6 +717,26 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * <p>
+     * This method extracts the provisional diagnosis details from a given Bundle.
+     * </p>
+     *
+     * @param bundle the FHIR Bundle containing Condition resources
+     * @return a List of Strings containing the text of each provisional diagnosis
+     */
+    public List<String> getProvisionalDiagnosisDetails(Bundle bundle) {
+        List<String> provisionalDiagnosis = new ArrayList<>();
+        for (Bundle.BundleEntryComponent resource : bundle.getEntry()) {
+            Condition condition = (Condition) resource.getResource();
+            List<CodeableConcept> categories = condition.getCategory();
+            categories.forEach(category -> {
+                provisionalDiagnosis.add(category.getText());
+            });
+        }
+        return provisionalDiagnosis;
+    }
+
+    /**
      * Map diagnosis details for a patient.
      * <p>
      * This method accepts a {@link Bundle} identifying the patient and returns detailed information
@@ -923,6 +943,25 @@ public class FhirAssessmentMapper {
             observationComponent.getValueCodeableConcept().setText(value ? Constants.YES : Constants.NO);
             components.add(observationComponent);
         }
+    }
+
+    /**
+     * Create Observation Component BOOLEAN and add.
+     *
+     * @param value      Boolean value
+     * @param question   Quest value
+     * @return observation component
+     */
+    public ObservationComponentComponent createObservationComponent(Boolean value, String question) {
+        ObservationComponentComponent component = null;
+        if (Objects.nonNull(value)) {
+            component = createObservationComponent(question);
+            component.getValueCodeableConcept().addCoding().setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
+                    .setCode((value ? Constants.YES_CODE : Constants.NO_CODE))
+                    .setDisplay(value ? Constants.YES : Constants.NO);
+            component.getValueCodeableConcept().setText(value ? Constants.YES : Constants.NO);
+        }
+        return component;
     }
 
     /**

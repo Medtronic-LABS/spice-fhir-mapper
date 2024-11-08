@@ -2,6 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.assessment.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,5 +53,13 @@ public interface AssessmentService {
      * @return {@link AssessmentDTO} entity is returned
      */
     public AssessmentDTO createNcdAssessment(@RequestBody AssessmentDTO assessmentDTO);
+
+    /**
+     * Creates provisional treatment plan.
+     * 
+     * @param assessmentDto
+     * @return TreatmentPlanResponseDTO
+     */
+    TreatmentPlanResponseDTO createProvisionalTreatmentPlan(AssessmentDTO assessmentDto);
 
 }

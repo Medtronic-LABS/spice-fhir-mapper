@@ -61,7 +61,7 @@ public class RelatedPersonConverter {
         updateIdentifiers(relatedPerson, bioDataDTO, siteId, countryId, isReferredYesOrNo);
 
         relatedPerson.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
-                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())));
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), bioDataDTO.getInitial())));
 
         if (Objects.nonNull(bioDataDTO.getPhoneNumber())
                 && Objects.nonNull(bioDataDTO.getPhoneNumberCategory())) {

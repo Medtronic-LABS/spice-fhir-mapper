@@ -581,7 +581,7 @@ class CommonConverterTest {
         HumanName humanName = new HumanName();
 
         humanName = commonConverter.createHumanName(TestConstants.FIRST_NAME,
-                TestConstants.TEXT, TestConstants.LAST_NAME);
+                TestConstants.TEXT, TestConstants.LAST_NAME, null);
         // Assertions
         Assertions.assertTrue(TestConstants.FIRST_NAME.equals(
                 humanName.getGiven().getFirst().getValue()));

@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,9 +9,36 @@ import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
+
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
@@ -32,11 +60,13 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -46,6 +76,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
@@ -75,6 +106,7 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 
 /**
  * <p>
@@ -119,13 +151,17 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final SymptomConverter symptomConverter;
     private final ComplianceConverter complianceConverter;
     private final VitalSignsConverter vitalSignsConverter;
+    private final PatientTreatmentPlanService patientTreatmentPlanService;
+    private final SpiceServiceApiInterface spiceServiceApiInterface;
 
     public AssessmentServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, RestApiUtil restApiUtil, MentalHealthService mentalHealthService, PatientService patientService, HouseholdService householdService, BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                  EncounterConverter encounterConverter,
                                  CommonConverter commonConverter, VitalSignsConverter vitalSignsConverter,
                                  QuestionnaireResponseConverter questionnaireResponseConverter,
                                  PatientConverter patientConverter, PregnancyConverter pregnancyConverter,
-                                 SymptomConverter symptomConverter, ComplianceConverter complianceConverter) {
+                                 SymptomConverter symptomConverter, ComplianceConverter complianceConverter,
+                                PatientTreatmentPlanService patientTreatmentPlanService,
+                                SpiceServiceApiInterface spiceServiceApiInterface) {
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -142,6 +178,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         this.pregnancyConverter = pregnancyConverter;
         this.symptomConverter = symptomConverter;
         this.complianceConverter = complianceConverter;
+        this.patientTreatmentPlanService = patientTreatmentPlanService;
+        this.spiceServiceApiInterface = spiceServiceApiInterface;
     }
 
 
@@ -194,6 +232,9 @@ public class AssessmentServiceImpl implements AssessmentService {
      * {@inheritDoc}
      */
     public AssessmentDTO createNcdAssessment(AssessmentDTO assessmentDTO) {
+        if (Objects.isNull(assessmentDTO.getMemberReference())) {
+            throw new SpiceValidation(2004);
+        }
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url = String.format(Constants.GET_MEMBER_ID, assessmentDTO.getMemberReference());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
@@ -251,6 +292,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 FhirConstants.PATIENT_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
+        createProvsionalDiagnosisCondition(bundle, assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, bpLogObservation, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, glucoseLogObservation, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL,
@@ -285,7 +327,46 @@ public class AssessmentServiceImpl implements AssessmentService {
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         setResourceIds(assessmentDTO, responseEntity, relatedPerson);
+        createProvisionalTreatmentPlan(assessmentDTO);
         return assessmentDTO;
+    }
+
+    /**
+     * <p>
+     * Creates a FHIR Condition resource based on the provided assessment data, patient, and related person.
+     * </p>
+     *
+     * @param bundle          The FHIR Bundle containing Condition resources
+     * @param assessmentDTO   The data transfer object containing assessment details.
+     * @param patient         The patient associated with the condition.
+     * @param relatedPerson   The related person asserting the condition.
+     */
+    private void createProvsionalDiagnosisCondition(Bundle bundle, AssessmentDTO assessmentDTO, Patient patient, RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
+        Condition condition = new Condition();
+        boolean isConditionExists = Boolean.FALSE;
+        String url = String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, relatedPerson.getIdPart());
+        Bundle conditionBundle = restApiUtil.getBatchRequest(url);
+        if (!Objects.isNull(conditionBundle.getEntry()) && !conditionBundle.getEntry().isEmpty()) {
+            isConditionExists = Boolean.TRUE;
+            for (Bundle.BundleEntryComponent resource : conditionBundle.getEntry()) {
+                condition = (Condition) resource.getResource();
+            }
+        } else {
+            condition.setVerificationStatus(fhirUtils.setCodes(Constants.PROVISIONAL));
+            condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
+            condition.setRecordedDate(new Date());
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patient.getIdPart()));
+            condition.setAsserter(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, relatedPerson.getIdPart()));
+        }
+        List<CodeableConcept> codeableConcepts = new ArrayList<>();
+        if (Objects.nonNull(assessmentDTO.getProvisionalDiagnosis()) && !assessmentDTO.getProvisionalDiagnosis().isEmpty()) {
+            assessmentDTO.getProvisionalDiagnosis().forEach(diagnosis -> {
+                codeableConcepts.add(fhirUtils.createCodeableConcept(diagnosis));
+            });
+        }
+        condition.setCategory(codeableConcepts);
+        commonConverter.setConditionInBundle(bundle, condition, FhirConstants.CONDITION_IDENTIFIER_URL, isConditionExists ? Boolean.TRUE : Boolean.FALSE,
+                provenanceDTO);
     }
 
     /**
@@ -465,6 +546,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                         assessmentDTO.getPhq4().setSecondScore(assessmentDTO.getPhq4().getSecondScore() + mentalHealthDetails.getScore());
                     }
                 }
+                mentalHealthRiskDetails.put(FhirConstants.PHQ4_FIRST_SCORE,
+                        String.valueOf(assessmentDTO.getPhq4().getFirstScore()));
+                mentalHealthRiskDetails.put(FhirConstants.PHQ4_SECOND_SCORE,
+                        String.valueOf(assessmentDTO.getPhq4().getSecondScore()));
             }
         }
         if (Objects.nonNull(assessmentDTO.getPhq9())) {
@@ -533,11 +618,20 @@ public class AssessmentServiceImpl implements AssessmentService {
     private Observation createPregnancyObservation(AssessmentDTO assessmentDTO,
                                                    Encounter encounter) {
         Observation observation =  null;
-        if (Objects.nonNull(assessmentDTO.getPregnancyAnc())) {
-            observation = pregnancyConverter.createPregnancyAncObservation(
-                    assessmentDTO.getPregnancyAnc(), assessmentDTO.getAssessmentTakenOn());
+        PregnancyDetailsDTO pregnancyDetailsDTO = assessmentDTO.getPregnancyAnc();
+        if (Objects.nonNull(pregnancyDetailsDTO) && (Boolean.TRUE.equals(pregnancyDetailsDTO.getIsPregnant()))) {
+            ProvenanceDTO provenanceDTO = assessmentDTO.getEncounter().getProvenance();
+            assessmentDTO.getPregnancyAnc().setProvenance(provenanceDTO);
+            String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
+                    Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), assessmentDTO.getMemberReference());
+            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            if (pregnancyBundle.getEntry().isEmpty()) {
+                observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
+            } else {
+                Observation pregnancyObservation = (Observation) pregnancyBundle.getEntry().getFirst().getResource();
+                observation = pregnancyConverter.updatePregnancyObservation(pregnancyObservation, pregnancyDetailsDTO);
+            }
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
-            commonConverter.setObservationText(observation, FhirConstants.PREGNANCY);
         }
         return  observation;
     }
@@ -631,7 +725,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                                                Encounter encounter) {
         Map<String, String> cvdRiskDetails = new HashMap<>();
         Observation observation =  null;
-        
+
         if (Objects.nonNull(assessmentDTO.getBpLog())) {
             if (Objects.isNull(assessmentDTO.getBpLog().getType())) {
                 assessmentDTO.getBpLog().setType(Constants.ASSESSMENT_TYPE_ASSESSMENT);
@@ -1895,5 +1989,43 @@ public class AssessmentServiceImpl implements AssessmentService {
         request.setMemberId(memberId);
         return patientService.getPatientVitals(request);
     }
+
+    /**
+     * Creates Provisional treatment plan for a patient.
+     *
+     * @param assessmentDto
+     * @return TreatmentPlanResponseDTO
+     */
+    public TreatmentPlanResponseDTO createProvisionalTreatmentPlan(AssessmentDTO assessmentDto) {
+        CarePlan patientTreatmentPlan = patientTreatmentPlanService.getCarePlanForPatient(assessmentDto.getMemberReference());
+        TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
+
+        TreatmentPlanResponseDTO response = null;
+        if (!Objects.isNull(patientTreatmentPlan)) {
+            if (!Objects.isNull(assessmentDto.getBpLog())) {
+                patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BP_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+            }
+            if (!Objects.isNull(assessmentDto.getGlucoseLog())
+                    && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())
+                    || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c()))) {
+                patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+            }
+        } else if (Constants.ASSESSMENT.equals(assessmentDto.getAssessmentType()) && StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel())) {
+            boolean isPregnancyAnc = Objects.isNull(assessmentDto.getPregnancyAnc()) ? false : true;
+            treatmentPlanDTO.setBGDefaultFrequency(Objects.isNull(assessmentDto.getGlucoseLog()) ? Boolean.FALSE : Boolean.TRUE);
+            treatmentPlanDTO.setHba1c(!Objects.isNull(assessmentDto.getGlucoseLog()) && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())
+                                    || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c())) ? Boolean.TRUE : Boolean.FALSE);
+            treatmentPlanDTO.setPregnancyAnc(isPregnancyAnc);
+            treatmentPlanDTO.setCvdRiskLevel(assessmentDto.getCvdRiskLevel());
+            treatmentPlanDTO.setProvenance(assessmentDto.getEncounter().getProvenance());
+            treatmentPlanDTO.setMemberReference(assessmentDto.getMemberReference());
+            treatmentPlanDTO.setPatientReference(assessmentDto.getPatientId());
+            treatmentPlanDTO.setFrequencies(spiceServiceApiInterface.getFrequencies(CommonUtil.getAuthToken(), CommonUtil.getClient()));
+            response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, null);
+        }
+        assessmentDto.setTreatmentPlanResponse(response);
+        return response;
+    }
+
 
 }

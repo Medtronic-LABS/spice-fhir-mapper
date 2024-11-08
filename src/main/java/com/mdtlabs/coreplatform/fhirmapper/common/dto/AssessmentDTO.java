@@ -9,7 +9,6 @@ import lombok.Data;
 import org.apache.commons.lang3.StringUtils;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
 /**
  * <p>
@@ -71,7 +70,7 @@ public class AssessmentDTO {
 
     private String memberReference;
 
-    private PregnancyAncDTO pregnancyAnc;
+    private PregnancyDetailsDTO pregnancyAnc;
 
     private List<SymptomDTO> ncdSymptoms;
 
@@ -105,10 +104,15 @@ public class AssessmentDTO {
 
     private String riskColorCode;
 
+    private TreatmentPlanResponseDTO treatmentPlanResponse;
+
+    private List<String> provisionalDiagnosis;
+
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && !Objects.equals(Constants.LOW, this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);
         }
         return null;
     }
+
 }

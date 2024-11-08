@@ -39,5 +39,4 @@ public class EnrollmentRequestDTO {
     private String id;
 
     private String patientId;
-
 }

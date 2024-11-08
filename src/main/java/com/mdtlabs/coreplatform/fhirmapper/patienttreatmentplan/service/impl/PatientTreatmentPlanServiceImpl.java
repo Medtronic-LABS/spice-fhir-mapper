@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Appointment.AppointmentParticipantComponent;
 import org.hl7.fhir.r4.model.Appointment.AppointmentStatus;
@@ -44,6 +45,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 
 /**
@@ -60,10 +62,13 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
 
     private RestApiUtil restApiUtil;
 
+    private SpiceConverter spiceConverter;
+
     @Autowired
-    public PatientTreatmentPlanServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil) {
+    public PatientTreatmentPlanServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, SpiceConverter spiceConverter) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
+        this.spiceConverter = spiceConverter;
     }
 
     private final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?status=active&contributor=RelatedPerson/%s&_sort=-_lastUpdated";
@@ -77,19 +82,14 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     /**
      * {@inheritDoc}
      */
-    public TreatmentPlanResponseDTO createOrUpdateTreatmentPlan(TreatmentPlanDTO treatmentplan) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_PLAN_MEMBER, treatmentplan.getMemberReference()));
-        Bundle transactioBundle = new Bundle().setType(BundleType.TRANSACTION);
-        TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
-        if (!bundle.getEntry().isEmpty()) {
-            CarePlan carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();
-            updateCarePlanAppointments(carePlan, treatmentplan.getMemberReference(), treatmentplan.getPatientReference(), treatmentplan.getProvenance(), transactioBundle);
-            response = constructTreatmentPlanRespose(carePlan);
-        } else {
-            List<FrequencyDTO> frequenciesByRisk = getFrequencies(treatmentplan);
-            CarePlan carePlan = createCarePlan(frequenciesByRisk, transactioBundle, treatmentplan);
-            response = constructTreatmentPlanRespose(carePlan);
+    public TreatmentPlanResponseDTO createProvisionalPlan(TreatmentPlanDTO treatmentplan, Bundle transactioBundle) {
+        if (Objects.isNull(transactioBundle)) { 
+            transactioBundle = new Bundle().setType(BundleType.TRANSACTION);
         }
+        TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
+        List<FrequencyDTO> frequenciesByRisk = getFrequencies(treatmentplan);
+        CarePlan carePlan = createCarePlan(frequenciesByRisk, transactioBundle, treatmentplan, true);
+        response = constructTreatmentPlanRespose(carePlan);
         restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactioBundle));
         return response;
     }
@@ -102,7 +102,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * @param treatmentplan
      * @return CarePlan resource
      */
-    private CarePlan createCarePlan(List<FrequencyDTO> frequencies, Bundle transactionBundle, TreatmentPlanDTO treatmentplan) {
+    private CarePlan createCarePlan(List<FrequencyDTO> frequencies, Bundle transactionBundle, TreatmentPlanDTO treatmentplan, boolean isProvisonal) {
         String uuid =  fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         String url = StringUtil.concatString(String.valueOf(ResourceType.CarePlan), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
@@ -118,7 +118,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         }
         carePlan.setContributor(List.of(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, treatmentplan.getMemberReference()))));
         for (FrequencyDTO frequency : frequencies) {
-            carePlan.addActivity(createCarePlanActivity(frequency, treatmentplan, transactionBundle));
+            carePlan.addActivity(createCarePlanActivity(frequency, treatmentplan, transactionBundle, isProvisonal));
         }
         fhirUtils.setBundle(url, fullUrl, HTTPVerb.POST, carePlan, transactionBundle, treatmentplan.getProvenance());
         return carePlan;
@@ -132,11 +132,19 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * @param transactionBundle
      * @return CarePlanActivityComponent 
      */
-    private CarePlanActivityComponent createCarePlanActivity(FrequencyDTO frequency, TreatmentPlanDTO treatmentplan, Bundle transactionBundle) {
+    private CarePlanActivityComponent createCarePlanActivity(FrequencyDTO frequency, TreatmentPlanDTO treatmentplan, Bundle transactionBundle, boolean isProvisonal) {
         CarePlanActivityComponent activityComponent = new CarePlanActivityComponent().setDetail(mapActivityDetailComponent(new CarePlanActivityDetailComponent(), frequency));
-        String appointmentUrl = createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(frequency.getType()), DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration()), treatmentplan.getMemberReference(), 
-                treatmentplan.getPatientReference(), transactionBundle, treatmentplan.getProvenance());
-        activityComponent.setReference(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Appointment), Constants.FORWARD_SLASH, appointmentUrl)));
+
+        if (isProvisonal) {
+            if (Constants.FREQUENCY_MEDICAL_REVIEW.equals(frequency.getType())) {
+                createOrUpdateAppointment(frequency.getType(), DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration()), treatmentplan.getMemberReference(), treatmentplan.getPatientReference(), 
+                    transactionBundle, treatmentplan.getProvenance());
+            } else if (!Objects.isNull(frequency.getPeriod()) && !Objects.isNull(frequency.getDuration())){
+                String appointmentUrl = createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(frequency.getType()), DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration()), 
+                        treatmentplan.getMemberReference(), treatmentplan.getPatientReference(), 
+                        transactionBundle, treatmentplan.getProvenance());
+            }
+        }
         return activityComponent;
     }
 
@@ -148,14 +156,16 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * @return CarePlanActivityDetailComponent
      */
     private CarePlanActivityDetailComponent mapActivityDetailComponent(CarePlanActivityDetailComponent activityDetailComponent ,FrequencyDTO frequency) {
-        activityDetailComponent.setKind(CarePlanActivityKind.APPOINTMENT);
-        if (!Objects.isNull(frequency.getPeriod()) || !Objects.isNull(frequency.getDuration())) {
-            activityDetailComponent.setScheduled(createTiming(frequency.getDuration(), frequency.getPeriod()));
+        if (!Objects.isNull(frequency)) {     
+            activityDetailComponent.setKind(CarePlanActivityKind.APPOINTMENT);
+            if (!Objects.isNull(frequency.getPeriod()) || !Objects.isNull(frequency.getDuration())) {
+                activityDetailComponent.setScheduled(createTiming(frequency.getDuration(), frequency.getPeriod()));
+            }
+            CodeableConcept codeableConcept = new CodeableConcept();
+            codeableConcept.setText(frequency.getType());
+            activityDetailComponent.setCode(codeableConcept);
+            activityDetailComponent.setDescription(frequency.getName());
         }
-        CodeableConcept codeableConcept = new CodeableConcept();
-        codeableConcept.setText(frequency.getType());
-        activityDetailComponent.setCode(codeableConcept);
-        activityDetailComponent.setDescription(frequency.getName());
         return activityDetailComponent;
     }
 
@@ -187,6 +197,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     private String createAppointment(String assessmentType, Date nextVisitDate, String memberRef, String patientRef,
                                Bundle transactionBundle,
             ProvenanceDTO provenance) {
+
         String uuid =  fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         String url = StringUtil.concatString(String.valueOf(ResourceType.Appointment), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
@@ -235,16 +246,6 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      */
     private void updateCarePlanAppointments(CarePlan carePlan, String memberRef, String patientRef, ProvenanceDTO provenance, Bundle transactioBundle) {
         List<String> appointments = new ArrayList<>();
-        for (CarePlanActivityComponent carePlanActivityComponent : carePlan.getActivity()) {
-            if (carePlanActivityComponent.hasReference()) {
-                appointments.add(fhirUtils.getIdFromReference(carePlanActivityComponent.getReference().getReference()));
-            }
-            String frequencyType = carePlanActivityComponent.getDetail().getCode().getText();
-            Timing timing = carePlanActivityComponent.getDetail().getScheduledTiming();
-            String url = createAppointment(frequencyType, DateUtil.getTreatmentPlanFollowupDate(timing.getRepeat().getDurationUnit().toCode(), Integer.valueOf(timing.getRepeat().getFrequency())),
-                 memberRef, patientRef, transactioBundle, provenance); 
-            carePlanActivityComponent.setReference(new Reference(url));
-        }
         fhirUtils.setBundle(StringUtil.concatString(ResourceType.CarePlan.toString(), Constants.FORWARD_SLASH, carePlan.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, carePlan.getIdPart()),
                         HTTPVerb.PUT, carePlan, transactioBundle, provenance);
@@ -269,12 +270,18 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      * @return List<FrequencyDTO> list of frequency
      */
     private List<FrequencyDTO> getFrequencies(TreatmentPlanDTO treatmentPlan) {        
-        List<FrequencyDTO> frequencyByRiskLevel =  treatmentPlan.getFrequencies().stream().filter(frequency -> frequency.getRiskLevel().equals(treatmentPlan.getCvdRiskLevel())).toList();
+        List<FrequencyDTO> frequencyByRiskLevel = new ArrayList<>();
+        treatmentPlan.getFrequencies().forEach(frequency -> {
+            if (treatmentPlan.getCvdRiskLevel().equals(frequency.getRiskLevel())) {    
+                frequencyByRiskLevel.add(frequency);
+            }
+        });
         if(treatmentPlan.isHba1c()) {
-            FrequencyDTO hba1cFrequency = treatmentPlan.getFrequencies().stream().filter(frequency -> frequency.getRiskLevel().equals(treatmentPlan.getCvdRiskLevel())).findAny().get();
+            FrequencyDTO hba1cFrequency = treatmentPlan.getFrequencies().stream().filter(frequency -> Constants.HBA1C_DEFAULT_FREQUENCY.equals(frequency.getName()) && Constants.FREQUENCY_HBA1C_CHECK.equals(frequency.getType())).findAny().get();
             frequencyByRiskLevel.add(hba1cFrequency);
         }
         if (treatmentPlan.isBGDefaultFrequency()) {
+            frequencyByRiskLevel.removeIf(frequency -> Constants.FREQUENCY_BG_CHECK.equals(frequency.getType()));
             FrequencyDTO frequency = new FrequencyDTO();
             frequency.setType(Constants.FREQUENCY_BG_CHECK);
             frequency.setDuration(Constants.BG_DEFAULT_FRQUENCY_DURATION);
@@ -307,14 +314,10 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         if (!bundle.getEntry().isEmpty()) {
             Observation pregancyObservation = (Observation) bundle.getEntry().getFirst().getResource();
             Date lastMenstrualDate = null;
-            for (Observation.ObservationComponentComponent observationComponent : pregancyObservation.getComponent()) {
-                MetaCodeDetails pregnancyMetaCodeDetails =
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY);
-                if (Objects.nonNull(pregnancyMetaCodeDetails) &&
-                        pregnancyMetaCodeDetails.getName().equals(observationComponent.getCode().getText())) {
-                    lastMenstrualDate = observationComponent.getValueDateTimeType().getValue();
-                }
-            }
+            PregnancyDetailsDTO pregnancyAncDTO = new PregnancyDetailsDTO();
+            spiceConverter.setPregnancySymptomDetails(pregancyObservation, pregnancyAncDTO);
+            lastMenstrualDate = pregnancyAncDTO.getLastMenstrualPeriod();
+            boolean isDangerSymptom = !pregnancyAncDTO.getPregnancySymptoms().isEmpty();
 
             if (Objects.nonNull(lastMenstrualDate)) {
                 int gestationalWeeks = DateUtil.getWeeks(lastMenstrualDate);
@@ -325,8 +328,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                     List<String> treatmentPlans = Constants.PREGNANCY_TREATMENT_PLANS.entrySet().stream()
                             .filter(plan -> plan.getValue().contains(gestationalWeeks))
                             .map(Map.Entry::getKey).toList();
+
                     List<FrequencyDTO> medicalReviewFrequencies = defaultFrequencies.stream().filter(frequency -> frequency
-                                    .getName().equals(treatmentPlan.isPregnancyAnc() ? Constants.EVERY_TWO_WEEKS : treatmentPlans.get(0)))
+                                    .getName().equals(isDangerSymptom ? Constants.EVERY_TWO_WEEKS : treatmentPlans.get(0)))
                             .toList();
                     frequencyByRisk.removeIf(
                             frequency -> frequency.getType().equalsIgnoreCase(Constants.FREQUENCY_MEDICAL_REVIEW));
@@ -381,7 +385,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
 
         } else {
             List<FrequencyDTO> frequencies = treatmentplan.getMedicalReviewFrequncies();
-            createCarePlan(frequencies, transactionBundle, treatmentplan);      
+            createCarePlan(frequencies, transactionBundle, treatmentplan, false);      
         }
         restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
     }
@@ -395,13 +399,15 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                                           String patientRef,
                                           Bundle transactionBundle,
                                           ProvenanceDTO provenance) {
+        boolean isBundleSave = false;        
         if (Objects.isNull(transactionBundle)) {
             transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
+            isBundleSave = true;
         }
         Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_APPOINTMENT_BY_RELATED_PERSON_ID,
-                Constants.FREQUNCY_TYPE_VALUE_MAP.get(Constants.FREQUENCY_MEDICAL_REVIEW), memberRef));
+                Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType), memberRef));
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
-            createAppointment(assessmentType, nextVisitDate, memberRef, patientRef, transactionBundle, provenance);
+            createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType), nextVisitDate, memberRef, patientRef, transactionBundle, provenance);
         } else {
             Appointment appointment = null;
             for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
@@ -413,7 +419,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                 updateAppointment(appointment, transactionBundle, provenance, nextVisitDate, patientRef);
             }
         }
-        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+        if (isBundleSave) {
+            restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+        }
     }
 
     /**
@@ -425,8 +433,8 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         }
         Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_PLAN_MEMBER, request.getMemberReference()));
         TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
-        if (!bundle.getEntry().isEmpty()) {
-            CarePlan carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();
+        CarePlan carePlan = getCarePlanForPatient(request.getMemberReference());
+        if (!Objects.isNull(carePlan)) {
             response = constructTreatmentPlanRespose(carePlan);
         }
         return response;
@@ -464,5 +472,38 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             }   
         }
         return response;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public CarePlan getCarePlanForPatient(String memeberReference) {
+        CarePlan carePlan = null;
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_PLAN_MEMBER, memeberReference));
+        if (!bundle.getEntry().isEmpty()) {
+            carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();
+        }
+        return carePlan;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void updateNextVisitDateForPatient(String memberReference,String patientReference, String assessmentType, CarePlan carePlan, ProvenanceDTO provenance) {
+        String period = null;
+        Integer duration = null;
+        Timing timing = null;
+        for (CarePlanActivityComponent activityComponent : carePlan.getActivity()) {
+            if (assessmentType.equals(activityComponent.getDetail().getCode().getText())) {
+                timing = Objects.isNull(activityComponent.getDetail().getScheduledTiming()) ? null :
+                    (Timing) activityComponent.getDetail().getScheduledTiming();
+                duration = timing.getRepeat().getFrequency();
+                period = timing.getRepeat().getDurationUnit().toCode();
+            }
+        }
+        if (!Objects.isNull(period) && !Objects.isNull(duration)) {
+            Date visitDate = DateUtil.getTreatmentPlanFollowupDate(period, duration);
+            createOrUpdateAppointment(assessmentType, visitDate, memberReference, patientReference, null, provenance);
+        }
     }
 }

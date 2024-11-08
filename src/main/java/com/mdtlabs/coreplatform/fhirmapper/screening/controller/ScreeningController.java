@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.controller;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
@@ -12,9 +14,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * <p>
@@ -62,5 +61,18 @@ public class ScreeningController {
     @PostMapping("/get-by-person-id")
     public ScreeningLog getScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
         return screeningService.getScreeningLog(request);
+    }
+
+    /**
+     * <p>
+     * Method used to get the user's patient count details for given fhir id.
+     * <p/>
+     *
+     * @param request Patient request DTO
+     * @return {@link DashboardDetails} Patient screening log information.
+     */
+    @PostMapping("/dashboard-count")
+    public DashboardDetails getPatientCountDetails(@RequestBody DashboardDetailsRequestDTO request) {
+        return screeningService.getPatientCountOfUsers(request);
     }
 }

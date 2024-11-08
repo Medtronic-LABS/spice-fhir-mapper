@@ -47,7 +47,7 @@ class PatientConverterTest {
         // when
         when(commonConverter.getFhirPhoneNumberCategory(anyString())).thenReturn(ContactPoint.ContactPointUse.TEMP);
         when(commonConverter.createHumanName(bioDataDTO.getFirstName(),
-                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())).thenReturn(new HumanName());
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), null)).thenReturn(new HumanName());
 
         Patient response = patientConverter.createPatient(patient, bioDataDTO, bioMetricsDTO, new Date());
         Assertions.assertNotNull(response);
@@ -66,7 +66,7 @@ class PatientConverterTest {
         // when
         when(commonConverter.getFhirPhoneNumberCategory(anyString())).thenReturn(ContactPoint.ContactPointUse.TEMP);
         when(commonConverter.createHumanName(bioDataDTO.getFirstName(),
-                bioDataDTO.getMiddleName(), bioDataDTO.getLastName())).thenReturn(new HumanName());
+                bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), null)).thenReturn(new HumanName());
 
         Patient response = patientConverter.createPatient(patient, bioDataDTO, bioMetricsDTO, new Date());
         Assertions.assertNotNull(response);

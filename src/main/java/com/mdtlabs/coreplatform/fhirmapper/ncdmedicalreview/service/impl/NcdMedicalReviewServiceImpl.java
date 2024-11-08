@@ -10,7 +10,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.coyote.BadRequestException;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleEntryComponent;
@@ -22,6 +25,17 @@ import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.MedicationStatement;
+
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.Bundle.BundleEntryComponent;
+import org.hl7.fhir.r4.model.Bundle.BundleType;
+import org.hl7.fhir.r4.model.Condition.ConditionStageComponent;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.StringType;
+import org.modelmapper.Conditions;
 import org.hl7.fhir.r4.model.MedicationStatement.MedicationStatementStatus;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
@@ -45,6 +59,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ContinuousMedicalReviewDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CurrentMedicationDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.InitialMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewMetaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
@@ -129,8 +144,9 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     private static final String GET_PATIENT_DIAGNOSIS = "Condition?identifier=%s|&subject=Patient/%s";
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s|%s";
     private static final String GET_PATIENT_ASSESSMENT = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_include=Observation:derived-from";
-    private static final String GET_ENCOUNTER_DETAILS = "Encounter/%s/$everything";
+    private static final String GET_ENCOUNTER_DETAILS = "Encounter/%s/$everything?_count=9999999";
     private static final String GET_RELATED_PERSON = "RelatedPerson?_id=%s";
+    private static final String GET_LIFESTYLE_DETAILS = "Observation?identifier=%s|%s&subject=Patient/%s";
 
     /**
      * {@inheritDoc}
@@ -264,37 +280,11 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             && Constants.ENROLLED.equals(identifier.getValue()));
 
         List<Condition> exisitingPatientDiagnosis = getPatientDiagnosis(request.getPatientReference());
-        PatientStatusDTO patientStatusDTO = constructPatientDiagnosis(exisitingPatientDiagnosis); 
         if (!Objects.isNull(request.getInitialMedicalReview().getDiagnosis())){
             request.getInitialMedicalReview().getDiagnosis().setProvenance(request.getProvenance());
             request.getInitialMedicalReview().getDiagnosis().setPatientReference(request.getPatientReference());
             request.getInitialMedicalReview().getDiagnosis().setEncounterReference(request.getEncounterReference());
             createPatientDiagnosis(exisitingPatientDiagnosis, request.getInitialMedicalReview().getDiagnosis() , transactionBundle);
-        }
-
-        if (isEnrolled) {
-            int comorbiditiesCount = Constants.ZERO;
-            String diabetesDiagControlledType = Constants.EMPTY_STRING;
-            String diabetesPatientType = Constants.EMPTY_STRING;
-
-            if (!Objects.isNull(request.getInitialMedicalReview().getComorbidities())) {
-                comorbiditiesCount = setComorbiditiesCount(request.getInitialMedicalReview().getComorbidities(), comorbiditiesCount);
-            }
-                      
-            if (!Objects.isNull(request.getInitialMedicalReview().getDiagnosis())) {
-                diabetesDiagControlledType = request.getInitialMedicalReview().getDiagnosis().getNcdPatientStatus().getDiabetesControlledType();
-                diabetesPatientType = request.getInitialMedicalReview().getDiagnosis().getNcdPatientStatus().getDiabetesStatus();
-            } else  {
-                if (!Objects.isNull(patientStatusDTO) && !Objects.isNull(patientStatusDTO.getNcdPatientStatus())) {
-                    diabetesDiagControlledType = patientStatusDTO.getNcdPatientStatus().getDiabetesControlledType();
-                    diabetesPatientType = patientStatusDTO.getNcdPatientStatus().getDiabetesStatus();
-                }
-            }
-            String riskLevel = redRiskService.getPatientRiskLevel(new RedRiskDTO(comorbiditiesCount, diabetesDiagControlledType, 
-                    diabetesPatientType, getPatientAssessmentDetails(request.getMemberReference(), patient)));   
-             
-            createRedRiskObservation(riskLevel, request, transactionBundle);
-            commonConverter.updateRiskLevel(riskLevel, patient);
         }
         createInitialMedicalReview(request, transactionBundle, patient, relatedPerson);
     }
@@ -312,24 +302,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         createComplications(initialMedicalReview.getComplications(), request, bundle);
         createLifestyle(initialMedicalReview.getLifestyle(), request, bundle);
         updatePatientStatus(patient, relatedPerson, bundle, request.getProvenance());
-    }
-
-    /**
-     * <p>
-     * Sets comorbidities count by medical review dto.
-     * </p>
-     *
-     * @param medicalReview - medical review dto
-     * @param comorbiditiesCount - comorbidities count
-     * @return int - count
-     */
-    private int setComorbiditiesCount(Set<MedicalReviewMetaDTO> comorbidities, int comorbiditiesCount) {
-        comorbiditiesCount = comorbidities.stream()
-                .filter(comorbidity -> Objects.isNull(comorbidity.isOther())
-                        && comorbidity.getValue().isBlank())
-                .toList().size();
-        
-        return comorbiditiesCount;
     }
 
     /**
@@ -388,6 +360,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         medicationStatement.addIdentifier().setSystem(FhirIdentifierConstants.MEDICATION_STATEMENT_TYPE_SYSTEM_URL).setValue(identifierValue);
         medicationStatement.setMedication(fhirUtils.createCodeableConcept(medicationName));
         medicationStatement.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, request.getPatientReference()));
+        medicationStatement.setInformationSource(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, request.getMemberReference()));
         medicationStatement.setStatus(MedicationStatementStatus.ACTIVE);
         medicationStatement.setContext(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
         String uuid = fhirUtils.getUniqueId();
@@ -479,10 +452,10 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             Observation observation = createObservation(MetaCodeConstants.LIFESTYLE, request);
             List<ObservationComponentComponent> componentComponents = new ArrayList<>();
             for (MedicalReviewMetaDTO lifestyle : lifestyles) {
-                fhirAssessmentMapper.createObservationComponent( lifestyle.getAnswer().getValue(), 
+                fhirAssessmentMapper.createObservationComponent(lifestyle.getAnswer().getName(), 
                     lifestyle.getValue(),  componentComponents);
                 if (!StringUtils.isEmpty(lifestyle.getComments())) {
-                    observation.addNote(new Annotation().setText(lifestyle.getValue() + Constants.HIGHFIN + lifestyle.getComments()));
+                    observation.addNote(new Annotation().setText(lifestyle.getComments()).setAuthor(new StringType(lifestyle.getValue())));
                 }
             }
             observation.setComponent(componentComponents);
@@ -783,30 +756,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         return conditions;
     }
 
-    private PatientStatusDTO constructPatientDiagnosis(List<Condition> conditions) {
-        PatientStatusDTO patientStatus = new PatientStatusDTO();
-        if (!conditions.isEmpty()) {
-            conditions.stream().forEach(condition -> {
-                if (condition.getIdentifier().stream().anyMatch(identifer -> Constants.HYPERTENSION.equals(identifer.getValue()))) {
-                    if (Objects.isNull(patientStatus.getNcdPatientStatus())) {
-                        patientStatus.setNcdPatientStatus(new NcdPatientStatus());
-                    }
-                    patientStatus.getNcdPatientStatus().setHypertensionStatus(condition.getVerificationStatus().getText());
-                    patientStatus.getNcdPatientStatus().setHypertensionYearOfDiagnosis(condition.getOnsetStringType().getValue());
-                } else if (condition.getIdentifier().stream().anyMatch(identifer -> Constants.DIABETES.equals(identifer.getValue()))) {
-                    if (Objects.isNull(patientStatus.getNcdPatientStatus())) {
-                        patientStatus.setNcdPatientStatus(new NcdPatientStatus());
-                    }
-                    patientStatus.getNcdPatientStatus().setDiabetesStatus(condition.getVerificationStatus().getText());
-                    patientStatus.getNcdPatientStatus().setDiabetesControlledType(condition.getSeverity().getText());
-                    patientStatus.getNcdPatientStatus().setDiabetesYearOfDiagnosis(condition.getOnsetStringType().getValue());  
-                    patientStatus.getNcdPatientStatus().setDiabetesDiagnosis(condition.getCode().getText());
-                }
-            });
-        }
-        return patientStatus;
-    }
-
     private void createPatientDiagnosis(List<Condition> conditions, PatientStatusDTO patientStatusDTO, Bundle bundle) {
         List<Condition> transcationCondition = new ArrayList<>();
         if (!Objects.isNull(conditions) && !conditions.isEmpty()) {
@@ -857,7 +806,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             throw new DataNotFoundException(2004);
         }
         patientTreatmentPlanService.createOrUpdateAppointment(
-                Constants.MEDICAL_REVIEW,
+                Constants.FREQUENCY_MEDICAL_REVIEW,
                 ncdMedicalReviewDTO.getNextMedicalReviewDate(),
                 ncdMedicalReviewDTO.getMemberReference(),
                 ncdMedicalReviewDTO.getPatientReference(),
@@ -915,6 +864,38 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 });
             }
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public List<LifestyleResponseDTO> getPatientLifestyle(RequestDTO requestDTO) {
+        if (Objects.isNull(requestDTO.getPatientReference())) {
+            throw new SpiceValidation();
+        }
+        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(GET_LIFESTYLE_DETAILS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, MetaCodeConstants.LIFESTYLE, requestDTO.getPatientReference()));
+        List<LifestyleResponseDTO> lifestyleResponses = new ArrayList<>();
+        Map<String, String> valueComments = new HashMap<>();
+
+        if (!resultBundle.getEntry().isEmpty()) {
+            Observation observation = (Observation) resultBundle.getEntry().getFirst().getResource();
+            observation.getComponent().forEach(component -> {
+                
+                LifestyleResponseDTO lifestyleResponse = new LifestyleResponseDTO();
+                lifestyleResponse.setValue(component.getCode().getText());
+                lifestyleResponse.setLifestyle(fhirUtils.getText(component.getCode().getText()));
+                lifestyleResponses.add(lifestyleResponse);
+                
+            });
+
+            if (!observation.getNote().isEmpty()) {
+                observation.getNote().stream().forEach(note -> valueComments.put(note.getAuthorStringType().getValue(), note.getText()));
+            }
+            
+            lifestyleResponses.forEach(lifestyleResponse -> lifestyleResponse.setComments(valueComments.get(lifestyleResponse.getValue())));
+
+        }
+        return lifestyleResponses;
     }
 }
 

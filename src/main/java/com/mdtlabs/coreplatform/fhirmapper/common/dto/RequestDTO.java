@@ -123,6 +123,8 @@ public class RequestDTO {
 
     private Boolean isFromPatientUpdate;
 
+    private String signatureUrl;
+
     public RequestDTO() {
     }
 

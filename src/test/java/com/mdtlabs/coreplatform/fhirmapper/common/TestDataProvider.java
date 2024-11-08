@@ -131,7 +131,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.JaundiceDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.NonBreastfeedingProblemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.VerySevereDiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
 /**
  * This class used to set testData for unit Testcases
@@ -1194,7 +1193,6 @@ public class TestDataProvider {
         bioMetrics.setAge(TestConstants.ONE.intValue());
         bioMetrics.setHeight(TestConstants.ONE_DOUBLE);
         bioMetrics.setWeight(TestConstants.ONE_DOUBLE);
-        bioMetrics.setIsPregnant(Boolean.TRUE);
         bioMetrics.setBmiCategory(TestConstants.TEXT);
         bioMetrics.setBmi(TestConstants.ONE_DOUBLE);
         bioMetrics.setIsRegularSmoker(Boolean.TRUE);
@@ -1314,10 +1312,10 @@ public class TestDataProvider {
         }
     }
 
-    public static PregnancyAncDTO getPregnancyAncRequest() {
+    public static PregnancyDetailsDTO getPregnancyAncRequest() {
         try {
             return new ObjectMapper().readValue(getPregnancyAncJsonString(),
-                    PregnancyAncDTO.class);
+                    PregnancyDetailsDTO.class);
         } catch (JsonProcessingException exception) {
             return null;
         }
@@ -1419,7 +1417,6 @@ public class TestDataProvider {
         return """ 
         {
           "glucoseUnit": "mmol/L",
-          "glucose": 24.0,
           "glucoseDateTime": "2024-08-14T11:21:01+05:30",
           "glucoseType": "fbs",
           "diabetes": [
@@ -1471,6 +1468,12 @@ public class TestDataProvider {
     public static String getPregnancyAncJsonString() {
         return """
                    {
+                        "provenance" : {
+                           "userId" : "30",
+                           "spiceUserId" : "20",
+                           "organizationId" : "106",
+                           "modifiedDate" : "2024-08-07T08:30:00+05:30"
+                        },
                         "pregnancySymptoms": [
                             {
                                 "name": "Vaginal bleeding",
@@ -1529,13 +1532,13 @@ public class TestDataProvider {
                                 "id": 15.0
                             }
                         ],
-                        "gestationalPeriod": "8 weeks",
+                        "gestationalAge": "8",
                         "attendedAncClinic": true,
                         "pregnancyOtherSymptoms": "Vomiting",
                         "isIronFolateProvided": true,
                         "isInterestedToEnroll": true,
                         "isMosquitoNetProvided": true,
-                        "lastMenstrualPeriodDate": "2024-06-13",
+                        "lastMenstrualPeriod": "2024-06-13",
                         "isIptDrugProvided": true,
                         "isPregnant": true
                    }
@@ -2002,6 +2005,7 @@ public class TestDataProvider {
         patientNutritionLifestyle.setViewed(Boolean.TRUE);
         patientNutritionLifestyle.setProvenance(getProvenance());
         patientNutritionLifestyle.setMemberReference("RelatedPerson/1");
+        patientNutritionLifestyle.setIsNutritionist(true);
         return patientNutritionLifestyle;
     }
     public static LabTestDTO getLabTestDTO() {

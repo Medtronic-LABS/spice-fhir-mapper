@@ -27,6 +27,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyleUpdateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -153,26 +154,56 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     /**
      * {@inheritDoc}
      */
-    public PatientNutritionLifestyle updatePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle) {
-        if (Objects.isNull(patientNutritionLifestyle.getId())) {
-            throw new DataNotFoundException(1009);
-        }
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_BY_ID, patientNutritionLifestyle.getId()));
-        Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
-            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-                if (entry.getResource() instanceof Observation observation) {
-                    convertToObservation(patientNutritionLifestyle, observation);
-                    fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
-                                    .concat(observation.getIdPart()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, observation,
-                            postBundle, patientNutritionLifestyle.getProvenance());
-                }
+    public PatientNutritionLifestyleUpdateDTO updatePatientNutritionLifestyle(PatientNutritionLifestyleUpdateDTO patientNutritionLifestyleUpdateDTO) {
+        for (PatientNutritionLifestyle patientNutritionLifestyle : patientNutritionLifestyleUpdateDTO.getPatientNutritionLifestyles()) {
+            if (Objects.isNull(patientNutritionLifestyle.getId())) {
+                throw new DataNotFoundException(1009);
             }
-            ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                    restApiUtil.constructRequestEntity(postBundle));
+            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getIsNutritionist())) {
+                patientNutritionLifestyle.setIsNutritionist(patientNutritionLifestyleUpdateDTO.getIsNutritionist());
+            }
+            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getProvenance())) {
+                patientNutritionLifestyle.setProvenance(patientNutritionLifestyleUpdateDTO.getProvenance());
+            }
+            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getAssessedBy())) {
+                patientNutritionLifestyle.setAssessedBy(patientNutritionLifestyleUpdateDTO.getAssessedBy());
+            }
+            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getReferredBy())) {
+                patientNutritionLifestyle.setReferredBy(patientNutritionLifestyleUpdateDTO.getReferredBy());
+            }
+            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getReferredDate())) {
+                patientNutritionLifestyle.setReferredDate(patientNutritionLifestyleUpdateDTO.getReferredDate());
+            }
+            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getAssessedDate())) {
+                patientNutritionLifestyle.setAssessedDate(patientNutritionLifestyleUpdateDTO.getAssessedDate());
+            }
+            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getMemberReference())) {
+                patientNutritionLifestyle.setMemberReference(patientNutritionLifestyleUpdateDTO.getMemberReference());
+            }
+            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getPatientReference())) {
+                patientNutritionLifestyle.setPatientReference(patientNutritionLifestyleUpdateDTO.getPatientReference());
+            }
+            Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_BY_ID,
+                    patientNutritionLifestyle.getId()));
+            Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+            if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+                for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+                    if (entry.getResource() instanceof Observation observation) {
+                        convertToObservation(patientNutritionLifestyle, observation);
+                        fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
+                                        .concat(observation.getIdPart()),
+                                Constants.EMPTY_SPACE,
+                                Bundle.HTTPVerb.PUT,
+                                observation,
+                                postBundle,
+                                patientNutritionLifestyle.getProvenance());
+                    }
+                }
+                ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                        restApiUtil.constructRequestEntity(postBundle));
+            }
         }
-
-        return patientNutritionLifestyle;
+        return patientNutritionLifestyleUpdateDTO;
     }
 
     /**
@@ -207,29 +238,33 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
      * @param patientNutritionLifestyle the PatientNutritionLifestyle object containing the note details
      */
     private void addNotes(Observation observation, PatientNutritionLifestyle patientNutritionLifestyle) {
-        Annotation note = new Annotation();
+        Annotation note;
         if (Boolean.TRUE.equals(patientNutritionLifestyle.getIsNutritionist())) {
             observation.setStatus(Observation.ObservationStatus.AMENDED);
         } else {
-            if (Objects.nonNull(patientNutritionLifestyle.getClinicianNote())) {
-                observation.setStatus(Observation.ObservationStatus.REGISTERED);
-                note.setAuthor(new StringType(Constants.CLINICIAN_NOTE));
-                note.setText(patientNutritionLifestyle.getClinicianNote());
-                note.setTime(patientNutritionLifestyle.getReferredDate());
-            }
+            observation.setStatus(Observation.ObservationStatus.REGISTERED);
+        }
+        if (Objects.nonNull(patientNutritionLifestyle.getClinicianNote())) {
+            note = new Annotation();
+            note.setAuthor(new StringType(Constants.CLINICIAN_NOTE));
+            note.setText(patientNutritionLifestyle.getClinicianNote());
+            note.setTime(patientNutritionLifestyle.getReferredDate());
+            observation.getNote().add(note);
         }
         if (Objects.nonNull(patientNutritionLifestyle.getOtherNote())) {
+            note = new Annotation();
             note.setAuthor(new StringType(Constants.OTHER_NOTE));
             note.setText(patientNutritionLifestyle.getOtherNote());
             note.setTime(patientNutritionLifestyle.getAssessedDate());
+            observation.getNote().add(note);
         }
         if (Objects.nonNull(patientNutritionLifestyle.getLifestyleAssessment())) {
+            note = new Annotation();
             note.setAuthor(new StringType(Constants.LIFESTYLE_ASSESSMENT));
             note.setText(patientNutritionLifestyle.getLifestyleAssessment());
             note.setTime(patientNutritionLifestyle.getReferredDate());
+            observation.getNote().add(note);
         }
-
-        observation.getNote().add(note);
     }
 
     /**
@@ -265,6 +300,15 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         }
 
         if (Objects.isNull(observation.getId())) {
+            for (String lifestyle : patientNutritionLifestyle.getLifestyles()) {
+                Observation.ObservationComponentComponent observationComponent =
+                        new Observation.ObservationComponentComponent();
+                observationComponent.setCode(fhirUtils.setCodes(lifestyle));
+                observationComponent.setValue(new StringType(lifestyle));
+                observation.getComponent().add(observationComponent);
+            }
+        } else {
+            observation.getComponent().clear();
             for (String lifestyle : patientNutritionLifestyle.getLifestyles()) {
                 Observation.ObservationComponentComponent observationComponent =
                         new Observation.ObservationComponentComponent();

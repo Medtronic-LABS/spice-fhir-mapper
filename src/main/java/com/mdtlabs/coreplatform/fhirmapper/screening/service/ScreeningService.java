@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 
@@ -34,4 +36,14 @@ public interface ScreeningService {
      * @return {@link ScreeningLog} Patient screening log information.
      */
     ScreeningLog getScreeningLog(ScreeningLogRequestDTO requestDTO);
+
+    /**
+     * <p>
+     * Method used to get the patient count for user using fhir id.
+     * <p/>
+     *
+     * @param requestDTO Patient request DTO
+     * @return {@link DashboardDetails} Patient count like screened, enrolled and assessed information.
+     */
+    DashboardDetails getPatientCountOfUsers(DashboardDetailsRequestDTO requestDTO);
 }

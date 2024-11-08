@@ -5,8 +5,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancyAncDTO;
 
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.RelatedPerson;
@@ -146,7 +146,7 @@ class SpiceConverterTest {
     @Test
     void setPregnancyDetailsTest() {
         Observation observation = TestDataProvider.getPregnancyAncObservation();
-        PregnancyAncDTO pregnancyAncDTO =  new PregnancyAncDTO();
+        PregnancyDetailsDTO pregnancyAncDTO =  new PregnancyDetailsDTO();
 
         spiceConverter.setPregnancyDetails(observation, pregnancyAncDTO);
 

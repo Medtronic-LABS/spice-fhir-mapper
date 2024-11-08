@@ -40,4 +40,14 @@ public interface RegistrationService {
      * @return A {@link PatientValidationResponseDTO} if the patient is valid.
      */
     PatientValidationResponseDTO validatePatient(BioDataDTO request);
+
+    /**
+     * <p>
+     * updates patient signature obtained from screening and registration..
+     * </p>
+     *
+     * @param requestDTO the {@link RequestDTO} request object contains signature url.
+     * @return A boolean value is returned .
+     */
+    boolean updateMemberSignature(RequestDTO requestDTO);
 }

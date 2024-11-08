@@ -56,4 +56,17 @@ public class RegistrationController {
     public PatientValidationResponseDTO validatePatient(@RequestBody BioDataDTO request) {
         return registrationService.validatePatient(request);
     }
+
+    /**
+     * <p>
+     * updates patient signature obtained from screening and registration..
+     * </p>
+     *
+     * @param request the {@link RequestDTO} request object contains signature url.
+     * @return A boolean value is returned .
+     */
+    @PostMapping("/update-signature")
+    public boolean updateMemberSignature(@RequestBody RequestDTO request) {
+        return registrationService.updateMemberSignature(request);
+    }
 }

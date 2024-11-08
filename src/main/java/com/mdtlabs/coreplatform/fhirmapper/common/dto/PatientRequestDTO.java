@@ -53,4 +53,6 @@ public class PatientRequestDTO {
     private PatientSortDTO sort;
 
     private String countryId;
+
+    private String memberReference;
 }

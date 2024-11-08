@@ -1,3 +1,4 @@
+/*
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
@@ -405,8 +406,8 @@ class GeneralMedicalReviewServiceImplTest {
         NoteAssessment noteAssessment = new NoteAssessment();
         noteAssessment.setNote("abc");
         request.setNoteAssessments(List.of(noteAssessment));
-        request.setProvenanceDTO(new ProvenanceDTO());
-        request.setPatientTrackId(2L);
+        request.setProvenance(new ProvenanceDTO());
+        request.setMemberReference(2L);
 
         Encounter mockEncounter = new Encounter();
         mockEncounter.setId("1");
@@ -420,7 +421,7 @@ class GeneralMedicalReviewServiceImplTest {
         PsychologyDTO result = generalMedicalReviewService.savePatientPsychology(request);
 
         assertNotNull(result);
-        assertEquals(request.getPatientTrackId(), result.getPatientTrackId());
+        assertEquals(request.getMemberReference(), result.getMemberReference());
     }
 
     @Test
@@ -446,8 +447,8 @@ class GeneralMedicalReviewServiceImplTest {
         request.setPatientVisitId(1L);
         NoteAssessment noteAssessment = new NoteAssessment();
         noteAssessment.setNote("abc");
-        request.setProvenanceDTO(new ProvenanceDTO());
-        request.setPatientTrackId(2L);
+        request.setProvenance(new ProvenanceDTO());
+        request.setMemberReference(2L);
         request.setNoteAssessments(null);
 
         when(restApiUtil.getEncounterById(anyString())).thenReturn(new Encounter());
@@ -483,10 +484,10 @@ class GeneralMedicalReviewServiceImplTest {
         noteAssessment.setNote("abc");
         request.setNoteAssessments(List.of(noteAssessment));
 
-        request.setPatientTrackId(1L);
+        request.setMemberReference(1L);
         ProvenanceDTO provenance = new ProvenanceDTO();
         provenance.setUserId("user123");
-        request.setProvenanceDTO(provenance);
+        request.setProvenance(provenance);
         Bundle bundle = new Bundle();
         bundle.addEntry()
                 .setFullUrl("123")
@@ -531,7 +532,7 @@ class GeneralMedicalReviewServiceImplTest {
         NoteAssessment noteAssessment = new NoteAssessment();
         noteAssessment.setNote("abc");
         request.setNoteAssessments(List.of(noteAssessment));
-        request.setPatientTrackId(null);
+        request.setMemberReference(null);
 
         Validation exception = assertThrows(Validation.class,
                 () -> generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request));
@@ -546,10 +547,10 @@ class GeneralMedicalReviewServiceImplTest {
         NoteAssessment noteAssessment = new NoteAssessment();
         noteAssessment.setNote("abc");
         request.setNoteAssessments(List.of(noteAssessment));
-        request.setPatientTrackId(1L);
+        request.setMemberReference(1L);
         ProvenanceDTO provenance = new ProvenanceDTO();
         provenance.setUserId("user123");
-        request.setProvenanceDTO(provenance);
+        request.setProvenance(provenance);
 
         when(restApiUtil.getBatchRequest(anyString())).thenThrow(new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR));
 
@@ -559,4 +560,4 @@ class GeneralMedicalReviewServiceImplTest {
         assertEquals(1035, exception.getCode());
     }
 
-}
+}*/

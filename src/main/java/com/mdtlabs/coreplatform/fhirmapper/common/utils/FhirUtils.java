@@ -155,7 +155,9 @@ public class FhirUtils {
                           Resource resource,
                           Bundle bundle,
                           ProvenanceDTO provenance) {
-        setCreatedBy(url, bundle, provenance, verb, resource.getMeta().getVersionId());
+        if (!Objects.isNull(provenance)) {
+            setCreatedBy(url, bundle, provenance, verb, resource.getMeta().getVersionId());
+        }
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
     }
 

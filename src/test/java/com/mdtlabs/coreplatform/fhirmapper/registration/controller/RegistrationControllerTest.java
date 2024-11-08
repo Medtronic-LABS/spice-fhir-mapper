@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.controller;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -47,5 +48,14 @@ public class RegistrationControllerTest {
     public void testValidatePatient() {
         registrationController.validatePatient(new BioDataDTO());
         verify(registrationService, times(1)).validatePatient(new BioDataDTO());
+    }
+
+
+    @Test
+    void updateMemberSignature() {
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        when(registrationService.updateMemberSignature(request)).thenReturn(Boolean.TRUE);
+        boolean actualResponse = registrationController.updateMemberSignature(request);
+        Assertions.assertTrue(actualResponse);
     }
 }

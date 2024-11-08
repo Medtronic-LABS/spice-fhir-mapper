@@ -114,6 +114,8 @@ public class PatientDetailsDTO {
 
     private String cageAid;
 
+    private String riskMessage;
+
     private String cvdRiskLevel;
 
     private String cvdRiskScoreDisplay;
@@ -191,6 +193,8 @@ public class PatientDetailsDTO {
     private String riskColorCode;
 
     private String riskLevel;
+
+    private List<String> provisionalDiagnosis;
 
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && !Objects.equals(Constants.LOW, this.riskLevel)) {

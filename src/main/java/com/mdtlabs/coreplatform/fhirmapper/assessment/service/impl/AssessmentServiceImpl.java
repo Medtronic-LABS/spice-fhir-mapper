@@ -11,7 +11,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
@@ -160,8 +162,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                                  QuestionnaireResponseConverter questionnaireResponseConverter,
                                  PatientConverter patientConverter, PregnancyConverter pregnancyConverter,
                                  SymptomConverter symptomConverter, ComplianceConverter complianceConverter,
-                                PatientTreatmentPlanService patientTreatmentPlanService,
-                                SpiceServiceApiInterface spiceServiceApiInterface) {
+                                 PatientTreatmentPlanService patientTreatmentPlanService,
+                                 SpiceServiceApiInterface spiceServiceApiInterface) {
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -253,7 +255,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                             assessmentDTO.getPatientReference()));
         }
         updatePatientStatus(relatedPerson, patient);
-        commonConverter.updateRiskLevel(assessmentDTO.getRiskLevel(), patient);
+        if (!assessmentDTO.isOldRecord()) {
+            commonConverter.updateRiskLevel(assessmentDTO.getRiskLevel(), patient);
+        }
         fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, relatedPerson.getIdPart()),
                 Constants.EMPTY_SPACE,
                 Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
@@ -327,7 +331,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         setResourceIds(assessmentDTO, responseEntity, relatedPerson);
-        createProvisionalTreatmentPlan(assessmentDTO);
+        if (!assessmentDTO.isOldRecord()) {
+            createProvisionalTreatmentPlan(assessmentDTO);
+        }
         return assessmentDTO;
     }
 
@@ -373,7 +379,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      * <p>
      * Updates the status of the patient.
      * </p>
-     * 
+     *
      * @param relatedPerson The RelatedPerson object whose status needs to be updated.
      * @param patient The Patient object whose status needs to be updated.
      */
@@ -505,7 +511,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private Observation createRedRiskObservation(AssessmentDTO assessmentDTO,
                                                  RelatedPerson relatedPerson) {
         Observation redRiskObservation = null;
-        if (Objects.nonNull(assessmentDTO.getRiskLevel())) {
+        if (Objects.nonNull(assessmentDTO.getRiskLevel()) && !assessmentDTO.isOldRecord()) {
             redRiskObservation = commonConverter.createRiskLevelObservation(assessmentDTO.getRiskLevel(),
                     assessmentDTO.getRiskMessage(), relatedPerson.getIdPart());
         }
@@ -785,7 +791,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Objects.nonNull(assessmentDTO.getBioMetrics())
                 && Objects.nonNull(assessmentDTO.getBioMetrics().getHeight())) {
             observation = commonConverter.createBasicObservation(assessmentDTO.getBioMetrics(),
-                            assessmentDTO.getAssessmentTakenOn(), FhirConstants.HEIGHT);
+                    assessmentDTO.getAssessmentTakenOn(), FhirConstants.HEIGHT);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.HEIGHT);
         }
@@ -806,7 +812,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Objects.nonNull(assessmentDTO.getBioMetrics())
                 && Objects.nonNull(assessmentDTO.getBioMetrics().getWeight())) {
             observation = commonConverter.createBasicObservation(assessmentDTO.getBioMetrics(),
-                            assessmentDTO.getAssessmentTakenOn(), FhirConstants.WEIGHT);
+                    assessmentDTO.getAssessmentTakenOn(), FhirConstants.WEIGHT);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.WEIGHT);
         }
@@ -826,7 +832,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation observation = null;
         if (Objects.nonNull(assessmentDTO.getBioMetrics()) && Objects.nonNull(assessmentDTO.getBioMetrics().getBmi())) {
             observation = commonConverter.createBasicObservation(assessmentDTO.getBioMetrics(),
-                            assessmentDTO.getAssessmentTakenOn(), FhirConstants.BMI);
+                    assessmentDTO.getAssessmentTakenOn(), FhirConstants.BMI);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.BMI);
         }
@@ -1218,7 +1224,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @return ReferralDetailsDTO
      */
     private ReferralDetailsDTO createReferralDetailsDTOForVisit(AssessmentDTO assessmentDTO, int visitNumber,
-                                                        String assessmentType) {
+                                                                String assessmentType) {
         String visitReason = String.format(Constants.RMNCH_VISIT_REASON,
                 Constants.RMNCH_VISIT_MAPPING.get(assessmentType), visitNumber);
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(assessmentDTO, visitReason, Constants.ASSESSMENT,
@@ -2012,14 +2018,16 @@ public class AssessmentServiceImpl implements AssessmentService {
             }
         } else if (Constants.ASSESSMENT.equals(assessmentDto.getAssessmentType()) && StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel())) {
             boolean isPregnancyAnc = Objects.isNull(assessmentDto.getPregnancyAnc()) ? false : true;
-            treatmentPlanDTO.setBGDefaultFrequency(Objects.isNull(assessmentDto.getGlucoseLog()) ? Boolean.FALSE : Boolean.TRUE);
+            treatmentPlanDTO.setBGDefaultFrequency((!Objects.isNull(assessmentDto.getGlucoseLog()) &&
+                    !Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())));
             treatmentPlanDTO.setHba1c(!Objects.isNull(assessmentDto.getGlucoseLog()) && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())
-                                    || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c())) ? Boolean.TRUE : Boolean.FALSE);
+                    || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c())) ? Boolean.TRUE : Boolean.FALSE);
             treatmentPlanDTO.setPregnancyAnc(isPregnancyAnc);
             treatmentPlanDTO.setCvdRiskLevel(assessmentDto.getCvdRiskLevel());
             treatmentPlanDTO.setProvenance(assessmentDto.getEncounter().getProvenance());
             treatmentPlanDTO.setMemberReference(assessmentDto.getMemberReference());
-            treatmentPlanDTO.setPatientReference(assessmentDto.getPatientId());
+            treatmentPlanDTO.setPatientReference(Objects.isNull(assessmentDto.getPatientReference()) ?
+                    assessmentDto.getPatientId() : assessmentDto.getPatientReference());
             treatmentPlanDTO.setFrequencies(spiceServiceApiInterface.getFrequencies(CommonUtil.getAuthToken(), CommonUtil.getClient()));
             response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, null);
         }
@@ -2027,5 +2035,35 @@ public class AssessmentServiceImpl implements AssessmentService {
         return response;
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public BpLogDTO getLatestBpLog(AssessmentDTO assessmentDto) {
+        String url = String.format(Constants.GET_LATEST_OBSERVATION, MetaCodeConstants.BLOOD_PRESSURE_KEY,
+                StringUtil.concatString(ResourceType.RelatedPerson.toString(),
+                        Constants.FORWARD_SLASH, assessmentDto.getMemberReference()));
+        Bundle observationBundle = restApiUtil.getBatchRequest(url);
+        BpLogDTO bpLogDTO = new BpLogDTO();
+        observationBundle.getEntry().forEach(entry -> {
+            Observation observation = (Observation) entry.getResource();
+            bpLogDTO.setBpTakenOn(observation.getEffectiveDateTimeType().getValue());
+        });
+        return bpLogDTO;
+    }
 
+    /**
+     * {@inheritDoc}
+     */
+    public GlucoseLogDTO getLatestGlucoseLog(AssessmentDTO assessmentDto) {
+        String url = String.format(Constants.GET_LATEST_OBSERVATION, MetaCodeConstants.BLOOD_GLUCOSE_KEY,
+                StringUtil.concatString(ResourceType.RelatedPerson.toString(),
+                        Constants.FORWARD_SLASH, assessmentDto.getMemberReference()));
+        Bundle observationBundle = restApiUtil.getBatchRequest(url);
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        observationBundle.getEntry().forEach(entry -> {
+            Observation observation = (Observation) entry.getResource();
+            glucoseLogDTO.setBgTakenOn(observation.getEffectiveDateTimeType().getValue());
+        });
+        return glucoseLogDTO;
+    }
 }

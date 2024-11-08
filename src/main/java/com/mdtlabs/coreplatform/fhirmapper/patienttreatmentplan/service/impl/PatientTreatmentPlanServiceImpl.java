@@ -290,6 +290,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             frequency.setName(Constants.BG_DEFAULT_FREQUENCY);
             frequencyByRiskLevel.add(frequency);
         } else {
+            frequencyByRiskLevel.removeIf(frequency -> Constants.FREQUENCY_BG_CHECK.equals(frequency.getType()));
             FrequencyDTO frequency = new FrequencyDTO();
             frequency.setType(Constants.FREQUENCY_BG_CHECK);
             frequency.setName(Constants.BG_PROVISIONAL_FREQUENCY_NAME);
@@ -508,10 +509,11 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         Timing timing = null;
         for (CarePlanActivityComponent activityComponent : carePlan.getActivity()) {
             if (assessmentType.equals(activityComponent.getDetail().getCode().getText())) {
-                timing = Objects.isNull(activityComponent.getDetail().getScheduledTiming()) ? null :
-                    (Timing) activityComponent.getDetail().getScheduledTiming();
-                duration = timing.getRepeat().getFrequency();
-                period = timing.getRepeat().getDurationUnit().toCode();
+                timing = activityComponent.getDetail().getScheduledTiming();
+                if (Constants.ZERO != timing.getRepeat().getFrequency() && !Objects.isNull(timing.getRepeat().getDurationUnit())) {
+                    duration = timing.getRepeat().getFrequency();
+                    period = timing.getRepeat().getDurationUnit().toCode();
+                }
             }
         }
         if (!Objects.isNull(period) && !Objects.isNull(duration)) {

@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.controller;
 
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -59,4 +61,29 @@ public class AssessmentController {
         return assessmentService.createTB(assessmentDTO);
     }
 
+    /**
+     * <p>
+     * This method is used to get a latest BpLog Assessment.
+     * </p>
+     *
+     * @param assessmentDTO {@link AssessmentDTO} entity is given
+     * @return {@link BpLogDTO} Latest bp log details
+     */
+    @PostMapping("/bp-log/latest")
+    public BpLogDTO getLatestBpLog(@RequestBody AssessmentDTO assessmentDTO) {
+        return assessmentService.getLatestBpLog(assessmentDTO);
+    }
+
+    /**
+     * <p>
+     * This method is used to get a latest Glucose Log Assessment.
+     * </p>
+     *
+     * @param assessmentDTO {@link AssessmentDTO} entity is given
+     * @return {@link GlucoseLogDTO} Latest glucose log details
+     */
+    @PostMapping("/glucose-log/latest")
+    public GlucoseLogDTO getLatestGlucoseLog(@RequestBody AssessmentDTO assessmentDTO) {
+        return assessmentService.getLatestGlucoseLog(assessmentDTO);
+    }
 }

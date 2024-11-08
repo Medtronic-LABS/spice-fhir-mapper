@@ -981,7 +981,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         String url = String.format(Constants.GET_MEMBER_ID, requestDTO.getFhirId());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
-        String observationUrl = String.format(Constants.SCREENING_SEARCH_PARAM, MetaCodeConstants.PREGNANCY_AND_RISK_LEVEL_KEY,
+        String observationUrl = String.format(Constants.SCREENING_SEARCH_PARAM,
+                StringUtil.concatString(MetaCodeConstants.RISK_LEVEL, Constants.COMMA, MetaCodeConstants.PREGNANCY_KEY),
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
                         relatedPerson.getIdPart()));
         Bundle observationBundle = restApiUtil.getBatchRequest(observationUrl);
@@ -990,11 +991,12 @@ public class ScreeningServiceImpl implements ScreeningService {
             if (observation.getCode().getText().equals(MetaCodeConstants.PREGNANCY_KEY)) {
                 screeningLog.setIsPregnant(true);
             }
-            if (observation.getCode().getText().equals(MetaCodeConstants.RISK_LEVEL_KEY)) {
+            if (observation.getCode().getText().equals(MetaCodeConstants.RISK_LEVEL)) {
                 riskObservation.set(observation);
             }
         });
         if (!Objects.isNull(riskObservation.get())) {
+            screeningLog.setRiskLevel(riskObservation.get().getValueStringType().getValue());
             riskObservation.get().getComponent().forEach(component -> {
                 if (component.getCode().getText().equals(FhirConstants.RISK_LEVEL)) {
                     screeningLog.setRiskLevel(component.getValue().toString());
@@ -1009,7 +1011,6 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .filter(identifier -> FhirConstants.STATUS.equals(identifier.getSystem()))
                 .findFirst()
                 .ifPresent(identifier -> screeningLog.setPatientStatus(identifier.getValue()));
-
         return  screeningLog;
     }
 

@@ -14,6 +14,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDT
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
+import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
@@ -197,6 +198,14 @@ public class SearchPersonDetailsConverter {
         }
         setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
         if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
+            searchPersonDetailsDTO.getPatient().getAddress().forEach(address -> {
+                if (!Objects.isNull(address.getUse()) && address.getUse().equals(Address.AddressUse.TEMP)) {
+                    patientDetailsDTO.setLandmark(address.getText());
+                }
+            });
+        }
+
+        if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
             searchPersonDetailsDTO.getPatient().getIdentifier()
                     .forEach(identifier -> {
                         if (FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -274,7 +283,7 @@ public class SearchPersonDetailsConverter {
                     .map(Extension::getValue)
                     .forEach(value -> {
                         if (value instanceof DateTimeType dateTimeValue) {
-                            patientDetailsDTO.setEnrollmentAt(dateTimeValue.getValue().toString());
+                            patientDetailsDTO.setEnrollmentAt(dateTimeValue.getValueAsString());
                         }
                     });
         }

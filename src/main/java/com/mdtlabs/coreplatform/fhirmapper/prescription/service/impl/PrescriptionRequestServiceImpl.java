@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Duration;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.MedicationDispense;
@@ -290,11 +291,29 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                         encounterDetails.getProvenance().getOrganizationId())));
                 medicationRequest.setEncounter(new Reference(encounterDetails.getId()));
                 medicationRequest = fhirAssessmentMapper.mapMedicationRequest(prescription, medicationRequest);
+                setInitialDispenseRequest(medicationRequest);
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, medicationRequest.getIdPart()),
                         Bundle.HTTPVerb.PUT, medicationRequest, bundle, encounterDetails.getProvenance());
             }
         });
+    }
+
+    /**
+     * <p>
+     *  Sets initial dispense of Medication request while updating prescription
+     * </p>
+     *
+     * @param medicationRequest The Fhir MedicationRequest entity
+     */
+    private void setInitialDispenseRequest(MedicationRequest medicationRequest) {
+        if (Objects.nonNull(medicationRequest.getDispenseRequest())) {
+            Duration duration = new Duration();
+            duration.setValue(Constants.ZERO);
+            medicationRequest.getDispenseRequest().setExpectedSupplyDuration(duration);
+            medicationRequest.getDispenseRequest().getInitialFill().getDuration().
+                    setValue(Constants.ZERO);
+        }
     }
 
     /**

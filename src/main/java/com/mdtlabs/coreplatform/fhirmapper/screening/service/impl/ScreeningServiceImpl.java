@@ -6,11 +6,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
@@ -131,10 +133,12 @@ public class ScreeningServiceImpl implements ScreeningService {
         organization.setId(String.valueOf(request.getSiteId()));
         Patient patient = null;
         RelatedPerson relatedPerson = null;
-        BioDataDTO duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
+        BioDataDTO bioDataDTO = null;
+        RelatedPerson duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
         if (Objects.nonNull(duplicateCheckResponse)) {
-            duplicateCheckResponse.setDuplicatePatient(Boolean.TRUE);
-            return duplicateCheckResponse;
+            bioDataDTO.setDuplicatePatient(Boolean.TRUE);
+            setValidatePatientResponse(relatedPerson, bioDataDTO);
+            return bioDataDTO;
         }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
@@ -243,6 +247,48 @@ public class ScreeningServiceImpl implements ScreeningService {
         return request.getBioData();
     }
 
+
+    /**
+     * <p>
+     * This method sets the patient validation response with duplicate record values.
+     * </p>
+     *
+     * @param relatedPerson {@link RelatedPerson} - Duplicate Record
+     * @param patientValidationResponse {@link PatientValidationResponseDTO} - Response object
+     */
+    private void setValidatePatientResponse(RelatedPerson relatedPerson,
+                                            BioDataDTO patientValidationResponse) {
+        BioDataDTO patientDetail = new BioDataDTO();
+        patientDetail.setMemberReference(relatedPerson.getIdPart());
+        patientDetail.setFirstName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getFirst()));
+        patientDetail.setLastName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getLast()));
+        patientDetail.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        patientDetail.setGender(String.valueOf(relatedPerson.getGender()));
+        patientDetail.setNationalId(relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
+                .findFirst().orElse(null));
+        patientValidationResponse.setPatientStatus(relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)).map(Identifier::getValue)
+                .findFirst().orElse(null));
+        Map<String, Object> siteDetails = restApiUtil.getSiteDetails(
+                relatedPerson.getPatient().getReference());
+        Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
+        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
+        String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
+        String programId = Constants.EMPTY_STRING;
+        if (Objects.nonNull(patient))
+            programId = patient.getIdentifier().stream().map(identifier -> identifier.getSystem()
+                    .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
+                    ? identifier.getValue()
+                    : Constants.EMPTY_STRING).findFirst().orElse(null);
+        patientValidationResponse.setProgramId(programId);
+        patientValidationResponse.setPatientDetails(patientDetail);
+        patientValidationResponse.setSiteName(siteName);
+    }
+
+
     /**
      * <p>
      * Checks if the given screening data is duplicate or not and proceed to return duplicate records.
@@ -252,7 +298,7 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @param countryId {@link String} - country ID
      * @return {@link BioDataDTO} Object with duplicate records if present.
      */
-    private BioDataDTO checkDuplicateNudge(BioDataDTO request, String countryId) {
+    private RelatedPerson checkDuplicateNudge(BioDataDTO request, String countryId) {
         RelatedPerson relatedPerson = null;
         RelatedPerson relatedPersonByBasicDetails = restApiUtil.getRelatedPerson(String.format(
             Constants.FHIR_RESOURCE_MEMBER + Constants.NAME_AND_TELECOM_PARAM + Constants.AND
@@ -281,7 +327,7 @@ public class ScreeningServiceImpl implements ScreeningService {
             relatedPerson = Objects.nonNull(relatedPersonByBasicDetails) ? relatedPersonByBasicDetails : relatedPersonByNationalId;
             setScreeningResponse(request, relatedPerson);
         }
-        return Objects.isNull(request.getMemberReference()) || request.getMemberReference().isBlank() ? null : request;
+        return Objects.isNull(request.getMemberReference()) || request.getMemberReference().isBlank() ? null : relatedPerson;
     }
 
     /**

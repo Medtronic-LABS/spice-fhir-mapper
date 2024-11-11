@@ -289,7 +289,7 @@ public class PatientConverter {
                         .setValue(request.getBioData().getVillage().getId().toString())));
             }
         }
-        if (!StringUtils.isEmpty(request.getVirtualId())) {
+        if (Objects.nonNull(request.getVirtualId())) {
             if (identifierMap.containsKey(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
                 identifierMap.get(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL).setValue(request.getVirtualId());
             } else {

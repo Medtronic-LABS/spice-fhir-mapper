@@ -640,7 +640,11 @@ public class HistoryServiceImpl implements HistoryService {
         if (resource.getResource() instanceof Observation) {
             Observation observation = (Observation) resource.getResource();
             if (MetaCodeConstants.PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
-                response.getMedicalReview().getPhysicalExams().addAll(getComponentValuesFromObservation(observation));
+                List<String> notes =new ArrayList<>();
+                observation.getNote().forEach(note -> {
+                    notes.add(String.valueOf(note.getText()));
+                });
+                response.getMedicalReview().getPhysicalExams().addAll(notes);
             }
             if (MetaCodeConstants.COMPLAINTS.equals(observation.getCode().getText())) {
                 response.getMedicalReview().getComplaints().addAll(getComponentValuesFromObservation(observation));

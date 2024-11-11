@@ -251,10 +251,13 @@ public class RegistrationServiceImpl implements RegistrationService {
         Map<String, RelatedPerson> relatedPersonList = getRelatedPersons(request, basicDetailBundle);
         if (!relatedPersonList.isEmpty()) {
             if ((Objects.nonNull(relatedPersonByNationalId)) && !Objects.equals(relatedPersonByNationalId.getIdPart(),
-                    request.getMemberReference()))
+                    request.getMemberReference())){
                 relatedPersonList.put(relatedPersonByNationalId.getIdPart(), relatedPersonByNationalId);
-            if (getDuplicateRecordFromEncounter(relatedPersonList, patientValidationResponse))
+            }
+            if (getDuplicateRecordFromEncounter(relatedPersonList, patientValidationResponse)) {
                 return null;
+            }
+
         } else if (Objects.nonNull(relatedPersonByNationalId) && !Objects.equals(relatedPersonByNationalId.getIdPart(),
                 request.getMemberReference())) {
             setValidatePatientResponse(relatedPersonByNationalId, patientValidationResponse);
@@ -313,6 +316,10 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @return A {@link Map} collection of converted Related person values.
      */
     private Map<String, RelatedPerson> getRelatedPersons(BioDataDTO request, Bundle basicDetailBundle) {
+        basicDetailBundle.getEntry().stream()
+                .map(entry -> (RelatedPerson) entry.getResource()).filter( entry -> {
+                    return false;
+                });
         return basicDetailBundle.getEntry().stream()
                 .map(entry -> (RelatedPerson) entry.getResource()).filter( entry -> request.getFirstName().equalsIgnoreCase(entry.getName().getFirst().getGiven().getFirst().toString())
                 &&  request.getLastName().equalsIgnoreCase(entry.getName().getFirst().getGiven().getLast().toString())
@@ -335,7 +342,12 @@ public class RegistrationServiceImpl implements RegistrationService {
         patientDetail.setFirstName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getFirst()));
         patientDetail.setLastName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getLast()));
         patientDetail.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        patientDetail.setGender(String.valueOf(relatedPerson.getGender()));
         patientDetail.setNationalId(relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
+                .findFirst().orElse(null));
+        patientDetail.setIdentityValue(relatedPerson.getIdentifier().stream()
                 .filter(identifier -> identifier.getSystem()
                         .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
                 .findFirst().orElse(null));
@@ -345,8 +357,8 @@ public class RegistrationServiceImpl implements RegistrationService {
                 .findFirst().orElse(null));
         Map<String, Object> siteDetails = restApiUtil.getSiteDetails(
                 relatedPerson.getPatient().getReference());
-        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
         Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
+        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
         String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
         String siteFhirId = Objects.nonNull(organization) ? organization.getIdPart() : Constants.EMPTY_STRING;
         String programId = Constants.EMPTY_STRING;

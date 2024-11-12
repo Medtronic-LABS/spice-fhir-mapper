@@ -600,12 +600,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 fhirAssessmentMapper.addObservationToBundle(observation, bundle, request.getProvenance());
             });
         } else if (!CollectionUtils.isEmpty(request.getCounselorAssessments())) {
-            request.getCounselorAssessments().forEach(counsellorAssessment -> {
-                if (StringUtil.isNotBlank(counsellorAssessment.getCounsellorAssessment())) {
-                    if (Objects.nonNull(counsellorAssessment.getId())) {
-                        updateObservationStatus(String.valueOf(counsellorAssessment.getId()), Observation.ObservationStatus.PRELIMINARY);
+            request.getCounselorAssessments().forEach(counselorAssessment -> {
+                if (StringUtil.isNotBlank(counselorAssessment.getCounselorAssessment())) {
+                    if (Objects.nonNull(counselorAssessment.getId())) {
+                        updateObservationStatus(String.valueOf(counselorAssessment.getId()), Observation.ObservationStatus.PRELIMINARY);
                     }
-                    Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO, request.getProvenance(), Constants.PSYCHOLOGY_ASSESSMENT, Constants.PSYCHOLOGY, counsellorAssessment.getCounsellorAssessment(), true, counsellorAssessment.getId());
+                    Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO, request.getProvenance(), Constants.PSYCHOLOGY_ASSESSMENT, Constants.PSYCHOLOGY, counselorAssessment.getCounselorAssessment(), true, counselorAssessment.getId());
                     fhirAssessmentMapper.addObservationToBundle(observation, bundle, request.getProvenance());
                 }
             });
@@ -718,8 +718,13 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 psychologyDTO.setCounselorAssessment(notes.getFirst());
                 psychologyDTO.setId(nonNull(observation.getIdPart()) ? Long.parseLong(observation.getIdPart()) : null);
                 psychologyDTO.setReferredDate(observation.getIssued());
+                psychologyDTO.setAssessedDate(observation.getIssued());
                 observation.getPerformer().stream().filter(reference -> nonNull(reference) && reference.getReference().startsWith(ResourceType.Practitioner.name()))
-                        .findFirst().ifPresent(reference -> psychologyDTO.setReferredBy(getUserByObservationId(reference.getReference().split(Constants.FORWARD_SLASH)[1], practitioners)));
+                        .findFirst().ifPresent(reference -> {
+                            String username = getUserByObservationId(reference.getReference().split(Constants.FORWARD_SLASH)[1], practitioners);
+                            psychologyDTO.setReferredBy(username);
+                            psychologyDTO.setAssessedBy(username);
+                        });
             }
             psychologyDTOS.add(psychologyDTO);
         });

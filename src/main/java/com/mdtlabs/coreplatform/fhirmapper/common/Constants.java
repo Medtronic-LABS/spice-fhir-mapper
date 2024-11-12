@@ -575,6 +575,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s&_sort=-_lastUpdated";
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
+    public static final String GET_PRESCRIPTION_BY_PATIENT = "MedicationRequest?subject=%s&_sort=-_id";
     public static final String ACTIVE_PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=active,completed&_count=9999&_sort=-_id";
     public static final String ACTIVE_PRESCRIPTION_LIST_USING_RELATED_PERSON = "MedicationRequest?requester=%s&status=active,completed&_count=9999&_sort=-_id";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";

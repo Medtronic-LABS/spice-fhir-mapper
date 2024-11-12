@@ -20,4 +20,10 @@ public class PatientValidationResponseDTO {
     private String programId;
 
     private String siteName;
+
+    private String siteFhirId;
+
+    private String districtId;
+
+    private String chiefdomId;
 }

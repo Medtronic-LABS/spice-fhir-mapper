@@ -127,6 +127,8 @@ public class RequestDTO {
 
     private String signatureUrl;
 
+    private String siteFhirId;
+
     public RequestDTO() {
     }
 

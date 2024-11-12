@@ -6,6 +6,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coverage;
@@ -87,6 +90,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final VitalSignsConverter vitalSignsConverter;
     private final OrganizationRepository organizationRepository;
     private final DataSource dataSource;
+    private AdminServiceApiInterface adminServiceApiInterface;
 
     private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s";
     private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s";
@@ -98,7 +102,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     public RegistrationServiceImpl(RestApiUtil restApiUtil, FhirUtils fhirUtils,
                                    CommonConverter commonConverter, PregnancyConverter pregnancyConverter,
                                    VitalSignsConverter vitalSignsConverter, PatientConverter patientConverter,
-                                   OrganizationRepository organizationRepository, DataSource dataSource) {
+                                   OrganizationRepository organizationRepository, DataSource dataSource, AdminServiceApiInterface adminServiceApiInterface) {
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
         this.commonConverter = commonConverter;
@@ -107,7 +111,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         this.vitalSignsConverter = vitalSignsConverter;
         this.organizationRepository = organizationRepository;
         this.dataSource = dataSource;
-
+        this.adminServiceApiInterface = adminServiceApiInterface;
     }
 
     /**
@@ -344,6 +348,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
         Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
         String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
+        String siteFhirId = Objects.nonNull(organization) ? organization.getIdPart() : Constants.EMPTY_STRING;
         String programId = Constants.EMPTY_STRING;
         if (Objects.nonNull(patient))
             programId = patient.getIdentifier().stream().map(identifier -> identifier.getSystem()
@@ -353,6 +358,14 @@ public class RegistrationServiceImpl implements RegistrationService {
         patientValidationResponse.setProgramId(programId);
         patientValidationResponse.setPatientDetails(patientDetail);
         patientValidationResponse.setSiteName(siteName);
+        patientValidationResponse.setSiteFhirId(siteFhirId);
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setFhirId(patientValidationResponse.getSiteFhirId());
+        HealthFacilityRequestDTO healthFacilityDTO =
+                adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
+                        CommonUtil.getClient(), requestDTO);
+        patientValidationResponse.setDistrictId(healthFacilityDTO.getDistrict().getId().toString());
+        patientValidationResponse.setChiefdomId(healthFacilityDTO.getChiefdom().getId().toString());
     }
 
     /**
@@ -398,7 +411,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * Create a patient resource and updated is patient is present.
-     * 
+     *
      * @param request
      * @param transcationBundle
      * @return Patient resource
@@ -441,7 +454,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * Create a Member resource or updating Member if it already present.
-     * 
+     *
      * @param request
      * @param transcationBundle
      * @return RelatedPerson resource
@@ -461,7 +474,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                         StringUtil.concatString(Constants.FHIR_BASE_URL, member.getIdPart()),
                         Bundle.HTTPVerb.PUT, member, transcationBundle, request.getProvenance());
             request.setMemberId(member.getIdPart());
-            
+
             return member;
         } else {
             RelatedPerson member = new RelatedPerson();
@@ -477,7 +490,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * Creates Coverage resource and maps the values form request.
-     * 
+     *
      * @param request
      * @param patientReference
      * @param bundle
@@ -490,8 +503,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             Coverage coverage = new Coverage();
             coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
             coverage.setSubscriberId(request.getBioData().getInsuranceId());
-            coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ? 
-                fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) : 
+            coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ?
+                fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) :
                 fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
             coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference)));
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, coverage, bundle, request.getProvenance());
@@ -500,7 +513,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * Constructs response from registration.
-     * 
+     *
      * @param patient
      * @param request
      * @return EnrollmentResponseDTO.

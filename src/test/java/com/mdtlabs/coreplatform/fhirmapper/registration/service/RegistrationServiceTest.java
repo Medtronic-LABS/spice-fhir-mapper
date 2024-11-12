@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.repository.OrganizationRepository;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
@@ -103,6 +104,9 @@ public class RegistrationServiceTest {
 
     @Mock
     private OrganizationRepository organizationRepository;
+
+    @Mock
+    private AdminServiceApiInterface adminServiceApiInterface;
 
 //    @Test
     void testRegisterPatientAndMember() {

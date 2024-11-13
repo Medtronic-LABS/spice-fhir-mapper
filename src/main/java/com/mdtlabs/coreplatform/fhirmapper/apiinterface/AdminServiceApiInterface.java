@@ -95,6 +95,21 @@ public interface AdminServiceApiInterface {
 
     /**
      * <p>
+     *     This method used to get village details based on the villageId.
+     * </p>
+     *
+     * @param authorization The authorization token
+     * @param client The client identifier
+     * @param requestDTO The request containing village id.
+     * @return Long village household sequence details.
+     */
+    @PostMapping("/village")
+    VillageDTO getVillageDetailsByVillageId(@RequestHeader(Constants.AUTHORIZATION) String authorization,
+                                         @RequestHeader(Constants.CLIENT) String client,
+                                         @RequestBody SearchRequestDTO requestDTO);
+
+    /**
+     * <p>
      *  Sends a POST request to the admin-service to retrieve details of a medication Customization details
      *  by its id. Requires authorization and client headers for authentication and context.
      * </p>

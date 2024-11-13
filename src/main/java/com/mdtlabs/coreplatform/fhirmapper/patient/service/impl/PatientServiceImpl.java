@@ -1806,29 +1806,9 @@ public class PatientServiceImpl implements PatientService {
     /**
      * {@inheritDoc}
      */
-    public Map<String, PatientDetailsDTO> listPatientsBySearchText(PatientRequestDTO requestDTO) {
-        Map<String, PatientDetailsDTO> response = new HashMap<>();
+    public Map<String, PatientDetailsDTO> listNcdPatients(PatientRequestDTO requestDTO) {
         String url = StringUtil.concatString(constructPatientSearchURL(requestDTO), Constants.AND,
                 String.format(Constants.PAGINATE_PARAMS, requestDTO.getLimit(), requestDTO.getSkip()));
-        if (Boolean.TRUE.equals(requestDTO.getIsDiagnosisRequired())) {
-            // TODO need to fetch the diagnosis
-        }
-        Bundle bundle = restApiUtil.getBatchRequest(url);
-        for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
-            if (component.getResource() instanceof Patient patient) {
-                response.put(patient.getIdPart(),
-                        patientConverter.convertToPatientDetails(patient, new PatientDetailsDTO()));
-            }
-        }
-        return response;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    public Map<String, PatientDetailsDTO> listPatients(Set<String> patientIds) {
-        String url = String.format(StringUtil.concatString(ResourceType.Patient.toString(),
-                Constants.QUESTION_MARK, Constants.ID_WHERE), String.join(Constants.COMMA, patientIds));
         Bundle bundle = restApiUtil.getBatchRequest(url);
         Map<String, PatientDetailsDTO> patientDetails = new HashMap<>();
         // TODO need to fetch the diagnosis
@@ -1847,66 +1827,36 @@ public class PatientServiceImpl implements PatientService {
      * @return the constructed search URL as a String
      */
     private String constructPatientSearchURL(PatientRequestDTO requestDTO) {
-        requestDTO.setSearchText(requestDTO.getSearchText().replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING));
         String url = StringUtil.concatString(ResourceType.Patient.toString(), Constants.QUESTION_MARK,
-                Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
-                Constants.EMPTY_SPACE, Constants.CO,
-                Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
-        if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
-            Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
-            url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
+                String.format(Constants.ID_WHERE, requestDTO.getId()));
+        if (Objects.nonNull(requestDTO.getSearchText()) && !requestDTO.getSearchText().isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND,
+                    Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
+                    Constants.EMPTY_SPACE, Constants.CO,
+                    Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
+            if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
+                Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
+                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
                     Constants.OR, Constants.EMPTY_SPACE,
                     Constants.SP_PHONE, Constants.EMPTY_SPACE,
                     Constants.CO, Constants.EMPTY_SPACE,
                     Constants.SEARCH_TEXT_FILL_UP);
-            url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
+                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
                     Constants.OR, Constants.EMPTY_SPACE,
                     Constants.SP_VIRTUAL_ID, Constants.EMPTY_SPACE,
                     Constants.CO, Constants.EMPTY_SPACE,
                     Constants.SEARCH_TEXT_FILL_UP);
-        } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
-            Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
-            url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
+            } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
+                Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
+                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
                     Constants.OR, Constants.EMPTY_SPACE,
                     RelatedPerson.SP_NAME, Constants.EMPTY_SPACE,
                     Constants.CO, Constants.EMPTY_SPACE,
                     Constants.SEARCH_TEXT_FILL_UP);
-        }
-        if (Constants.REGISTRATION.equals(requestDTO.getType())) {
-            url = String.format(StringUtil.concatString(url,
-                            Constants.EMPTY_SPACE, Constants.AND_STRING,
-                            Constants.EMPTY_SPACE, Constants.IDENTIFIER_NE_FILTER),
-                    FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL,
-                    Constants.ENROLLED);
-        }
-        url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());
-        return url;
-    }
-
-    /**
-     * To get patient list
-     *
-     * @param requestDTO
-     * @return The method is returning a PatientRequestDTO object.
-     */
-    public List<PatientDTO> getPatientList(RequestDTO requestDTO) {
-        String url = StringUtil.concatString(ResourceType.Patient.toString(),
-                Constants.QUESTION_MARK, RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE),
-                String.format(Constants.IDENTIFIER_QUERY, StringUtil.concatString(
-                        FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
-                        requestDTO.getVillageIds().stream().collect(Collectors.joining(Constants.COMMA)))),
-                Constants.AND, Constants.PARAM_SORT, Constants.EQUAL_SYMBOL, Constants.HYPHEN,
-                Constants.PARAM_LASTUPDATED);
-        url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
-                requestDTO.getLimit(), requestDTO.getSkip()));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
-        List<PatientDTO> patientList = new ArrayList<>();
-        for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
-            if (component.getResource() instanceof Patient patient) {
-                patientList.add(patientConverter.convertToPatientDetails(patient, new PatientDTO()));
             }
+            url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());
         }
-        return patientList;
+        return url;
     }
 
     /**

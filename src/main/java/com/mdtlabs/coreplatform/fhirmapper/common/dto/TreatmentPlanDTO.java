@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
@@ -43,6 +44,12 @@ public class TreatmentPlanDTO {
     private FrequencyDTO choCheckFrequency;
 
     private String carePlanId;
+
+    private Date nextMedicalReviewDate;
+
+    private Date nextBpAssessmentDate;
+
+    private Date nextBgAssessmentDate;
 
     public List<FrequencyDTO> getMedicalReviewFrequncies() {
         List<FrequencyDTO> frequencies = new ArrayList<>();

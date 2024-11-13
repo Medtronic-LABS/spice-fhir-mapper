@@ -38,9 +38,9 @@ class ScreeningControllerTest {
     @Test
     void processScreeningLogTest() throws Exception {
         ScreeningLogRequestDTO screeningLogRequestDTO = TestDataProvider.getScreeningRequest();
-        ScreeningLogResponseDTO response = new ScreeningLogResponseDTO();
+        BioDataDTO response = new BioDataDTO();
         when(screeningService.processScreeningLog(screeningLogRequestDTO)).thenReturn(response);
-        ScreeningLogResponseDTO responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
+        BioDataDTO responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
         Assertions.assertNotNull(responseValue);
     }
 

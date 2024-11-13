@@ -127,10 +127,11 @@ public class ScreeningServiceImpl implements ScreeningService {
         this.vitalSignsConverter = vitalSignsConverter;
     }
 
+
     /**
      * {@inheritDoc}
      */
-    public ScreeningLogResponseDTO processScreeningLog(ScreeningLogRequestDTO request) {
+    public BioDataDTO processScreeningLog(ScreeningLogRequestDTO request) {
         fhirUtils.initiateCodesMap();
         Organization organization = new Organization();
         organization.setId(String.valueOf(request.getSiteId()));
@@ -138,12 +139,11 @@ public class ScreeningServiceImpl implements ScreeningService {
         RelatedPerson relatedPerson = null;
         BioDataDTO bioDataDTO = null;
         RelatedPerson duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
-        ScreeningLogResponseDTO screeningLogResponseDTO = new ScreeningLogResponseDTO();
         if (Objects.nonNull(duplicateCheckResponse)) {
+            bioDataDTO = request.getBioData();
             bioDataDTO.setDuplicatePatient(Boolean.TRUE);
             setValidatePatientResponse(relatedPerson, bioDataDTO);
-            screeningLogResponseDTO.setBioDataDTO(bioDataDTO);
-            return screeningLogResponseDTO;
+            return bioDataDTO;
         }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
@@ -175,8 +175,8 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @return A String containing the created screening log fhir details.
      */
     private BioDataDTO createScreeningLogInFhir(ScreeningLogRequestDTO request,
-                                                               Organization organization, Patient patient,
-                                                               RelatedPerson relatedPerson ) {
+                                                Organization organization, Patient patient,
+                                                RelatedPerson relatedPerson ) {
         ProvenanceDTO provenanceDTO = new ProvenanceDTO();
         provenanceDTO.setUserId(request.getUserId().toString());
         provenanceDTO.setOrganizationId(request.getSiteId().toString());
@@ -249,40 +249,18 @@ public class ScreeningServiceImpl implements ScreeningService {
             request.getBioData().setMemberReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON)) ? responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst() : null);
             request.getBioData().setPatientReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.PATIENT)) ? responseWithFhirIds.get(FhirConstants.PATIENT).getFirst() : null);
         }
-        return request.getBioData();
-    }
-
-    /**
-     * Construct the screening log response
-     *
-     * @param responseEntity response entity which contains the ids of the resources
-     * @param patient patient resource
-     * @param relatedPerson related person resource
-     * @return ScreeningLogResponseDTO
-     */
-    private void constructScreeningLogResponseDTO(ScreeningLogResponseDTO screeningLogResponseDTO,
-                                                  ResponseEntity<FhirResponseDTO> responseEntity,
-                                                  Patient patient, RelatedPerson relatedPerson) {
-        if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
-            Map<String, List<String>> responseWithFhirIds = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-            screeningLogResponseDTO.setResourceIds(responseWithFhirIds);
-            screeningLogResponseDTO.setRelatedPersonFhirId(
-                    Objects.isNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON))
-                            ? relatedPerson.getIdPart() : responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst());
-            screeningLogResponseDTO.setPatientFhirId(Objects.isNull(responseWithFhirIds.get(FhirConstants.PATIENT))
-                    ? relatedPerson.getIdPart() : responseWithFhirIds.get(FhirConstants.PATIENT).getFirst());
-        }
         List<Identifier> patientIdentifiers = patient.getIdentifier().stream().filter(
                 identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();
         if (!patientIdentifiers.isEmpty()) {
-            screeningLogResponseDTO.setPatientStatus(patientIdentifiers.stream().findFirst().get().getValue());
+            request.getBioData().setPatientStatus(patientIdentifiers.stream().findFirst().get().getValue());
         }
         List<Identifier> relatedPersonIdentifiers = relatedPerson.getIdentifier().stream().filter(
                 identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();
         if (!relatedPersonIdentifiers.isEmpty()) {
-            screeningLogResponseDTO.setRelatedPersonStatus(
+            request.getBioData().setRelatedPersonStatus(
                     relatedPersonIdentifiers.stream().findFirst().get().getValue());
         }
+        return request.getBioData();
     }
 
     /**

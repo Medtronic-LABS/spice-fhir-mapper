@@ -26,7 +26,7 @@ public interface ScreeningService {
      * @param request The screening log request DTO received in the request body.
      * @return A String containing the created screening log fhir details.
      */
-    ScreeningLogResponseDTO processScreeningLog(ScreeningLogRequestDTO request) throws Exception;
+    BioDataDTO processScreeningLog(ScreeningLogRequestDTO request) throws Exception;
 
     /**
      * <p>

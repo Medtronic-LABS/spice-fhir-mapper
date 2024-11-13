@@ -77,6 +77,6 @@ public interface PatientTreatmentPlanService {
 	 * @param carePlan
 	 * @param provenance
 	 */
-	public void updateNextVisitDateForPatient(String memberReference,String patientReference, String appointmentType, CarePlan carePlan, ProvenanceDTO provenance);
+	public Date updateNextVisitDateForPatient(String memberReference,String patientReference, String appointmentType, CarePlan carePlan, ProvenanceDTO provenance);
 
 }

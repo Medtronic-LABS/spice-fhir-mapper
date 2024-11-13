@@ -649,6 +649,27 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                         response.getComplications().add(fhirUtils.getText(condition.getCode().getText()));
                     }
                 }
+                if (resource.getResource() instanceof Patient) {
+                    Patient patient = (Patient) resource.getResource();
+                    if (Objects.nonNull(patient.getIdentifier())) {
+                        patient.getIdentifier().forEach(identifier -> {
+                            if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                                request.setVillageId(identifier.getValue());
+                            }
+                        });
+                    }
+                    if (resource.getResource() instanceof RelatedPerson) {
+                        RelatedPerson relatedPerson = (RelatedPerson) resource.getResource();
+                        if (Objects.isNull(request.getVillageId()) && Objects.nonNull(relatedPerson.getIdentifier())) {
+                            relatedPerson.getIdentifier().forEach(identifier -> {
+                                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                                    request.setVillageId(identifier.getValue());
+                                }
+                            });
+                        }
+                    }
+                }
+
             });
         }
         getMedicalReviewDetailsByVisit(response, getEncounterIdsByVisit(request.getPatientVisitId()));

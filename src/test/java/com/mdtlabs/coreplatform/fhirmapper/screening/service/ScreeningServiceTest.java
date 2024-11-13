@@ -112,7 +112,7 @@ class ScreeningServiceTest {
         Observation substanceAbuseObservation = TestDataProvider.getSubstanceAbuseObservation();
         Location location = TestDataProvider.getLocation();
         Encounter encounter = TestDataProvider.getEncounter();
-        ScreeningLogResponseDTO response = null;
+        BioDataDTO response = null;
         String fhirServerUrl = TestConstants.FHIR_SERVER_URL;
         HttpEntity httpEntity = new HttpEntity<>(bundle, new HttpHeaders());
         ResponseEntity<FhirResponseDTO> responseDTOResponseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);

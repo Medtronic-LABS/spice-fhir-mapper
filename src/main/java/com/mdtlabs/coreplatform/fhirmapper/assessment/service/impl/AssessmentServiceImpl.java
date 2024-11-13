@@ -256,6 +256,20 @@ public class AssessmentServiceImpl implements AssessmentService {
                     StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                             assessmentDTO.getPatientReference()));
         }
+
+        if (Objects.nonNull(patient.getIdentifier())) {
+            patient.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    assessmentDTO.setVillageId(identifier.getValue());
+                }
+            });
+        } else if (Objects.isNull(assessmentDTO.getVillageId()) && Objects.nonNull(relatedPerson.getIdentifier())) {
+            relatedPerson.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    assessmentDTO.setVillageId(identifier.getValue());
+                }
+            });
+        }
         updatePatientStatus(relatedPerson, patient);
         commonConverter.updateRiskLevel(Constants.HIGH.equalsIgnoreCase(assessmentDTO.getRiskLevel()) ? Constants.HIGH : Constants.NA,
                 patient);
@@ -351,7 +365,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      *
      * @param bundle          The FHIR Bundle containing Condition resources
      * @param assessmentDTO   The data transfer object containing assessment details.
-     * @param patient         The patient associated with the condition.
+     * @param patientReference  The patient associated with the condition.
      * @param relatedPerson   The related person asserting the condition.
      */
     private void createProvsionalDiagnosisCondition(Bundle bundle, AssessmentDTO assessmentDTO, String patientReference,
@@ -2015,15 +2029,17 @@ public class AssessmentServiceImpl implements AssessmentService {
         CarePlan patientTreatmentPlan = patientTreatmentPlanService.getCarePlanForPatient(assessmentDto.getMemberReference());
         TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
 
-        TreatmentPlanResponseDTO response = null;
+        TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
         if (!Objects.isNull(patientTreatmentPlan)) {
             if (!Objects.isNull(assessmentDto.getBpLog())) {
-                patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BP_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+                Date nextBpDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BP_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+                treatmentPlanDTO.setNextBpAssessmentDate(nextBpDate);
             }
             if (!Objects.isNull(assessmentDto.getGlucoseLog())
                     && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())
                     || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c()))) {
-                patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+                Date nextBgDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+                treatmentPlanDTO.setNextBgAssessmentDate(nextBgDate);
             }
         } else if (Constants.ASSESSMENT.equals(assessmentDto.getAssessmentType()) && StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel())) {
             boolean isPregnancyAnc = Objects.isNull(assessmentDto.getPregnancyAnc()) ? false : true;
@@ -2040,6 +2056,8 @@ public class AssessmentServiceImpl implements AssessmentService {
             treatmentPlanDTO.setFrequencies(spiceServiceApiInterface.getFrequencies(CommonUtil.getAuthToken(), CommonUtil.getClient()));
             response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, null);
         }
+        assessmentDto.setNextBgAssessmentDate(treatmentPlanDTO.getNextBgAssessmentDate());
+        assessmentDto.setNextBpAssessmentDate(treatmentPlanDTO.getNextBpAssessmentDate());
         if (Objects.nonNull(response)) {
             assessmentDto.setTreatmentPlanResponse(convertToAssessmentTreatmentPlan(response));
         }

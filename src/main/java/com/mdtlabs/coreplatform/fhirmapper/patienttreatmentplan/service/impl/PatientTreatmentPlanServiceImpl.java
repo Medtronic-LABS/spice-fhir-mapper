@@ -138,10 +138,19 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
 
         if (isProvisonal) {
             if (Constants.FREQUENCY_MEDICAL_REVIEW.equals(frequency.getType())) {
-                createOrUpdateAppointment(frequency.getType(), DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration()), treatmentplan.getMemberReference(), treatmentplan.getPatientReference(), 
+                Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration());
+                treatmentplan.setNextMedicalReviewDate(date);
+                createOrUpdateAppointment(frequency.getType(), date, treatmentplan.getMemberReference(), treatmentplan.getPatientReference(),
                     transactionBundle, treatmentplan.getProvenance());
             } else if (!Objects.isNull(frequency.getPeriod()) && !Objects.isNull(frequency.getDuration())){
-                String appointmentUrl = createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(frequency.getType()), DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration()), 
+                Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration());
+                if (Constants.FREQUENCY_BP_CHECK.equals(frequency.getType())) {
+                    treatmentplan.setNextBpAssessmentDate(date);
+                }
+                if (Constants.FREQUENCY_BG_CHECK.equals(frequency.getType())) {
+                    treatmentplan.setNextBgAssessmentDate(date);
+                }
+                String appointmentUrl = createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(frequency.getType()), date,
                         treatmentplan.getMemberReference(), treatmentplan.getPatientReference(), 
                         transactionBundle, treatmentplan.getProvenance());
             }
@@ -496,10 +505,11 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     /**
      * {@inheritDoc}
      */
-    public void updateNextVisitDateForPatient(String memberReference,String patientReference, String assessmentType, CarePlan carePlan, ProvenanceDTO provenance) {
+    public Date updateNextVisitDateForPatient(String memberReference,String patientReference, String assessmentType, CarePlan carePlan, ProvenanceDTO provenance) {
         String period = null;
         Integer duration = null;
         Timing timing = null;
+        Date visitDate = null;
         for (CarePlanActivityComponent activityComponent : carePlan.getActivity()) {
             if (assessmentType.equals(activityComponent.getDetail().getCode().getText())) {
                 timing = activityComponent.getDetail().getScheduledTiming();
@@ -510,8 +520,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             }
         }
         if (!Objects.isNull(period) && !Objects.isNull(duration)) {
-            Date visitDate = DateUtil.getTreatmentPlanFollowupDate(period, duration);
+            visitDate = DateUtil.getTreatmentPlanFollowupDate(period, duration);
             createOrUpdateAppointment(assessmentType, visitDate, memberReference, patientReference, null, provenance);
         }
+        return visitDate;
     }
 }

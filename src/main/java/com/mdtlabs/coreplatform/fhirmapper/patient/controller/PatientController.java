@@ -353,17 +353,6 @@ public class PatientController {
     }
 
     /**
-     * To Get list of patients
-     *
-     * @param requestDTO Request DTO
-     * @return list of PatientDTO Object
-     */
-    @PostMapping("/followup-list")
-    public List<PatientDTO> getPatientList(@RequestBody RequestDTO requestDTO) {
-        return patientService.getPatientList(requestDTO);
-    }
-
-    /**
      * Gets Pregnancy details of a patient.
      *
      * @param requestData Request data with patientTrackId
@@ -408,24 +397,13 @@ public class PatientController {
     }
 
     /**
-     * To Get list of patients based on search criteria
-     *
-     * @param patientRequestDTO Request DTO
-     * @return PatientDTO Object
-     */
-    @PostMapping("/ncd-search/list")
-    Map<String, PatientDetailsDTO> getPatientNcdListBySearchText(@RequestBody PatientRequestDTO patientRequestDTO) {
-        return patientService.listPatientsBySearchText(patientRequestDTO);
-    }
-
-    /**
      * Retrieves a map of patients based on the provided patient fhir ids.
      *
-     * @param patientIds set of the patient fhir ids.
+     * @param patientRequestDTO
      * @return map of patients.
      */
-    @GetMapping("/ncd-list/ids")
-    public Map<String, PatientDetailsDTO> listPatientsByPatientIds(@RequestParam(Constants.PATIENT_IDS) Set<String> patientIds) {
-        return patientService.listPatients(patientIds);
+    @PostMapping("/ncd-search/list")
+    public Map<String, PatientDetailsDTO> listPatients(@RequestBody PatientRequestDTO patientRequestDTO) {
+        return patientService.listNcdPatients(patientRequestDTO);
     }
 }

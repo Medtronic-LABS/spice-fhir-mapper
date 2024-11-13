@@ -45,8 +45,8 @@ public class ScreeningController {
      * @return A String containing the created screening log fhir details.
      */
     @PostMapping("/create")
-    public ScreeningLogResponseDTO processScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
-        ScreeningLogResponseDTO response = screeningService.processScreeningLog(request);
+    public BioDataDTO processScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
+        BioDataDTO response = screeningService.processScreeningLog(request);
         Logger.logInfo(MessageConstants.CREATED_SCREENED_LOG + response.toString());
         return response;
     }

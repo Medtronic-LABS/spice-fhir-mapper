@@ -330,28 +330,12 @@ public interface PatientService {
     Map<String, Object> listPatients(PatientRequestDTO request);
 
     /**
-     * To Get list of patients based on search criteria
-     *
-     * @param patientRequestDTO Request DTO
-     * @return PatientDTO Object
-     */
-    Map<String, PatientDetailsDTO> listPatientsBySearchText(PatientRequestDTO patientRequestDTO);
-
-    /**
      * Retrieves a map of patients based on the provided patient fhir ids.
      *
-     * @param patientIds set of the patient fhir ids.
+     * @param patientRequestDTO .
      * @return map of patients.
      */
-    Map<String, PatientDetailsDTO> listPatients(Set<String> patientIds);
-
-    /**
-     * To get patient list
-     *
-     * @param requestDTO
-     * @return The method is returning a PatientRequestDTO object.
-     */
-    List<PatientDTO> getPatientList(RequestDTO requestDTO);
+    Map<String, PatientDetailsDTO> listNcdPatients(PatientRequestDTO patientRequestDTO);
 
     /**
      * Fetch the patient pregnancy details

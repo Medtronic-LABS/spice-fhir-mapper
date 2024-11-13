@@ -453,33 +453,22 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         response.setCarePlanId(carePlan.getIdPart());
         for (CarePlanActivityComponent carePlanActivityComponent : carePlan.getActivity()) {
             CarePlanActivityDetailComponent detailComponent = carePlanActivityComponent.getDetail();
-            TreatmentPlanFrequencyDTO treatmentPlanFrequencyDTO = new TreatmentPlanFrequencyDTO();
 
             switch (detailComponent.getCode().getText()) {
                 case Constants.FREQUENCY_BP_CHECK:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.BP_CHECK_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    response.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+                    response.setBpCheckFrequency(detailComponent.getDescription());
                     break;
                 case Constants.FREQUENCY_BG_CHECK:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.BG_CHECK_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    response.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+                    response.setBgCheckFrequency(detailComponent.getDescription());
                     break;
                 case Constants.FREQUENCY_MEDICAL_REVIEW:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.MEDICAL_REVIEW_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    response.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+                    response.setMedicalReviewFrequency(detailComponent.getDescription());
                     break;
                 case Constants.FREQUENCY_HBA1C_CHECK:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.HBA1C_CHECK_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    response.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+                    response.setHba1cCheckFrequency(detailComponent.getDescription());
                     break;
                 case Constants.FREQUENCY_CHO_CHECK:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.CHO_CHECK_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    response.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+                    response.setChoCheckFrequency(detailComponent.getDescription());
                     break;
                 default:
                     break;

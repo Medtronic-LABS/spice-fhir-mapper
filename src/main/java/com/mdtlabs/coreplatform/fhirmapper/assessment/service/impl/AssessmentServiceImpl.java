@@ -11,6 +11,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentTreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
@@ -18,6 +19,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -2031,8 +2033,58 @@ public class AssessmentServiceImpl implements AssessmentService {
             treatmentPlanDTO.setFrequencies(spiceServiceApiInterface.getFrequencies(CommonUtil.getAuthToken(), CommonUtil.getClient()));
             response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, null);
         }
-        assessmentDto.setTreatmentPlanResponse(response);
+        if (Objects.nonNull(response)) {
+            assessmentDto.setTreatmentPlanResponse(convertToAssessmentTreatmentPlan(response));
+        }
         return response;
+    }
+
+    /**
+     * <p>
+     * Convert treatment plan response to assessment treatment plan response
+     * </p>
+     *
+     * @param treatmentPlanResponseDTO  TreatmentPlanResponseDTO entity contains bp, bg and hba1c frequencies
+     *
+     * @return AssessmentTreatmentPlanDTO entity
+     */
+    private AssessmentTreatmentPlanDTO convertToAssessmentTreatmentPlan(TreatmentPlanResponseDTO treatmentPlanResponseDTO) {
+        AssessmentTreatmentPlanDTO assessmentTreatmentPlan = new AssessmentTreatmentPlanDTO();
+
+        if (Objects.nonNull(treatmentPlanResponseDTO.getBpCheckFrequency())) {
+            TreatmentPlanFrequencyDTO treatmentPlanFrequencyDTO = new TreatmentPlanFrequencyDTO();
+            treatmentPlanFrequencyDTO.setLabel(Constants.BP_CHECK_FREQUENCY);
+            treatmentPlanFrequencyDTO.setValue(treatmentPlanResponseDTO.getBpCheckFrequency());
+            assessmentTreatmentPlan.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+        }
+        if (Objects.nonNull(treatmentPlanResponseDTO.getBgCheckFrequency())) {
+            TreatmentPlanFrequencyDTO treatmentPlanFrequencyDTO = new TreatmentPlanFrequencyDTO();
+            treatmentPlanFrequencyDTO.setLabel(Constants.BG_CHECK_FREQUENCY);
+            treatmentPlanFrequencyDTO.setValue(treatmentPlanResponseDTO.getBgCheckFrequency());
+            assessmentTreatmentPlan.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+        }
+        if (Objects.nonNull(treatmentPlanResponseDTO.getMedicalReviewFrequency())) {
+            TreatmentPlanFrequencyDTO treatmentPlanFrequencyDTO = new TreatmentPlanFrequencyDTO();
+            treatmentPlanFrequencyDTO.setLabel(Constants.MEDICAL_REVIEW_FREQUENCY);
+            treatmentPlanFrequencyDTO.setValue(treatmentPlanResponseDTO.getMedicalReviewFrequency());
+            assessmentTreatmentPlan.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+        }
+        if (Objects.nonNull(treatmentPlanResponseDTO.getHba1cCheckFrequency())) {
+            TreatmentPlanFrequencyDTO treatmentPlanFrequencyDTO = new TreatmentPlanFrequencyDTO();
+            treatmentPlanFrequencyDTO.setLabel(Constants.HBA1C_CHECK_FREQUENCY);
+            treatmentPlanFrequencyDTO.setValue(treatmentPlanResponseDTO.getHba1cCheckFrequency());
+            assessmentTreatmentPlan.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+        }
+        if (Objects.nonNull(treatmentPlanResponseDTO.getChoCheckFrequency())) {
+            TreatmentPlanFrequencyDTO treatmentPlanFrequencyDTO = new TreatmentPlanFrequencyDTO();
+            treatmentPlanFrequencyDTO.setLabel(Constants.CHO_CHECK_FREQUENCY);
+            treatmentPlanFrequencyDTO.setValue(treatmentPlanResponseDTO.getChoCheckFrequency());
+            assessmentTreatmentPlan.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
+        }
+        if (Objects.nonNull(treatmentPlanResponseDTO.getCarePlanId())) {
+            assessmentTreatmentPlan.setCarePlanId(treatmentPlanResponseDTO.getCarePlanId());
+        }
+        return assessmentTreatmentPlan;
     }
 
     /**

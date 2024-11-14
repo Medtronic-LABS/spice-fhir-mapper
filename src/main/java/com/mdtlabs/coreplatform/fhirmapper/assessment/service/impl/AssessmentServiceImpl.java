@@ -327,11 +327,13 @@ public class AssessmentServiceImpl implements AssessmentService {
                 null, provenanceDTO, bundle);
         commonConverter.setLocationDetailsInBundle(bundle, location,
                 FhirConstants.LOCATION_IDENTIFIER_URL, provenanceDTO);
-        Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson,
-                provenanceDTO);
-        commonConverter.setObservationReference(vitalSignsObservation, patient, null);
-        commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
-                FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
+        if (!assessmentDTO.isOldRecord()) {
+            Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson,
+                    provenanceDTO);
+            commonConverter.setObservationReference(vitalSignsObservation, patient, null);
+            commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
+                    FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
+        }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
         setResourceIds(assessmentDTO, responseEntity, relatedPerson);
@@ -735,30 +737,31 @@ public class AssessmentServiceImpl implements AssessmentService {
     private Observation createBpLogObservation(AssessmentDTO assessmentDTO,
                                                Encounter encounter) {
         Map<String, String> cvdRiskDetails = new HashMap<>();
-        Observation observation =  null;
+        Observation observation = null;
 
         if (Objects.nonNull(assessmentDTO.getBpLog())) {
             if (Objects.isNull(assessmentDTO.getBpLog().getType())) {
                 assessmentDTO.getBpLog().setType(Constants.ASSESSMENT_TYPE_ASSESSMENT);
-                if (Objects.nonNull(assessmentDTO.getCvdRiskScore())) {
-                    cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE,
-                            String.valueOf(assessmentDTO.getCvdRiskScore()));
-                }
-                if (Objects.nonNull(assessmentDTO.getCvdRiskLevel())) {
-                    cvdRiskDetails.put(FhirConstants.CVD_RISK_LEVEL,
-                            assessmentDTO.getCvdRiskLevel());
-                }
-                if (Objects.nonNull(assessmentDTO.getCvdRiskScoreDisplay())) {
-                    cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE_DISPLAY,
-                            assessmentDTO.getCvdRiskScoreDisplay());
-                }
             }
+            if (Objects.nonNull(assessmentDTO.getCvdRiskScore())) {
+                cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE,
+                        String.valueOf(assessmentDTO.getCvdRiskScore()));
+            }
+            if (Objects.nonNull(assessmentDTO.getCvdRiskLevel())) {
+                cvdRiskDetails.put(FhirConstants.CVD_RISK_LEVEL,
+                        assessmentDTO.getCvdRiskLevel());
+            }
+            if (Objects.nonNull(assessmentDTO.getCvdRiskScoreDisplay())) {
+                cvdRiskDetails.put(FhirConstants.CVD_RISK_SCORE_DISPLAY,
+                        assessmentDTO.getCvdRiskScoreDisplay());
+            }
+
             observation = bloodPressureConverter.createBloodPressureObservation(assessmentDTO.getBpLog(),
                     assessmentDTO.getAssessmentTakenOn(), cvdRiskDetails);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.BLOOD_PRESSURE);
         }
-        return  observation;
+        return observation;
     }
 
     /**

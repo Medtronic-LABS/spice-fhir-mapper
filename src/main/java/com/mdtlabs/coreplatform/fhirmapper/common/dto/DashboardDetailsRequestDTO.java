@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 import lombok.Data;
 
 import java.time.OffsetDateTime;
+import java.util.Date;
 import java.util.Map;
 
 /**
@@ -18,5 +19,5 @@ public class DashboardDetailsRequestDTO {
 
     private String sortField;
 
-    private Map<String, OffsetDateTime> customDate;
+    private Map<String, Date> customDate;
 }

@@ -48,6 +48,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -205,8 +206,8 @@ class ScreeningServiceTest {
         DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
         requestDTO.setUserId("user123");
         requestDTO.setCustomDate(Map.of(
-                Constants.START_DATE, OffsetDateTime.now(),
-                Constants.END_DATE, OffsetDateTime.now()));
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
 
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);

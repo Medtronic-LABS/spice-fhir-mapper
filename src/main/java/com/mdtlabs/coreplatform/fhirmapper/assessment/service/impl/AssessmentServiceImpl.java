@@ -259,6 +259,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         updatePatientStatus(relatedPerson, patient);
         if (!assessmentDTO.isOldRecord()) {
             commonConverter.updateRiskLevel(assessmentDTO.getRiskLevel(), patient);
+            createProvsionalDiagnosisCondition(bundle, assessmentDTO,
+                    (Objects.nonNull(assessmentDTO.getPatientReference()) ? assessmentDTO.getPatientReference() : FhirConstants.PATIENT_IDENTIFIER_URL),
+                    relatedPerson, provenanceDTO);
         }
         fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, relatedPerson.getIdPart()),
                 Constants.EMPTY_SPACE,
@@ -298,7 +301,6 @@ public class AssessmentServiceImpl implements AssessmentService {
                 FhirConstants.PATIENT_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
-        createProvsionalDiagnosisCondition(bundle, assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, bpLogObservation, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, glucoseLogObservation, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL,
@@ -349,7 +351,8 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param patient         The patient associated with the condition.
      * @param relatedPerson   The related person asserting the condition.
      */
-    private void createProvsionalDiagnosisCondition(Bundle bundle, AssessmentDTO assessmentDTO, Patient patient, RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
+    private void createProvsionalDiagnosisCondition(Bundle bundle, AssessmentDTO assessmentDTO, String patientReference,
+                                                    RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
         Condition condition = new Condition();
         boolean isConditionExists = Boolean.FALSE;
         String url = String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, relatedPerson.getIdPart());
@@ -363,7 +366,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             condition.setVerificationStatus(fhirUtils.setCodes(Constants.PROVISIONAL));
             condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
             condition.setRecordedDate(new Date());
-            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patient.getIdPart()));
+            condition.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
             condition.setAsserter(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, relatedPerson.getIdPart()));
         }
         List<CodeableConcept> codeableConcepts = new ArrayList<>();

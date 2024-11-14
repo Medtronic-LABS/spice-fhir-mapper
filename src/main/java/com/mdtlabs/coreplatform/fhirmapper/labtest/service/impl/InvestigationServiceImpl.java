@@ -192,10 +192,10 @@ public class InvestigationServiceImpl implements InvestigationService {
                     Reference(String.format(FhirConstants.ORGANIZATION_ID,
                     labTestRequest.getEncounter().getProvenance().getOrganizationId())));
             patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                    .setValue(FhirConstants.ENROLLED);
+                    .setValue(Constants.MEDICAL_REVIEW.toLowerCase());
             relatedPerson.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
-                    identifier.setValue(FhirConstants.ENROLLED);
+                    identifier.setValue(Constants.MEDICAL_REVIEW.toLowerCase());
                 }
             });
             fhirUtils.setBundle(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()),
@@ -252,6 +252,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
                 Bundle.HTTPVerb.POST, diagnosticReport, bundle, provenanceDTO);
         if (Objects.nonNull(labTest.getLabTestResults())) {
+            setIsReview(true, diagnosticReport);
             setResultInterpreter(diagnosticReport, provenanceDTO);
             for (LabTestResultDTO labTestResult : labTest.getLabTestResults()) {
                 String observationId  = createObservation(labTestResult, encounterId,
@@ -262,7 +263,6 @@ public class InvestigationServiceImpl implements InvestigationService {
                 labTestResult.setId(observationId);
             }
         }
-        setIsReview(labTest.getIsReview(), diagnosticReport);
         return bundle;
     }
 
@@ -329,7 +329,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                 diagnosticReport.addResult(new Reference(observationId));
             });
         }
-        setIsReview(labTestDTO.getIsReview(), diagnosticReport);
+        setIsReview(true, diagnosticReport);
         fhirUtils.setBundle(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT.concat(Constants.FORWARD_SLASH)
                         .concat(labTestDTO.getId()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
                 diagnosticReport, bundle, provenance);
@@ -877,7 +877,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                 labTestResult.setId(observationId);
             }
         }
-        setIsReview(labTestRequest.getLabTest().getIsReview(), diagnosticReport);
+        setIsReview(false, diagnosticReport);
         if (Objects.nonNull(labTestRequest.getLabTest().getComments())) {
             diagnosticReport.setConclusion(labTestRequest.getLabTest().getComments());
         }

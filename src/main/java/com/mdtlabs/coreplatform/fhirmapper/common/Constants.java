@@ -41,6 +41,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEMBER_ID = "memberId";
     public static final String TT_DOSE = "ttDose";
     public static final String RISK_FACTORS = "riskFactors";
+    public static final int INT_SEVEN = 7;
 
     //BirthHistory
     public static final String BIRTHWEIGHT = "birthWeight";
@@ -476,6 +477,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String TOTAL_COUNT_PARAM = "_summary=count";
     public static final String IDENTIFIER_PARAM = "identifier=%s";
     public static final String ENCOUNTER_PARAM = "encounter=%s";
+    public static final String COMPONENT_CODE_TEXT_PARAM = "component-code:text=%s";
 
     public static final String PATIENT_LIST_PARAMS = "ServiceRequest?_include=ServiceRequest" +
             ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s&subject.active=true&_sort=-subject";

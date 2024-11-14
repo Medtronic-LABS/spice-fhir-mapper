@@ -1,11 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service.impl;
 
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import org.apache.commons.lang3.StringUtils;
@@ -1019,53 +1021,56 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     @Override
     public DashboardDetails getPatientCountOfUsers(DashboardDetailsRequestDTO requestDTO) {
-        String startDate = "";
-        String endDate = "";
         if (isNull(requestDTO.getUserId())) {
             throw new BadRequestException(1016);
         }
-        try {
-        if (!Objects.isNull(requestDTO.getSortField())) {
-            endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                    .format(DateUtil.getEndOfDay());
-            if (Constants.TODAY.equals(requestDTO.getSortField())) {
-                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(DateUtil.getStartOfDay());
-            } else if (Constants.YESTERDAY.equals(requestDTO.getSortField())) {
-                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(DateUtil.getYesterdayStartOfTheDay());
-                endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(DateUtil.getYesterdayEndOfTheDay());
-            } else if (Constants.THIS_WEEK.equals(requestDTO.getSortField())) {
-                Date startDayOfWeek = DateUtil.getStartDayOfWeek();
-                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(startDayOfWeek);
-            } else if (Constants.THIS_MONTH.equals(requestDTO.getSortField())) {
-                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(DateUtil.getFirstDayOfMonth());
-            }
-            else {
-                throw new BadRequestException(1015);
-            }
-        }
-        else if (nonNull(requestDTO.getCustomDate()) &&
-                nonNull(requestDTO.getCustomDate().get(Constants.START_DATE)) &&
-                nonNull(requestDTO.getCustomDate().get(Constants.END_DATE))) {
-            startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                    .format(Date.from(requestDTO.getCustomDate().get(Constants.START_DATE).toInstant()));
-            endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                    .format(Date.from(requestDTO.getCustomDate().get(Constants.END_DATE).toInstant()));
-        } else {
-            throw new BadRequestException(1015);
-        }
-        } catch (RuntimeException runtimeException) {
-            throw new BadRequestException(1015);
-        }
+        Map<String, String> dateRange = getDateFilter(requestDTO);
         String url = String.format(Constants.PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER, Constants.USER_PRACTIONER.concat(requestDTO.getUserId()),
-                startDate, endDate);
+                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
         Logger.logInfo("The url to fetch dashboard count is: " + url);
         Bundle bundle = restApiUtil.getBatchRequest(url);
         return getCountOfPatients(bundle);
+    }
+
+    /**
+     * <p>
+     *  Method to calculate date filter for followup based on date range.
+     * </p>
+     * @param requestDTO - Contains data about a patient request.
+     * @return - Returns map contains start and end date.
+     */
+    private Map<String, String> getDateFilter(DashboardDetailsRequestDTO requestDTO) {
+        Map<String, String> dateFilter = new HashMap<>();
+        String userTimezone = UserContextHolder.getUserDto().getTimezone().getOffset();
+        if (!Objects.isNull(requestDTO.getSortField())) {
+            if (Constants.TODAY.equals(requestDTO.getSortField())) {
+                dateFilter.put(Constants.START_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.FALSE));
+                dateFilter.put(Constants.END_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.TRUE));
+            } else if (Constants.YESTERDAY.equals(requestDTO.getSortField())) {
+                dateFilter.put(Constants.START_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ONE, Boolean.FALSE));
+                dateFilter.put(Constants.END_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ONE,  Boolean.TRUE));
+            } else if (Constants.THIS_WEEK.equals(requestDTO.getSortField())) {
+                String startDate = DateUtil.getStartDayOfWeekByUserTimeZone(userTimezone);
+                String endDate = DateUtil.ConvertDateToString(
+                        DateUtil.addDateWithTimezone(DateUtil.formatDate(startDate), Constants.INT_SEVEN, userTimezone));
+                dateFilter.put(Constants.START_DATE, startDate);
+                dateFilter.put(Constants.END_DATE, endDate);
+            } else if (Constants.THIS_MONTH.equals(requestDTO.getSortField())) {
+                dateFilter.put(Constants.START_DATE, DateUtil.getStartDayOfMonthByUserTimeZone(userTimezone));
+                dateFilter.put(Constants.END_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO,  Boolean.TRUE));
+            }
+        } else if (!Objects.isNull(requestDTO.getCustomDate())
+                && !Objects.isNull(requestDTO.getCustomDate().get(Constants.START_DATE))
+                && !Objects.isNull(requestDTO.getCustomDate().get(Constants.END_DATE))) {
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTime(requestDTO.getCustomDate().get(Constants.START_DATE));
+            dateFilter.put(Constants.START_DATE, DateUtil.getISOString(calendar));
+            calendar.setTime(requestDTO.getCustomDate().get(Constants.END_DATE));
+            dateFilter.put(Constants.END_DATE, DateUtil.getISOString(calendar));
+        } else {
+            throw new BadRequestException(1015);
+        }
+        return dateFilter;
     }
 
     /**
@@ -1087,27 +1092,32 @@ public class ScreeningServiceImpl implements ScreeningService {
                     .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
             List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
             List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
-            relatedPersons.stream().map(relatedPerson -> relatedPerson.getIdentifier().stream()
-                            .filter(identifier -> identifier.getSystem().contains(Constants.PATIENT_STATUS_TYPE) || identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED)).findFirst().orElse(null))
-                    .forEach(status -> {
-                        if (nonNull(status)) {
-                            if (PatientStatusConstants.ENROLLED.equalsIgnoreCase(status.getValue())) {
-                                enrolled.addAndGet(1);
-                            } else if (Constants.YES.equalsIgnoreCase(status.getValue())) {
-                                referred.addAndGet(1);
-                            }
-                        }
-                    });
-            encounters.stream().map(encounter -> encounter.getIdentifier().stream()
-                            .filter(identifier -> identifier.getSystem().contains(Constants.TYPE)).findFirst().orElse(null))
-                    .forEach(status -> {
-                        if (nonNull(status)) {
-                            switch (status.getValue()) {
-                                case PatientStatusConstants.ASSESSMENT -> assessed.addAndGet(1);
-                                case PatientStatusConstants.SCREENING -> screened.addAndGet(1);
-                            }
-                        }
-                    });
+
+            relatedPersons.forEach(relatedPerson -> {
+                relatedPerson.getIdentifier().forEach(identifier -> {
+                    if (identifier.getSystem().contains(Constants.PATIENT_STATUS_TYPE) &&
+                            PatientStatusConstants.ENROLLED.equalsIgnoreCase(identifier.getValue())) {
+                        enrolled.addAndGet(1);
+                    }
+                    if (identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED) &&
+                            Constants.YES.equalsIgnoreCase(identifier.getValue())) {
+                        referred.addAndGet(1);
+                    }
+                });
+
+            });
+
+            encounters.forEach(encounter -> {
+                encounter.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            FhirConstants.SCREENING.equals(identifier.getValue())) {
+                        screened.addAndGet(1);
+                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            PatientStatusConstants.ASSESSMENT.equals(identifier.getValue())) {
+                        assessed.addAndGet(1);
+                    }
+                });
+            });
             dashboardDetails.setScreened(screened.get());
             dashboardDetails.setAssessed(assessed.get());
             dashboardDetails.setRegistered(enrolled.get());

@@ -227,6 +227,7 @@ public class PatientConverter {
         }
         Extension educationextension = patient.getExtensionByUrl(Constants.EXTENSION_EDUCATION_URL);
         Extension enrollmentAtExtension = patient.getExtensionByUrl(Constants.EXTENSION_ENROLLMENT_URL);
+        Extension occupationExtension = patient.getExtensionByUrl(Constants.EXTENSION_OCCUPATION_URL);
         if (Objects.isNull(educationextension)) {
             educationextension = new Extension();
             educationextension.setUrl(Constants.EXTENSION_EDUCATION_URL);
@@ -234,6 +235,14 @@ public class PatientConverter {
             patient.addExtension(educationextension);
         } else {
             educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
+        }
+        if (Objects.isNull(occupationExtension)) {
+            occupationExtension = new Extension();
+            occupationExtension.setUrl(Constants.EXTENSION_OCCUPATION_URL);
+            occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
+            patient.addExtension(occupationExtension);
+        } else {
+            occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
         }
         if (Objects.isNull(enrollmentAtExtension)) {
             enrollmentAtExtension = new Extension();

@@ -111,7 +111,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         CarePlan carePlan = new CarePlan();
         carePlan.addIdentifier().setSystem(FhirIdentifierConstants.CARE_PLAN_SYSTEM_URL).setValue(Constants.PATIENT_TREATMENT_PLAN);
         carePlan.setStatus(CarePlanStatus.ACTIVE);
-        carePlan.setIntent(CarePlanIntent.PLAN);
+        carePlan.setIntent(isProvisonal ? CarePlanIntent.PROPOSAL: CarePlanIntent.PLAN);
         carePlan.setTitle(Constants.PATIENT_TREATMENT_PLAN_TITLE);
         carePlan.setCreated(new Date());
         if (!Objects.isNull(treatmentplan.getPatientReference())) {
@@ -277,9 +277,13 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                 frequencyByRiskLevel.add(frequency);
             }
         });
-        if(treatmentPlan.isHba1c()) {
+        if (treatmentPlan.isHba1c()) {
             FrequencyDTO hba1cFrequency = treatmentPlan.getFrequencies().stream().filter(frequency -> Constants.HBA1C_DEFAULT_FREQUENCY.equals(frequency.getName()) && Constants.FREQUENCY_HBA1C_CHECK.equals(frequency.getType())).findAny().get();
             frequencyByRiskLevel.add(hba1cFrequency);
+        } else {
+            FrequencyDTO frequency = new FrequencyDTO();
+            frequency.setType(Constants.FREQUENCY_HBA1C_CHECK);
+            frequencyByRiskLevel.add(frequency);
         }
         if (treatmentPlan.isBGDefaultFrequency()) {
             frequencyByRiskLevel.removeIf(frequency -> Constants.FREQUENCY_BG_CHECK.equals(frequency.getType()));

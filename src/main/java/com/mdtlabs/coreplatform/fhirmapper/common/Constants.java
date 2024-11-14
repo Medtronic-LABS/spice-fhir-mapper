@@ -168,6 +168,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     //Extension Types
     public static final String EXTENSION_EDUCATION_URL = "http://hl7.org/fhir/StructureDefinition/patientEducationLevel" ;
     public static final String EXTENSION_ENROLLMENT_URL = "http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt";
+    public static final String EXTENSION_OCCUPATION_URL = "http://hl7.org/fhir/StructureDefinition/patientOccupation" ;
 
     //ABOVE FIVE YEARS
     public static final String CLINICAL_NOTES = "clinicalNotes";
@@ -552,6 +553,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_HOUSEHOLD_PARAMS = "Group?_id=%s&_count=%s";
     public static final String GET_ENCOUNTER_ID = "Encounter?_id=%s";
     public static final String GET_MEMBER_ID = "RelatedPerson?_id=%s";
+    public static final String GET_PATIENT_COVERAGE = "Coverage?beneficiary=Patient/%s";
+    public static final String GET_PATIENT_APPOINTMENT = "Appointment?actor=RelatedPerson/%s&identifier=appointment-type|medicalreview&_sort=-_lastUpdated";
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_ENCOUNTER_BY_PATIENT = "Encounter?subject=Patient/%s&identifier=%s&_sort=-_lastUpdated&_count=1";
@@ -762,6 +765,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_PATIENT_REFERRED = "is-patient-referred";
     public static final String SP_LIST_PATIENT_REGISTRATION = "list-patient-type-registration";
     public static final String SP_ORGANIZATION = "organization";
+    public static final String SP_VALIDITY_PERIOD = "validity-period";
     public static final String ACCURATE = "accurate";
     public static final String CO = "co";
     public static final String NE = "ne";
@@ -856,7 +860,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String BOTH_MODERATE = "Both Moderate";
     public static final String BOTH_HIGHER_MODERATE = "Both Higher Moderate";
     public static final String GLUCOSE_MODERATE = "Glucose Moderate";
-    public static final String COLOR_CODE_HIGH = "#E47676";
+    public static final String COLOR_CODE_HIGH = "#8B0000";
     public static final String COLOR_CODE_LOW = "#B1CD77";
     public static final String COLOR_CODE_MODERATE = "#E4CC76";
     public static final String COLOR_CODE_HIGHER_MODERATE = "#E4A476";

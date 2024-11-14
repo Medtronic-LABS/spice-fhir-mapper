@@ -100,6 +100,8 @@ public class PatientDetailsDTO {
 
     private String enrollmentAt;
 
+    private String occupation;
+
     private String patientStatus;
 
     private String createdAt;
@@ -178,7 +180,7 @@ public class PatientDetailsDTO {
 
     private String nextBgAssessmentDate;
 
-    private String nextMedicalReviewDate;
+    private Date nextMedicalReviewDate;
 
     private Boolean isReferred;
 
@@ -196,8 +198,16 @@ public class PatientDetailsDTO {
 
     private List<String> provisionalDiagnosis;
 
+    private String insuranceId;
+
+    private Boolean insuranceStatus;
+
+    private String insuranceType;
+
+    private String otherInsurance;
+
     public String getRiskColorCode() {
-        if (!StringUtils.isBlank(this.riskLevel) && !Objects.equals(Constants.LOW, this.riskLevel)) {
+        if (!StringUtils.isBlank(this.riskLevel) && Objects.equals(Constants.HIGH, this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);
         }
         return null;

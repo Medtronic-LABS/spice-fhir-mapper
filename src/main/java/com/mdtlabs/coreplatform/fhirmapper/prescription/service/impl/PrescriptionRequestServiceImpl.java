@@ -1020,7 +1020,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      *
      * @param prescriptionDTOList The list of prescriptionDTO entity
      */
-    private void setMedicationDetails(List<PrescriptionDTO> prescriptionDTOList) {
+    public void setMedicationDetails(List<PrescriptionDTO> prescriptionDTOList) {
         Map<Long, MedicationDTO> map = this.getMedicationDetails(prescriptionDTOList);
         for (PrescriptionDTO prescriptionDTO: prescriptionDTOList) {
             MedicationDTO medicationDTO = map.get(Long.valueOf(prescriptionDTO.getMedicationId()));

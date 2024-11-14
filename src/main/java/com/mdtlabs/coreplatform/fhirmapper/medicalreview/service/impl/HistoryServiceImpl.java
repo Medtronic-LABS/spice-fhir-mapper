@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
@@ -38,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PhysicalExamDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -613,7 +615,6 @@ public class HistoryServiceImpl implements HistoryService {
         if (!encounterIds.isEmpty()) {
             Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
                     Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
-
             if (!batchRequest.getEntry().isEmpty()) {
                 batchRequest.getEntry().forEach(resource -> {
                     getObservationResponse(response, resource.getResource());
@@ -646,11 +647,18 @@ public class HistoryServiceImpl implements HistoryService {
         if (resource instanceof Observation) {
             Observation observation = (Observation) resource;
             if (MetaCodeConstants.PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
-                List<String> notes =new ArrayList<>();
-                observation.getNote().forEach(note -> {
-                    notes.add(String.valueOf(note.getText()));
-                });
-                response.getMedicalReview().getPhysicalExams().addAll(notes);
+                AtomicReference<String> notes = new AtomicReference<>();
+                if(observation.hasNote()) {
+                    observation.getNote().forEach(note -> {
+                        notes.set(String.valueOf(note.getText()));
+                    });
+                }
+                List<PhysicalExamDTO> physicalExamDTOS = new ArrayList<>();
+                PhysicalExamDTO physicalExamDTO = new PhysicalExamDTO();
+                physicalExamDTO.setPhysicalExaminations(getComponentValuesFromObservation(observation));
+                physicalExamDTO.setPhysicalExaminationsNote(String.valueOf(notes));
+                physicalExamDTOS.add(physicalExamDTO);
+                response.getMedicalReview().getPhysicalExams().addAll(physicalExamDTOS);
             }
             if (MetaCodeConstants.COMPLAINTS.equals(observation.getCode().getText())) {
                 response.getMedicalReview().getComplaints().addAll(getComponentValuesFromObservation(observation));

@@ -147,7 +147,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
-                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + identifier);
+                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + identifier + Constants.AND + Constants.ACTIVE_TRUE);
         Bundle responseBundle = restApiUtil.getBatchRequest(relatedPersonSearch);
 
         for (Bundle.BundleEntryComponent entry : responseBundle.getEntry()) {
@@ -319,13 +319,13 @@ public class ScreeningServiceImpl implements ScreeningService {
             Constants.FHIR_RESOURCE_MEMBER + Constants.NAME_AND_TELECOM_PARAM + Constants.AND
                 + Constants.IDENTIFIER_PARAM + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
             request.getFirstName(), request.getLastName(), request.getPhoneNumber(),
-            FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, countryId));
+            FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, countryId) + Constants.AND + Constants.ACTIVE_TRUE);
         RelatedPerson relatedPersonByNationalId = restApiUtil.getRelatedPerson(String.format(
             Constants.FHIR_RESOURCE_MEMBER + Constants.IDENTIFIER_PARAM + Constants.VERTICAL_BAR
                 + Constants.STRING_FORMAT_SPECIFIER + Constants.AND + Constants.IDENTIFIER_PARAM
                 + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
             FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue(),
-            FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, countryId));
+            FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, countryId) + Constants.AND + Constants.ACTIVE_TRUE);
         if (Objects.nonNull(relatedPersonByBasicDetails) && Objects.nonNull(relatedPersonByNationalId)) {
             Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, FhirConstants.SCREENING,

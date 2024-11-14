@@ -246,7 +246,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                         + Constants.STRING_FORMAT_SPECIFIER + Constants.AND + Constants.IDENTIFIER_PARAM
                         + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
                 FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue(),
-                FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getCountry().getId()));
+                FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getCountry().getId()) + Constants.AND + Constants.ACTIVE_TRUE);
 
         Map<String, RelatedPerson> relatedPersonList = getRelatedPersons(request, basicDetailBundle);
         if (!relatedPersonList.isEmpty()) {

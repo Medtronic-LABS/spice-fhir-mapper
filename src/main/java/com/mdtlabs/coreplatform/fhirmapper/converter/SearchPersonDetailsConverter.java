@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -630,5 +631,73 @@ public class SearchPersonDetailsConverter {
                 patientDetailsResponseDTO.setSuicidalIdeation(Constants.NO.toLowerCase());
             }
         }
+    }
+
+    /**
+     * Converts a FHIR RelatedPerson entity to a PatientDetailsDTO.
+     *
+     * @param relatedPerson The FHIR RelatedPerson entity to convert.
+     * @param patientDTO The PatientDetailsDTO to populate with patient details.
+     * @return The populated PatientDetailsDTO.
+     */
+    public PatientDetailsDTO convertToPatientDetails(RelatedPerson relatedPerson, PatientDetailsDTO patientDTO) {
+        if (Objects.nonNull(relatedPerson.getName())
+                && Objects.nonNull(relatedPerson.getName().getFirst())
+                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven())
+                && !relatedPerson.getName().getFirst().getGiven().isEmpty()
+                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven().getFirst())
+                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven().getLast())) {
+            patientDTO.setName(StringUtil.concatString(relatedPerson.getName().getFirst().getGiven().getFirst().asStringValue(),
+                    Constants.EMPTY_SPACE,
+                    relatedPerson.getName().getFirst().getGiven().getLast().asStringValue()));
+        }
+        patientDTO.setIsActive(relatedPerson.getActive());
+        if (Objects.nonNull(relatedPerson.getId())) {
+            patientDTO.setId(relatedPerson.getIdPart());
+        }
+        if (Objects.nonNull(relatedPerson.getGender())) {
+            patientDTO.setGender(relatedPerson.getGender().toCode());
+        }
+        if (Objects.nonNull(relatedPerson.getBirthDate())) {
+            BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+            bioMetricsDTO.setDateOfBirth(relatedPerson.getBirthDate());
+            patientDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
+            patientDTO.setAge(bioMetricsDTO.getAge());
+        }
+        if (Objects.nonNull(relatedPerson.getIdentifier())) {
+            relatedPerson.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                    patientDTO.setPatientStatus(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+                    patientDTO.setIdentityType(Constants.NATIONAL_ID);
+                    patientDTO.setIdentityValue(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
+                    patientDTO.setIsReferred(Constants.YES.equals(identifier.getValue()));
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
+                    patientDTO.setProgramId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    patientDTO.setVillageId(identifier.getValue());
+                }  else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
+                        && !Constants.NA.equals(identifier.getValue())) {
+                    patientDTO.setRiskLevel(identifier.getValue());
+                }
+            });
+        }
+        if (Objects.nonNull(relatedPerson.getAddress())
+                && !relatedPerson.getAddress().isEmpty()
+                && Objects.nonNull(relatedPerson.getAddress().getFirst())
+                && Objects.nonNull(relatedPerson.getAddress().getFirst().getText())) {
+            patientDTO.setVillage(relatedPerson.getAddress().getFirst().getText());
+        }
+        if (Objects.nonNull(relatedPerson.getTelecom())
+                && !relatedPerson.getTelecom().isEmpty()
+                && Objects.nonNull(relatedPerson.getTelecom().getFirst())
+                && Objects.nonNull(relatedPerson.getTelecom().getFirst().getValue())) {
+            patientDTO.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        }
+        if (Objects.nonNull(relatedPerson.getPatient())) {
+            patientDTO.setPatientId(fhirUtils.getIdFromReference(relatedPerson.getPatient().getReference()));
+        }
+        return patientDTO;
     }
 }

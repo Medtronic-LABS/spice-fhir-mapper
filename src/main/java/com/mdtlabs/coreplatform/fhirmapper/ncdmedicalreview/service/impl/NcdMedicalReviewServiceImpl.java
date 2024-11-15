@@ -682,7 +682,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     private Patient createPatient(NCDMedicalReviewDTO request, Patient patient,
                                   RelatedPerson relatedPerson, Bundle transactionBundle) {
-        patient = patientConverter.createPatientFromReletedPerson(relatedPerson);
+        patient = patientConverter.createPatientFromRelatedPerson(relatedPerson);
         String uuid = fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         String url = StringUtil.concatString(String.valueOf(ResourceType.Patient),

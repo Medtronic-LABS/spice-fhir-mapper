@@ -257,8 +257,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                             assessmentDTO.getPatientReference()));
         }
         updatePatientStatus(relatedPerson, patient);
+        commonConverter.updateRiskLevel(Constants.HIGH.equalsIgnoreCase(assessmentDTO.getRiskLevel()) ? Constants.HIGH : Constants.NA,
+                patient);
         if (!assessmentDTO.isOldRecord()) {
-            commonConverter.updateRiskLevel(assessmentDTO.getRiskLevel(), patient);
             createProvsionalDiagnosisCondition(bundle, assessmentDTO,
                     (Objects.nonNull(assessmentDTO.getPatientReference()) ? assessmentDTO.getPatientReference() : FhirConstants.PATIENT_IDENTIFIER_URL),
                     relatedPerson, provenanceDTO);

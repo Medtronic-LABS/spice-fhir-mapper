@@ -11,6 +11,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -31,6 +32,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyleU
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service.PatientNutritionLifestyleService;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 
@@ -48,16 +50,19 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     private final FhirUtils fhirUtils;
     private final RestApiUtil restApiUtil;
     private final UserService userService;
+    private final PatientService patientService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
     @Autowired
     public PatientNutritionLifestyleServiceImpl(FhirUtils fhirUtils,
-                                                RestApiUtil restApiUtil, UserService userService) {
+                                                RestApiUtil restApiUtil, UserService userService,
+                                                PatientService patientService) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.userService = userService;
+        this.patientService = patientService;
     }
 
     private final String LIFESTYLE_LIST =
@@ -89,7 +94,12 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     public PatientNutritionLifestyle addPatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String uuid = fhirUtils.getUniqueId();
-
+        if (Objects.isNull(patientNutritionLifestyle.getPatientReference())) {
+            Patient patient =
+                    patientService.createPatientByMemberReference(patientNutritionLifestyle.getMemberReference(),
+                    patientNutritionLifestyle.getProvenance(), bundle);
+            patientNutritionLifestyle.setPatientReference(patient.getId());
+        }
         Observation observation = convertToObservation(patientNutritionLifestyle, new Observation());
 
         String fullUrl = Constants.FHIR_BASE_URL.concat(uuid);
@@ -103,6 +113,9 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
 
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         patientNutritionLifestyle.setId(response.get(String.valueOf(ResourceType.Observation)).get(Constants.ZERO));
+        if (response.containsKey(String.valueOf(ResourceType.Patient))) {
+            patientNutritionLifestyle.setPatientReference(response.get(String.valueOf(ResourceType.Patient)).get(Constants.ZERO));
+        }
 
         return patientNutritionLifestyle;
     }
@@ -155,7 +168,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
      * {@inheritDoc}
      */
     public PatientNutritionLifestyleUpdateDTO updatePatientNutritionLifestyle(PatientNutritionLifestyleUpdateDTO patientNutritionLifestyleUpdateDTO) {
-        for (PatientNutritionLifestyle patientNutritionLifestyle : patientNutritionLifestyleUpdateDTO.getPatientNutritionLifestyles()) {
+        for (PatientNutritionLifestyle patientNutritionLifestyle : patientNutritionLifestyleUpdateDTO.getLifestyles()) {
             if (Objects.isNull(patientNutritionLifestyle.getId())) {
                 throw new DataNotFoundException(1009);
             }

@@ -354,4 +354,16 @@ public interface PatientService {
      *                                                   update referred site.
      */
     void updateReferredSite(ScreeningLogRequestDTO requestDTO);
+
+    /**
+     * Create patient by member reference
+     *
+     * @param memberReference - member reference
+     * @param provenanceDTO   - provenance details
+     * @param bundle          - bundle object
+     *
+     * @return Patient - patient object
+     */
+    Patient createPatientByMemberReference(String memberReference, ProvenanceDTO provenanceDTO, Bundle bundle);
+
 }

@@ -496,6 +496,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             patientConverter.mapRelatedPerson(member, request, "FROM_CREATE_PATIENT");
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, member, transcationBundle, request.getProvenance());
             request.setMemberReference(fullUrl);
+            request.setMemberId(fullUrl);
             return member;
         }
     }

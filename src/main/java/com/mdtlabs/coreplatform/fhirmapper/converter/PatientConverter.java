@@ -114,13 +114,15 @@ public class PatientConverter {
      * @param member
      * @return
      */
-    public Patient createPatientFromReletedPerson(RelatedPerson member) {
+    public Patient createPatientFromRelatedPerson(RelatedPerson member) {
         Patient patient = new Patient();
         patient.setName(member.getName());
         patient.setActive(true);
         patient.setIdentifier(member.getIdentifier());
         patient.setTelecom(member.getTelecom());
         patient.setBirthDate(member.getBirthDate());
+        patient.setGender(member.getGender());
+        patient.setAddress(member.getAddress());
         return patient;
     }
 

@@ -95,6 +95,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String BLOODY_DIARRHOEA = "bloodyDiarrhoea";
     public static final String ZINC = "zinc";
     public static final String ORS = "ORS";
+    public static final String JELLY_WATER = "JellyWater";
+    public static final String SSS = "sss";
 
     //Fever
     public static final String RDT_TEST = "RDTTest";

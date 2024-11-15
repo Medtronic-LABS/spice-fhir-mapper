@@ -1425,6 +1425,20 @@ public class AssessmentServiceImpl implements AssessmentService {
             observationDiarrhoea.addPartOf(new Reference(createMedicationDispense(bundle, Constants.ZINC, assessmentDTO,
                     zincStatus)));
         }
+        if (Objects.nonNull(iccmDto.getDiarrhoea().getJellyWaterDispensedStatus())) {
+            String jellyWaterStatus = iccmDto.getDiarrhoea()
+                    .getJellyWaterDispensedStatus()
+                    .equalsIgnoreCase(Constants.DISPENSED) ? Constants.COMPLETED : Constants.UNKNOWN;
+            observationDiarrhoea.addPartOf(new Reference(createMedicationDispense(bundle, Constants.JELLY_WATER, assessmentDTO,
+                    jellyWaterStatus)));
+        }
+        if (Objects.nonNull(iccmDto.getDiarrhoea().getSssDispensedStatus())) {
+            String sssStatus = iccmDto.getDiarrhoea()
+                    .getSssDispensedStatus()
+                    .equalsIgnoreCase(Constants.DISPENSED) ? Constants.COMPLETED : Constants.UNKNOWN;
+            observationDiarrhoea.addPartOf(new Reference(createMedicationDispense(bundle, Constants.SSS, assessmentDTO,
+                    sssStatus)));
+        }
         if (!Objects.isNull(iccmDto.getDiarrhoea().getDiarrhoeaSigns())) {
             Observation observation = fhirAssessmentMapper.createSignsObservation(
                     iccmDto.getDiarrhoea().getDiarrhoeaSigns(),

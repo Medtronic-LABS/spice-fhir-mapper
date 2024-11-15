@@ -41,6 +41,8 @@ public class FhirIdentifierConstants {
     public static final String CONDITION_DISEASE_TYPE_URL = StringUtil.concatString(BASE_URL, "disease-type");
     public static final String ORGANIZATION_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "organization-id");
     public static final String COUNTRY_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "country-id");
+    public static final String PHONE_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "phone");
+    public static final String PHONE_CATEGORY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "phone-category");
 
     //Extension URL
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");

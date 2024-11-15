@@ -387,7 +387,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String POST = "POST";
     public static final List<String> SKIP_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
             Constants.LACTATING, Constants.POSTNATAL, Constants.RECOVERED);
-    public static final String FHIR_DEVICE_TYPE = "phone";
     public static final String PHONE_FHIR = "PHONE";
     public static final String FHIR_CODE_SYSTEM_V3_ROLE_CODE = "http://terminology.hl7.org/CodeSystem/v3-RoleCode";
 
@@ -468,7 +467,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             , NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
             , DATE_OF_DELIVERY);
-    public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID);
+    public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME);
     public static final int MAX_LIMIT = 99999;
 
     //Query Params

@@ -159,7 +159,7 @@ public class HouseholdServiceImplTest {
         location.setAddress(address);
 
         Device device = new Device();
-        device.addIdentifier().setSystem(Constants.FHIR_DEVICE_TYPE)
+        device.addIdentifier().setSystem(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)
                 .setValue(householdDTO.getHeadPhoneNumber());
 
         HumanName name = new HumanName();

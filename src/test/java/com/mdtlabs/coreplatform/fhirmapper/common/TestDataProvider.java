@@ -750,7 +750,7 @@ public class TestDataProvider {
 
     public static Device getDevice() {
         Device device = new Device();
-        device.addIdentifier().setSystem(com.mdtlabs.coreplatform.fhirmapper.common.Constants.FHIR_DEVICE_TYPE)
+        device.addIdentifier().setSystem(com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)
                 .setValue(TestConstants.PHONE_NUMBER);
         return device;
     }

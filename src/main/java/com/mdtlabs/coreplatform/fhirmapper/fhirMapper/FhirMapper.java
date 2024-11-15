@@ -432,12 +432,17 @@ public class FhirMapper {
      */
     public Device setDeviceEntity(HouseholdDTO householdRequestDTO, Device device) {
         if (device.getIdentifier().isEmpty()) {
-            device.addIdentifier().setSystem(Constants.FHIR_DEVICE_TYPE)
+            device.addIdentifier().setSystem(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)
                     .setValue(householdRequestDTO.getHeadPhoneNumber());
+            device.addIdentifier().setSystem(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)
+                    .setValue(getContactPointUse(householdRequestDTO.getHeadPhoneNumberCategory()).toString().toLowerCase());
         } else {
             device.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(Constants.FHIR_DEVICE_TYPE)) {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)) {
                     identifier.setValue(householdRequestDTO.getHeadPhoneNumber());
+                }
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)) {
+                    identifier.setValue(getContactPointUse(householdRequestDTO.getHeadPhoneNumberCategory()).toString().toLowerCase());
                 }
             });
         }
@@ -653,8 +658,11 @@ public class FhirMapper {
      */
     public void mapHousehold(HouseholdDTO householdDTO, Device device) {
         device.getIdentifier().forEach(identifier -> {
-            if (identifier.getSystem().equals(Constants.FHIR_DEVICE_TYPE)) {
+            if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)) {
                 householdDTO.setHeadPhoneNumber(identifier.getValue());
+            }
+            if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)) {
+                householdDTO.setHeadPhoneNumberCategory(identifier.getValue());
             }
         });
     }

@@ -577,7 +577,11 @@ public class SearchPersonDetailsConverter {
                                         Observation observation) {
         if (Objects.nonNull(observation)) {
             if (Objects.nonNull(observation.getValueStringType())) {
-                patientDetailsDTO.setRiskLevel(observation.getValueStringType().getValue());
+                String riskLevel = observation.getValueStringType().getValue();
+                patientDetailsDTO.setRiskLevel(riskLevel);
+                if (Objects.equals(Constants.HIGH, riskLevel)) {
+                    patientDetailsDTO.setRedRiskPatient(Boolean.TRUE);
+                }
             }
             if (!observation.getComponent().isEmpty() &&
                 Objects.nonNull(observation.getComponent().getFirst().getValueStringType())) {

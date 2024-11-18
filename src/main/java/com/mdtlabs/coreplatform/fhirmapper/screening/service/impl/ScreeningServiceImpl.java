@@ -1,16 +1,21 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service.impl;
 
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
@@ -122,6 +127,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         this.vitalSignsConverter = vitalSignsConverter;
     }
 
+
     /**
      * {@inheritDoc}
      */
@@ -131,10 +137,13 @@ public class ScreeningServiceImpl implements ScreeningService {
         organization.setId(String.valueOf(request.getSiteId()));
         Patient patient = null;
         RelatedPerson relatedPerson = null;
-        BioDataDTO duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
+        BioDataDTO bioDataDTO = null;
+        RelatedPerson duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
         if (Objects.nonNull(duplicateCheckResponse)) {
-            duplicateCheckResponse.setDuplicatePatient(Boolean.TRUE);
-            return duplicateCheckResponse;
+            bioDataDTO = request.getBioData();
+            bioDataDTO.setDuplicatePatient(Boolean.TRUE);
+            setValidatePatientResponse(relatedPerson, bioDataDTO);
+            return bioDataDTO;
         }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
@@ -166,8 +175,8 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @return A String containing the created screening log fhir details.
      */
     private BioDataDTO createScreeningLogInFhir(ScreeningLogRequestDTO request,
-                                                               Organization organization, Patient patient,
-                                                               RelatedPerson relatedPerson ) {
+                                                Organization organization, Patient patient,
+                                                RelatedPerson relatedPerson ) {
         ProvenanceDTO provenanceDTO = new ProvenanceDTO();
         provenanceDTO.setUserId(request.getUserId().toString());
         provenanceDTO.setOrganizationId(request.getSiteId().toString());
@@ -240,8 +249,60 @@ public class ScreeningServiceImpl implements ScreeningService {
             request.getBioData().setMemberReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON)) ? responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst() : null);
             request.getBioData().setPatientReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.PATIENT)) ? responseWithFhirIds.get(FhirConstants.PATIENT).getFirst() : null);
         }
+        List<Identifier> patientIdentifiers = patient.getIdentifier().stream().filter(
+                identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();
+        if (!patientIdentifiers.isEmpty()) {
+            request.getBioData().setPatientStatus(patientIdentifiers.stream().findFirst().get().getValue());
+        }
+        List<Identifier> relatedPersonIdentifiers = relatedPerson.getIdentifier().stream().filter(
+                identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();
+        if (!relatedPersonIdentifiers.isEmpty()) {
+            request.getBioData().setRelatedPersonStatus(
+                    relatedPersonIdentifiers.stream().findFirst().get().getValue());
+        }
         return request.getBioData();
     }
+
+    /**
+     * <p>
+     * This method sets the patient validation response with duplicate record values.
+     * </p>
+     *
+     * @param relatedPerson {@link RelatedPerson} - Duplicate Record
+     * @param patientValidationResponse {@link PatientValidationResponseDTO} - Response object
+     */
+    private void setValidatePatientResponse(RelatedPerson relatedPerson,
+                                            BioDataDTO patientValidationResponse) {
+        BioDataDTO patientDetail = new BioDataDTO();
+        patientDetail.setMemberReference(relatedPerson.getIdPart());
+        patientDetail.setFirstName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getFirst()));
+        patientDetail.setLastName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getLast()));
+        patientDetail.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        patientDetail.setGender(String.valueOf(relatedPerson.getGender()));
+        patientDetail.setNationalId(relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
+                .findFirst().orElse(null));
+        patientValidationResponse.setPatientStatus(relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)).map(Identifier::getValue)
+                .findFirst().orElse(null));
+        Map<String, Object> siteDetails = restApiUtil.getSiteDetails(
+                relatedPerson.getPatient().getReference());
+        Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
+        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
+        String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
+        String programId = Constants.EMPTY_STRING;
+        if (Objects.nonNull(patient))
+            programId = patient.getIdentifier().stream().map(identifier -> identifier.getSystem()
+                    .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
+                    ? identifier.getValue()
+                    : Constants.EMPTY_STRING).findFirst().orElse(null);
+        patientValidationResponse.setProgramId(programId);
+        patientValidationResponse.setPatientDetails(patientDetail);
+        patientValidationResponse.setSiteName(siteName);
+    }
+
 
     /**
      * <p>
@@ -252,7 +313,7 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @param countryId {@link String} - country ID
      * @return {@link BioDataDTO} Object with duplicate records if present.
      */
-    private BioDataDTO checkDuplicateNudge(BioDataDTO request, String countryId) {
+    private RelatedPerson checkDuplicateNudge(BioDataDTO request, String countryId) {
         RelatedPerson relatedPerson = null;
         RelatedPerson relatedPersonByBasicDetails = restApiUtil.getRelatedPerson(String.format(
             Constants.FHIR_RESOURCE_MEMBER + Constants.NAME_AND_TELECOM_PARAM + Constants.AND
@@ -281,7 +342,7 @@ public class ScreeningServiceImpl implements ScreeningService {
             relatedPerson = Objects.nonNull(relatedPersonByBasicDetails) ? relatedPersonByBasicDetails : relatedPersonByNationalId;
             setScreeningResponse(request, relatedPerson);
         }
-        return Objects.isNull(request.getMemberReference()) || request.getMemberReference().isBlank() ? null : request;
+        return Objects.isNull(request.getMemberReference()) || request.getMemberReference().isBlank() ? null : relatedPerson;
     }
 
     /**
@@ -935,7 +996,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         String url = String.format(Constants.GET_MEMBER_ID, requestDTO.getFhirId());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
-        String observationUrl = String.format(Constants.SCREENING_SEARCH_PARAM, MetaCodeConstants.PREGNANCY_AND_RISK_LEVEL_KEY,
+        String observationUrl = String.format(Constants.SCREENING_SEARCH_PARAM,
+                StringUtil.concatString(MetaCodeConstants.RISK_LEVEL, Constants.COMMA, MetaCodeConstants.PREGNANCY_KEY),
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
                         relatedPerson.getIdPart()));
         Bundle observationBundle = restApiUtil.getBatchRequest(observationUrl);
@@ -944,11 +1006,12 @@ public class ScreeningServiceImpl implements ScreeningService {
             if (observation.getCode().getText().equals(MetaCodeConstants.PREGNANCY_KEY)) {
                 screeningLog.setIsPregnant(true);
             }
-            if (observation.getCode().getText().equals(MetaCodeConstants.RISK_LEVEL_KEY)) {
+            if (observation.getCode().getText().equals(MetaCodeConstants.RISK_LEVEL)) {
                 riskObservation.set(observation);
             }
         });
         if (!Objects.isNull(riskObservation.get())) {
+            screeningLog.setRiskLevel(riskObservation.get().getValueStringType().getValue());
             riskObservation.get().getComponent().forEach(component -> {
                 if (component.getCode().getText().equals(FhirConstants.RISK_LEVEL)) {
                     screeningLog.setRiskLevel(component.getValue().toString());
@@ -963,7 +1026,6 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .filter(identifier -> FhirConstants.STATUS.equals(identifier.getSystem()))
                 .findFirst()
                 .ifPresent(identifier -> screeningLog.setPatientStatus(identifier.getValue()));
-
         return  screeningLog;
     }
 
@@ -972,53 +1034,56 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     @Override
     public DashboardDetails getPatientCountOfUsers(DashboardDetailsRequestDTO requestDTO) {
-        String startDate = "";
-        String endDate = "";
         if (isNull(requestDTO.getUserId())) {
             throw new BadRequestException(1016);
         }
-        try {
-        if (!Objects.isNull(requestDTO.getSortField())) {
-            endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                    .format(DateUtil.getEndOfDay());
-            if (Constants.TODAY.equals(requestDTO.getSortField())) {
-                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(DateUtil.getStartOfDay());
-            } else if (Constants.YESTERDAY.equals(requestDTO.getSortField())) {
-                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(DateUtil.getYesterdayStartOfTheDay());
-                endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(DateUtil.getYesterdayEndOfTheDay());
-            } else if (Constants.THIS_WEEK.equals(requestDTO.getSortField())) {
-                Date startDayOfWeek = DateUtil.getStartDayOfWeek();
-                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(startDayOfWeek);
-            } else if (Constants.THIS_MONTH.equals(requestDTO.getSortField())) {
-                startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                        .format(DateUtil.getFirstDayOfMonth());
-            }
-            else {
-                throw new BadRequestException(1015);
-            }
-        }
-        else if (nonNull(requestDTO.getCustomDate()) &&
-                nonNull(requestDTO.getCustomDate().get(Constants.START_DATE)) &&
-                nonNull(requestDTO.getCustomDate().get(Constants.END_DATE))) {
-            startDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                    .format(Date.from(requestDTO.getCustomDate().get(Constants.START_DATE).toInstant()));
-            endDate = new SimpleDateFormat(com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT)
-                    .format(Date.from(requestDTO.getCustomDate().get(Constants.END_DATE).toInstant()));
-        } else {
-            throw new BadRequestException(1015);
-        }
-        } catch (RuntimeException runtimeException) {
-            throw new BadRequestException(1015);
-        }
+        Map<String, String> dateRange = getDateFilter(requestDTO);
         String url = String.format(Constants.PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER, Constants.USER_PRACTIONER.concat(requestDTO.getUserId()),
-                startDate, endDate);
+                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
         Logger.logInfo("The url to fetch dashboard count is: " + url);
         Bundle bundle = restApiUtil.getBatchRequest(url);
         return getCountOfPatients(bundle);
+    }
+
+    /**
+     * <p>
+     *  Method to calculate date filter for followup based on date range.
+     * </p>
+     * @param requestDTO - Contains data about a patient request.
+     * @return - Returns map contains start and end date.
+     */
+    private Map<String, String> getDateFilter(DashboardDetailsRequestDTO requestDTO) {
+        Map<String, String> dateFilter = new HashMap<>();
+        String userTimezone = UserContextHolder.getUserDto().getTimezone().getOffset();
+        if (!Objects.isNull(requestDTO.getSortField())) {
+            if (Constants.TODAY.equals(requestDTO.getSortField())) {
+                dateFilter.put(Constants.START_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.FALSE));
+                dateFilter.put(Constants.END_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.TRUE));
+            } else if (Constants.YESTERDAY.equals(requestDTO.getSortField())) {
+                dateFilter.put(Constants.START_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ONE, Boolean.FALSE));
+                dateFilter.put(Constants.END_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ONE,  Boolean.TRUE));
+            } else if (Constants.THIS_WEEK.equals(requestDTO.getSortField())) {
+                String startDate = DateUtil.getStartDayOfWeekByUserTimeZone(userTimezone);
+                String endDate = DateUtil.ConvertDateToString(
+                        DateUtil.addDateWithTimezone(DateUtil.formatDate(startDate), Constants.INT_SEVEN, userTimezone));
+                dateFilter.put(Constants.START_DATE, startDate);
+                dateFilter.put(Constants.END_DATE, endDate);
+            } else if (Constants.THIS_MONTH.equals(requestDTO.getSortField())) {
+                dateFilter.put(Constants.START_DATE, DateUtil.getStartDayOfMonthByUserTimeZone(userTimezone));
+                dateFilter.put(Constants.END_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO,  Boolean.TRUE));
+            }
+        } else if (!Objects.isNull(requestDTO.getCustomDate())
+                && !Objects.isNull(requestDTO.getCustomDate().get(Constants.START_DATE))
+                && !Objects.isNull(requestDTO.getCustomDate().get(Constants.END_DATE))) {
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTime(requestDTO.getCustomDate().get(Constants.START_DATE));
+            dateFilter.put(Constants.START_DATE, DateUtil.getISOString(calendar));
+            calendar.setTime(requestDTO.getCustomDate().get(Constants.END_DATE));
+            dateFilter.put(Constants.END_DATE, DateUtil.getISOString(calendar));
+        } else {
+            throw new BadRequestException(1015);
+        }
+        return dateFilter;
     }
 
     /**
@@ -1040,27 +1105,32 @@ public class ScreeningServiceImpl implements ScreeningService {
                     .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
             List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
             List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
-            relatedPersons.stream().map(relatedPerson -> relatedPerson.getIdentifier().stream()
-                            .filter(identifier -> identifier.getSystem().contains(Constants.PATIENT_STATUS_TYPE) || identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED)).findFirst().orElse(null))
-                    .forEach(status -> {
-                        if (nonNull(status)) {
-                            if (PatientStatusConstants.ENROLLED.equalsIgnoreCase(status.getValue())) {
-                                enrolled.addAndGet(1);
-                            } else if (Constants.YES.equalsIgnoreCase(status.getValue())) {
-                                referred.addAndGet(1);
-                            }
-                        }
-                    });
-            encounters.stream().map(encounter -> encounter.getIdentifier().stream()
-                            .filter(identifier -> identifier.getSystem().contains(Constants.TYPE)).findFirst().orElse(null))
-                    .forEach(status -> {
-                        if (nonNull(status)) {
-                            switch (status.getValue()) {
-                                case PatientStatusConstants.ASSESSMENT -> assessed.addAndGet(1);
-                                case PatientStatusConstants.SCREENING -> screened.addAndGet(1);
-                            }
-                        }
-                    });
+
+            relatedPersons.forEach(relatedPerson -> {
+                relatedPerson.getIdentifier().forEach(identifier -> {
+                    if (identifier.getSystem().contains(Constants.PATIENT_STATUS_TYPE) &&
+                            PatientStatusConstants.ENROLLED.equalsIgnoreCase(identifier.getValue())) {
+                        enrolled.addAndGet(1);
+                    }
+                    if (identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED) &&
+                            Constants.YES.equalsIgnoreCase(identifier.getValue())) {
+                        referred.addAndGet(1);
+                    }
+                });
+
+            });
+
+            encounters.forEach(encounter -> {
+                encounter.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            FhirConstants.SCREENING.equals(identifier.getValue())) {
+                        screened.addAndGet(1);
+                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            PatientStatusConstants.ASSESSMENT.equals(identifier.getValue())) {
+                        assessed.addAndGet(1);
+                    }
+                });
+            });
             dashboardDetails.setScreened(screened.get());
             dashboardDetails.setAssessed(assessed.get());
             dashboardDetails.setRegistered(enrolled.get());

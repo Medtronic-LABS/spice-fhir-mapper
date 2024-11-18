@@ -2,7 +2,9 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
@@ -328,6 +330,14 @@ public interface PatientService {
     Map<String, Object> listPatients(PatientRequestDTO request);
 
     /**
+     * Retrieves a map of patients based on the provided patient fhir ids.
+     *
+     * @param patientRequestDTO .
+     * @return map of patients.
+     */
+    Map<String, PatientDetailsDTO> listNcdPatients(PatientRequestDTO patientRequestDTO);
+
+    /**
      * Fetch the patient pregnancy details
      *
      * @param requestData {@link RequestDTO} to fetch the patient pregnancy details
@@ -354,4 +364,16 @@ public interface PatientService {
      *                                                   update referred site.
      */
     void updateReferredSite(ScreeningLogRequestDTO requestDTO);
+
+    /**
+     * Create patient by member reference
+     *
+     * @param memberReference - member reference
+     * @param provenanceDTO   - provenance details
+     * @param bundle          - bundle object
+     *
+     * @return Patient - patient object
+     */
+    Patient createPatientByMemberReference(String memberReference, ProvenanceDTO provenanceDTO, Bundle bundle);
+
 }

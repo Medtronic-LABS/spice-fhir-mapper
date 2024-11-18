@@ -1,11 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
@@ -17,6 +19,7 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PhysicalExamDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -509,14 +513,18 @@ public class HistoryServiceImpl implements HistoryService {
      */
     private void getMedicalReviewResponse(NCDMedicalReviewHistoryDTO response, List<String> encounterIds) {
         Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds)));
+        List<Resource> resources = new ArrayList<>();
 
         if (!batchRequest.getEntry().isEmpty()) {
             batchRequest.getEntry().forEach(resource -> {
-                getObservationResponse(response, resource);
+                resources.add(resource.getResource());
             });
         }
+        resources.sort(Comparator.comparing(resource -> resource.getMeta().getLastUpdated()));
+        resources.stream().forEach( resource -> {
+            getObservationResponse(response, resource);
+        });
     }
-
 
     /**
      * The function retrieves a list of component values from a given
@@ -610,10 +618,9 @@ public class HistoryServiceImpl implements HistoryService {
         if (!encounterIds.isEmpty()) {
             Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
                     Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
-
             if (!batchRequest.getEntry().isEmpty()) {
                 batchRequest.getEntry().forEach(resource -> {
-                    getObservationResponse(response, resource);
+                    getObservationResponse(response, resource.getResource());
 
                     if (resource.getResource() instanceof MedicationRequest) {
                         MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
@@ -639,11 +646,22 @@ public class HistoryServiceImpl implements HistoryService {
      * @param resource It represents a single entry in a Bundle resource, which is a
      *                 collection of resources being sent or received in a transaction.
      */
-    private void getObservationResponse(NCDMedicalReviewHistoryDTO response, Bundle.BundleEntryComponent resource) {
-        if (resource.getResource() instanceof Observation) {
-            Observation observation = (Observation) resource.getResource();
+    private void getObservationResponse(NCDMedicalReviewHistoryDTO response, Resource resource) {
+        if (resource instanceof Observation) {
+            Observation observation = (Observation) resource;
             if (MetaCodeConstants.PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
-                response.getMedicalReview().getPhysicalExams().addAll(getComponentValuesFromObservation(observation));
+                AtomicReference<String> notes = new AtomicReference<>();
+                if(observation.hasNote()) {
+                    observation.getNote().forEach(note -> {
+                        notes.set(String.valueOf(note.getText()));
+                    });
+                }
+                List<PhysicalExamDTO> physicalExamDTOS = new ArrayList<>();
+                PhysicalExamDTO physicalExamDTO = new PhysicalExamDTO();
+                physicalExamDTO.setPhysicalExaminations(getComponentValuesFromObservation(observation));
+                physicalExamDTO.setPhysicalExaminationsNote(String.valueOf(notes));
+                physicalExamDTOS.add(physicalExamDTO);
+                response.getMedicalReview().getPhysicalExams().addAll(physicalExamDTOS);
             }
             if (MetaCodeConstants.COMPLAINTS.equals(observation.getCode().getText())) {
                 response.getMedicalReview().getComplaints().addAll(getComponentValuesFromObservation(observation));

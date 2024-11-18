@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -66,8 +67,7 @@ public class PatientConverter {
      * @return Converted FHIR Patient entity.
      */
     public Patient createPatient(Patient patient, BioDataDTO bioDataDTO,
-                                  BioMetricsDTO bioMetricsDTO,
-                                  Date dateOfBirth) {
+                                 BioMetricsDTO bioMetricsDTO, Date dateOfBirth) {
         if (Objects.isNull(patient)) {
             patient = new Patient();
             patient.addIdentifier()
@@ -114,13 +114,15 @@ public class PatientConverter {
      * @param member
      * @return
      */
-    public Patient createPatientFromReletedPerson(RelatedPerson member) {
+    public Patient createPatientFromRelatedPerson(RelatedPerson member) {
         Patient patient = new Patient();
         patient.setName(member.getName());
         patient.setActive(true);
         patient.setIdentifier(member.getIdentifier());
         patient.setTelecom(member.getTelecom());
         patient.setBirthDate(member.getBirthDate());
+        patient.setGender(member.getGender());
+        patient.setAddress(member.getAddress());
         return patient;
     }
 
@@ -198,6 +200,64 @@ public class PatientConverter {
     }
 
     /**
+     * Converts a FHIR Patient entity to a PatientDetailsDTO.
+     *
+     * @param patient The FHIR Patient entity to convert.
+     * @param patientDTO The PatientDetailsDTO to populate with patient details.
+     * @return The populated PatientDetailsDTO.
+     */
+    public PatientDTO convertToPatientDetails(Patient patient, PatientDTO patientDTO) {
+        if (Objects.nonNull(patient.getName())
+                && Objects.nonNull(patient.getName().getFirst())
+                && Objects.nonNull(patient.getName().getFirst().getGiven())
+                && !patient.getName().getFirst().getGiven().isEmpty()
+                && Objects.nonNull(patient.getName().getFirst().getGiven().getFirst())
+                && Objects.nonNull(patient.getName().getFirst().getGiven().getLast())) {
+            patientDTO.setName(StringUtil.concatString(patient.getName().getFirst().getGiven().getFirst().asStringValue(),
+                    Constants.EMPTY_SPACE, patient.getName().getFirst().getGiven().getLast().asStringValue()));
+        }
+        patientDTO.setIsActive(patient.getActive());
+        if (Objects.nonNull(patient.getId())) {
+            patientDTO.setPatientId(patient.getIdPart());
+        }
+        if (Objects.nonNull(patient.getGender())) {
+            patientDTO.setGender(patient.getGender().toCode());
+        }
+        if (Objects.nonNull(patient.getIdentifier())) {
+            patient.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                    patientDTO.setPatientStatus(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+                    patientDTO.setIdentityType(Constants.NATIONAL_ID);
+                    patientDTO.setIdentityValue(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    patientDTO.setVillageId(identifier.getValue());
+                }
+            });
+        }
+        if (Objects.nonNull(patient.getTelecom())
+                && !patient.getTelecom().isEmpty()
+                && Objects.nonNull(patient.getTelecom().getFirst())
+                && Objects.nonNull(patient.getTelecom().getFirst().getValue())) {
+            patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
+        }
+        if (Objects.nonNull(patient.getLink())
+                && !patient.getLink().isEmpty()
+                && Objects.nonNull(patient.getLink().getFirst())
+                && Objects.nonNull(patient.getLink().getFirst().getOther())
+                && Objects.nonNull(patient.getLink().getFirst().getOther().getReference())) {
+            patientDTO.setId(fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference()));
+        }
+        if (Objects.nonNull(patient.getBirthDate())) {
+            BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+            bioMetricsDTO.setDateOfBirth(patient.getBirthDate());
+            patientDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
+            patientDTO.setAge(Long.parseLong(bioMetricsDTO.getAge().toString()));
+        }
+        return patientDTO;
+    }
+
+    /**
      * Updates patient object with patient information from EnrollmentRequestDTO.
      *
      * @param patient The FHIR Patient entity to convert.
@@ -227,6 +287,7 @@ public class PatientConverter {
         }
         Extension educationextension = patient.getExtensionByUrl(Constants.EXTENSION_EDUCATION_URL);
         Extension enrollmentAtExtension = patient.getExtensionByUrl(Constants.EXTENSION_ENROLLMENT_URL);
+        Extension occupationExtension = patient.getExtensionByUrl(Constants.EXTENSION_OCCUPATION_URL);
         if (Objects.isNull(educationextension)) {
             educationextension = new Extension();
             educationextension.setUrl(Constants.EXTENSION_EDUCATION_URL);
@@ -234,6 +295,14 @@ public class PatientConverter {
             patient.addExtension(educationextension);
         } else {
             educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
+        }
+        if (Objects.isNull(occupationExtension)) {
+            occupationExtension = new Extension();
+            occupationExtension.setUrl(Constants.EXTENSION_OCCUPATION_URL);
+            occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
+            patient.addExtension(occupationExtension);
+        } else {
+            occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
         }
         if (Objects.isNull(enrollmentAtExtension)) {
             enrollmentAtExtension = new Extension();
@@ -243,11 +312,9 @@ public class PatientConverter {
         }
         patient.setLink(List.of(
                 new Patient.PatientLinkComponent().setOther(
-                        Objects.nonNull(request.getMemberReference()) ?
-                                new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                                        Constants.FORWARD_SLASH,
-                                        request.getMemberReference())) :
-                                new Reference(relatedPerson.getId()))));
+                        new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                                Constants.FORWARD_SLASH,
+                                request.getMemberReference())))));
         patient.setManagingOrganization(
                 new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                         Constants.FORWARD_SLASH,
@@ -291,7 +358,7 @@ public class PatientConverter {
                         .setValue(request.getBioData().getVillage().getId().toString())));
             }
         }
-        if (!StringUtils.isEmpty(request.getVirtualId())) {
+        if (Objects.nonNull(request.getVirtualId())) {
             if (identifierMap.containsKey(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
                 identifierMap.get(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL).setValue(request.getVirtualId());
             } else {

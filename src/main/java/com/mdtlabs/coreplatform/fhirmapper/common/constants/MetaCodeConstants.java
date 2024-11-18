@@ -112,7 +112,6 @@ public class MetaCodeConstants {
     public static final String PREGNANCY_FETUSES_NUMBER_KEY  = "noOfFetus";
     public static final String NEONATAL_OUTCOMES_KEY = "neonatalOutcomes";
     public static final String MATERNAL_OUTCOMES_KEY = "maternalOutcomes";
-    public static final String PREGNANCY_AND_RISK_LEVEL_KEY = "pregnancy,riskLevelDetails";
     public static final String PREGNANCY_KEY = "pregnancy";
     public static final String ACTUAL_DELIVERY_DATE = "actualDeliveryDate";
     public static final String IS_ON_TREATMENT_KEY = "isOnTreatment";

@@ -171,4 +171,13 @@ public interface PrescriptionRequestService {
      */
     Map<String, List<PrescriptionDTO>> getPrescriptionHistoryByPrescriptions(List<String> prescriptionIds);
 
+    /**
+     * <p>
+     * This method used to set medication details to appropriate prescriptionDTO entity
+     * </p>
+     *
+     * @param prescriptionDTOList The list of prescriptionDTO entity
+     */
+    void setMedicationDetails(List<PrescriptionDTO> prescriptionDTOList);
+
 }

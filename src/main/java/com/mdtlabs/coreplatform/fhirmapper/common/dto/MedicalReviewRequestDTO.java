@@ -33,4 +33,7 @@ public class MedicalReviewRequestDTO {
     private List<String> diagnosisType;
 
     private String patientVisitId;
+
+    private String villageId;
+
 }

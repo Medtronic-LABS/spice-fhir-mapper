@@ -168,6 +168,8 @@ public class PatientStatusConverter {
             } else {
                 condition.addNote(note);
             }
+        } else if (type.equals(Constants.OTHER) && Objects.isNull(confirmDiagnosisDTO.getDiagnosisNotes())) {
+            condition.setNote(new ArrayList<>());
         }
         return condition;
     }

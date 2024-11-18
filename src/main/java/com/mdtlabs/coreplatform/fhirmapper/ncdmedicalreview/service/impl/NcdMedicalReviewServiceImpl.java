@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.coyote.BadRequestException;
 import org.hl7.fhir.r4.model.Annotation;
@@ -119,11 +120,16 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
     private final PatientService patientService;
 
+    private final PrescriptionRequestService prescriptionRequestService;
+
+    private final FhirMapper fhirMapper;
+
     @Autowired
     public NcdMedicalReviewServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, FhirAssessmentMapper fhirAssessmentMapper, RedRiskService redRiskService,
                                        PatientConverter patientConverter, CommonConverter commonConverter, PatientStatusConverter patientStatusConverter,
                                        EncounterConverter encounterConverter, PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter,
-                                       PatientTreatmentPlanService patientTreatmentPlanService, PatientService patientService) {
+                                       PatientTreatmentPlanService patientTreatmentPlanService, PatientService patientService,
+                                       PrescriptionRequestService prescriptionRequestService, FhirMapper fhirMapper) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
@@ -136,6 +142,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         this.vitalSignsConverter = vitalSignsConverter;
         this.patientTreatmentPlanService = patientTreatmentPlanService;
         this.patientService = patientService;
+        this.prescriptionRequestService = prescriptionRequestService;
+        this.fhirMapper = fhirMapper;
     }
 
     private static final String GET_PATIENT_BY_ID = "Patient?_id=%s";
@@ -641,6 +649,27 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                         response.getComplications().add(fhirUtils.getText(condition.getCode().getText()));
                     }
                 }
+                if (resource.getResource() instanceof Patient) {
+                    Patient patient = (Patient) resource.getResource();
+                    if (Objects.nonNull(patient.getIdentifier())) {
+                        patient.getIdentifier().forEach(identifier -> {
+                            if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                                request.setVillageId(identifier.getValue());
+                            }
+                        });
+                    }
+                    if (resource.getResource() instanceof RelatedPerson) {
+                        RelatedPerson relatedPerson = (RelatedPerson) resource.getResource();
+                        if (Objects.isNull(request.getVillageId()) && Objects.nonNull(relatedPerson.getIdentifier())) {
+                            relatedPerson.getIdentifier().forEach(identifier -> {
+                                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                                    request.setVillageId(identifier.getValue());
+                                }
+                            });
+                        }
+                    }
+                }
+
             });
         }
         getMedicalReviewDetailsByVisit(response, getEncounterIdsByVisit(request.getPatientVisitId()));
@@ -674,7 +703,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     private Patient createPatient(NCDMedicalReviewDTO request, Patient patient,
                                   RelatedPerson relatedPerson, Bundle transactionBundle) {
-        patient = patientConverter.createPatientFromReletedPerson(relatedPerson);
+        patient = patientConverter.createPatientFromRelatedPerson(relatedPerson);
         String uuid = fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         String url = StringUtil.concatString(String.valueOf(ResourceType.Patient),
@@ -852,9 +881,16 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
                     if (resource.getResource() instanceof MedicationRequest) {
                         MedicationRequest medicationRequest = (MedicationRequest) resource.getResource();
-                        if (medicationRequest.hasMedicationCodeableConcept()) {
-                            response.getPrescriptions().add(medicationRequest.getMedicationCodeableConcept().getText());
+                        if (!medicationRequest.getStatus().getDisplay().
+                                equals(MedicationRequest.MedicationRequestStatus.CANCELLED.getDisplay())
+                            && medicationRequest.hasMedicationCodeableConcept()) {
+                            PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
+                            prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+                            response.getPrescriptions().add(prescriptionDTO);
                         }
+                    }
+                    if (!response.getPrescriptions().isEmpty()) {
+                        prescriptionRequestService.setMedicationDetails(response.getPrescriptions());
                     }
 
                     if (resource.getResource() instanceof DiagnosticReport) {

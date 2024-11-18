@@ -1725,7 +1725,7 @@ public class TestDataProvider {
 
     public static MentalHealthDTO getMentalHealthRequest() {
         MentalHealthDTO mentalHealthDTO = new MentalHealthDTO();
-        mentalHealthDTO.setScore(TestConstants.ONE_DOUBLE);
+        mentalHealthDTO.setScore(TestConstants.INT_ONE);
         mentalHealthDTO.setRiskLevel(TestConstants.RISK_LEVEL);
         mentalHealthDTO.setMentalHealthDetails(List.of(getMentalHealthDetailsDTO()));
         return mentalHealthDTO;
@@ -1733,7 +1733,7 @@ public class TestDataProvider {
 
     public static MentalHealthDetailsDTO getMentalHealthDetailsDTO() {
         MentalHealthDetailsDTO mentalHealthDetailsDTO = new MentalHealthDetailsDTO();
-        mentalHealthDetailsDTO.setScore(TestConstants.ONE_DOUBLE);
+        mentalHealthDetailsDTO.setScore(TestConstants.INT_ONE);
         mentalHealthDetailsDTO.setQuestionId(TestConstants.ONE);
         mentalHealthDetailsDTO.setQuestion("Little interest or pleasure in doing things?");
         mentalHealthDetailsDTO.setAnswer("Nearly every day");

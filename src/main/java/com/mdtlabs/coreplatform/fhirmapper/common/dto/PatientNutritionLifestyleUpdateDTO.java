@@ -20,7 +20,7 @@ import lombok.Data;
 @Data
 public class PatientNutritionLifestyleUpdateDTO {
 
-    private List<PatientNutritionLifestyle> patientNutritionLifestyles;
+    private List<PatientNutritionLifestyle> lifestyles;
 
     private String patientReference;
 

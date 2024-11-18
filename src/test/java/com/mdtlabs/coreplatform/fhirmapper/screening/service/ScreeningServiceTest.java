@@ -11,6 +11,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
@@ -48,6 +49,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -205,8 +207,8 @@ class ScreeningServiceTest {
         DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
         requestDTO.setUserId("user123");
         requestDTO.setCustomDate(Map.of(
-                Constants.START_DATE, OffsetDateTime.now(),
-                Constants.END_DATE, OffsetDateTime.now()));
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
 
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
@@ -253,7 +255,7 @@ class ScreeningServiceTest {
         DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle);
 
         Assertions.assertEquals(1, result.getAssessed());
-        Assertions.assertEquals(1, result.getScreened());
+        Assertions.assertEquals(0, result.getScreened());
         Assertions.assertEquals(1, result.getRegistered());
     }
 

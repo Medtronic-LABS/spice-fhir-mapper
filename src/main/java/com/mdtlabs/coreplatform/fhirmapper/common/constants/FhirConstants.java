@@ -158,4 +158,7 @@ public class FhirConstants {
             Constants.MENTAL_HEALTH, List.of(Constants.MENTAL_HEALTH, Constants.SUBSTANCE_DISORDER), Constants.MATERNAL_HEALTH, List.of(Constants.PREGNANCY_TYPE));
 
     public static final String PREGNANCY_DETAILS = "pregnancy-details";
+
+    // patient status
+    public static final String PATIENT_STATUS = "patient-status";
 }

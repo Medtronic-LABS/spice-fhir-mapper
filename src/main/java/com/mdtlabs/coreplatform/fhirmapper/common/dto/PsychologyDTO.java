@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import lombok.Data;
 
 import java.util.Date;
@@ -32,15 +31,19 @@ public class PsychologyDTO {
 
     private String referredBy;
 
+    private String referredByDisplay;
+
     private Date referredDate;
 
-    private String counsellorAssessment;
+    private String counselorAssessment;
 
-    private Long counsellorAssessmentId;
+    private Long counselorAssessmentId;
 
     private Date assessedDate;
 
     private String assessedBy;
+
+    private String assessedByDisplay;
 
     private ProvenanceDTO provenance;
 }

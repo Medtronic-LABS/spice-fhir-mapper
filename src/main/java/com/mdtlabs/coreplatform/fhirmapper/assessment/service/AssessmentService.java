@@ -1,7 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.service;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 
@@ -61,5 +63,26 @@ public interface AssessmentService {
      * @return TreatmentPlanResponseDTO
      */
     TreatmentPlanResponseDTO createProvisionalTreatmentPlan(AssessmentDTO assessmentDto);
+
+    /**
+     * <p>
+     * This method is used to get a latest BpLog Assessment.
+     * </p>
+     *
+     * @param assessmentDTO {@link AssessmentDTO} entity is given
+     * @return {@link BpLogDTO} Latest bp log details
+     */
+    public BpLogDTO getLatestBpLog(@RequestBody AssessmentDTO assessmentDTO);
+
+    /**
+     * <p>
+     * This method is used to get a latest Glucose Log Assessment.
+     * </p>
+     *
+     * @param assessmentDTO {@link AssessmentDTO} entity is given
+     * @return {@link GlucoseLogDTO} Latest glucose log details
+     */
+    public GlucoseLogDTO getLatestGlucoseLog(@RequestBody AssessmentDTO assessmentDTO);
+
 
 }

@@ -4,8 +4,6 @@ import java.util.List;
 
 import lombok.Data;
 
-import java.util.List;
-
 /**
  * <p>
  * This is a DTO class for PatientRequest entity.
@@ -55,4 +53,6 @@ public class PatientRequestDTO {
     private String countryId;
 
     private String memberReference;
+
+    private Boolean isDiagnosisRequired;
 }

@@ -41,6 +41,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEMBER_ID = "memberId";
     public static final String TT_DOSE = "ttDose";
     public static final String RISK_FACTORS = "riskFactors";
+    public static final int INT_SEVEN = 7;
 
     //BirthHistory
     public static final String BIRTHWEIGHT = "birthWeight";
@@ -171,6 +172,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     //Extension Types
     public static final String EXTENSION_EDUCATION_URL = "http://hl7.org/fhir/StructureDefinition/patientEducationLevel" ;
     public static final String EXTENSION_ENROLLMENT_URL = "http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt";
+    public static final String EXTENSION_OCCUPATION_URL = "http://hl7.org/fhir/StructureDefinition/patientOccupation" ;
 
     //ABOVE FIVE YEARS
     public static final String CLINICAL_NOTES = "clinicalNotes";
@@ -480,6 +482,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String TOTAL_COUNT_PARAM = "_summary=count";
     public static final String IDENTIFIER_PARAM = "identifier=%s";
     public static final String ENCOUNTER_PARAM = "encounter=%s";
+    public static final String COMPONENT_CODE_TEXT_PARAM = "component-code:text=%s";
 
     public static final String PATIENT_LIST_PARAMS = "ServiceRequest?_include=ServiceRequest" +
             ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s&subject.active=true&_sort=-subject";
@@ -554,6 +557,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_HOUSEHOLD_PARAMS = "Group?_id=%s&_count=%s";
     public static final String GET_ENCOUNTER_ID = "Encounter?_id=%s";
     public static final String GET_MEMBER_ID = "RelatedPerson?_id=%s";
+    public static final String GET_PATIENT_COVERAGE = "Coverage?beneficiary=Patient/%s";
+    public static final String GET_PATIENT_APPOINTMENT = "Appointment?actor=RelatedPerson/%s&identifier=appointment-type|medicalreview&_sort=-_lastUpdated";
+    public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_ENCOUNTER_BY_PATIENT = "Encounter?subject=Patient/%s&identifier=%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
@@ -580,6 +586,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s&_sort=-_lastUpdated";
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
+    public static final String GET_PRESCRIPTION_BY_PATIENT = "MedicationRequest?subject=%s&_sort=_id";
     public static final String ACTIVE_PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=active,completed&_count=9999&_sort=-_id";
     public static final String ACTIVE_PRESCRIPTION_LIST_USING_RELATED_PERSON = "MedicationRequest?requester=%s&status=active,completed&_count=9999&_sort=-_id";
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
@@ -622,7 +629,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FETCH_LATEST_OBSERVATION_QUERY = "Observation?code:text=%s&status=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
             "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
-    public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer";
+    public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer&_count=99999";
     public static final String GET_OBSERVATION_BY_DERIVED_FROM = "Observation?derived-from=%s";
     public static final String GET_PRACTITIONER_BY_OBSERVATION_ID = "Provenance?target=Observation/%s&_include=Provenance:agent";
     public static final String GET_OBSERVATION_BY_IDENTIFIER = "Observation?status=%s&identifier=%s&subject=%s";
@@ -763,6 +770,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_PATIENT_REFERRED = "is-patient-referred";
     public static final String SP_LIST_PATIENT_REGISTRATION = "list-patient-type-registration";
     public static final String SP_ORGANIZATION = "organization";
+    public static final String SP_VALIDITY_PERIOD = "validity-period";
     public static final String ACCURATE = "accurate";
     public static final String CO = "co";
     public static final String NE = "ne";
@@ -857,7 +865,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String BOTH_MODERATE = "Both Moderate";
     public static final String BOTH_HIGHER_MODERATE = "Both Higher Moderate";
     public static final String GLUCOSE_MODERATE = "Glucose Moderate";
-    public static final String COLOR_CODE_HIGH = "#E47676";
+    public static final String COLOR_CODE_HIGH = "#8B0000";
     public static final String COLOR_CODE_LOW = "#B1CD77";
     public static final String COLOR_CODE_MODERATE = "#E4CC76";
     public static final String COLOR_CODE_HIGHER_MODERATE = "#E4A476";
@@ -964,8 +972,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=Observation:encounter&_count=9999999";
     public static final String REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=%s:encounter&_revinclude=%s:encounter&_revinclude=%s:encounter&_count=9999999";
     public static final String USER_PRACTIONER = "Practitioner/";
-
     public static final String RELATED_PERSON_QUERY_ID = "RelatedPerson?_id=%s";
+    public static final String PATIENT_IDS = "patientIds";
 
     
     private Constants() {

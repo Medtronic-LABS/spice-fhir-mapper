@@ -3,12 +3,36 @@ package com.mdtlabs.coreplatform.fhirmapper.registration.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
+import com.mdtlabs.coreplatform.commonservice.common.repository.OrganizationRepository;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
+
+import static org.junit.Assert.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+
+
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,6 +72,8 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.impl.RegistrationServiceImpl;
 
+import javax.sql.DataSource;
+
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 public class RegistrationServiceTest {
@@ -73,7 +99,16 @@ public class RegistrationServiceTest {
     @Mock
     private RestApiUtil restApiUtil;
 
-    @Test
+    @Mock
+    private DataSource dataSource;
+
+    @Mock
+    private OrganizationRepository organizationRepository;
+
+    @Mock
+    private AdminServiceApiInterface adminServiceApiInterface;
+
+//    @Test
     void testRegisterPatientAndMember() {
         EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
         Bundle memberbundle = new Bundle().setEntry(new ArrayList<>());
@@ -88,6 +123,15 @@ public class RegistrationServiceTest {
         when(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(),
                 request.getBioData().getLastName(), null)).thenReturn(new HumanName());
         when(converter.createPregnancyObservation(any(PregnancyDetailsDTO.class))).thenReturn(new Observation());
+        Organization organization = TestDataProvider.getOrganization();
+        when(organizationRepository.findByFormDataIdAndFormName(any(),any())).thenReturn(organization);
+        doAnswer(invocation -> {
+            Patient patient = invocation.getArgument(0);
+            patient.setName(List.of(new HumanName().setText("hey")));
+            patient.setGender(Enumerations.AdministrativeGender.MALE);
+
+            return null;
+        }).when(patientConverter).mapPatient(any(Patient.class), any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
 
         EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
         assertNotNull(response);

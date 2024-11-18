@@ -6,6 +6,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coverage;
@@ -87,6 +90,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final VitalSignsConverter vitalSignsConverter;
     private final OrganizationRepository organizationRepository;
     private final DataSource dataSource;
+    private AdminServiceApiInterface adminServiceApiInterface;
 
     private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s";
     private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s";
@@ -98,7 +102,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     public RegistrationServiceImpl(RestApiUtil restApiUtil, FhirUtils fhirUtils,
                                    CommonConverter commonConverter, PregnancyConverter pregnancyConverter,
                                    VitalSignsConverter vitalSignsConverter, PatientConverter patientConverter,
-                                   OrganizationRepository organizationRepository, DataSource dataSource) {
+                                   OrganizationRepository organizationRepository, DataSource dataSource, AdminServiceApiInterface adminServiceApiInterface) {
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
         this.commonConverter = commonConverter;
@@ -107,7 +111,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         this.vitalSignsConverter = vitalSignsConverter;
         this.organizationRepository = organizationRepository;
         this.dataSource = dataSource;
-
+        this.adminServiceApiInterface = adminServiceApiInterface;
     }
 
     /**
@@ -247,10 +251,13 @@ public class RegistrationServiceImpl implements RegistrationService {
         Map<String, RelatedPerson> relatedPersonList = getRelatedPersons(request, basicDetailBundle);
         if (!relatedPersonList.isEmpty()) {
             if ((Objects.nonNull(relatedPersonByNationalId)) && !Objects.equals(relatedPersonByNationalId.getIdPart(),
-                    request.getMemberReference()))
+                    request.getMemberReference())){
                 relatedPersonList.put(relatedPersonByNationalId.getIdPart(), relatedPersonByNationalId);
-            if (getDuplicateRecordFromEncounter(relatedPersonList, patientValidationResponse))
+            }
+            if (getDuplicateRecordFromEncounter(relatedPersonList, patientValidationResponse)) {
                 return null;
+            }
+
         } else if (Objects.nonNull(relatedPersonByNationalId) && !Objects.equals(relatedPersonByNationalId.getIdPart(),
                 request.getMemberReference())) {
             setValidatePatientResponse(relatedPersonByNationalId, patientValidationResponse);
@@ -309,6 +316,10 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @return A {@link Map} collection of converted Related person values.
      */
     private Map<String, RelatedPerson> getRelatedPersons(BioDataDTO request, Bundle basicDetailBundle) {
+        basicDetailBundle.getEntry().stream()
+                .map(entry -> (RelatedPerson) entry.getResource()).filter( entry -> {
+                    return false;
+                });
         return basicDetailBundle.getEntry().stream()
                 .map(entry -> (RelatedPerson) entry.getResource()).filter( entry -> request.getFirstName().equalsIgnoreCase(entry.getName().getFirst().getGiven().getFirst().toString())
                 &&  request.getLastName().equalsIgnoreCase(entry.getName().getFirst().getGiven().getLast().toString())
@@ -331,28 +342,42 @@ public class RegistrationServiceImpl implements RegistrationService {
         patientDetail.setFirstName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getFirst()));
         patientDetail.setLastName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getLast()));
         patientDetail.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        patientDetail.setGender(String.valueOf(relatedPerson.getGender()));
         patientDetail.setNationalId(relatedPerson.getIdentifier().stream()
                 .filter(identifier -> identifier.getSystem()
                         .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
                 .findFirst().orElse(null));
-        patientValidationResponse.setPatientStatus(relatedPerson.getIdentifier().stream()
+        patientDetail.setIdentityValue(relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
+                .findFirst().orElse(null));
+        patientDetail.setPatientStatus(relatedPerson.getIdentifier().stream()
                 .filter(identifier -> identifier.getSystem()
                         .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)).map(Identifier::getValue)
                 .findFirst().orElse(null));
         Map<String, Object> siteDetails = restApiUtil.getSiteDetails(
                 relatedPerson.getPatient().getReference());
-        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
         Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
+        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
         String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
+        String siteFhirId = Objects.nonNull(organization) ? organization.getIdPart() : Constants.EMPTY_STRING;
         String programId = Constants.EMPTY_STRING;
         if (Objects.nonNull(patient))
             programId = patient.getIdentifier().stream().map(identifier -> identifier.getSystem()
                     .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
                     ? identifier.getValue()
                     : Constants.EMPTY_STRING).findFirst().orElse(null);
-        patientValidationResponse.setProgramId(programId);
+        patientDetail.setProgramId(programId);
+        patientDetail.setSiteName(siteName);
+        patientDetail.setSiteFhirId(siteFhirId);
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setFhirId(patientDetail.getSiteFhirId());
+        HealthFacilityRequestDTO healthFacilityDTO =
+                adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
+                        CommonUtil.getClient(), requestDTO);
+        patientDetail.setDistrictId(healthFacilityDTO.getDistrict().getId().toString());
+        patientDetail.setChiefdomId(healthFacilityDTO.getChiefdom().getId().toString());
         patientValidationResponse.setPatientDetails(patientDetail);
-        patientValidationResponse.setSiteName(siteName);
     }
 
     /**
@@ -398,7 +423,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * Create a patient resource and updated is patient is present.
-     * 
+     *
      * @param request
      * @param transcationBundle
      * @return Patient resource
@@ -411,8 +436,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()));
         }
         updateVirtualId(request);
+        Patient patient;
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
-            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+            patient = (Patient) bundle.getEntry().getFirst().getResource();
             if(patient.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
                 throw new Validation(4000);
             }
@@ -425,9 +451,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             member.setIdentifier(patient.getIdentifier());
             request.setPatientId(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
             request.setPatientReference(patient.getIdPart());
-            return patient;
         } else {
-            Patient patient = new Patient();
+            patient = new Patient();
             String uuid =  fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
@@ -435,13 +460,14 @@ public class RegistrationServiceImpl implements RegistrationService {
             createCoverage(request, fullUrl, transcationBundle);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transcationBundle, request.getProvenance());
             request.setPatientId(url);
-            return patient;
         }
+        member.setIdentifier(patient.getIdentifier());
+        return patient;
     }
 
     /**
      * Create a Member resource or updating Member if it already present.
-     * 
+     *
      * @param request
      * @param transcationBundle
      * @return RelatedPerson resource
@@ -461,7 +487,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                         StringUtil.concatString(Constants.FHIR_BASE_URL, member.getIdPart()),
                         Bundle.HTTPVerb.PUT, member, transcationBundle, request.getProvenance());
             request.setMemberId(member.getIdPart());
-            
+
             return member;
         } else {
             RelatedPerson member = new RelatedPerson();
@@ -470,6 +496,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, fullUrl);
             patientConverter.mapRelatedPerson(member, request, "FROM_CREATE_PATIENT");
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, member, transcationBundle, request.getProvenance());
+            request.setMemberReference(fullUrl);
             request.setMemberId(fullUrl);
             return member;
         }
@@ -477,7 +504,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * Creates Coverage resource and maps the values form request.
-     * 
+     *
      * @param request
      * @param patientReference
      * @param bundle
@@ -490,8 +517,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             Coverage coverage = new Coverage();
             coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
             coverage.setSubscriberId(request.getBioData().getInsuranceId());
-            coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ? 
-                fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) : 
+            coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ?
+                fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) :
                 fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
             coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference)));
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, coverage, bundle, request.getProvenance());
@@ -500,7 +527,7 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * Constructs response from registration.
-     * 
+     *
      * @param patient
      * @param request
      * @return EnrollmentResponseDTO.
@@ -508,9 +535,14 @@ public class RegistrationServiceImpl implements RegistrationService {
     private EnrollmentResponseDTO constructResponse(Patient patient, EnrollmentRequestDTO request, EnrollmentResponseDTO response) {
         response.setDateOfEnrollment(request.getDateOfEnrollment());
         response.setAge(request.getBioMetrics().getAge());
-        response.setName(StringUtil.constructString(request.getBioData().getFirstName(),
-                Objects.nonNull(request.getBioData().getMiddleName()) ? request.getBioData().getMiddleName() :
-                        Constants.EMPTY_STRING, request.getBioData().getLastName()));
+        if (Objects.nonNull(request.getBioData().getMiddleName())) {
+            response.setName(request.getBioData().getFirstName() + Constants.EMPTY_SPACE +
+                    request.getBioData().getMiddleName() + Constants.EMPTY_SPACE + request.getBioData().getLastName());
+            response.setMiddleName(request.getBioData().getMiddleName());
+        } else {
+            response.setName(request.getBioData().getFirstName() +
+                    Constants.EMPTY_SPACE + request.getBioData().getLastName());
+        }
         response.setNationalId(request.getBioData().getIdentityValue());
         response.setProgramId(request.getVirtualId());
         response.setPhoneNumber(request.getBioData().getPhoneNumber());

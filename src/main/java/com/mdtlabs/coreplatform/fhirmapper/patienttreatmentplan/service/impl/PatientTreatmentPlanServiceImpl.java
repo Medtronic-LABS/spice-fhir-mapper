@@ -42,6 +42,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -110,7 +111,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         CarePlan carePlan = new CarePlan();
         carePlan.addIdentifier().setSystem(FhirIdentifierConstants.CARE_PLAN_SYSTEM_URL).setValue(Constants.PATIENT_TREATMENT_PLAN);
         carePlan.setStatus(CarePlanStatus.ACTIVE);
-        carePlan.setIntent(CarePlanIntent.PLAN);
+        carePlan.setIntent(isProvisonal ? CarePlanIntent.PROPOSAL: CarePlanIntent.PLAN);
         carePlan.setTitle(Constants.PATIENT_TREATMENT_PLAN_TITLE);
         carePlan.setCreated(new Date());
         if (!Objects.isNull(treatmentplan.getPatientReference())) {
@@ -137,10 +138,19 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
 
         if (isProvisonal) {
             if (Constants.FREQUENCY_MEDICAL_REVIEW.equals(frequency.getType())) {
-                createOrUpdateAppointment(frequency.getType(), DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration()), treatmentplan.getMemberReference(), treatmentplan.getPatientReference(), 
+                Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration());
+                treatmentplan.setNextMedicalReviewDate(date);
+                createOrUpdateAppointment(frequency.getType(), date, treatmentplan.getMemberReference(), treatmentplan.getPatientReference(),
                     transactionBundle, treatmentplan.getProvenance());
             } else if (!Objects.isNull(frequency.getPeriod()) && !Objects.isNull(frequency.getDuration())){
-                String appointmentUrl = createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(frequency.getType()), DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration()), 
+                Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration());
+                if (Constants.FREQUENCY_BP_CHECK.equals(frequency.getType())) {
+                    treatmentplan.setNextBpAssessmentDate(date);
+                }
+                if (Constants.FREQUENCY_BG_CHECK.equals(frequency.getType())) {
+                    treatmentplan.setNextBgAssessmentDate(date);
+                }
+                String appointmentUrl = createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(frequency.getType()), date,
                         treatmentplan.getMemberReference(), treatmentplan.getPatientReference(), 
                         transactionBundle, treatmentplan.getProvenance());
             }
@@ -276,9 +286,13 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                 frequencyByRiskLevel.add(frequency);
             }
         });
-        if(treatmentPlan.isHba1c()) {
+        if (treatmentPlan.isHba1c()) {
             FrequencyDTO hba1cFrequency = treatmentPlan.getFrequencies().stream().filter(frequency -> Constants.HBA1C_DEFAULT_FREQUENCY.equals(frequency.getName()) && Constants.FREQUENCY_HBA1C_CHECK.equals(frequency.getType())).findAny().get();
             frequencyByRiskLevel.add(hba1cFrequency);
+        } else {
+            FrequencyDTO frequency = new FrequencyDTO();
+            frequency.setType(Constants.FREQUENCY_HBA1C_CHECK);
+            frequencyByRiskLevel.add(frequency);
         }
         if (treatmentPlan.isBGDefaultFrequency()) {
             frequencyByRiskLevel.removeIf(frequency -> Constants.FREQUENCY_BG_CHECK.equals(frequency.getType()));
@@ -289,6 +303,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             frequency.setName(Constants.BG_DEFAULT_FREQUENCY);
             frequencyByRiskLevel.add(frequency);
         } else {
+            frequencyByRiskLevel.removeIf(frequency -> Constants.FREQUENCY_BG_CHECK.equals(frequency.getType()));
             FrequencyDTO frequency = new FrequencyDTO();
             frequency.setType(Constants.FREQUENCY_BG_CHECK);
             frequency.setName(Constants.BG_PROVISIONAL_FREQUENCY_NAME);
@@ -451,6 +466,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         response.setCarePlanId(carePlan.getIdPart());
         for (CarePlanActivityComponent carePlanActivityComponent : carePlan.getActivity()) {
             CarePlanActivityDetailComponent detailComponent = carePlanActivityComponent.getDetail();
+
             switch (detailComponent.getCode().getText()) {
                 case Constants.FREQUENCY_BP_CHECK:
                     response.setBpCheckFrequency(detailComponent.getDescription());
@@ -489,21 +505,24 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     /**
      * {@inheritDoc}
      */
-    public void updateNextVisitDateForPatient(String memberReference,String patientReference, String assessmentType, CarePlan carePlan, ProvenanceDTO provenance) {
+    public Date updateNextVisitDateForPatient(String memberReference,String patientReference, String assessmentType, CarePlan carePlan, ProvenanceDTO provenance) {
         String period = null;
         Integer duration = null;
         Timing timing = null;
+        Date visitDate = null;
         for (CarePlanActivityComponent activityComponent : carePlan.getActivity()) {
             if (assessmentType.equals(activityComponent.getDetail().getCode().getText())) {
-                timing = Objects.isNull(activityComponent.getDetail().getScheduledTiming()) ? null :
-                    (Timing) activityComponent.getDetail().getScheduledTiming();
-                duration = timing.getRepeat().getFrequency();
-                period = timing.getRepeat().getDurationUnit().toCode();
+                timing = activityComponent.getDetail().getScheduledTiming();
+                if (Constants.ZERO != timing.getRepeat().getFrequency() && !Objects.isNull(timing.getRepeat().getDurationUnit())) {
+                    duration = timing.getRepeat().getFrequency();
+                    period = timing.getRepeat().getDurationUnit().toCode();
+                }
             }
         }
         if (!Objects.isNull(period) && !Objects.isNull(duration)) {
-            Date visitDate = DateUtil.getTreatmentPlanFollowupDate(period, duration);
+            visitDate = DateUtil.getTreatmentPlanFollowupDate(period, duration);
             createOrUpdateAppointment(assessmentType, visitDate, memberReference, patientReference, null, provenance);
         }
+        return visitDate;
     }
 }

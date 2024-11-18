@@ -1801,9 +1801,8 @@ public class PatientServiceImpl implements PatientService {
             personDetailsDTO = processSearchPatients(component);
             if (Objects.nonNull(personDetailsDTO.getRelatedPerson())) {
                 searchPersonDetails.add(
-                        searchPersonDetailsConverter.constructSearchPersonDetails(personDetailsDTO, Constants.EMPTY_STRING));
-            }
-            if (Objects.nonNull(personDetailsDTO.getPatient())) {
+                        searchPersonDetailsConverter.convertToPatientDetails(personDetailsDTO.getRelatedPerson(), new PatientDetailsDTO()));
+            } else if (Objects.nonNull(personDetailsDTO.getPatient())) {
                 searchPersonDetails.add(
                         patientConverter.convertToPatientDetails(personDetailsDTO.getPatient(), new PatientDetailsDTO()));
             }
@@ -1839,6 +1838,62 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    public Map<String, PatientDetailsDTO> listNcdPatients(PatientRequestDTO requestDTO) {
+        String url = StringUtil.concatString(constructPatientSearchURL(requestDTO), Constants.AND,
+                String.format(Constants.PAGINATE_PARAMS, requestDTO.getLimit(), requestDTO.getSkip()));
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Map<String, PatientDetailsDTO> patientDetails = new HashMap<>();
+        // TODO need to fetch the diagnosis
+        for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
+            Patient patient = (Patient) component.getResource();
+            patientDetails.put(patient.getIdPart(),
+                    patientConverter.convertToPatientDetails(patient, new PatientDetailsDTO()));
+        }
+        return patientDetails;
+    }
+
+    /**
+     * Constructs a search URL based on the given PatientRequestDTO.
+     *
+     * @param requestDTO the PatientRequestDTO containing search parameters
+     * @return the constructed search URL as a String
+     */
+    private String constructPatientSearchURL(PatientRequestDTO requestDTO) {
+        String url = StringUtil.concatString(ResourceType.Patient.toString(), Constants.QUESTION_MARK,
+                String.format(Constants.ID_WHERE, requestDTO.getId()));
+        if (Objects.nonNull(requestDTO.getSearchText()) && !requestDTO.getSearchText().isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND,
+                    Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
+                    Constants.EMPTY_SPACE, Constants.CO,
+                    Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
+            if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
+                Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
+                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
+                    Constants.OR, Constants.EMPTY_SPACE,
+                    Constants.SP_PHONE, Constants.EMPTY_SPACE,
+                    Constants.CO, Constants.EMPTY_SPACE,
+                    Constants.SEARCH_TEXT_FILL_UP);
+                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
+                    Constants.OR, Constants.EMPTY_SPACE,
+                    Constants.SP_VIRTUAL_ID, Constants.EMPTY_SPACE,
+                    Constants.CO, Constants.EMPTY_SPACE,
+                    Constants.SEARCH_TEXT_FILL_UP);
+            } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
+                Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
+                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
+                    Constants.OR, Constants.EMPTY_SPACE,
+                    RelatedPerson.SP_NAME, Constants.EMPTY_SPACE,
+                    Constants.CO, Constants.EMPTY_SPACE,
+                    Constants.SEARCH_TEXT_FILL_UP);
+            }
+            url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());
+        }
+        return url;
+    }
+
+    /**
      * Constructs a search URL based on the given PatientRequestDTO.
      *
      * @param requestDTO the PatientRequestDTO containing search parameters
@@ -1847,7 +1902,9 @@ public class PatientServiceImpl implements PatientService {
     private String constructSearchURL(PatientRequestDTO requestDTO) {
         requestDTO.setSearchText(requestDTO.getSearchText().replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING));
         String url = StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.QUESTION_MARK,
-                RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE));
+                RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE), Constants.AND,
+                Constants.PARAM_SORT, Constants.EQUAL_SYMBOL, Constants.HYPHEN,
+                Constants.PARAM_LASTUPDATED);
         if (Objects.nonNull(requestDTO.getSiteId()) && (Constants.ASSESSMENT.equalsIgnoreCase(requestDTO.getType())
                 || Constants.MT_PATIENTS.equalsIgnoreCase(requestDTO.getType()))) {
                 url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
@@ -1952,6 +2009,15 @@ public class PatientServiceImpl implements PatientService {
      * @return the URL with concatenated filter and sort parameters
      */
     private String concatFilterSort(String url, PatientRequestDTO requestDTO) {
+        if (Objects.nonNull(requestDTO.getSort())) {
+            if (Boolean.TRUE.equals(requestDTO.getSort().getIsRedRisk())) {
+                url = url.replace(StringUtil.concatString(Constants.PARAM_SORT, Constants.EQUAL_SYMBOL,
+                        Constants.HYPHEN,
+                        Constants.PARAM_LASTUPDATED), StringUtil.concatString(Constants.PARAM_SORT,
+                        Constants.EQUAL_SYMBOL, Constants.SP_RISK_LEVEL, Constants.COMMA, Constants.HYPHEN,
+                        Constants.PARAM_LASTUPDATED));
+            }
+        }
         if ((Objects.nonNull(requestDTO.getFilter())
                 && (Objects.nonNull(requestDTO.getFilter().getCvdRiskLevel())))
                 || (Objects.nonNull(requestDTO.getSort())
@@ -2067,6 +2133,10 @@ public class PatientServiceImpl implements PatientService {
                         StringUtil.concatString(Constants.SP_RELATED_PERSON,
                         Constants.PERIOD,
                         Patient.SP_ACTIVE))
+                .replace(Constants.SP_RISK_LEVEL,
+                        StringUtil.concatString(Constants.SP_RELATED_PERSON,
+                                Constants.PERIOD,
+                                Constants.SP_RISK_LEVEL))
                 .replace(StringUtil.concatString(Constants.EMPTY_SPACE, Constants.CO, Constants.EMPTY_SPACE),
                         StringUtil.concatString(Constants.EMPTY_SPACE, SearchComparator.EQ.toCode(),
                                 Constants.EMPTY_SPACE));
@@ -2141,15 +2211,6 @@ public class PatientServiceImpl implements PatientService {
                             Constants.SP_RISK_LEVEL, Constants.EQUAL_SYMBOL, Constants.HIGH);
                 }
             }
-            if (Objects.nonNull(requestDTO.getSort())) {
-                if (Boolean.TRUE.equals(requestDTO.getSort().getIsRedRisk())) {
-                    url = url.replace(StringUtil.concatString(Constants.PARAM_SORT, Constants.EQUAL_SYMBOL,
-                            Constants.HYPHEN,
-                                    Constants.PARAM_LASTUPDATED), StringUtil.concatString(Constants.PARAM_SORT,
-                            Constants.EQUAL_SYMBOL, Constants.SP_RISK_LEVEL, Constants.COMMA, Constants.HYPHEN,
-                                    Constants.PARAM_LASTUPDATED));
-                }
-            }
             url = concatFilterSort(url, requestDTO);
         }
         url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Patient.toString())
@@ -2193,6 +2254,8 @@ public class PatientServiceImpl implements PatientService {
         url = StringUtil.concatString(url, Constants.AND,
                 MedicationRequest.SP_STATUS, Constants.EQUAL_SYMBOL,
                 MedicationRequest.MedicationRequestStatus.ACTIVE.toCode(), Constants.AND,
+                Constants.SP_VALIDITY_PERIOD, Constants.EQUAL_SYMBOL,
+                SearchComparator.GE.toCode(), CommonUtils.getTodayAndTomorrowDate().get(Constants.TODAY_START_DATE), Constants.AND,
                 Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL,
                 ResourceType.MedicationRequest.toString(), Constants.COLON, Constants.SP_RELATED_PERSON);
         return url;
@@ -2209,6 +2272,7 @@ public class PatientServiceImpl implements PatientService {
     private String constructUrlForInvestigation(String url) {
         url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.DiagnosticReport.toString());
         url = replaceSearchParams(url);
+        url = url.replace(Constants.SP_RELATED_PERSON, DiagnosticReport.SP_PATIENT);
         url = StringUtil.concatString(url, Constants.AND,
                 DiagnosticReport.SP_STATUS, Constants.EQUAL_SYMBOL,
                 DiagnosticReport.DiagnosticReportStatus.REGISTERED.toCode(), Constants.AND,
@@ -2776,5 +2840,35 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         return isUpdated;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public Patient createPatientByMemberReference(String memberReference, ProvenanceDTO provenanceDTO,
+                                               Bundle transactionBundle) {
+        Patient patient = null;
+        String uuid = fhirUtils.getUniqueId();
+        Bundle bundle =
+                restApiUtil.getBatchRequest(StringUtil.concatString(ResourceType.RelatedPerson.name(),
+                        Constants.QUESTION_MARK, RelatedPerson.SP_RES_ID, Constants.EQUAL_SYMBOL,
+                        memberReference));
+        RelatedPerson relatedPerson = null;
+        if (Objects.nonNull(bundle) && Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+            if (bundle.getEntry().getFirst().getResource() instanceof RelatedPerson relatedPersonResource) {
+                relatedPerson = relatedPersonResource;
+            }
+        }
+        if (Objects.nonNull(relatedPerson)) {
+            patient = patientConverter.createPatientFromRelatedPerson(relatedPerson);
+            String fullUrl = Constants.FHIR_BASE_URL.concat(uuid);
+            String url =
+                    String.valueOf(ResourceType.Patient).concat(Constants.FORWARD_SLASH)
+                            .concat(Constants.FHIR_BASE_URL)
+                            .concat(uuid);
+            fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transactionBundle, provenanceDTO);
+            patient.setId(fullUrl);
+        }
+        return patient;
     }
 }

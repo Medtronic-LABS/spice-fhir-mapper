@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.Date;
+
 import lombok.Data;
 
 /**
@@ -20,5 +22,11 @@ public class TreatmentPlanResponseDTO {
 
     private String hba1cCheckFrequency;
 
-    private String choCheckFrequency;   
+    private String choCheckFrequency;
+
+    private Date nextMedicalReviewDate;
+
+    private Date nextBpAssessmentDate;
+
+    private Date nextBgAssessmentDate;
 }

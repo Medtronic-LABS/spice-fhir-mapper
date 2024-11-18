@@ -1,8 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
@@ -14,8 +16,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDT
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
+import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Extension;
@@ -23,6 +29,7 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -192,10 +199,19 @@ public class SearchPersonDetailsConverter {
                     bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
+            this.setNextMedicalReviewDate(patientDetailsDTO, searchPersonDetailsDTO.getRelatedPerson());
             patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
             patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(searchPersonDetailsDTO.getRelatedPerson().getPatient().getReference()));
         }
         setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
+        if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
+            searchPersonDetailsDTO.getPatient().getAddress().forEach(address -> {
+                if (!Objects.isNull(address.getUse()) && address.getUse().equals(Address.AddressUse.TEMP)) {
+                    patientDetailsDTO.setLandmark(address.getText());
+                }
+            });
+        }
+
         if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
             searchPersonDetailsDTO.getPatient().getIdentifier()
                     .forEach(identifier -> {
@@ -217,6 +233,8 @@ public class SearchPersonDetailsConverter {
                     .findFirst()
                     .ifPresent(patientDetailsDTO::setProgramId);
             setEnrolledDate(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
+            setPatientOccupation(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
+            setPatientHealthInsuranceDetails(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
         } else {
             searchPersonDetailsDTO.getRelatedPerson().getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
@@ -260,6 +278,102 @@ public class SearchPersonDetailsConverter {
 
     /**
      * <p>
+     * Set patient next medical review date using fhir appointment
+     * </p>
+     *
+     * @param relatedPerson       The FHIR RelatedPerson entity.
+     * @param patientDetailsDTO   The search patient details DTO
+     *
+     */
+    private void setNextMedicalReviewDate(PatientDetailsDTO patientDetailsDTO,
+                                          RelatedPerson relatedPerson) {
+        String url = String.format(Constants.GET_PATIENT_APPOINTMENT, relatedPerson.getIdPart());
+        Bundle appointmentBundle = restApiUtil.getBatchRequest(url);
+        Appointment appointment = null;
+
+        if (Objects.nonNull(appointmentBundle)
+                && !appointmentBundle.getEntry().isEmpty()) {
+            appointment = (Appointment) appointmentBundle.getEntry().getFirst().getResource();
+        }
+        if (Objects.nonNull(appointment)) {
+            patientDetailsDTO.setNextMedicalReviewDate(appointment.getStart());
+        }
+    }
+
+    /**
+     * <p>
+     * Get and Set patient health insurance details using
+     * Fhir Coverage entity
+     * </p>
+     *
+     * @param patient             The FHIR Patient entity.
+     * @param patientDetailsDTO   The search patient details DTO
+     *
+     */
+    private void setPatientHealthInsuranceDetails(Patient patient, PatientDetailsDTO patientDetailsDTO) {
+        String url = String.format(Constants.GET_PATIENT_COVERAGE, patient.getIdPart());
+        Bundle coverageBundle = restApiUtil.getBatchRequest(url);
+        Coverage coverage = null;
+
+        if (Objects.nonNull(coverageBundle)
+                && !coverageBundle.getEntry().isEmpty()) {
+            coverage = (Coverage) coverageBundle.getEntry().getFirst().getResource();
+        }
+        if (Objects.nonNull(coverage)) {
+            setPatientCoverageDetails(coverage, patientDetailsDTO);
+        } else {
+            patientDetailsDTO.setInsuranceStatus(Boolean.FALSE);
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient insurance details using FHir Coverage resource
+     * </p>
+     *
+     * @param coverage            The FHIR Coverage entity.
+     * @param patientDetailsDTO   The search patient details DTO
+     *
+     */
+    private void setPatientCoverageDetails(Coverage coverage,
+                                           PatientDetailsDTO patientDetailsDTO) {
+        patientDetailsDTO.setInsuranceStatus(Boolean.TRUE);
+        if (Objects.nonNull(coverage.getSubscriberId())) {
+            patientDetailsDTO.setInsuranceId(coverage.getSubscriberId());
+        }
+        if (Objects.nonNull(coverage.getType())
+                && Objects.nonNull(coverage.getType().getText())) {
+            String insuranceType = coverage.getType().getText();
+            patientDetailsDTO.setInsuranceType(insuranceType);
+            if (insuranceType.contains(MetaCodeConstants.OTHER + Constants.HIGHFIN)) {
+                patientDetailsDTO.setInsuranceType(MetaCodeConstants.OTHER);
+                patientDetailsDTO.setOtherInsurance(insuranceType.split(Constants.HIGHFIN)[Constants.ONE]);
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Set patient occupation details using patient extension
+     * </p>
+     *
+     * @param patient             The FHIR Patient entity.
+     * @param patientDetailsDTO   The search patient details DTO
+     *
+     */
+    private void setPatientOccupation(Patient patient, PatientDetailsDTO patientDetailsDTO) {
+        patient.getExtension().stream()
+                .filter(ext -> Constants.EXTENSION_OCCUPATION_URL.equals(ext.getUrl()))
+                .map(Extension::getValue)
+                .forEach(value -> {
+                    if (value instanceof CodeableConcept codeableConcept) {
+                        patientDetailsDTO.setOccupation(codeableConcept.getText());
+                    }
+                });
+    }
+
+    /**
+     * <p>
      * Set patient enrolled date in patient details using patient extension
      * </p>
      *
@@ -274,7 +388,7 @@ public class SearchPersonDetailsConverter {
                     .map(Extension::getValue)
                     .forEach(value -> {
                         if (value instanceof DateTimeType dateTimeValue) {
-                            patientDetailsDTO.setEnrollmentAt(dateTimeValue.getValue().toString());
+                            patientDetailsDTO.setEnrollmentAt(dateTimeValue.getValueAsString());
                         }
                     });
         }
@@ -463,7 +577,11 @@ public class SearchPersonDetailsConverter {
                                         Observation observation) {
         if (Objects.nonNull(observation)) {
             if (Objects.nonNull(observation.getValueStringType())) {
-                patientDetailsDTO.setRiskLevel(observation.getValueStringType().getValue());
+                String riskLevel = observation.getValueStringType().getValue();
+                patientDetailsDTO.setRiskLevel(riskLevel);
+                if (Objects.equals(Constants.HIGH, riskLevel)) {
+                    patientDetailsDTO.setRedRiskPatient(Boolean.TRUE);
+                }
             }
             if (!observation.getComponent().isEmpty() &&
                 Objects.nonNull(observation.getComponent().getFirst().getValueStringType())) {
@@ -517,5 +635,73 @@ public class SearchPersonDetailsConverter {
                 patientDetailsResponseDTO.setSuicidalIdeation(Constants.NO.toLowerCase());
             }
         }
+    }
+
+    /**
+     * Converts a FHIR RelatedPerson entity to a PatientDetailsDTO.
+     *
+     * @param relatedPerson The FHIR RelatedPerson entity to convert.
+     * @param patientDTO The PatientDetailsDTO to populate with patient details.
+     * @return The populated PatientDetailsDTO.
+     */
+    public PatientDetailsDTO convertToPatientDetails(RelatedPerson relatedPerson, PatientDetailsDTO patientDTO) {
+        if (Objects.nonNull(relatedPerson.getName())
+                && Objects.nonNull(relatedPerson.getName().getFirst())
+                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven())
+                && !relatedPerson.getName().getFirst().getGiven().isEmpty()
+                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven().getFirst())
+                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven().getLast())) {
+            patientDTO.setName(StringUtil.concatString(relatedPerson.getName().getFirst().getGiven().getFirst().asStringValue(),
+                    Constants.EMPTY_SPACE,
+                    relatedPerson.getName().getFirst().getGiven().getLast().asStringValue()));
+        }
+        patientDTO.setIsActive(relatedPerson.getActive());
+        if (Objects.nonNull(relatedPerson.getId())) {
+            patientDTO.setId(relatedPerson.getIdPart());
+        }
+        if (Objects.nonNull(relatedPerson.getGender())) {
+            patientDTO.setGender(relatedPerson.getGender().toCode());
+        }
+        if (Objects.nonNull(relatedPerson.getBirthDate())) {
+            BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+            bioMetricsDTO.setDateOfBirth(relatedPerson.getBirthDate());
+            patientDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
+            patientDTO.setAge(bioMetricsDTO.getAge());
+        }
+        if (Objects.nonNull(relatedPerson.getIdentifier())) {
+            relatedPerson.getIdentifier().forEach(identifier -> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                    patientDTO.setPatientStatus(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+                    patientDTO.setIdentityType(Constants.NATIONAL_ID);
+                    patientDTO.setIdentityValue(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
+                    patientDTO.setIsReferred(Constants.YES.equals(identifier.getValue()));
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
+                    patientDTO.setProgramId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    patientDTO.setVillageId(identifier.getValue());
+                }  else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
+                        && !Constants.NA.equals(identifier.getValue())) {
+                    patientDTO.setRiskLevel(identifier.getValue());
+                }
+            });
+        }
+        if (Objects.nonNull(relatedPerson.getAddress())
+                && !relatedPerson.getAddress().isEmpty()
+                && Objects.nonNull(relatedPerson.getAddress().getFirst())
+                && Objects.nonNull(relatedPerson.getAddress().getFirst().getText())) {
+            patientDTO.setVillage(relatedPerson.getAddress().getFirst().getText());
+        }
+        if (Objects.nonNull(relatedPerson.getTelecom())
+                && !relatedPerson.getTelecom().isEmpty()
+                && Objects.nonNull(relatedPerson.getTelecom().getFirst())
+                && Objects.nonNull(relatedPerson.getTelecom().getFirst().getValue())) {
+            patientDTO.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        }
+        if (Objects.nonNull(relatedPerson.getPatient())) {
+            patientDTO.setPatientId(fhirUtils.getIdFromReference(relatedPerson.getPatient().getReference()));
+        }
+        return patientDTO;
     }
 }

@@ -219,18 +219,12 @@ public class QuestionnaireResponseConverter {
         questionnaireResponse.setAuthoredElement(new DateTimeType(date));
         questionnaireResponse.setIdentifier(new Identifier().setSystem(FhirIdentifierConstants.MENTAL_HEALTH_SYSTEM_URL).setValue(
                 type));
-
         for (MentalHealthDetailsDTO mentalHealthDetailsDTO : mentalHealthDTO.getMentalHealthDetails()) {
             String question = mentalHealthDetailsDTO.getQuestion();
-            Coding coding = getMentalHealthCode(question);
-
-            if (Objects.nonNull(coding)) {
-                questionnaireResponse.addItem()
-                        .setLinkId(String.valueOf(mentalHealthDetailsDTO.getQuestionId()))
-                        .setText(question)
-                        .addAnswer()
-                        .setValue(coding.setDisplay(mentalHealthDetailsDTO.getAnswer()));
-            }
+            questionnaireResponse.addItem()
+                    .setText(question)
+                    .addAnswer(new QuestionnaireResponse.QuestionnaireResponseItemAnswerComponent()
+                            .setValue(new StringType(mentalHealthDetailsDTO.getAnswer())));
         }
         return questionnaireResponse;
     }
@@ -248,15 +242,11 @@ public class QuestionnaireResponseConverter {
     public QuestionnaireResponse createHIVQuestionnaireResponse(Map<String, String> request, QuestionnaireResponse questionnaireResponse) {
         if (!request.isEmpty()) {
             for (Map.Entry<String, String> entry : request.entrySet()) {
-
                 String question = entry.getKey();
-                Coding coding = getMentalHealthCode(question);
-                if (Objects.nonNull(coding)) {
-                    questionnaireResponse.addItem()
-                            .setText(question)
-                            .addAnswer()
-                            .setValue(coding.setDisplay(entry.getValue()));
-                }
+                questionnaireResponse.addItem()
+                        .setText(question)
+                        .addAnswer(new QuestionnaireResponse.QuestionnaireResponseItemAnswerComponent()
+                                .setValue(new StringType(entry.getValue())));
             }
         }
         return questionnaireResponse;
@@ -283,34 +273,6 @@ public class QuestionnaireResponseConverter {
     }
 
     /**
-     * Get mental health code details based on
-     * given mental health question
-     *
-     * @param question     mental health question
-     * @return FHIR Coding entity that contains mental health code
-     *
-     */
-    private Coding getMentalHealthCode(String question) {
-        switch (question) {
-            case MetaCodeConstants.FEELING_NERVOUS_ANXIOUS_OR_ON_EDGE:
-                return fhirUtils.setCodes(MetaCodeConstants.FEELING_NERVOUS_ANXIOUS_OR_ON_EDGE_KEY)
-                        .getCoding().getFirst();
-            case MetaCodeConstants.NOT_BEING_ABLE_TO_STOP_OR_CONTROL_WORRYING:
-                return fhirUtils.setCodes(MetaCodeConstants.NOT_BEING_ABLE_TO_STOP_OR_CONTROL_WORRYING_KEY)
-                        .getCoding().getFirst();
-            case MetaCodeConstants.LITTLE_INTEREST_OR_PLEASURE_IN_DOING_THINGS:
-                return fhirUtils.setCodes(MetaCodeConstants.LITTLE_INTEREST_OR_PLEASURE_IN_DOING_THINGS_KEY)
-                        .getCoding().getFirst();
-            case MetaCodeConstants.FEELING_DOWN_DEPRESSED_OR_HOPELESS:
-                return fhirUtils.setCodes(MetaCodeConstants.FEELING_DOWN_DEPRESSED_OR_HOPELESS_KEY)
-                        .getCoding().getFirst();
-            default:
-                Logger.logInfo(question);
-                return null;
-        }
-    }
-
-    /**
      * Set Questionnaire Response source details using patient
      * and related person
      *
@@ -326,6 +288,12 @@ public class QuestionnaireResponseConverter {
                 new Reference(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
         } else if (Objects.nonNull(relatedPerson)) {
             questionnaireResponse.setSource(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
+        }
+        if(Objects.nonNull(patient)  && Objects.nonNull(patient.getIdPart())) {
+            questionnaireResponse.setSubject(new Reference(patient.getIdPart()));
+        } else if (Objects.nonNull(patient)) {
+            questionnaireResponse.setSubject(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
+
         }
     }
 

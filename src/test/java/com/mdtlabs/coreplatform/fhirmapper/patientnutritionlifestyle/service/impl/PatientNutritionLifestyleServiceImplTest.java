@@ -106,9 +106,10 @@ class PatientNutritionLifestyleServiceImplTest {
     @Test
     void updatePatientNutritionLifestyle() {
         PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
+        patientNutritionLifestyles.setLifestyles(new ArrayList<>());
         PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
         patientNutritionLifestyle.setId("obs-id");
-        patientNutritionLifestyles.getPatientNutritionLifestyles().add(patientNutritionLifestyle);
+        patientNutritionLifestyles.getLifestyles().add(patientNutritionLifestyle);
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
         ResponseEntity<FhirResponseDTO> responseEntity = ResponseEntity.ok(new FhirResponseDTO());
@@ -117,15 +118,16 @@ class PatientNutritionLifestyleServiceImplTest {
 
         PatientNutritionLifestyleUpdateDTO result = patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyles);
 
-        assertEquals("obs-id", result.getPatientNutritionLifestyles().getFirst().getId());
+        assertEquals("obs-id", result.getLifestyles().getFirst().getId());
     }
 
     @Test
     void updatePatientNutritionLifestyle_nullId() {
         PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
+        patientNutritionLifestyles.setLifestyles(new ArrayList<>());
         PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
         patientNutritionLifestyle.setId(null);
-        patientNutritionLifestyles.getPatientNutritionLifestyles().add(patientNutritionLifestyle);
+        patientNutritionLifestyles.getLifestyles().add(patientNutritionLifestyle);
         assertThrows(DataNotFoundException.class, () -> patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyles));
     }
 

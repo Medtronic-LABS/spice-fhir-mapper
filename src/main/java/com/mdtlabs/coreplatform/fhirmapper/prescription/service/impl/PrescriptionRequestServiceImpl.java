@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Duration;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.MedicationDispense;
@@ -290,11 +291,29 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                         encounterDetails.getProvenance().getOrganizationId())));
                 medicationRequest.setEncounter(new Reference(encounterDetails.getId()));
                 medicationRequest = fhirAssessmentMapper.mapMedicationRequest(prescription, medicationRequest);
+                setInitialDispenseRequest(medicationRequest);
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, medicationRequest.getIdPart()),
                         Bundle.HTTPVerb.PUT, medicationRequest, bundle, encounterDetails.getProvenance());
             }
         });
+    }
+
+    /**
+     * <p>
+     *  Sets initial dispense of Medication request while updating prescription
+     * </p>
+     *
+     * @param medicationRequest The Fhir MedicationRequest entity
+     */
+    private void setInitialDispenseRequest(MedicationRequest medicationRequest) {
+        if (Objects.nonNull(medicationRequest.getDispenseRequest())) {
+            Duration duration = new Duration();
+            duration.setValue(Constants.ZERO);
+            medicationRequest.getDispenseRequest().setExpectedSupplyDuration(duration);
+            medicationRequest.getDispenseRequest().getInitialFill().getDuration().
+                    setValue(Constants.ZERO);
+        }
     }
 
     /**
@@ -501,6 +520,65 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             }
         }
         return prescriptions;
+    }
+
+    /**
+     * <p>
+     * Gets prescription history using prescription ids
+     * </p>
+     *
+     * @param prescriptionIds   it contains list of prescription ids
+     * @param encounterIds      it contains list of encounter ids
+     *
+     * @return The List of PrescriptionDTO entity
+     */
+    private List<PrescriptionDTO> getPrescriptionHistoryByPrescriptionIds(List<String> prescriptionIds,
+                                                                          List<String> encounterIds) {
+        List<MedicationRequest> medicationRequests = new ArrayList<>();
+        List<PrescriptionDTO> prescriptions = new ArrayList<>();
+        for (String prescriptionId : prescriptionIds) {
+            String prescriptionHistoryUrl = String.format(Constants.MEDICATION_REQUEST_HISTORY, prescriptionId);
+            Bundle prescriptionHistoryBundle = restApiUtil.getBatchRequest(prescriptionHistoryUrl);
+            filterByEncounterIds(prescriptionHistoryBundle, encounterIds, medicationRequests);
+        }
+        medicationRequests.sort(Comparator.comparing(medicationRequest
+                -> medicationRequest.getMeta().getLastUpdated()));
+        medicationRequests.forEach(medicationRequest -> {
+            PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
+            prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+            prescriptions.add(prescriptionDTO);
+        });
+        return prescriptions;
+    }
+
+    /**
+     * <p>
+     * Set and Filter Fhir Medication Request using encounter ids
+     * </p>
+     *
+     * @param prescriptionHistoryBundle   Fhir medication request history bundle
+     * @param encounterIds                it contains list of encounter ids
+     * @param medicationRequests          it contains list of Medication requests
+     *
+     */
+    private void filterByEncounterIds(Bundle prescriptionHistoryBundle, List<String> encounterIds,
+                                      List<MedicationRequest> medicationRequests) {
+        MedicationRequest prescription = prescriptionHistoryBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(MedicationRequest.class::isInstance)
+                .map(MedicationRequest.class::cast)
+                .filter(medicationRequest -> {
+                    String encounterReference = medicationRequest.getEncounter().getReference();
+                    if (checkIsPrescribed(medicationRequest) &&
+                            encounterReference != null && encounterReference.contains(Constants.FORWARD_SLASH)) {
+                        String encounterId = encounterReference.split(Constants.FORWARD_SLASH)[Constants.ONE];
+                        return encounterIds.contains(encounterId);
+                    }
+                    return false;
+                }).findFirst().orElse(null);
+        if (Objects.nonNull(prescription)) {
+            medicationRequests.add(prescription);
+        }
     }
 
     /**
@@ -919,16 +997,15 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         if (encountersReferenceUrl.isEmpty()) {
             return prescriptionHistoryDTO;
         }
-        String prescribedHistoryUrl = String.format(Constants.PRESCRIPTION_PRESCRIBED_HISTORY,
-                encountersReferenceUrl);
+        String prescribedHistoryUrl = String.format(Constants.GET_PRESCRIPTION_BY_PATIENT,
+                request.getPatientReference());
         Bundle prescribeHistoryBundle = restApiUtil.getBatchRequest(prescribedHistoryUrl);
-        prescribeHistoryBundle.getEntry().forEach(resource -> {
-            if (resource.getResource() instanceof MedicationRequest medicationRequest) {
-                PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
-                prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
-                prescriptionDTOList.add(prescriptionDTO);
-            }
-        });
+        List<String> medicationIds = prescribeHistoryBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(MedicationRequest.class::isInstance)
+                .map(resource -> resource.getIdPart())
+                .collect(Collectors.toList());
+        prescriptionDTOList = getPrescriptionHistoryByPrescriptionIds(medicationIds, encounterIds);
         setMedicationDetails(prescriptionDTOList);
         prescriptionHistoryDTO.setPrescriptions(prescriptionDTOList);
         prescriptionHistoryDTO.setPatientReference(request.getPatientReference());
@@ -943,7 +1020,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      *
      * @param prescriptionDTOList The list of prescriptionDTO entity
      */
-    private void setMedicationDetails(List<PrescriptionDTO> prescriptionDTOList) {
+    public void setMedicationDetails(List<PrescriptionDTO> prescriptionDTOList) {
         Map<Long, MedicationDTO> map = this.getMedicationDetails(prescriptionDTOList);
         for (PrescriptionDTO prescriptionDTO: prescriptionDTOList) {
             MedicationDTO medicationDTO = map.get(Long.valueOf(prescriptionDTO.getMedicationId()));

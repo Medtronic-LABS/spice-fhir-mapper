@@ -470,29 +470,6 @@ public class MedicalReviewController {
     public void updateConfirmDiagnosis(@RequestBody ConfirmDiagnosisDTO confirmDiagnosis) {
         generalMedicalReviewService.updateConfirmDiagnosis(confirmDiagnosis);
     }
-    
-    /**
-     * Used to create psychology notes
-     * <p/>
-     *
-     * @param request The {@link PsychologyDTO} - Contains the patient details.
-     */
-    @PostMapping("/patient-psychology/create")
-    public PsychologyDTO savePsychologyNotes(@RequestBody PsychologyDTO request) {
-        return generalMedicalReviewService.savePatientPsychology(request);
-    }
-
-     /**
-     * Used to retrieve clinical notes
-     * <p/>
-     *
-     * @param request The {@link PsychologyDTO} - Contains the patient details.
-     */
-
-    @PostMapping("/patient-psychology/list")
-    List<PsychologyDTO> getPatientPsychology(@RequestBody PsychologyDTO request) {
-         return generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request);
-    }
 
     /**
      * <p>
@@ -554,28 +531,6 @@ public class MedicalReviewController {
     @PutMapping("/update-view-status")
     public Boolean updateViewCount(@RequestBody RequestDTO request) {
         return generalMedicalReviewService.updateViewCount(request);
-    }
-
-    /*
-     * Used to remove the clinical notes
-     *
-     *
-     * @param request The {@link PsychologyDTO} - Contains the patient details.
-     */
-    @DeleteMapping("/patient-psychology/remove")
-    public void removePsychologyNotes(@RequestBody RequestDTO request) {
-        generalMedicalReviewService.removePsychologyDataById(request);
-    }
-
-    /**
-     * Used to update the clinical notes
-     *
-     *
-     * @param request The {@link PsychologyDTO} - Contains the patient details.
-     */
-    @PutMapping("/patient-psychology/update")
-    PsychologyDTO updatePsychology(@RequestBody PsychologyDTO request) {
-        return generalMedicalReviewService.savePatientPsychology(request);
     }
 
     /**

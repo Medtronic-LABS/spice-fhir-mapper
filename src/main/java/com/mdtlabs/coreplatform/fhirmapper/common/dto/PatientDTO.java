@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.io.Serializable;
 import java.util.Date;
+import java.util.List;
 
 import lombok.Data;
 
@@ -13,6 +15,8 @@ import lombok.Data;
  */
 @Data
 public class PatientDTO {
+
+    private String requestFrom;
 
     private String id;
 
@@ -49,4 +53,21 @@ public class PatientDTO {
     private Boolean isPregnant;
 
     private Boolean isActive;
+
+    private List<String> diagnosisType;
+
+    private String identityType;
+
+    private String identityValue;
+
+    private String patientStatus;
+
+    private Date dateOfBirth;
+
+    private String chw;
+
+    private String HHId;
+
+    private String type;
+
 }

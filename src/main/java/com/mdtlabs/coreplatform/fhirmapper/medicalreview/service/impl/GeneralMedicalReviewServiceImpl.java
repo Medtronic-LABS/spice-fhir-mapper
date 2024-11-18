@@ -654,6 +654,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 diagnosisCategories.put(Constants.OTHER, List.of(Constants.OTHER_DIAGNOSIS_VALUE));
             }
         }
+
+        if (diagnosisCategories.isEmpty() || (diagnosisCategories.size() == Constants.ONE
+                && diagnosisCategories.containsKey(Constants.OTHER))) {
+            diagnosisCategories.put(confirmDiagnosisDTO.getType(), new ArrayList<>());
+        }
+
         diagnosisCategories.forEach(
                 (type, diagnosis) ->
                 {

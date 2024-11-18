@@ -351,7 +351,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                 .filter(identifier -> identifier.getSystem()
                         .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
                 .findFirst().orElse(null));
-        patientValidationResponse.setPatientStatus(relatedPerson.getIdentifier().stream()
+        patientDetail.setPatientStatus(relatedPerson.getIdentifier().stream()
                 .filter(identifier -> identifier.getSystem()
                         .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)).map(Identifier::getValue)
                 .findFirst().orElse(null));
@@ -367,17 +367,17 @@ public class RegistrationServiceImpl implements RegistrationService {
                     .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
                     ? identifier.getValue()
                     : Constants.EMPTY_STRING).findFirst().orElse(null);
-        patientValidationResponse.setProgramId(programId);
-        patientValidationResponse.setPatientDetails(patientDetail);
-        patientValidationResponse.setSiteName(siteName);
-        patientValidationResponse.setSiteFhirId(siteFhirId);
+        patientDetail.setProgramId(programId);
+        patientDetail.setSiteName(siteName);
+        patientDetail.setSiteFhirId(siteFhirId);
         RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setFhirId(patientValidationResponse.getSiteFhirId());
+        requestDTO.setFhirId(patientDetail.getSiteFhirId());
         HealthFacilityRequestDTO healthFacilityDTO =
                 adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
                         CommonUtil.getClient(), requestDTO);
-        patientValidationResponse.setDistrictId(healthFacilityDTO.getDistrict().getId().toString());
-        patientValidationResponse.setChiefdomId(healthFacilityDTO.getChiefdom().getId().toString());
+        patientDetail.setDistrictId(healthFacilityDTO.getDistrict().getId().toString());
+        patientDetail.setChiefdomId(healthFacilityDTO.getChiefdom().getId().toString());
+        patientValidationResponse.setPatientDetails(patientDetail);
     }
 
     /**

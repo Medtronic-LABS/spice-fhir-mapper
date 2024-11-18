@@ -14,16 +14,4 @@ public class PatientValidationResponseDTO {
     private String message;
 
     private BioDataDTO patientDetails = null;
-
-    private String patientStatus;
-
-    private String programId;
-
-    private String siteName;
-
-    private String siteFhirId;
-
-    private String districtId;
-
-    private String chiefdomId;
 }

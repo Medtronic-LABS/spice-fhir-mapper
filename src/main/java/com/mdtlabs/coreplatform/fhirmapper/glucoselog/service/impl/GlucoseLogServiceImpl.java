@@ -167,7 +167,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                 String.format(Constants.COUNT_PARAM, patientGlucoseLogRequestData.getLimit()),
                 Constants.AND, String.format(Constants.OFFSET_PARAM, patientGlucoseLogRequestData.getSkip()),
                 Constants.AND, String.format(Constants.COMPONENT_CODE_TEXT_PARAM,String.join(Constants.COMMA,
-                        MetaCodeConstants.HBA1c, MetaCodeConstants.BLOOD_GLUCOSE)));
+                        MetaCodeConstants.HBA1c, FhirConstants.FBS, FhirConstants.RBS)));
         Logger.logInfo("Constructed observation url for blood glucose : \n" + url);
         return url;
     }

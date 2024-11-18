@@ -344,7 +344,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 FhirConstants.LOCATION_IDENTIFIER_URL, provenanceDTO);
         if (!assessmentDTO.isOldRecord()) {
             Observation vitalSignsObservation = createVitalSignsObservation(bundle, relatedPerson,
-                    provenanceDTO);
+                    provenanceDTO, assessmentDTO);
             commonConverter.setObservationReference(vitalSignsObservation, patient, null);
             commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
                     FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
@@ -462,14 +462,17 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @return Converted FHIR Observation entity.
      */
     private Observation createVitalSignsObservation(Bundle bundle, RelatedPerson relatedPerson,
-                                                    ProvenanceDTO provenanceDTO) {
+                                                    ProvenanceDTO provenanceDTO, AssessmentDTO assessmentDTO) {
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
         vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
         vitalSignsDTO.setProvenanceDTO(provenanceDTO);
         vitalSignsDTO.setBpObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL));
-        vitalSignsDTO.setBgObservation(commonConverter
-                .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL));
+        if (Objects.nonNull(assessmentDTO.getGlucoseLog()) &&
+                Objects.nonNull(assessmentDTO.getGlucoseLog().getGlucoseValue())) {
+            vitalSignsDTO.setBgObservation(commonConverter
+                    .getObservationFromBundleByIdentifier(bundle, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL));
+        }
         vitalSignsDTO.setTemperatureObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.TEMPERATURE_IDENTIFIER_URL));
         vitalSignsDTO.setHeightObservation(commonConverter

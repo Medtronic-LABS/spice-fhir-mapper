@@ -161,7 +161,10 @@ public class LabourServiceImpl implements LabourService {
                     motherDTO.getEncounter().getProvenance());
             observation.addHasMember(new Reference(signsRef));
         }
-
+        if (!Objects.isNull(motherDTO.getNeonateOutcome())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.NEONATE_OUTCOME,
+                    motherDTO.getNeonateOutcome(), motherDTO.getEncounter().getPatientReference());
+        }
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setMemberId(motherDTO.getEncounter().getMemberId());
         requestDTO.setEncounterId(encounterId);

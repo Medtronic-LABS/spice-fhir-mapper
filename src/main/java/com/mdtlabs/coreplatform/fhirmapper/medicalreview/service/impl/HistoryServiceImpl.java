@@ -392,7 +392,10 @@ public class HistoryServiceImpl implements HistoryService {
         } else {
             requestDTO.setMotherId(medicalReviewHistory.getId());
             if (Objects.isNull(requestDTO.getChildId())) {
-                requestDTO.setChildId(getChildEncounterByMotherEncounterId(requestDTO.getMotherId()).getIdPart());
+                Encounter childEncounter = getChildEncounterByMotherEncounterId(requestDTO.getMotherId());
+                if (!Objects.isNull(childEncounter)) {
+                    requestDTO.setChildId(childEncounter.getIdPart());
+                }
             }
         }
         return medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(requestDTO.getMotherId(),

@@ -109,22 +109,21 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         fhirUtils.initiateCodesMap();
         if (Objects.nonNull(pncMedicalReviewDTO.getChild())) {
             HouseholdMemberDTO householdMemberDTO = createChild(pncMedicalReviewDTO.getPncMother().getEncounter().getHouseholdId(), pncMedicalReviewDTO.getChild());
-            pncMedicalReviewDTO.getPncChild().getEncounter().setPatientId(householdMemberDTO.getPatientId());
-            pncMedicalReviewDTO.getPncChild().getEncounter().setMemberId(householdMemberDTO.getId());
+            if (Objects.nonNull(pncMedicalReviewDTO.getPncChild())) {
+                pncMedicalReviewDTO.getPncChild().getEncounter().setPatientId(householdMemberDTO.getPatientId());
+                pncMedicalReviewDTO.getPncChild().getEncounter().setMemberId(householdMemberDTO.getId());
+            }
             pncMedicalReviewDTO.getPncMother().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
             if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
                 spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
             }
         }
-        if (!(pncMedicalReviewDTO.getPncMother().getEncounter().getPatientId()
-                .equals(pncMedicalReviewDTO.getPncChild().getEncounter().getPatientId()))) {
-            Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother());
+        Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother());
+        if (Objects.nonNull(pncMedicalReviewDTO.getPncChild())) {
             createPncChildReview(pncMedicalReviewDTO.getPncChild(),
                     pncMedicalReviewDTO.getPncMother().getId(), response);
-            return response;
-        } else {
-            throw new SpiceValidation(1012);
         }
+        return response;
     }
 
     /**
@@ -172,6 +171,11 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         Observation observation = fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getEncounter(),
                 Constants.MOTHER_ALIVE, Constants.PNC_MOTHER_MEDICAL_REVIEW);
         fhirAssessmentMapper.setValuesToObservation(observation, null, pncMedicalReviewDTO.getIsMotherAlive(), null);
+
+        if (!Objects.isNull(pncMedicalReviewDTO.getNeonateOutcome())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, pncMedicalReviewDTO.getEncounter(), Constants.NEONATE_OUTCOME,
+                    pncMedicalReviewDTO.getNeonateOutcome(), pncMedicalReviewDTO.getEncounter().getPatientReference());
+        }
 
         if (Objects.nonNull(pncMedicalReviewDTO.getLabourDTO())) {
             observation.addHasMember(new Reference(createLabourMedicalReview(pncMedicalReviewDTO, bundle)));
@@ -290,7 +294,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryStatus(),
                 Constants.DELIVERY_STATUS, observation.getComponent());
-        fhirAssessmentMapper.createObservationComponent(labourDTO.getNeonateOutcome(),
+        fhirAssessmentMapper.createObservationComponent(motherDTO.getNeonateOutcome(),
                 Constants.NEONATE_OUTCOME, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getNoOfNeoNates(),
                 Constants.NO_OF_NEONATES, observation.getComponent());
@@ -434,13 +438,18 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     public PncMedicalReviewDTO getPNCMedicalReviewDetails(String motherId, String childId, String motherPatientReference) {
         fhirUtils.initiateCodesMap();
         Bundle bundleMother = fhirAssessmentMapper.getEncounterDetails(motherId, Boolean.TRUE);
-        Bundle bundleChild = fhirAssessmentMapper.getEncounterDetails(childId, Boolean.TRUE);
+        Bundle bundleChild = null;
+        if (!Objects.isNull(childId)) {
+            bundleChild = fhirAssessmentMapper.getEncounterDetails(childId, Boolean.TRUE);
+        }
         PncMedicalReviewDTO pncMedicalReviewDTO = new PncMedicalReviewDTO();
         PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO = new PncMotherMedicalReviewDTO();
         PncChildMedicalReviewDTO pncChildMedicalReviewDTO = new PncChildMedicalReviewDTO();
         setPncMotherReviewDetails(bundleMother, pncMotherMedicalReviewDTO, motherId, motherPatientReference);
-        setPncChildReviewDetails(bundleChild, pncChildMedicalReviewDTO);
-        pncMedicalReviewDTO.setPncChild(pncChildMedicalReviewDTO);
+        if (!Objects.isNull(bundleChild)) {
+            setPncChildReviewDetails(bundleChild, pncChildMedicalReviewDTO);
+            pncMedicalReviewDTO.setPncChild(pncChildMedicalReviewDTO);
+        }
         pncMedicalReviewDTO.setPncMother(pncMotherMedicalReviewDTO);
         return pncMedicalReviewDTO;
     }

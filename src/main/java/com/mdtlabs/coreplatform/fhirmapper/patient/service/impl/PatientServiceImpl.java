@@ -444,6 +444,7 @@ public class PatientServiceImpl implements PatientService {
         pregnancyDetailsDTO.setDateOfDelivery(pregnancyInfo.get(memberId).getDateOfDelivery());
         pregnancyDetailsDTO.setNoOfNeonates(pregnancyInfo.get(memberId).getNoOfNeonates());
         pregnancyDetailsDTO.setNeonatePatientId(pregnancyInfo.get(memberId).getNeonatePatientId());
+        pregnancyDetailsDTO.setNeonatalOutcomes(pregnancyInfo.get(memberId).getNeonateOutcome());
         return pregnancyDetailsDTO;
     }
 
@@ -1233,6 +1234,9 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.NO_OF_NEONATES:
                             pregnancyInfo.setNoOfNeonates(observation.getValueIntegerType().getValue());
                             break;
+                        case Constants.NEONATE_OUTCOME:
+                            pregnancyInfo.setNeonateOutcome(observation.getValueStringType().getValue());
+                            break;
                         case Constants.NEONATE_PATIENT_ID:
                             pregnancyInfo.setNeonatePatientId(observation.getValueStringType().getValue());
                             break;
@@ -1635,7 +1639,7 @@ public class PatientServiceImpl implements PatientService {
                         List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
                                 Constants.NEONATE_PATIENT_ID) :
                         List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
-                                Constants.NEONATE_PATIENT_ID, Constants.DATE_OF_DELIVERY), bundle, requestDTO.getMemberId(),
+                                Constants.NEONATE_PATIENT_ID, Constants.DATE_OF_DELIVERY, Constants.NEONATE_OUTCOME), bundle, requestDTO.getMemberId(),
                 requestDTO.getProvenance());
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT));
         closeRmnchReferralTickets(requestDTO, bundle, null);
@@ -1659,9 +1663,8 @@ public class PatientServiceImpl implements PatientService {
      * @param bundle   Bundle object
      */
     public void closeAncDetails(Bundle bundle, RequestDTO requestDTO) {
-        fhirAssessmentMapper.updateVitalObservationsStatus(
-                List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
-                        Constants.PREGNANCY_ANC_MEDICAL_REVIEW), bundle, requestDTO.getMemberId(),
+        fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
+                                Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.NEONATE_OUTCOME), bundle, requestDTO.getMemberId(),
                 requestDTO.getProvenance());
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT));
         closeRmnchReferralTickets(requestDTO, bundle, null);

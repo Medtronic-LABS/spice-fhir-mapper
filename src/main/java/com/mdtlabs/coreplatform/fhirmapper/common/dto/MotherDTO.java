@@ -43,4 +43,6 @@ public class MotherDTO {
 
     private List<LabTestDTO> investigations;
 
+    private String neonateOutcome;
+
 }

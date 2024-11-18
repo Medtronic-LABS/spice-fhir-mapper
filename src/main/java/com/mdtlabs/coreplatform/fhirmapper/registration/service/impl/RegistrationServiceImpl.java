@@ -92,8 +92,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final DataSource dataSource;
     private AdminServiceApiInterface adminServiceApiInterface;
 
-    private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s";
-    private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s";
+    private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s&identifier=%s|%s";
+    private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s&identifier=%s|%s";
     private final String GET_PATIENT_BY_ID = "Patient?_id=%s";
     private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
     private final String GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE = "RelatedPerson?identifier=%s|%s";
@@ -431,7 +431,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private Patient createPatient(EnrollmentRequestDTO request, RelatedPerson member, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getPatientId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue()));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue(),
+                    FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()));
         }
@@ -475,7 +476,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private RelatedPerson createMember(EnrollmentRequestDTO request, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue()));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue(),
+                    FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()));
         }

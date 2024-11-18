@@ -140,9 +140,9 @@ public class ScreeningServiceImpl implements ScreeningService {
         BioDataDTO bioDataDTO = null;
         RelatedPerson duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
         if (Objects.nonNull(duplicateCheckResponse)) {
-            bioDataDTO = request.getBioData();
+            bioDataDTO = new BioDataDTO();
+            setValidatePatientResponse(duplicateCheckResponse, bioDataDTO);
             bioDataDTO.setDuplicatePatient(Boolean.TRUE);
-            setValidatePatientResponse(relatedPerson, bioDataDTO);
             return bioDataDTO;
         }
         String identifier = request.getBioData().getIdentityValue();

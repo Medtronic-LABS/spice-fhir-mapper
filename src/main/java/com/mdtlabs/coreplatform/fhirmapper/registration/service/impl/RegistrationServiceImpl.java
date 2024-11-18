@@ -436,8 +436,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()));
         }
         updateVirtualId(request);
+        Patient patient;
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
-            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+            patient = (Patient) bundle.getEntry().getFirst().getResource();
             if(patient.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
                 throw new Validation(4000);
             }
@@ -450,9 +451,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             member.setIdentifier(patient.getIdentifier());
             request.setPatientId(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
             request.setPatientReference(patient.getIdPart());
-            return patient;
         } else {
-            Patient patient = new Patient();
+            patient = new Patient();
             String uuid =  fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
@@ -460,8 +460,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             createCoverage(request, fullUrl, transcationBundle);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transcationBundle, request.getProvenance());
             request.setPatientId(url);
-            return patient;
         }
+        member.setIdentifier(patient.getIdentifier());
+        return patient;
     }
 
     /**

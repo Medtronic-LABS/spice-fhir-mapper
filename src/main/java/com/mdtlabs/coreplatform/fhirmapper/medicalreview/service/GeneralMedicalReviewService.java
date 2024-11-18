@@ -8,7 +8,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
@@ -93,23 +92,6 @@ public interface GeneralMedicalReviewService {
 
     /**
      * <p>
-     * Used to save the patient clinical note details based on the patient.
-     * <p/>
-     *
-     * @param request - Patient tracker id to get the patient status.
-     * @return {@link PatientStatusDTO} - Patient details
-     */
-    PsychologyDTO savePatientPsychology(PsychologyDTO request);
-
-     /**
-     * <p>
-     * Used to get the patient clinical note details based on the patient.
-     *  <p>
-     */
-    List<PsychologyDTO> getPatientPsychologyByRelatedPersonId(PsychologyDTO request);
-
-    /**
-     * <p>
      * Gets medical review count.
      * </p>
      *
@@ -127,11 +109,4 @@ public interface GeneralMedicalReviewService {
      * @return A {@link Boolean} object corresponds to the View update
      */
     Boolean updateViewCount(RequestDTO request);
-
-    /**
-     * <p>
-     * Used to remove the patient clinical note details based on the request.
-     *  <p>
-     */
-    PsychologyDTO removePsychologyDataById(PsychologyDTO request);
 }

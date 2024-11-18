@@ -112,7 +112,7 @@ public class FhirAssessmentMapper {
     public Patient setPatient(Patient patient, HouseholdMemberDTO householdMemberDTO, String userId) {
         Address address = new Address();
         address.setCity(householdMemberDTO.getVillage());
-        patient.setActive(true);
+        patient.setActive(Objects.isNull(householdMemberDTO.getIsActive()) || householdMemberDTO.getIsActive());
         patient.setBirthDate(householdMemberDTO.getDateOfBirth());
         ContactPoint contactPoint = new ContactPoint();
         contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);

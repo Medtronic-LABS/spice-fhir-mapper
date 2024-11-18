@@ -218,7 +218,7 @@ public class FhirMapper {
                 !Objects.isNull(member.getGender()) ? member.getGender().toLowerCase() : relatedPerson.getGender()
                         .toString()
                         .toLowerCase()));
-        relatedPerson.setActive(true);
+        relatedPerson.setActive(Objects.isNull(member.getIsActive()) || member.getIsActive());
         relatedPerson.setBirthDate(!Objects.isNull(member.getDateOfBirth())
                 ? member.getDateOfBirth() : relatedPerson.getBirthDate());
 

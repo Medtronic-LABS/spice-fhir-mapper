@@ -435,14 +435,14 @@ public class FhirMapper {
             device.addIdentifier().setSystem(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)
                     .setValue(householdRequestDTO.getHeadPhoneNumber());
             device.addIdentifier().setSystem(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)
-                    .setValue(getContactPointUse(householdRequestDTO.getHeadPhoneNumberCategory()).toString().toLowerCase());
+                    .setValue(getContactPointUse(householdRequestDTO.getHeadPhoneNumberCategory().toLowerCase()).toString().toLowerCase());
         } else {
             device.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)) {
                     identifier.setValue(householdRequestDTO.getHeadPhoneNumber());
                 }
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)) {
-                    identifier.setValue(getContactPointUse(householdRequestDTO.getHeadPhoneNumberCategory()).toString().toLowerCase());
+                    identifier.setValue(getContactPointUse(householdRequestDTO.getHeadPhoneNumberCategory().toLowerCase()).toString().toLowerCase());
                 }
             });
         }

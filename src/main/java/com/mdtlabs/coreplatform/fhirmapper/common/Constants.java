@@ -635,7 +635,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_OBSERVATION_BY_IDENTIFIER = "Observation?status=%s&identifier=%s&subject=%s";
     public static final String CODE_VALUE_PARAM = "value-quantity:missing=false";
     public static final String FHIR_RESOURCE_MEMBER = "RelatedPerson?";
-    public static final String NAME_AND_TELECOM_PARAM = "name:contains=%s&name:contains=%s&telecom=%s";
+    public static final String NAME_AND_TELECOM_PARAM = "name:contains=%s&name:contains=%s&telecom=%s&active=true";
+    public static final String ACTIVE_TRUE = "&active=true";
     public static final String GET_ENCOUNTER_BY_MEMBER_ID = "Encounter?identifier=%s|%s&participant=%s";
 
     // condition query

@@ -224,8 +224,10 @@ public class VitalSignsConverter {
         if (Objects.nonNull(bgObservation.getCode())) {
             existingGlucose.ifPresentOrElse(
                     component -> {
-                        component.setCode(bgObservation.getCode());
-                        component.setValue(bgObservation.getValueQuantity());
+                        if (Objects.nonNull(bgObservation.getValueQuantity().getValue())) {
+                            component.setCode(bgObservation.getCode());
+                            component.setValue(bgObservation.getValueQuantity());
+                        }
                     },
                     () -> {
                         Observation.ObservationComponentComponent newGlucoseomponent
@@ -239,8 +241,10 @@ public class VitalSignsConverter {
         if (Objects.nonNull(hba1cComponent)) {
             existingHba1c.ifPresentOrElse(
                     component -> {
-                        component.setCode(hba1cComponent.getCode());
-                        component.setValue(hba1cComponent.getValueQuantity());
+                        if (Objects.nonNull(hba1cComponent.getValueQuantity().getValue())) {
+                            component.setCode(hba1cComponent.getCode());
+                            component.setValue(hba1cComponent.getValueQuantity());
+                        }
                     },
                     () -> {
                         Observation.ObservationComponentComponent newHba1cComponent

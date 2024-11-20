@@ -249,10 +249,12 @@ public class ScreeningServiceImpl implements ScreeningService {
             request.getBioData().setMemberReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON)) ? responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst() : null);
             request.getBioData().setPatientReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.PATIENT)) ? responseWithFhirIds.get(FhirConstants.PATIENT).getFirst() : null);
         }
-        List<Identifier> patientIdentifiers = patient.getIdentifier().stream().filter(
-                identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();
-        if (!patientIdentifiers.isEmpty()) {
-            request.getBioData().setPatientStatus(patientIdentifiers.stream().findFirst().get().getValue());
+        if (Objects.nonNull(patient)) {
+            List<Identifier> patientIdentifiers = patient.getIdentifier().stream().filter(
+                    identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();
+            if (!patientIdentifiers.isEmpty()) {
+                request.getBioData().setPatientStatus(patientIdentifiers.stream().findFirst().get().getValue());
+            }
         }
         List<Identifier> relatedPersonIdentifiers = relatedPerson.getIdentifier().stream().filter(
                 identifier -> identifier.getSystem().contains(FhirConstants.PATIENT_STATUS)).toList();

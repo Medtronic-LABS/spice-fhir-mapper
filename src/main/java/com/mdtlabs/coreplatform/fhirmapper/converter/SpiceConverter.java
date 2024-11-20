@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Coding;
@@ -19,6 +18,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -29,6 +29,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
 
@@ -384,6 +385,35 @@ public class SpiceConverter {
      */
     private void setPulse(BpLogDetailsDTO bpLogDetailsDTO, Quantity quantity) {
         bpLogDetailsDTO.setPulse(quantity.getValue().toString());
+    }
+
+    /**
+     * <p>
+     * Set patient bio details using FHIR RelatedPerson
+     * and patient assessment details.
+     * </p>
+     *
+     * @param relatedPerson  The FHIR Quantity entity.
+     * @param assessmentDTO  The patient assessment details DTO.
+     *
+     */
+    public void setPatientBioDetails(RelatedPerson relatedPerson, AssessmentDTO assessmentDTO) {
+        BioMetricsDTO bioMetricsDTO = assessmentDTO.getBioMetrics();
+        BioDataDTO bioDataDTO = assessmentDTO.getBioData();
+
+        if (Objects.isNull(bioMetricsDTO)) {
+            bioMetricsDTO = new BioMetricsDTO();
+        }
+        if (Objects.isNull(bioDataDTO)) {
+            bioDataDTO = new BioDataDTO();
+        }
+        setBioDataDetails(relatedPerson, bioMetricsDTO, bioDataDTO);
+        if (!relatedPerson.getName().getFirst().getPrefix().isEmpty()) {
+            bioDataDTO.setInitial(relatedPerson.getName().getFirst()
+                    .getPrefix().getFirst().getValue());
+        }
+        assessmentDTO.setBioMetrics(bioMetricsDTO);
+        assessmentDTO.setBioData(bioDataDTO);
     }
 
     /**

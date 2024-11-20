@@ -20,6 +20,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -66,48 +67,29 @@ import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
-import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
@@ -153,6 +135,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final PatientConverter patientConverter;
     private final PregnancyConverter pregnancyConverter;
     private final SymptomConverter symptomConverter;
+    private final SpiceConverter spiceConverter;
     private final ComplianceConverter complianceConverter;
     private final VitalSignsConverter vitalSignsConverter;
     private final PatientTreatmentPlanService patientTreatmentPlanService;
@@ -165,7 +148,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                                  PatientConverter patientConverter, PregnancyConverter pregnancyConverter,
                                  SymptomConverter symptomConverter, ComplianceConverter complianceConverter,
                                  PatientTreatmentPlanService patientTreatmentPlanService,
-                                 SpiceServiceApiInterface spiceServiceApiInterface) {
+                                 SpiceServiceApiInterface spiceServiceApiInterface, SpiceConverter spiceConverter) {
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -184,6 +167,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         this.complianceConverter = complianceConverter;
         this.patientTreatmentPlanService = patientTreatmentPlanService;
         this.spiceServiceApiInterface = spiceServiceApiInterface;
+        this.spiceConverter = spiceConverter;
     }
 
 
@@ -248,7 +232,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirUtils.initiateCodesMap();
         Patient patient = null;
         if (Objects.isNull(assessmentDTO.getPatientReference())) {
-            patient = createPatient(assessmentDTO, patient);
+            patient = createPatient(assessmentDTO, patient, relatedPerson);
             relatedPerson.setPatient(new Reference(StringUtil.concatString(ResourceType.Patient.toString(),
                     Constants.FORWARD_SLASH, FhirConstants.PATIENT_IDENTIFIER_URL)));
         } else {
@@ -704,13 +688,15 @@ public class AssessmentServiceImpl implements AssessmentService {
      * screening log details
      *
      * @param assessmentDTO    The screening log details
-     * @param patient      The FHIR Patient entity
+     * @param patient          The FHIR Patient entity
+     * @param relatedPerson    The FHIR Related Person entity
      *
      * @return {@link Observation} Converted FHIR Observation entity.
      */
-    private Patient createPatient(AssessmentDTO assessmentDTO, Patient patient) {
+    private Patient createPatient(AssessmentDTO assessmentDTO, Patient patient, RelatedPerson relatedPerson) {
+        spiceConverter.setPatientBioDetails(relatedPerson, assessmentDTO);
         patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
-                assessmentDTO.getBioMetrics(), assessmentDTO.getDateOfBirth());
+                assessmentDTO.getBioMetrics(), assessmentDTO.getBioMetrics().getDateOfBirth());
         patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                 .setValue(FhirConstants.ASSESSED);
         patient.setManagingOrganization(new

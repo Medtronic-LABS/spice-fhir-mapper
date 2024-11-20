@@ -280,7 +280,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                         assessmentDTO.getAssessmentOrganizationId())));   //orgId
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
-                .setValue(assessmentDTO.getAssessmentType());
+                .setValue((Objects.nonNull(assessmentDTO.getType()) && assessmentDTO.getType().equals(Constants.MEDICAL_REVIEW)) ?
+                        Constants.MEDICAL_REVIEW :
+                        Constants.ASSESSMENT);
 
         Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
         Observation glucoseLogObservation = createGlucoseLogObservation(assessmentDTO, encounter);

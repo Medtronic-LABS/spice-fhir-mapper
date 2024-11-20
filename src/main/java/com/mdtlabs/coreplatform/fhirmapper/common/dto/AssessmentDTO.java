@@ -114,6 +114,8 @@ public class AssessmentDTO {
 
     private Date nextBgAssessmentDate;
 
+    private String type;
+
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && !Objects.equals(Constants.LOW, this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);

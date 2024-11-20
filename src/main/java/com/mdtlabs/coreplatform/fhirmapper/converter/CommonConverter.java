@@ -380,8 +380,11 @@ public class CommonConverter {
         if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
             observation.setSubject(new Reference(
                     String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+            observation.addPerformer(new Reference(
+                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
         } else if (Objects.nonNull(patient)) {
             observation.setSubject(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
+            observation.addPerformer(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
         }
         if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
             observation.addPerformer(new Reference(
@@ -1221,6 +1224,30 @@ public class CommonConverter {
             identifier.setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL);
             identifier.setValue(riskLevel);
             patient.addIdentifier(identifier);
+        }
+    }
+
+    /**
+     * Updates the risk level of a patient. If the patient already has a risk level identifier, it updates the value.
+     * Otherwise, it adds a new identifier with the given risk level.
+     *
+     * @param riskLevel The new risk level to be set for the patient.
+     * @param relatedPerson The Patient object whose risk level needs to be updated.
+     */
+    public void updateRiskLevel(String riskLevel, RelatedPerson relatedPerson) {
+        boolean hasRiskIdentifier = false;
+        List<Identifier> identifiers = relatedPerson.getIdentifier();
+        for (Identifier identifier : identifiers) {
+            if (FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL.equals(identifier.getSystem())) {
+                identifier.setValue(riskLevel);
+                hasRiskIdentifier = true;
+            }
+        }
+        if (!hasRiskIdentifier) {
+            Identifier identifier = new Identifier();
+            identifier.setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL);
+            identifier.setValue(riskLevel);
+            relatedPerson.addIdentifier(identifier);
         }
     }
 }

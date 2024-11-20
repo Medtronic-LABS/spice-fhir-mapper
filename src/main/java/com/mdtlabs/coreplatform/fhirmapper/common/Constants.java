@@ -416,6 +416,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String TOMORROW = "tomorrow";
     public static final String FHIR_SEARCH_DATE_FORMAT = "yyyy-MM-dd";
     public static final int ONE = 1;
+    public static final int NEGATIVE_ONE = -1;
     public static final int FIVE = 5;
     public static final int TEN = 10;
     public static final String NOT_APPLICABLE = "N/A";
@@ -506,6 +507,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
     public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true";
     public static final String PAGINATE_PARAMS = "_count=%s&_getpagesoffset=%s";
+    public static final String LAST_UPDATED_DESC_SORT = "&_sort=-_lastUpdated";
     public static final String FILTER_PARAM = "_filter=";
     public static final String IDENTIFIER_EQ_FILTER = "identifier eq %s|%s";
     public static final String IDENTIFIER_NE_FILTER = "identifier ne %s|%s";
@@ -771,6 +773,18 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_PATIENT_REFERRED = "is-patient-referred";
     public static final String SP_LIST_PATIENT_REGISTRATION = "list-patient-type-registration";
     public static final String SP_ORGANIZATION = "organization";
+    public static final String FILTER_RED_RISK = "&risk-level=High";
+    public static final String FILTER_CVD_RISK_LEVEL = "&_has:Observation:patient:cvd-risk=";
+    public static final String FILTER_ASSESSMENT_DATE = "&_has:Appointment:patient:next-bp-assessment-date=eq";
+    public static final String FILTER_MEDICAL_REVIEW_DATE = "&_has:Appointment:patient:next-medical-review-date=eq";
+    public static final String SORT_HIGH_LOW_BG = "&_sort=patient.risk-level,-blood-glucose,-_lastUpdated";
+    public static final String SORT_HIGH_LOW_BP = "&_sort=patient.risk-level,-average-systolic,-_lastUpdated";
+    public static final String SORT_ASSESSMENT_DATE = "&_sort=patient.risk-level,-next-bp-assessment-date,-_lastUpdated";
+    public static final String SORT_MEDICAL_REVIEW_DATE = "&_sort=patient.risk-level,-next-medical-review-date,-_lastUpdated";
+    public static final String SORT_RED_RISK = "&_sort=risk-level,-_lastUpdated";
+    public static final String SORT_RED_RISK_PATIENT_LINK = "&_sort=patient.risk-level,-_lastUpdated";
+    public static final String INCLUDE_APPOINTMENT_PATIENT = "&_include=Appointment:patient";
+    public static final String INCLUDE_OBSERVATION_PATIENT = "&_include=Observation:patient";
     public static final String SP_VALIDITY_PERIOD = "validity-period";
     public static final String ACCURATE = "accurate";
     public static final String CO = "co";

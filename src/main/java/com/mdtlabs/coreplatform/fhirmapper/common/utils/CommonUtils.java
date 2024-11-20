@@ -6,10 +6,14 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 
 
 /**
@@ -87,6 +91,29 @@ public class CommonUtils {
         datesMap.put(Constants.TOMORROW_END_DATE, zonedDateTimeUTC.format(formatter));
 
         return datesMap;
+    }
+
+    /**
+     * Retrieves the start and end dates for today, yesterday, and tomorrow in the user's time zone.
+     *
+     * @return a map containing the start and end dates for today, yesterday, and tomorrow in the user's time zone
+     */
+    public static Map<String, String> getDatesUsingUserTimezone() {
+        Map<String, String> dateFilter = new HashMap<>();
+        String userTimezone = UserContextHolder.getUserDto().getTimezone().getOffset();
+        dateFilter.put(Constants.TODAY_START_DATE,
+                DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.FALSE));
+        dateFilter.put(Constants.TODAY_END_DATE,
+                DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.TRUE));
+        dateFilter.put(Constants.YESTERDAY_START_DATE,
+                DateUtil.getUserTimezoneTime(userTimezone, Constants.ONE, Boolean.FALSE));
+        dateFilter.put(Constants.YESTERDAY_END_DATE,
+                DateUtil.getUserTimezoneTime(userTimezone, Constants.ONE, Boolean.TRUE));
+        dateFilter.put(Constants.TOMORROW_START_DATE,
+                DateUtil.getUserTimezoneTime(userTimezone, Constants.NEGATIVE_ONE, Boolean.FALSE));
+        dateFilter.put(Constants.TOMORROW_END_DATE,
+                DateUtil.getUserTimezoneTime(userTimezone, Constants.NEGATIVE_ONE, Boolean.TRUE));
+        return dateFilter;
     }
 
 

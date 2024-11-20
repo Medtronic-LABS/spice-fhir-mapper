@@ -400,6 +400,15 @@ public class PatientConverter {
                         .setValue(request.getHealthFacilityFhirId()));
             }
         }
+        if (Objects.nonNull(request.getBioData().getProgram())) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL).setValue(
+                        String.valueOf(request.getBioData().getProgram().getId()));
+            } else {
+                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)
+                        .setValue(String.valueOf(request.getBioData().getProgram().getId()))));
+            }
+        }
     }
     /**
      * Creates Contact point where patients telecom details added.

@@ -659,7 +659,7 @@ public class HistoryServiceImpl implements HistoryService {
                 List<PhysicalExamDTO> physicalExamDTOS = new ArrayList<>();
                 PhysicalExamDTO physicalExamDTO = new PhysicalExamDTO();
                 physicalExamDTO.setPhysicalExaminations(getComponentValuesFromObservation(observation));
-                physicalExamDTO.setPhysicalExaminationsNote(String.valueOf(notes));
+                physicalExamDTO.setPhysicalExaminationsNote(Objects.nonNull(notes.get()) ? String.valueOf(notes.get()) : null);
                 physicalExamDTOS.add(physicalExamDTO);
                 response.getMedicalReview().getPhysicalExams().addAll(physicalExamDTOS);
             }

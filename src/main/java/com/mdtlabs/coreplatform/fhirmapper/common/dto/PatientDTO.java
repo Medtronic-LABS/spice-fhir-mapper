@@ -22,6 +22,8 @@ public class PatientDTO {
 
     private String name;
 
+    private String nationalId;
+
     private Date birthDate;
 
     private String patientId;
@@ -39,6 +41,8 @@ public class PatientDTO {
     private Long age;
 
     private String Performer;
+
+    private String memberReference;
 
     private String memberId;
 

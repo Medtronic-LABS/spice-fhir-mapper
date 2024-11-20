@@ -29,6 +29,8 @@ public class PatientDetailsDTO {
 
     private String patientId;
 
+    private String nationalId;
+
     private String gender;
 
     private String village;

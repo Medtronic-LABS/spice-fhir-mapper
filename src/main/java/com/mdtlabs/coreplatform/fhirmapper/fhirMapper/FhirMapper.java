@@ -34,6 +34,7 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -46,6 +47,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import org.springframework.util.CollectionUtils;
 
 /**
  * <p>
@@ -503,12 +505,24 @@ public class FhirMapper {
                     patientDTO.setVillageId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
                     patientDTO.setMotherPatientId(identifier.getValue());
+                } else if (identifier.getSystem().contains(Constants.SP_NATIONAL_ID)) {
+                    patientDTO.setNationalId(identifier.getValue());
                 }
             });
         }
         if (null != patient.getAddress() && null != patient.getAddress().getFirst()
                 && null != patient.getAddress().getFirst().getCity()) {
             patientDTO.setVillage(patient.getAddress().getFirst().getCity());
+        }
+
+        if (!CollectionUtils.isEmpty(patient.getLink())) {
+            patient.getLink().forEach(link -> {
+                if (Objects.nonNull(link.getOther()) && StringUtils.isNotBlank(link.getOther().getReference())) {
+                    if (link.getOther().getReference().contains(ResourceType.RelatedPerson.name())) {
+                        patientDTO.setMemberReference(link.getOther().getReference().split("/")[1]);
+                    }
+                }
+            });
         }
         setPregnancyExtension(patient, patientDTO);
         return patientDTO;

@@ -218,6 +218,9 @@ public class SearchPersonDetailsConverter {
                         if (FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL.equals(identifier.getSystem())) {
                             patientDetailsDTO.setProgramId(identifier.getValue());
                         }
+                        if (FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem())) {
+                            patientDetailsDTO.setNationalId(identifier.getValue());
+                        }
                     });
             patientDetailsDTO.setPatientId(searchPersonDetailsDTO.getPatient().getIdPart());
             searchPersonDetailsDTO.getPatient().getIdentifier().stream()

@@ -279,10 +279,12 @@ public class AssessmentServiceImpl implements AssessmentService {
         encounter.setServiceProvider(new Reference(
                 StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                         assessmentDTO.getAssessmentOrganizationId())));   //orgId
-        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
-                .setValue((Objects.nonNull(assessmentDTO.getType()) && assessmentDTO.getType().equals(Constants.MEDICAL_REVIEW)) ?
-                        Constants.MEDICAL_REVIEW :
-                        Constants.ASSESSMENT);
+        if ((Objects.nonNull(assessmentDTO.getType()) && assessmentDTO.getType().equals(Constants.MEDICAL_REVIEW))) {
+            encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW);
+        } else {
+            encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ASSESSMENT);
+            assessmentDTO.setType(Constants.ASSESSMENT);
+        }
 
         Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
         Observation glucoseLogObservation = createGlucoseLogObservation(assessmentDTO, encounter);
@@ -2051,7 +2053,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Date nextBgDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
                 treatmentPlanDTO.setNextBgAssessmentDate(nextBgDate);
             }
-        } else if (Constants.ASSESSMENT.equals(assessmentDto.getAssessmentType()) && StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel())) {
+        } else if (Constants.ASSESSMENT.equals(assessmentDto.getType()) && StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel())) {
             boolean isPregnancyAnc = Objects.isNull(assessmentDto.getPregnancyAnc()) ? false : true;
             treatmentPlanDTO.setBGDefaultFrequency((!Objects.isNull(assessmentDto.getGlucoseLog()) &&
                     !Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())));

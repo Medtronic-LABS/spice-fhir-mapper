@@ -1995,11 +1995,14 @@ public class PatientServiceImpl implements PatientService {
                             Constants.EQUAL_SYMBOL, Constants.ENROLLED);
                 }
             }
-            url = addFilterInURL(url, requestDTO);
+            if (Objects.nonNull(requestDTO.getFilter())) {
+                url = addFilterInURL(url, requestDTO);
+            }
         }
         url = url.replace(Constants.SEARCH_TEXT_FILL_UP, StringUtil.concatString(Constants.DOUBLE_QUOTE,
                 requestDTO.getSearchText(), Constants.DOUBLE_QUOTE));
-        if (!Constants.INVESTIGATION.equalsIgnoreCase(requestDTO.getType())) {
+        if (!Constants.INVESTIGATION.equalsIgnoreCase(requestDTO.getType())
+                && !Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.RelatedPerson.toString())
                     .replace(RelatedPerson.SP_PATIENT, Constants.SP_RELATED_PERSON);
         }

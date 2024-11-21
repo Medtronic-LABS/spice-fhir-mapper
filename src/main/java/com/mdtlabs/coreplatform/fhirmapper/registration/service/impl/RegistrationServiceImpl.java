@@ -457,7 +457,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             String uuid =  fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
-            patientConverter.mapPatient(patient, member, request, "FROM_CREATE_PATIENT");
+            patientConverter.mapPatient(patient, member, request, Constants.PATIENT_CREATION_TYPE);
             createCoverage(request, fullUrl, transcationBundle);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transcationBundle, request.getProvenance());
             request.setPatientId(url);

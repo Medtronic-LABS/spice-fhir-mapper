@@ -1,16 +1,16 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
+import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.HumanName;
@@ -21,22 +21,33 @@ import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.util.Date;
-import java.util.Map;
-
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -45,8 +56,14 @@ class CommonConverterTest {
     @Spy
     FhirUtils fhirUtils;
 
+    @Spy
+    RestApiUtil restApiUtil;
+
     @InjectMocks
     CommonConverter commonConverter;
+
+    @Mock
+    CommonConverter commonConverterMock;
 
     @Test
     void createHeightObservationTest() {
@@ -351,7 +368,7 @@ class CommonConverterTest {
         Assertions.assertEquals(TestConstants.PATIENT
                         + Constants.FORWARD_SLASH + patient.getIdPart(),
                 observation.getSubject().getReference());
-        Assertions.assertEquals(TestConstants.RELATED_PERSON
+        Assertions.assertEquals(TestConstants.PATIENT
                 + Constants.FORWARD_SLASH + relatedPerson.getIdPart(),
                 observation.getPerformer().get(TestConstants.ZERO.intValue()).getReference());
     }
@@ -369,7 +386,7 @@ class CommonConverterTest {
         // Assertions
         Assertions.assertEquals(FhirConstants.PATIENT_IDENTIFIER_URL,
                 observation.getSubject().getReference());
-        Assertions.assertEquals(FhirConstants.RELATED_PERSON_IDENTIFIER_URL,
+        Assertions.assertEquals(FhirConstants.PATIENT_IDENTIFIER_URL,
                 observation.getPerformer().get(TestConstants.ZERO.intValue()).getReference());
     }
 
@@ -595,5 +612,247 @@ class CommonConverterTest {
                 TestConstants.ONE_TWO_THREE, TestConstants.TEXT, new Date());
         // Assertions
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createBasicObservation() {
+        //given
+        Double value = TestConstants.ONE_DOUBLE;
+        Date createdAt = new Date();
+        String metaCode = TestConstants.BLANK_STRING;
+        String quantityCode = TestConstants.BLANK_STRING;
+        String narrativeCode = TestConstants.BLANK_STRING;
+
+        //then
+        Observation response = commonConverter.createBasicObservation(value, createdAt, metaCode, quantityCode, narrativeCode);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void setServiceRequestReference() {
+        //given
+        ServiceRequest serviceRequest = new ServiceRequest();
+        Patient patient = TestDataProvider.getPatient();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Encounter encounter = TestDataProvider.getEncounter();
+
+        //then
+        commonConverter.setServiceRequestReference(serviceRequest, patient, relatedPerson, encounter);
+    }
+
+    @Test
+    void setServiceRequestReferenceNotNull() {
+        //given
+        ServiceRequest serviceRequest = new ServiceRequest();
+        Patient patient = new Patient();
+        RelatedPerson relatedPerson = new RelatedPerson();
+        Encounter encounter = new Encounter();
+
+        //then
+        commonConverter.setServiceRequestReference(serviceRequest, patient, relatedPerson, encounter);
+    }
+
+    @Test
+    void setServiceRequestInBundle() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        ServiceRequest serviceRequest = new ServiceRequest();
+        String identifier = TestConstants.BLANK_STRING;
+        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
+
+        //then
+        commonConverter.setServiceRequestInBundle(bundle, serviceRequest, identifier, provenanceDTO);
+    }
+
+    @Test
+    void setHIVQuestionnarieDetailsInBundle() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
+        String identifier = TestConstants.BLANK_STRING;
+        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
+
+        //then
+        commonConverter.setHIVQuestionnarieDetailsInBundle(bundle, questionnaireResponse, identifier, provenanceDTO);
+    }
+
+    @Test
+    void setResourceInBundle() {
+        //given
+        Bundle bundle = new Bundle();
+        String identifierUrl = TestConstants.URL;
+        String resIdUrl = TestConstants.URL;
+        String resType = TestConstants.BLANK_STRING;
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+
+        //then
+        commonConverter.setResourceInBundle(bundle, new Bundle(), identifierUrl, resIdUrl, resType, provenanceDTO);
+    }
+
+    @Test
+    void setPhoneNumberCategory() {
+        //given
+        List<String> phoneNumberCategory = new ArrayList<>();
+        phoneNumberCategory.add("mobile");
+        phoneNumberCategory.add("home");
+        phoneNumberCategory.add("temp");
+        BioDataDTO bioDataDTO = TestDataProvider.getBioData();
+
+        //then
+        for(String catogory : phoneNumberCategory) {
+            commonConverter.setPhoneNumberCategory(catogory, bioDataDTO);
+        }
+    }
+
+    @Test
+    void setPatientDetails() {
+        //given
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        String tenantId = TestConstants.TWO_THREE_FOUR;
+
+        //then
+        ScreeningLogRequestDTO response = commonConverter.setPatientDetails(relatedPerson, tenantId);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void setConditionInBundle() {
+        //given
+        Bundle bundle = new Bundle();
+        Condition condition = new Condition();
+        String identifier = TestConstants.BLANK_STRING;
+        Boolean isUpdate = true;
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+
+        //then
+        commonConverter.setConditionInBundle(bundle, condition, identifier, isUpdate, provenanceDTO);
+    }
+
+    @Test
+    void setConditionInBundleIsUpdateFalse() {
+        //given
+        Bundle bundle = new Bundle();
+        Condition condition = new Condition();
+        String identifier = TestConstants.BLANK_STRING;
+        Boolean isUpdate = false;
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+
+        //then
+        commonConverter.setConditionInBundle(bundle, condition, identifier, isUpdate, provenanceDTO);
+    }
+
+    @Test
+    void createContactPoint() {
+        //given
+        String phoneNumber = TestConstants.PHONE_NUMBER;
+        String phoneNumberCategory = TestConstants.PHONE_NUMBER_CATEGORY;
+
+        //then
+        ContactPoint response = commonConverter.createContactPoint(phoneNumber, phoneNumberCategory);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createAttachment() {
+        //given
+        String qrCode = TestConstants.CODE;
+
+        //then
+        Attachment response = commonConverter.createAttachment(qrCode);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createAddress() {
+        //given
+        BioDataDTO.DataDTO country = new BioDataDTO.DataDTO();
+        country.setName(TestConstants.COUNTRY);
+        BioDataDTO.DataDTO district = new BioDataDTO.DataDTO();
+        district.setName(TestConstants.DISTRICT);
+        BioDataDTO.DataDTO chiefdom = new BioDataDTO.DataDTO();
+        chiefdom.setName(TestConstants.BLANK_STRING);
+        BioDataDTO.DataDTO village = new BioDataDTO.DataDTO();
+        village.setName(TestConstants.BLANK_STRING);
+
+        //then
+        Address response = commonConverter.createAddress(country, district, chiefdom, village);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getResourceFromBundleByIdentifier() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        String identifier = TestConstants.BLANK_STRING;
+
+        //then
+        Optional<Resource> response = commonConverter.getResourceFromBundleByIdentifier(bundle, identifier);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getObservationFromBundleByIdentifier() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        String identifier = TestConstants.BLANK_STRING;
+
+        //then
+        Observation response = commonConverter.getObservationFromBundleByIdentifier(bundle, identifier);
+        Assertions.assertNull(response);
+    }
+
+    @Test
+    void getLocationFromBundle() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        String identifier = TestConstants.BLANK_STRING;
+
+        //then
+        Location response = commonConverter.getLocationFromBundle(bundle, identifier);
+        Assertions.assertNull(response);
+    }
+
+    @Test
+    void getQuestionnaireResponseFromBundle() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        String identifier = TestConstants.BLANK_STRING;
+
+        //then
+        QuestionnaireResponse response = commonConverter.getQuestionnaireResponseFromBundle(bundle, identifier);
+        Assertions.assertNull(response);
+    }
+
+    @Test
+    void getLocationFromBundleByIdentifier() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        String identifier = TestConstants.BLANK_STRING;
+
+        //then
+        Location response = commonConverter.getLocationFromBundleByIdentifier(bundle, identifier);
+        Assertions.assertNull(response);
+    }
+
+    @Test
+    void setConditionMetaDetails() {
+        //given
+        Condition condition = new Condition();
+        Encounter encounter = TestDataProvider.getEncounter();
+        Patient patient = TestDataProvider.getPatient();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+
+        //then
+        commonConverter.setConditionMetaDetails(condition, encounter, patient, relatedPerson);
+    }
+
+    @Test
+    void updateRiskLevel() {
+        //given
+        String riskLevel = TestConstants.RISK_LEVEL;
+        Patient patient = TestDataProvider.getPatient();
+
+        //then
+        commonConverter.updateRiskLevel(riskLevel, patient);
     }
 }

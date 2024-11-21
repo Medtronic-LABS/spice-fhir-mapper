@@ -1,8 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import java.util.Date;
 
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
@@ -17,10 +15,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.util.Date;
-
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -74,5 +75,19 @@ class EncounterConverterTest {
 
         // Assertions
         Assertions.assertNotEquals(0, encounter.getClassHistory().size());
+    }
+
+    @Test
+    void createEncounter() {
+        //given
+        String patientReference = TestConstants.PATIENT_REFERENCE;
+        String memberReference = TestConstants.PATIENT_REFERENCE;
+        String systemeUrl = TestConstants.URL;
+        String value = TestConstants.STRING_VALUE;
+        ProvenanceDTO provenance = TestDataProvider.getProvenance();
+
+        //then
+        Encounter response = encounterConverter.createEncounter(patientReference, memberReference, systemeUrl, value, provenance);
+        Assertions.assertNotNull(response);
     }
 }

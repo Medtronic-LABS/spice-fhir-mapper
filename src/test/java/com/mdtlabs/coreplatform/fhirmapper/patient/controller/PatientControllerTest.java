@@ -1,9 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Patient;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,23 +17,27 @@ import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 /**
@@ -52,6 +58,9 @@ class PatientControllerTest {
 
     @Mock
     PatientService patientService;
+
+    @Mock
+    private FhirMapper fhirMapper;
 
     @Test
     void createPatientByPatientId() {
@@ -247,6 +256,100 @@ class PatientControllerTest {
         //then
         enrollmentResponseDto = patientController.updatePatient(enrollmentRequestDto);
         Assertions.assertNotNull(enrollmentResponseDto);
+    }
+
+    @Test
+    void deletePatientByPatientId() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        doNothing().when(patientService).deletePatientByPatientId(requestDTO);
+
+        //then
+        patientController.deletePatientByPatientId(requestDTO);
+        verify(patientService).deletePatientByPatientId(requestDTO);
+    }
+
+    @Test
+    void searchPatientDetails() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(patientService.searchPatientDetails(requestDTO)).thenReturn(new PatientDetailsDTO());
+
+        //then
+        PatientDetailsDTO response = patientController.searchPatientDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void searchPatients() {
+        //given
+        PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+
+        //when
+        when(patientService.searchPatient(patientRequestDTO)).thenReturn(new HashMap<>());
+
+        //then
+        Map<String, Object> response = patientController.searchPatients(patientRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createPregnancyDetails() {
+        //given
+        PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+
+        //when
+        when(patientService.createPregnancyDetails(pregnancyDetailsDTO)).thenReturn(new PregnancyDetailsDTO());
+
+        //then
+        PregnancyDetailsDTO response = patientController.createPregnancyDetails(pregnancyDetailsDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPregnancyDetails() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(patientService.getPregnancyDetails(requestDTO)).thenReturn(new PregnancyDetailsDTO());
+
+        //then
+        PregnancyDetailsDTO response = patientController.getPregnancyDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPatientDiagnosisDetails() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(patientService.getPatientDiagnosisDetails(requestDTO, Boolean.FALSE)).thenReturn(new ConfirmDiagnosisDTO());
+
+        //then
+        ConfirmDiagnosisDTO response = patientController.getPatientDiagnosisDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPatientById() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        Patient patient = TestDataProvider.getPatient();
+        Bundle bundle = new Bundle();
+        bundle.setEntry(TestDataProvider.getRelatedPersonBundle().getEntry());
+
+        //when
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientId())).thenReturn(bundle);
+        when(fhirMapper.toPatient(patient, new PatientDTO())).thenReturn(new PatientDTO());
+
+        //then
+        PatientDTO response = patientController.getPatientById(requestDTO);
     }
 
 }

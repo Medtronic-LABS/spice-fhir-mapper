@@ -1,0 +1,114 @@
+package com.mdtlabs.coreplatform.fhirmapper.patienttransfer.service.impl;
+
+import java.util.Map;
+
+import org.hl7.fhir.r4.model.Bundle;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class PatientTransferServiceImplTest {
+
+    @InjectMocks
+    private PatientTransferServiceImpl patientTransferService;
+
+    @Mock
+    private PatientService patientService;
+
+    @Mock
+    private FhirUtils fhirUtils;
+
+    @Mock
+    private RestApiUtil restApiUtil;
+
+    @Test
+    void validatePatientTransferAndIdNull() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //then
+        assertThrows(DataNotAcceptableException.class, () -> patientTransferService.validatePatientTransfer(requestDTO));
+    }
+
+    @Test
+    void validatePatientTransferAndEntryIsEmpty() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+
+        //then
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(new Bundle());
+
+        //then
+        assertThrows(DataNotAcceptableException.class, () -> patientTransferService.validatePatientTransfer(requestDTO));
+    }
+
+    @Test
+    void validatePatientTransferAndPatientIsNull() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        Bundle bundle = TestDataProvider.getRelatedPersonBundle();
+        bundle.getEntry().getFirst().setResource(null);
+
+        //then
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(bundle);
+
+        //then
+        assertThrows(DataNotAcceptableException.class, () -> patientTransferService.validatePatientTransfer(requestDTO));
+    }
+
+    @Test
+    void validatePatientTransfer() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+
+        //then
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+
+        //when
+        Map<String, String> response = patientTransferService.validatePatientTransfer(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updatePatientRecordsAndIdNull() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+
+        //then
+        assertThrows(DataNotAcceptableException.class, () -> patientTransferService.updatePatientRecords(requestDTO));
+    }
+
+    @Test
+    void updatePatientRecords() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+
+        //when
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+
+        //then
+        patientTransferService.updatePatientRecords(requestDTO);
+    }
+}

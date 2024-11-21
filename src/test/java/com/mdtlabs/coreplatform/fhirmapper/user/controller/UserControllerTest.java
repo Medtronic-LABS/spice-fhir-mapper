@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.user.controller;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
@@ -113,5 +114,33 @@ class UserControllerTest {
         //then
         userController.deleteUsers(List.of(TestConstants.UNIQUE_ID));
         verify(userService).deleteUsers(List.of(TestConstants.UNIQUE_ID));
+    }
+
+    @Test
+    void activateDeactivateUsers() {
+        //given
+        List<String> userIds = new ArrayList<>();
+        Boolean isActivate = false;
+
+        //when
+        doNothing().when(userService).activateDeactivateUsers(userIds, isActivate);
+
+        //then
+        userController.activateDeactivateUsers(userIds, isActivate);
+        verify(userService).activateDeactivateUsers(userIds, isActivate);
+    }
+
+    @Test
+    void activateDeactivateOrganization() {
+        //given
+        List<String> userIds = new ArrayList<>();
+        Boolean isActivate = false;
+
+        //when
+        doNothing().when(userService).activateDeactivateOrganizations(userIds, isActivate);
+
+        //then
+        userController.activateDeactivateOrganization(userIds, isActivate);
+        verify(userService).activateDeactivateOrganizations(userIds, isActivate);
     }
 }

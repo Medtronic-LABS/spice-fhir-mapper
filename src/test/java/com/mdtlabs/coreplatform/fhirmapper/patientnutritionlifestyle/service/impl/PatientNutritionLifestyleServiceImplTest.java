@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service.im
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -20,13 +21,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyleUpdateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 
 /**
@@ -53,6 +57,9 @@ class PatientNutritionLifestyleServiceImplTest {
     @InjectMocks
     private PatientNutritionLifestyleServiceImpl patientNutritionLifestyleService;
 
+    @Mock
+    private PatientService patientService;
+
     @Test
     void addPatientNutritionLifestyle() {
         PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
@@ -78,6 +85,33 @@ class PatientNutritionLifestyleServiceImplTest {
         List<PatientNutritionLifestyle> result = patientNutritionLifestyleService.getPatientNutritionLifeStyleList(requestDTO);
 
         assertEquals(0, result.size());
+    }
+
+    @Test
+    void getPatientNutritionLifeStyleListIsNutritionist() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference("patient-ref");
+        requestDTO.setNutritionist(true);
+        Bundle bundle = new Bundle();
+        bundle.setEntry(new ArrayList<>());
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+
+        List<PatientNutritionLifestyle> result = patientNutritionLifestyleService.getPatientNutritionLifeStyleList(requestDTO);
+
+        assertEquals(0, result.size());
+    }
+
+    @Test
+    void getPatientNutritionLifeStyleListIsNutritionHistoryRequired() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference("patient-ref");
+        requestDTO.setNutritionHistoryRequired(true);
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+
+        List<PatientNutritionLifestyle> result = patientNutritionLifestyleService.getPatientNutritionLifeStyleList(requestDTO);
+
+        assertEquals(1, result.size());
     }
 
     @Test
@@ -122,6 +156,31 @@ class PatientNutritionLifestyleServiceImplTest {
     }
 
     @Test
+    void updatePatientNutritionLifestyleNonNull() {
+        PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
+        patientNutritionLifestyles.setIsNutritionist(true);
+        patientNutritionLifestyles.setProvenance(new ProvenanceDTO());
+        patientNutritionLifestyles.setAssessedBy(TestConstants.BLANK_STRING);
+        patientNutritionLifestyles.setReferredBy(TestConstants.BLANK_STRING);
+        patientNutritionLifestyles.setReferredDate(new Date());
+        patientNutritionLifestyles.setAssessedDate(new Date());
+        patientNutritionLifestyles.setMemberReference(TestConstants.BLANK_STRING);
+        patientNutritionLifestyles.setPatientReference(TestConstants.BLANK_STRING);
+        patientNutritionLifestyles.setLifestyles(new ArrayList<>());
+        PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
+        patientNutritionLifestyle.setId("obs-id");
+        patientNutritionLifestyles.getLifestyles().add(patientNutritionLifestyle);
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        ResponseEntity<FhirResponseDTO> responseEntity = ResponseEntity.ok(new FhirResponseDTO());
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+
+        PatientNutritionLifestyleUpdateDTO result = patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyles);
+
+        assertEquals("obs-id", result.getLifestyles().getFirst().getId());
+    }
+
+    @Test
     void updatePatientNutritionLifestyle_nullId() {
         PatientNutritionLifestyleUpdateDTO patientNutritionLifestyles = new PatientNutritionLifestyleUpdateDTO();
         patientNutritionLifestyles.setLifestyles(new ArrayList<>());
@@ -153,4 +212,21 @@ class PatientNutritionLifestyleServiceImplTest {
 
         assertThrows(DataNotFoundException.class, () -> patientNutritionLifestyleService.removePatientNutritionLifestyle(patientNutritionLifestyle));
     }
+
+//    @Test
+//    void addPatientNutritionLifestylePatientReferenceIsNull() {
+//        PatientNutritionLifestyle patientNutritionLifestyle = TestDataProvider.getPatientNutritionLifestyle();
+//        patientNutritionLifestyle.setPatientReference(null);
+//        Bundle bundle = new Bundle();
+//        Patient patient = TestDataProvider.getPatient();
+//        ResponseEntity<FhirResponseDTO> responseEntity = ResponseEntity.ok(new FhirResponseDTO());
+//        when(fhirUtils.getUniqueId()).thenReturn("unique-id");
+//        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+//        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(Collections.singletonMap("Observation",
+//                Collections.singletonList("obs-id")));
+//        when(patientService.createPatientByMemberReference(patientNutritionLifestyle.getMemberReference(),
+//                patientNutritionLifestyle.getProvenance(), bundle)).thenReturn(patient);
+//        PatientNutritionLifestyle result = patientNutritionLifestyleService.addPatientNutritionLifestyle(patientNutritionLifestyle);
+//        assertEquals("obs-id", result.getId());
+//    }
 }

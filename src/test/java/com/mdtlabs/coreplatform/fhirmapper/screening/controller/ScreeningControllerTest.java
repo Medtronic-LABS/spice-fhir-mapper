@@ -1,12 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.controller;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
-
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,11 +9,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -54,5 +51,18 @@ class ScreeningControllerTest {
         when(screeningService.getScreeningLog(screeningLogRequestDTO)).thenReturn(new ScreeningLog());
         ScreeningLog responseValue = screeningController.getScreeningLog(screeningLogRequestDTO);
         Assertions.assertNotNull(responseValue);
+    }
+
+    @Test
+    void getPatientCountDetails() {
+        //given
+        DashboardDetailsRequestDTO dashboardDetailsRequestDTO = new DashboardDetailsRequestDTO();
+
+        //when
+        when(screeningService.getPatientCountOfUsers(dashboardDetailsRequestDTO)).thenReturn(new DashboardDetails());
+
+        //then
+        DashboardDetails response = screeningController.getPatientCountDetails(dashboardDetailsRequestDTO);
+        Assertions.assertNotNull(response);
     }
 }

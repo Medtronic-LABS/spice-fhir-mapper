@@ -1,0 +1,216 @@
+package com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.impl;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
+import org.hl7.fhir.r4.model.Appointment;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CarePlan;
+import org.hl7.fhir.r4.model.Reference;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class PatientTreatmentPlanServiceImplTest {
+
+    @InjectMocks
+    private PatientTreatmentPlanServiceImpl patientTreatmentPlanService;
+
+    @Mock
+    private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirUtils fhirUtils;
+
+    @Test
+    void createProvisionalPlan() {
+        //given
+        TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
+        FrequencyDTO firstFrequency = TestDataProvider.getFrequencyDTO();
+        FrequencyDTO secondFrequency = TestDataProvider.getFrequencyDTO();
+        treatmentPlanDTO.setCvdRiskLevel(firstFrequency.getRiskLevel());
+        List<FrequencyDTO> frequencies = new ArrayList<>();
+        frequencies.add(firstFrequency);
+        frequencies.add(secondFrequency);
+        treatmentPlanDTO.setFrequencies(frequencies);
+        Bundle bundle = new Bundle();
+
+        //then
+        TreatmentPlanResponseDTO response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, bundle);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createProvisionalPlanBundleNull() {
+        //given
+        TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
+        FrequencyDTO firstFrequency = TestDataProvider.getFrequencyDTO();
+        FrequencyDTO secondFrequency = TestDataProvider.getFrequencyDTO();
+        treatmentPlanDTO.setCvdRiskLevel(firstFrequency.getRiskLevel());
+        List<FrequencyDTO> frequencies = new ArrayList<>();
+        frequencies.add(firstFrequency);
+        frequencies.add(secondFrequency);
+        treatmentPlanDTO.setFrequencies(frequencies);
+        Bundle bundle = null;
+
+        //then
+        TreatmentPlanResponseDTO response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, bundle);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updateAppointment() {
+        //given
+        Appointment appointment = new Appointment();
+        Bundle transactionBundle = new Bundle();
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        Date toUpdateDate = new Date();
+        String patientRef = TestConstants.PATIENT_REFERENCE;
+
+        //then
+        patientTreatmentPlanService.updateAppointment(appointment, transactionBundle, provenance, toUpdateDate, patientRef);
+    }
+
+    @Test
+    void updateAppointmentPatientReferenceNull() {
+        //given
+        Appointment appointment = new Appointment();
+        List<Appointment.AppointmentParticipantComponent> theParticipant = new ArrayList<>();
+        Appointment.AppointmentParticipantComponent participant = new Appointment.AppointmentParticipantComponent();
+        participant.setActor(new Reference("Patient/123")); // Replace "123" with the actual Patient ID
+        participant.setRequired(Appointment.ParticipantRequired.REQUIRED);
+        theParticipant.add(participant);
+        appointment.setParticipant(theParticipant);
+        Bundle transactionBundle = new Bundle();
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        Date toUpdateDate = new Date();
+        String patientRef = TestConstants.PATIENT_REFERENCE;
+
+        //then
+        patientTreatmentPlanService.updateAppointment(appointment, transactionBundle, provenance, toUpdateDate, patientRef);
+    }
+
+    @Test
+    void updateTreatmentPlanData() {
+        //given
+        TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
+        CarePlan carePlan = new CarePlan();
+        carePlan.setStatus(CarePlan.CarePlanStatus.ACTIVE);
+        carePlan.setIntent(CarePlan.CarePlanIntent.PLAN);
+        carePlan.setTitle("Chronic Disease Management Plan");
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        bundle.getEntry().getFirst().setResource(carePlan);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+
+        //then
+        patientTreatmentPlanService.updateTreatmentPlanData(treatmentPlanDTO);
+    }
+
+    @Test
+    void createOrUpdateAppointment() {
+        //given
+        String assessmentType = TestConstants.ASSESSMENT;
+        Date nextVisitDate = new Date();
+        String memberRef = TestConstants.STRING_VALUE;
+        String patientRef = TestConstants.PATIENT_REFERENCE;
+        Bundle transactionBundle = new Bundle();
+        ProvenanceDTO provenance = new ProvenanceDTO();
+
+        //then
+        patientTreatmentPlanService.createOrUpdateAppointment(assessmentType, nextVisitDate,
+                memberRef, patientRef, transactionBundle, provenance);
+    }
+
+    @Test
+    void createOrUpdateAppointmentBundleNull() {
+        //given
+        String assessmentType = TestConstants.ASSESSMENT;
+        Date nextVisitDate = new Date();
+        String memberRef = TestConstants.STRING_VALUE;
+        String patientRef = TestConstants.PATIENT_REFERENCE;
+        Bundle transactionBundle = null;
+        ProvenanceDTO provenance = new ProvenanceDTO();
+
+        //then
+        patientTreatmentPlanService.createOrUpdateAppointment(assessmentType, nextVisitDate, memberRef,
+                patientRef, transactionBundle, provenance);
+    }
+
+    @Test
+    void getPatientTreatmentPlanDetailsException() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+
+        //then
+        Assertions.assertThrows(DataNotFoundException.class,
+                () -> patientTreatmentPlanService.getPatientTreatmentPlanDetails(request));
+    }
+
+    @Test
+    void getPatientTreatmentPlanDetails() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setMemberReference(TestConstants.PATIENT_REFERENCE);
+        Bundle bundle = TestDataProvider.getCarePlanBundle();
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        //then
+        TreatmentPlanResponseDTO response = patientTreatmentPlanService.getPatientTreatmentPlanDetails(request);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getCarePlanForPatient() {
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setMemberReference(TestConstants.PATIENT_REFERENCE);
+        Bundle bundle = TestDataProvider.getCarePlanBundle();
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        //then
+        CarePlan response = patientTreatmentPlanService.getCarePlanForPatient(request.getPatientReference());
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updateNextVisitDateForPatient() {
+        //given
+        String memberReference = TestConstants.PATIENT_REFERENCE;
+        String patientReference = TestConstants.PATIENT_REFERENCE;;
+        String assessmentType = TestConstants.ASSESSMENT;
+        CarePlan carePlan = (CarePlan) TestDataProvider.getCarePlanBundle().getEntry().getFirst().getResource();
+        ProvenanceDTO provenance = new ProvenanceDTO();
+
+        //then
+        Date response = patientTreatmentPlanService.updateNextVisitDateForPatient(memberReference, patientReference,
+                assessmentType, carePlan, provenance);
+    }
+}

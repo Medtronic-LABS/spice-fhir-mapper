@@ -61,6 +61,7 @@ public class TestConstants {
     public static final String YES = "YES";
     public static final String NO = "NO";
     public static final String BLANK_STRING = "";
+    public static final String AFRICA = "AFRICA";
     public static final String TEXT = "Text";
     public static final String DISPLAY = "display";
     public static final String SYSTEM = "system";

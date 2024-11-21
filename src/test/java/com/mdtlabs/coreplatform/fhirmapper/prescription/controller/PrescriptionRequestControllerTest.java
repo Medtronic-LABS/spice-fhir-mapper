@@ -1,11 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.controller;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.junit.jupiter.api.Assertions;
@@ -17,9 +14,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.IntensificationAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionPredictionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -33,6 +36,9 @@ class PrescriptionRequestControllerTest {
 
     @Mock
     PrescriptionRequestService prescriptionRequestService;
+
+    @Mock
+    private IntensificationAlgorithm intensificationAlgorithm;
 
     @Test
     void getPrescriptions() {
@@ -99,6 +105,122 @@ class PrescriptionRequestControllerTest {
 
         //then
         List<PrescriptionDTO> response = prescriptionRequestController.getPrescriptionHistory(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getNcdPrescriptions() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(prescriptionRequestService.getNcdPrescriptions(requestDTO)).thenReturn(List.of(new PrescriptionDTO()));
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestController.getNcdPrescriptions(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createOrUpdatePrescription() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = new PrescriptionRequestDTO();
+
+        //when
+        when(prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO)).thenReturn(new HashMap<>());
+
+        //then
+        Map<String, String> response = prescriptionRequestController.createOrUpdatePrescription(prescriptionRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void removePrescriptionRequestFormNotNull() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = new PrescriptionRequestDTO();
+
+        //when
+        doNothing().when(prescriptionRequestService).removePrescription(prescriptionRequestDTO,
+                MedicationRequest.MedicationRequestStatus.CANCELLED);
+
+        //then
+        prescriptionRequestController.removePrescription(prescriptionRequestDTO);
+    }
+
+    @Test
+    void getPrescriptionsRequestFormNotNull() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(prescriptionRequestService.getNcdPrescribedDetails(requestDTO)).thenReturn(new PrescriptionHistoryDTO());
+
+        //then
+        PrescriptionHistoryDTO response = prescriptionRequestController.getPrescribedDetails(requestDTO);
+    }
+
+    @Test
+    void getPrescriptionHistoryRequestFormNotNull() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(prescriptionRequestService.getNcdPrescriptionHistory(requestDTO)).thenReturn(List.of(new PrescriptionDTO()));
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestController.getPrescriptionHistory(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void listDispensePrescription() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(prescriptionRequestService.listDispensePrescription(requestDTO)).thenReturn(List.of(new PrescriptionDTO()));
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestController.listDispensePrescription(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updateDispensePrescription() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = new PrescriptionRequestDTO();
+
+        //when
+        when(prescriptionRequestService.updateDispensePrescription(prescriptionRequestDTO)).thenReturn(new HashMap<>());
+
+        //then
+        Map<String, String> response = prescriptionRequestController.updateDispensePrescription(prescriptionRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getDispenseHistory() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(prescriptionRequestService.getDispenseHistory(requestDTO)).thenReturn(List.of(new PrescriptionDTO()));
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestController.getDispenseHistory(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPrescriptionPrediction() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(intensificationAlgorithm.getMedicationSuggestion(requestDTO.getMemberId())).thenReturn(new PrescriptionPredictionDTO());
+
+        //then
+        PrescriptionPredictionDTO response = prescriptionRequestController.getPrescriptionPrediction(requestDTO);
         Assertions.assertNotNull(response);
     }
 }

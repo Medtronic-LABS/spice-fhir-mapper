@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.report.controller;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Assertions;
@@ -29,13 +30,14 @@ class PerformanceMonitoringControllerTest {
 
     @Test
     void getChwPerformanceReport() {
+        //given
+        FilterRequestDTO filterRequestDTO = new FilterRequestDTO();
+
         //when
-        when(performanceMonitoringService.getChwPerformanceReport(new FilterRequestDTO()))
-                .thenReturn(Map.of());
+        when(performanceMonitoringService.getChwPerformanceReport(filterRequestDTO)).thenReturn(new HashMap<>());
 
         //then
-        Map<String, Map<String, PerformanceReport>> response = performanceMonitoringController
-                .getChwPerformanceReport(new FilterRequestDTO());
+        Map<String, Map<String, PerformanceReport>> response = performanceMonitoringController.getChwPerformanceReport(filterRequestDTO);
         Assertions.assertNotNull(response);
     }
 

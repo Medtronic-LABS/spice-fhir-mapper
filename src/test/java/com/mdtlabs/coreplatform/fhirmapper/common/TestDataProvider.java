@@ -7,18 +7,15 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -29,8 +26,9 @@ import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
-import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.MedicationRequest;
+import org.hl7.fhir.r4.model.Narrative;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
@@ -55,34 +53,51 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserResponseDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.District;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Role;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.User;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO.DataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ComplianceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
@@ -100,6 +115,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
@@ -108,8 +126,15 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyAncDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
@@ -277,6 +302,7 @@ public class TestDataProvider {
         householdDTO.setLatitude(13.347876786892543);
         householdDTO.setLongitude(17.803379331688296);
         householdDTO.setHouseholdMembers(List.of(getHouseHoldMember()));
+        householdDTO.setHeadPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
         return householdDTO;
     }
 
@@ -1349,6 +1375,187 @@ public class TestDataProvider {
         }
     }
 
+    public static LabTestRequestDTO getLabTestRequestDTO() {
+        LabTestRequestDTO labTestRequestDTO = new LabTestRequestDTO();
+        labTestRequestDTO.setRequestFrom(TestConstants.AFRICA);
+        return labTestRequestDTO;
+    }
+
+    public static MetaCodeDetails getMetaCodeDetails() {
+        try {
+            return new ObjectMapper().readValue(getMetaCodeJsonString(),
+                    MetaCodeDetails.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static EncounterDetailsDTO getEncounterDTO() {
+        EncounterDetailsDTO encounterDetails = new EncounterDetailsDTO();
+        encounterDetails.setId("12");
+        encounterDetails.setPatientVisitId("visit123");
+        encounterDetails.setPatientReference("Patient/456");
+        encounterDetails.setType("Routine Checkup");
+        encounterDetails.setReferred(false);
+        encounterDetails.setPatientId("patient789");
+        encounterDetails.setPatientStatus("Active");
+        encounterDetails.setMemberId("member001");
+        return encounterDetails;
+    }
+
+    public static PregnancyDetailsDTO getPregnancyDetailsDTO() {
+        try {
+            return new ObjectMapper().readValue(getPregnancyDetailsJsonString(),
+                    PregnancyDetailsDTO.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static String getPregnancyDetailsJsonString() {
+        return """
+                {
+                    "neonatalOutcomes": "Healthy",
+                    "maternalOutcomes": "Stable",
+                    "diagnosis": [
+                        {
+                            "diagnosisCode": "D123",
+                            "diagnosisDescription": "Anemia"
+                        },
+                        {
+                            "diagnosisCode": "D456",
+                            "diagnosisDescription": "Hypertension"
+                        }
+                    ]
+                }
+                """;
+    }
+
+    public static String getMetaCodeJsonString() {
+        return """
+                {
+                    "id": 79,
+                    "name": "bloodPressure",
+                    "codes": [
+                        {
+                            "code": "85354-9",
+                            "system": "http://loinc.org",
+                            "display": "Blood pressure"
+                        }
+                    ],
+                    "text": "Blood Pressure"
+                }
+                """;
+    }
+
+    public static Bundle getObservationBundle() {
+        Bundle bundle = new Bundle();
+        bundle.setType(Bundle.BundleType.TRANSACTION);
+        Observation observation = new Observation();
+        observation.setId(TestConstants.TWO_STR);
+        Narrative narrative = new Narrative();
+        narrative.setStatus(Narrative.NarrativeStatus.GENERATED);
+        narrative.setDivAsString("<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient's heart rate observed to be 72 beats per minute.</div>");
+        observation.setText(narrative);
+        Bundle.BundleEntryComponent observationEntry = new Bundle.BundleEntryComponent();
+        observationEntry.setResource(observation);
+        observationEntry.getRequest().setMethod(Bundle.HTTPVerb.POST).setUrl("Observation");
+        bundle.addEntry(observationEntry);
+        return bundle;
+    }
+
+    public static FrequencyDTO getFrequencyDTO() {
+        FrequencyDTO frequencyDTO = new FrequencyDTO();
+        frequencyDTO.setName("Daily");
+        frequencyDTO.setType("Fixed");
+        frequencyDTO.setDuration(24);
+        frequencyDTO.setPeriod("h");
+        frequencyDTO.setRiskLevel("Low");
+        frequencyDTO.setTitle("Daily Routine");
+        frequencyDTO.setDisplayOrder(1);
+        return frequencyDTO;
+    }
+
+    public static Bundle getCarePlanBundle() {
+        CarePlan carePlan = new CarePlan();
+        List<CarePlan.CarePlanActivityComponent> activities = new ArrayList<>();
+        CarePlan.CarePlanActivityComponent activity1 = new CarePlan.CarePlanActivityComponent();
+        activity1.setDetail(new CarePlan.CarePlanActivityDetailComponent().setDescription("Take medication twice a day")
+                .setStatus(CarePlan.CarePlanActivityStatus.INPROGRESS).setCode(getCodeableConceptTest().setText(TestConstants.ASSESSMENT)));
+        CarePlan.CarePlanActivityComponent activity2 = new CarePlan.CarePlanActivityComponent();
+        activity2.setDetail(new CarePlan.CarePlanActivityDetailComponent().setDescription("Attend physiotherapy sessions")
+                .setStatus(CarePlan.CarePlanActivityStatus.NOTSTARTED).setCode(getCodeableConceptTest().setText("BP Check")));
+        activities.add(activity1);
+        activities.add(activity2);
+        carePlan.setActivity(activities);
+        carePlan.setId("careplan-example");
+        carePlan.setTitle("Example Care Plan");
+        carePlan.setStatus(CarePlan.CarePlanStatus.ACTIVE);
+        carePlan.setIntent(CarePlan.CarePlanIntent.PLAN);
+        Bundle bundle = new Bundle();
+        bundle.setType(Bundle.BundleType.TRANSACTION);
+        Bundle.BundleEntryComponent entry = new Bundle.BundleEntryComponent();
+        entry.setResource(carePlan);
+        bundle.addEntry(entry);
+        return bundle;
+    }
+
+    public static List<Observation.ObservationComponentComponent> getObservstionComponentList() {
+        List<Observation.ObservationComponentComponent> theComponent = new ArrayList<>();
+        Observation.ObservationComponentComponent maternalOutcomes = new Observation.ObservationComponentComponent();
+        maternalOutcomes.getCode().setText("maternalOutcomes");
+        theComponent.add(maternalOutcomes);
+        Observation.ObservationComponentComponent neonatalOutcomes = new Observation.ObservationComponentComponent();
+        neonatalOutcomes.getCode().setText("neonatalOutcomes");
+        theComponent.add(neonatalOutcomes);
+        Observation.ObservationComponentComponent actualDeliveryDate = new Observation.ObservationComponentComponent();
+        actualDeliveryDate.getCode().setText("actualDeliveryDate");
+        theComponent.add(actualDeliveryDate);
+        Observation.ObservationComponentComponent gestationalAge = new Observation.ObservationComponentComponent();
+        gestationalAge.getCode().setText("gestationalAge");
+        theComponent.add(gestationalAge);
+        Observation.ObservationComponentComponent lastMenstrualPeriodComponent = new Observation.ObservationComponentComponent();
+        lastMenstrualPeriodComponent.getCode().setText("lastMenstrualPeriodDate");
+        theComponent.add(lastMenstrualPeriodComponent);
+        Observation.ObservationComponentComponent estimatedDeliveryComponent = new Observation.ObservationComponentComponent();
+        estimatedDeliveryComponent.getCode().setText("estimatedDeliveryDate");
+        theComponent.add(estimatedDeliveryComponent);
+        Observation.ObservationComponentComponent gravidaComponent = new Observation.ObservationComponentComponent();
+        gravidaComponent.getCode().setText("gravida");
+        theComponent.add(gravidaComponent);
+        Observation.ObservationComponentComponent parityComponent = new Observation.ObservationComponentComponent();
+        parityComponent.getCode().setText("parity");
+        theComponent.add(parityComponent);
+        Observation.ObservationComponentComponent noOfFetusComponent = new Observation.ObservationComponentComponent();
+        noOfFetusComponent.getCode().setText("noOfFetus");
+        theComponent.add(noOfFetusComponent);
+        Observation.ObservationComponentComponent isOnTreatmentComponent = new Observation.ObservationComponentComponent();
+        isOnTreatmentComponent.getCode().setText("isOnTreatment");
+        theComponent.add(isOnTreatmentComponent);
+        Observation.ObservationComponentComponent isPregnantComponent = new Observation.ObservationComponentComponent();
+        isPregnantComponent.getCode().setText("isPregnant");
+        theComponent.add(isPregnantComponent);
+        Observation.ObservationComponentComponent isPregnancyRiskComponent = new Observation.ObservationComponentComponent();
+        isPregnancyRiskComponent.getCode().setText("isPregnancyRisk");
+        theComponent.add(isPregnancyRiskComponent);
+        Observation.ObservationComponentComponent cvdRiskLevel = new Observation.ObservationComponentComponent();
+        cvdRiskLevel.getCode().setText("cvdRiskLevel");
+        theComponent.add(cvdRiskLevel);
+        Observation.ObservationComponentComponent riskLevel = new Observation.ObservationComponentComponent();
+        riskLevel.getCode().setText("riskLevel");
+        theComponent.add(riskLevel);
+        Observation.ObservationComponentComponent averageSystolicBloodPressure = new Observation.ObservationComponentComponent();
+        averageSystolicBloodPressure.getCode().setText("averageSystolicBloodPressure");
+        theComponent.add(averageSystolicBloodPressure);
+        Observation.ObservationComponentComponent averageDiastolicBloodPressure = new Observation.ObservationComponentComponent();
+        averageDiastolicBloodPressure.getCode().setText("averageDiastolicBloodPressure");
+        theComponent.add(averageDiastolicBloodPressure);
+        Observation.ObservationComponentComponent hba1c = new Observation.ObservationComponentComponent();
+        hba1c.getCode().setText("hba1c");
+        theComponent.add(hba1c);
+        return theComponent;
+    }
+
     public static String getBpLogJsonString() {
         return """
                 {
@@ -2009,7 +2216,7 @@ public class TestDataProvider {
         patientNutritionLifestyle.setIsNutritionist(true);
         return patientNutritionLifestyle;
     }
-    
+
     public static LabTestDTO getLabTestDTO() {
         return new LabTestDTO();
     }

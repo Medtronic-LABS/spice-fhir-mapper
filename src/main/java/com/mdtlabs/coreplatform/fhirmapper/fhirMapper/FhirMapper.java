@@ -676,7 +676,8 @@ public class FhirMapper {
                 householdDTO.setHeadPhoneNumber(identifier.getValue());
             }
             if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)) {
-                householdDTO.setHeadPhoneNumberCategory(identifier.getValue());
+                ContactPoint.ContactPointUse contactPointUse = ContactPoint.ContactPointUse.valueOf(identifier.getValue().toUpperCase());
+                householdDTO.setHeadPhoneNumberCategory(getPhoneNumberCategory(contactPointUse));
             }
         });
     }

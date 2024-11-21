@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service.impl;
 
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.List;
@@ -69,12 +70,9 @@ import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
 import org.hl7.fhir.r4.model.Resource;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static java.util.Objects.isNull;
-import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.groupingBy;
 
 import java.util.Date;
@@ -187,6 +185,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         relatedPerson = createRelatedPerson(request, patient, relatedPerson);
         Encounter encounter = createEncounter(patient, relatedPerson, location, organization, request);
         ServiceRequest serviceRequest = createReferralTicket(request, patient, relatedPerson, encounter);
+        List<ServiceRequest> serviceRequests = updateOldReferralTicket(request, patient);
         Observation bpLogObservation = createBpLogObservation(request, encounter, organization);
         Observation glucoseLogObservation = createGlucoseLogObservation(request, encounter, organization);
         Observation heightObservation = createHeightObservation(request, encounter, organization);
@@ -240,6 +239,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL, provenanceDTO);
         setServiceRequestDetails(bundle, serviceRequest,
                 FhirConstants.REFERRAL_TICKER_IDENTIFIER_URL, provenanceDTO);
+        setOldServiceRequestDetails(bundle, serviceRequests);
         Observation vitalSignsObservation = createVitalSignsObservation(request, bundle, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, patient, null, vitalSignsObservation,
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
@@ -459,6 +459,34 @@ public class ScreeningServiceImpl implements ScreeningService {
             }
         }
         return serviceRequest;
+    }
+
+    /**
+     * Update FHIR Service request entity based on given
+     * screening log details
+     *
+     * @param requestDTO      The screening log details
+     * @param patient         The FHIR Patient entity
+     *
+     * @return Converted FHIR Patient entity.
+     */
+    private List<ServiceRequest> updateOldReferralTicket(ScreeningLogRequestDTO requestDTO, Patient patient) {
+        List<ServiceRequest> serviceRequests = new ArrayList<>();
+        if (Boolean.TRUE.equals(requestDTO.getIsReferAssessment())
+                && Objects.nonNull(requestDTO.getReferredReasons())
+                && !requestDTO.getReferredReasons().isEmpty()) {
+            if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
+                Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.SERVICE_REQUEST_BY_PATIENT_ID_QUERY,
+                        patient.getIdPart()));
+                Bundle serviceRequestBundle = new Bundle();
+                for (Bundle.BundleEntryComponent component : bundle.getEntry()) {
+                    ServiceRequest oldServiceRequest = (ServiceRequest) component.getResource();
+                    oldServiceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
+                    serviceRequests.add(oldServiceRequest);
+                }
+            }
+        }
+        return serviceRequests;
     }
 
     /**
@@ -987,6 +1015,21 @@ public class ScreeningServiceImpl implements ScreeningService {
         if (Objects.nonNull(serviceRequest)) {
             commonConverter.setServiceRequestInBundle(bundle, serviceRequest, identifierUrl,
                     provenanceDTO);
+        }
+    }
+
+    /**
+     * Set old service request details in FHIR bundle resource
+     *
+     * @param bundle          The FHIR bundle resource
+     * @param serviceRequests  List of FHIR Service Request entity
+     *
+     */
+    private void setOldServiceRequestDetails(Bundle bundle, List<ServiceRequest> serviceRequests) {
+        if (!serviceRequests.isEmpty()) {
+            for (ServiceRequest serviceRequest : serviceRequests) {
+                commonConverter.setServiceRequestInBundle(bundle, serviceRequest, serviceRequest.getIdPart(), null);
+            }
         }
     }
 

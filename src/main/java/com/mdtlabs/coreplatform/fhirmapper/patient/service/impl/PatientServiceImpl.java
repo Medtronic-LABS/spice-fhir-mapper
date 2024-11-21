@@ -1875,15 +1875,31 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public Map<String, PatientDetailsDTO> listNcdPatients(PatientRequestDTO requestDTO) {
-        String url = StringUtil.concatString(constructPatientSearchURL(requestDTO), Constants.AND,
-                String.format(Constants.PAGINATE_PARAMS, requestDTO.getLimit(), requestDTO.getSkip()));
+        String url = constructPatientSearchURL(requestDTO);
+        if (!(Constants.ZERO == requestDTO.getLimit() && Constants.ZERO == requestDTO.getSkip())) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
+                    requestDTO.getLimit(), requestDTO.getSkip()));
+        }
         Bundle bundle = restApiUtil.getBatchRequest(url);
         Map<String, PatientDetailsDTO> patientDetails = new HashMap<>();
-        // TODO need to fetch the diagnosis
         for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
             Patient patient = (Patient) component.getResource();
             patientDetails.put(patient.getIdPart(),
                     patientConverter.convertToPatientDetails(patient, new PatientDetailsDTO()));
+        }
+        Set<String> patientIds = patientDetails.keySet();
+        if (requestDTO.isReferredReasonsRequired() && !patientIds.isEmpty()) {
+            url = String.format(Constants.SERVICE_REQUEST_BY_PATIENT_ID_QUERY,
+                    String.join(Constants.COMMA, patientDetails.keySet()));
+            bundle = restApiUtil.getBatchRequest(url);
+            for (Bundle.BundleEntryComponent component : bundle.getEntry()) {
+                ServiceRequest serviceRequest = (ServiceRequest) component.getResource();
+                PatientDetailsDTO patientDetailsDTO = patientDetails.get(
+                        serviceRequest.getSubject().getReference().split(Constants.FORWARD_SLASH)[1]);
+                patientDetailsDTO.setReferredReasons(Arrays.stream(
+                        serviceRequest.getPatientInstruction().split(Constants.FORWARD_SLASH)).toList());
+                patientDetails.put(patientDetailsDTO.getPatientId(), patientDetailsDTO);
+            }
         }
         return patientDetails;
     }

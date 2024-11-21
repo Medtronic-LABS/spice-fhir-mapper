@@ -55,4 +55,6 @@ public class PatientRequestDTO {
     private String memberReference;
 
     private Boolean isDiagnosisRequired;
+
+    private boolean isReferredReasonsRequired;
 }

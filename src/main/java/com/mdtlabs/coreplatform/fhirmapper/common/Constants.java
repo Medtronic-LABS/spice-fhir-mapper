@@ -712,6 +712,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_COUNT = "Patient?_has:Provenance:target:agent=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
     public static final String ICCM_RMNCH_COUNT = "Encounter?_has:Provenance:target:agent=%s&patient.identifier=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
     public static final String SERVICE_REQUEST_COUNT = "ServiceRequest?_has:Provenance:target:agent=%s&patient.identifier=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
+    public static final String SERVICE_REQUEST_BY_PATIENT_ID_QUERY = "ServiceRequest?subject=%s&status=active&_sort=-_lastUpdated";
     public static final String SERVICE_REQUEST_COUNT_WORSENED = "ServiceRequest?_has:Provenance:target:agent=%s&patient.identifier=%s&identifier=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
     public static final String HOUSEHOLD = "Household";
     public static final String HOUSEHOLD_MEMBER = "HouseholdMember";

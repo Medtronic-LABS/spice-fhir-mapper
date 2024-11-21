@@ -290,7 +290,8 @@ public class QuestionnaireResponseConverter {
             questionnaireResponse.setSource(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
         }
         if(Objects.nonNull(patient)  && Objects.nonNull(patient.getIdPart())) {
-            questionnaireResponse.setSubject(new Reference(patient.getIdPart()));
+            questionnaireResponse.setSubject(
+                    new Reference(String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
         } else if (Objects.nonNull(patient)) {
             questionnaireResponse.setSubject(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
 

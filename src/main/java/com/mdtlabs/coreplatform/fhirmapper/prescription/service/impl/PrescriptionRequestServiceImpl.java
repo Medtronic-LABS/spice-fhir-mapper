@@ -47,6 +47,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
@@ -89,6 +90,9 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
 
     @Autowired
     private AdminServiceApiInterface adminServiceApiInterface;
+
+    @Autowired
+    private PatientVisitService patientVisitService;
 
     /**
      * Adds list of prescriptionDTO in medicationRequest resource
@@ -702,6 +706,8 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                 prescriptionToUpdate.put(prescriptionDTO.getPrescriptionId(), prescriptionDTO);
             }
         });
+        String visitId = prescriptionRequestDTO.getEncounter().getPatientVisitId();
+        String encounterId = prescriptionRequestDTO.getEncounter().getPatientReference();
         createEncounter(prescriptionRequestDTO.getEncounter(), bundle);
         if (!prescriptionToSave.isEmpty()) {
             createNcdMedicationRequest(prescriptionToSave, prescriptionRequestDTO.getEncounter(), bundle);
@@ -711,6 +717,15 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, true, false, false, encounterId);
+        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
+                StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
+                Bundle.HTTPVerb.PUT, encounter, transactionBundle, prescriptionRequestDTO.getProvenance());
+        ResponseEntity<FhirResponseDTO> responseData = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+        if (Objects.isNull(responseData.getBody())) {
             throw new Validation(1006);
         }
         Map<String, String> response = new HashMap<>();

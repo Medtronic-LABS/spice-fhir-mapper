@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
@@ -59,6 +60,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
 /**
  * <p>
@@ -91,11 +93,14 @@ public class InvestigationServiceImpl implements InvestigationService {
 
     private final CommonConverter commonConverter;
 
+    private final PatientVisitService patientVisitService;
+
     private final PatientConverter patientConverter;
 
-    public InvestigationServiceImpl(CommonConverter commonConverter, PatientConverter patientConverter) {
+    public InvestigationServiceImpl(CommonConverter commonConverter, PatientConverter patientConverter, PatientVisitService patientVisitService) {
         this.commonConverter = commonConverter;
         this.patientConverter = patientConverter;
+        this.patientVisitService = patientVisitService;
     }
 
     /**
@@ -183,6 +188,8 @@ public class InvestigationServiceImpl implements InvestigationService {
         Bundle resultBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
         Patient patient = null;
+        String visitId = labTestRequest.getEncounter().getVisitId();
+        String encounterId = labTestRequest.getEncounter().getPatientReference();
         if (Objects.isNull(labTestRequest.getEncounter().getPatientReference())) {
             ScreeningLogRequestDTO screeningLogRequestDTO = commonConverter.setPatientDetails(relatedPerson,
                     labTestRequest.getEncounter().getProvenance().getOrganizationId());
@@ -215,6 +222,16 @@ public class InvestigationServiceImpl implements InvestigationService {
                     labTestRequest.getEncounter().getPatientReference()));
         }
         createEncounter(labTestRequest.getEncounter(), bundle);
+        Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, false, false, true, encounterId);
+        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
+                StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
+                Bundle.HTTPVerb.PUT, encounter, transactionBundle, labTestRequest.getEncounter().getProvenance());
+        ResponseEntity<FhirResponseDTO> responseData = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+        if (Objects.isNull(responseData.getBody())) {
+            throw new Validation(1006);
+        }
+
         for (LabTestDTO labTest : labTests) {
             labTest.setPatientId(labTestRequest.getEncounter().getPatientReference());
             bundle = Objects.isNull(labTest.getId())

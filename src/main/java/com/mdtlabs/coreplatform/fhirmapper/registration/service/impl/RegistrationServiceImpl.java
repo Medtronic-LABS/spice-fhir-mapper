@@ -246,7 +246,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                         + Constants.STRING_FORMAT_SPECIFIER + Constants.AND + Constants.IDENTIFIER_PARAM
                         + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
                 FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue(),
-                FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getCountry().getId()) + Constants.AND + Constants.ACTIVE_TRUE);
+                FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getCountry().getId()) + Constants.AND + Constants.PATIENT_ACTIVE_STATUS);
 
         Map<String, RelatedPerson> relatedPersonList = getRelatedPersons(request, basicDetailBundle);
         if (!relatedPersonList.isEmpty()) {
@@ -414,9 +414,10 @@ public class RegistrationServiceImpl implements RegistrationService {
             Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
             String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
             String programId = Constants.EMPTY_STRING;
-            if (Objects.nonNull(patient))
+            if (Objects.nonNull(patient)) {
                 programId = patient.getIdentifier().stream().filter(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)).toList().getFirst().getValue();
-            throw new DataConflictException(20101, programId, siteName);
+                throw new DataConflictException(20101, programId, siteName);
+            }
         }
 
     }
@@ -432,9 +433,9 @@ public class RegistrationServiceImpl implements RegistrationService {
         Bundle bundle = null;
         if (Objects.isNull(request.getPatientId())) {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue(),
-                    FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()));
+                    FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         } else {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
         updateVirtualId(request);
         Patient patient;
@@ -477,9 +478,9 @@ public class RegistrationServiceImpl implements RegistrationService {
         Bundle bundle = null;
         if (Objects.isNull(request.getId())) {
             bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue(),
-                    FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()));
+                    FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         } else {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             RelatedPerson member = (RelatedPerson) bundle.getEntry().getFirst().getResource();

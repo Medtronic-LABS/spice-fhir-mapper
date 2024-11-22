@@ -245,7 +245,7 @@ public class RestApiUtil {
         Map<String, Object> response = new HashMap<>();
         if (Objects.nonNull(memberId)) {
             String url = String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, memberId)
-                    .concat(Constants.INCLUDE_PATIENT_ORGANIZATION);
+                    .concat(Constants.INCLUDE_PATIENT_ORGANIZATION).concat(Constants.PATIENT_ACTIVE_STATUS);
             Bundle bundle = getBatchRequest(url);
             Patient patient = null;
             Organization organization = null;

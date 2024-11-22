@@ -468,7 +468,7 @@ public class PatientServiceImpl implements PatientService {
      * @return Bundle Object
      */
     public Bundle getPatientDetailsByPatientReference(String id) {
-        return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id));
+        return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id).concat(Constants.PATIENT_ACTIVE_STATUS));
     }
 
     /**

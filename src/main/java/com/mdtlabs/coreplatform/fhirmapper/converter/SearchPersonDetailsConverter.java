@@ -290,7 +290,7 @@ public class SearchPersonDetailsConverter {
      */
     private void setNextMedicalReviewDate(PatientDetailsDTO patientDetailsDTO,
                                           RelatedPerson relatedPerson) {
-        String url = String.format(Constants.GET_PATIENT_APPOINTMENT, relatedPerson.getIdPart());
+        String url = String.format(Constants.GET_PATIENT_APPOINTMENT, relatedPerson.getIdPart(), FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE);
         Bundle appointmentBundle = restApiUtil.getBatchRequest(url);
         Appointment appointment = null;
 

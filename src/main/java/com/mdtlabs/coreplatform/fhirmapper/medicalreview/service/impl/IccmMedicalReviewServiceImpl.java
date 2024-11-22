@@ -480,7 +480,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      */
     private void createClinicalSummary(UnderFiveIccmDTO assessment, Bundle bundle) {
         ClinicalSummaryAndSignsDTO clinicalSummaryAndSigns = assessment.getClinicalSummaryAndSigns();
-        if (!Objects.isNull(clinicalSummaryAndSigns.getHeight()) || !Objects.isNull(clinicalSummaryAndSigns.getWaz())) {
+        if (!Objects.isNull(clinicalSummaryAndSigns.getHeight()) || !Objects.isNull(clinicalSummaryAndSigns.getWhz())) {
             Observation heightObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                     Constants.HEIGHT, Constants.HEIGHT);
             if (!Objects.isNull(clinicalSummaryAndSigns.getHeight())) {
@@ -489,9 +489,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 heightObservation.setValue(heightQuantity);
             }
 
-            if (!Objects.isNull(clinicalSummaryAndSigns.getWaz())) {
+            if (!Objects.isNull(clinicalSummaryAndSigns.getWhz())) {
                 ObservationComponentComponent heightObservationComponent = fhirAssessmentMapper.createObservationComponent(
-                        Constants.WAZ);
+                        Constants.WHZ);
                 heightObservationComponent.setValue(new Quantity(clinicalSummaryAndSigns.getWhz()));
                 heightObservation.getComponent().add(heightObservationComponent);
             }
@@ -499,7 +499,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
             addObservationToBundle(heightObservation, bundle, assessment);
         }
 
-        if (!Objects.isNull(clinicalSummaryAndSigns.getWeight()) || !Objects.isNull(clinicalSummaryAndSigns.getWhz())) {
+        if (!Objects.isNull(clinicalSummaryAndSigns.getWeight()) || !Objects.isNull(clinicalSummaryAndSigns.getWaz())) {
             Observation weightObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                     Constants.WEIGHT, Constants.WEIGHT);
             if (!Objects.isNull(clinicalSummaryAndSigns.getWeight())) {
@@ -508,10 +508,10 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 weightObservation.setValue(weightQuantity);
             }
 
-            if (!Objects.isNull(clinicalSummaryAndSigns.getWhz())) {
+            if (!Objects.isNull(clinicalSummaryAndSigns.getWaz())) {
                 ObservationComponentComponent weightObservationComponent = fhirAssessmentMapper.createObservationComponent(
-                        Constants.WHZ);
-                weightObservationComponent.setValue(new Quantity(clinicalSummaryAndSigns.getWhz()));
+                        Constants.WAZ);
+                weightObservationComponent.setValue(new Quantity(clinicalSummaryAndSigns.getWaz()));
                 weightObservation.getComponent().add(weightObservationComponent);
             }
             addObservationToBundle(weightObservation, bundle, assessment);

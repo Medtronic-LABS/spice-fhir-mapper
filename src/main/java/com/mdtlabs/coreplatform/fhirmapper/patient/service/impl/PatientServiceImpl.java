@@ -13,13 +13,13 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
-import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
@@ -48,6 +48,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
@@ -2425,6 +2426,11 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.nonNull(pregnancyDetailsDTO.getPatientReference())) {
             patient = restApiUtil.getPatientById(StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT,
                     Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientReference()));
+        } else {
+            patient = patientConverter.createPatientFromRelatedPerson(relatedPerson);
+        }
+        if (Objects.nonNull(pregnancyDetailsDTO.getNcdPatientStatus())) {
+            createPatientStatus(pregnancyDetailsDTO, bundle);
         }
 
         if (Objects.nonNull(pregnancyDetailsDTO.getActualDeliveryDate())) {
@@ -2871,5 +2877,39 @@ public class PatientServiceImpl implements PatientService {
             patient.setId(fullUrl);
         }
         return patient;
+    }
+
+    private void createPatientStatus(PregnancyDetailsDTO pregnancyDetailsDTO, Bundle bundle) {
+        fhirUtils.initiateCodesMap();
+        pregnancyDetailsDTO.getProvenance().setModifiedDate(new Date());
+        String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, pregnancyDetailsDTO.getPatientReference(),
+                Constants.PATIENT_STATUS_FIELD);
+        Bundle resultBundle = restApiUtil.getBatchRequest(url);
+
+        AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
+        AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
+        resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Condition)
+                .map(resource -> (Condition) resource)
+                .forEach(condition -> {
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.DIABETES)) {
+                        diabetesCondition.set(condition);
+                    }
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.HYPERTENSION)) {
+                        hypertensionCondition.set(condition);
+                    }
+                });
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        patientStatusDTO.setNcdPatientStatus(pregnancyDetailsDTO.getNcdPatientStatus());
+        patientStatusDTO.setProvenance(pregnancyDetailsDTO.getProvenance());
+        patientStatusDTO.setMemberReference(pregnancyDetailsDTO.getMemberReference());
+        patientStatusDTO.setPatientReference(pregnancyDetailsDTO.getPatientReference());
+        commonConverter.createOrUpdateDiabetesAndHypertensionPatientStatus(patientStatusDTO, bundle,
+                diabetesCondition, hypertensionCondition, Objects.nonNull(diabetesCondition.get()));
+        if (Constants.KNOWN_PATIENT.equals(patientStatusDTO.getNcdPatientStatus().getDiabetesStatus())
+                || Constants.KNOWN_PATIENT.equals(patientStatusDTO.getNcdPatientStatus().getHypertensionStatus())) {
+            Condition confirmedNCDCondition = commonConverter.getConfirmDiagnosis(patientStatusDTO.getPatientReference(), Constants.NCD);
+            commonConverter.updateNCDKnownStatus(patientStatusDTO, bundle, confirmedNCDCondition, Objects.nonNull(confirmedNCDCondition));
+        }
     }
 }

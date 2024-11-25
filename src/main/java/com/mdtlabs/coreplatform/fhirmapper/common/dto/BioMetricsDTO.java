@@ -54,6 +54,15 @@ public class BioMetricsDTO {
             birthCalendar.setTime(this.dateOfBirth);
             currentCalendar.setTime(new Date());
             this.age = currentCalendar.get(Calendar.YEAR) - birthCalendar.get(Calendar.YEAR);
+            int currentMonth = currentCalendar.get(Calendar.MONTH);
+            int birthMonth = birthCalendar.get(Calendar.MONTH);
+            int currentDay = currentCalendar.get(Calendar.DAY_OF_MONTH);
+            int birthDay = birthCalendar.get(Calendar.DAY_OF_MONTH);
+
+            if (currentMonth < birthMonth ||
+                    (currentMonth == birthMonth && currentDay < birthDay)) {
+                this.age--;
+            }
         }
         return this.age;
     }

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.xml.bind.DatatypeConverter;
 
@@ -44,6 +45,7 @@ import org.springframework.stereotype.Component;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
@@ -74,10 +76,14 @@ public class CommonConverter {
 
     private final RestApiUtil restApiUtil;
 
+    private final PatientStatusConverter patientStatusConverter;
+
     @Autowired
-    public CommonConverter(FhirUtils fhirUtils, RestApiUtil restApiUtil) {
+    public CommonConverter(FhirUtils fhirUtils, RestApiUtil restApiUtil,
+                           PatientStatusConverter patientStatusConverter) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
+        this.patientStatusConverter = patientStatusConverter;
     }
 
     /**
@@ -726,6 +732,24 @@ public class CommonConverter {
     }
 
     /**
+     * <p>
+     *  Sets the reference link between patient and related person
+     * <p/>
+     *
+     * @param patient           - The FHIR Patient entity.
+     * @param relatedPerson     - The FHIR RelatedPerson entity.
+     */
+    public void setPatientAndRelatedPersonLink(Patient patient, RelatedPerson relatedPerson) {
+        this.setPatientLinkComponentReference(patient, relatedPerson);
+        if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()) ) {
+            relatedPerson.setPatient(new Reference(
+                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+        } else if (Objects.nonNull(patient)) {
+            relatedPerson.setPatient(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
+        }
+    }
+
+    /**
      * Set Suicide Component to FHIR observation entity based on suicideQuestion.
      *
      * @param observation       The FHIR Observation entity.
@@ -1249,5 +1273,75 @@ public class CommonConverter {
             identifier.setValue(riskLevel);
             relatedPerson.addIdentifier(identifier);
         }
+    }
+
+    /**
+     * <p>
+     * Used to create or update the patient status
+     * <p/>
+     *
+     * @param patientStatusDto               - The patient status details.
+     * @param diabetesConditionReference     - The patient diabetes condition details.
+     * @param hypertensionConditionReference - The patient diabetes condition details.
+     * @param isUpdate                       - The reference for condition update or create.
+     */
+    public void createOrUpdateDiabetesAndHypertensionPatientStatus(PatientStatusDTO patientStatusDto, Bundle bundle,
+                                                                   AtomicReference<Condition> diabetesConditionReference,
+                                                                   AtomicReference<Condition> hypertensionConditionReference, Boolean isUpdate) {
+        if (Objects.nonNull(patientStatusDto.getNcdPatientStatus())) {
+            Condition diabetesCondition = patientStatusConverter.createDiabetesStatus(patientStatusDto,
+                    diabetesConditionReference.get());
+            Condition hypertensionCondition = patientStatusConverter.createHypertensionStatus(patientStatusDto,
+                    hypertensionConditionReference.get());
+            patientStatusConverter.setReference(diabetesCondition, patientStatusDto.getPatientReference());
+            patientStatusConverter.setReference(hypertensionCondition, patientStatusDto.getPatientReference());
+            this.setConditionInBundle(bundle, diabetesCondition,
+                    FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
+            this.setConditionInBundle(bundle, hypertensionCondition,
+                    FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
+        }
+    }
+
+    /**
+     * <p>
+     * This function retrieves and returns a confirmed disease  condition for a specific patient.
+     * </p>
+     *
+     * @param patientId {@link String} It is used to retrieve information and data related to that particular patient.
+     * @param type      {@link String} It refers to the type of condition being queried for verification status.
+     * @return {@link Condition} This represents the confirmed non-communicable disease condition for a specific patient
+     * based on the provided patient ID and type.
+     */
+    public Condition getConfirmDiagnosis(String patientId, String type) {
+        AtomicReference<Condition> confirmedNCDCondition = new AtomicReference<>();
+        String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientId, type);
+        Bundle resultBundle = restApiUtil.getBatchRequest(url);
+        resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Condition)
+                .map(resource -> (Condition) resource)
+                .forEach(confirmedNCDCondition::set
+                );
+        return confirmedNCDCondition.get();
+    }
+
+    /**
+     * <p>
+     * This function updates the known status of a patient's non-communicable disease condition in a FHIR bundle.
+     * </p>
+     *
+     * @param patientStatusDto {@link PatientStatusDTO} It contains patient status information
+     * @param bundle           {@link Bundle} It is used to group related resources together, such as patient
+     *                         information, conditions, medications, etc., for easier management and transmission within a FHIR
+     *                         system.
+     * @param condition        {@link Condition} It represents a medical condition related to a patient.
+     * @param isUpdate         {@link Boolean} It indicates whether the update operation should be performed or not.
+     */
+    public void updateNCDKnownStatus(PatientStatusDTO patientStatusDto, Bundle bundle,
+                                     Condition condition, Boolean isUpdate) {
+        condition = patientStatusConverter.createConfirmedNCDStatus(patientStatusDto,
+                condition);
+        patientStatusConverter.setReference(condition, patientStatusDto.getPatientReference());
+        this.setConditionInBundle(bundle, condition,
+                FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
     }
 }

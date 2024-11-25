@@ -78,6 +78,7 @@ import static java.util.Objects.nonNull;
 import static java.util.stream.Collectors.groupingBy;
 
 import java.util.Date;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -1101,14 +1102,22 @@ public class ScreeningServiceImpl implements ScreeningService {
         AtomicLong assessed = new AtomicLong();
         AtomicLong enrolled = new AtomicLong();
         AtomicLong referred = new AtomicLong();
-        if (!bundle.getEntry().isEmpty()) {
 
+        if (!bundle.getEntry().isEmpty()) {
             Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
                     .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
             List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
             List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
+            List<RelatedPerson> uniqueRelatedPersons = relatedPersons.stream()
+                    .collect(Collectors.toMap(
+                            RelatedPerson::getIdPart,
+                            person -> person,
+                            (existing, replacement) -> existing))
+                    .values()
+                    .stream()
+                    .collect(Collectors.toList());
 
-            relatedPersons.forEach(relatedPerson -> {
+            uniqueRelatedPersons.forEach(relatedPerson -> {
                 relatedPerson.getIdentifier().forEach(identifier -> {
                     if (identifier.getSystem().contains(Constants.PATIENT_STATUS_TYPE) &&
                             PatientStatusConstants.ENROLLED.equalsIgnoreCase(identifier.getValue())) {

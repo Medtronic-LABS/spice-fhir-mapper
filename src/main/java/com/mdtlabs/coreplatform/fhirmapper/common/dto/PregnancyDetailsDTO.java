@@ -103,4 +103,6 @@ public class PregnancyDetailsDTO {
     private Boolean isIptDrugProvided;
 
     private Boolean isPregnancyRisk;
+
+    private NcdPatientStatus ncdPatientStatus;
 }

@@ -513,17 +513,21 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @param bundle
      */
     private void createCoverage(EnrollmentRequestDTO request, String patientReference, Bundle bundle) {
-        if (!Objects.isNull(request.getBioData().getInsuranceStatus()) && Boolean.TRUE.equals(request.getBioData().getInsuranceStatus())) {
+        if (!Objects.isNull(request.getBioData().getInsuranceStatus())) {
             String uuid = fhirUtils.getUniqueId();
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
             String url = StringUtil.concatString(String.valueOf(ResourceType.Coverage), Constants.FORWARD_SLASH, fullUrl);
             Coverage coverage = new Coverage();
-            coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
-            coverage.setSubscriberId(request.getBioData().getInsuranceId());
-            coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ?
-                fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) :
-                fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
             coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference)));
+            if (Boolean.TRUE.equals(request.getBioData().getInsuranceStatus())) {
+                coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
+                coverage.setSubscriberId(request.getBioData().getInsuranceId());
+                coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ?
+                        fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) :
+                        fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
+            } else {
+                coverage.setStatus(Coverage.CoverageStatus.CANCELLED);
+            }
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, coverage, bundle, request.getProvenance());
         }
     }

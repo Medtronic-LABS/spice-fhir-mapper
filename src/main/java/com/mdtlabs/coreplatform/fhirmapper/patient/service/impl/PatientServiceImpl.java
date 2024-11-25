@@ -728,19 +728,27 @@ public class PatientServiceImpl implements PatientService {
     }
 
     public void updateCoverage(Patient patient, EnrollmentRequestDTO enrollmentRequestDTO, Bundle transactionBundle) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.COVERAGE_BY_PATIENT_PARAMS,
-                patient.getIdPart()));
-        if ( !Objects.isNull(bundle) && !bundle.getEntry().isEmpty() ) {
-            Coverage coverage =  (Coverage) bundle.getEntry().getFirst().getResource();
-            String url = StringUtil.concatString(String.valueOf(ResourceType.Coverage), Constants.FORWARD_SLASH,
-                    coverage.getIdPart());
-            coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
-            coverage.setSubscriberId(enrollmentRequestDTO.getBioData().getInsuranceId());
-            coverage.setType(fhirUtils.createCodeableConcept(enrollmentRequestDTO.getBioData().getInsuranceType()));
-            coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
-                    Constants.FORWARD_SLASH, patient.getIdPart())));
-            fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, coverage, transactionBundle,
-                    enrollmentRequestDTO.getProvenance());
+        if (Objects.nonNull(enrollmentRequestDTO.getBioData().getInsuranceStatus())) {
+            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.COVERAGE_BY_PATIENT_PARAMS,
+                    patient.getIdPart()));
+            if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
+                Coverage coverage = (Coverage) bundle.getEntry().getFirst().getResource();
+                String url = StringUtil.concatString(String.valueOf(ResourceType.Coverage), Constants.FORWARD_SLASH,
+                        coverage.getIdPart());
+                if (Boolean.TRUE.equals(enrollmentRequestDTO.getBioData().getInsuranceStatus())) {
+                    coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
+                    coverage.setSubscriberId(enrollmentRequestDTO.getBioData().getInsuranceId());
+                    coverage.setType(fhirUtils.createCodeableConcept(enrollmentRequestDTO.getBioData().getInsuranceType()));
+                    coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                            Constants.FORWARD_SLASH, patient.getIdPart())));
+                } else {
+                    coverage.setStatus(Coverage.CoverageStatus.CANCELLED);
+                }
+                fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, coverage, transactionBundle,
+                        enrollmentRequestDTO.getProvenance());
+            } else {
+                createCoverage(enrollmentRequestDTO, patient.getIdPart(), transactionBundle);
+            }
         }
     }
 
@@ -2927,5 +2935,30 @@ public class PatientServiceImpl implements PatientService {
             Condition confirmedNCDCondition = commonConverter.getConfirmDiagnosis(patientStatusDTO.getPatientReference(), Constants.NCD);
             commonConverter.updateNCDKnownStatus(patientStatusDTO, bundle, confirmedNCDCondition, Objects.nonNull(confirmedNCDCondition));
         }
+    }
+
+    /**
+     * Create coverage for the insurance data of the patient
+     *
+     * @param request  request containing the enrollment data
+     * @param patientReference the fhir ID of the patient resource
+     * @param bundle the bundle to be saved in database
+     */
+    private void createCoverage(EnrollmentRequestDTO request, String patientReference, Bundle bundle) {
+        String uuid = fhirUtils.getUniqueId();
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Coverage), Constants.FORWARD_SLASH, fullUrl);
+        Coverage coverage = new Coverage();
+        coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference)));
+        if (Boolean.TRUE.equals(request.getBioData().getInsuranceStatus())) {
+            coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
+            coverage.setSubscriberId(request.getBioData().getInsuranceId());
+            coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ?
+                    fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) :
+                    fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
+        } else {
+            coverage.setStatus(Coverage.CoverageStatus.CANCELLED);
+        }
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, coverage, bundle, request.getProvenance());
     }
 }

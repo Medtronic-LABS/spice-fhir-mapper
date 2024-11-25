@@ -324,8 +324,6 @@ public class SearchPersonDetailsConverter {
         }
         if (Objects.nonNull(coverage)) {
             setPatientCoverageDetails(coverage, patientDetailsDTO);
-        } else {
-            patientDetailsDTO.setInsuranceStatus(Boolean.FALSE);
         }
     }
 
@@ -340,18 +338,22 @@ public class SearchPersonDetailsConverter {
      */
     private void setPatientCoverageDetails(Coverage coverage,
                                            PatientDetailsDTO patientDetailsDTO) {
-        patientDetailsDTO.setInsuranceStatus(Boolean.TRUE);
-        if (Objects.nonNull(coverage.getSubscriberId())) {
-            patientDetailsDTO.setInsuranceId(coverage.getSubscriberId());
-        }
-        if (Objects.nonNull(coverage.getType())
-                && Objects.nonNull(coverage.getType().getText())) {
-            String insuranceType = coverage.getType().getText();
-            patientDetailsDTO.setInsuranceType(insuranceType);
-            if (insuranceType.contains(MetaCodeConstants.OTHER + Constants.HIGHFIN)) {
-                patientDetailsDTO.setInsuranceType(MetaCodeConstants.OTHER);
-                patientDetailsDTO.setOtherInsurance(insuranceType.split(Constants.HIGHFIN)[Constants.ONE]);
+        if (Objects.equals(Coverage.CoverageStatus.ACTIVE, coverage.getStatus())) {
+            patientDetailsDTO.setInsuranceStatus(Boolean.TRUE);
+            if (Objects.nonNull(coverage.getSubscriberId())) {
+                patientDetailsDTO.setInsuranceId(coverage.getSubscriberId());
             }
+            if (Objects.nonNull(coverage.getType())
+                    && Objects.nonNull(coverage.getType().getText())) {
+                String insuranceType = coverage.getType().getText();
+                patientDetailsDTO.setInsuranceType(insuranceType);
+                if (insuranceType.contains(MetaCodeConstants.OTHER + Constants.HIGHFIN)) {
+                    patientDetailsDTO.setInsuranceType(MetaCodeConstants.OTHER);
+                    patientDetailsDTO.setOtherInsurance(insuranceType.split(Constants.HIGHFIN)[Constants.ONE]);
+                }
+            }
+        } else {
+            patientDetailsDTO.setInsuranceStatus(Boolean.FALSE);
         }
     }
 

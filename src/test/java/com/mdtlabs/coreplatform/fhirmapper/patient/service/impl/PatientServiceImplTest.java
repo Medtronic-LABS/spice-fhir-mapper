@@ -262,8 +262,13 @@ class PatientServiceImplTest {
         requestDTO.setMemberId(TestConstants.PATIENT_ID);
         requestDTO.setGender(TestConstants.FEMALE);
 
+        Identifier identifier = new Identifier();
+        identifier.setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL);
+        identifier.setValue(Constants.REFERRED);
+
         Patient patient = new Patient();
         patient.setId(TestConstants.TWO_STR);
+        patient.setIdentifier(List.of(identifier));
 
         List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
         Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
@@ -272,7 +277,11 @@ class PatientServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
+                FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, TestConstants.TWO_STR))).thenReturn(bundle);
+        when(fhirAssessmentMapper.extractStatus(Constants.REFERRED, Constants.SKIP_STATUS)).thenReturn(Constants.REFERRED);
+        when(restApiUtil.getBatchRequest("Observation?identifier=nullobservation-type|PatientVitals&performer=RelatedPerson/patientId&status=preliminary&_count=9999"))
+                .thenReturn(bundle);
 
         //then
         Map<String, Object> response = patientService.getPatientStatus(requestDTO);

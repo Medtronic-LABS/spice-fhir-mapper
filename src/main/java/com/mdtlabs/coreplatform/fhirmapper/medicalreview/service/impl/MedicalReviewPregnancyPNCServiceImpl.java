@@ -107,17 +107,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, String> savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO) {
         fhirUtils.initiateCodesMap();
-        if (Objects.nonNull(pncMedicalReviewDTO.getChild())) {
-            HouseholdMemberDTO householdMemberDTO = createChild(pncMedicalReviewDTO.getPncMother().getEncounter().getHouseholdId(), pncMedicalReviewDTO.getChild());
-            if (Objects.nonNull(pncMedicalReviewDTO.getPncChild())) {
-                pncMedicalReviewDTO.getPncChild().getEncounter().setPatientId(householdMemberDTO.getPatientId());
-                pncMedicalReviewDTO.getPncChild().getEncounter().setMemberId(householdMemberDTO.getId());
-            }
-            pncMedicalReviewDTO.getPncMother().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
-            if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
-                spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
-            }
-        }
         Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother());
         if (Objects.nonNull(pncMedicalReviewDTO.getPncChild())) {
             createPncChildReview(pncMedicalReviewDTO.getPncChild(),
@@ -127,18 +116,14 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     }
 
     /**
-     * Create Child from Mother Delivery Details
-     *
-     * @param householdId        Mother household Id
-     * @param householdMemberDTO Neonate Details
-     * @return HouseHoldMember
+     * {@inheritDoc}
      */
-    public HouseholdMemberDTO createChild(String householdId, HouseholdMemberDTO householdMemberDTO) {
+    @Override
+    public HouseholdMemberDTO createChild(HouseholdMemberDTO householdMemberDTO) {
         householdMemberDTO.setPatientId(null);
         householdMemberDTO.setHouseholdHeadRelationship(
                 relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
-        if (Objects.nonNull(householdId)) {
-            householdMemberDTO.setHouseholdId(householdId);
+        if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
             HouseholdDTO householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
             householdDTO.setProvenance(householdMemberDTO.getProvenance());
             int relatedPersonCount = householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId());
@@ -148,6 +133,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             }
         }
         householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
+
+        if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
+            spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
+        }
         return householdMemberDTO;
     }
 

@@ -554,4 +554,17 @@ public class MedicalReviewController {
     public void updateAppointmentDate(@RequestBody NCDMedicalReviewDTO request) {
         ncdMedicalReviewService.addOrUpdateNextVisitDate(request);
     }
+
+    /**
+     * Creates PNC child member
+     * <p>
+     * This endpoint processes a POST request containing a {@link HouseholdMemberDTO} with the member details
+     * </p>
+     *
+     * @param householdMemberDTO The {@link HouseholdMemberDTO} containing the household member details.
+     */
+    @PostMapping("/pnc-child-create")
+    public HouseholdMemberDTO createChild(@RequestBody HouseholdMemberDTO householdMemberDTO) {
+        return medicalPncReviewService.createChild(householdMemberDTO);
+    }
 }

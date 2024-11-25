@@ -38,4 +38,11 @@ public interface MedicalReviewPregnancyPNCService {
      * @param householdMemberDTO Pnc Medical Review child Details
      */
     void createPncChild(HouseholdMemberDTO householdMemberDTO);
+
+    /**
+     * Create child in PNC direct flow
+     *
+     * @param householdMemberDTO household member Details
+     */
+    HouseholdMemberDTO createChild(HouseholdMemberDTO householdMemberDTO);
 }

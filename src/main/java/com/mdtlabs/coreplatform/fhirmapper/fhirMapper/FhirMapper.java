@@ -80,14 +80,22 @@ public class FhirMapper {
                     .setValue(householdDTO.getHouseholdNo().toString());
             group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                     .setValue(householdDTO.getVillageId());
+            group.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)
+                    .setValue(String.valueOf(new Date().getTime()));
             setGroupCharacteristicComponent(householdDTO, group);
         } else {
+            if (!group.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL))) {
+                group.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL).setValue(String.valueOf(new Date().getTime()));
+            }
             group.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)) {
                     identifier.setValue(householdDTO.getHouseholdNo().toString());
                 }
                 if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                     identifier.setValue(householdDTO.getVillageId());
+                }
+                if (identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)) {
+                    identifier.setValue(String.valueOf(new Date().getTime()));
                 }
             });
             group.getCharacteristic().forEach(characteristicComponent -> {
@@ -244,11 +252,23 @@ public class FhirMapper {
                     .setValue(member.getPatientId());
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                     .setValue(member.getVillageId());
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)
+                    .setValue(String.valueOf(new Date().getTime()));
             if (Boolean.TRUE.equals(member.getIsChild())
                     && Objects.nonNull(member.getMotherPatientId())) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)
                         .setValue(member.getMotherPatientId());
             }
+        } else {
+            if (!relatedPerson.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL))) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL).setValue(String.valueOf(new Date().getTime()));
+            }
+            relatedPerson.getIdentifier().stream().forEach(identifier -> {
+                if (identifier.getSystem()
+                        .equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)) {
+                    identifier.setValue(String.valueOf(new Date().getTime()));
+                }
+            });
         }
 
         if (Objects.nonNull(member.getHouseholdId()) && (relatedPerson.getIdentifier().stream().noneMatch(i -> i.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)))) {

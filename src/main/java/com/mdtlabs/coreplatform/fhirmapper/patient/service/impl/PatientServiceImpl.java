@@ -1265,6 +1265,9 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.PNC_MOTHER_MEDICAL_REVIEW:
                             pregnancyInfo.setPncMotherMedicalReviewVisitNo(observation.getValueIntegerType().getValue());
                             break;
+                        case Constants.NEONATE_DEATH_RECORDED_BY_PHU:
+                            pregnancyInfo.setIsNeonateDeathRecordedByPHU(observation.getValueBooleanType().getValue());
+                            break;
                         default:
                             break;
                     }
@@ -1653,9 +1656,10 @@ public class PatientServiceImpl implements PatientService {
     public void closePncDetails(Bundle bundle, RequestDTO requestDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(!requestDTO.isAncStarted() ?
                         List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
-                                Constants.NEONATE_PATIENT_ID, Constants.NEONATE_OUTCOME) :
+                                Constants.NEONATE_PATIENT_ID, Constants.NEONATE_OUTCOME, Constants.NEONATE_DEATH_RECORDED_BY_PHU) :
                         List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
-                                Constants.NEONATE_PATIENT_ID, Constants.DATE_OF_DELIVERY, Constants.NEONATE_OUTCOME), bundle, requestDTO.getMemberId(),
+                                Constants.NEONATE_PATIENT_ID, Constants.DATE_OF_DELIVERY, Constants.NEONATE_OUTCOME,
+                                Constants.NEONATE_DEATH_RECORDED_BY_PHU), bundle, requestDTO.getMemberId(),
                 requestDTO.getProvenance());
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT));
         closeRmnchReferralTickets(requestDTO, bundle, null);

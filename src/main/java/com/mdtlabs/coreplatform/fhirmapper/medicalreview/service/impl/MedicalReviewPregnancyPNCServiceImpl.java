@@ -107,7 +107,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     @Override
     public Map<String, String> savePncMedicalReview(PncMedicalReviewDTO pncMedicalReviewDTO) {
         fhirUtils.initiateCodesMap();
-        Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother());
+        Map<String, String> response = createPncMotherReview(pncMedicalReviewDTO.getPncMother(), pncMedicalReviewDTO.getPncChild());
         if (Objects.nonNull(pncMedicalReviewDTO.getPncChild())) {
             createPncChildReview(pncMedicalReviewDTO.getPncChild(),
                     pncMedicalReviewDTO.getPncMother().getId(), response);
@@ -145,7 +145,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      *
      * @param pncMedicalReviewDTO pnc Medical Review Details
      */
-    private Map<String, String> createPncMotherReview(PncMotherMedicalReviewDTO pncMedicalReviewDTO) {
+    private Map<String, String> createPncMotherReview(PncMotherMedicalReviewDTO pncMedicalReviewDTO,  PncChildMedicalReviewDTO pncChildMedicalReviewDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         pncMedicalReviewDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
         pncMedicalReviewDTO.getEncounter().setDiagnosisType(Constants.PNC_MOTHER_MEDICAL_REVIEW);
@@ -174,6 +174,11 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     pncMedicalReviewDTO.getClinicalNotes(), pncMedicalReviewDTO.getEncounter());
             fhirAssessmentMapper.addObservationToBundle(observationNotes, bundle,
                     pncMedicalReviewDTO.getEncounter().getProvenance());
+        }
+
+        if (Objects.nonNull(pncChildMedicalReviewDTO) &&  Boolean.FALSE.equals(pncChildMedicalReviewDTO.getIsChildAlive())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, pncMedicalReviewDTO.getEncounter(), Constants.NEONATE_DEATH_RECORDED_BY_PHU,
+                    Boolean.TRUE, pncMedicalReviewDTO.getEncounter().getPatientReference());
         }
 
         if (Boolean.FALSE.equals(pncMedicalReviewDTO.getIsMotherAlive())) {

@@ -36,6 +36,8 @@ public class ObservationDTO {
 
     private Double diastolic;
 
+    private Boolean booleanValue;
+
     EncounterDetailsDTO encounter;
 
 }

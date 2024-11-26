@@ -48,4 +48,6 @@ public class PregnancyInfo {
 
     private String neonateOutcome;
 
+    private Boolean isNeonateDeathRecordedByPHU;
+
 }

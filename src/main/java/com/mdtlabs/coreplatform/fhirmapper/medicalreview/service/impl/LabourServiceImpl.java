@@ -321,15 +321,19 @@ public class LabourServiceImpl implements LabourService {
     public Map<String, String> createLabourMotherAndNeonateMedicalReview(MotherNeonateDTO motherNeonateDTO) {
         fhirUtils.initiateCodesMap();
         Map<String, String> responseMap = new HashMap<>();
-        HouseholdMemberDTO householdMemberDTO = createChild(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId(), motherNeonateDTO.getChild());
-        motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
-        motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
-        motherNeonateDTO.getMotherDTO().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
-        if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
-            spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
+        if (!Objects.isNull(motherNeonateDTO.getChild())) {
+            HouseholdMemberDTO householdMemberDTO = createChild(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId(), motherNeonateDTO.getChild());
+            motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
+            motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
+            motherNeonateDTO.getMotherDTO().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
+            if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
+                spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
+            }
         }
         createMotherMedicalReview(motherNeonateDTO.getMotherDTO(), responseMap);
-        createNeonateMedicalReview(motherNeonateDTO.getNeonateDTO(), responseMap);
+        if (!Objects.isNull(motherNeonateDTO.getChild())) {
+            createNeonateMedicalReview(motherNeonateDTO.getNeonateDTO(), responseMap);
+        }
         return responseMap;
     }
 

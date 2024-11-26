@@ -1653,7 +1653,7 @@ public class PatientServiceImpl implements PatientService {
     public void closePncDetails(Bundle bundle, RequestDTO requestDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(!requestDTO.isAncStarted() ?
                         List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
-                                Constants.NEONATE_PATIENT_ID) :
+                                Constants.NEONATE_PATIENT_ID, Constants.NEONATE_OUTCOME) :
                         List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
                                 Constants.NEONATE_PATIENT_ID, Constants.DATE_OF_DELIVERY, Constants.NEONATE_OUTCOME), bundle, requestDTO.getMemberId(),
                 requestDTO.getProvenance());
@@ -1680,7 +1680,7 @@ public class PatientServiceImpl implements PatientService {
      */
     public void closeAncDetails(Bundle bundle, RequestDTO requestDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
-                                Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.NEONATE_OUTCOME), bundle, requestDTO.getMemberId(),
+                                Constants.PREGNANCY_ANC_MEDICAL_REVIEW), bundle, requestDTO.getMemberId(),
                 requestDTO.getProvenance());
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT));
         closeRmnchReferralTickets(requestDTO, bundle, null);

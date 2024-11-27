@@ -24,6 +24,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
@@ -446,12 +447,16 @@ public class InvestigationServiceImpl implements InvestigationService {
                 .setReference(Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.FORWARD_SLASH)
                         .concat(labTestResult.getPerformedBy()));
         observation.setSubject(new Reference().setReference(patientId));
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.setText(labTestResult.getName());
         if (Objects.nonNull(labTestResult.getCodeDetails())) {
-            observation.getCode().setText(labTestResult.getName())
-                    .addCoding().setDisplay(labTestResult.getName())
-                    .setCode(labTestResult.getCodeDetails().getCode())
-                    .setSystem(labTestResult.getCodeDetails().getUrl());
+            Coding coding = new Coding();
+            coding.setSystem(labTestResult.getCodeDetails().getUrl());
+            coding.setCode(labTestResult.getCodeDetails().getCode());
+            coding.setDisplay(labTestResult.getName());
+            codeableConcept.addCoding(coding);
         }
+        observation.setCode(codeableConcept);
         observation.setIssued(labTestResult.getTestedOn());
         if (Objects.nonNull(labTestResult.getResource())) {
             switch (labTestResult.getResource()) {

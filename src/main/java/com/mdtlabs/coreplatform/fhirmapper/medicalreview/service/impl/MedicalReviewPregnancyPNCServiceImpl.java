@@ -7,42 +7,42 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
@@ -246,6 +246,14 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(pncMedicalReviewDTO.getEncounter().getPatientReference()));
         pncMedicalReviewDTO.setId(responseMap.get(Constants.KEY_ENCOUNTER_ID));
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setProvenance(pncMedicalReviewDTO.getEncounter().getProvenance());
+        requestDTO.setGender(Constants.FEMALE);
+        requestDTO.setMemberId(pncMedicalReviewDTO.getEncounter().getMemberId());
+        requestDTO.setIsPregnant(Boolean.FALSE);
+        requestDTO.setPatientId(pncMedicalReviewDTO.getEncounter().getPatientId());
+        requestDTO.setType(pncMedicalReviewDTO.getEncounter().getType());
+        patientService.getPatientStatus(requestDTO);
         return responseMap;
     }
 
@@ -292,8 +300,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.NEONATE_OUTCOME, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getNoOfNeoNates(),
                 Constants.NO_OF_NEONATES, observation.getComponent());
-        /*patientService.updatePatientStatus(bundle, Boolean.FALSE, motherDTO.getEncounter().getProvenance(),
-                motherDTO.getEncounter().getPatientId(), null);*/
         return fhirAssessmentMapper.addObservationToBundle(observation, bundle,
                 motherDTO.getEncounter().getProvenance());
     }

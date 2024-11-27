@@ -889,6 +889,7 @@ public class InvestigationServiceImpl implements InvestigationService {
 
     @Override
     public void updateInvestigationResult(LabTestRequestDTO labTestRequest) {
+        String patientReference = labTestRequest.getEncounter().getPatientReference();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         for (LabTestDTO labTestDTO : labTestRequest.getLabTests()) {
             String investigationUrl = String.format(Constants.DIAGNOSIS_REPORT_QUERY_WITH_ID,
@@ -898,8 +899,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                 throw new DataNotAcceptableException(1014);
             }
             String patientId = StringUtil.concatString(String.valueOf(ResourceType.Patient),
-                    Constants.FORWARD_SLASH,
-                    labTestRequest.getEncounter().getPatientReference());
+                    Constants.FORWARD_SLASH, patientReference);
             labTestRequest.getEncounter().setPatientReference(patientId);
             DiagnosticReport diagnosticReport = (DiagnosticReport) investigatedBundleResult.getEntry().getFirst().getResource();
             if (Objects.nonNull(labTestDTO.getLabTestResults())) {

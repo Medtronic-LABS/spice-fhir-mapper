@@ -18,6 +18,7 @@ public class FhirIdentifierConstants {
     public static final String PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-id");
     public static final String MOTHER_PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mother-patient-id");
     public static final String VILLAGE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "village-id");
+    public static final String OTHER_VILLAGE_NAME_URL = StringUtil.concatString(BASE_URL, "other-village-name");
     public static final String OBSERVATION_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "observation-type");
     public static final String VISIT_NUMBER_SYSTEM_URL = StringUtil.concatString(BASE_URL, "visit-count");
     public static final String ENCOUNTER_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "encounter-type");

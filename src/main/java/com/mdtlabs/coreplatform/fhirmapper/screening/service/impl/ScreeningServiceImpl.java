@@ -1147,6 +1147,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         AtomicLong assessed = new AtomicLong();
         AtomicLong enrolled = new AtomicLong();
         AtomicLong referred = new AtomicLong();
+        AtomicLong investigated = new AtomicLong();
+        AtomicLong dispensed = new AtomicLong();
 
         if (!bundle.getEntry().isEmpty()) {
             Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
@@ -1184,6 +1186,14 @@ public class ScreeningServiceImpl implements ScreeningService {
                     } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
                             PatientStatusConstants.ASSESSMENT.equals(identifier.getValue())) {
                         assessed.addAndGet(1);
+                    } else if (FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.INVESTIGATED.equals(identifier.getValue()) && !FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE.equals(identifier.getValue())) {
+                        investigated.addAndGet(1);
+                    } else if (FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.PRESCRIPTION_DISPENSED.equals(identifier.getValue())) {
+
+                        dispensed.addAndGet(1);
                     }
                 });
             });
@@ -1191,6 +1201,8 @@ public class ScreeningServiceImpl implements ScreeningService {
             dashboardDetails.setAssessed(assessed.get());
             dashboardDetails.setRegistered(enrolled.get());
             dashboardDetails.setReferred(referred.get());
+            dashboardDetails.setDispensed(dispensed.get());
+            dashboardDetails.setInvestigated(investigated.get());
         }
         return dashboardDetails;
     }

@@ -105,6 +105,17 @@ public class PatientConverter {
         } else {
             patient.setBirthDate(commonConverter.calculateBirthDate(new Date(), bioMetricsDTO.getAge()));
         }
+        if (!Objects.isNull(bioDataDTO.getVillage()) && !Objects.isNull(
+                bioDataDTO.getVillage().getId())) {
+            if (bioDataDTO.getVillage().getName().equals(Constants.OTHER)) {
+                patient.addIdentifier()
+                        .setSystem(FhirIdentifierConstants.OTHER_VILLAGE_NAME_URL)
+                        .setValue(bioDataDTO.getVillage().getOtherText().toString());
+            }
+            patient.addIdentifier()
+                    .setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                    .setValue(bioDataDTO.getVillage().getId().toString());
+        }
         return patient;
     }
 
@@ -353,7 +364,15 @@ public class PatientConverter {
             if (identifierMap.containsKey(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
                 identifierMap.get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(
                         request.getBioData().getVillage().getId().toString());
+                if(identifierMap.containsKey(FhirIdentifierConstants.OTHER_VILLAGE_NAME_URL)) {
+                    identifierMap.get(FhirIdentifierConstants.OTHER_VILLAGE_NAME_URL).setValue(
+                            request.getBioData().getVillage().getOtherText().toString());
+                }
             } else {
+                if (request.getBioData().getVillage().getName().equals(Constants.OTHER)) {
+                    identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.OTHER_VILLAGE_NAME_URL)
+                            .setValue(request.getBioData().getVillage().getOtherText().toString()));
+                }
                 identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                         .setValue(request.getBioData().getVillage().getId().toString())));
             }

@@ -161,10 +161,6 @@ public class LabourServiceImpl implements LabourService {
                     motherDTO.getEncounter().getProvenance());
             observation.addHasMember(new Reference(signsRef));
         }
-        if (!Objects.isNull(motherDTO.getNeonateOutcome())) {
-            fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.NEONATE_OUTCOME,
-                    motherDTO.getNeonateOutcome(), motherDTO.getEncounter().getPatientReference());
-        }
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setMemberId(motherDTO.getEncounter().getMemberId());
         requestDTO.setEncounterId(encounterId);
@@ -174,6 +170,11 @@ public class LabourServiceImpl implements LabourService {
         requestDTO.setAncStarted(Boolean.TRUE);
         patientService.closeAncDetails(bundle, requestDTO);
         patientService.closePncDetails(bundle, requestDTO);
+
+        if (!Objects.isNull(motherDTO.getNeonateOutcome())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.NEONATE_OUTCOME,
+                    motherDTO.getNeonateOutcome(), motherDTO.getEncounter().getPatientReference());
+        }
 
         observation.addHasMember(new Reference(createLabourMedicalReview(motherDTO, bundle)));
         fhirAssessmentMapper.createObservationComponent(motherDTO.getGeneralConditions(),

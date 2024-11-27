@@ -292,8 +292,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.NEONATE_OUTCOME, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getNoOfNeoNates(),
                 Constants.NO_OF_NEONATES, observation.getComponent());
-        patientService.updatePatientStatus(bundle, Boolean.FALSE, motherDTO.getEncounter().getProvenance(),
-                motherDTO.getEncounter().getPatientId(), null);
+        /*patientService.updatePatientStatus(bundle, Boolean.FALSE, motherDTO.getEncounter().getProvenance(),
+                motherDTO.getEncounter().getPatientId(), null);*/
         return fhirAssessmentMapper.addObservationToBundle(observation, bundle,
                 motherDTO.getEncounter().getProvenance());
     }

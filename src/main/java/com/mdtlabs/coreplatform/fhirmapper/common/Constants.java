@@ -142,6 +142,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DEATH_OF_NEW_BORN = "deathOfNewBorn";
     public static final String LOW_BIRTH_WEIGHT = "lowBirthWeight";
     public static final String NEWBORN_REFERRED_TO_SBCU = "newBornReferredToSBCU";
+    public static final String PLANNED_VISIT_DATE = "plannedVisitDate";
+    public static final String ACTUAL_VISIT_DATE = "actualVisitDate";
+    public static final String PENTA_OPV_GIVEN = "pentaOpvGiven";
+    public static final String MEASLES_ONE_GIVEN = "measles1Given";
+    public static final String YELLOW_FEVER_VACCINE_GIVEN = "yellowFeverVacineGiven";
+    public static final String MEASLES_TWO_GIVEN = "measles2Given";
+    public static final String POST_REFERRAL_FOLLOWUP_DONE = "postReferralFollowUpDone";
 
     //childHood
     public static final String MUAC = "MUAC";

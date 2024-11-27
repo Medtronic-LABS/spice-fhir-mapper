@@ -2010,6 +2010,27 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createObservationComponent(pnc.getSleepsUnderBedNet(),
                 Constants.SLEEPS_UNDER_BED_NET,
                 componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getPlannedVisitDate(),
+                Constants.PLANNED_VISIT_DATE,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getActualVisitDate(),
+                Constants.ACTUAL_VISIT_DATE,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getPentaOpvGiven(),
+                Constants.PENTA_OPV_GIVEN,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getMeasles1Given(),
+                Constants.MEASLES_ONE_GIVEN,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getYellowFeverVacineGiven(),
+                Constants.YELLOW_FEVER_VACCINE_GIVEN,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getMeasles2Given(),
+                Constants.MEASLES_TWO_GIVEN,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getPostReferralFollowUpDone(),
+                Constants.POST_REFERRAL_FOLLOWUP_DONE,
+                componentComponents);
         return componentComponents;
     }
 

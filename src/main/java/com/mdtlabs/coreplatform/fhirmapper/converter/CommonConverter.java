@@ -546,6 +546,57 @@ public class CommonConverter {
     }
 
     /**
+     * Sets the patient details in the provided bundle, including relevant information
+     * such as patient identifier, provenance details, country information, and user country ID.
+     * This method ensures that the provided data is correctly organized within the bundle for further processing.
+     *
+     * @param bundle The {@link Bundle} object where patient details are to be set.
+     * @param patient The {@link Patient} object containing the patient's details to be added to the bundle.
+     * @param identifier The unique identifier for the patient.
+     * @param provenanceDTO The {@link ProvenanceDTO} containing provenance information to be included.
+     * @param countryId The ID representing the country associated with the patient or the context.
+     * @param userCountryId The country ID associated with the user or the user's context.
+     */
+    public void setPatientDetailsInBundle(Bundle bundle, Patient patient,
+                                          String identifier, ProvenanceDTO provenanceDTO, String countryId, String userCountryId) {
+        if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart()) && countryId.equals(userCountryId)) {
+            fhirUtils.setBundle(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
+                    Bundle.HTTPVerb.PUT, patient, bundle, provenanceDTO);
+        } else if (Objects.nonNull(patient)) {
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                            Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    patient, bundle, provenanceDTO);
+        }
+    }
+
+    /**
+     * Sets the related person details in the provided bundle, including relevant information
+     * such as related person identifier, provenance details, country information, and user country ID.
+     * This method ensures that the related person's data is properly organized within the bundle for further use.
+     *
+     * @param bundle The {@link Bundle} object where related person details are to be set.
+     * @param relatedPerson The {@link RelatedPerson} object containing the related person's details to be added.
+     * @param identifier The unique identifier for the related person.
+     * @param provenanceDTO The {@link ProvenanceDTO} containing provenance information to be included.
+     * @param countryId The ID representing the country associated with the related person or context.
+     * @param userCountryId The country ID associated with the user or the user's context.
+     */
+    public void setRelatedPersonDetailsInBundle(Bundle bundle, RelatedPerson relatedPerson,
+                                                String identifier, ProvenanceDTO provenanceDTO, String countryId, String userCountryId) {
+        if (Objects.nonNull(relatedPerson)
+                && Objects.nonNull(relatedPerson.getIdPart()) && userCountryId.equals(countryId)) {
+            fhirUtils.setBundle(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
+                    Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
+        } else if (Objects.nonNull(relatedPerson)) {
+            fhirUtils.setBundle( StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                            Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                    relatedPerson, bundle, provenanceDTO);
+        }
+    }
+
+    /**
      * Sets encounter details in given bundle using
      * encounter identifier
      *

@@ -176,6 +176,7 @@ public class ScreeningServiceImpl implements ScreeningService {
     private BioDataDTO createScreeningLogInFhir(ScreeningLogRequestDTO request,
                                                 Organization organization, Patient patient,
                                                 RelatedPerson relatedPerson ) {
+        String userCountryId = String.valueOf(UserContextHolder.getUserDto().getCountry().getId());
         ProvenanceDTO provenanceDTO = new ProvenanceDTO();
         provenanceDTO.setUserId(request.getUserId().toString());
         provenanceDTO.setOrganizationId(request.getSiteId().toString());
@@ -206,11 +207,11 @@ public class ScreeningServiceImpl implements ScreeningService {
         Map<String, List<String>> responseWithFhirIds;
 
         commonConverter.setPatientDetailsInBundle(bundle, patient,
-                FhirConstants.PATIENT_IDENTIFIER_URL, provenanceDTO);
+                FhirConstants.PATIENT_IDENTIFIER_URL, provenanceDTO, request.getCountryId(), userCountryId);
         commonConverter.setLocationDetailsInBundle(bundle, location,
                 FhirConstants.LOCATION_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPerson,
-                FhirConstants.RELATED_PERSON_IDENTIFIER_URL, provenanceDTO);
+                FhirConstants.RELATED_PERSON_IDENTIFIER_URL, provenanceDTO, request.getCountryId(), userCountryId);
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,

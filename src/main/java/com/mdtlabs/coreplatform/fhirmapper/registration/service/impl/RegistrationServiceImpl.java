@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
@@ -358,16 +359,30 @@ public class RegistrationServiceImpl implements RegistrationService {
         Map<String, Object> siteDetails = restApiUtil.getSiteDetails(
                 relatedPerson.getPatient().getReference());
         Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
-        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
+        String organizationId = relatedPerson.getIdentifier().stream()
+                .filter(identifier -> identifier.getSystem()
+                        .equals(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)).map(Identifier::getValue)
+                .findFirst().orElse(null);
+        Organization organization = null;
+        Bundle orgBundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS, organizationId));
+        if (!orgBundle.getEntry().isEmpty()) {
+            for (Bundle.BundleEntryComponent entry : orgBundle.getEntry()) {
+                if (entry.getResource().getResourceType().equals(ResourceType.Organization)) {
+                    organization = (Organization) entry.getResource();
+                }
+            }
+        }
         String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
         String siteFhirId = Objects.nonNull(organization) ? organization.getIdPart() : Constants.EMPTY_STRING;
-        String programId = Constants.EMPTY_STRING;
-        if (Objects.nonNull(patient))
-            programId = patient.getIdentifier().stream().map(identifier -> identifier.getSystem()
-                    .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
-                    ? identifier.getValue()
-                    : Constants.EMPTY_STRING).findFirst().orElse(null);
-        patientDetail.setProgramId(programId);
+        AtomicReference<String> programId = new AtomicReference<>(Constants.EMPTY_STRING);
+        if (Objects.nonNull(patient) ){
+            patient.getIdentifier().forEach(identifier-> {
+                if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
+                    programId.set(identifier.getValue());
+                }
+            });
+        }
+        patientDetail.setProgramId(Objects.nonNull(programId.get()) ? String.valueOf(programId.get()) : null);
         patientDetail.setSiteName(siteName);
         patientDetail.setSiteFhirId(siteFhirId);
         RequestDTO requestDTO = new RequestDTO();

@@ -707,7 +707,8 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             }
         });
         String visitId = prescriptionRequestDTO.getEncounter().getPatientVisitId();
-        String encounterId = prescriptionRequestDTO.getEncounter().getPatientReference();
+        String patientReference = prescriptionRequestDTO.getEncounter().
+                getPatientReference().split(Constants.FORWARD_SLASH)[Constants.ONE];
         createEncounter(prescriptionRequestDTO.getEncounter(), bundle);
         if (!prescriptionToSave.isEmpty()) {
             createNcdMedicationRequest(prescriptionToSave, prescriptionRequestDTO.getEncounter(), bundle);
@@ -720,7 +721,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             throw new Validation(1006);
         }
         Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, true, false, false, encounterId);
+        Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, true, false, false, patientReference);
         fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
                 Bundle.HTTPVerb.PUT, encounter, transactionBundle, prescriptionRequestDTO.getProvenance());

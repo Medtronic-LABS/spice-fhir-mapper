@@ -189,7 +189,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
         Patient patient = null;
         String visitId = labTestRequest.getEncounter().getVisitId();
-        String encounterId = labTestRequest.getEncounter().getPatientReference();
+        String patientReference = labTestRequest.getEncounter().getPatientReference();
         if (Objects.isNull(labTestRequest.getEncounter().getPatientReference())) {
             ScreeningLogRequestDTO screeningLogRequestDTO = commonConverter.setPatientDetails(relatedPerson,
                     labTestRequest.getEncounter().getProvenance().getOrganizationId());
@@ -223,7 +223,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         }
         createEncounter(labTestRequest.getEncounter(), bundle);
         Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, false, false, true, encounterId);
+        Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, false, false, true, patientReference);
         fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
                 Bundle.HTTPVerb.PUT, encounter, transactionBundle, labTestRequest.getEncounter().getProvenance());

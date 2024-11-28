@@ -57,4 +57,7 @@ public class EnrollmentResponseDTO {
     private String memberId;
 
     private String patientId;
+
+    private AssessmentTreatmentPlanDTO treatmentPlanResponse;
+
 }

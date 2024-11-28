@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -2379,6 +2380,88 @@ public class PatientServiceImpl implements PatientService {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
         return patientDetailsDTO;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<PatientDetailsDTO> getPatientDetailsByVillageIds(RequestDTO requestDTO) {
+        List<PatientDetailsDTO> patientDetails = new ArrayList<>();
+        String url = String.format(Constants.RELATED_PERSON_QUERY_BASED_ON_VILLAGE,
+                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                        requestDTO.getVillageId()));
+        Calendar calendar = Calendar.getInstance();
+        if (Objects.nonNull(requestDTO.getLastSyncTime())) {
+            calendar.setTime(requestDTO.getLastSyncTime());
+            url = StringUtil.concatString(url,
+                    String.format(Constants.LAST_UPDATED_GE_PARAM, DateUtil.getISOString(calendar)));
+        }
+        calendar.setTime(requestDTO.getCurrentSyncTime());
+        url = StringUtil.concatString(url,
+                String.format(Constants.LAST_UPDATED_LT_PARAM, DateUtil.getISOString(calendar)));
+        url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
+                requestDTO.getLimit(), requestDTO.getSkip()));
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            Map<String, Patient> patientMap = new HashMap<>();
+            Map<String, RelatedPerson> relatedPersonMap = new HashMap<>();
+            Map<String, SearchPersonDetailsDTO> searchPersonDetailsMap = new HashMap<>();
+            for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
+                if (component.getResource() instanceof RelatedPerson relatedPerson) {
+                    relatedPersonMap.put(relatedPerson.getIdPart(), relatedPerson);
+                } else if (component.getResource() instanceof Patient patient) {
+                    patientMap.put(patient.getIdPart(), patient);
+                }
+            }
+            Set<String> relatedPersonIds = relatedPersonMap.keySet();
+            Bundle vitalResponsBundle = null;
+            if (!relatedPersonIds.isEmpty()) {
+                String searchVitalSignsUrl = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSONS,
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                        FhirConstants.VITAL_SIGNS_IDENTIFIER,
+                        String.join(Constants.COMMA, relatedPersonIds));
+                searchVitalSignsUrl = StringUtil.concatString(searchVitalSignsUrl, Constants.AND,
+                        String.format(Constants.COUNT_PARAM, relatedPersonIds.size()));
+                vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSignsUrl);
+            }
+            if (Objects.nonNull(vitalResponsBundle) && !vitalResponsBundle.getEntry().isEmpty()) {
+                for (Bundle.BundleEntryComponent component : vitalResponsBundle.getEntry()) {
+                    if (component.getResource() instanceof Observation observation) {
+                        String relatedPersonId = observation.getPerformer().stream()
+                                .filter(reference -> reference != null &&
+                                        reference.getReference() != null &&
+                                        !reference.getReference().isEmpty() &&
+                                        reference.getReference().contains(ResourceType.RelatedPerson.name()))
+                                .findFirst()
+                                .map(reference -> reference.getReference().split(Constants.FORWARD_SLASH)[1])
+                                .orElse(null);
+                        if (Objects.nonNull(relatedPersonId)) {
+                            SearchPersonDetailsDTO searchPersonDetailsDTO = searchPersonDetailsMap.getOrDefault(
+                                    relatedPersonId, new SearchPersonDetailsDTO());
+                            spiceConverter.setObservationDetails(observation, searchPersonDetailsDTO);
+                            searchPersonDetailsMap.put(relatedPersonId, searchPersonDetailsDTO);
+                        }
+                    }
+                }
+            }
+            for (String relatedPersonId : relatedPersonMap.keySet()) {
+                SearchPersonDetailsDTO searchPersonDetailsDTO = searchPersonDetailsMap.getOrDefault(relatedPersonId,
+                        new SearchPersonDetailsDTO());
+                RelatedPerson relatedPerson = relatedPersonMap.get(relatedPersonId);
+                searchPersonDetailsDTO.setRelatedPerson(relatedPerson);
+                searchPersonDetailsDTO.setPatient(patientMap.get(
+                        fhirUtils.getIdFromReference(relatedPerson.getPatient().getReference())));
+                PatientDetailsDTO patientDetailDTO = searchPersonDetailsConverter
+                        .constructSearchPersonDetails(searchPersonDetailsDTO, Constants.OFFLINE_ASSESSMENT);
+                patientDetailDTO.setIsActive(Objects.nonNull(searchPersonDetailsDTO.getPatient())
+                        ? searchPersonDetailsDTO.getPatient().getActive()
+                        : searchPersonDetailsDTO.getRelatedPerson().getActive());
+                patientDetails.add(patientDetailDTO);
+            }
+        }
+        return patientDetails;
     }
 
     /**

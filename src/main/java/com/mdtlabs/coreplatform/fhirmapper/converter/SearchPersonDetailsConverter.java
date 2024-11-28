@@ -199,7 +199,9 @@ public class SearchPersonDetailsConverter {
                     bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
             this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
-            this.setNextMedicalReviewDate(patientDetailsDTO, searchPersonDetailsDTO.getRelatedPerson());
+            if (!Constants.OFFLINE_ASSESSMENT.equals(type)) {
+                this.setNextMedicalReviewDate(patientDetailsDTO, searchPersonDetailsDTO.getRelatedPerson());
+            }
             patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
             patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(searchPersonDetailsDTO.getRelatedPerson().getPatient().getReference()));
         }
@@ -237,7 +239,9 @@ public class SearchPersonDetailsConverter {
                     .ifPresent(patientDetailsDTO::setProgramId);
             setEnrolledDate(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
             setPatientOccupation(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
-            setPatientHealthInsuranceDetails(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
+            if (!Constants.OFFLINE_ASSESSMENT.equals(type)) {
+                setPatientHealthInsuranceDetails(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
+            }
         } else {
             searchPersonDetailsDTO.getRelatedPerson().getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL

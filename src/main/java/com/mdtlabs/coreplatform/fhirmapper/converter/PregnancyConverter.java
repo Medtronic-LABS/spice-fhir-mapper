@@ -37,6 +37,7 @@ import java.util.Objects;
  */
 @Component
 public class PregnancyConverter {
+
     private final FhirUtils fhirUtils;
     private final CommonConverter commonConverter;
     private final FhirAssessmentMapper fhirAssessmentMapper;
@@ -308,9 +309,15 @@ public class PregnancyConverter {
         }
     }
 
+    /**
+     * Update the pregnancy details.
+     *
+     * @param oldPregnancyObservation old pregnancy observation to get the observation details
+     * @param pregnancyDetailsDTO patient pregnancy details
+     * @return observation.
+     */
     public Observation updatePregnancyObservation(Observation oldPregnancyObservation,
                                                   PregnancyDetailsDTO pregnancyDetailsDTO) {
-
         Observation pregnancyObservation = new Observation();
 
         // id
@@ -345,7 +352,6 @@ public class PregnancyConverter {
 
         // component
         updatePregnancyComponent(pregnancyObservation, oldPregnancyObservation, pregnancyDetailsDTO);
-
         return pregnancyObservation;
     }
 
@@ -363,167 +369,40 @@ public class PregnancyConverter {
         oldPregnancyObservation.getComponent().forEach(observationComponentComponent ->
             componentMap.put(observationComponentComponent.getCode().getText(), observationComponentComponent)
         );
-
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
-        if (Objects.nonNull(pregnancyDetailsDTO.getIsInterestedToEnroll())) {
-            components.add(fhirAssessmentMapper.createObservationComponent(pregnancyDetailsDTO.getIsInterestedToEnroll(),
-                    MetaCodeConstants.IS_INTERESTED_TO_ENROLL_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.IS_INTERESTED_TO_ENROLL_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.IS_INTERESTED_TO_ENROLL_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.IS_INTERESTED_TO_ENROLL_KEY).getText());
 
-        if (Objects.nonNull(pregnancyDetailsDTO.getIsIptDrugProvided())) {
-            components.add(fhirAssessmentMapper.createObservationComponent(pregnancyDetailsDTO.getIsIptDrugProvided(),
-                    MetaCodeConstants.IS_IPT_DRUG_PROVIDED_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.IS_IPT_DRUG_PROVIDED_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.IS_IPT_DRUG_PROVIDED_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.IS_IPT_DRUG_PROVIDED_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getIsIronFolateProvided())) {
-            components.add(fhirAssessmentMapper.createObservationComponent(
-                    pregnancyDetailsDTO.getIsIronFolateProvided(), MetaCodeConstants.IS_IRON_FOLATE_PROVIDED_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.IS_IRON_FOLATE_PROVIDED_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.IS_IRON_FOLATE_PROVIDED_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.IS_IRON_FOLATE_PROVIDED_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getIsMosquitoNetProvided())) {
-            components.add(fhirAssessmentMapper.createObservationComponent(pregnancyDetailsDTO.getIsMosquitoNetProvided(),
-                    MetaCodeConstants.IS_MOSQUITO_NET_PROVIDED_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.IS_MOSQUITO_NET_PROVIDED_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.IS_MOSQUITO_NET_PROVIDED_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.IS_MOSQUITO_NET_PROVIDED_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getAttendedAncClinic())) {
-            components.add(fhirAssessmentMapper.createObservationComponent(pregnancyDetailsDTO.getAttendedAncClinic(),
-                    MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getIsPregnant())) {
-            components.add(fhirAssessmentMapper.createObservationComponent(pregnancyDetailsDTO.getIsPregnant(),
-                    MetaCodeConstants.IS_PREGNANT_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.IS_PREGNANT_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.IS_PREGNANT_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.IS_PREGNANT_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getIsOnTreatment())) {
-            components.add(fhirAssessmentMapper.createObservationComponent(pregnancyDetailsDTO.getIsOnTreatment(),
-                    MetaCodeConstants.IS_ON_TREATMENT_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.IS_ON_TREATMENT_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.IS_ON_TREATMENT_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.IS_ON_TREATMENT_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getLastMenstrualPeriod())) {
-            components.add(createDateComponent(pregnancyDetailsDTO.getLastMenstrualPeriod(),
-                            MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getEstimatedDeliveryDate())) {
-            components.add(createDateComponent(pregnancyDetailsDTO.getEstimatedDeliveryDate(),
-                    MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getGravida())) {
-            components.add(createStringComponent(pregnancyDetailsDTO.getGravida(),
-                    MetaCodeConstants.GRAVIDA_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.GRAVIDA_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.GRAVIDA_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.GRAVIDA_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getParity())) {
-            components.add(createStringComponent(pregnancyDetailsDTO.getParity(),
-                    MetaCodeConstants.PARITY_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.PARITY_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.PARITY_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.PARITY_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getNoOfFetus())) {
-            components.add(createStringComponent(pregnancyDetailsDTO.getNoOfFetus(),
-                    MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getActualDeliveryDate())) {
-            components.add(createDateComponent(pregnancyDetailsDTO.getActualDeliveryDate(),
-                    MetaCodeConstants.ACTUAL_DELIVERY_DATE));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.ACTUAL_DELIVERY_DATE).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.ACTUAL_DELIVERY_DATE).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.ACTUAL_DELIVERY_DATE).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getGestationalAge())) {
-            components.add(createStringComponent(pregnancyDetailsDTO.getGestationalAge(),
-                    MetaCodeConstants.GESTATIONAL_AGE_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.GESTATIONAL_AGE_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.GESTATIONAL_AGE_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.GESTATIONAL_AGE_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getMaternalOutcomes())) {
-            components.add(createStringComponent(pregnancyDetailsDTO.getMaternalOutcomes(),
-                    MetaCodeConstants.MATERNAL_OUTCOMES_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.MATERNAL_OUTCOMES_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.MATERNAL_OUTCOMES_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.MATERNAL_OUTCOMES_KEY).getText());
-
-        if (Objects.nonNull(pregnancyDetailsDTO.getNeonatalOutcomes())) {
-            components.add(createStringComponent(pregnancyDetailsDTO.getNeonatalOutcomes(),
-                    MetaCodeConstants.NEONATAL_OUTCOMES_KEY));
-        } else if (Objects.nonNull(
-                fhirUtils.setCodes(MetaCodeConstants.NEONATAL_OUTCOMES_KEY).getText())) {
-            components.add(componentMap.get(
-                    fhirUtils.setCodes(MetaCodeConstants.NEONATAL_OUTCOMES_KEY).getText()));
-        }
-        componentMap.remove(fhirUtils.setCodes(MetaCodeConstants.NEONATAL_OUTCOMES_KEY).getText());
+        updateBooleanObservationComponent(MetaCodeConstants.IS_INTERESTED_TO_ENROLL_KEY,
+                pregnancyDetailsDTO.getIsInterestedToEnroll(), components, componentMap);
+        updateBooleanObservationComponent(MetaCodeConstants.IS_IPT_DRUG_PROVIDED_KEY,
+                pregnancyDetailsDTO.getIsIptDrugProvided(), components, componentMap);
+        updateBooleanObservationComponent(MetaCodeConstants.IS_IRON_FOLATE_PROVIDED_KEY,
+                pregnancyDetailsDTO.getIsIronFolateProvided(), components, componentMap);
+        updateBooleanObservationComponent(MetaCodeConstants.IS_MOSQUITO_NET_PROVIDED_KEY,
+                pregnancyDetailsDTO.getIsMosquitoNetProvided(), components, componentMap);
+        updateBooleanObservationComponent(MetaCodeConstants.ATTENDED_ANC_CLINIC_KEY,
+                pregnancyDetailsDTO.getAttendedAncClinic(), components, componentMap);
+        updateBooleanObservationComponent(MetaCodeConstants.IS_PREGNANT_KEY,
+                pregnancyDetailsDTO.getIsPregnant(), components, componentMap);
+        updateBooleanObservationComponent(MetaCodeConstants.IS_ON_TREATMENT_KEY,
+                pregnancyDetailsDTO.getIsOnTreatment(), components, componentMap);
+        updateDateObservationComponent(MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY,
+                pregnancyDetailsDTO.getLastMenstrualPeriod(), components, componentMap);
+        updateDateObservationComponent(MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY,
+                pregnancyDetailsDTO.getEstimatedDeliveryDate(), components, componentMap);
+        updateDateObservationComponent(MetaCodeConstants.ACTUAL_DELIVERY_DATE,
+                pregnancyDetailsDTO.getActualDeliveryDate(), components, componentMap);
+        updateStringObservationComponent(MetaCodeConstants.GRAVIDA_KEY,
+                pregnancyDetailsDTO.getGravida(), components, componentMap);
+        updateStringObservationComponent(MetaCodeConstants.PARITY_KEY,
+                pregnancyDetailsDTO.getParity(), components, componentMap);
+        updateStringObservationComponent(MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY,
+                pregnancyDetailsDTO.getNoOfFetus(), components, componentMap);
+        updateStringObservationComponent(MetaCodeConstants.GESTATIONAL_AGE_KEY,
+                pregnancyDetailsDTO.getGestationalAge(), components, componentMap);
+        updateStringObservationComponent(MetaCodeConstants.MATERNAL_OUTCOMES_KEY,
+                pregnancyDetailsDTO.getMaternalOutcomes(), components, componentMap);
+        updateStringObservationComponent(MetaCodeConstants.NEONATAL_OUTCOMES_KEY,
+                pregnancyDetailsDTO.getNeonatalOutcomes(), components, componentMap);
 
         if (Objects.nonNull(pregnancyDetailsDTO.getIsPregnancyRisk())) {
             components.add(createBooleanComponent(pregnancyDetailsDTO.getIsPregnancyRisk(),
@@ -549,6 +428,63 @@ public class PregnancyConverter {
         }
 
         components.forEach(component -> pregnancyObservation.getComponent().add(component));
+    }
+
+    /**
+     * Update string observation component
+     *
+     * @param metaCode meta code for obtain the component
+     * @param value value as a boolean
+     * @param components list of observation component
+     * @param componentMap map of observation component
+     */
+    private void updateStringObservationComponent(String metaCode, String value,
+                                                  List<Observation.ObservationComponentComponent> components,
+                                                  Map<String, Observation.ObservationComponentComponent> componentMap) {
+        if (Objects.nonNull(value)) {
+            components.add(createStringComponent(value, metaCode));
+        } else if (Objects.nonNull(fhirUtils.setCodes(metaCode).getText())) {
+            components.add(componentMap.get(fhirUtils.setCodes(metaCode).getText()));
+        }
+        componentMap.remove(fhirUtils.setCodes(metaCode).getText());
+    }
+
+    /**
+     * Update Date observation component
+     *
+     * @param metaCode meta code for obtain the component
+     * @param value value as a boolean
+     * @param components list of observation component
+     * @param componentMap map of observation component
+     */
+    private void updateDateObservationComponent(String metaCode, Date value,
+                                                List<Observation.ObservationComponentComponent> components,
+                                                Map<String, Observation.ObservationComponentComponent> componentMap) {
+        if (Objects.nonNull(value)) {
+            components.add(createDateComponent(value, metaCode));
+        } else if (Objects.nonNull(fhirUtils.setCodes(metaCode).getText())) {
+            components.add(componentMap.get(fhirUtils.setCodes(metaCode).getText()));
+        }
+        componentMap.remove(fhirUtils.setCodes(metaCode).getText());
+    }
+
+    /**
+     * Update boolean observation component
+     *
+     * @param metaCode meta code for obtain the component
+     * @param value value as a boolean
+     * @param components list of observation component
+     * @param componentMap map of observation component
+     */
+    private void updateBooleanObservationComponent(String metaCode, Boolean value,
+                                                   List<Observation.ObservationComponentComponent> components,
+                                                   Map<String, Observation.ObservationComponentComponent> componentMap) {
+        if (Objects.nonNull(value)) {
+            components.add(fhirAssessmentMapper.createObservationComponent(value, metaCode));
+        } else if (Objects.nonNull(fhirUtils.setCodes(metaCode).getText())) {
+            components.add(componentMap.get(fhirUtils.setCodes(metaCode).getText()));
+        }
+        componentMap.remove(fhirUtils.setCodes(metaCode).getText());
     }
 
 }

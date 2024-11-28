@@ -532,6 +532,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
    
     public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
+    public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSONS = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_include=Observation:derived-from";
     public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from&_include=Observation:subject";
     public static final String SEARCH_RELATED_PERSON_VITAL_SIGNS = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
     public static final String SEARCH_RELATED_PERSON = "RelatedPerson?active=true&_id=%s&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link";
@@ -816,6 +817,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_STATUS_TYPE = "patient-status";
     public static final String NO_SYMPTOMS = "No symptoms";
     public static final String MENTAL_HEALTH_STATUS = "Mental Health Status";
+    public static final String OFFLINE_ASSESSMENT = "offline_assessment";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -980,6 +982,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     // other
     public static final String MT_PATIENTS = "my_patients";
+    public static final String RELATED_PERSON_QUERY_BASED_ON_VILLAGE = "RelatedPerson?identifier=%s";
+    public static final String LAST_UPDATED_GE_PARAM = "&_lastUpdated=ge%s";
+    public static final String LAST_UPDATED_LT_PARAM = "&_lastUpdated=lt%s&_sort=-_lastUpdated&_revinclude=Patient:link";
 
     //Medical review history
     public static final String GET_LATEST_ENCOUNTER_BY_PERIOD = "Encounter?subject=%s&identifier=%s&identifier=%s&_sort=-date&_count=99999999";

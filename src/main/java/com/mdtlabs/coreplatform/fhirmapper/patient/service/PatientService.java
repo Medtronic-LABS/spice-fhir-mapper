@@ -306,6 +306,14 @@ public interface PatientService {
     PatientDetailsDTO searchPatientDetails(RequestDTO request);
 
     /**
+     * Get patient details by village ids
+     *
+     * @param requestDTO - RequestDTO Entity
+     * @return List of PatientDetailsDTO entity contains patient details
+     */
+    List<PatientDetailsDTO> getPatientDetailsByVillageIds(RequestDTO requestDTO);
+
+    /**
      * Get patient details using search text and if the type is enrollment returns not-enrolled patients
      *
      * @param request - SearchPatientsRequestDTO Entity

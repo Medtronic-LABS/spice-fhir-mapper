@@ -3,20 +3,16 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
@@ -53,6 +49,7 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @RequestMapping(value = "/patient")
 @Validated
 public class PatientController {
+
     @Autowired
     private PatientService patientService;
 
@@ -316,6 +313,17 @@ public class PatientController {
     @PostMapping("/ncd-patientDetails")
     public PatientDetailsDTO searchPatientDetails(@RequestBody RequestDTO request) {
         return patientService.searchPatientDetails(request);
+    }
+
+    /**
+     * Get patient details by village ids
+     *
+     * @param request - RequestDTO Entity
+     * @return List of PatientDetailsDTO entity contains patient details
+     */
+    @PostMapping("/offline/list")
+    public List<PatientDetailsDTO> listPatientDetails(@RequestBody RequestDTO request) {
+        return patientService.getPatientDetailsByVillageIds(request);
     }
 
     /**

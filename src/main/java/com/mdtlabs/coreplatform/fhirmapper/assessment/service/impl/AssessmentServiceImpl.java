@@ -341,7 +341,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
-        setResourceIds(assessmentDTO, responseEntity, relatedPerson);
+        setResourceIds(assessmentDTO, responseEntity, relatedPerson, patient);
         if (!assessmentDTO.isOldRecord()) {
             createProvisionalTreatmentPlan(assessmentDTO);
         }
@@ -493,14 +493,20 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param assessmentDTO assessmentDTO resource for set the resource id of the patient, encounter and related person
      * @param responseEntity responseEntity for fetch the resource id of the patient, encounter
      * @param relatedPerson relatedPerson to fetch the id.
+     * @param patient patient to fetch the id.
      */
     private void setResourceIds(AssessmentDTO assessmentDTO, ResponseEntity<FhirResponseDTO> responseEntity,
-                                RelatedPerson relatedPerson) {
+                                RelatedPerson relatedPerson, Patient patient) {
         if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
             Map<String, List<String>> fhirIds = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
             List<String> patientIds = fhirIds.get(FhirConstants.PATIENT);
             if (Objects.nonNull(patientIds) && !patientIds.isEmpty()) {
                 assessmentDTO.setPatientId(patientIds.getFirst());
+                assessmentDTO.setPatientReference(patientIds.getFirst());
+            }
+            if (Objects.isNull(assessmentDTO.getPatientReference())) {
+                assessmentDTO.setPatientId(patient.getIdPart());
+                assessmentDTO.setPatientReference(patient.getIdPart());
             }
             List<String> encounterIds = fhirIds.get(FhirConstants.ENCOUNTER);
             if (Objects.nonNull(encounterIds) && !encounterIds.isEmpty()) {

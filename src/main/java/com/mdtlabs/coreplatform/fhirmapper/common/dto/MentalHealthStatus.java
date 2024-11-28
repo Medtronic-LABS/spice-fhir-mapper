@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.List;
+
 import lombok.Data;
 
 /**
@@ -16,7 +18,7 @@ public class MentalHealthStatus {
 
     private String status;
 
-    private String mentalHealthDisorder;
+    private List<String> mentalHealthDisorder;
 
     private String comments;
 

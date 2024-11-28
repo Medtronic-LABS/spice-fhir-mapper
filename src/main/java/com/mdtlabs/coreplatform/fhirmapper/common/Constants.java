@@ -815,6 +815,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String END_DATE = "endDate";
     public static final String PATIENT_STATUS_TYPE = "patient-status";
     public static final String NO_SYMPTOMS = "No symptoms";
+    public static final String MENTAL_HEALTH_STATUS = "Mental Health Status";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -855,7 +856,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String KNOWN_PATIENT = "Known Patient";
     public static final String DIABETES = "Diabetes";
     public static final String HYPERTENSION = "Hypertension";
-    public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes";
+    public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes,Substance Disorder,Mental Health Status";
 
 
     public static final Map<String, List<Integer>> PREGNANCY_TREATMENT_PLANS = Map.of(EVERY_ONE_WEEK,

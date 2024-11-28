@@ -15,7 +15,9 @@ import org.springframework.stereotype.Component;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
@@ -170,6 +172,81 @@ public class PatientStatusConverter {
             }
         } else if (type.equals(Constants.OTHER) && Objects.isNull(confirmDiagnosisDTO.getDiagnosisNotes())) {
             condition.setNote(new ArrayList<>());
+        }
+        return condition;
+    }
+
+    /**
+     * <p>
+     * The function  creates a Condition object with specific codes based on the
+     * patient's Mental health status.
+     * </p>
+     *
+     * @param mentalHealthStatus {@link MentalHealthStatus} It contains information about the patient's status
+     * @param condition        {@link Condition} It represents a existing condition.
+     * @param value the identifier value is given
+     */
+    public void setMentalHealthStatus(Condition condition, MentalHealthStatus mentalHealthStatus, String value) {
+        condition.setVerificationStatus(fhirUtils.setCodes(mentalHealthStatus.getStatus()));
+        condition.setOnset(new StringType(mentalHealthStatus.getYearOfDiagnosis()));
+
+        if (mentalHealthStatus.getStatus().equals(Constants.KNOWN_PATIENT) && Objects.nonNull(mentalHealthStatus.getMentalHealthDisorder())) {
+            List<CodeableConcept> codeableConcepts = new ArrayList<>();
+            for (String disorder : mentalHealthStatus.getMentalHealthDisorder()) {
+                codeableConcepts.add(fhirUtils.createCodeableConcept(disorder));
+            }
+            condition.setCategory(codeableConcepts);
+        }
+
+        if (Objects.equals(Constants.MENTAL_HEALTH_STATUS, value)) {
+            condition.setCode(fhirUtils.createCodeableConcept(MetaCodeConstants.MENTAL_HEALTH_KEY));
+        } else {
+            condition.setCode(fhirUtils.createCodeableConcept(MetaCodeConstants.SUBSTANCE_ABUSE_KEY));
+        }
+
+        if (Objects.nonNull(mentalHealthStatus.getComments())) {
+            Annotation note = new Annotation()
+                    .setText(mentalHealthStatus.getComments())
+                    .setTime(new Date());
+
+            if (condition.hasNote()) {
+                condition.getNote().getFirst().setText(note.getText()).setTime(note.getTime());
+            } else {
+                condition.addNote(note);
+            }
+        }
+        condition.addIdentifier().setSystem(FhirConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(value);
+    }
+
+    /**
+     * <p>
+     * The function  creates a Condition object with specific codes based on the
+     * patient's Mental health status.
+     * </p>
+     *
+     * @param patientStatusDto {@link PatientStatusDTO} It contains information about the patient's status
+     * @param condition        {@link Condition} It represents a existing condition.
+     * @return {@link Condition} returns the updated condition resource.
+     */
+    public Condition createConfirmedMentalHealthStatus(PatientStatusDTO patientStatusDto, Condition condition) {
+        condition = Objects.nonNull(condition) ? condition : new Condition();
+        condition.setVerificationStatus(fhirUtils.setCodes(Constants.CONFIRMED));
+        List<CodeableConcept> codeableConcepts = new ArrayList<>();
+
+        if (patientStatusDto.getMentalHealthStatus().getStatus().equals(Constants.KNOWN_PATIENT)) {
+            for (String disorder : patientStatusDto.getMentalHealthStatus().getMentalHealthDisorder()) {
+                codeableConcepts.add(fhirUtils.createCodeableConcept(disorder));
+            }
+        }
+        if (patientStatusDto.getSubstanceUseStatus().getStatus().equals(Constants.KNOWN_PATIENT)) {
+            for (String disorder : patientStatusDto.getSubstanceUseStatus().getMentalHealthDisorder()) {
+                codeableConcepts.add(fhirUtils.createCodeableConcept(disorder));
+            }
+        }
+        condition.setCategory(codeableConcepts);
+
+        if (!condition.hasIdentifier()) {
+            condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL).setValue(Constants.MENTAL_HEALTH);
         }
         return condition;
     }

@@ -1395,4 +1395,63 @@ public class CommonConverter {
         this.setConditionInBundle(bundle, condition,
                 FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
     }
+
+    /**
+     * <p>
+     * This function updates the known status of a patient's mental health condition in a FHIR bundle.
+     * </p>
+     *
+     * @param patientStatusDto      {@link PatientStatusDTO} It contains patient status information
+     * @param bundle                {@link Bundle} It is used to group related resources together, such as patient
+     *                              information, conditions, medications, etc., for easier management and transmission within a FHIR
+     *                              system.
+     * @param mentalHealthCondition {@link Condition} It represents a medical condition related to a patient.
+     * @param substanceCondition    {@link Condition} It represents a medical condition related to a patient.
+     */
+    public void createOrUpdateMentalHealthPatientStatus(PatientStatusDTO patientStatusDto, Bundle bundle, AtomicReference<Condition> mentalHealthCondition, AtomicReference<Condition> substanceCondition) {
+        Condition mentalHealth = Objects.nonNull(mentalHealthCondition.get()) ? mentalHealthCondition.get() : new Condition();
+        Condition substance = Objects.nonNull(substanceCondition.get()) ? substanceCondition.get() : new Condition();
+        String uuid;
+
+        if (Objects.nonNull(patientStatusDto.getMentalHealthStatus()) && Objects.nonNull(patientStatusDto.getMentalHealthStatus().getStatus())) {
+            patientStatusConverter.setMentalHealthStatus(mentalHealth, patientStatusDto.getMentalHealthStatus(), Constants.MENTAL_HEALTH_STATUS);
+        }
+        if (Objects.nonNull(patientStatusDto.getSubstanceUseStatus()) && Objects.nonNull(patientStatusDto.getSubstanceUseStatus().getStatus())) {
+            patientStatusConverter.setMentalHealthStatus(substance, patientStatusDto.getSubstanceUseStatus(), Constants.SUBSTANCE_DISORDER);
+        }
+        if (mentalHealth.hasVerificationStatus()) {
+            uuid = fhirUtils.getUniqueId();
+            patientStatusConverter.setReference(mentalHealth, patientStatusDto.getPatientReference());
+            this.setConditionInBundle(bundle, mentalHealth,
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), Objects.nonNull(mentalHealthCondition.get()), patientStatusDto.getProvenance());
+        }
+        if (substance.hasVerificationStatus()) {
+            uuid = fhirUtils.getUniqueId();
+            patientStatusConverter.setReference(substance, patientStatusDto.getPatientReference());
+            this.setConditionInBundle(bundle, substance,
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), Objects.nonNull(substanceCondition.get()), patientStatusDto.getProvenance());
+        }
+    }
+
+    /**
+     * <p>
+     * This function updates the known status of a patient's non-communicable disease condition in a FHIR bundle.
+     * </p>
+     *
+     * @param patientStatusDto {@link PatientStatusDTO} It contains patient status information
+     * @param bundle           {@link Bundle} It is used to group related resources together, such as patient
+     *                         information, conditions, medications, etc., for easier management and transmission within a FHIR
+     *                         system.
+     * @param condition        {@link Condition} It represents a medical condition related to a patient.
+     * @param isUpdate         {@link Boolean} It indicates whether the update operation should be performed or not.
+     */
+    public void updateMentalHealthKnownStatus(PatientStatusDTO patientStatusDto, Bundle bundle,
+                                              Condition condition, Boolean isUpdate) {
+        String uuid = fhirUtils.getUniqueId();
+        condition = patientStatusConverter.createConfirmedMentalHealthStatus(patientStatusDto,
+                condition);
+        patientStatusConverter.setReference(condition, patientStatusDto.getPatientReference());
+        this.setConditionInBundle(bundle, condition,
+                StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), isUpdate, patientStatusDto.getProvenance());
+    }
 }

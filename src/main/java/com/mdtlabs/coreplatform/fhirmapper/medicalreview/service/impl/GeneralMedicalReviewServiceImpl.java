@@ -15,6 +15,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
@@ -465,15 +466,14 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         fhirUtils.initiateCodesMap();
         patientStatusDto.getProvenance().setModifiedDate(new Date());
-        String url = String.format(Constants.GET_MEMBER_ID, patientStatusDto.getMemberReference());
-        Bundle resultBundle = restApiUtil.getBatchRequest(url);
-        RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
-        url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientReference(),
+        String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientReference(),
                 Constants.PATIENT_STATUS_FIELD);
-        resultBundle = restApiUtil.getBatchRequest(url);
+        Bundle resultBundle = restApiUtil.getBatchRequest(url);
 
         AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
         AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
+        AtomicReference<Condition> mentalHealthCondition = new AtomicReference<>();
+        AtomicReference<Condition> substanceCondition = new AtomicReference<>();
         resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Condition)
                 .map(resource -> (Condition) resource)
@@ -484,9 +484,18 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     if (condition.getIdentifier().getFirst().getValue().equals(Constants.HYPERTENSION)) {
                         hypertensionCondition.set(condition);
                     }
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.MENTAL_HEALTH_STATUS)) {
+                        mentalHealthCondition.set(condition);
+                    }
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.SUBSTANCE_DISORDER)) {
+                        substanceCondition.set(condition);
+                    }
                 });
         Patient patient = null;
         if (Objects.isNull(patientStatusDto.getPatientReference())) {
+            url = String.format(Constants.GET_MEMBER_ID, patientStatusDto.getMemberReference());
+            resultBundle = restApiUtil.getBatchRequest(url);
+            RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
             AssessmentDTO assessmentDTO = new AssessmentDTO();
             spiceConverter.setPatientBioDetails(relatedPerson, assessmentDTO);
             patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
@@ -501,10 +510,18 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 FhirConstants.PATIENT_IDENTIFIER_URL, patientStatusDto.getProvenance());
         commonConverter.createOrUpdateDiabetesAndHypertensionPatientStatus(patientStatusDto, bundle, diabetesCondition,
                 hypertensionCondition, Objects.nonNull(diabetesCondition.get()));
-        if (Constants.KNOWN_PATIENT.equals(patientStatusDto.getNcdPatientStatus().getDiabetesStatus())
-                || Constants.KNOWN_PATIENT.equals(patientStatusDto.getNcdPatientStatus().getHypertensionStatus())) {
+        commonConverter.createOrUpdateMentalHealthPatientStatus(patientStatusDto, bundle, mentalHealthCondition,
+                substanceCondition);
+        if (Objects.nonNull(patientStatusDto.getNcdPatientStatus()) && (Constants.KNOWN_PATIENT.equals(patientStatusDto.getNcdPatientStatus().getDiabetesStatus())
+                || Constants.KNOWN_PATIENT.equals(patientStatusDto.getNcdPatientStatus().getHypertensionStatus()))) {
             Condition confirmedNCDCondition = commonConverter.getConfirmDiagnosis(patientStatusDto.getPatientReference(), Constants.NCD);
             commonConverter.updateNCDKnownStatus(patientStatusDto, bundle, confirmedNCDCondition, Objects.nonNull(confirmedNCDCondition));
+        }
+
+        if ((Objects.nonNull(patientStatusDto.getMentalHealthStatus()) && Constants.KNOWN_PATIENT.equals(patientStatusDto.getMentalHealthStatus().getStatus()))
+                || (Objects.nonNull(patientStatusDto.getSubstanceUseStatus()) && Constants.KNOWN_PATIENT.equals(patientStatusDto.getSubstanceUseStatus().getStatus()))) {
+            Condition confirmedMentalCondition = commonConverter.getConfirmDiagnosis(patientStatusDto.getPatientReference(), Constants.MENTAL_HEALTH);
+            commonConverter.updateMentalHealthKnownStatus(patientStatusDto, bundle, confirmedMentalCondition, Objects.nonNull(confirmedMentalCondition));
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
@@ -542,6 +559,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         PatientStatusDTO response = new PatientStatusDTO();
         AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
         AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
+        AtomicReference<Condition> mentalHealthCondition = new AtomicReference<>();
+        AtomicReference<Condition> substanceCondition = new AtomicReference<>();
         resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Condition)
                 .map(resource -> (Condition) resource)
@@ -552,7 +571,21 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     if (condition.getIdentifier().getFirst().getValue().equals(Constants.HYPERTENSION)) {
                         hypertensionCondition.set(condition);
                     }
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.MENTAL_HEALTH_STATUS)) {
+                        mentalHealthCondition.set(condition);
+                    }
+                    if (condition.getIdentifier().getFirst().getValue().equals(Constants.SUBSTANCE_DISORDER)) {
+                        substanceCondition.set(condition);
+                    }
                 });
+        if (Objects.nonNull(mentalHealthCondition.get())) {
+            response.setMentalHealthStatus(setMentalHealthPatientStatus(mentalHealthCondition.get(), patientStatusDto));
+        }
+
+        if (Objects.nonNull(substanceCondition.get())) {
+            response.setSubstanceUseStatus(setMentalHealthPatientStatus(substanceCondition.get(), patientStatusDto));
+        }
+
         if (Objects.nonNull(diabetesCondition.get()) && Objects.nonNull(hypertensionCondition.get())) {
             return setDiabetesAndHypertensionPatientStatus(diabetesCondition.get(),
                     hypertensionCondition.get(), response);
@@ -742,5 +775,29 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     Constants.PATIENT.concat(Constants.FORWARD_SLASH).concat(request.getPatientReference()));
         }
         return url;
+    }
+
+    /**
+     * <p>
+     * Used to convert the condition resource to patient status
+     * <p/>
+     *
+     * @param mentalHealthCondition     - Patient's latest mental condition
+     * @param patientStatusDto      - Response object for patient status details
+     * @return {@link MentalHealthStatus} - Mental health status details is mapped
+     */
+    private MentalHealthStatus setMentalHealthPatientStatus(Condition mentalHealthCondition, PatientStatusDTO patientStatusDto) {
+        MentalHealthStatus mentalHealthStatus = new MentalHealthStatus();
+        mentalHealthStatus.setMentalHealthDisorder(new ArrayList<>());
+        mentalHealthStatus.setStatus(mentalHealthCondition.getVerificationStatus().getText());
+        mentalHealthStatus.setYearOfDiagnosis(mentalHealthCondition.getOnsetStringType().getValue());
+        mentalHealthStatus.setComments((Objects.nonNull(mentalHealthCondition.getNote()) &&
+                !mentalHealthCondition.getNote().isEmpty())
+                ? mentalHealthCondition.getNote().getFirst().getText() : null);
+        if (mentalHealthCondition.hasCategory()) {
+            mentalHealthCondition.getCategory().forEach(category ->
+                    mentalHealthStatus.getMentalHealthDisorder().add(category.getText()));
+        }
+        return mentalHealthStatus;
     }
 }

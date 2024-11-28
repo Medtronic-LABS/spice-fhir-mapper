@@ -557,7 +557,9 @@ public class PatientServiceImpl implements PatientService {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
                     List.of(requestDTO.getMemberId()));
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
-            String status = getPregnancyDetails(pregnancyInfo.getDateOfDelivery(), existingStatus,
+            Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
+                    pregnancyInfo.getPncCreatedDate();
+            String status = getPregnancyDetails(pncDeliveryDate, existingStatus,
                     requestDTO.getIsPregnant());
             responseMap.put(Constants.STATUS, status);
         }
@@ -857,7 +859,9 @@ public class PatientServiceImpl implements PatientService {
             if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender())) {
                 Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(List.of(householdMemberDTO.getId()));
                 PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());
-                String status = getPregnancyDetails(pregnancyInfo.getDateOfDelivery(), referralTicketDTO.getPatientStatus(),
+                Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
+                        pregnancyInfo.getPncCreatedDate();
+                String status = getPregnancyDetails(pncDeliveryDate, referralTicketDTO.getPatientStatus(),
                         householdMemberDTO.getIsPregnant());
                 referralTicketDTO.setPatientStatus(status);
             }

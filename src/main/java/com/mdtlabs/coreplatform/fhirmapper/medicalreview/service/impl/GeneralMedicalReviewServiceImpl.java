@@ -440,8 +440,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
             patientService.closePncNeonateDetails(bundle, requestDTO);
         }
-        if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
-                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
+        Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
+                pregnancyInfo.getPncCreatedDate();
+        if (Objects.nonNull(pncDeliveryDate) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pncDeliveryDate)) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_MOTHER_REASON);
             patientService.closePncDetails(bundle, requestDTO);
         }

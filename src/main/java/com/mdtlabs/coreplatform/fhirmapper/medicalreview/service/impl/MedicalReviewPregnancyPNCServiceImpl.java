@@ -270,6 +270,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Constants.DATE_AND_TIME_OF_DELIVERY, observation.getComponent());
         fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.PNC_VISIT_NUMBER,
                 Constants.ONE, motherDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.PNC_CREATED_DATE,
+                motherDTO.getEncounter().getProvenance().getModifiedDate(), motherDTO.getEncounter().getPatientReference());
         if (!Objects.isNull(labourDTO.getDateAndTimeOfDelivery())) {
             fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.DATE_OF_DELIVERY,
                     labourDTO.getDateAndTimeOfDelivery(), motherDTO.getEncounter().getPatientReference());
@@ -463,7 +465,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * @param pncMotherMedicalReviewDTO Details DTO
      */
     private void setPncMotherReviewDetails(Bundle bundle, PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO,
-            String motherId, String patientReference) {
+                                           String motherId, String patientReference) {
         List<DiagnosisDTO.DiseaseDTO> diseases = new ArrayList<>();
         bundle.getEntry().forEach(entry -> {
             ResourceType resourceType = entry.getResource().getResourceType();

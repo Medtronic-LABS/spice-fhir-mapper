@@ -284,7 +284,7 @@ public class PatientServiceImpl implements PatientService {
      * GET Patient In FHIR based on searchText and status
      *
      * @param url               Server Url
-         * @param patientRequestDTO request Details
+     * @param patientRequestDTO request Details
      * @param bundle            Bundle Object
      */
     private void patientSearchWithFilter(String url, PatientRequestDTO patientRequestDTO, Bundle bundle) {
@@ -445,6 +445,7 @@ public class PatientServiceImpl implements PatientService {
         pregnancyDetailsDTO.setAncVisitMedicalReview(pregnancyInfo.get(memberId).getAncMedicalReviewVisitNo());
         pregnancyDetailsDTO.setPncVisitMedicalReview(pregnancyInfo.get(memberId).getPncMotherMedicalReviewVisitNo());
         pregnancyDetailsDTO.setDateOfDelivery(pregnancyInfo.get(memberId).getDateOfDelivery());
+        pregnancyDetailsDTO.setPncCreatedDate(pregnancyInfo.get(memberId).getPncCreatedDate());
         pregnancyDetailsDTO.setNoOfNeonates(pregnancyInfo.get(memberId).getNoOfNeonates());
         pregnancyDetailsDTO.setNeonatePatientId(pregnancyInfo.get(memberId).getNeonatePatientId());
         pregnancyDetailsDTO.setNeonatalOutcomes(pregnancyInfo.get(memberId).getNeonateOutcome());
@@ -705,7 +706,7 @@ public class PatientServiceImpl implements PatientService {
             patientConverter.mapPatient(patient, null, enrollmentRequestDto,Constants.PATIENT_UPDATION_TYPE);
             updateCoverage(patient, enrollmentRequestDto, transcationBundle);
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
-                    patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
+                            patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
                     Bundle.HTTPVerb.PUT, patient, transcationBundle, enrollmentRequestDto.getProvenance()
             );
             if (patient.getIdentifier().stream().anyMatch(patientIdentifier -> Objects.equals(patientIdentifier.getValue(),
@@ -1247,6 +1248,9 @@ public class PatientServiceImpl implements PatientService {
                             pregnancyInfo.setIsDeliveryAtHome(Constants.ASSESSMENT.equals(type));
                             pregnancyInfo.setDateOfDelivery(observation.getValueDateTimeType().getValue());
                             break;
+                        case Constants.PNC_CREATED_DATE:
+                            pregnancyInfo.setPncCreatedDate(observation.getValueDateTimeType().getValue());
+                            break;
                         case Constants.NO_OF_NEONATES:
                             pregnancyInfo.setNoOfNeonates(observation.getValueIntegerType().getValue());
                             break;
@@ -1503,7 +1507,7 @@ public class PatientServiceImpl implements PatientService {
             if (requestDTO.getPatientStatus().toLowerCase().contains(Constants.RECOVERED.toLowerCase()) ||
                     Boolean.TRUE.equals(requestDTO.getCloseReferralTicket())) {
                 if (Boolean.TRUE.equals(requestDTO.getUpdatePriorityStatus()) && Boolean.FALSE.equals(isPreviousStatus.get())
-                && Objects.nonNull(serviceRequest.getPriority()) && Constants.URGENT.equals(serviceRequest.getPriority().toCode())) {
+                        && Objects.nonNull(serviceRequest.getPriority()) && Constants.URGENT.equals(serviceRequest.getPriority().toCode())) {
                     updatePreviousServiceRequest(requestDTO.getMemberId(),requestDTO.getCategory(),
                             referralBundle, requestDTO.getProvenance());
                     isPreviousStatus.set(Boolean.TRUE);
@@ -1655,9 +1659,9 @@ public class PatientServiceImpl implements PatientService {
      */
     public void closePncDetails(Bundle bundle, RequestDTO requestDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(!requestDTO.isAncStarted() ?
-                        List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
+                        List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_CREATED_DATE, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
                                 Constants.NEONATE_PATIENT_ID, Constants.NEONATE_OUTCOME, Constants.NEONATE_DEATH_RECORDED_BY_PHU) :
-                        List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
+                        List.of(Constants.PNC_VISIT_NUMBER, Constants.PNC_CREATED_DATE, Constants.PNC_MOTHER_MEDICAL_REVIEW, Constants.NO_OF_NEONATES,
                                 Constants.NEONATE_PATIENT_ID, Constants.DATE_OF_DELIVERY, Constants.NEONATE_OUTCOME,
                                 Constants.NEONATE_DEATH_RECORDED_BY_PHU), bundle, requestDTO.getMemberId(),
                 requestDTO.getProvenance());
@@ -1665,7 +1669,7 @@ public class PatientServiceImpl implements PatientService {
         closeRmnchReferralTickets(requestDTO, bundle, null);
     }
 
-    /** 
+    /**
      * Close previous PNC Neonate details
      *
      * @param requestDTO Assessment Details
@@ -1684,7 +1688,7 @@ public class PatientServiceImpl implements PatientService {
      */
     public void closeAncDetails(Bundle bundle, RequestDTO requestDTO) {
         fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
-                                Constants.PREGNANCY_ANC_MEDICAL_REVIEW), bundle, requestDTO.getMemberId(),
+                        Constants.PREGNANCY_ANC_MEDICAL_REVIEW), bundle, requestDTO.getMemberId(),
                 requestDTO.getProvenance());
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.RMNCH_VISIT));
         closeRmnchReferralTickets(requestDTO, bundle, null);
@@ -1716,7 +1720,7 @@ public class PatientServiceImpl implements PatientService {
      * @param assessmentType  assessmentType
      */
     public void handlePatientDeath(String assessmentType, Bundle bundle, String memberId, String encounterId,
-                                    ProvenanceDTO provenance) {
+                                   ProvenanceDTO provenance) {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setMemberId(memberId);
         requestDTO.setEncounterId(encounterId);
@@ -1734,11 +1738,12 @@ public class PatientServiceImpl implements PatientService {
         fhirAssessmentMapper.updateVitalObservationsStatus(
                 List.of(Constants.LAST_MENSTRUAL_PERIOD, Constants.ANC_VISIT_NUMBER, Constants.ESTIMATED_DELIVERY_DATE,
                         Constants.PREGNANCY_ANC_MEDICAL_REVIEW, Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.PNC_MOTHER_MEDICAL_REVIEW,
-                        Constants.NO_OF_NEONATES, Constants.NEONATE_PATIENT_ID, Constants.CHILDHOOD_VISIT_NUMBER), bundle, requestDTO.getMemberId(),
+                        Constants.NO_OF_NEONATES, Constants.NEONATE_PATIENT_ID, Constants.CHILDHOOD_VISIT_NUMBER,
+                        Constants.NEONATE_OUTCOME, Constants.PNC_CREATED_DATE), bundle, requestDTO.getMemberId(),
                 requestDTO.getProvenance());
     }
 
-    /* 
+    /*
      * Update patient overall status
      *
      * @param bundle          Bundle object
@@ -1939,22 +1944,22 @@ public class PatientServiceImpl implements PatientService {
             if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
                 Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
                 url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                    Constants.OR, Constants.EMPTY_SPACE,
-                    Constants.SP_PHONE, Constants.EMPTY_SPACE,
-                    Constants.CO, Constants.EMPTY_SPACE,
-                    Constants.SEARCH_TEXT_FILL_UP);
+                        Constants.OR, Constants.EMPTY_SPACE,
+                        Constants.SP_PHONE, Constants.EMPTY_SPACE,
+                        Constants.CO, Constants.EMPTY_SPACE,
+                        Constants.SEARCH_TEXT_FILL_UP);
                 url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                    Constants.OR, Constants.EMPTY_SPACE,
-                    Constants.SP_VIRTUAL_ID, Constants.EMPTY_SPACE,
-                    Constants.CO, Constants.EMPTY_SPACE,
-                    Constants.SEARCH_TEXT_FILL_UP);
+                        Constants.OR, Constants.EMPTY_SPACE,
+                        Constants.SP_VIRTUAL_ID, Constants.EMPTY_SPACE,
+                        Constants.CO, Constants.EMPTY_SPACE,
+                        Constants.SEARCH_TEXT_FILL_UP);
             } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
                 Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
                 url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                    Constants.OR, Constants.EMPTY_SPACE,
-                    RelatedPerson.SP_NAME, Constants.EMPTY_SPACE,
-                    Constants.CO, Constants.EMPTY_SPACE,
-                    Constants.SEARCH_TEXT_FILL_UP);
+                        Constants.OR, Constants.EMPTY_SPACE,
+                        RelatedPerson.SP_NAME, Constants.EMPTY_SPACE,
+                        Constants.CO, Constants.EMPTY_SPACE,
+                        Constants.SEARCH_TEXT_FILL_UP);
             }
             url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());
         }
@@ -1973,15 +1978,15 @@ public class PatientServiceImpl implements PatientService {
                 RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE));
         if (Objects.nonNull(requestDTO.getSiteId()) && (Constants.ASSESSMENT.equalsIgnoreCase(requestDTO.getType())
                 || Constants.MT_PATIENTS.equalsIgnoreCase(requestDTO.getType()))) {
-                url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
-                        StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
-                                Constants.VERTICAL_BAR, requestDTO.getSiteId())));
+            url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
+                    StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
+                            Constants.VERTICAL_BAR, requestDTO.getSiteId())));
         }
         if (Objects.nonNull(requestDTO.getCountryId())
                 && (Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType()))) {
-                url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
-                        StringUtil.concatString(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL,
-                                Constants.VERTICAL_BAR, requestDTO.getCountryId())));
+            url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
+                    StringUtil.concatString(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL,
+                            Constants.VERTICAL_BAR, requestDTO.getCountryId())));
         }
         url = StringUtil.concatString(url, Constants.AND, Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
                 Constants.EMPTY_SPACE, Constants.CO, Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
@@ -2007,7 +2012,7 @@ public class PatientServiceImpl implements PatientService {
         }
         if (Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType())) {
             url = StringUtil.concatString(url, Constants.AND,
-                            Constants.SP_PATIENT_STATUS, Constants.COLON, Constants.NOT,
+                    Constants.SP_PATIENT_STATUS, Constants.COLON, Constants.NOT,
                     Constants.EQUAL_SYMBOL, Constants.ENROLLED);
         } else if (Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(requestDTO.getType())) {
             url = constructUrlForNutrition(url);
@@ -2054,8 +2059,8 @@ public class PatientServiceImpl implements PatientService {
      */
     private String replaceSearchParams(String url) {
         return url.replace(Patient.SP_IDENTIFIER,
-                StringUtil.concatString(RelatedPerson.SP_PATIENT, Constants.PERIOD,
-                        Patient.SP_IDENTIFIER))
+                        StringUtil.concatString(RelatedPerson.SP_PATIENT, Constants.PERIOD,
+                                Patient.SP_IDENTIFIER))
                 .replace(Constants.SP_VIRTUAL_ID,
                         StringUtil.concatString(RelatedPerson.SP_PATIENT, Constants.PERIOD,
                                 Constants.SP_VIRTUAL_ID))
@@ -2079,8 +2084,8 @@ public class PatientServiceImpl implements PatientService {
                                 Constants.SP_LIST_PATIENT_REGISTRATION))
                 .replace(Patient.SP_ACTIVE,
                         StringUtil.concatString(RelatedPerson.SP_PATIENT,
-                        Constants.PERIOD,
-                        Patient.SP_ACTIVE))
+                                Constants.PERIOD,
+                                Patient.SP_ACTIVE))
                 .replace(Constants.SP_RISK_LEVEL,
                         StringUtil.concatString(RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
@@ -2101,8 +2106,8 @@ public class PatientServiceImpl implements PatientService {
     private String constructListURL(PatientRequestDTO requestDTO) {
         String url =
                 StringUtil.concatString(ResourceType.Patient.toString(),
-                                Constants.QUESTION_MARK, RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE),
-                                Constants.AND, Constants.SP_LIST_PATIENT_REGISTRATION, Constants.EQUAL_SYMBOL,
+                        Constants.QUESTION_MARK, RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE),
+                        Constants.AND, Constants.SP_LIST_PATIENT_REGISTRATION, Constants.EQUAL_SYMBOL,
                         requestDTO.getSiteId());
         if (Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(requestDTO.getType())) {
             url = constructUrlForNutrition(url);
@@ -2267,7 +2272,7 @@ public class PatientServiceImpl implements PatientService {
             url =
                     url.replace(Constants.AND, StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                             Constants.PERIOD)).replace(Constants.QUESTION_MARK,
-                    "?patient.");
+                            "?patient.");
             url = url.concat(Constants.INCLUDE_OBSERVATION_PATIENT);
             url = url.concat(Constants.SORT_HIGH_LOW_BG);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsHighLowBp())) {
@@ -2343,7 +2348,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private SearchPersonDetailsDTO processSearchPatients(Bundle.BundleEntryComponent entryComponent) {
         SearchPersonDetailsDTO searchPersonDetailsDTO = new SearchPersonDetailsDTO();
-        
+
         if (entryComponent.getResource() instanceof RelatedPerson relatedPersonResource) {
             searchPersonDetailsDTO.setRelatedPerson(relatedPersonResource);
         } else if (entryComponent.getResource() instanceof Patient patient) {
@@ -2978,7 +2983,7 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public Patient createPatientByMemberReference(String memberReference, ProvenanceDTO provenanceDTO,
-                                               Bundle transactionBundle) {
+                                                  Bundle transactionBundle) {
         Patient patient = null;
         String uuid = fhirUtils.getUniqueId();
         Bundle bundle =

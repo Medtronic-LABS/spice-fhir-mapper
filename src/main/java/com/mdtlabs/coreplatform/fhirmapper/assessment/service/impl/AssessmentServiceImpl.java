@@ -1855,6 +1855,10 @@ public class AssessmentServiceImpl implements AssessmentService {
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
                     Constants.DATE_OF_DELIVERY, pnc.getDateOfDelivery(),
                     assessment.getEncounter().getPatientReference());
+
+            fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
+                    Constants.PNC_CREATED_DATE, assessment.getEncounter().getProvenance().getModifiedDate(),
+                    assessment.getEncounter().getPatientReference());
         }
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.PNC, Constants.PNC);
@@ -2058,8 +2062,10 @@ public class AssessmentServiceImpl implements AssessmentService {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
             patientService.closePncNeonateDetails(bundle, requestDTO);
         }
-        if (Objects.nonNull(pregnancyInfo.getDateOfDelivery()) &&
-                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pregnancyInfo.getDateOfDelivery())) {
+        Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
+                pregnancyInfo.getPncCreatedDate();
+        if (Objects.nonNull(pncDeliveryDate) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pncDeliveryDate)) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_MOTHER_REASON);
             patientService.closePncDetails(bundle, requestDTO);
         }

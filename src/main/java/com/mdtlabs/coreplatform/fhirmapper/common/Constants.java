@@ -75,7 +75,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "NEONATE_BIRTH_REVIEW";
     public static final String PNC_MOTHER_MEDICAL_REVIEW = "PNC_MOTHER_REVIEW";
     public static final String PNC_CHILD_MEDICAL_REVIEW = "PNC_CHILD_REVIEW";
-    
+
     //General Signs
     public static final String GENERAL_DANGER_SIGNS = "generalDangerSigns";
     public static final String VOMITING = "vomitingEverything";
@@ -136,6 +136,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NO_OF_NEONATES = "noOfNeonates";
     public static final String NEONATE_PATIENT_ID = "neonatePatientId";
     public static final String DATE_OF_DELIVERY = "dateOfDelivery";
+    public static final String PNC_CREATED_DATE = "pncCreatedDate";
     public static final String CHLORHEXIDINE = "chlorhexidine";
     public static final String FATHER_PRESENT = "fatherPresent";
     public static final String EXCLUSIVELY_BREASTFEEDING = "exclusivelyBreastfeeding";
@@ -477,7 +478,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             CHILDHOOD_VISIT_NUMBER
             , NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
-            , DATE_OF_DELIVERY);
+            , DATE_OF_DELIVERY, PNC_CREATED_DATE);
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME);
     public static final int MAX_LIMIT = 99999;
@@ -539,7 +540,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SEARCH_RELATED_PERSON_DETAILS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s&_revinclude=Observation:performer&_count=1&_revinclude=QuestionnaireResponse:source&_revinclude=Patient:link";
     public static final String IDENTIFIER_NOT_PARAM = "&identifier:not=%s|%s";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
-   
+
     public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
     public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSONS = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_include=Observation:derived-from";
     public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from&_include=Observation:subject";
@@ -609,7 +610,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "&verification-status:code=confirmed&identifier=%s&_count=9999";
     public static final String CONDITION_QUERY_VERIFICATION_STATUS = "Condition?subject=Patient/%s" +
             "&verification-status:code=confirmed&_count=9999";
-        public static final String PROVISIONAL_DIAGNOSIS_QUERY = "Condition?asserter=RelatedPerson/%s" +
+    public static final String PROVISIONAL_DIAGNOSIS_QUERY = "Condition?asserter=RelatedPerson/%s" +
             "&verification-status:code=provisional&_count=9999";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_ENCOUNTER = "DiagnosticReport?encounter=%s&status:not=cancelled";
@@ -648,6 +649,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CODE_VALUE_PARAM = "value-quantity:missing=false";
     public static final String FHIR_RESOURCE_MEMBER = "RelatedPerson?";
     public static final String NAME_AND_TELECOM_PARAM = "name:contains=%s&name:contains=%s&telecom=%s&active=true";
+    public static final String ACTIVE_TRUE = "&active=true";
     public static final String GET_ENCOUNTER_BY_MEMBER_ID = "Encounter?identifier=%s|%s&participant=%s";
 
     // condition query

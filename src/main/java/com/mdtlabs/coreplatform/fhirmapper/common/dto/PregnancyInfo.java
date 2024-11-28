@@ -28,6 +28,8 @@ public class PregnancyInfo {
 
     private Integer pncVisitNo;
 
+    private Date pncCreatedDate;
+
     private Date dateOfDelivery;
 
     private Boolean isDeliveryAtHome;

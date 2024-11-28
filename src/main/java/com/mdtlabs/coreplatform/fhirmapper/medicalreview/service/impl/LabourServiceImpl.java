@@ -104,6 +104,8 @@ public class LabourServiceImpl implements LabourService {
                 Constants.DATE_AND_TIME_OF_DELIVERY, observation.getComponent());
         fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.PNC_VISIT_NUMBER,
                 Constants.ONE, motherDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.PNC_CREATED_DATE,
+                motherDTO.getEncounter().getProvenance().getModifiedDate(), motherDTO.getEncounter().getPatientReference());
         if (!Objects.isNull(labourDTO.getDateAndTimeOfDelivery())) {
             fhirAssessmentMapper.createVitalObservation(bundle, motherDTO.getEncounter(), Constants.DATE_OF_DELIVERY,
                     labourDTO.getDateAndTimeOfDelivery(), motherDTO.getEncounter().getPatientReference());

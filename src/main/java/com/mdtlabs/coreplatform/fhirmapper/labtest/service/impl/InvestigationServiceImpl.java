@@ -890,38 +890,40 @@ public class InvestigationServiceImpl implements InvestigationService {
     @Override
     public void updateInvestigationResult(LabTestRequestDTO labTestRequest) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        String investigationUrl = String.format(Constants.DIAGNOSIS_REPORT_QUERY_WITH_ID,
-                labTestRequest.getLabTest().getId());
-        Bundle investigatedBundleResult = restApiUtil.getBatchRequest(investigationUrl);
-        if (investigatedBundleResult.getEntry().isEmpty()) {
-            throw new DataNotAcceptableException(1014);
-        }
-        String patientId = StringUtil.concatString(String.valueOf(ResourceType.Patient),
-                Constants.FORWARD_SLASH,
-                labTestRequest.getEncounter().getPatientReference());
-        labTestRequest.getEncounter().setPatientReference(patientId);
-        DiagnosticReport diagnosticReport = (DiagnosticReport) investigatedBundleResult.getEntry().getFirst().getResource();
-        if (Objects.nonNull(labTestRequest.getLabTest().getLabTestResults())) {
-            setResultInterpreter(diagnosticReport, labTestRequest.getEncounter().getProvenance());
-            diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.FINAL);
-            for (LabTestResultDTO labTestResult : labTestRequest.getLabTest().getLabTestResults()) {
-                String observationId  = createObservation(labTestResult, labTestRequest.getEncounter().getId(),
-                        labTestRequest.getEncounter().getProvenance(), patientId, bundle);
-                DateTimeType effectiveTime = new DateTimeType(labTestResult.getTestedOn());
-                diagnosticReport.setEffective(effectiveTime);
-                diagnosticReport.addResult(new Reference(observationId));
-                labTestResult.setId(observationId);
+        for (LabTestDTO labTestDTO : labTestRequest.getLabTests()) {
+            String investigationUrl = String.format(Constants.DIAGNOSIS_REPORT_QUERY_WITH_ID,
+                    labTestDTO.getId());
+            Bundle investigatedBundleResult = restApiUtil.getBatchRequest(investigationUrl);
+            if (investigatedBundleResult.getEntry().isEmpty()) {
+                throw new DataNotAcceptableException(1014);
             }
+            String patientId = StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                    Constants.FORWARD_SLASH,
+                    labTestRequest.getEncounter().getPatientReference());
+            labTestRequest.getEncounter().setPatientReference(patientId);
+            DiagnosticReport diagnosticReport = (DiagnosticReport) investigatedBundleResult.getEntry().getFirst().getResource();
+            if (Objects.nonNull(labTestDTO.getLabTestResults())) {
+                setResultInterpreter(diagnosticReport, labTestRequest.getEncounter().getProvenance());
+                diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.FINAL);
+                for (LabTestResultDTO labTestResult : labTestDTO.getLabTestResults()) {
+                    String observationId = createObservation(labTestResult, labTestRequest.getEncounter().getId(),
+                            labTestRequest.getEncounter().getProvenance(), patientId, bundle);
+                    DateTimeType effectiveTime = new DateTimeType(labTestResult.getTestedOn());
+                    diagnosticReport.setEffective(effectiveTime);
+                    diagnosticReport.addResult(new Reference(observationId));
+                    labTestResult.setId(observationId);
+                }
+            }
+            setIsReview(false, diagnosticReport);
+            if (Objects.nonNull(labTestDTO.getComments())) {
+                diagnosticReport.setConclusion(labTestDTO.getComments());
+            }
+            fhirUtils.setBundle(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT.concat(Constants.FORWARD_SLASH)
+                            .concat(labTestDTO.getId()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
+                    diagnosticReport, bundle, labTestRequest.getEncounter().getProvenance());
+            restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
+                    restApiUtil.constructRequestEntity(bundle));
         }
-        setIsReview(false, diagnosticReport);
-        if (Objects.nonNull(labTestRequest.getLabTest().getComments())) {
-            diagnosticReport.setConclusion(labTestRequest.getLabTest().getComments());
-        }
-        fhirUtils.setBundle(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT.concat(Constants.FORWARD_SLASH)
-                        .concat(labTestRequest.getLabTest().getId()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
-                diagnosticReport, bundle, labTestRequest.getEncounter().getProvenance());
-        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                restApiUtil.constructRequestEntity(bundle));
     }
 
     /**

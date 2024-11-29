@@ -134,8 +134,8 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
         }
         String url = String.format(Constants.GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID
                 , FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.concat(Constants.VERTICAL_BAR)
-                        .concat(Constants.PSYCHOLOGY_NOTES), FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
-                        .concat(Constants.VERTICAL_BAR).concat(Constants.PSYCHOLOGY_ASSESSMENT),
+                        .concat(Constants.OBSERVATION_PSYCHOLOGY_NOTES), FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        .concat(Constants.VERTICAL_BAR).concat(Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT),
                 request.getMemberReference());
         Bundle bundle = null;
         try {

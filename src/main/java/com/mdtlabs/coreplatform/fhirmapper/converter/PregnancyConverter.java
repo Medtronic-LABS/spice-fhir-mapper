@@ -73,7 +73,7 @@ public class PregnancyConverter {
 
         // identifier
         Identifier identifier = new Identifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(FhirConstants.PREGNANCY_DETAILS);
+                .setValue(Constants.OBSERVATION_PREGNANCY);
         pregnancyObservation.setIdentifier(List.of(identifier));
 
         // observation taken date
@@ -338,7 +338,7 @@ public class PregnancyConverter {
 
         // identifier
         Identifier identifier = new Identifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(FhirConstants.PREGNANCY_DETAILS);
+                .setValue(Constants.OBSERVATION_PREGNANCY);
         pregnancyObservation.setIdentifier(List.of(identifier));
 
         // observation taken date

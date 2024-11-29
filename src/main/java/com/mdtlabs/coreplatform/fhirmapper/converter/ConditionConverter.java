@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -45,8 +46,7 @@ public class ConditionConverter {
     public void convertPregnancyDiagnosisToCondition(Condition condition, PregnancyDetailsDTO pregnancyDetailsDTO) {
 
         // identifier for identify the condition associated with the pregnancy
-        condition.setIdentifier(List.of(new Identifier().setSystem(StringUtil.concatString(
-                FhirConstants.MDT_LABS_SYSTEM_URL, FhirConstants.PREGNANCY_IDENTIFIER))
+        condition.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.PREGNANT_SYSTEM_URL)
                 .setValue(FhirConstants.PREGNANCY)));
 
         // status

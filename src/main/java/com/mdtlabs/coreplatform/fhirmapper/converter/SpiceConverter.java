@@ -15,6 +15,7 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.StringType;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
@@ -183,10 +184,10 @@ public class SpiceConverter {
      */
     public void setGlucoseLogDTO(Observation observation, GlucoseLogDTO glucoseLogDTO) {
 
-        for (Coding coding : observation.getCode().getCoding()) {
-            if (coding.getDisplay().equalsIgnoreCase(FhirConstants.FBS) ||
-                    coding.getDisplay().equalsIgnoreCase(FhirConstants.RBS)) {
-                glucoseLogDTO.setGlucoseType(coding.getDisplay().toLowerCase());
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            if (FhirConstants.FBS.equalsIgnoreCase(component.getCode().getText()) ||
+                    FhirConstants.RBS.equalsIgnoreCase(component.getCode().getText())) {
+                glucoseLogDTO.setGlucoseType(component.getCode().getText());
             }
         }
 
@@ -198,11 +199,11 @@ public class SpiceConverter {
 
         List<DiabetesDTO> diabetesDTOS = new ArrayList<>();
         for (Observation.ObservationComponentComponent component : observation.getComponent()) {
-                            DiabetesDTO diabetesDTO = getDiabetesSymptom(component, glucoseLogDTO);
+            DiabetesDTO diabetesDTO = getDiabetesSymptom(component, glucoseLogDTO);
 
-                if (Objects.nonNull(diabetesDTO.getName())) {
-                    diabetesDTOS.add(diabetesDTO);
-                            }
+            if (Objects.nonNull(diabetesDTO.getName())) {
+                diabetesDTOS.add(diabetesDTO);
+            }
         }
 
         if (Objects.nonNull(glucoseLogDTO.getHba1c())) {
@@ -323,7 +324,9 @@ public class SpiceConverter {
                 case MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE ->
                         bpLogDTO.setAvgDiastolic(component.getValueQuantity().getValue().doubleValue());
                 case FhirConstants.CVD_RISK_SCORE ->
-                        bpLogDTO.setCvdRiskScore(component.getValueStringType().getValue());
+                        bpLogDTO.setCvdRiskScore(component.getValue() instanceof StringType ?
+                                component.getValueStringType().getValue() :
+                                component.getValueIntegerType().getValueAsString());
                 case FhirConstants.CVD_RISK_LEVEL ->
                         bpLogDTO.setCvdRiskLevel(component.getValueStringType().getValue());
                 case FhirConstants.CVD_RISK_SCORE_DISPLAY ->
@@ -629,33 +632,34 @@ public class SpiceConverter {
      */
     public void setObservationDetails(Observation observation,
                                       SearchPersonDetailsDTO searchPersonDetailsDTO) {
-        String text = observation.getText().getDivAsString();
+        String text = Objects.nonNull(observation.getIdentifier()) && !observation.getIdentifier().isEmpty()
+                ? observation.getIdentifier().getFirst().getValue() : null;
 
-        if (text.contains(FhirConstants.BLOOD_PRESSURE)) {
+        if (Constants.OBSERVATION_BLOOD_PRESSURE.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setBpObservation(observation);
-        } else if (text.contains(FhirConstants.BLOOD_GLUCOSE)) {
+        } else if (Constants.OBSERVATION_BLOOD_GLUCOSE.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setBgObservation(observation);
-        } else if (text.contains(FhirConstants.BMI)) {
+        } else if (Constants.OBSERVATION_BMI.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setBmiObservation(observation);
-        } else if (text.contains(FhirConstants.HEIGHT)) {
+        } else if (Constants.OBSERVATION_HEIGHT.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setHeightObservation(observation);
-        } else if (text.contains(FhirConstants.WEIGHT)) {
+        } else if (Constants.OBSERVATION_WEIGHT.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setWeightObservation(observation);
-        } else if (text.contains(MetaCodeConstants.SUICIDAL_SCREENER)) {
+        } else if (Constants.OBSERVATION_SUICIDE_SCREENER.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setSuicideScreenerObservation(observation);
-        } else if (text.contains(MetaCodeConstants.SUBSTANCE_ABUSE)) {
+        } else if (Constants.OBSERVATION_SUBSTANCE_ABUSE.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
-        } else if (text.contains(FhirConstants.REGULAR_SMOKER)) {
+        } else if (Constants.OBSERVATION_REGULAR_SMOKER.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setRegularSmokerObservation(observation);
-        } else if (text.contains(FhirConstants.PREGNANCY)) {
+        } else if (Constants.OBSERVATION_PREGNANCY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setPregnancyObservation(observation);
-        } else if (text.contains(MetaCodeConstants.MENTAL_HEALTH_DETAILS)) {
+        } else if (Constants.OBSERVATION_MENTAL_HEALTH.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setMentalHealthObservation(observation);
-        } else if (text.contains(FhirConstants.VITAL_SIGNS)) {
+        } else if (Constants.OBSERVATION_VITAL_SIGNS.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setVitalSignsObservation(observation);
-        } else if (text.contains(FhirConstants.TEMPERATURE)) {
+        } else if (Constants.OBSERVATION_TEMPERATURE.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setTemperatureObservation(observation);
-        } else if (text.contains(MetaCodeConstants.RED_RISK_DETAILS)) {
+        } else if (Constants.OBSERVATION_RISK_LEVEL.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setRedRiskObservation(observation);
         }
     }

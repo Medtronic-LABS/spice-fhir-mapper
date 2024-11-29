@@ -836,11 +836,15 @@ public class ScreeningServiceImpl implements ScreeningService {
                                                  Encounter encounter,
                                                  Organization organization) {
         Observation observation = null;
-        if (!StringUtils.isBlank(requestDTO.getSuicidalIdeation()) && requestDTO.getSuicidalIdeation().equalsIgnoreCase(Constants.YES)
+        if (!StringUtils.isBlank(requestDTO.getSuicidalIdeation())
                 && Objects.nonNull(requestDTO.getSuicideScreener())
                 && !requestDTO.getSuicideScreener().isEmpty()) {
             observation = commonConverter.createSuicideScreenerObservation(requestDTO.getSuicideScreener(),
                     requestDTO.getScreeningDateTime());
+            observation.getValueCodeableConcept().addCoding()
+                    .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
+                    .setCode((Constants.YES.equalsIgnoreCase(requestDTO.getSuicidalIdeation()) ? Constants.YES_CODE : Constants.NO_CODE))
+                    .setDisplay(Constants.YES.equalsIgnoreCase(requestDTO.getSuicidalIdeation()) ? Constants.YES : Constants.NO);
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
             commonConverter.setObservationText(observation, MetaCodeConstants.SUICIDAL_SCREENER);
         }

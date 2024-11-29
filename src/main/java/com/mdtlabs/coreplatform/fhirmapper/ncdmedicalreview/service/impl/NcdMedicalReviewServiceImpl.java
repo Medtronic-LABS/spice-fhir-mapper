@@ -423,7 +423,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 && (!Objects.isNull(currentMedication.getMedications()))
                 && !currentMedication.getMedications().isEmpty()) {
 
-            Observation observation = createObservation(MetaCodeConstants.CURRUNT_MEDICATION, request);
+            Observation observation = createObservation(Constants.OBSERVATION_CURRENT_MEDICATION, request);
 
             CurrentMedicationDetailsDTO currentMedicationDetails = request.getInitialMedicalReview().getCurrentMedications();
             List<ObservationComponentComponent> componentComponents = new ArrayList<>();
@@ -454,7 +454,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     private void createLifestyle(Set<MedicalReviewMetaDTO> lifestyles, NCDMedicalReviewDTO request, Bundle bundle) {
         if (!Objects.isNull(lifestyles) && !lifestyles.isEmpty()) {
-            Observation observation = createObservation(MetaCodeConstants.LIFESTYLE, request);
+            Observation observation = createObservation(Constants.OBSERVATION_LIFESTYLE, request);
             List<ObservationComponentComponent> componentComponents = new ArrayList<>();
             for (MedicalReviewMetaDTO lifestyle : lifestyles) {
                 fhirAssessmentMapper.createObservationComponent(lifestyle.getAnswer().getName(), 
@@ -513,7 +513,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     private void createComplaints(Set<MedicalReviewMetaDTO> complaints, String notes, NCDMedicalReviewDTO request, Bundle bundle) {
         if ((!Objects.isNull(complaints) && !complaints.isEmpty()) || !StringUtil.isBlank(notes)) {
-            Observation observation = createObservation(MetaCodeConstants.COMPLAINTS, request);
+            Observation observation = createObservation(Constants.OBSERVATION_COMPLAINTS, request);
 
             if (!Objects.isNull(complaints) && !complaints.isEmpty()) {
                 List<ObservationComponentComponent> componentComponents = new ArrayList<>();
@@ -539,7 +539,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     private void createPhysicalExaminations(Set<MedicalReviewMetaDTO> physicalExaminations, String notes, NCDMedicalReviewDTO request, Bundle bundle) {
         if ((!Objects.isNull(physicalExaminations)
                 && !physicalExaminations.isEmpty()) || !StringUtil.isBlank(notes)) {
-            Observation observation = createObservation(MetaCodeConstants.PHYSICAL_EXAMINATION, request);
+            Observation observation = createObservation(Constants.OBSERVATION_PHYSICAL_EXAMINATION, request);
 
             if (!Objects.isNull(physicalExaminations) && !physicalExaminations.isEmpty()) {
                 List<ObservationComponentComponent> componentComponents = new ArrayList<>();
@@ -562,7 +562,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @return Observation
      */
     public void createClinicalNotes(String clinicalNotes, NCDMedicalReviewDTO request, Bundle bundle) {
-        Observation observation = createObservation(MetaCodeConstants.CLINICAL_NOTES, request);
+        Observation observation = createObservation(Constants.OBSERVATION_CLINICAL_NOTES, request);
         CodeableConcept codeableConcept = new CodeableConcept();
         codeableConcept.setText(clinicalNotes);
         observation.setValue(codeableConcept);
@@ -577,7 +577,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @return PatientObservationDetails
      */
     private PatientObservationDetails getPatientAssessmentDetails(String memberReference, Patient patient) {
-        Bundle patientObservationBundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_ASSESSMENT, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, FhirConstants.VITAL_SIGNS_IDENTIFIER, memberReference));
+        Bundle patientObservationBundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_ASSESSMENT,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.OBSERVATION_VITAL_SIGNS, memberReference));
         PatientObservationDetails patientObservationDetails = new PatientObservationDetails();
         if (!patientObservationBundle.getEntry().isEmpty()) {
             for (BundleEntryComponent entryComponent : patientObservationBundle.getEntry()) {
@@ -774,7 +775,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     private List<Condition> getPatientDiagnosis(String patientReference) {
         List<Condition> conditions = new ArrayList<>();
-        String url = String.format(GET_PATIENT_DIAGNOSIS,FhirConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, patientReference);
+        String url = String.format(GET_PATIENT_DIAGNOSIS, FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, patientReference);
         Bundle resultBundle  = restApiUtil.getBatchRequest(url);
         if (!resultBundle.isEmpty()) {
             conditions = resultBundle.getEntry().stream().map(entry -> (Condition) entry.getResource()).toList();
@@ -906,7 +907,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         if (Objects.isNull(requestDTO.getPatientReference())) {
             throw new SpiceValidation();
         }
-        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(GET_LIFESTYLE_DETAILS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, MetaCodeConstants.LIFESTYLE, requestDTO.getPatientReference()));
+        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(GET_LIFESTYLE_DETAILS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.OBSERVATION_LIFESTYLE, requestDTO.getPatientReference()));
         List<LifestyleResponseDTO> lifestyleResponses = new ArrayList<>();
         Map<String, String> valueComments = new HashMap<>();
 
@@ -917,6 +919,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 LifestyleResponseDTO lifestyleResponse = new LifestyleResponseDTO();
                 lifestyleResponse.setValue(component.getCode().getText());
                 lifestyleResponse.setLifestyle(fhirUtils.getText(component.getCode().getText()));
+                lifestyleResponse.setLifestyleAnswer(component.getValueCodeableConcept().getText());
                 lifestyleResponses.add(lifestyleResponse);
                 
             });

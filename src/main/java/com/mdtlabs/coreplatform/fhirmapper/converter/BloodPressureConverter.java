@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
@@ -53,7 +54,8 @@ public class BloodPressureConverter {
         Observation observation = new Observation();
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_PRESSURE_KEY));
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(MetaCodeConstants.BLOOD_PRESSURE_KEY);
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_BLOOD_PRESSURE);
         if (Objects.nonNull(bpTakenTime)) {
             observation.setEffective(new DateTimeType(bpTakenTime));
         } else {

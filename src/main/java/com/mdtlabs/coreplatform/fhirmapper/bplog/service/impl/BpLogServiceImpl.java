@@ -14,6 +14,7 @@ import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.bplog.service.BpLogService;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
@@ -49,7 +50,6 @@ public class BpLogServiceImpl implements BpLogService {
      * {@inheritDoc}
      */
     public PatientBpLogsDTO getPatientBpLogsWithSymptoms(RequestDTO patientBpLogRequestData) {
-        Logger.logInfo("In BpLogServiceImpl, get patient bp log value with symptoms");
         fhirUtils.initiateCodesMap();
         Bundle bundle = restApiUtil.getBatchRequest(constructBpLogObservationUrl(patientBpLogRequestData));
         return constructPatientBpLogDTO(patientBpLogRequestData, bundle);
@@ -82,13 +82,12 @@ public class BpLogServiceImpl implements BpLogService {
      */
     private void setTotalCount(PatientBpLogsDTO bpLogsDTO, RequestDTO patientBpLogRequestData) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
-                String.format(Constants.CODE_PARAM, StringUtil.concatString(
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getSystem(),
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR,
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getCode())),
+                Constants.OBSERVATION_BLOOD_PRESSURE)),
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientBpLogRequestData.getMemberId()), Constants.AND,
                 Constants.TOTAL_COUNT_PARAM);
-        Logger.logInfo("Observation count url : \n" + url);
         Bundle bundle = restApiUtil.getBatchRequest(url);
         bpLogsDTO.setTotal(bundle.getTotal());
     }
@@ -144,14 +143,13 @@ public class BpLogServiceImpl implements BpLogService {
      */
     private String constructBpLogObservationUrl(RequestDTO patientBpLogRequestData) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
-                String.format(Constants.CODE_PARAM, StringUtil.concatString(
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getSystem(),
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR,
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_PRESSURE_KEY).getCodes().getFirst().getCode())),
+                        Constants.OBSERVATION_VITAL_SIGNS)),
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientBpLogRequestData.getMemberId()), Constants.AND,
                 Constants.DATE_PARAM_ASC, Constants.AND, String.format(Constants.COUNT_PARAM, patientBpLogRequestData.getLimit()),
                 Constants.AND, String.format(Constants.OFFSET_PARAM, patientBpLogRequestData.getSkip()));
-        Logger.logInfo("Constructed observation url for blood pressure : \n" + url);
         return url;
     }
 
@@ -163,9 +161,9 @@ public class BpLogServiceImpl implements BpLogService {
      */
     private String constructBpLogSymptomObservationUrl(BpLogDTO bpLogDTO) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
-                String.format(Constants.IDENTIFIER_PARAM, FhirConstants.PATIENT_SYMPTOM),
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                                Constants.VERTICAL_BAR, Constants.OBSERVATION_PATIENT_SYMPTOM)),
                 Constants.AND, String.format(Constants.ENCOUNTER_PARAM, bpLogDTO.getEncounterId()));
-        Logger.logInfo("Constructed observation url for latest symptom : \n" + url);
         return url;
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
@@ -56,7 +57,6 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      * {@inheritDoc}
      */
     public PatientGlucoseLogDTO getPatientGlucoseLogsWithSymptoms(RequestDTO patientGlucoseLogRequestData) {
-        Logger.logInfo("In GlucoseLogServiceImpl, get patient glucose log value with symptoms");
         fhirUtils.initiateCodesMap();
         Bundle bundle = restApiUtil.getBatchRequest(constructGlucoseLogObservationUrl(patientGlucoseLogRequestData));
         return constructPatientGlucoseLogDTO(patientGlucoseLogRequestData, bundle);
@@ -107,13 +107,12 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      */
     private void setTotalCount(PatientGlucoseLogDTO glucoseLogDTO, RequestDTO patientGlucoseLogRequestData) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
-                String.format(Constants.CODE_PARAM, StringUtil.concatString(
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_GLUCOSE).getCodes().getFirst().getSystem(),
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR,
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_GLUCOSE).getCodes().getFirst().getCode())),
+                        Constants.OBSERVATION_BLOOD_GLUCOSE)),
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientGlucoseLogRequestData.getMemberId()),
                 Constants.AND, Constants.TOTAL_COUNT_PARAM);
-        Logger.logInfo("Observation count url : \n" + url);
         Bundle bundle = restApiUtil.getBatchRequest(url);
         glucoseLogDTO.setTotal(bundle.getTotal());
     }
@@ -158,17 +157,16 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      */
     private String constructGlucoseLogObservationUrl(RequestDTO patientGlucoseLogRequestData) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
-                String.format(Constants.CODE_PARAM, StringUtil.concatString(
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_GLUCOSE).getCodes().getFirst().getSystem(),
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR,
-                        fhirUtils.getCodeDetails().get(MetaCodeConstants.BLOOD_GLUCOSE).getCodes().getFirst().getCode())),
+                        Constants.OBSERVATION_BLOOD_GLUCOSE)),
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientGlucoseLogRequestData.getMemberId()),
                 Constants.AND, Constants.DATE_PARAM_ASC, Constants.AND,
                 String.format(Constants.COUNT_PARAM, patientGlucoseLogRequestData.getLimit()),
                 Constants.AND, String.format(Constants.OFFSET_PARAM, patientGlucoseLogRequestData.getSkip()),
                 Constants.AND, String.format(Constants.COMPONENT_CODE_TEXT_PARAM,String.join(Constants.COMMA,
                         MetaCodeConstants.HBA1c, FhirConstants.FBS, FhirConstants.RBS)));
-        Logger.logInfo("Constructed observation url for blood glucose : \n" + url);
         return url;
     }
 
@@ -180,9 +178,9 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      */
     private String constructGlucoseLogSymptomObservationUrl(GlucoseLogDTO glucoseLogDTO) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
-                String.format(Constants.IDENTIFIER_PARAM, FhirConstants.PATIENT_SYMPTOM),
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, Constants.OBSERVATION_PATIENT_SYMPTOM)),
                 Constants.AND, String.format(Constants.ENCOUNTER_PARAM, glucoseLogDTO.getEncounterId()));
-        Logger.logInfo("Constructed observation url for latest symptom : \n" + url);
         return url;
     }
 }

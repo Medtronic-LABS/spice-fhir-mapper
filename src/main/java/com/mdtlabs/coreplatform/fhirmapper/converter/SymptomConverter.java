@@ -13,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
@@ -44,9 +46,8 @@ public class SymptomConverter {
      */
     public Observation createSymptomObservation(List<SymptomDTO> symptoms, Date recorderDate) {
         Observation symptomObservation = new Observation();
-        symptomObservation.addIdentifier().setSystem(
-                StringUtil.concatString(FhirConstants.MDT_LABS_SYSTEM_URL, FhirConstants.PATIENT_SYMPTOM_IDENTIFIER))
-                .setValue(FhirConstants.PATIENT_SYMPTOM);
+        symptomObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_PATIENT_SYMPTOM);
         DateTimeType effectiveDateTime;
         if (Objects.nonNull(recorderDate)) {
             effectiveDateTime = new DateTimeType(recorderDate);

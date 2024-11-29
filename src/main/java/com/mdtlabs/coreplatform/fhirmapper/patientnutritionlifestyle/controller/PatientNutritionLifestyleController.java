@@ -89,4 +89,5 @@ public class PatientNutritionLifestyleController {
     public PatientNutritionLifestyle deletePatientNutritionLifestyle(@RequestBody PatientNutritionLifestyle patientNutritionLifestyle) {
         return patientNutritionLifestyleService.removePatientNutritionLifestyle(patientNutritionLifestyle);
     }
+
 }

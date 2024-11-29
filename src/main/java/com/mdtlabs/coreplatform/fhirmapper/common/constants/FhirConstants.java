@@ -43,8 +43,6 @@ public class FhirConstants {
     public static final String PATIENT_STATUS_DIABETES_IDENTIFIER_URL = "urn:uuid:patient-status-diabetes";
     public static final String PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL = "urn:uuid:patient-status-hypertension";
     public static final String PATIENT_DIAGNOSIS_IDENTIFIER_URL = "urn:uuid:patient-diagnosis";
-    public static final String MDT_LABS_SYSTEM_URL = "http://mdtlabs.org/";
-    public static final String PATIENT_SYMPTOM_IDENTIFIER = "patient-symptom";
     public static final String PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq4-questionnaire-response";
     public static final String PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:phq9-questionnaire-response";
     public static final String GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL = "urn:uuid:gad7-questionnaire-response";
@@ -85,7 +83,6 @@ public class FhirConstants {
 
     //ORG Urls
     public static final String UNIT_SOFT_MEASURE_ORG_URL = "http://unitsofmeasure.org";
-    public static final String LIONIC_ORG_URL = "http://loinc.org";
 
     public static final String HEIGHT = "Height";
     public static final String WEIGHT = "Weight";
@@ -94,8 +91,6 @@ public class FhirConstants {
 
     public static final String FBS = "fbs";
     public static final String RBS = "rbs";
-    public static final String FBS_LOINC_CODE = "1558-6";
-    public static final String RBS_LOINC_CODE = "2345-7";
 
     public static final String CELSIUS_CODE = "℃";
     public static final String CM_CODE = "cm";
@@ -124,11 +119,7 @@ public class FhirConstants {
     public static final String PHQ4_SECOND_SCORE = "phq4SecondScore";
     public static final String RISK_LEVEL = "riskLevel";
     public static final String RISK_MESSAGE = "riskMessage";
-    public static final String PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL = "http://mdtlabs.org/patient-diagnosis-status";
-    public static final String PATIENT_STATUS_DIABETES_SYSTEM_URL = "http://mdtlabs.org/patient-status-diabetes";
-    public static final String PATIENT_STATUS_HYPERTENSION_SYSTEM_URL = "http://mdtlabs.org/patient-status-hypertension";
     public static final String PREGNANCY_IDENTIFIER = "pregnancy";
-    public static final String IS_REVIEW_SYSTEM_URL = "http://mdtlabs.org/is-review";
 
     // gender
     public static final List<String> GENDER_LIST = List.of("FEMALE", "MALE");
@@ -146,10 +137,6 @@ public class FhirConstants {
     public static final String ANXIETY = "anxiety";
     public static final String GAD7 = "GAD7";
     public static final String PHQ9 = "PHQ9";
-
-    // extension url
-    public static final String EDUCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/patientEducationLevel";
-    public static final String ENROLLED_AT_EXTENSION_URL = "http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt";
 
     public static final Map<String, String> CONFIRM_DIAGNOSIS_TYPE_MAP = Map.of(Constants.NCD, Constants.NCD,
             Constants.MENTAL_HEALTH, Constants.MENTAL_HEALTH, Constants.MATERNAL_HEALTH, Constants.MATERNAL_HEALTH,

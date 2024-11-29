@@ -393,7 +393,7 @@ public class SearchPersonDetailsConverter {
     private void setEnrolledDate(Patient patient, PatientDetailsDTO patientDetailsDTO) {
         if (Objects.nonNull(patientDetailsDTO.getProgramId())) {
             patient.getExtension().stream()
-                    .filter(ext -> FhirConstants.ENROLLED_AT_EXTENSION_URL.equals(ext.getUrl()))
+                    .filter(ext -> Constants.EXTENSION_ENROLLMENT_URL.equals(ext.getUrl()))
                     .map(Extension::getValue)
                     .forEach(value -> {
                         if (value instanceof DateTimeType dateTimeValue) {

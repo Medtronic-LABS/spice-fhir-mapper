@@ -365,16 +365,16 @@ public class InvestigationServiceImpl implements InvestigationService {
         List<Identifier> diagnosisIdentifiers = new ArrayList<>();
         Identifier reviewIdentifier = new Identifier();
         diagnosticReport.getIdentifier().forEach(identifier -> {
-            if (!identifier.getSystem().equals(FhirConstants.IS_REVIEW_SYSTEM_URL)) {
+            if (!identifier.getSystem().equals(FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL)) {
                 diagnosisIdentifiers.add(identifier);
             }
         });
         if (Objects.nonNull(isReview) && isReview) {
-            reviewIdentifier.setSystem(FhirConstants.IS_REVIEW_SYSTEM_URL).
+            reviewIdentifier.setSystem(FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL).
                     setValue(Boolean.TRUE.toString());
             diagnosisIdentifiers.add(reviewIdentifier);
         } else {
-            reviewIdentifier.setSystem(FhirConstants.IS_REVIEW_SYSTEM_URL).
+            reviewIdentifier.setSystem(FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL).
                     setValue(Boolean.FALSE.toString());
             diagnosisIdentifiers.add(reviewIdentifier);
         }
@@ -970,7 +970,7 @@ public class InvestigationServiceImpl implements InvestigationService {
      */
     public int getLabtestCount(RequestDTO request) {
         String investigationCountUrl = String.format(Constants.INVESTIGATION_COUNT_BY_PATIENT, Constants.FINAl,
-            request.getPatientReference(), FhirConstants.IS_REVIEW_SYSTEM_URL + Constants.VERTICAL_BAR + Boolean.FALSE);
+            request.getPatientReference(), FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL + Constants.VERTICAL_BAR + Boolean.FALSE);
         Bundle investigationBundle = restApiUtil.getBatchRequest(investigationCountUrl);
         return investigationBundle.getTotal();
     }

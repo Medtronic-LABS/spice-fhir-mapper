@@ -171,7 +171,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     //Extension Types
     public static final String EXTENSION_EDUCATION_URL = "http://hl7.org/fhir/StructureDefinition/patientEducationLevel" ;
-    public static final String EXTENSION_ENROLLMENT_URL = "http://hl7.org/fhir/StructurecreateCoverageDefinition/enrollmentAt";
+    public static final String EXTENSION_ENROLLMENT_URL = "http://hl7.org/fhir/StructureDefinition/enrollmentAt";
     public static final String EXTENSION_OCCUPATION_URL = "http://hl7.org/fhir/StructureDefinition/patientOccupation" ;
 
     //ABOVE FIVE YEARS
@@ -776,8 +776,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_ORGANIZATION = "organization";
     public static final String FILTER_RED_RISK = "&risk-level=High";
     public static final String FILTER_CVD_RISK_LEVEL = "&_has:Observation:patient:cvd-risk=";
-    public static final String FILTER_ASSESSMENT_DATE = "&_has:Appointment:patient:next-bp-assessment-date=eq";
-    public static final String FILTER_MEDICAL_REVIEW_DATE = "&_has:Appointment:patient:next-medical-review-date=eq";
+    public static final String FILTER_ASSESSMENT_DATE = "&_has:Appointment:patient:next-bp-assessment-date=";
+    public static final String FILTER_MEDICAL_REVIEW_DATE = "&_has:Appointment:patient:next-medical-review-date=";
     public static final String SORT_HIGH_LOW_BG = "&_sort=patient.risk-level,-blood-glucose,-_lastUpdated";
     public static final String SORT_HIGH_LOW_BP = "&_sort=patient.risk-level,-average-systolic,-_lastUpdated";
     public static final String SORT_ASSESSMENT_DATE = "&_sort=patient.risk-level,-next-bp-assessment-date,-_lastUpdated";
@@ -794,10 +794,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COLON = ":";
     public static final String SEARCH_TEXT_FILL_UP = "<<<search-text>>>";
     public static final String ROLE_NUTRITIONIST = "NUTRITIONIST";
-    public static final String CLINICIAN_NOTE = "ClinicianNote";
-    public static final String OTHER_NOTE = "OtherNote";
+    public static final String CLINICIAN_NOTE = "clinicianNote";
+    public static final String OTHER_NOTE = "otherNote";
     public static final String NUTRITION_LIFESTYLE = "nutritionLifestyle";
-    public static final String LIFESTYLE_ASSESSMENT = "LifestyleAssessment";
+    public static final String LIFESTYLE_ASSESSMENT = "lifestyleAssessment";
     public static final String INVESTIGATION = "investigation";
     public static final String STRING_FORMAT_SPECIFIER = "%s";
     public static final String NOT = "not";
@@ -807,7 +807,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PROVISIONAL = "provisional";
     public static final String SUBSTANCE_DISORDER = "Substance Disorder";
     public static final String PREGNANCY_TYPE = "Pregnancy";
-    public static final String OTHER = "Other";
+    public static final String OTHER = "other";
     public static final String OTHER_DIAGNOSIS_VALUE = "other";
     public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
     public static final String DOUBLE_QUOTE = "\"";
@@ -917,7 +917,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PHQ4 = "PHQ4";
     public static final String PHQ9 = "PHQ9";
     public static final String GAD7 = "GAD7";
-    public static final String HIV = "HIV";
+    public static final String HIV = "hiv";
 
     public static final String VALUE = "value";
     public static final String NAME = "name";
@@ -997,6 +997,30 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_IDS = "patientIds";
 
     public static final String MEDICAL_REVIEW_APPOINTMENT_TYPE = "medicalreview";
+
+    public static final String OBSERVATION_BLOOD_PRESSURE = "bloodPressure";
+    public static final String OBSERVATION_BLOOD_GLUCOSE = "bloodGlucose";
+    public static final String OBSERVATION_WEIGHT = "weight";
+    public static final String OBSERVATION_HEIGHT = "height";
+    public static final String OBSERVATION_BMI = "bmi";
+    public static final String OBSERVATION_RISK_LEVEL = "redRiskDetails";
+    public static final String OBSERVATION_SUICIDE_SCREENER = "suicideScreener";
+    public static final String OBSERVATION_SUBSTANCE_ABUSE = "substanceAbuse";
+    public static final String OBSERVATION_REGULAR_SMOKER = "regularSmoker";
+    public static final String OBSERVATION_PREGNANCY = "pregnancy";
+    public static final String OBSERVATION_MENTAL_HEALTH = "mentalHealth";
+    public static final String OBSERVATION_VITAL_SIGNS = "vitalsigns";
+    public static final String OBSERVATION_TEMPERATURE = "temperature";
+    public static final String OBSERVATION_PSYCHOLOGY_ASSESSMENT = "psychologyAssessment";
+    public static final String OBSERVATION_COMPLIANCE = "compliance";
+    public static final String OBSERVATION_PSYCHOLOGY_NOTES = "psychologyNotes";
+    public static final String OBSERVATION_NUTRITION_LIFESTYLE = "nutritionLifestyle";
+    public static final String OBSERVATION_LIFESTYLE = "lifestyle";
+    public static final String OBSERVATION_COMPLAINTS = "complaints";
+    public static final String OBSERVATION_CLINICAL_NOTES = "clinicalNotes";
+    public static final String OBSERVATION_PHYSICAL_EXAMINATION = "physicalExamination";
+    public static final String OBSERVATION_CURRENT_MEDICATION = "currentMedication";
+    public static final String OBSERVATION_PATIENT_SYMPTOM = "patientSymptom";
 
     private Constants() {
 

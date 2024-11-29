@@ -68,7 +68,7 @@ public class QuestionnaireResponseConverter {
      */
     public Observation processMentalHealthDetails(MentalHealthObservationDTO mentalHealthObservationDTO) {
         String mentalHealthSearch = String.format(Constants.MENTAL_HEALTH_OBSERVATION_QUERY,
-                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + MetaCodeConstants.MENTAL_HEALTH,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.OBSERVATION_MENTAL_HEALTH,
                 FhirConstants.RELATED_PERSON + Constants.FORWARD_SLASH + mentalHealthObservationDTO.getRelatedPersonId());
         Bundle bundle = restApiUtil.getBatchRequest(mentalHealthSearch);
         Map<String, QuestionnaireResponse> existingMentalHealthDetails = new HashMap<>();
@@ -98,7 +98,7 @@ public class QuestionnaireResponseConverter {
             observation.setStatus(Observation.ObservationStatus.FINAL);
             observation.setCode(fhirUtils.setCodes(MetaCodeConstants.MENTAL_HEALTH_KEY));
             observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                    .setValue(MetaCodeConstants.MENTAL_HEALTH);
+                    .setValue(Constants.OBSERVATION_MENTAL_HEALTH);
             if (Objects.nonNull(mentalHealthDTO.getRelatedPersonId())) {
                 observation.addPerformer(new Reference(
                         String.format(FhirConstants.RELATED_PERSON_ID, mentalHealthDTO.getRelatedPersonId())));

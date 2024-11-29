@@ -2158,7 +2158,7 @@ public class PatientServiceImpl implements PatientService {
         url = StringUtil.concatString(url, Constants.AND,
                 Constants.IDENTIFIER, Constants.EQUAL_SYMBOL,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
-                Constants.NUTRITION_LIFESTYLE, Constants.AND,
+                Constants.OBSERVATION_NUTRITION_LIFESTYLE, Constants.AND,
                 Observation.SP_STATUS, Constants.EQUAL_SYMBOL,
                 Observation.ObservationStatus.REGISTERED.toCode(), Constants.AND,
                 Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL,
@@ -2235,16 +2235,17 @@ public class PatientServiceImpl implements PatientService {
                     .concat(patientRequestDTO.getFilter().getCvdRiskLevel());
         }
         if (Objects.nonNull(patientRequestDTO.getFilter().getAssessmentDate())) {
-            url = url.concat(Constants.FILTER_ASSESSMENT_DATE)
-                    .concat(datesForFilter.get(Constants.ASSESSMENT_START_DATE).split("T")[0]);
-            url = url.concat(Constants.FILTER_ASSESSMENT_DATE)
-                    .concat(datesForFilter.get(Constants.ASSESSMENT_END_DATE).split("T")[0]);
+            url = url.concat(Constants.FILTER_ASSESSMENT_DATE).concat(SearchComparator.GE.toCode())
+                    .concat(datesForFilter.get(Constants.ASSESSMENT_START_DATE));
+            url = url.concat(Constants.FILTER_ASSESSMENT_DATE).concat(SearchComparator.LE.toCode())
+                    .concat(datesForFilter.get(Constants.ASSESSMENT_END_DATE));
+
         }
         if (Objects.nonNull(patientRequestDTO.getFilter().getMedicalReviewDate())) {
-            url = url.concat(Constants.FILTER_MEDICAL_REVIEW_DATE)
-                    .concat(datesForFilter.get(Constants.MEDICAL_REVIEW_START_DATE).split("T")[0]);
-            url = url.concat(Constants.FILTER_MEDICAL_REVIEW_DATE)
-                    .concat(datesForFilter.get(Constants.MEDICAL_REVIEW_END_DATE).split("T")[0]);
+            url = url.concat(Constants.FILTER_MEDICAL_REVIEW_DATE).concat(SearchComparator.GE.toCode())
+                    .concat(datesForFilter.get(Constants.MEDICAL_REVIEW_START_DATE));
+            url = url.concat(Constants.FILTER_MEDICAL_REVIEW_DATE).concat(SearchComparator.LE.toCode())
+                    .concat(datesForFilter.get(Constants.MEDICAL_REVIEW_END_DATE));
         }
         return url;
     }
@@ -2356,7 +2357,7 @@ public class PatientServiceImpl implements PatientService {
                 requestDTO.getId());
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
         String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, 
-                FhirConstants.VITAL_SIGNS_IDENTIFIER,
+                Constants.OBSERVATION_VITAL_SIGNS,
                 requestDTO.getId());
         Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
         spiceConverter.addBundleEntries(vitalResponsBundle, bundle);
@@ -2604,7 +2605,7 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.nonNull(pregnancyDetailsDTO.getWeight())) {
             observation = commonConverter.createBasicObservation(pregnancyDetailsDTO.getWeight(),
                     pregnancyDetailsDTO.getProvenance().getModifiedDate(), MetaCodeConstants.WEIGHT_KEY,
-                    FhirConstants.KG_CODE, FhirConstants.WEIGHT);
+                    FhirConstants.KG_CODE, FhirConstants.WEIGHT, Constants.OBSERVATION_WEIGHT);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.WEIGHT);
         }
@@ -2647,7 +2648,7 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.nonNull(pregnancyDetailsDTO.getTemperature())) {
             observation = commonConverter.createBasicObservation(pregnancyDetailsDTO.getTemperature(),
                     pregnancyDetailsDTO.getProvenance().getModifiedDate(), MetaCodeConstants.TEMPERATURE_KEY,
-                    FhirConstants.CELSIUS_CODE, FhirConstants.TEMPERATURE);
+                    FhirConstants.CELSIUS_CODE, FhirConstants.TEMPERATURE, Constants.OBSERVATION_TEMPERATURE);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.TEMPERATURE);
         }
@@ -2753,7 +2754,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private void setPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO, RequestDTO requestData) {
         String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON,
-                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, FhirConstants.VITAL_SIGNS_IDENTIFIER,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.OBSERVATION_VITAL_SIGNS,
                 requestData.getId());
         Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
         if (Objects.nonNull(vitalResponsBundle) && !vitalResponsBundle.getEntry().isEmpty()) {

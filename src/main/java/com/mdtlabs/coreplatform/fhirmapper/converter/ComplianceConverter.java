@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ComplianceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -42,6 +44,8 @@ public class ComplianceConverter {
      */
     public Observation createComplianceObservation(List<ComplianceDTO> complianceDTOs, Date recorderDate) {
         Observation complianceObservation = new Observation();
+        complianceObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_COMPLIANCE);
         DateTimeType effectiveDateTime;
         if (Objects.nonNull(recorderDate)) {
             effectiveDateTime = new DateTimeType(recorderDate);

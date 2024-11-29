@@ -52,7 +52,8 @@ public class VitalSignsConverter {
      */
     public Observation createOrUpdateVitalSigns(VitalSignsDTO vitalSignsDTO, Bundle bundle) {
         String searchVitalSigns = String.format(
-                Constants.SEARCH_RELATED_PERSON_VITAL_SIGNS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, FhirConstants.VITAL_SIGNS_IDENTIFIER,
+                Constants.SEARCH_RELATED_PERSON_VITAL_SIGNS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.OBSERVATION_VITAL_SIGNS,
                 vitalSignsDTO.getRelatedPersonId());
         Bundle vitalResponseBundle = restApiUtil.getBatchRequest(searchVitalSigns);
         Observation vitalSignsObservation = null;
@@ -341,7 +342,7 @@ public class VitalSignsConverter {
 
             if (resource instanceof Observation observation) {
                 this.setObservationDetails(personDetailsDTO, observation,
-                        observation.getText().getDivAsString());
+                        observation.getIdentifier().getFirst().getValue());
             }
         }
         setScreenedLandmarkInVitals(vitalSignsDTO, vitalSignsObservation);
@@ -359,29 +360,29 @@ public class VitalSignsConverter {
      */
     private void setObservationDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
                                        Observation observation, String text) {
-        if (text.contains(FhirConstants.BLOOD_PRESSURE)) {
+        if (text.contains(Constants.OBSERVATION_BLOOD_PRESSURE)) {
             searchPersonDetailsDTO.setBpObservation(observation);
-        } else if (text.contains(FhirConstants.BLOOD_GLUCOSE)) {
+        } else if (text.contains(Constants.OBSERVATION_BLOOD_GLUCOSE)) {
             searchPersonDetailsDTO.setBgObservation(observation);
-        } else if (text.contains(FhirConstants.BMI)) {
+        } else if (text.contains(Constants.OBSERVATION_BMI)) {
             searchPersonDetailsDTO.setBmiObservation(observation);
-        } else if (text.contains(FhirConstants.TEMPERATURE)) {
+        } else if (text.contains(Constants.OBSERVATION_TEMPERATURE)) {
             searchPersonDetailsDTO.setTemperatureObservation(observation);
-        } else if (text.contains(FhirConstants.HEIGHT)) {
+        } else if (text.contains(Constants.OBSERVATION_HEIGHT)) {
             searchPersonDetailsDTO.setHeightObservation(observation);
-        } else if (text.contains(FhirConstants.WEIGHT)) {
+        } else if (text.contains(Constants.OBSERVATION_WEIGHT)) {
             searchPersonDetailsDTO.setWeightObservation(observation);
-        } else if (text.contains(FhirConstants.REGULAR_SMOKER)) {
+        } else if (text.contains(Constants.OBSERVATION_REGULAR_SMOKER)) {
             searchPersonDetailsDTO.setRegularSmokerObservation(observation);
-        } else if (text.contains(MetaCodeConstants.SUICIDAL_SCREENER)) {
+        } else if (text.contains(Constants.OBSERVATION_SUICIDE_SCREENER)) {
             searchPersonDetailsDTO.setSuicideScreenerObservation(observation);
-        } else if (text.contains(MetaCodeConstants.SUBSTANCE_ABUSE)) {
+        } else if (text.contains(Constants.OBSERVATION_SUBSTANCE_ABUSE)) {
             searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
-        } else if (text.contains(FhirConstants.PREGNANCY)) {
+        } else if (text.contains(Constants.OBSERVATION_PREGNANCY)) {
             searchPersonDetailsDTO.setPregnancyObservation(observation);
         } else if (text.contains(MetaCodeConstants.MENTAL_HEALTH_DETAILS)) {
             searchPersonDetailsDTO.setMentalHealthObservation(observation);
-        }  else if (text.contains(MetaCodeConstants.RED_RISK_DETAILS)) {
+        }  else if (text.contains(Constants.OBSERVATION_RISK_LEVEL)) {
             searchPersonDetailsDTO.setRedRiskObservation(observation);
         }
     }

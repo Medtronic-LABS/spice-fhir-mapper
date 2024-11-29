@@ -57,4 +57,5 @@ public interface PatientNutritionLifestyleService {
      * @return the removed PatientNutritionLifestyle object
      */
     PatientNutritionLifestyle removePatientNutritionLifestyle(PatientNutritionLifestyle patientNutritionLifestyle);
+
 }

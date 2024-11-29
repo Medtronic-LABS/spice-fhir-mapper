@@ -67,7 +67,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
 
     private final String LIFESTYLE_LIST =
             ResourceType.Observation + Constants.QUESTION_MARK + Observation.SP_IDENTIFIER + Constants.EQUAL_SYMBOL
-                    + FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.NUTRITION_LIFESTYLE
+                    + FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.OBSERVATION_NUTRITION_LIFESTYLE
                     + Constants.AND + Observation.SP_SUBJECT + Constants.EQUAL_SYMBOL + Constants.STRING_FORMAT_SPECIFIER
                     + Constants.AND + Constants.PARAM_SORT_DESC + Constants.EQUAL_SYMBOL + Constants.PARAM_LASTUPDATED;
 
@@ -295,7 +295,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         if (Objects.isNull(observation.getId())) {
             Identifier identifier = new Identifier();
             identifier.setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL);
-            identifier.setValue(Constants.NUTRITION_LIFESTYLE);
+            identifier.setValue(Constants.OBSERVATION_NUTRITION_LIFESTYLE);
             observation.getIdentifier().add(identifier);
         }
 
@@ -307,10 +307,10 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         observation.setEncounter(new Reference(StringUtil.concatString(ResourceType.Encounter.toString(),
                 Constants.FORWARD_SLASH,
                 patientNutritionLifestyle.getVisitId())));
-        if (Objects.nonNull(patientNutritionLifestyle.getReferredBy())) {
+        if (Objects.nonNull(patientNutritionLifestyle.getAssessedBy())) {
             observation.setFocus(List.of(new Reference(StringUtil.concatString(ResourceType.Practitioner.toString(),
                     Constants.FORWARD_SLASH,
-                    patientNutritionLifestyle.getReferredBy()))));
+                    patientNutritionLifestyle.getAssessedBy()))));
         }
 
         if (Objects.isNull(observation.getId())) {
@@ -332,14 +332,14 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
             }
         }
 
-        observation.setIssued(patientNutritionLifestyle.getAssessedDate());
-        observation.setEffective(new DateTimeType(patientNutritionLifestyle.getReferredDate()));
+        observation.setIssued(patientNutritionLifestyle.getReferredDate());
+        observation.setEffective(new DateTimeType(patientNutritionLifestyle.getAssessedDate()));
 
         List<Reference> performer = new ArrayList<>();
-        if (Objects.nonNull(patientNutritionLifestyle.getAssessedBy())) {
+        if (Objects.nonNull(patientNutritionLifestyle.getReferredBy())) {
             performer.add(new Reference(StringUtil.concatString(ResourceType.Practitioner.toString(),
                     Constants.FORWARD_SLASH,
-                    patientNutritionLifestyle.getAssessedBy())));
+                    patientNutritionLifestyle.getReferredBy())));
         }
         performer.add(new Reference(StringUtil.concatString(ResourceType.RelatedPerson.toString(),
                 Constants.FORWARD_SLASH,
@@ -377,8 +377,8 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
                 .map(component -> component.getValueStringType().getValue()).collect(Collectors.toSet()));
         for (Reference reference : observation.getPerformer()) {
             if (reference.getReference().contains(ResourceType.Practitioner.toString())) {
-                patientNutritionLifestyle.setAssessedBy(reference.getReferenceElement().getIdPart());
-                patientNutritionLifestyle.setAssessedByDisplay(getUserFullNameById(patientNutritionLifestyle.getAssessedBy()));
+                patientNutritionLifestyle.setReferredBy(reference.getReferenceElement().getIdPart());
+                patientNutritionLifestyle.setReferredByDisplay(getUserFullNameById(patientNutritionLifestyle.getAssessedBy()));
             }
             if (reference.getReference().contains(ResourceType.RelatedPerson.toString())) {
                 patientNutritionLifestyle.setMemberReference(reference.getReferenceElement().getIdPart());
@@ -425,4 +425,5 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         }
         return userName;
     }
+
 }

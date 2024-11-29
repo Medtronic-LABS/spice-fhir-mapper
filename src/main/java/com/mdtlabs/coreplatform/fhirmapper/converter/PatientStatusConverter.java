@@ -57,7 +57,7 @@ public class PatientStatusConverter {
             if (Objects.nonNull(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis())) {
                 condition.setCode(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis()));
             }
-            condition.addIdentifier().setSystem(FhirConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.DIABETES);
+            condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.DIABETES);
         }
         return condition;
     }
@@ -76,7 +76,7 @@ public class PatientStatusConverter {
             condition = Objects.nonNull(condition) ? condition : new Condition();
             condition.setVerificationStatus(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getHypertensionStatus()));
             condition.setOnset(new StringType(patientStatusDto.getNcdPatientStatus().getHypertensionYearOfDiagnosis()));
-            condition.addIdentifier().setSystem(FhirConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.HYPERTENSION);
+            condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.HYPERTENSION);
             condition.setCode(fhirUtils.setCodes(Constants.HYPERTENSION));
         }
         return condition;

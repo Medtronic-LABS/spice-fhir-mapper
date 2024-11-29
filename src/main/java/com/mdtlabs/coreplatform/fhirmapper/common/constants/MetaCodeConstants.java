@@ -28,6 +28,8 @@ public class MetaCodeConstants {
     public static final String BLOOD_GLUCOSE = "bloodGlucose";
     public static final String BLOOD_PRESSURE_KEY = "bloodPressure";
     public static final String HBA1c = "hba1c";
+    public static final String FBS = "fbs";
+    public static final String RBS = "rbs";
     public static final String RED_RISK = "red-risk";
     public static final String MENTAL_HEALTH = "mental-health";
     public static final String MENTAL_HEALTH_KEY = "mentalHealth";

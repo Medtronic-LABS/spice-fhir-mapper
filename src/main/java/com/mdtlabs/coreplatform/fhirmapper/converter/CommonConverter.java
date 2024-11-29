@@ -103,6 +103,8 @@ public class CommonConverter {
 
         switch (type) {
             case FhirConstants.HEIGHT -> {
+                observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                        .setValue(Constants.OBSERVATION_HEIGHT);
                 observation.setCode(fhirUtils.setCodes(MetaCodeConstants.HEIGHT_KEY));
                 Quantity heightQuantity = new Quantity();
                 heightQuantity.setValue(bioMetricsDTO.getHeight());
@@ -110,6 +112,8 @@ public class CommonConverter {
                 observation.setValue(heightQuantity);
             }
             case FhirConstants.WEIGHT -> {
+                observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                        .setValue(Constants.OBSERVATION_WEIGHT);
                 observation.setCode(fhirUtils.setCodes(MetaCodeConstants.WEIGHT_KEY));
                 Quantity weightQuantity = new Quantity();
                 weightQuantity.setValue(bioMetricsDTO.getWeight());
@@ -117,6 +121,8 @@ public class CommonConverter {
                 observation.setValue(weightQuantity);
             }
             case FhirConstants.BMI -> {
+                observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                        .setValue(Constants.OBSERVATION_BMI);
                 observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BMI_KEY));
                 Quantity bmiQuantity = new Quantity();
                 bmiQuantity.setValue(bioMetricsDTO.getBmi());
@@ -153,8 +159,10 @@ public class CommonConverter {
      * @return Converted FHIR Observation entity.
      */
     public Observation createBasicObservation(Double value, Date createdAt, String metaCode,
-                                              String quantityCode, String narrativeCode) {
+                                              String quantityCode, String narrativeCode, String type) {
         Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(type);
         observation.setText(getNarrative(narrativeCode));
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(metaCode));
@@ -180,6 +188,8 @@ public class CommonConverter {
      */
     public Observation createRegularSmokerObservation(Date date) {
         Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).
+                setValue(Constants.OBSERVATION_REGULAR_SMOKER);
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.REGULAR_SMOKER_KEY));
 
@@ -205,6 +215,8 @@ public class CommonConverter {
             RiskDetailsRequestDTO riskDetailsRequestDTO,
             Date date, String key) {
         Observation riskObservation = new Observation();
+        riskObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_RISK_LEVEL);
         riskObservation.setStatus(Observation.ObservationStatus.FINAL);
         riskObservation.setCode(fhirUtils.setCodes(key));
 
@@ -236,6 +248,8 @@ public class CommonConverter {
                                                Map<String, String> suicideScreener,
                                                Date date) {
         Observation suicideScreenerObservation = new Observation();
+        suicideScreenerObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_SUICIDE_SCREENER);
         suicideScreenerObservation.setStatus(Observation.ObservationStatus.FINAL);
         suicideScreenerObservation.setCode(
                 fhirUtils.setCodes(MetaCodeConstants.SUICIDE_SCREENER_KEY));
@@ -267,6 +281,8 @@ public class CommonConverter {
             Double cageAid,
             Date date) {
         Observation substanceAbuseObservation = new Observation();
+        substanceAbuseObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_SUBSTANCE_ABUSE);
         substanceAbuseObservation.setStatus(Observation.ObservationStatus.FINAL);
         substanceAbuseObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.SUBSTANCE_ABUSE_KEY));
         substanceAbuseObservation.setValue(new StringType(cageAid.toString()));
@@ -682,7 +698,6 @@ public class CommonConverter {
      *
      * @param observation  The FHIR Observation entity.
      * @param text         The observation text details
-     *
      */
     public void setObservationText(Observation observation, String text) {
         Narrative narrative = new Narrative();
@@ -1203,14 +1218,14 @@ public class CommonConverter {
         Observation riskObservation = null;
         Bundle resultBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_RED_RISK_DETAILS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
-                        + Constants.VERTICAL_BAR + MetaCodeConstants.RED_RISK, memberReference));
+                        + Constants.VERTICAL_BAR + Constants.OBSERVATION_RISK_LEVEL, memberReference));
         if (!resultBundle.getEntry().isEmpty()) {
             riskObservation = (Observation) resultBundle.getEntry().getFirst().getResource();
             riskObservation.setValue(new StringType(riskLevel));
         } else {
             riskObservation = new Observation();
             riskObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                    .setValue(MetaCodeConstants.RED_RISK);
+                    .setValue(Constants.OBSERVATION_RISK_LEVEL);
             riskObservation.setStatus(Observation.ObservationStatus.FINAL);
             riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_LEVEL));
             riskObservation.setValue(new StringType(riskLevel));

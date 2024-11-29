@@ -6,6 +6,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
@@ -57,7 +59,8 @@ public class BloodGlucoseConverter {
         Observation glucoseLogObservation = new Observation();
         glucoseLogObservation.setStatus(Observation.ObservationStatus.FINAL);
         DateTimeType effectiveDateTime;
-        glucoseLogObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(MetaCodeConstants.BLOOD_GLUCOSE_KEY);
+        glucoseLogObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(
+                Constants.OBSERVATION_BLOOD_GLUCOSE);
         glucoseLogObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE_KEY));
         Quantity glucoseQuantity = new Quantity();
         if (Objects.nonNull(glucoseLogDTO.getGlucoseValue())) {
@@ -103,21 +106,10 @@ public class BloodGlucoseConverter {
      * @param observation - Patient glucose log observation
      */
     private void setGlucoseTypeObservation(GlucoseLogDTO glucoseLogDTO, Observation observation) {
-        String loincCode = null;
         if (Objects.nonNull(glucoseLogDTO.getGlucoseType())) {
             Observation.ObservationComponentComponent glucoseTypeComponent
                     = new Observation.ObservationComponentComponent();
-
-            if (FhirConstants.FBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
-                loincCode = FhirConstants.FBS_LOINC_CODE;
-            }
-            if (FhirConstants.RBS.equalsIgnoreCase(glucoseLogDTO.getGlucoseType())) {
-                loincCode = FhirConstants.RBS_LOINC_CODE;
-            }
-            glucoseTypeComponent.getCode().addCoding()
-                    .setSystem(FhirConstants.LIONIC_ORG_URL)
-                    .setCode(loincCode)
-                    .setDisplay(glucoseLogDTO.getGlucoseType());
+            glucoseTypeComponent.setCode(fhirUtils.setCodes(glucoseLogDTO.getGlucoseType()));
             glucoseTypeComponent.getCode().setText(glucoseLogDTO.getGlucoseType());
             observation.addComponent(glucoseTypeComponent);
         }
@@ -204,12 +196,12 @@ public class BloodGlucoseConverter {
      */
     public GlucoseLogDTO convertObservationToGlucoseLogDTO(Observation observation) {
         GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
-        for (Coding coding : observation.getCode().getCoding()) {
-            if (FhirConstants.FBS_LOINC_CODE.equalsIgnoreCase(coding.getCode())
-                    || FhirConstants.RBS_LOINC_CODE.equalsIgnoreCase(coding.getCode())) {
-                glucoseLogDTO.setGlucoseType(coding.getDisplay());
-            }
-        }
+//        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+//            if (FhirConstants.FBS.equalsIgnoreCase(component.getCode().getText())
+//                    || FhirConstants.RBS.equalsIgnoreCase(component.getCode().getText())) {
+//                glucoseLogDTO.setGlucoseType(component.getCode().getText());
+//            }
+//        }
         if (Objects.nonNull(observation.getValueQuantity())
                 && Objects.nonNull(observation.getValueQuantity().getValue())) {
             glucoseLogDTO.setGlucoseUnit(observation.getValueQuantity().getUnit());
@@ -264,7 +256,7 @@ public class BloodGlucoseConverter {
                     diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.UNPLANNED_WEIGHT_LOSS));
             case MetaCodeConstants.NO_SYMPTOMS_KEY ->
                     diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.NO_SYMPTOMS));
-            case FhirConstants.FBS, FhirConstants.RBS ->
+            case MetaCodeConstants.FBS, MetaCodeConstants.RBS ->
                     glucoseLogDTO.setGlucoseType(observationComponent.getCode().getText());
             case MetaCodeConstants.OTHER_KEY ->
                     diabetesDTOS.add(constructDiabetesDTO(MetaCodeConstants.OTHER));

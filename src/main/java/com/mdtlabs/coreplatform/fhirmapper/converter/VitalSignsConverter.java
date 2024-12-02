@@ -266,7 +266,7 @@ public class VitalSignsConverter {
      *
      * @return Converted FHIR Observation entity.
      */
-    private Observation createVitalSignsObservation(VitalSignsDTO vitalSignsDTO) {
+    public Observation createVitalSignsObservation(VitalSignsDTO vitalSignsDTO) {
         Observation vitalSignsObservation = new Observation();
         vitalSignsObservation.setStatus(Observation.ObservationStatus.FINAL);
         vitalSignsObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)

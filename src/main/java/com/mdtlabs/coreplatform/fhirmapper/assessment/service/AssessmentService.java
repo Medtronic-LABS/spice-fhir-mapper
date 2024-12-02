@@ -4,9 +4,15 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -84,5 +90,41 @@ public interface AssessmentService {
      */
     public GlucoseLogDTO getLatestGlucoseLog(@RequestBody AssessmentDTO assessmentDTO);
 
+    /**
+     * Process and create FHIR substance abuse observation based on given
+     * assessment details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    Observation createSubstanceAbuseObservation(AssessmentDTO assessmentDTO,
+                                                        Encounter encounter);
 
+    /**
+     * Process and create FHIR suicide screener observation based on given
+     * screening log details
+     *
+     * @param assessmentDTO    The screening log details
+     * @param encounter     The FHIR Encounter entity
+     *
+     * @return Converted FHIR Observation entity.
+     */
+    Observation createSuicideObservation(AssessmentDTO assessmentDTO,
+                                                Encounter encounter);
+
+    /**
+     * Set observation details in FHIR bundle resource
+     *
+     * @param bundle          The FHIR bundle resource
+     * @param observation     The FHIR Observation entity
+     * @param identifierUrl   The Observation identifier url
+     * @param provenanceDTO   The ProvenanceDTO entity to store performers information
+     *
+     */
+    void setObservationDetails(Bundle bundle,
+                                      Observation observation,
+                                      String identifierUrl, AssessmentDTO assessmentDTO, Patient patient,
+                                      RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO);
 }

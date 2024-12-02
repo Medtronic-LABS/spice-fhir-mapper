@@ -44,6 +44,7 @@ import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
@@ -57,6 +58,7 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.codesystems.LocationPhysicalType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -721,19 +723,13 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Set observation details in FHIR bundle resource
-     *
-     * @param bundle          The FHIR bundle resource
-     * @param observation     The FHIR Observation entity
-     * @param identifierUrl   The Observation identifier url
-     * @param provenanceDTO   The ProvenanceDTO entity to store performers information
-     *
+     * {@inheritDoc}
      */
-    private void setObservationDetails(Bundle bundle,
+    public void setObservationDetails(Bundle bundle,
                                        Observation observation,
                                        String identifierUrl, AssessmentDTO assessmentDTO, Patient patient,
                                        RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
-        if (Objects.nonNull(observation)) {
+        if (Objects.nonNull(observation) && Objects.isNull(observation.getIdPart())) {
             commonConverter.setObservationReference(observation, patient, relatedPerson);
             commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl, provenanceDTO);
             observation.addPerformer(new
@@ -885,43 +881,64 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Process and create FHIR substance abuse observation based on given
-     * assessment details
-     *
-     * @param assessmentDTO    The screening log details
-     * @param encounter     The FHIR Encounter entity
-     *
-     * @return Converted FHIR Observation entity.
+     * {@inheritDoc}
      */
-    private Observation createSubstanceAbuseObservation(AssessmentDTO assessmentDTO,
-                                                        Encounter encounter) {
+    public Observation createSubstanceAbuseObservation(AssessmentDTO assessmentDTO,
+                                                       Encounter encounter) {
         Observation observation = null;
         if (Objects.nonNull(assessmentDTO.getSubstanceAbuse()) && !assessmentDTO.getSubstanceAbuse().isEmpty()) {
-            observation = commonConverter.createSubstanceAbuseObservation(assessmentDTO.getSubstanceAbuse(),
-                    assessmentDTO.getCageAid(), assessmentDTO.getAssessmentTakenOn());
-            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
-            commonConverter.setObservationText(observation, MetaCodeConstants.SUBSTANCE_ABUSE);
+            if (Objects.nonNull(assessmentDTO.getSubstanceAbuse().get(Constants.OBSERVATION_ID))) {
+                Bundle observationBundle = restApiUtil.getBatchRequest(String.format(Constants.OBSERVATION_QUERY_WITH_ID, assessmentDTO.getSubstanceAbuse().get(Constants.OBSERVATION_ID)));
+                if (Objects.nonNull(observationBundle.getEntry()) && !observationBundle.getEntry().isEmpty()) {
+                    for (Bundle.BundleEntryComponent entry : observationBundle.getEntry()) {
+                        if (entry.getResource() instanceof Observation response) {
+                            observation = response;
+                            observation.setEffective(new DateTimeType(assessmentDTO.getAssessmentTakenOn()));
+                            observation.setComponent(new ArrayList<>());
+                            for (Map.Entry<String, String> data : assessmentDTO.getSubstanceAbuse().entrySet()) {
+                                commonConverter.setSubstanceAbuseComponent(observation, data);
+                                observation.setValue(new StringType(String.valueOf(assessmentDTO.getCageAid())));
+                            }
+                        }
+                    }
+                }
+            } else {
+                observation = commonConverter.createSubstanceAbuseObservation(assessmentDTO.getSubstanceAbuse(),
+                        assessmentDTO.getCageAid(), assessmentDTO.getAssessmentTakenOn());
+                commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+                commonConverter.setObservationText(observation, MetaCodeConstants.SUBSTANCE_ABUSE);
+            }
         }
-        return  observation;
+        return observation;
     }
 
     /**
-     * Process and create FHIR suicide screener observation based on given
-     * screening log details
-     *
-     * @param assessmentDTO    The screening log details
-     * @param encounter     The FHIR Encounter entity
-     *
-     * @return Converted FHIR Observation entity.
+     * {@inheritDoc}
      */
-    private Observation createSuicideObservation(AssessmentDTO assessmentDTO,
+    public Observation createSuicideObservation(AssessmentDTO assessmentDTO,
                                                  Encounter encounter) {
         Observation observation = null;
         if (Objects.nonNull(assessmentDTO.getSuicideScreener()) && !assessmentDTO.getSuicideScreener().isEmpty()) {
-            observation = commonConverter.createSuicideScreenerObservation(assessmentDTO.getSuicideScreener(),
-                    assessmentDTO.getAssessmentTakenOn());
-            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
-            commonConverter.setObservationText(observation, MetaCodeConstants.SUICIDAL_SCREENER);
+            if (Objects.nonNull(assessmentDTO.getSuicideScreener().get(Constants.OBSERVATION_ID))) {
+                Bundle observationBundle = restApiUtil.getBatchRequest(String.format(Constants.OBSERVATION_QUERY_WITH_ID, assessmentDTO.getSuicideScreener().get(Constants.OBSERVATION_ID)));
+                if (Objects.nonNull(observationBundle.getEntry()) && !observationBundle.getEntry().isEmpty()) {
+                    for (Bundle.BundleEntryComponent entry : observationBundle.getEntry()) {
+                        if (entry.getResource() instanceof Observation response) {
+                            observation = response;
+                            observation.setEffective(new DateTimeType(assessmentDTO.getAssessmentTakenOn()));
+                            observation.setComponent(new ArrayList<>());
+                            for (Map.Entry<String, String> data : assessmentDTO.getSuicideScreener().entrySet()) {
+                                    commonConverter.setSuicideComponent(observation, data);
+                                }
+                            }
+                        }
+                }
+            } else {
+                observation = commonConverter.createSuicideScreenerObservation(assessmentDTO.getSuicideScreener(),
+                        assessmentDTO.getAssessmentTakenOn());
+                commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+                commonConverter.setObservationText(observation, MetaCodeConstants.SUICIDAL_SCREENER);
+            }
         }
         return  observation;
     }

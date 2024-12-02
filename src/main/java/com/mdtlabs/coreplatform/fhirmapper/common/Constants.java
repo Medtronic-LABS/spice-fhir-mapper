@@ -605,7 +605,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_ENCOUNTER = "DiagnosticReport?encounter=%s&status:not=cancelled";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_include=DiagnosticReport:result&_sort=-_lastUpdated";
-    public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s&subject=%s&_count=9999&_sort=-_id";
+    public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
     public static final String KEY_CHILD_ENCOUNTER_ID = "childEncounterId";
     public static final String KEY_CHILD_PATIENT_REFERENCE = "childPatientReference";
@@ -818,6 +818,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NO_SYMPTOMS = "No symptoms";
     public static final String MENTAL_HEALTH_STATUS = "Mental Health Status";
     public static final String OFFLINE_ASSESSMENT = "offline_assessment";
+    public static final String OBSERVATION_ID = "ObservationId";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -997,6 +998,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_IDS = "patientIds";
 
     public static final String MEDICAL_REVIEW_APPOINTMENT_TYPE = "medicalreview";
+    public static final String QUESTIONNAIRE_RESPONSE_ID = "QuestionnaireResponse?_id=%s&identifier=%s";
+    public static final String QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID = "QuestionnaireResponse?source=%s&identifier=%s";
+
+
 
     public static final String OBSERVATION_BLOOD_PRESSURE = "bloodPressure";
     public static final String OBSERVATION_BLOOD_GLUCOSE = "bloodGlucose";

@@ -57,6 +57,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 
 /**
  * <p>
@@ -78,12 +79,16 @@ public class CommonConverter {
 
     private final PatientStatusConverter patientStatusConverter;
 
+    private final FhirAssessmentMapper fhirAssessmentMapper;
+
     @Autowired
     public CommonConverter(FhirUtils fhirUtils, RestApiUtil restApiUtil,
-                           PatientStatusConverter patientStatusConverter) {
+                           PatientStatusConverter patientStatusConverter,
+                           FhirAssessmentMapper fhirAssessmentMapper) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.patientStatusConverter = patientStatusConverter;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
     }
 
     /**
@@ -255,9 +260,7 @@ public class CommonConverter {
                 fhirUtils.setCodes(MetaCodeConstants.SUICIDE_SCREENER_KEY));
 
         for (Map.Entry<String, String> entry : suicideScreener.entrySet()) {
-            if (entry.getValue().equalsIgnoreCase(Constants.YES)) {
-                setSuicideComponent(suicideScreenerObservation, entry.getKey());
-            }
+            setSuicideComponent(suicideScreenerObservation, entry);
         }
         if (Objects.nonNull(date)) {
             suicideScreenerObservation.setEffective(new DateTimeType(date));
@@ -288,9 +291,7 @@ public class CommonConverter {
         substanceAbuseObservation.setValue(new StringType(cageAid.toString()));
 
         for (Map.Entry<String, String> entry : substanceAbuse.entrySet()) {
-            if (entry.getValue().equalsIgnoreCase(Constants.YES)) {
-                setSubstanceAbuseComponent(substanceAbuseObservation, entry.getKey());
-            }
+            setSubstanceAbuseComponent(substanceAbuseObservation, entry);
         }
         if (Objects.nonNull(date)) {
             substanceAbuseObservation.setEffective(new DateTimeType(date));
@@ -358,7 +359,7 @@ public class CommonConverter {
         }
         if (Objects.nonNull(encounter) && Objects.nonNull(encounter.getIdPart())) {
             questionnaireResponse.setEncounter(new Reference(
-                    String.format(FhirConstants.ENCOUNTER_IDENTIFIER_URL, encounter.getIdPart())));
+                    String.format(FhirConstants.ENCOUNTER_ID, encounter.getIdPart())));
         } else if (Objects.nonNull(encounter)) {
             questionnaireResponse.setEncounter(new Reference(FhirConstants.ENCOUNTER_IDENTIFIER_URL));
         }
@@ -400,17 +401,27 @@ public class CommonConverter {
     public void setObservationReference(Observation observation, Patient patient,
                                       RelatedPerson relatedPerson) {
         if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
-            observation.setSubject(new Reference(
-                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
-            observation.addPerformer(new Reference(
-                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+            if (Objects.nonNull(observation.getSubject().getReference()) && !observation.getSubject().getReference().contains(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()))) {
+
+                observation.setSubject(new Reference(
+                        String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+            }
+
+            if (Objects.nonNull(observation.getPerformer()) && !observation.getPerformer().contains(fhirUtils.getReferenceUrl(ResourceType.Patient, patient.getIdPart()))) {
+
+                observation.addPerformer(new Reference(
+                        String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+            }
         } else if (Objects.nonNull(patient)) {
             observation.setSubject(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
             observation.addPerformer(new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
         }
+
         if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
-            observation.addPerformer(new Reference(
-                    String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
+            if (!observation.getPerformer().contains(fhirUtils.getReferenceUrl(ResourceType.Patient, patient.getIdPart()))) {
+                observation.addPerformer(new Reference(
+                        String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
+            }
         } else if (Objects.nonNull(relatedPerson)){
             observation.addPerformer(new Reference(FhirConstants.RELATED_PERSON_IDENTIFIER_URL));
         }
@@ -643,11 +654,17 @@ public class CommonConverter {
      */
     public void setQuestionnarieDetailsInBundle(Bundle bundle,
                                                 QuestionnaireResponse questionnaireResponse,
-                                                String identifier, ProvenanceDTO provenanceDTO) {
+                                                String identifier, ProvenanceDTO provenanceDTO, boolean isUpdate) {
         if (Objects.nonNull(questionnaireResponse)) {
-            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.QuestionnaireResponse),
-                    Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
-                    questionnaireResponse, bundle, provenanceDTO);
+            if (isUpdate) {
+                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.QuestionnaireResponse),
+                                Constants.FORWARD_SLASH, questionnaireResponse.getIdPart()), identifier, Bundle.HTTPVerb.PUT,
+                        questionnaireResponse, bundle, provenanceDTO);
+            } else {
+                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.QuestionnaireResponse),
+                                Constants.FORWARD_SLASH, identifier), identifier, Bundle.HTTPVerb.POST,
+                        questionnaireResponse, bundle, provenanceDTO);
+            }
         }
     }
 
@@ -822,25 +839,20 @@ public class CommonConverter {
      * @param suicideQuestion   The Suicide question.
      *
      */
-    private void setSuicideComponent(Observation observation,
-                                     String suicideQuestion) {
-        Observation.ObservationComponentComponent component
-                = new Observation.ObservationComponentComponent();
+    public void setSuicideComponent(Observation observation,
+                                     Map.Entry<String, String> entry) {
 
-        switch (suicideQuestion) {
+        switch (entry.getKey()) {
             case MetaCodeConstants.IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN ->
-                    component.setCode((fhirUtils.setCodes(
-                            MetaCodeConstants.IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN_KEY)
-                    ));
+                fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
+                        MetaCodeConstants.IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN_KEY, observation.getComponent());
 
             case MetaCodeConstants.HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING ->
-                    component.setCode((fhirUtils.setCodes(
-                            MetaCodeConstants.HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING_KEY)
-                    ));
+                fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
+                        MetaCodeConstants.HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING_KEY, observation.getComponent());
 
-            default -> Logger.logInfo(suicideQuestion);
+            default -> Logger.logInfo(entry.getKey());
         }
-        observation.addComponent(component);
     }
 
     /**
@@ -848,39 +860,37 @@ public class CommonConverter {
      * substance abuse question.
      *
      * @param observation              The FHIR Observation entity.
-     * @param substanceAbuseQuestion   The Substance question.
+     * @param entry   The Substance question and answers entry.
      *
      */
-    private void setSubstanceAbuseComponent(Observation observation,
-                                String substanceAbuseQuestion) {
+    public void setSubstanceAbuseComponent(Observation observation,
+                                            Map.Entry<String, String> entry) {
         Observation.ObservationComponentComponent component
                 = new Observation.ObservationComponentComponent();
 
-        switch (substanceAbuseQuestion) {
+        switch (entry.getKey()) {
             case MetaCodeConstants.DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE ->
-                    component.setCode((fhirUtils.setCodes(
-                            MetaCodeConstants.DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE_KEY)
-                    ));
-            case MetaCodeConstants.HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE ->
-                    component.setCode((fhirUtils.setCodes(
-                            MetaCodeConstants.HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE_KEY)
-                    ));
-            case MetaCodeConstants.HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE ->
-                    component.setCode((fhirUtils.setCodes(
-                            MetaCodeConstants.HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE_KEY)
-                    ));
-            case MetaCodeConstants.HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE ->
-                    component.setCode((fhirUtils.setCodes(
-                            MetaCodeConstants.HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE_KEY)
-                    ));
-            case MetaCodeConstants.HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING ->
-                    component.setCode((fhirUtils.setCodes(
-                            MetaCodeConstants.HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING_KEY)
-                    ));
+                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
+                    MetaCodeConstants.DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE_KEY, observation.getComponent());
 
-            default -> Logger.logInfo(substanceAbuseQuestion);
+            case MetaCodeConstants.HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE ->
+                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
+                    MetaCodeConstants.HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE_KEY, observation.getComponent());
+
+            case MetaCodeConstants.HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE ->
+                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
+                    MetaCodeConstants.HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE_KEY, observation.getComponent());
+
+            case MetaCodeConstants.HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE ->
+                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
+                    MetaCodeConstants.HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE_KEY, observation.getComponent());
+
+            case MetaCodeConstants.HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING ->
+                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
+                    MetaCodeConstants.HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING_KEY, observation.getComponent());
+
+            default -> Logger.logInfo(entry.getKey());
         }
-        observation.addComponent(component);
     }
 
     /**

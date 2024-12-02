@@ -215,7 +215,7 @@ public class PatientStatusConverter {
                 condition.addNote(note);
             }
         }
-        condition.addIdentifier().setSystem(FhirConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(value);
+        condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(value);
     }
 
     /**

@@ -215,7 +215,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
         commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
-                FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
+                FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO, Boolean.FALSE);
         commonConverter.setHIVQuestionnarieDetailsInBundle(bundle, HIVquestionnaireResponse,
                 FhirConstants.HIV_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, bpLogObservation,

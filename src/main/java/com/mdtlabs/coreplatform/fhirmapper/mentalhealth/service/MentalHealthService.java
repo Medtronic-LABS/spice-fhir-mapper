@@ -9,7 +9,9 @@ import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.RelatedPerson;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
  * This is an interface to perform any actions in mentalHealth related entities.
@@ -43,4 +45,11 @@ public interface MentalHealthService {
      */
     Map<String, QuestionnaireResponse> createQuestionnaireResponse(AssessmentDTO requestDTO, Patient patient,
             RelatedPerson relatedPerson, Encounter encounter, Bundle bundle, ProvenanceDTO provenanceDTO);
+
+    MentalHealthDTO getMentalHealthDetails(RequestDTO request);
+
+    void createMentalHealthCondition(AssessmentDTO mentalHealth);
+
+
+    AssessmentDTO getMentalHealthCondition(AssessmentDTO request);
 }

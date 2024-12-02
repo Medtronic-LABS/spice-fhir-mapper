@@ -638,10 +638,10 @@ public class SearchPersonDetailsConverter {
             Map<String, String> suicideDetails = new HashMap<>();
             spiceConverter.setSuicideScreenerDetails(observation, suicideDetails);
 
-            if (!suicideDetails.isEmpty()) {
-                patientDetailsResponseDTO.setSuicidalIdeation(Constants.YES.toLowerCase());
-            } else {
+            if (!suicideDetails.isEmpty() && suicideDetails.containsValue(Constants.NO.toLowerCase())) {
                 patientDetailsResponseDTO.setSuicidalIdeation(Constants.NO.toLowerCase());
+            } else {
+                patientDetailsResponseDTO.setSuicidalIdeation(Constants.YES.toLowerCase());
             }
         }
     }

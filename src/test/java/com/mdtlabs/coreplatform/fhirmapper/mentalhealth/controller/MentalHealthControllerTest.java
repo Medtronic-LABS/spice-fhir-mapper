@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.mentalhealth.controller;
 
+import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

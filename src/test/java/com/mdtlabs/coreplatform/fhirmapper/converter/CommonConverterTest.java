@@ -497,7 +497,7 @@ class CommonConverterTest {
         QuestionnaireResponse questionnaireResponse =  new QuestionnaireResponse();
 
         commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
-                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL, new ProvenanceDTO());
+                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL, new ProvenanceDTO(), Boolean.FALSE);
 
         // Assertions
         Assertions.assertEquals(FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL,
@@ -624,7 +624,7 @@ class CommonConverterTest {
         String narrativeCode = TestConstants.BLANK_STRING;
 
         //then
-        Observation response = commonConverter.createBasicObservation(value, createdAt, metaCode, quantityCode, narrativeCode);
+        Observation response = commonConverter.createBasicObservation(value, createdAt, metaCode, quantityCode, narrativeCode, Constants.SUBSTANCE_DISORDER);
         Assertions.assertNotNull(response);
     }
 

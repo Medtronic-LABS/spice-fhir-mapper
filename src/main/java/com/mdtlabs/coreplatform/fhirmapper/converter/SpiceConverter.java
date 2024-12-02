@@ -134,7 +134,7 @@ public class SpiceConverter {
     public void setSuicideScreenerDetails(Observation observation, Map<String, String> suicideDetails) {
         if (!observation.getComponent().isEmpty()) {
             for (Observation.ObservationComponentComponent component: observation.getComponent()) {
-                suicideDetails.put(component.getCode().getText(), Constants.YES.toLowerCase());
+                    suicideDetails.put(component.getCode().getText(), component.getValueCodeableConcept().getText().toLowerCase());
             }
         }
     }

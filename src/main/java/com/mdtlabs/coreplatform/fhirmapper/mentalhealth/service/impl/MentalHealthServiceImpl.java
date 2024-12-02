@@ -1,12 +1,21 @@
 package com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.impl;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
@@ -15,15 +24,21 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -50,14 +65,20 @@ public class MentalHealthServiceImpl implements MentalHealthService {
     private final CommonConverter commonConverter;
     private final VitalSignsConverter vitalSignsConverter;
 
+    public final FhirUtils fhirUtils;
+
+    private final AssessmentService assessmentService;
+
     public MentalHealthServiceImpl(QuestionnaireResponseConverter questionnaireResponseConverter,
             EncounterConverter encounterConverter, CommonConverter commonConverter, RestApiUtil restApiUtil,
-            VitalSignsConverter vitalSignsConverter) {
+            VitalSignsConverter vitalSignsConverter, FhirUtils fhirUtils, @Lazy AssessmentService assessmentService) {
         this.questionnaireResponseConverter = questionnaireResponseConverter;
         this.encounterConverter = encounterConverter;
         this.commonConverter = commonConverter;
         this.restApiUtil = restApiUtil;
         this.vitalSignsConverter = vitalSignsConverter;
+        this.fhirUtils = fhirUtils;
+        this.assessmentService = assessmentService;
     }
 
     /**
@@ -65,10 +86,6 @@ public class MentalHealthServiceImpl implements MentalHealthService {
      */
     public void createMentalHealth(AssessmentDTO mentalHealth) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
-        provenanceDTO.setUserId(mentalHealth.getUserId().toString());
-        provenanceDTO.setOrganizationId(mentalHealth.getSiteId().toString());
-        provenanceDTO.setModifiedDate(new Date());
         String url = String.format(Constants.GET_MEMBER_ID, mentalHealth.getMemberReference());
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
@@ -78,16 +95,21 @@ public class MentalHealthServiceImpl implements MentalHealthService {
                         StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                                 mentalHealth.getPatientId()));
         if (Objects.nonNull(patient) || Objects.nonNull(relatedPerson)) {
-            Encounter encounter = encounterConverter.createEncounter(patient, relatedPerson, null, null,
-                    mentalHealth.getAssessmentTakenOn());
-            commonConverter.setEncounterDetailsInBundle(bundle, encounter, FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
+            Encounter encounter;
+            if (Objects.nonNull(mentalHealth.getEncounter()) && Objects.nonNull(mentalHealth.getEncounter().getId())) {
+                encounter = restApiUtil.getEncounterById(mentalHealth.getEncounter().getId());
+            } else {
+                encounter = encounterConverter.createEncounter(patient, relatedPerson, null, null,
+                        mentalHealth.getAssessmentTakenOn());
+                commonConverter.setEncounterDetailsInBundle(bundle, encounter, FhirConstants.ENCOUNTER_IDENTIFIER_URL, mentalHealth.getEncounter().getProvenance());
+            }
             Map<String, QuestionnaireResponse> questionnaireResponses = createQuestionnaireResponse(mentalHealth,
-                    patient, relatedPerson, encounter, bundle, provenanceDTO);
+                    patient, relatedPerson, encounter, bundle, mentalHealth.getEncounter().getProvenance());
             Observation mentalHealthObservation = createMentalHealthObservation(mentalHealth, relatedPerson,
                     questionnaireResponses);
             setObservationDetails(bundle, patient, null, mentalHealthObservation,
-                    FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL, provenanceDTO);
-            setVitalSigns(patient, relatedPerson, bundle, mentalHealthObservation, provenanceDTO);
+                    FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL, mentalHealth.getEncounter().getProvenance());
+            setVitalSigns(patient, relatedPerson, bundle, mentalHealthObservation, mentalHealth.getEncounter().getProvenance());
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         }
     }
@@ -126,8 +148,9 @@ public class MentalHealthServiceImpl implements MentalHealthService {
             commonConverter.setQuestionnaireResponseReference(questionnaireResponse, null, encounter);
             questionnaireResponse.setAuthor(new Reference(String.format(FhirConstants.ORGANIZATION_ID,
                     requestDTO.getEncounter().getProvenance().getOrganizationId())));
+            boolean isUpdate = Objects.nonNull(questionnaireResponse.getIdPart()) ? Boolean.TRUE : Boolean.FALSE;
             commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
-                    FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
+                    FhirConstants.PHQ4_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO, isUpdate);
             questionnaireResponses.put(Constants.PHQ4, questionnaireResponse);
         }
 
@@ -138,8 +161,9 @@ public class MentalHealthServiceImpl implements MentalHealthService {
             commonConverter.setQuestionnaireResponseReference(questionnaireResponse, null, encounter);
             questionnaireResponse.setAuthor(new Reference(String.format(FhirConstants.ORGANIZATION_ID,
                     requestDTO.getEncounter().getProvenance().getOrganizationId())));
+            boolean isUpdate = Objects.nonNull(questionnaireResponse.getIdPart()) ? Boolean.TRUE : Boolean.FALSE;
             commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
-                    FhirConstants.PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
+                    FhirConstants.PHQ9_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO, isUpdate);
             questionnaireResponses.put(Constants.PHQ9, questionnaireResponse);
         }
 
@@ -150,8 +174,10 @@ public class MentalHealthServiceImpl implements MentalHealthService {
             commonConverter.setQuestionnaireResponseReference(questionnaireResponse, null, encounter);
             questionnaireResponse.setAuthor(new Reference(String.format(FhirConstants.ORGANIZATION_ID,
                     requestDTO.getEncounter().getProvenance().getOrganizationId())));
+            boolean isUpdate = Objects.nonNull(questionnaireResponse.getIdPart()) ? Boolean.TRUE : Boolean.FALSE;
+
             commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
-                    FhirConstants.GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO);
+                    FhirConstants.GAD7_QUESTIONNAIRERESPONSE_IDENTIFIER_URL, provenanceDTO, isUpdate);
             questionnaireResponses.put(Constants.GAD7, questionnaireResponse);
         }
         return questionnaireResponses;
@@ -220,4 +246,120 @@ public class MentalHealthServiceImpl implements MentalHealthService {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    public MentalHealthDTO getMentalHealthDetails(RequestDTO request) {
+        MentalHealthDTO mentalHealthDTO = new MentalHealthDTO();
+        mentalHealthDTO.setMentalHealthDetails(new ArrayList<>());
+        if (Objects.isNull(request.getMemberReference())) {
+            throw new BadRequestException(2004);
+        }
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID, request.getMemberReference(), request.getType()));
+        if (Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+                if (entry.getResource() instanceof QuestionnaireResponse response) {
+                    mentalHealthDTO.setQuestionnaireId(response.getIdPart());
+                    mentalHealthDTO.setEncounterId(fhirUtils.getIdFromReference(response.getEncounter().getReference()));
+                    if (response.hasItem()) {
+                        response.getItem().forEach(
+                                item -> {
+                                    MentalHealthDetailsDTO mentalHealthDetailsDTO = new MentalHealthDetailsDTO();
+                                    mentalHealthDetailsDTO.setQuestion(item.getText());
+                                    if (item.hasAnswer() && Objects.nonNull(item.getAnswer().getFirst())
+                                            && Objects.nonNull(item.getAnswer().getFirst().getValue())) {
+                                        mentalHealthDetailsDTO.setAnswer(item.getAnswer().getFirst().getValue().toString());
+                                    }
+                                    mentalHealthDTO.getMentalHealthDetails().add(mentalHealthDetailsDTO);
+                                }
+                        );
+
+                    }
+                }
+            }
+        }
+        return mentalHealthDTO;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public void createMentalHealthCondition(AssessmentDTO mentalHealth) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        String url = String.format(Constants.GET_MEMBER_ID, mentalHealth.getMemberReference());
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
+        Patient patient = Objects.isNull(mentalHealth.getPatientId())
+                ? null
+                : restApiUtil.getPatientById(
+                StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
+                        mentalHealth.getPatientId()));
+        if (Objects.nonNull(patient) || Objects.nonNull(relatedPerson)) {
+            Encounter encounter;
+            if (Objects.nonNull(mentalHealth.getEncounter()) && Objects.nonNull(mentalHealth.getEncounter().getId())) {
+                encounter = restApiUtil.getEncounterById(mentalHealth.getEncounter().getId());
+            } else {
+                encounter = encounterConverter.createEncounter(patient, relatedPerson, null, null,
+                        mentalHealth.getAssessmentTakenOn());
+                commonConverter.setEncounterDetailsInBundle(bundle, encounter, FhirConstants.ENCOUNTER_IDENTIFIER_URL, mentalHealth.getEncounter().getProvenance());
+            }
+            Observation substanceAbuse = assessmentService.createSubstanceAbuseObservation(mentalHealth, encounter);
+            Observation suicideScreener = assessmentService.createSuicideObservation(mentalHealth, encounter);
+            assessmentService.setObservationDetails(bundle, suicideScreener, FhirConstants.SUICIDE_SCREENER_IDENTIFIER_URL,
+                    mentalHealth, patient, relatedPerson, mentalHealth.getEncounter().getProvenance());
+            assessmentService.setObservationDetails(bundle, substanceAbuse, FhirConstants.SUBSTANCE_ABUSE_IDENTIFIER_URL,
+                    mentalHealth, patient, relatedPerson, mentalHealth.getEncounter().getProvenance());
+
+            if ((Objects.nonNull(suicideScreener) && Objects.isNull(suicideScreener.getIdPart())) || (Objects.nonNull(substanceAbuse) && Objects.isNull(substanceAbuse.getIdPart()))) {
+                VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+                vitalSignsDTO.setRelatedPersonId(relatedPerson.getIdPart());
+                vitalSignsDTO.setSuicideObservation(suicideScreener);
+                vitalSignsDTO.setSubstanceAbuseObservation(substanceAbuse);
+                Observation vitalSignsObservation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+                commonConverter.setObservationText(vitalSignsObservation, FhirConstants.VITAL_SIGNS);
+                setObservationDetails(bundle, patient, null, vitalSignsObservation,
+                        FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, mentalHealth.getEncounter().getProvenance());
+            }
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        }
+    }
+
+
+    /**
+     * {@inheritDoc}
+     */
+    public AssessmentDTO getMentalHealthCondition(AssessmentDTO request) {
+        AssessmentDTO assessmentDTO = new AssessmentDTO();
+        if (Objects.isNull(request.getMemberReference())) {
+            throw new BadRequestException(2004);
+        }
+        String url = String.format(Constants.GET_LATEST_OBSERVATION, request.getType(), StringUtil.concatString(FhirConstants.RELATED_PERSON, Constants.FORWARD_SLASH, request.getMemberReference()));
+        Bundle observationBundle = restApiUtil.getBatchRequest(url);
+        if (Objects.nonNull(observationBundle.getEntry()) && !observationBundle.getEntry().isEmpty()) {
+            for (Bundle.BundleEntryComponent entry : observationBundle.getEntry()) {
+                if (entry.getResource() instanceof Observation response) {
+                    Map<String, String> responseMap = new HashMap<>();
+                    responseMap.put(Constants.OBSERVATION_ID, response.getIdPart());
+                    EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+                    encounterDetailsDTO.setId(fhirUtils.getIdFromReference(response.getEncounter().getReference()));
+                    assessmentDTO.setEncounter(encounterDetailsDTO);
+                    if (response.hasComponent()) {
+                        response.getComponent().forEach(component -> {
+                            if (Objects.nonNull(component.getCode().getText())
+                                    && Objects.nonNull(MetaCodeConstants.MENTAL_HEALTH_QUESTIONS.get(component.getCode().getText()))) {
+                                responseMap.put(MetaCodeConstants.MENTAL_HEALTH_QUESTIONS.get(component.getCode().getText()), component.getValueCodeableConcept().getText());
+                            }
+                        });
+                    }
+
+                    if (Objects.equals(MetaCodeConstants.SUICIDE_SCREENER_KEY, request.getType())) {
+                        assessmentDTO.setSuicideScreener(responseMap);
+                    } else if (Objects.equals(MetaCodeConstants.SUBSTANCE_ABUSE_KEY, request.getType())) {
+                        assessmentDTO.setSubstanceAbuse(responseMap);
+                    }
+                }
+            }
+        }
+        return assessmentDTO;
+    }
 }

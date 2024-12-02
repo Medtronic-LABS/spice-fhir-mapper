@@ -215,10 +215,22 @@ public class QuestionnaireResponseConverter {
      */
     public QuestionnaireResponse createMentalHealthQuestionnaireResponse(MentalHealthDTO mentalHealthDTO, Date date, String type) {
         QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
-        questionnaireResponse.setStatus(QuestionnaireResponse.QuestionnaireResponseStatus.COMPLETED);
+        if (Objects.nonNull(mentalHealthDTO.getQuestionnaireId())) {
+            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.QUESTIONNAIRE_RESPONSE_ID, mentalHealthDTO.getQuestionnaireId(), type));
+            if (Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+                for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+                    if (entry.getResource() instanceof QuestionnaireResponse response) {
+                        questionnaireResponse = response;
+                        questionnaireResponse.setItem(new ArrayList<>());
+                    }
+                }
+            }
+        } else {
+            questionnaireResponse.setStatus(QuestionnaireResponse.QuestionnaireResponseStatus.COMPLETED);
+            questionnaireResponse.setIdentifier(new Identifier().setSystem(FhirIdentifierConstants.MENTAL_HEALTH_SYSTEM_URL).setValue(
+                    type));
+        }
         questionnaireResponse.setAuthoredElement(new DateTimeType(date));
-        questionnaireResponse.setIdentifier(new Identifier().setSystem(FhirIdentifierConstants.MENTAL_HEALTH_SYSTEM_URL).setValue(
-                type));
         for (MentalHealthDetailsDTO mentalHealthDetailsDTO : mentalHealthDTO.getMentalHealthDetails()) {
             String question = mentalHealthDetailsDTO.getQuestion();
             questionnaireResponse.addItem()

@@ -514,6 +514,9 @@ public class LabourServiceImpl implements LabourService {
         labourDTO.setDeliveryBy(Constants.OTHERS_SPECIFY.equals(labourDTO.getDeliveryBy()) ?
                 labourDTO.getDeliveryBy().replace(Constants.SPECIFY, labourDTO.getDeliveryByOther())
                 : labourDTO.getDeliveryBy());
+        labourDTO.setDeliveryAt(Constants.OTHER.equals(labourDTO.getDeliveryAt()) ?
+                labourDTO.getDeliveryAt().concat(" (").concat(labourDTO.getDeliveryAtOther()).concat(")")
+                : labourDTO.getDeliveryAt());
     }
 
     /**

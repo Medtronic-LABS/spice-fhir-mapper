@@ -2370,6 +2370,8 @@ public class PatientServiceImpl implements PatientService {
                 ConfirmDiagnosisDTO confirmDiagnosisDTO = getPatientDiagnosisDetails(requestDTO, Boolean.TRUE);
                 ConfirmDiagnosisDTO diagnosisDTOS = addMentalHealthDetails(patientDetailsDTO, confirmDiagnosisDTO);
                 patientDetailsDTO.setConfirmDiagnosis(diagnosisDTOS);
+            } else {
+                addMentalHealthDetails(patientDetailsDTO, null);
             }
             patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
             patientDetailsDTO.setProvisionalDiagnosis(getProvisionalDiagnosisDetails(searchPersonDetailsDTO.getRelatedPerson().getIdPart()));

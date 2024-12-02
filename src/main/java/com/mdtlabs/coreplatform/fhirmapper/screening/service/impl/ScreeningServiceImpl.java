@@ -1050,7 +1050,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         Bundle observationBundle = restApiUtil.getBatchRequest(observationUrl);
         observationBundle.getEntry().forEach(entry -> {
             Observation observation = (Observation) entry.getResource();
-            if (observation.getCode().getText().equals(MetaCodeConstants.PREGNANCY_KEY)) {
+            if (observation.getCode().getText().equals(MetaCodeConstants.PREGNANCY_KEY) &&
+                    Observation.ObservationStatus.PRELIMINARY.equals(observation.getStatus())) {
                 screeningLog.setIsPregnant(true);
             }
             if (observation.getCode().getText().equals(MetaCodeConstants.RISK_LEVEL)) {

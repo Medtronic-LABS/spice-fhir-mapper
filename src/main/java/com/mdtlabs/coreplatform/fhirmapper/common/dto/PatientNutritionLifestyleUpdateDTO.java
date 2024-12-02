@@ -41,4 +41,6 @@ public class PatientNutritionLifestyleUpdateDTO {
     private String memberReference;
 
     private Boolean isNutritionist;
+
+    private String patientVisitId;
 }

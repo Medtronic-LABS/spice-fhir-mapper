@@ -239,7 +239,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 }
             });
         }
-        if (Objects.nonNull(patient.getId())) {
+        if (Objects.nonNull(patient) && Objects.nonNull(patient.getId())) {
             String id = fhirUtils.getIdFromHistoryUrl(patient.getId());
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id),
             StringUtil.concatString(Constants.FHIR_BASE_URL, id),
@@ -284,9 +284,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @param patient
      */
     public void createInitialEncounter(NCDMedicalReviewDTO request, Bundle transactionBundle, Patient patient, RelatedPerson relatedPerson) {
-        boolean isEnrolled = patient.getIdentifier().stream().anyMatch(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())
-            && Constants.ENROLLED.equals(identifier.getValue()));
-
         List<Condition> exisitingPatientDiagnosis = getPatientDiagnosis(request.getPatientReference());
         if (!Objects.isNull(request.getInitialMedicalReview().getDiagnosis())){
             request.getInitialMedicalReview().getDiagnosis().setProvenance(request.getProvenance());

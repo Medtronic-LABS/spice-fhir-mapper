@@ -738,7 +738,12 @@ public class PatientServiceImpl implements PatientService {
                 if (Boolean.TRUE.equals(enrollmentRequestDTO.getBioData().getInsuranceStatus())) {
                     coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
                     coverage.setSubscriberId(enrollmentRequestDTO.getBioData().getInsuranceId());
-                    coverage.setType(fhirUtils.createCodeableConcept(enrollmentRequestDTO.getBioData().getInsuranceType()));
+                    if (Objects.nonNull(enrollmentRequestDTO.getBioData().getInsuranceType())) {
+                        coverage.setType(enrollmentRequestDTO.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ?
+                                fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + enrollmentRequestDTO.getBioData().getOtherInsurance()) :
+                                fhirUtils.createCodeableConcept(enrollmentRequestDTO.getBioData().getInsuranceType()));
+                    }
+
                     coverage.setBeneficiary(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
                             Constants.FORWARD_SLASH, patient.getIdPart())));
                 } else {

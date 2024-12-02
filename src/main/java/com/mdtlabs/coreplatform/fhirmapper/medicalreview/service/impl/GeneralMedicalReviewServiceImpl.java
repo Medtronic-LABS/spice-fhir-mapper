@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
@@ -20,6 +21,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -91,6 +93,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
     private final PatientConverter patientConverter;
 
+    private final SpiceConverter spiceConverter;
+
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
@@ -98,7 +102,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                                            PatientService patientService, HouseholdService householdService,
                                            PrescriptionRequestService prescriptionService, PatientStatusConverter patientStatusConverter,
                                            CommonConverter commonConverter, PatientConverter patientConverter, RestApiUtil restApiUtil,
-                                           InvestigationService investigationService) {
+                                           InvestigationService investigationService, SpiceConverter spiceConverter) {
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.patientService = patientService;
@@ -109,6 +113,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         this.patientConverter = patientConverter;
         this.restApiUtil = restApiUtil;
         this.investigationService = investigationService;
+        this.spiceConverter = spiceConverter;
     }
 
     /**
@@ -482,14 +487,15 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 });
         Patient patient = null;
         if (Objects.isNull(patientStatusDto.getPatientReference())) {
-            ScreeningLogRequestDTO screeningLogRequestDTO = commonConverter.setPatientDetails(relatedPerson,
-                    patientStatusDto.getProvenance().getOrganizationId());
-            patient = patientConverter.createPatient(patient, screeningLogRequestDTO.getBioData(),
-                    screeningLogRequestDTO.getBioMetrics(), relatedPerson.getBirthDate());
+            AssessmentDTO assessmentDTO = new AssessmentDTO();
+            spiceConverter.setPatientBioDetails(relatedPerson, assessmentDTO);
+            patient = patientConverter.createPatient(patient, assessmentDTO.getBioData(),
+                    assessmentDTO.getBioMetrics(), assessmentDTO.getBioMetrics().getDateOfBirth());
             patient.setManagingOrganization(new
                     Reference(String.format(FhirConstants.ORGANIZATION_ID,
                     patientStatusDto.getProvenance().getOrganizationId())));
             commonConverter.setPatientAndRelatedPersonLink(patient, relatedPerson);
+            setPatientStatus(relatedPerson, patient);
         }
         commonConverter.setPatientDetailsInBundle(bundle, patient,
                 FhirConstants.PATIENT_IDENTIFIER_URL, patientStatusDto.getProvenance());
@@ -513,6 +519,17 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() : null);
         }
         return patientStatusDto;
+    }
+
+    /**
+     * This methis used to set the patient status in patient resource.
+     */
+    private void setPatientStatus(RelatedPerson relatedPerson, Patient patient) {
+        relatedPerson.getIdentifier().forEach(identifier -> {
+            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
+                patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(identifier.getValue());
+            }
+        });
     }
 
     /**

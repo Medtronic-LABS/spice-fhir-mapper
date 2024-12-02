@@ -537,9 +537,11 @@ public class RegistrationServiceImpl implements RegistrationService {
             if (Boolean.TRUE.equals(request.getBioData().getInsuranceStatus())) {
                 coverage.setStatus(Coverage.CoverageStatus.ACTIVE);
                 coverage.setSubscriberId(request.getBioData().getInsuranceId());
-                coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ?
-                        fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) :
-                        fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
+                if (Objects.nonNull(request.getBioData().getInsuranceType())) {
+                    coverage.setType(request.getBioData().getInsuranceType().equalsIgnoreCase(MetaCodeConstants.OTHER) ?
+                            fhirUtils.createCodeableConcept(MetaCodeConstants.OTHER + Constants.HIGHFIN + request.getBioData().getOtherInsurance()) :
+                            fhirUtils.createCodeableConcept(request.getBioData().getInsuranceType()));
+                }
             } else {
                 coverage.setStatus(Coverage.CoverageStatus.CANCELLED);
             }

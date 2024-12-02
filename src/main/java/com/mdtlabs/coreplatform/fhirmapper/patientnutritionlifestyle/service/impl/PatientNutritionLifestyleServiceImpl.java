@@ -202,6 +202,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
             if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
                 for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
                     if (entry.getResource() instanceof Observation observation) {
+                        patientNutritionLifestyle.setVisitId(patientNutritionLifestyleUpdateDTO.getPatientVisitId());
                         convertToObservation(patientNutritionLifestyle, observation);
                         fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
                                         .concat(observation.getIdPart()),
@@ -320,7 +321,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
                 observationComponent.setValue(new StringType(lifestyle));
                 observation.getComponent().add(observationComponent);
             }
-        } else {
+        } else if (Objects.nonNull(patientNutritionLifestyle.getLifestyles())) {
             observation.getComponent().clear();
             for (String lifestyle : patientNutritionLifestyle.getLifestyles()) {
                 Observation.ObservationComponentComponent observationComponent =

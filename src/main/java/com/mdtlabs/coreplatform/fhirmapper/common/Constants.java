@@ -336,6 +336,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DELIVERY_TYPE = "deliveryType";
     public static final String DELIVERY_BY = "deliveryBy";
     public static final String DELIVERY_AT = "deliveryAt";
+    public static final String DELIVERY_AT_OTHER = "deliveryAtOther";
     public static final String DELIVERY_STATUS = "deliveryStatus";
     public static final String DELIVERY_BY_OTHER = "deliveryByOther";
     public static final String OTHERS_SPECIFY = "Others (Specify)";

@@ -130,6 +130,10 @@ public class LabourServiceImpl implements LabourService {
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryAt(), Constants.DELIVERY_AT,
                 observation.getComponent());
+        if (!Objects.isNull(labourDTO.getDeliveryAtOther())) {
+            fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryAtOther(), Constants.DELIVERY_AT_OTHER,
+                    observation.getComponent());
+        }
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryStatus(),
                 Constants.DELIVERY_STATUS, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getNoOfNeoNates(),
@@ -497,6 +501,8 @@ public class LabourServiceImpl implements LabourService {
                 labourDTO.setDeliveryBy(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.DELIVERY_AT.equals(component.getCode().getText())) {
                 labourDTO.setDeliveryAt(fhirUtils.getText(component.getValueCodeableConcept().getText()));
+            } else if (Constants.DELIVERY_AT_OTHER.equals(component.getCode().getText())) {
+                labourDTO.setDeliveryAtOther(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.DELIVERY_STATUS.equals(component.getCode().getText())) {
                 labourDTO.setDeliveryStatus(fhirUtils.getText(component.getValueCodeableConcept().getText()));
             } else if (Constants.NO_OF_NEONATES.equals(component.getCode().getText())) {

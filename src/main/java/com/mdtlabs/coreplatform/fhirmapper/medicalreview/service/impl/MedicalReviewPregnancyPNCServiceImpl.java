@@ -296,6 +296,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryAt(), Constants.DELIVERY_AT,
                 observation.getComponent());
+        if (!Objects.isNull(labourDTO.getDeliveryAtOther())) {
+            fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryAtOther(), Constants.DELIVERY_AT_OTHER,
+                    observation.getComponent());
+        }
         fhirAssessmentMapper.createObservationComponent(labourDTO.getDeliveryStatus(),
                 Constants.DELIVERY_STATUS, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(motherDTO.getNeonateOutcome(),

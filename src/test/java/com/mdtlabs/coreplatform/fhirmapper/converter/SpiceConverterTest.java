@@ -1,15 +1,14 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,8 +17,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.util.HashMap;
-import java.util.Map;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -78,6 +83,10 @@ class SpiceConverterTest {
     @Test
     void setSuicideScreenerDetailsTest() {
         Observation observation = TestDataProvider.getSuicideScreenerObservation();
+        CodeableConcept concept = new CodeableConcept();
+        concept.setText("Some Default Text");
+        observation.getComponent().getFirst().setValue(concept);
+        observation.getComponent().getLast().setValue(concept);
         Map<String, String> suicideDetails = new HashMap<>();
 
         spiceConverter.setSuicideScreenerDetails(observation, suicideDetails);
@@ -112,6 +121,7 @@ class SpiceConverterTest {
     void setGlucoseLogDTOTest() {
         Observation observation = TestDataProvider.getBloodGlucoseObservation();
         GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        glucoseLogDTO.setHba1c(23.5);
 
         spiceConverter.setGlucoseLogDTO(observation, glucoseLogDTO);
 
@@ -175,5 +185,21 @@ class SpiceConverterTest {
         Assertions.assertNotNull(personDetailsDTO.getMentalHealthObservation());
         Assertions.assertNotNull(personDetailsDTO.getPhq4());
         Assertions.assertNotNull(personDetailsDTO.getPregnancyObservation());
+    }
+
+    @Test
+    void setPatientBioDetails() {
+        //given
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        relatedPerson.getName().getFirst().setPrefix(new ArrayList<>());
+        List<StringType> names = new ArrayList<>();
+        names.add(new StringType("Jane"));
+        names.add(new StringType("Smith"));
+        relatedPerson.getIdentifier().getLast().setSystem("village-id");
+        relatedPerson.getName().getFirst().setGiven(names);
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+
+        //then
+        spiceConverter.setPatientBioDetails(relatedPerson, assessmentDTO);
     }
 }

@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patienttransfer.service.impl;
 import java.util.Map;
 
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,11 +14,13 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -104,9 +107,18 @@ class PatientTransferServiceImplTest {
         //given
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
         when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
 
         //then
         patientTransferService.updatePatientRecords(requestDTO);

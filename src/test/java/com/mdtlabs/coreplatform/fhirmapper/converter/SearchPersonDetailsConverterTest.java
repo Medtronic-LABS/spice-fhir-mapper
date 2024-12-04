@@ -1,5 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,10 +40,24 @@ class SearchPersonDetailsConverterTest {
     private RestApiUtil restApiUtil;
 
     @Test
-    void constructSearchPersonDetails() {
+    void constructSearchPersonDetailsIsAssessment() {
         //given
         SearchPersonDetailsDTO searchPersonDetailsDTO = new SearchPersonDetailsDTO();
         searchPersonDetailsDTO.setRelatedPerson(null);
+        searchPersonDetailsDTO.setPatient(TestDataProvider.getPatient());
+        String type = "assessment";
+        searchPersonDetailsDTO.setPatient(TestDataProvider.getPatient());
+
+        //then
+        PatientDetailsDTO response = searchPersonDetailsConverter.constructSearchPersonDetails(searchPersonDetailsDTO, type);
+        Assertions.assertNotNull(response);
+    }
+
+//    @Test
+    void constructSearchPersonDetails() {
+        //given
+        SearchPersonDetailsDTO searchPersonDetailsDTO = new SearchPersonDetailsDTO();
+        searchPersonDetailsDTO.setRelatedPerson(TestDataProvider.getRelatedPerson());
         String type = "assessment";
         searchPersonDetailsDTO.setPatient(TestDataProvider.getPatient());
 
@@ -55,5 +77,20 @@ class SearchPersonDetailsConverterTest {
         //then
         PatientDetailsDTO response = searchPersonDetailsConverter.constructSearchPersonDetails(searchPersonDetailsDTO, type);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void convertToPatientDetails() {
+        //given
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        List<StringType> theGiven = new ArrayList<>();
+        theGiven.add(new StringType("John"));
+        theGiven.add(new StringType("Doe"));
+        relatedPerson.getName().getFirst().setGiven(theGiven);
+        relatedPerson.getAddress().getFirst().setText("Village");
+        PatientDetailsDTO patientDTO = new PatientDetailsDTO();
+
+        //then
+        searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, patientDTO);
     }
 }

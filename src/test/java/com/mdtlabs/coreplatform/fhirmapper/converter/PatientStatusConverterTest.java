@@ -35,7 +35,7 @@ class PatientStatusConverterTest {
         //given
         PatientStatusDTO patientStatusDto = new PatientStatusDTO();
         NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
-        ncdPatientStatus.setDiabetesStatus(TestConstants.ACTIVE_UPPER);
+        ncdPatientStatus.setDiabetesStatus("Known Patient");
         ncdPatientStatus.setDiabetesControlledType("Controlled");
         ncdPatientStatus.setDiabetesYearOfDiagnosis("2020");
         ncdPatientStatus.setDiabetesDiagnosis("Diabetes Mellitus");
@@ -108,6 +108,7 @@ class PatientStatusConverterTest {
         Condition condition = new Condition();
         String type = "Other";
         List<String> diagnoses = new ArrayList<>();
+        diagnoses.add("diagnoses");
 
         //then
         Condition response = patientStatusConverter.updateConfirmedDiagnosis(confirmDiagnosisDTO, condition, type, diagnoses);

@@ -70,13 +70,24 @@ class VitalSignsConverterTest {
         vitalSignsDTO.setBgObservation(bgObservation);
         vitalSignsDTO.setBpObservation(bpObservation);
         vitalSignsDTO.setRedRiskObservation(redRiskObservation);
-        Bundle bundle = new Bundle();
+        vitalSignsDTO.setScreenedLandmark("tree");
+        vitalSignsDTO.setHeightObservation(new Observation());
+        vitalSignsDTO.setWeightObservation(new Observation());
+        vitalSignsDTO.setBmiObservation(new Observation());
+        vitalSignsDTO.setTemperatureObservation(new Observation());
+        vitalSignsDTO.setSuicideObservation(new Observation());
+        vitalSignsDTO.setSubstanceAbuseObservation(new Observation());
+        vitalSignsDTO.setPregnancyObservation(new Observation());
+        vitalSignsDTO.setMentalHealthObservation(new Observation());
+        vitalSignsDTO.setRedRiskObservation(new Observation());
+        vitalSignsDTO.setRegularSmokerObservation(new Observation());
+        Bundle bundle = TestDataProvider.getObservationBundle();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
 
         //then
-        Observation response = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+        Observation response = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, new Bundle());
         Assertions.assertNotNull(response);
     }
 }

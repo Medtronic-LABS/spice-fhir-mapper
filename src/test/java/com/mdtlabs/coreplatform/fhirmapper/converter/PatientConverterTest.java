@@ -32,6 +32,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
@@ -151,4 +152,24 @@ class PatientConverterTest {
         patientConverter.convertToEnrollmentResponseDTO(patient, enrollmentResponseDTO);
     }
 
+    @Test
+    void createPatientFromRelatedPerson() {
+        //given
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+
+        //then
+        Patient response = patientConverter.createPatientFromRelatedPerson(relatedPerson);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void convertToPatientDetailsPatientDTO() {
+        //given
+        Patient patient = TestDataProvider.getPatient();
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
+
+        //then
+        PatientDetailsDTO result = patientConverter.convertToPatientDetails(patient, patientDetailsDTO);
+        Assertions.assertNotNull(result);
+    }
 }

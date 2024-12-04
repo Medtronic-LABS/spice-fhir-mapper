@@ -7,6 +7,7 @@ import java.util.List;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CarePlan;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Reference;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -16,12 +17,19 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.http.HttpEntity;
 
+import static javax.management.Query.eq;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
@@ -31,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -45,18 +54,29 @@ class PatientTreatmentPlanServiceImplTest {
     @Mock
     private FhirUtils fhirUtils;
 
-    @Test
+    @Mock
+    private SpiceConverter spiceConverter;
+
+        @Test
     void createProvisionalPlan() {
         //given
         TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
+        treatmentPlanDTO.setHba1c(Boolean.TRUE);
         FrequencyDTO firstFrequency = TestDataProvider.getFrequencyDTO();
+        firstFrequency.setName("Every 3 months");
+        firstFrequency.setType("HbA1c Check");
         FrequencyDTO secondFrequency = TestDataProvider.getFrequencyDTO();
         treatmentPlanDTO.setCvdRiskLevel(firstFrequency.getRiskLevel());
+        treatmentPlanDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         List<FrequencyDTO> frequencies = new ArrayList<>();
         frequencies.add(firstFrequency);
         frequencies.add(secondFrequency);
         treatmentPlanDTO.setFrequencies(frequencies);
+        treatmentPlanDTO.setBGDefaultFrequency(Boolean.TRUE);
         Bundle bundle = new Bundle();
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         TreatmentPlanResponseDTO response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, bundle);
@@ -121,6 +141,24 @@ class PatientTreatmentPlanServiceImplTest {
         carePlan.setStatus(CarePlan.CarePlanStatus.ACTIVE);
         carePlan.setIntent(CarePlan.CarePlanIntent.PLAN);
         carePlan.setTitle("Chronic Disease Management Plan");
+        List<CarePlan.CarePlanActivityComponent> theActivity = new ArrayList<>();
+        String[] frequencies = {
+                Constants.FREQUENCY_BP_CHECK,
+                Constants.FREQUENCY_BG_CHECK,
+                Constants.FREQUENCY_MEDICAL_REVIEW,
+                Constants.FREQUENCY_HBA1C_CHECK,
+                Constants.FREQUENCY_CHO_CHECK
+        };
+        for (String frequency : frequencies) {
+            CarePlan.CarePlanActivityComponent activityComponent = new CarePlan.CarePlanActivityComponent();
+            CarePlan.CarePlanActivityDetailComponent detailComponent = new CarePlan.CarePlanActivityDetailComponent();
+            CodeableConcept codeableConcept = new CodeableConcept();
+            codeableConcept.setText(frequency);
+            detailComponent.setCode(codeableConcept);
+            activityComponent.setDetail(detailComponent);
+            theActivity.add(activityComponent);
+        }
+        carePlan.setActivity(theActivity);
         Bundle bundle = TestDataProvider.getObservationBundle();
         bundle.getEntry().getFirst().setResource(carePlan);
 

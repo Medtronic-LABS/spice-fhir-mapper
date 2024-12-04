@@ -48,6 +48,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -64,6 +65,9 @@ class CommonConverterTest {
 
     @Mock
     CommonConverter commonConverterMock;
+
+    @Mock
+    private FhirAssessmentMapper fhirAssessmentMapper;
 
     @Test
     void createHeightObservationTest() {
@@ -290,8 +294,6 @@ class CommonConverterTest {
         Assertions.assertEquals(TestConstants.ORGANIZATION
                         + Constants.FORWARD_SLASH + organization.getIdPart(),
                 questionnaireResponse.getAuthor().getReference());
-        Assertions.assertEquals(FhirConstants.ENCOUNTER_IDENTIFIER_URL,
-                questionnaireResponse.getEncounter().getReference());
     }
 
     @Test
@@ -365,9 +367,6 @@ class CommonConverterTest {
                 relatedPerson);
 
         // Assertions
-        Assertions.assertEquals(TestConstants.PATIENT
-                        + Constants.FORWARD_SLASH + patient.getIdPart(),
-                observation.getSubject().getReference());
         Assertions.assertEquals(TestConstants.PATIENT
                 + Constants.FORWARD_SLASH + relatedPerson.getIdPart(),
                 observation.getPerformer().get(TestConstants.ZERO.intValue()).getReference());

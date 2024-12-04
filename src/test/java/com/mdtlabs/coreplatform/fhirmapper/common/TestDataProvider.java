@@ -30,10 +30,12 @@ import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Narrative;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.mockito.MockedStatic;
@@ -69,6 +71,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.Code;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ComplianceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
@@ -94,27 +97,15 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherAndNeonateSummaryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyle;
@@ -140,12 +131,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
@@ -1448,11 +1433,117 @@ public class TestDataProvider {
                 """;
     }
 
+    public static Bundle getEncounterBundle() {
+        Bundle bundle = new Bundle();
+        bundle.setType(Bundle.BundleType.TRANSACTION);
+        Encounter encounter = new Encounter();
+        encounter.setId(TestConstants.TWO_STR);
+        encounter.setStatus(Encounter.EncounterStatus.FINISHED);
+        encounter.setClass_(new Coding()
+                .setSystem("http://terminology.hl7.org/CodeSystem/v3-ActCode")
+                .setCode("AMB")
+                .setDisplay("Ambulatory"));
+        Narrative narrative = new Narrative();
+        narrative.setStatus(Narrative.NarrativeStatus.GENERATED);
+        narrative.setDivAsString("<div xmlns=\"http://www.w3.org/1999/xhtml\">Encounter for a general health checkup.</div>");
+        encounter.setText(narrative);
+        Bundle.BundleEntryComponent encounterEntry = new Bundle.BundleEntryComponent();
+        encounterEntry.setResource(encounter);
+        encounterEntry.getRequest()
+                .setMethod(Bundle.HTTPVerb.POST)
+                .setUrl("Encounter");
+        bundle.addEntry(encounterEntry);
+        return bundle;
+    }
+
+    public static List<PrescriptionDTO> getPrescriptionDTOList() {
+        List<PrescriptionDTO> prescriptions = new ArrayList<>();
+        PrescriptionDTO prescription1 = new PrescriptionDTO();
+        prescription1.setMedicationName("Paracetamol");
+        prescription1.setFrequency(TestConstants.INT_ONE);
+        prescription1.setPrescribedDays(TestConstants.FIVE);
+        prescriptions.add(prescription1);
+        PrescriptionDTO prescription2 = new PrescriptionDTO();
+        prescription2.setMedicationName("Amoxicillin");
+        prescription2.setFrequency(TestConstants.INT_ONE);
+        prescription2.setPrescribedDays(TestConstants.FIVE);
+        prescriptions.add(prescription2);
+        return prescriptions;
+    }
+
+    public static Bundle getMedicationBundle() {
+        MedicationRequest medicationRequest = new MedicationRequest();
+        MedicationRequest.MedicationRequestDispenseRequestComponent dispenseRequest = new MedicationRequest.MedicationRequestDispenseRequestComponent();
+        Period period = new Period();
+        period.setStart(new Date());
+        period.setEnd(new Date());
+        dispenseRequest.setValidityPeriod(period);
+        medicationRequest.setDispenseRequest(dispenseRequest);
+        medicationRequest.setId("medreq1");
+        medicationRequest.setSubject(new Reference("Patient/123"));
+        medicationRequest.setRequester(new Reference("Practitioner/456"));
+        medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.CANCELLED);
+        medicationRequest.setIntent(MedicationRequest.MedicationRequestIntent.ORDER);
+        Identifier identifier = new Identifier();
+        identifier.setSystem("nullprescription-status");
+        identifier.setValue("Prescribed");
+        medicationRequest.addIdentifier(identifier);
+        Bundle bundle = new Bundle();
+        bundle.setType(Bundle.BundleType.TRANSACTION);
+        List<Bundle.BundleEntryComponent> bundleEntryComponents = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(medicationRequest);
+        bundleEntryComponents.add(bundleEntryComponent);
+        bundle.setEntry(bundleEntryComponents);
+        return bundle;
+    }
+
+    public static List<MedicationDTO> getMedicationDTOList() {
+        List<MedicationDTO> medicationDTOList = new ArrayList<>();
+        MedicationDTO medication1 = new MedicationDTO();
+        medication1.setId(1L);
+        medication1.setName("Paracetamol");
+        medication1.setClassificationId(101L);
+        medication1.setDosageFormId(201L);
+        medication1.setBrandId(301L);
+        medication1.setClassificationName("Analgesic");
+        medication1.setBrandName("Tylenol");
+        medication1.setDosageFormName("Tablet");
+        medication1.setCountryId(1L);
+        medication1.setTenantId(1001L);
+        medication1.setCodeDetails(new Code("PARA500", "Active"));
+        MedicationDTO medication2 = new MedicationDTO();
+        medication2.setId(2L);
+        medication2.setName("Ibuprofen");
+        medication2.setClassificationId(102L);
+        medication2.setDosageFormId(202L);
+        medication2.setBrandId(302L);
+        medication2.setClassificationName("Anti-inflammatory");
+        medication2.setBrandName("Advil");
+        medication2.setDosageFormName("Capsule");
+        medication2.setCountryId(1L);
+        medication2.setTenantId(1001L);
+        medication2.setCodeDetails(new Code("IBU200", "Active"));
+        medicationDTOList.add(medication1);
+        medicationDTOList.add(medication2);
+        return medicationDTOList;
+    }
+
     public static Bundle getObservationBundle() {
         Bundle bundle = new Bundle();
         bundle.setType(Bundle.BundleType.TRANSACTION);
         Observation observation = new Observation();
         observation.setId(TestConstants.TWO_STR);
+        List<Identifier> theIdentifier = new ArrayList<>();
+        Identifier identifier1 = new Identifier();
+        identifier1.setSystem("http://hospital.org/patient-id")
+                .setValue("12345");
+        Identifier identifier2 = new Identifier();
+        identifier2.setSystem("http://national.org/insurance-id")
+                .setValue("98765");
+        theIdentifier.add(identifier1);
+        theIdentifier.add(identifier2);
+        observation.setIdentifier(theIdentifier);
         Narrative narrative = new Narrative();
         narrative.setStatus(Narrative.NarrativeStatus.GENERATED);
         narrative.setDivAsString("<div xmlns=\"http://www.w3.org/1999/xhtml\">Patient's heart rate observed to be 72 beats per minute.</div>");
@@ -2234,4 +2325,30 @@ public class TestDataProvider {
         villageDTO.setCode("1234");
         return villageDTO;
     }
+
+    public static NCDMedicalReviewDTO getNCDMedicalReviewDTO() {
+        try {
+            return new ObjectMapper().readValue(getNCDMedicalReviewDTOjsonString(), NCDMedicalReviewDTO.class);
+        } catch (JsonProcessingException exception) {
+            return null;
+        }
+    }
+
+    public static String getNCDMedicalReviewDTOjsonString() {
+        return """ 
+               {"continuousMedicalReview":{"clinicalNote":"clinical notes","complaintComments":"complaints","complaints":[{"id":47,"name":"Shortness of breath on activity","other":false,"value":"shortnessOfBreathOnActivity"},{"id":49,"name":"Loss of consciousness","other":false,"value":"lossOfConsciousness"},{"id":50,"name":"Foot complaints","other":false,"value":"footComplaints"},{"id":51,"name":"Recurrent dizziness","other":false,"value":"recurrentDizziness"},{"id":52,"name":"Fainting","other":false,"value":"fainting"},{"id":54,"name":"Leg swelling","other":false,"value":"legSwelling"}],"physicalExamComments":"obstetric","physicalExams":[{"id":89,"name":"Eye Exam","other":false,"value":"eyeExam"},{"id":94,"name":"Foot Exam","other":false,"value":"footExam"},{"id":96,"name":"Mental Health","other":false,"value":"mentalHealth"},{"id":92,"name":"Foetal Heartbeat","other":false,"value":"foetalHeartbeat"},{"id":90,"name":"Abdominal Exam","other":false,"value":"abdominalExam"}]},"encounterReference":"56261","initialMedicalReview":{"comorbidities":[{"id":13,"name":"COPD","other":false,"value":"copd"},{"id":16,"name":"Depression","other":false,"value":"depression"},{"id":14,"name":"Malaria","other":false,"value":"malaria"}],"complications":[{"id":26,"name":"Stroke","other":false,"value":"stroke"},{"id":28,"name":"Heart Failure","other":false,"value":"heartFailure"},{"id":23,"name":"Renal Disease","other":false,"value":"renalDisease"},{"id":27,"name":"Peripheral Neuropathy","other":false,"value":"peripheralNeuropathy"},{"id":22,"name":"Visual Impairment","other":false,"value":"visualImpairment"}],"lifestyle":[{"answer":{"name":"Yes, currently","value":"yesCurrently"},"comments":"23","id":2,"name":"Have you ever smoked cigarettes or used other tobacco products?","value":"haveYouEverSmokedCigarettesOrUsedOtherTobaccoProducts?"},{"answer":{"name":"Yes, currently","value":"yesCurrently"},"comments":"10","id":1,"name":"Have you ever consumed alcohol?","value":"haveYouEverConsumedAlcohol?"},{"answer":{"name":"Unhealthy","value":"unhealthy"},"comments":"no limit","id":4,"name":"How would you describe your diet and nutrition?","value":"howWouldYouDescribeYourDietAndNutrition?"},{"answer":{"name":"1-3","value":"1-3"},"id":3,"name":"About how many hours per week do you spend doing physical labor, walking, and/or exercising?","value":"aboutHowManyHoursPerWeekDoYouSpendDoingPhysicalLabor,Walking,And/OrExercising?"}]},"memberReference":"4313","patientReference":"4309","provenance":{"modifiedDate":"2024-11-25T07:48:32.031Z","organizationId":"30","spiceUserId":11,"userId":"146"}}
+               """;
+    }
+
+    public static Bundle getBundle(Resource resource) {
+        Bundle bundle = new Bundle();
+        resource.setId(TestConstants.TWO_STR);
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(resource);
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+        return bundle;
+    }
+
 }

@@ -69,6 +69,23 @@ class PregnancyConverterTest {
     }
 
     @Test
+    void createPregnancyObservationWithIsPregnantFalse() {
+        PregnancyDetailsDTO pregnancyAncDTO = TestDataProvider.getPregnancyAncRequest();
+        pregnancyAncDTO.setIsPregnant(Boolean.FALSE);
+        pregnancyAncDTO.getProvenance().setModifiedDate(null);
+        pregnancyAncDTO.setIsPregnancyRisk(Boolean.TRUE);
+        Observation observation = null;
+
+        // when
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(anyBoolean(), anyString(), anyList());
+
+        // response
+        observation = pregnancyConverter.createPregnancyObservation(pregnancyAncDTO);
+        Assertions.assertNotNull(observation);
+
+    }
+
+    @Test
     void convertObservationToPregnancyDetails() {
         //given
         PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
@@ -99,5 +116,27 @@ class PregnancyConverterTest {
         Observation response = pregnancyConverter.updatePregnancyObservation(oldPregnancyObservation, pregnancyDetailsDTO);
         Assertions.assertNotNull(response);
     }
+
+    @Test
+    void updatePregnancyObservationWithIsPregnantFalse() {
+        //given
+        Observation oldPregnancyObservation = new Observation();
+        PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
+        pregnancyDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        pregnancyDetailsDTO.setIsInterestedToEnroll(Boolean.TRUE);
+        pregnancyDetailsDTO.setIsPregnant(Boolean.TRUE);
+        pregnancyDetailsDTO.getProvenance().setModifiedDate(null);
+        oldPregnancyObservation.setComponent(TestDataProvider.getObservstionComponentList());
+        CodeableConcept metacode = TestDataProvider.getCodeableConceptTest();
+        metacode.setText("isIptDrugProvided");
+
+        //when
+        when(fhirUtils.setCodes(anyString())).thenReturn(metacode);
+
+        //then
+        Observation response = pregnancyConverter.updatePregnancyObservation(oldPregnancyObservation, pregnancyDetailsDTO);
+        Assertions.assertNotNull(response);
+    }
+
 
 }

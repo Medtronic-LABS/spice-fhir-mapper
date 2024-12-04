@@ -3,9 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.registration.service;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
-import com.mdtlabs.coreplatform.commonservice.common.repository.OrganizationRepository;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
+import javax.sql.DataSource;
+
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
@@ -13,50 +12,44 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
-
-import static org.junit.Assert.assertNotNull;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.when;
-
-
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doAnswer;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
-
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.metadata.CallMetaDataProvider;
+import org.springframework.jdbc.core.metadata.CallMetaDataProviderFactory;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
+import org.springframework.jdbc.core.simple.SimpleJdbcCall;
+import org.springframework.jdbc.support.JdbcUtils;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
+import com.mdtlabs.coreplatform.commonservice.common.repository.OrganizationRepository;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
@@ -71,8 +64,6 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.impl.RegistrationServiceImpl;
-
-import javax.sql.DataSource;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -107,6 +98,9 @@ public class RegistrationServiceTest {
 
     @Mock
     private AdminServiceApiInterface adminServiceApiInterface;
+
+    @Mock
+    private SimpleJdbcCall jdbcCall;
 
 //    @Test
     void testRegisterPatientAndMember() {
@@ -207,5 +201,51 @@ public class RegistrationServiceTest {
         //then
         boolean errorResponse = registrationService.updateMemberSignature(requestDTO);
         Assertions.assertFalse(errorResponse);
+    }
+
+    @Test
+    void isPatientPresentInRelatedPerson() {
+        //given
+        BioDataDTO request = TestDataProvider.BioDataDTO();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
+
+        //then
+        PatientValidationResponseDTO response = registrationService.isPatientPresentInRelatedPerson(request);
+        Assertions.assertNull(response);
+    }
+
+//    @Test
+    void registerPatientAndMember() {
+        //given
+        EnrollmentRequestDTO enrollmentRequestDTO = TestDataProvider.getEnrollmentRequestDTO();
+        Bundle bundle = new Bundle();
+        Organization organization = new Organization();
+        organization.setId(TestConstants.ONE);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        SqlParameterSource in = new MapSqlParameterSource().addValue(Constants.INPUT_TENANT_ID, organization.getId());
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(organizationRepository.findByFormDataIdAndFormName(any(), any())).thenReturn(organization);
+        when(jdbcCall.executeFunction(Long.class, in)).thenReturn(TestConstants.ONE);
+
+        //then
+        registrationService.registerPatientAndMember(enrollmentRequestDTO);
     }
 }

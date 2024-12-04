@@ -3,19 +3,24 @@ package com.mdtlabs.coreplatform.fhirmapper.prescription.service.impl;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
+import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.parser.IParser;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -26,15 +31,21 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
@@ -45,6 +56,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
@@ -65,19 +78,38 @@ class PrescriptionRequestServiceImplTest {
     @Mock
     private FhirUtils fhirUtils;
 
+    @Mock
+    private PatientService patientService;
+
+    @Mock
+    private AdminServiceApiInterface adminServiceApiInterface;
+
+    @Mock
+    private PatientVisitService patientVisitService;
+
+    private static MockedStatic<CommonUtil> commonUtil;
+
     @Test
     void createMedicationRequest() {
         //given
-        List<PrescriptionDTO> prescriptionToSave = new ArrayList<>();
+        String signatureRef = "Observation/123";
+        when(fhirAssessmentMapper.createObservation(any(), anyString(), anyString(), any(), any())).thenReturn(signatureRef);
+        String uniqueId = "uuid-123";
+        when(fhirUtils.getUniqueId()).thenReturn(uniqueId);
+        PrescriptionDTO prescription = new PrescriptionDTO();
         EncounterDetailsDTO encounterDetails = new EncounterDetailsDTO();
+        encounterDetails.setPatientReference("Patient/456");
+        encounterDetails.setMemberId("789");
+        encounterDetails.setId("Encounter/101112");
+        encounterDetails.setProvenance(TestDataProvider.getProvenance());
         Bundle bundle = new Bundle();
+        List<PrescriptionDTO> prescriptionsToSave = List.of(prescription);
 
         //when
-        when(fhirAssessmentMapper.createObservation(encounterDetails, Constants.SIGNATURE, Constants.PRESCRIPTION,
-                encounterDetails.getSignature(), bundle)).thenReturn(TestConstants.SIGNATURE);
+        when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
 
         //then
-        prescriptionRequestService.createMedicationRequest(prescriptionToSave, TestConstants.PATIENT_REFERENCE, encounterDetails, bundle);
+        prescriptionRequestService.createMedicationRequest(prescriptionsToSave, TestConstants.PATIENT_REFERENCE, encounterDetails, bundle);
         Mockito.verify(fhirAssessmentMapper).createObservation(encounterDetails, Constants.SIGNATURE, Constants.PRESCRIPTION,
                 encounterDetails.getSignature(), bundle);
     }
@@ -256,4 +288,342 @@ class PrescriptionRequestServiceImplTest {
         Mockito.verify(restApiUtil).getBatchRequest(String.format(Constants.GET_PRESCRIPTION_PARAMS, String.join(Constants.COMMA,
                 prescriptionRequestDTO.getPrescriptionId())));
     }
+
+        @Test
+    void createNcdMedicationRequest() {
+        //given
+        String signatureRef = "Observation/123";
+        when(fhirAssessmentMapper.createObservation(any(), anyString(), anyString(), any(), any())).thenReturn(signatureRef);
+        String uniqueId = "uuid-123";
+        when(fhirUtils.getUniqueId()).thenReturn(uniqueId);
+        PrescriptionDTO prescription = new PrescriptionDTO();
+        EncounterDetailsDTO encounterDetails = new EncounterDetailsDTO();
+        encounterDetails.setPatientReference("Patient/456");
+        encounterDetails.setMemberId("789");
+        encounterDetails.setId("Encounter/101112");
+        encounterDetails.setProvenance(TestDataProvider.getProvenance());
+        Bundle bundle = new Bundle();
+        List<PrescriptionDTO> prescriptionsToSave = List.of(prescription);
+
+        //when
+        when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
+
+        //then
+        prescriptionRequestService.createNcdMedicationRequest(prescriptionsToSave, encounterDetails, bundle);
+    }
+
+    @Test
+    void createOrUpdateMedicationRequestException() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = TestDataProvider.getPrescriptionRequestDTO();
+
+        //then
+        Assertions.assertThrows(DataNotAcceptableException.class, () ->prescriptionRequestService.createOrUpdateMedicationRequest(prescriptionRequestDTO));
+    }
+
+    @Test
+    void createOrUpdateMedicationRequest() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = TestDataProvider.getPrescriptionRequestDTO();
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        prescriptionDTO.setPrescriptionId(null);
+        List<PrescriptionDTO> prescriptionDTOList = new ArrayList<>();
+        prescriptionDTOList.add(prescriptionDTO);
+        prescriptionRequestDTO.setPrescriptions(prescriptionDTOList);
+        prescriptionRequestDTO.setEncounter(TestDataProvider.getEncounterDTO());
+        FhirContext fhirContext = FhirContext.forR4();
+        IParser parser = fhirContext.newJsonParser();
+        String bundleDto = parser.encodeResourceToString(TestDataProvider.getEncounterBundle());
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId("12345");
+        fhirResponseDTO.setResourceType("Patient");
+        List<Object> entryList = new ArrayList<>();
+        entryList.add(new Object());
+        fhirResponseDTO.setEntry(entryList);
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+
+        //when
+        when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
+        when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+
+        //then
+        Map<String, String> response = prescriptionRequestService.createOrUpdateMedicationRequest(prescriptionRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getNcdPrescribedDetails() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        request.setPatientVisitId(TestConstants.STRING_THREE);
+        commonUtil = mockStatic(CommonUtil.class);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        PrescriptionHistoryDTO response = prescriptionRequestService.getNcdPrescribedDetails(request);
+        Assertions.assertNotNull(response);
+        commonUtil.close();
+    }
+
+    @Test
+    void getNcdPrescribedDetailsException() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+
+        //then
+        Assertions.assertThrows(SpiceValidation.class, () -> prescriptionRequestService.getNcdPrescribedDetails(request));
+    }
+
+    @Test
+    void getNcdPrescribedDetailsAndPatientVisitIdIsNull() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(TestConstants.PATIENT_REFERENCE);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        PrescriptionHistoryDTO response = prescriptionRequestService.getNcdPrescribedDetails(request);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getNcdPrescribedDetailsAndEncounterIsNotEmpty() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        Bundle bundle = TestDataProvider.getEncounterBundle();
+        Encounter encounter = new Encounter();
+        Identifier validIdentifier = new Identifier();
+        validIdentifier.setSystem("encounter-type");
+        validIdentifier.setValue("medicalreviewvisit");
+        encounter.setIdentifier(List.of(validIdentifier));
+        bundle.getEntry().getFirst().setResource(encounter);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        //then
+        PrescriptionHistoryDTO response = prescriptionRequestService.getNcdPrescribedDetails(request);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getNcdPrescriptionHistory() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getMedicationBundle());
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestService.getNcdPrescriptionHistory(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createOrUpdateNcdPrescriptionException() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = TestDataProvider.getPrescriptionRequestDTO();
+        List<PrescriptionDTO> prescriptions = new ArrayList<>();
+
+        //then
+        Assertions.assertThrows(DataNotAcceptableException.class, ()-> prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO));
+    }
+
+    @Test
+    void createOrUpdateNcdPrescription() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = TestDataProvider.getPrescriptionRequestDTO();
+        List<PrescriptionDTO> prescriptions = TestDataProvider.getPrescriptionDTOList();
+        prescriptionRequestDTO.setProvenance(TestDataProvider.getProvenance());
+        prescriptionRequestDTO.setPrescriptions(prescriptions);
+        prescriptionRequestDTO.setEncounter(TestDataProvider.getEncounterDTO());
+        Bundle bundle = new Bundle();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        prescriptionRequestDTO.getEncounter().setProvenance(TestDataProvider.getProvenance());
+        FhirContext fhirContext = FhirContext.forR4();
+        IParser parser = fhirContext.newJsonParser();
+        String bundleDto = parser.encodeResourceToString(TestDataProvider.getEncounterBundle());
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId("12345");
+        fhirResponseDTO.setResourceType("Patient");
+        List<Object> entryList = new ArrayList<>();
+        entryList.add(new Object());
+        fhirResponseDTO.setEntry(entryList);
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
+        when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+
+        //then
+        Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getNcdPrescriptions() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        Bundle bundle = TestDataProvider.getMedicationBundle();
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        prescriptionDTO.setMedicationId(TestConstants.ONE_STR);
+        commonUtil = mockStatic(CommonUtil.class);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(prescriptionDTO);
+        when(adminServiceApiInterface.getAllMedicationByIds(any(), any(), any())).thenReturn(TestDataProvider.getMedicationDTOList());
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestService.getNcdPrescriptions(requestDTO);
+        Assertions.assertNotNull(response);
+        commonUtil.close();
+    }
+
+    @Test
+    void listDispensePrescription() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        commonUtil = mockStatic(CommonUtil.class);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getMedicationBundle());
+        when(adminServiceApiInterface.getAllMedicationByIds(any(),any(),any())).thenReturn(TestDataProvider.getMedicationDTOList());
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestService.listDispensePrescription(requestDTO);
+        Assertions.assertNotNull(response);
+        commonUtil.close();
+    }
+
+    @Test
+    void updateDispensePrescription() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = TestDataProvider.getPrescriptionRequestDTO();
+        List<PrescriptionDTO> prescriptions = TestDataProvider.getPrescriptionDTOList();
+        prescriptionRequestDTO.setProvenance(TestDataProvider.getProvenance());
+        prescriptionRequestDTO.setPrescriptions(prescriptions);
+        prescriptionRequestDTO.setEncounter(TestDataProvider.getEncounterDTO());
+        FhirContext fhirContext = FhirContext.forR4();
+        IParser parser = fhirContext.newJsonParser();
+        String bundleDto = parser.encodeResourceToString(TestDataProvider.getEncounterBundle());
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId("12345");
+        fhirResponseDTO.setResourceType("Patient");
+        List<Object> entryList = new ArrayList<>();
+        entryList.add(new Object());
+        fhirResponseDTO.setEntry(entryList);
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+
+        //when
+        when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+
+        //then
+        Map<String, String> response = prescriptionRequestService.updateDispensePrescription(prescriptionRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updateDispensePrescriptionException() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = TestDataProvider.getPrescriptionRequestDTO();
+
+        //then
+        Assertions.assertThrows(DataNotAcceptableException.class, ()->prescriptionRequestService.updateDispensePrescription(prescriptionRequestDTO));
+    }
+
+    @Test
+    void getDispenseHistory() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        request.setPatientVisitId(TestConstants.STRING_THREE);
+        commonUtil = mockStatic(CommonUtil.class);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(adminServiceApiInterface.getAllMedicationByIds(any(),any(),any())).thenReturn(TestDataProvider.getMedicationDTOList());
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestService.getDispenseHistory(request);
+        Assertions.assertNotNull(response);
+        commonUtil.close();
+    }
+
+    @Test
+    void getDispenseHistoryException() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+
+        //then
+        Assertions.assertThrows(SpiceValidation.class, ()->prescriptionRequestService.getDispenseHistory(request));
+    }
+
+    @Test
+    void getPrescriptionCount() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        Bundle bundle = TestDataProvider.getMedicationBundle();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+
+        //then
+        Integer response = prescriptionRequestService.getPrescriptionCount(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPrescriptionsByMemberId() {
+        //given
+        String memberId = TestConstants.ONE_STR;
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        prescriptionDTO.setMedicationId(TestConstants.ONE_STR);
+        commonUtil = mockStatic(CommonUtil.class);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getMedicationBundle());
+        when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(prescriptionDTO);
+        when(adminServiceApiInterface.getAllMedicationByIds(any(),any(),any())).thenReturn(TestDataProvider.getMedicationDTOList());
+
+        //then
+        List<PrescriptionDTO> response = prescriptionRequestService.getPrescriptionsByMemberId(memberId);
+        Assertions.assertNotNull(response);
+        commonUtil.close();
+    }
+
+    @Test
+    void getPrescriptionHistoryByPrescriptions() {
+        //given
+        List<String> prescriptionIds = new ArrayList<>();
+        prescriptionIds.add(TestConstants.ONE_STR);
+        prescriptionIds.add(TestConstants.TWO_STR);
+        prescriptionIds.add(TestConstants.STRING_THREE);
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        bundle.getEntry().getFirst().setResource(TestDataProvider.getMedicationBundle());
+
+        //when
+        when(restApiUtil.getBundle(any())).thenReturn(bundle);
+
+        //then
+        Map<String, List<PrescriptionDTO>> response = prescriptionRequestService.getPrescriptionHistoryByPrescriptions(prescriptionIds);
+        Assertions.assertNotNull(response);
+    }
+
 }

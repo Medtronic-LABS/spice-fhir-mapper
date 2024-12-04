@@ -649,7 +649,7 @@ public class HistoryServiceImpl implements HistoryService {
     private void getObservationResponse(NCDMedicalReviewHistoryDTO response, Resource resource) {
         if (resource instanceof Observation) {
             Observation observation = (Observation) resource;
-            if (MetaCodeConstants.PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
+            if (Constants.OBSERVATION_PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
                 AtomicReference<String> notes = new AtomicReference<>();
                 if(observation.hasNote()) {
                     observation.getNote().forEach(note -> {
@@ -663,10 +663,10 @@ public class HistoryServiceImpl implements HistoryService {
                 physicalExamDTOS.add(physicalExamDTO);
                 response.getMedicalReview().getPhysicalExams().addAll(physicalExamDTOS);
             }
-            if (MetaCodeConstants.COMPLAINTS.equals(observation.getCode().getText())) {
+            if (Constants.OBSERVATION_COMPLAINTS.equals(observation.getCode().getText())) {
                 response.getMedicalReview().getComplaints().addAll(getComponentValuesFromObservation(observation));
             }
-            if (MetaCodeConstants.CLINICAL_NOTES.equals(observation.getCode().getText())) {
+            if (Constants.OBSERVATION_CLINICAL_NOTES.equals(observation.getCode().getText())) {
                 response.getMedicalReview().getNotes().add(observation.getValueCodeableConcept().getText());
             }
         }

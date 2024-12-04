@@ -342,7 +342,7 @@ public class VitalSignsConverter {
 
             if (resource instanceof Observation observation) {
                 this.setObservationDetails(personDetailsDTO, observation,
-                        observation.getIdentifier().getFirst().getValue());
+                        observation.getCode().getText());
             }
         }
         setScreenedLandmarkInVitals(vitalSignsDTO, vitalSignsObservation);
@@ -359,33 +359,33 @@ public class VitalSignsConverter {
      * @return Converted FHIR Observation entity.
      */
     private void setObservationDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
-                                       Observation observation, String text) {
-        if (text.contains(Constants.OBSERVATION_BLOOD_PRESSURE)) {
+                                   Observation observation, String text) {
+        if (MetaCodeConstants.BLOOD_PRESSURE_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setBpObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_BLOOD_GLUCOSE)) {
+        } else if (MetaCodeConstants.BLOOD_GLUCOSE_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setBgObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_BMI)) {
+        } else if (MetaCodeConstants.BMI_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setBmiObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_TEMPERATURE)) {
-            searchPersonDetailsDTO.setTemperatureObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_HEIGHT)) {
+        } else if (MetaCodeConstants.HEIGHT_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setHeightObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_WEIGHT)) {
+        } else if (MetaCodeConstants.WEIGHT_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setWeightObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_REGULAR_SMOKER)) {
-            searchPersonDetailsDTO.setRegularSmokerObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_SUICIDE_SCREENER)) {
+        } else if (MetaCodeConstants.SUICIDE_SCREENER_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setSuicideScreenerObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_SUBSTANCE_ABUSE)) {
+        } else if (MetaCodeConstants.SUBSTANCE_ABUSE_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
-        } else if (text.contains(Constants.OBSERVATION_PREGNANCY)) {
+        } else if (MetaCodeConstants.REGULAR_SMOKER_KEY.equalsIgnoreCase(text)) {
+            searchPersonDetailsDTO.setRegularSmokerObservation(observation);
+        } else if (MetaCodeConstants.PREGNANCY_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setPregnancyObservation(observation);
-        } else if (text.contains(MetaCodeConstants.MENTAL_HEALTH_DETAILS)) {
+        } else if (MetaCodeConstants.MENTAL_HEALTH_KEY.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setMentalHealthObservation(observation);
-        }  else if (text.contains(Constants.OBSERVATION_RISK_LEVEL)) {
+        } else if (MetaCodeConstants.TEMPERATURE_KEY.equalsIgnoreCase(text)) {
+            searchPersonDetailsDTO.setTemperatureObservation(observation);
+        } else if (MetaCodeConstants.RISK_LEVEL.equalsIgnoreCase(text)) {
             searchPersonDetailsDTO.setRedRiskObservation(observation);
         }
-    }
+}
 
     /**
      * Set weight details in patient vital signs observation
@@ -594,8 +594,7 @@ public class VitalSignsConverter {
                                              SearchPersonDetailsDTO personDetailsDTO,
                                              List<Reference> referenceList) {
         if (Objects.nonNull(vitalSignsDTO.getMentalHealthObservation())) {
-            if (Objects.nonNull(vitalSignsDTO.getMentalHealthObservation())
-                    && Objects.nonNull(vitalSignsDTO.getMentalHealthObservation().getIdPart())) {
+            if (Objects.nonNull(vitalSignsDTO.getMentalHealthObservation().getIdPart())) {
                 referenceList.add(new Reference(String.format(
                         FhirConstants.OBSERVATION_ID, vitalSignsDTO.getMentalHealthObservation().getIdPart())));
             } else {

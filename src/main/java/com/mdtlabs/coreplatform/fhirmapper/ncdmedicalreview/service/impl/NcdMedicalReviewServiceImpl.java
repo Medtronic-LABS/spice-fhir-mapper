@@ -628,14 +628,14 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             bundle.getEntry().forEach(resource -> {
                 if (resource.getResource() instanceof Observation) {
                     Observation observation = (Observation) resource.getResource();
-                    
-                    if (MetaCodeConstants.PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
+
+                    if (Constants.OBSERVATION_PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
                         response.getPhysicalExams().addAll(getComponentValuesFromObservation(observation));
                         response.setPhysicalExamComments(observation.getNote().isEmpty() ? null : observation.getNote().getFirst().getText());
-                    } else if (MetaCodeConstants.COMPLAINTS.equals(observation.getCode().getText())) {
+                    } else if (Constants.OBSERVATION_COMPLAINTS.equals(observation.getCode().getText())) {
                         response.getComplaints().addAll(getComponentValuesFromObservation(observation));
                         response.setCompliantComments(observation.getNote().isEmpty() ? null : observation.getNote().getFirst().getText());
-                    } else if (MetaCodeConstants.CLINICAL_NOTES.equals(observation.getCode().getText())) {
+                    } else if (Constants.OBSERVATION_CLINICAL_NOTES.equals(observation.getCode().getText())) {
                         response.setClinicalNote(observation.getValueCodeableConcept().getText());
                     }
                 }

@@ -1023,7 +1023,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OBSERVATION_LIFESTYLE = "lifestyle";
     public static final String OBSERVATION_COMPLAINTS = "complaints";
     public static final String OBSERVATION_CLINICAL_NOTES = "clinicalNotes";
-    public static final String OBSERVATION_PHYSICAL_EXAMINATION = "physicalExamination";
+    public static final String OBSERVATION_PHYSICAL_EXAMINATION = "physicalExaminations";
     public static final String OBSERVATION_CURRENT_MEDICATION = "currentMedication";
     public static final String OBSERVATION_PATIENT_SYMPTOM = "patientSymptom";
 

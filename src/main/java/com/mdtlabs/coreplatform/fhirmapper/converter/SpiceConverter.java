@@ -630,40 +630,38 @@ public class SpiceConverter {
      * @param searchPersonDetailsDTO  The search person details DTO.
      *
      */
-    public void setObservationDetails(Observation observation,
-                                      SearchPersonDetailsDTO searchPersonDetailsDTO) {
-        String text = Objects.nonNull(observation.getIdentifier()) && !observation.getIdentifier().isEmpty()
-                ? observation.getIdentifier().getFirst().getValue() : null;
+public void setObservationDetails(Observation observation,
+                                  SearchPersonDetailsDTO searchPersonDetailsDTO) {
+    String text = observation.getCode().getText();
 
-        if (Constants.OBSERVATION_BLOOD_PRESSURE.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setBpObservation(observation);
-        } else if (Constants.OBSERVATION_BLOOD_GLUCOSE.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setBgObservation(observation);
-        } else if (Constants.OBSERVATION_BMI.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setBmiObservation(observation);
-        } else if (Constants.OBSERVATION_HEIGHT.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setHeightObservation(observation);
-        } else if (Constants.OBSERVATION_WEIGHT.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setWeightObservation(observation);
-        } else if (Constants.OBSERVATION_SUICIDE_SCREENER.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setSuicideScreenerObservation(observation);
-        } else if (Constants.OBSERVATION_SUBSTANCE_ABUSE.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
-        } else if (Constants.OBSERVATION_REGULAR_SMOKER.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setRegularSmokerObservation(observation);
-        } else if (Constants.OBSERVATION_PREGNANCY.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setPregnancyObservation(observation);
-        } else if (Constants.OBSERVATION_MENTAL_HEALTH.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setMentalHealthObservation(observation);
-        } else if (Constants.OBSERVATION_VITAL_SIGNS.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setVitalSignsObservation(observation);
-        } else if (Constants.OBSERVATION_TEMPERATURE.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setTemperatureObservation(observation);
-        } else if (Constants.OBSERVATION_RISK_LEVEL.equalsIgnoreCase(text)) {
-            searchPersonDetailsDTO.setRedRiskObservation(observation);
-        }
+    if (MetaCodeConstants.BLOOD_PRESSURE_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setBpObservation(observation);
+    } else if (MetaCodeConstants.BLOOD_GLUCOSE_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setBgObservation(observation);
+    } else if (MetaCodeConstants.BMI_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setBmiObservation(observation);
+    } else if (MetaCodeConstants.HEIGHT_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setHeightObservation(observation);
+    } else if (MetaCodeConstants.WEIGHT_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setWeightObservation(observation);
+    } else if (MetaCodeConstants.SUICIDE_SCREENER_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setSuicideScreenerObservation(observation);
+    } else if (MetaCodeConstants.SUBSTANCE_ABUSE_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setSubstanceAbuseObservation(observation);
+    } else if (MetaCodeConstants.REGULAR_SMOKER_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setRegularSmokerObservation(observation);
+    } else if (MetaCodeConstants.PREGNANCY_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setPregnancyObservation(observation);
+    } else if (MetaCodeConstants.MENTAL_HEALTH_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setMentalHealthObservation(observation);
+    } else if (MetaCodeConstants.TEMPERATURE_KEY.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setTemperatureObservation(observation);
+    } else if (MetaCodeConstants.RISK_LEVEL.equalsIgnoreCase(text)) {
+        searchPersonDetailsDTO.setRedRiskObservation(observation);
+    } else if (Constants.OBSERVATION_VITAL_SIGNS.equalsIgnoreCase(observation.getIdentifier().getFirst().getValue())) {
+        searchPersonDetailsDTO.setVitalSignsObservation(observation);
     }
-
+}
     /**
      * <p>
      * Add FHIR bundle entries from source bundle to destination

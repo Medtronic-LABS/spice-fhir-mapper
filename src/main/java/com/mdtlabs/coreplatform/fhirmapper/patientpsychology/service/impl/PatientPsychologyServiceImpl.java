@@ -78,11 +78,12 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
             throw new BadRequestException(1032);
         }
         EncounterDetailsDTO encounterDetailsDTO = convertEncounterToEncounterDetailsDTO(encounter);
-        // need to set identifier.
+        encounterDetailsDTO.setPatientReference(StringUtil.concatString(ResourceType.Patient.toString(),
+                Constants.FORWARD_SLASH, request.getPatientReference()));
         if (!CollectionUtils.isEmpty(request.getClinicianNotes())) {
             request.getClinicianNotes().forEach(clinicianNote -> {
                 Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO,
-                        request.getProvenance(), Constants.PSYCHOLOGY_NOTES, Constants.PSYCHOLOGY, clinicianNote,
+                        request.getProvenance(), Constants.OBSERVATION_PSYCHOLOGY_NOTES, Constants.PSYCHOLOGY, clinicianNote,
                         false, null);
                 fhirAssessmentMapper.addObservationToBundle(observation, bundle, request.getProvenance());
             });
@@ -94,7 +95,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
                                 Observation.ObservationStatus.PRELIMINARY);
                     }
                     Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO,
-                            request.getProvenance(), Constants.PSYCHOLOGY_ASSESSMENT, Constants.PSYCHOLOGY,
+                            request.getProvenance(), Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT, Constants.PSYCHOLOGY,
                             counselorAssessment.getCounselorAssessment(), true ,
                             counselorAssessment.getId());
                     fhirAssessmentMapper.addObservationToBundle(observation, bundle, request.getProvenance());
@@ -102,7 +103,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
             });
         } else if (StringUtil.isNotBlank(request.getCounselorAssessment())) {
             Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO,
-                    request.getProvenance(), Constants.PSYCHOLOGY_ASSESSMENT, Constants.PSYCHOLOGY,
+                    request.getProvenance(), Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT, Constants.PSYCHOLOGY,
                     request.getCounselorAssessment(), true, null);
             fhirAssessmentMapper.addObservationToBundle(observation, bundle, request.getProvenance());
         } else {
@@ -152,10 +153,10 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
             List<Practitioner> practitioners = bundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                     .filter(resource -> ResourceType.Practitioner.equals(resource.getResourceType()))
                     .map(resource -> (Practitioner) resource).toList();
-            List<Observation> noteObservations = observations.stream().filter(observation -> Constants.PSYCHOLOGY_NOTES
+            List<Observation> noteObservations = observations.stream().filter(observation -> Constants.OBSERVATION_PSYCHOLOGY_NOTES
                     .equals(observation.getIdentifier().getFirst().getValue())).collect(Collectors.toList());
             List<Observation> assessmentObservations = observations.stream().filter(observation ->
-                    Constants.PSYCHOLOGY_ASSESSMENT.equals(observation.getIdentifier().getFirst().getValue()))
+                    Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT.equals(observation.getIdentifier().getFirst().getValue()))
                     .collect(Collectors.toList());
             setAssessedAndReferredObservations(assessmentObservations, noteObservations, psychologyDTOS, practitioners);
 
@@ -227,9 +228,6 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
         encounterDetailsDTO.setId(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                 Constants.FORWARD_SLASH, encounter.getIdPart()));
 
-        if (nonNull(encounter.getSubject()) && nonNull(encounter.getSubject().getReference())) {
-            encounterDetailsDTO.setPatientReference(encounter.getSubject().getReference());
-        }
         if (!CollectionUtils.isEmpty(encounter.getParticipant()) &&
                 nonNull(encounter.getParticipant().getFirst().getIndividual())) {
             encounterDetailsDTO.setMemberId(encounter.getParticipant().getFirst().getIndividual().getReference());

@@ -27,6 +27,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -89,6 +90,7 @@ import java.util.stream.Collectors;
  */
 @Service
 public class ScreeningServiceImpl implements ScreeningService {
+    private static final org.slf4j.Logger log = LoggerFactory.getLogger(ScreeningServiceImpl.class);
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
     private final FhirUtils fhirUtils;
@@ -1153,12 +1155,15 @@ public class ScreeningServiceImpl implements ScreeningService {
         AtomicLong referred = new AtomicLong();
         AtomicLong investigated = new AtomicLong();
         AtomicLong dispensed = new AtomicLong();
+        AtomicLong lifestyleCount = new AtomicLong();
+        AtomicLong notesCount = new AtomicLong();
 
         if (!bundle.getEntry().isEmpty()) {
             Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
                     .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
             List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
             List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
+            List<Observation> observations = resources.getOrDefault(ResourceType.Observation, List.of()).stream().map(resource -> (Observation) resource).toList();
             List<RelatedPerson> uniqueRelatedPersons = relatedPersons.stream()
                     .collect(Collectors.toMap(
                             RelatedPerson::getIdPart,
@@ -1182,6 +1187,18 @@ public class ScreeningServiceImpl implements ScreeningService {
 
             });
 
+            observations.forEach(observation -> {
+                observation.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
+                        lifestyleCount.addAndGet(1);
+                    } else if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.PSYCHOLOGY_ASSESSMENT.equals(identifier.getValue())) {
+                        notesCount.addAndGet(1);
+                    }
+                });
+            });
+
             encounters.forEach(encounter -> {
                 encounter.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
@@ -1196,7 +1213,6 @@ public class ScreeningServiceImpl implements ScreeningService {
                         investigated.addAndGet(1);
                     } else if (FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL.equals(identifier.getSystem()) &&
                             Constants.PRESCRIPTION_DISPENSED.equals(identifier.getValue())) {
-
                         dispensed.addAndGet(1);
                     }
                 });
@@ -1207,6 +1223,8 @@ public class ScreeningServiceImpl implements ScreeningService {
             dashboardDetails.setReferred(referred.get());
             dashboardDetails.setDispensed(dispensed.get());
             dashboardDetails.setInvestigated(investigated.get());
+            dashboardDetails.setNutritionistLifestyleCount(lifestyleCount.get());
+            dashboardDetails.setPsychologicalNotesCount(notesCount.get());
         }
         return dashboardDetails;
     }

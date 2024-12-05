@@ -2839,6 +2839,9 @@ public class PatientServiceImpl implements PatientService {
             } else if (patientFilterDTO.getLabTestReferredOn().equalsIgnoreCase(Constants.YESTERDAY)) {
                 map.put(Constants.LAB_TEST_REFERRED_START_DATE, dateMap.get(Constants.YESTERDAY_START_DATE));
                 map.put(Constants.LAB_TEST_REFERRED_END_DATE, dateMap.get(Constants.YESTERDAY_END_DATE));
+            } else if (Constants.TOMORROW.equalsIgnoreCase(patientFilterDTO.getLabTestReferredOn())) {
+                map.put(Constants.LAB_TEST_REFERRED_START_DATE, dateMap.get(Constants.TOMORROW_START_DATE));
+                map.put(Constants.LAB_TEST_REFERRED_END_DATE, dateMap.get(Constants.TOMORROW_END_DATE));
             }
         }
 
@@ -2849,6 +2852,9 @@ public class PatientServiceImpl implements PatientService {
             } else if (patientFilterDTO.getPrescriptionReferredOn().equalsIgnoreCase(Constants.YESTERDAY)) {
                 map.put(Constants.PRESCRIPTION_REFERRED_START_DATE, dateMap.get(Constants.YESTERDAY_START_DATE));
                 map.put(Constants.PRESCRIPTION_REFERRED_END_DATE, dateMap.get(Constants.YESTERDAY_END_DATE));
+            } else if (Constants.TOMORROW.equalsIgnoreCase(patientFilterDTO.getPrescriptionReferredOn())) {
+                map.put(Constants.PRESCRIPTION_REFERRED_START_DATE, dateMap.get(Constants.TOMORROW_START_DATE));
+                map.put(Constants.PRESCRIPTION_REFERRED_END_DATE, dateMap.get(Constants.TOMORROW_END_DATE));
             }
         }
         return map;

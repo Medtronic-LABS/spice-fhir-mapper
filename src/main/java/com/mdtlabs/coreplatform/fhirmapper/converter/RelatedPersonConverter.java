@@ -125,6 +125,15 @@ public class RelatedPersonConverter {
                         .setValue(bioDataDTO.getIdentityValue())));
             }
         }
+        if (Objects.nonNull(bioDataDTO.getVillage()) && Objects.nonNull(bioDataDTO.getVillage().getId())) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(
+                        bioDataDTO.getVillage().getId().toString());
+            } else {
+                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                        .setValue(bioDataDTO.getVillage().getId().toString())));
+            }
+        }
         if (Objects.nonNull(countryId)) {
             if (identifierMap.containsKey(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)) {
                 identifierMap.get(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL).setValue(countryId);

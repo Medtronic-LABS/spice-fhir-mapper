@@ -1064,17 +1064,70 @@ public class CommonConverter {
     }
 
     /**
+     * Create or update the address in patient
+     *
+     * @param addresses list of old address.
+     * @param bioDataDTO bioDataDTO
+     */
+    public List<Address> createOrUpdateAddress(List<Address> addresses, BioDataDTO bioDataDTO) {
+        if (Objects.nonNull(addresses) && !addresses.isEmpty()) {
+            addresses.forEach(address -> {
+                if (Address.AddressUse.HOME.equals(address.getUse())) {
+                    updateAddress(address, bioDataDTO.getCountry(), bioDataDTO.getDistrict(), bioDataDTO.getChiefdom(),
+                            bioDataDTO.getVillage());
+                } else if (Address.AddressUse.TEMP.equals(address.getUse())) {
+                    if (Objects.nonNull(bioDataDTO.getLandmark())) {
+                        address.setText(bioDataDTO.getLandmark());
+                    }
+                }
+            });
+            return addresses;
+        } else {
+            List<Address> newAddressList = new ArrayList<>();
+            newAddressList.add(createAddress(bioDataDTO.getCountry(),
+                    bioDataDTO.getDistrict(), bioDataDTO.getChiefdom(),
+                    bioDataDTO.getVillage()));
+            newAddressList.add(new Address().setUse(Address.AddressUse.TEMP).setText(bioDataDTO.getLandmark()));
+            return newAddressList;
+        }
+    }
+
+    /**
      * Creates Address where patients address details added.
-     * 
-     * @param country
-     * @param district
-     * @param chiefdom
-     * @param village
-     * @return
+     *
+     * @param country country details
+     * @param district district details
+     * @param chiefdom chiefdom detasils
+     * @param village village details
      */
     public Address createAddress(DataDTO country, DataDTO district, DataDTO chiefdom, DataDTO village) {
         Address address = new Address();
         address.setUse(AddressUse.HOME);
+        if (!Objects.isNull(country)) {
+            address.setCountry(country.getName());
+        }
+        if (!Objects.isNull(district)) {
+            address.setDistrict(district.getName());
+        }
+        if (!Objects.isNull(chiefdom)) {
+            address.setCity(chiefdom.getName());
+        }
+        if (!Objects.isNull(village)) {
+            address.setText(village.getName());
+        }
+        return address;
+    }
+
+    /**
+     * Update Address where patients address details added.
+     * 
+     * @param country country details
+     * @param district district details
+     * @param chiefdom chiefdom detasils
+     * @param village village details
+     * @return address
+     */
+    public Address updateAddress(Address address, DataDTO country, DataDTO district, DataDTO chiefdom, DataDTO village) {
         if (!Objects.isNull(country)) {
             address.setCountry(country.getName());
         }

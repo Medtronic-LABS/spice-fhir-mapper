@@ -116,6 +116,8 @@ public class PatientConverter {
                     .setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                     .setValue(bioDataDTO.getVillage().getId().toString());
         }
+        List<Address> addresses = commonConverter.createOrUpdateAddress(patient.getAddress(), bioDataDTO);
+        patient.setAddress(addresses);
         return patient;
     }
 
@@ -188,11 +190,14 @@ public class PatientConverter {
                }
             });
         }
-        if (Objects.nonNull(patient.getAddress())
-                && !patient.getAddress().isEmpty()
-                && Objects.nonNull(patient.getAddress().getFirst())
-                && Objects.nonNull(patient.getAddress().getFirst().getText())) {
-            patientDTO.setVillage(patient.getAddress().getFirst().getText());
+        if (Objects.nonNull(patient.getAddress()) && !patient.getAddress().isEmpty()) {
+            patient.getAddress().forEach(address -> {
+                if (Address.AddressUse.HOME.equals(address.getUse())) {
+                    patientDTO.setVillage(address.getText());
+                } else if (Address.AddressUse.TEMP.equals(address.getUse())) {
+                    patientDTO.setLandmark(address.getText());
+                }
+            });
         }
         if (Objects.nonNull(patient.getTelecom())
                 && !patient.getTelecom().isEmpty()
@@ -422,12 +427,14 @@ public class PatientConverter {
     private Address createAddress(BioDataDTO.DataDTO country, BioDataDTO.DataDTO district, BioDataDTO.DataDTO chiefdom,
                                   BioDataDTO.DataDTO village) {
         Address address = new Address();
+        address.setUse(Address.AddressUse.HOME);
         address.setCountry(country.getName());
         address.setDistrict(district.getName());
         address.setCity(chiefdom.getName());
         address.setText(village.getName());
         return address;
     }
+
     /**
      * Creates Address where patients address details added.
      *

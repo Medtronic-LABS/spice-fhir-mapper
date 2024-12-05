@@ -127,7 +127,6 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
      * {@inheritDoc}
      */
     public List<PsychologyDTO> getPatientPsychologyByRelatedPersonId(PsychologyDTO request) {
-        UserDTO user = CommonUtil.getLoggedInUser();
         List<PsychologyDTO> psychologyDTOS = new ArrayList<>();
         if (isNull(request.getMemberReference()) || isNull(request.getProvenance()) ||
                 StringUtil.isBlank(request.getProvenance().getUserId())) {

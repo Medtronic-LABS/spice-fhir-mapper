@@ -71,14 +71,14 @@ public class FhirIdentifierConstants {
     public static final String IS_REVIEW_SYSTEM_URL = StringUtil.concatString(BASE_URL,"is-review");
 
     //confirm-diagnosis
-    public static final String PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL = StringUtil.concatString("patient-diagnosis-ncd");
-    public static final String PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL = StringUtil.concatString("patient-diagnosis-mental-health");
-    public static final String PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL = StringUtil.concatString("patient-diagnosis-pregnancy");
-    public static final String PATIENT_DIAGNOSIS_OTHER_IDENTIFIER_URL = StringUtil.concatString("patient-diagnosis-other");
-    public static final String PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL = StringUtil.concatString("patient-diagnosis-status");
+    public static final String PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-ncd");
+    public static final String PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-mental-health");
+    public static final String PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-pregnancy");
+    public static final String PATIENT_DIAGNOSIS_OTHER_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-other");
+    public static final String PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-status");
 
 
-    public static final String PATIENT_DELETE_REASON_IDENTIFIER_URL = StringUtil.concatString("patient-delete-reason");
+    public static final String PATIENT_DELETE_REASON_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-delete-reason");
 
     public static final Map<String, String> CONFIRM_DIAGNOSIS_IDENTIFIER_MAP = Map.of(Constants.NCD, PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL,
             Constants.MENTAL_HEALTH, PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL, Constants.MATERNAL_HEALTH, PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL,

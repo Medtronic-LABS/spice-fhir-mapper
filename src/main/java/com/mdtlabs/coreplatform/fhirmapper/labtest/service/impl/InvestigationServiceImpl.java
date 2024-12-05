@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
@@ -512,6 +513,11 @@ public class InvestigationServiceImpl implements InvestigationService {
                     diagnosticReport.getPerformer().getFirst().getReference()));
             labTestDTO.setRecommendedName(getPractitionerName(labTestDTO.getRecommendedBy()));
             labTestDTO.setPatientId(fhirUtils.getIdFromReference(diagnosticReport.getSubject().getReference()));
+            diagnosticReport.getIdentifier().forEach(identifier -> {
+                if (FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL.equals(identifier.getSystem())) {
+                    labTestDTO.setIsReview(Boolean.valueOf(identifier.getValue()));
+                }
+            });
             if (!diagnosticReport.getResultsInterpreter().isEmpty()) {
                 Practitioner resultInterpreter = getPractitionerById(investigationBundle, fhirUtils.getIdFromReference
                         (diagnosticReport.getResultsInterpreter().getFirst().getReference()));

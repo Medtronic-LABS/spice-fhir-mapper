@@ -233,7 +233,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         provenanceDTO.setModifiedDate(assessmentDTO.getAssessmentTakenOn());
         fhirUtils.initiateCodesMap();
         Patient patient = null;
-        if (Objects.isNull(assessmentDTO.getPatientReference())) {
+        if (Objects.isNull(assessmentDTO.getPatientReference()) || StringUtils.isEmpty(assessmentDTO.getPatientReference())) {
             patient = createPatient(assessmentDTO, patient, relatedPerson);
             relatedPerson.setPatient(new Reference(StringUtil.concatString(ResourceType.Patient.toString(),
                     Constants.FORWARD_SLASH, FhirConstants.PATIENT_IDENTIFIER_URL)));

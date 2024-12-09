@@ -1370,6 +1370,8 @@ public class FhirAssessmentMapper {
         medicationDispense.setAuthorizingPrescription(List.of(new Reference(
                 String.format(FhirConstants.MEDICATION_REQUEST_ID, medicationRequest.getIdPart()))));
         medicationDispense.setSubject(medicationRequest.getSubject());
+        medicationDispense.setContext(new Reference(String.format(FhirConstants.ENCOUNTER_ID,
+                encounterDetails.getPatientVisitId())));
         medicationDispense.setNote(List.of(new Annotation().setText(prescriptionRequest.getReason())));
         return medicationDispense;
     }

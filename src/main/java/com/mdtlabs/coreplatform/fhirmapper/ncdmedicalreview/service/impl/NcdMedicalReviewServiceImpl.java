@@ -670,7 +670,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
             });
         }
-        getMedicalReviewDetailsByVisit(response, getEncounterIdsByVisit(request.getPatientVisitId()));
+        getMedicalReviewDetailsByVisit(response, request.getPatientVisitId());
         response.setConfirmDiagnosis(patientService.getPatientDiagnosisDetails(new RequestDTO(request.getPatientReference(), request.getDiagnosisType()), Boolean.FALSE));
         return response;
     }
@@ -866,12 +866,12 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      *
      * @param response     It is used to store the medical review history
      *                     response data, including prescriptions and investigations related to the provided encounter IDs.
-     * @param encounterIds The encounterIds are used to retrieve medical review history information
+     * @param encounterId The encounterId are used to retrieve medical review history information
      *                     related to those specific encounters.
      */
-    private void getMedicalReviewDetailsByVisit(NcdMedicalReviewResponse response, List<String> encounterIds) {
-        if (!encounterIds.isEmpty()) {
-            Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
+    private void getMedicalReviewDetailsByVisit(NcdMedicalReviewResponse response, String encounterId) {
+        if (!encounterId.isEmpty()) {
+            Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, encounterId,
                     Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
 
             if (!batchRequest.getEntry().isEmpty()) {

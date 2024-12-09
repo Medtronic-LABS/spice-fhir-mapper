@@ -30,6 +30,7 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -412,24 +413,18 @@ public class SearchPersonDetailsConverter {
      * @param patient            FHIR Patient entity
      */
     private void setLastRefillDetails(PatientDetailsDTO patientDetailsDTO, Patient patient) {
-        String latestDispenseEncounterUrl = String.format(Constants.GET_ENCOUNTER_BY_PATIENT,
-                patient.getIdPart(), FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL +
-                Constants.VERTICAL_BAR + Constants.PRESCRIPTION_DISPENSED);
-        Bundle latestDispenseBundle = restApiUtil.getBatchRequest(latestDispenseEncounterUrl);
+        String latestDispenseUrl = String.format(Constants.GET_MEDICAL_DISPENSE_ENCOUNTER_BY_PATIENT,
+                ResourceType.Patient.name().concat(Constants.FORWARD_SLASH).concat(patient.getIdPart()));
+        Bundle latestDispenseBundle = restApiUtil.getBatchRequest(latestDispenseUrl);
         PrescriberDetailsDTO prescriberDetailsDTO = null;
 
         if (Objects.nonNull(latestDispenseBundle) && !latestDispenseBundle.getEntry().isEmpty()) {
-            Encounter encounter = (Encounter) latestDispenseBundle.getEntry().getFirst().getResource();
-
-            if (Objects.nonNull(encounter.getPartOf().getReference())) {
-                String lastVisitEncounterUrl = String.format(Constants.GET_ENCOUNTER_ID,
-                        encounter.getPartOf().getReference().split(Constants.FORWARD_SLASH)[Constants.ONE]);
-                Bundle lastVisitBundle = restApiUtil.getBatchRequest(lastVisitEncounterUrl);
-                Encounter lastVisitEncounter = (Encounter) lastVisitBundle.getEntry().getFirst().getResource();
-                prescriberDetailsDTO = new PrescriberDetailsDTO();
-                prescriberDetailsDTO.setLastRefillVisitId(lastVisitEncounter.getIdPart());
-                prescriberDetailsDTO.setLastRefillDate(lastVisitEncounter.getPeriod().getStart());
-            }
+            Encounter encounter = latestDispenseBundle.getEntry().stream().filter(entry -> ResourceType.Encounter
+                    .equals(entry.getResource().getResourceType()))
+                    .map(entry -> (Encounter) entry.getResource()).findFirst().orElse(new Encounter());
+            prescriberDetailsDTO = new PrescriberDetailsDTO();
+            prescriberDetailsDTO.setLastRefillVisitId(encounter.getIdPart());
+            prescriberDetailsDTO.setLastRefillDate(encounter.getPeriod() != null ? encounter.getPeriod().getStart() : null);
         }
         prescriberDetailsDTO = getPrescriberDetails(prescriberDetailsDTO, patient);
         patientDetailsDTO.setPrescribedDetails(prescriberDetailsDTO);

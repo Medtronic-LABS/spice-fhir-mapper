@@ -12,6 +12,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -60,6 +66,7 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
+import org.springframework.util.CollectionUtils;
 
 /**
  * <p>
@@ -223,7 +230,6 @@ public class InvestigationServiceImpl implements InvestigationService {
                     Constants.FORWARD_SLASH,
                     labTestRequest.getEncounter().getPatientReference()));
         }
-        createEncounter(labTestRequest.getEncounter(), bundle);
         Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, false, false, true, patientReference);
         fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
@@ -238,9 +244,9 @@ public class InvestigationServiceImpl implements InvestigationService {
             labTest.setPatientId(labTestRequest.getEncounter().getPatientReference());
             bundle = Objects.isNull(labTest.getId())
                     ? createInvestigation(labTest, bundle,
-                    labTestRequest.getEncounter().getProvenance(), labTestRequest.getEncounter().getId(), response)
+                    labTestRequest.getEncounter().getProvenance(), labTestRequest.getEncounter().getVisitId(), response)
                     : updateInvestigationRequest(labTest, bundle,
-                    labTestRequest.getEncounter().getId(), labTestRequest.getEncounter().getProvenance(), response);
+                    labTestRequest.getEncounter().getVisitId(), labTestRequest.getEncounter().getProvenance(), response);
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
                 restApiUtil.constructRequestEntity(bundle));
@@ -333,7 +339,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                 labTestDTO.getId()));
         DiagnosticReport diagnosticReport = (DiagnosticReport) diagnosticReportBundle.getEntryFirstRep().getResource();
         diagnosticReport.setSubject(new Reference(labTestDTO.getPatientId()));
-        diagnosticReport.setEncounter(new Reference(encounterId));
+        diagnosticReport.setEncounter(new Reference(String.format(FhirConstants.ENCOUNTER_ID, encounterId)));
         diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.FINAL);
         if (Objects.nonNull(labTestDTO.getComments())) {
             diagnosticReport.setConclusion(labTestDTO.getComments());
@@ -405,7 +411,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                     .setValue(labTest.getTestName());
             diagnosticReport.setIssued(labTest.getRecommendedOn());
             diagnosticReport.setSubject(new Reference(labTest.getPatientId()));
-            diagnosticReport.setEncounter(new Reference(encounterId));
+            diagnosticReport.setEncounter(new Reference(String.format(FhirConstants.ENCOUNTER_ID, encounterId)));
             diagnosticReport.addPerformer().setDisplay(labTest.getRecommendedName())
                     .setReference(Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.FORWARD_SLASH)
                             .concat(labTest.getRecommendedBy()));
@@ -438,7 +444,9 @@ public class InvestigationServiceImpl implements InvestigationService {
                                      ProvenanceDTO provenance, String patientId, Bundle bundle) {
         String uuid = fhirUtils.getUniqueId();
         Observation observation = new Observation();
-        observation.setEncounter(new Reference(encounterId));
+        if (StringUtil.isNotBlank(encounterId)) {
+            observation.setEncounter(new Reference(String.format(FhirConstants.ENCOUNTER_ID, encounterId)));
+        }
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.addIdentifier()
                 .setSystem(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL)
@@ -752,33 +760,12 @@ public class InvestigationServiceImpl implements InvestigationService {
             throw new SpiceValidation(2003);
         }
         List<LabTestDTO> labTests = new ArrayList<>();
-        List<String> encounterIds = new ArrayList<>();
-        String investigationEncountersUrl = String.format(Constants.INVESTIGATION_ENCOUNTER_LIST_QUERY,
-                request.getPatientVisitId(), request.getPatientReference(), Constants.INVESTIGATED);
-        Bundle encounterBundle = restApiUtil.getBatchRequest(investigationEncountersUrl);
-        encounterBundle.getEntry().forEach(resource -> {
-            if (resource.getResource() instanceof Encounter encounter) {
-                encounterIds.add(encounter.getIdPart());
-            }
-        });
-        StringBuilder encountersReferenceUrl = new StringBuilder();
-        for (int index = 0; index < encounterIds.size(); index++) {
-            encountersReferenceUrl.append(FhirConstants.ENCOUNTER)
-                    .append(Constants.FORWARD_SLASH)
-                    .append(encounterIds.get(index));
-            if (index + 1 < encounterIds.size()) {
-                encountersReferenceUrl.append(Constants.COMMA);
-            }
-        }
-        if (encountersReferenceUrl.isEmpty()) {
-            return labTestHistoryDTO;
-        }
         String investigationHistoryUrl = String.format(Constants.INVESTIGATION_BY_ENCOUNTER,
-                encountersReferenceUrl);
+                ResourceType.Encounter.name().concat(Constants.FORWARD_SLASH).concat(request.getPatientVisitId()));
         Bundle investigationHistoryBundle = restApiUtil.getBatchRequest(investigationHistoryUrl);
         investigationHistoryBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
-                LabTestDTO labTestDTO = mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.FALSE, null);
+                LabTestDTO labTestDTO = mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.FALSE, investigationHistoryBundle);
                 labTests.add(labTestDTO);
             }
         });
@@ -875,7 +862,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         Bundle bundle = restApiUtil.getBatchRequest(url);
         bundle.getEntry().stream().forEach(resource -> {
             Encounter encounter = (Encounter) resource.getResource();
-            encounterList.add(Map.of(Constants.ID,  fhirUtils.getIdFromReference(encounter.getPartOf().getReference()),
+            encounterList.add(Map.of(Constants.ID,  fhirUtils.getIdFromReference(encounter.getIdPart()),
                     Constants.DATE, encounter.getPeriod().getStart()));
         });
         return encounterList;

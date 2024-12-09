@@ -146,7 +146,7 @@ public class BpLogServiceImpl implements BpLogService {
                 String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR,
-                        Constants.OBSERVATION_VITAL_SIGNS)),
+                        Constants.OBSERVATION_BLOOD_PRESSURE)),
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientBpLogRequestData.getMemberId()), Constants.AND,
                 Constants.DATE_PARAM_ASC, Constants.AND, String.format(Constants.COUNT_PARAM, patientBpLogRequestData.getLimit()),
                 Constants.AND, String.format(Constants.OFFSET_PARAM, patientBpLogRequestData.getSkip()));

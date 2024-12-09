@@ -90,10 +90,6 @@ public class BloodGlucoseConverter {
         fhirAssessmentMapper.createObservationComponent(glucoseLogDTO.getIsBeforeDiabetesDiagnosis(), 
             MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY, glucoseLogObservation.getComponent());
 
-        if (Objects.nonNull(glucoseLogDTO.getDiabetes())) {
-            setDiabetesSymptoms(glucoseLogObservation, glucoseLogDTO);
-        }
-
         return glucoseLogObservation;
     }
 

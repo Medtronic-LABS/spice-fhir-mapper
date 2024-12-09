@@ -9,6 +9,8 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
@@ -66,6 +68,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
@@ -105,6 +108,7 @@ public class ScreeningServiceImpl implements ScreeningService {
     private final LocationConverter locationConverter;
     private final CommonConverter commonConverter;
     private final VitalSignsConverter vitalSignsConverter;
+    private final SymptomConverter symptomConverter;
 
     @Autowired
     public ScreeningServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil,
@@ -113,7 +117,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                                 BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                 PregnancyConverter pregnancyConverter, EncounterConverter encounterConverter,
                                 LocationConverter locationConverter, CommonConverter commonConverter,
-                                VitalSignsConverter vitalSignsConverter) {
+                                VitalSignsConverter vitalSignsConverter, SymptomConverter symptomConverter) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.relatedPersonConverter = relatedPersonConverter;
@@ -126,6 +130,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         this.locationConverter = locationConverter;
         this.commonConverter = commonConverter;
         this.vitalSignsConverter = vitalSignsConverter;
+        this.symptomConverter = symptomConverter;
     }
 
 
@@ -195,6 +200,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation weightObservation = createWeightObservation(request, encounter, organization);
         Observation bmiObservation = createBmiObservation(request, encounter, organization);
         Observation suicideScreener = createSuicideObservation(request, encounter, organization);
+        Observation symptomObservation = createSymptomObservation(request.getGlucoseLog(), encounter);
         Observation substanceAbuse = createSubstanceAbuseObservation(request, encounter, organization);
         Observation regularSmoker = createRegularSmokerObservation(request, encounter, organization);
         Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization, relatedPerson);
@@ -224,6 +230,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                 FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, glucoseLogObservation,
                 FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL, provenanceDTO);
+        setObservationDetails(bundle, patient, relatedPerson, symptomObservation,
+                FhirConstants.SYMPTOM_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, pregnancyObservation,
                 FhirConstants.PREGNANCY_IDENTIFIER_URL, provenanceDTO);
         setObservationDetails(bundle, patient, relatedPerson, heightObservation,
@@ -267,6 +275,23 @@ public class ScreeningServiceImpl implements ScreeningService {
                     relatedPersonIdentifiers.stream().findFirst().get().getValue());
         }
         return request.getBioData();
+    }
+
+    /**
+     * Creates a symptom observation based on the given glucose log data transfer object and encounter.
+     *
+     * @param glucoseLogDTO the data transfer object containing glucose log details
+     * @param encounter     the encounter associated with the observation
+     * @return an Observation object representing the symptom observation created
+     */
+    private Observation createSymptomObservation(GlucoseLogDTO glucoseLogDTO, Encounter encounter) {
+        Observation observation =  null;
+        if (Objects.nonNull(glucoseLogDTO.getDiabetes())) {
+            observation = symptomConverter.createSymptomObservation(glucoseLogDTO, glucoseLogDTO.getBgTakenOn());
+            commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
+            commonConverter.setObservationText(observation, FhirConstants.SYMPTOM);
+        }
+        return  observation;
     }
 
     /**

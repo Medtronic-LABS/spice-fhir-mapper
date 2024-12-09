@@ -1022,7 +1022,6 @@ class PatientServiceImplTest {
         when(searchPersonDetailsConverter.constructSearchPersonDetails(any(), anyString())).thenReturn(patientDetailsDTO);
 
         PatientDetailsDTO response = patientService.searchPatientDetails(requestDTO);
-        System.out.println("reponse :  "+response);
     }
     @Test
     void testGetPatientDiagnosisDetails_noPatientReference() {

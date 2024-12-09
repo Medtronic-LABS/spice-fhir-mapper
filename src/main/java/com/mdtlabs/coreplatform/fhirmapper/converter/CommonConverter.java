@@ -401,11 +401,8 @@ public class CommonConverter {
     public void setObservationReference(Observation observation, Patient patient,
                                       RelatedPerson relatedPerson) {
         if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
-            if (Objects.nonNull(observation.getSubject().getReference()) && !observation.getSubject().getReference().contains(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()))) {
-
-                observation.setSubject(new Reference(
-                        String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
-            }
+            observation.setSubject(new Reference(
+                    String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
 
             if (Objects.nonNull(observation.getPerformer()) && !observation.getPerformer().contains(fhirUtils.getReferenceUrl(ResourceType.Patient, patient.getIdPart()))) {
 

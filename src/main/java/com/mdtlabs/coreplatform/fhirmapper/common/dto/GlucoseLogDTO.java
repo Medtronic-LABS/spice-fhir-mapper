@@ -11,7 +11,7 @@ import java.util.List;
  * @author Gokul A created on Aug 12, 2024
  */
 @Data
-public class GlucoseLogDTO {
+public class GlucoseLogDTO implements Cloneable {
     private String createdBy;
 
     private String updatedBy;
@@ -59,4 +59,13 @@ public class GlucoseLogDTO {
     private BioMetricsDTO bioMetricsDTO;
 
     private BioDataDTO bioDataDTO;
+
+    @Override
+    public GlucoseLogDTO clone() {
+        try {
+            return (GlucoseLogDTO) super.clone();
+        } catch (CloneNotSupportedException e) {
+            throw new RuntimeException(e);
+        }
+    }
 }

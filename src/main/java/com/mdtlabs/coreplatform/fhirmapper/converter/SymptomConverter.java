@@ -17,6 +17,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
@@ -111,6 +113,90 @@ public class SymptomConverter {
 
         return symptomObservation;
     }
+
+    /**
+     * <p>
+     * Creates an Observation object to record a symptom based on the given GlucoseLogDTO and recording date.
+     * </p>
+     *
+     * This method takes a GlucoseLogDTO object, which contains details about a glucose log entry,
+     * and a Date object representing the date when the observation is recorded. It then creates
+     * and returns an Observation object that encapsulates this information for further processing
+     * or storage.
+     *
+     * @param glucoseLogDTO the data transfer object containing details about the glucose log entry
+     * @param recorderDate the date when the observation is recorded
+     * @return an Observation object representing the recorded symptom
+     */
+    public Observation createSymptomObservation(GlucoseLogDTO glucoseLogDTO, Date recorderDate) {
+        List<DiabetesDTO> symptoms = glucoseLogDTO.getDiabetes();
+        Observation symptomObservation = new Observation();
+        symptomObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_PATIENT_SYMPTOM);
+        DateTimeType effectiveDateTime;
+        if (Objects.nonNull(recorderDate)) {
+            effectiveDateTime = new DateTimeType(recorderDate);
+        } else {
+            effectiveDateTime = new DateTimeType(new Date());
+        }
+        for (DiabetesDTO symptomDTO : symptoms) {
+            Observation.ObservationComponentComponent symptomComponent =
+                    new Observation.ObservationComponentComponent();
+            switch (symptomDTO.getName()) {
+                case MetaCodeConstants.FREQUENT_URINATION -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.FREQUENT_URINATION_KEY));
+                case MetaCodeConstants.FAINTING -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.FAINTING_KEY));
+                case MetaCodeConstants.SEIZURES -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.SEIZURES_KEY));
+                case MetaCodeConstants.BLURRY_VISION_AND_SUDDEN_VISION_LOSS -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.BLURRY_VISION_AND_SUDDEN_VISION_LOSS_KEY));
+                case MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY_KEY));
+                case MetaCodeConstants.SWELLING_OF_LIMBS -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.SWELLING_OF_LIMBS_KEY));
+                case MetaCodeConstants.DIZZINESS_UPON_STANDING -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.DIZZINESS_UPON_STANDING_KEY));
+                case MetaCodeConstants.CHEST_PAIN_OR_DISCOMFORT -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.CHEST_PAIN_OR_DISCOMFORT_KEY));
+                case MetaCodeConstants.SWELLING_OF_TONGUE_OR_LIPS -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.SWELLING_OF_TONGUE_OR_LIPS_KEY));
+                case MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS_KEY));
+                case MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES_KEY));
+                case MetaCodeConstants.EXCESSIVE_THIRST -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.EXCESSIVE_THIRST_KEY));
+                case MetaCodeConstants.SIGNIFICANT_HUNGER -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.SIGNIFICANT_HUNGER_KEY));
+                case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND ->
+                        symptomComponent.setCode(fhirUtils.setCodes(
+                                MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY));
+                case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_OR_PAIN -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY));
+                case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY));
+                case MetaCodeConstants.UNPLANNED_WEIGHT_LOSS -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY));
+                case MetaCodeConstants.NO_SYMPTOMS -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.NO_SYMPTOMS_KEY));
+                case MetaCodeConstants.OTHER -> {
+                    symptomComponent.setCode(fhirUtils.setCodes(
+                            MetaCodeConstants.OTHER_KEY));
+                    if (Objects.nonNull(glucoseLogDTO.getDiabetesOtherSymptoms())) {
+                        symptomComponent.setValue(new StringType(glucoseLogDTO.getDiabetesOtherSymptoms()));
+                    }
+                }
+            }
+            symptomObservation.addComponent(symptomComponent);
+        }
+        symptomObservation.setEffective(effectiveDateTime);
+
+        return symptomObservation;
+    }
+
 
     /**
      * Get the symptom name list for the given bundle of observations.

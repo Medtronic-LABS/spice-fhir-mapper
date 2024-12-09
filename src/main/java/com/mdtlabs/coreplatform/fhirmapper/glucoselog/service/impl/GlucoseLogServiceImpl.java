@@ -128,10 +128,28 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
         if (Constants.ZERO == patientGlucoseLogRequestData.getSkip()
                 && !patientGlucoseLogs.getGlucoseLogList().isEmpty()) {
             Bundle bundle = restApiUtil.getBatchRequest(
-                    constructGlucoseLogSymptomObservationUrl(patientGlucoseLogs.getGlucoseLogList().getFirst()));
-            patientGlucoseLogs.setLatestGlucoseLog(patientGlucoseLogs.getGlucoseLogList().getFirst());
+                    constructGlucoseLogSymptomObservationUrl(patientGlucoseLogs.getGlucoseLogList().getFirst(), patientGlucoseLogRequestData.getMemberId()));
+            patientGlucoseLogs.setLatestGlucoseLog(setLatestGlucoseLog(patientGlucoseLogs.getGlucoseLogList()));
             patientGlucoseLogs.getLatestGlucoseLog().setSymptoms(symptomConverter.getSymptomListByBundle(bundle));
         }
+    }
+
+    private GlucoseLogDTO setLatestGlucoseLog(List<GlucoseLogDTO> glucoseLogDTOList) {
+        GlucoseLogDTO clonedGlucoseLogDTO = glucoseLogDTOList.getFirst();
+        GlucoseLogDTO latestGlucoseLogDTO = clonedGlucoseLogDTO.clone();
+        Double glucoseValue = latestGlucoseLogDTO.getGlucoseValue();
+        if (Objects.isNull(glucoseValue)) {
+            for (GlucoseLogDTO glucoseLog : glucoseLogDTOList) {
+                if (Objects.nonNull(glucoseLog.getGlucoseValue())) {
+                    latestGlucoseLogDTO.setGlucoseType(glucoseLog.getGlucoseType());
+                    latestGlucoseLogDTO.setGlucoseUnit(glucoseLog.getGlucoseUnit());
+                    latestGlucoseLogDTO.setGlucoseValue(glucoseLog.getGlucoseValue());
+                    latestGlucoseLogDTO.setGlucoseDateTime(glucoseLog.getGlucoseDateTime());
+                    break;
+                }
+            }
+        }
+        return latestGlucoseLogDTO;
     }
 
     /**
@@ -176,11 +194,14 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      * @param glucoseLogDTO construct the latest symptom observation url.
      * @return the symptom observation url.
      */
-    private String constructGlucoseLogSymptomObservationUrl(GlucoseLogDTO glucoseLogDTO) {
+    private String constructGlucoseLogSymptomObservationUrl(GlucoseLogDTO glucoseLogDTO, String memberId) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
                 String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR, Constants.OBSERVATION_PATIENT_SYMPTOM)),
-                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, glucoseLogDTO.getEncounterId()));
+                Constants.AND, String.format(Constants.PERFORMER_PARAM, memberId),
+                Constants.AND, Constants.DATE_PARAM_ASC, Constants.AND,
+                String.format(Constants.COUNT_PARAM, Constants.ONE)
+        );
         return url;
     }
 }

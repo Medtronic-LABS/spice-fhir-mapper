@@ -82,7 +82,8 @@ public class PatientVisitServiceImpl implements PatientVisitService {
                     patientVisit.getProvenance());
             ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transcationBundle));
             Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-            return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst());
+            return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst(),
+                    Constants.INITIAL_REVIEWED, getPatientMedicalReviewStatus(patientVisit.getMemberReference()));
 
         } else {
             Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();

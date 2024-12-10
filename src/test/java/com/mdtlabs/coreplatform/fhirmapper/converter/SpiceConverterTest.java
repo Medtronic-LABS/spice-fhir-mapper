@@ -1,11 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.StringType;
@@ -167,6 +169,12 @@ class SpiceConverterTest {
     @Test
     void setObservationDetailsTest() {
         SearchPersonDetailsDTO personDetailsDTO = TestDataProvider.getPersonDetailsDTO();
+        personDetailsDTO.getBpObservation().setIdentifier(Arrays.asList(new Identifier().setValue("bloodPressure")));
+        personDetailsDTO.getBgObservation().setIdentifier(Arrays.asList(new Identifier().setValue("bloodGlucose")));
+        personDetailsDTO.getPregnancyObservation().setIdentifier(Arrays.asList(new Identifier().setValue("vitalsigns")));
+        personDetailsDTO.getMentalHealthObservation().setIdentifier(Arrays.asList(new Identifier().setValue("vitalsigns")));
+        personDetailsDTO.getRegularSmokerObservation().setIdentifier(Arrays.asList(new Identifier().setValue("vitalsigns")));
+        personDetailsDTO.getSuicideScreenerObservation().setIdentifier(Arrays.asList(new Identifier().setValue("vitalsigns")));
 
         spiceConverter.setObservationDetails(personDetailsDTO.getBpObservation(), personDetailsDTO);
         spiceConverter.setObservationDetails(personDetailsDTO.getBgObservation(), personDetailsDTO);

@@ -5,11 +5,13 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Encounter;
@@ -34,6 +36,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
@@ -43,6 +46,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthStatus;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
@@ -57,8 +63,11 @@ class CommonConverterTest {
     @Spy
     FhirUtils fhirUtils;
 
-    @Spy
+    @Mock
     RestApiUtil restApiUtil;
+
+    @Mock
+    private PatientStatusConverter patientStatusConverter;
 
     @InjectMocks
     CommonConverter commonConverter;
@@ -853,5 +862,243 @@ class CommonConverterTest {
 
         //then
         commonConverter.updateRiskLevel(riskLevel, patient);
+    }
+
+    @Test
+    void setPatientDetailsInBundle() {
+        //given
+        Bundle bundle = new Bundle();
+        Patient patient = new Patient();
+        patient.setId(TestConstants.ONE_STR);
+        String identifier = TestConstants.BLANK_STRING;
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+        String countryId = TestConstants.BLANK_STRING;
+        String userCountryId = TestConstants.BLANK_STRING;
+
+        //then
+        commonConverter.setPatientDetailsInBundle(bundle, patient, identifier, provenanceDTO, countryId, userCountryId);
+    }
+
+    @Test
+    void setPatientDetailsInBundleAndPatientNotNull() {
+        //given
+        Bundle bundle = new Bundle();
+        Patient patient = new Patient();
+        String identifier = TestConstants.BLANK_STRING;
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+        String countryId = TestConstants.BLANK_STRING;
+        String userCountryId = TestConstants.BLANK_STRING;
+
+        //then
+        commonConverter.setPatientDetailsInBundle(bundle, patient, identifier, provenanceDTO, countryId, userCountryId);
+    }
+
+    @Test
+    void setRelatedPersonDetailsInBundle() {
+        //given
+        Bundle bundle = new Bundle();
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId(TestConstants.ONE_STR);
+        String identifier = TestConstants.BLANK_STRING;
+        ProvenanceDTO provenanceDTO =new ProvenanceDTO();
+        String countryId = TestConstants.BLANK_STRING;
+        String userCountryId = TestConstants.BLANK_STRING;
+
+        //then
+        commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPerson, identifier, provenanceDTO, countryId, userCountryId);
+    }
+
+    @Test
+    void setRelatedPersonDetailsInBundleAndRelatedPersonNotNull() {
+        //given
+        Bundle bundle = new Bundle();
+        RelatedPerson relatedPerson = new RelatedPerson();
+        String identifier = TestConstants.BLANK_STRING;
+        ProvenanceDTO provenanceDTO =new ProvenanceDTO();
+        String countryId = TestConstants.BLANK_STRING;
+        String userCountryId = TestConstants.BLANK_STRING;
+
+        //then
+        commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPerson, identifier, provenanceDTO, countryId, userCountryId);
+    }
+
+    @Test
+    void setQuestionnarieDetailsAndResponseNotNull() {
+        Bundle bundle = new Bundle();
+        QuestionnaireResponse questionnaireResponse =  new QuestionnaireResponse();
+
+        commonConverter.setQuestionnarieDetailsInBundle(bundle, questionnaireResponse,
+                FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL, new ProvenanceDTO(), Boolean.TRUE);
+
+        // Assertions
+        Assertions.assertEquals(FhirConstants.QUESTIONNAIRERESPONSE_IDENTIFIER_URL,
+                bundle.getEntry().get(TestConstants.ONE.intValue()).getFullUrl());
+    }
+
+    @Test
+    void setPatientAndRelatedPersonLink() {
+        //given
+        Patient patient = new Patient();
+        patient.setId(TestConstants.ONE_STR);
+        RelatedPerson relatedPerson = new RelatedPerson();
+
+        //then
+        commonConverter.setPatientAndRelatedPersonLink(patient, relatedPerson);
+    }
+
+    @Test
+    void setPatientAndRelatedPersonLinkAndPatientNotNull() {
+        //given
+        Patient patient = new Patient();
+        RelatedPerson relatedPerson = new RelatedPerson();
+
+        //then
+        commonConverter.setPatientAndRelatedPersonLink(patient, relatedPerson);
+    }
+
+    @Test
+    void createRiskLevelObservation() {
+        //given
+        String riskLevel = TestConstants.RISK_LEVEL;
+        String riskMessage = TestConstants.RISK_LEVEL;
+        String memberReference = TestConstants.PATIENT_REFERENCE;
+        String url = "Observation?identifier=nullobservation-type|redRiskDetails&performer=RelatedPerson/Patient/urn:uuid:null&_sort=-_lastUpdated";
+
+        //when
+        when(restApiUtil.getBatchRequest(url)).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        Observation response = commonConverter.createRiskLevelObservation(riskLevel, riskMessage, memberReference);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createRiskLevelObservationAndBundleIsEmpty() {
+        //given
+        String riskLevel = TestConstants.RISK_LEVEL;
+        String riskMessage = TestConstants.RISK_LEVEL;
+        String memberReference = TestConstants.PATIENT_REFERENCE;
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        //then
+        Observation response = commonConverter.createRiskLevelObservation(riskLevel, riskMessage, memberReference);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updateRiskLevelForRelatedPerson() {
+        //given
+        String riskLevel = TestConstants.RISK_LEVEL;
+        RelatedPerson relatedPerson = new RelatedPerson();
+
+        //then
+        commonConverter.updateRiskLevel(riskLevel, relatedPerson);
+    }
+
+    @Test
+    void updateRiskLevelHasRiskIdentifierTrue() {
+        //given
+        String riskLevel = TestConstants.RISK_LEVEL;
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        relatedPerson.getIdentifier().getFirst().setSystem("nullrisk-level");
+
+        //then
+        commonConverter.updateRiskLevel(riskLevel, relatedPerson);
+    }
+
+    @Test
+    void createOrUpdateDiabetesAndHypertensionPatientStatus() {
+        //given
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        patientStatusDto.setNcdPatientStatus(new NcdPatientStatus());
+        patientStatusDto.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        Bundle bundle = new Bundle();
+        AtomicReference<Condition> diabetesConditionReference = new AtomicReference<>();
+        AtomicReference<Condition> hypertensionConditionReference = new AtomicReference<>();
+        Boolean isUpdate = Boolean.TRUE;
+        Condition condition = new Condition();
+        condition.setId(TestConstants.ONE_STR);
+
+        //when
+        when(patientStatusConverter.createDiabetesStatus(any(), any())).thenReturn(condition);
+        when(patientStatusConverter.createHypertensionStatus(any(), any())).thenReturn(condition);
+
+        //then
+        commonConverter.createOrUpdateDiabetesAndHypertensionPatientStatus(patientStatusDto, bundle, diabetesConditionReference, hypertensionConditionReference, isUpdate);
+    }
+
+    @Test
+    void getConfirmDiagnosis() {
+        //given
+        String patientId = TestConstants.PATIENT_ID;
+        String type = TestConstants.BLANK_STRING;
+        Bundle bundle = TestDataProvider.getEncounterBundle();
+        bundle.getEntry().getFirst().setResource(new Condition());
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        //then
+        Condition response = commonConverter.getConfirmDiagnosis(patientId, type);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void updateNCDKnownStatus() {
+        //given
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        Bundle bundle = new Bundle();
+        Condition condition = new Condition();
+        condition.setId(TestConstants.ONE_STR);
+        Boolean isUpdate = Boolean.TRUE;
+
+        //when
+        when(patientStatusConverter.createConfirmedNCDStatus(any(), any())).thenReturn(condition);
+
+        //then
+        commonConverter.updateNCDKnownStatus(patientStatusDto, bundle, condition, isUpdate);
+    }
+
+    @Test
+    void createOrUpdateMentalHealthPatientStatus() {
+        //given
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        MentalHealthStatus mentalHealthStatus = new MentalHealthStatus();
+        mentalHealthStatus.setStatus(TestConstants.BLANK_STRING);
+        patientStatusDto.setMentalHealthStatus(mentalHealthStatus);
+        patientStatusDto.setSubstanceUseStatus(mentalHealthStatus);
+        Bundle bundle = new Bundle();
+        Condition condition = new Condition();
+        CodeableConcept verificationStatus = new CodeableConcept();
+        verificationStatus.addCoding(new Coding()
+                .setSystem("http://terminology.hl7.org/CodeSystem/condition-ver-status")
+                .setCode("confirmed") // Example value
+                .setDisplay("Confirmed"));
+
+        condition.setVerificationStatus(verificationStatus);
+        AtomicReference<Condition> mentalHealthCondition = new AtomicReference<>();
+        mentalHealthCondition.set(condition);
+        AtomicReference<Condition> substanceCondition = new AtomicReference<>();
+        substanceCondition.set(condition);
+
+        //then
+        commonConverter.createOrUpdateMentalHealthPatientStatus(patientStatusDto, bundle, mentalHealthCondition, substanceCondition);
+    }
+
+    @Test
+    void updateMentalHealthKnownStatus() {
+        //given
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        Bundle bundle = new Bundle();
+        Condition condition = new Condition();
+        Boolean isUpdate = Boolean.TRUE;
+
+        //when
+        when(patientStatusConverter.createConfirmedMentalHealthStatus(any(), any())).thenReturn(new Condition());
+
+        //then
+        commonConverter.updateMentalHealthKnownStatus(patientStatusDto, bundle, condition, isUpdate);
     }
 }

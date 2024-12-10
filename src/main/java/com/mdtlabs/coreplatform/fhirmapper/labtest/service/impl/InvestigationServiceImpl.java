@@ -11,20 +11,12 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
-import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
@@ -34,20 +26,22 @@ import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.Code;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -57,8 +51,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestResultDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
@@ -75,23 +72,14 @@ import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitServ
 @Service
 public class InvestigationServiceImpl implements InvestigationService {
 
-    @Autowired
-    private FhirUtils fhirUtils;
-
-    @Autowired
-    private FhirAssessmentMapper fhirAssessmentMapper;
-
-    @Autowired
-    private PatientService patientService;
+    private final PatientService patientService;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final RestApiUtil restApiUtil;
 
-    @Autowired
-    private AdminServiceApiInterface adminServiceApiInterface;
+    private final AdminServiceApiInterface adminServiceApiInterface;
 
     private final CommonConverter commonConverter;
 
@@ -99,10 +87,22 @@ public class InvestigationServiceImpl implements InvestigationService {
 
     private final PatientConverter patientConverter;
 
-    public InvestigationServiceImpl(CommonConverter commonConverter, PatientConverter patientConverter, PatientVisitService patientVisitService) {
+    private final FhirUtils fhirUtils;
+
+    private final FhirAssessmentMapper fhirAssessmentMapper;
+
+    public InvestigationServiceImpl(CommonConverter commonConverter, PatientConverter patientConverter,
+                                    PatientVisitService patientVisitService, FhirUtils fhirUtils,
+                                    FhirAssessmentMapper fhirAssessmentMapper, RestApiUtil restApiUtil,
+                                    PatientService patientService, AdminServiceApiInterface adminServiceApiInterface) {
         this.commonConverter = commonConverter;
         this.patientConverter = patientConverter;
         this.patientVisitService = patientVisitService;
+        this.fhirUtils = fhirUtils;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.restApiUtil = restApiUtil;
+        this.patientService = patientService;
+        this.adminServiceApiInterface = adminServiceApiInterface;
     }
 
     /**

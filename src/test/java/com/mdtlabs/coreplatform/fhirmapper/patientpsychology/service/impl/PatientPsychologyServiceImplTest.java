@@ -1,18 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.patientpsychology.service.impl;
 
-import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
-import com.mdtlabs.coreplatform.fhirmapper.patientpsychology.service.PatientPsychologyService;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -21,9 +12,7 @@ import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Practitioner;
-import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -35,15 +24,25 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpServerErrorException;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.mock;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -90,7 +89,6 @@ class PatientPsychologyServiceImplTest {
         when(restApiUtil.getBatchRequest(any(String.class))).thenReturn(bundle);
         Observation observation = new Observation();
         observation.setId("observation123");
-        System.out.println(observation.getIdPart());
         when(restApiUtil.getObservationById(any())).thenReturn(observation);
         PsychologyDTO actualResponse = psychologyService.removePsychologyDataById(request);
         assertEquals(request, actualResponse);
@@ -130,18 +128,11 @@ class PatientPsychologyServiceImplTest {
         ProvenanceDTO provenanceDTO = new ProvenanceDTO();
         provenanceDTO.setUserId("provenanceUser123");
         request.setProvenance(provenanceDTO);
-
         Bundle bundle = getSampleBundle();
-
-        System.out.println("bundle : " + bundle);
 
         when(restApiUtil.getBatchRequest(any(String.class))).thenReturn(bundle);
 
-        System.out.println(request.getMemberReference());
-        System.out.println(request.getProvenance());
-        System.out.println(request.getProvenance().getUserId());
         List<PsychologyDTO> result = psychologyService.getPatientPsychologyByRelatedPersonId(request);
-        System.out.println("result : " + result);
         assertNotNull(result);
     }
 

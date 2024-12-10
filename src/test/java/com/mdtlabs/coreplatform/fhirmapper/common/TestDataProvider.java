@@ -18,8 +18,11 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Group;
@@ -31,6 +34,7 @@ import org.hl7.fhir.r4.model.Narrative;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
@@ -1438,7 +1442,14 @@ public class TestDataProvider {
         bundle.setType(Bundle.BundleType.TRANSACTION);
         Encounter encounter = new Encounter();
         encounter.setId(TestConstants.TWO_STR);
+        Reference reference = new Reference();
+        reference.setId(TestConstants.ONE_STR);
+        reference.setReference("Reference");
+        encounter.setPartOf(reference);
         encounter.setStatus(Encounter.EncounterStatus.FINISHED);
+        Period period = new Period();
+        period.setStart(new Date());
+        encounter.setPeriod(period);
         encounter.setClass_(new Coding()
                 .setSystem("http://terminology.hl7.org/CodeSystem/v3-ActCode")
                 .setCode("AMB")
@@ -1553,6 +1564,82 @@ public class TestDataProvider {
         observationEntry.getRequest().setMethod(Bundle.HTTPVerb.POST).setUrl("Observation");
         bundle.addEntry(observationEntry);
         return bundle;
+    }
+
+    public static Bundle getDiagnosticReportBundle() {
+        Bundle bundle = new Bundle();
+        bundle.setType(Bundle.BundleType.TRANSACTION);
+        DiagnosticReport diagnosticReport = new DiagnosticReport();
+        diagnosticReport.setId("diag-001");
+        diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.FINAL);
+        diagnosticReport.setIssued(new Date());
+        diagnosticReport.setSubject(new Reference("Patient/pat-001"));
+        Identifier identifier = new Identifier();
+        identifier.setSystem("http://example-hospital.org/labtests");
+        identifier.setValue("Complete Blood Count");
+        diagnosticReport.addIdentifier(identifier);
+        Reference reference = new Reference();
+        reference.setId(TestConstants.ONE_STR);
+        reference.setReference(TestConstants.ONE_STR);
+        List<Reference> references = new ArrayList<>();
+        references.add(reference);
+        diagnosticReport.setResultsInterpreter(references);
+        diagnosticReport.setResult(references);
+        diagnosticReport.setPerformer(references);
+        diagnosticReport.addPerformer(reference);
+        diagnosticReport.addResultsInterpreter(reference);
+        diagnosticReport.setConclusion("Normal results observed");
+        diagnosticReport.setEffective(new DateTimeType(new Date()));
+        bundle.addEntry().setResource(diagnosticReport);
+        return bundle;
+    }
+
+    public static Bundle getPractitionerBundle() {
+        Practitioner practitioner = new Practitioner();
+        List<HumanName> theName = new ArrayList<>();
+        HumanName name1 = new HumanName();
+        name1.setText("value");
+        theName.add(name1);
+        practitioner.setName(theName);
+        practitioner.setId(TestConstants.STRING_THREE);
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(practitioner);
+        return bundle;
+    }
+
+    public static Condition getCondition() {
+        Condition condition = new Condition();
+        condition.setId("condition123");
+        CodeableConcept clinicalStatus = new CodeableConcept();
+        clinicalStatus.setText("Active");
+        condition.setClinicalStatus(clinicalStatus);
+        CodeableConcept verificationStatus = new CodeableConcept();
+        verificationStatus.setText("Confirmed");
+        condition.setVerificationStatus(verificationStatus);
+        CodeableConcept category = new CodeableConcept();
+        category.setText("Problem List Item");
+        condition.addCategory(category);
+        CodeableConcept code = new CodeableConcept();
+        code.setText("Hypertension");
+        condition.setCode(code);
+        Reference subject = new Reference();
+        subject.setReference("Patient/patient123");
+        condition.setSubject(subject);
+        Reference encounter = new Reference();
+        encounter.setReference("Encounter/encounter123");
+        condition.setEncounter(encounter);
+        condition.setRecordedDate(new Date());
+        Identifier identifier = new Identifier();
+        identifier.setSystem("http://example.org/fhir/identifier");
+        identifier.setValue("cond123");
+        condition.addIdentifier(identifier);
+        CodeableConcept evidenceCode = new CodeableConcept();
+        evidenceCode.setText("Blood Pressure");
+        Condition.ConditionEvidenceComponent evidence = new Condition.ConditionEvidenceComponent();
+        evidence.addCode(evidenceCode);
+        condition.addEvidence(evidence);
+        condition.addNote().setText("Patient reports occasional headaches related to hypertension.");
+        return condition;
     }
 
     public static FrequencyDTO getFrequencyDTO() {

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.apache.commons.lang3.StringUtils;
+import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Identifier;
@@ -84,6 +85,8 @@ public class RelatedPersonConverter {
         } else {
             relatedPerson.setBirthDate(commonConverter.calculateBirthDate(new Date(), bioMetricsDTO.getAge()));
         }
+        List<Address> addresses = commonConverter.createOrUpdateAddress(relatedPerson.getAddress(), bioDataDTO);
+        relatedPerson.setAddress(addresses);
         return relatedPerson;
     }
 

@@ -1110,7 +1110,7 @@ public class CommonConverter {
             address.setCity(chiefdom.getName());
         }
         if (!Objects.isNull(village)) {
-            address.setText(village.getName());
+            address.setText(Objects.nonNull(village.getName()) ? village.getName() : village.getOtherText());
         }
         return address;
     }

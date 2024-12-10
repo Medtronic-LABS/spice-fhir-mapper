@@ -107,11 +107,6 @@ public class PatientConverter {
         }
         if (!Objects.isNull(bioDataDTO.getVillage()) && !Objects.isNull(
                 bioDataDTO.getVillage().getId())) {
-            if (Objects.nonNull(bioDataDTO.getVillage().getName()) && bioDataDTO.getVillage().getName().equals(Constants.OTHER)) {
-                patient.addIdentifier()
-                        .setSystem(FhirIdentifierConstants.OTHER_VILLAGE_NAME_URL)
-                        .setValue(bioDataDTO.getVillage().getOtherText().toString());
-            }
             patient.addIdentifier()
                     .setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                     .setValue(bioDataDTO.getVillage().getId().toString());

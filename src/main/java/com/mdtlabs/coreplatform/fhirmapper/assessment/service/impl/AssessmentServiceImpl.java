@@ -258,10 +258,12 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         updatePatientStatus(relatedPerson, patient);
         if (!assessmentDTO.isOldRecord()) {
-            commonConverter.updateRiskLevel(Constants.HIGH.equalsIgnoreCase(assessmentDTO.getRiskLevel()) ? Constants.HIGH : Constants.NA,
-                    patient);
-            commonConverter.updateRiskLevel(Constants.HIGH.equalsIgnoreCase(assessmentDTO.getRiskLevel()) ? Constants.HIGH : Constants.NA,
-                    relatedPerson);
+            if (Objects.nonNull(assessmentDTO.getRiskLevel())) {
+                commonConverter.updateRiskLevel(Constants.HIGH.equalsIgnoreCase(assessmentDTO.getRiskLevel()) ? Constants.HIGH : Constants.NA,
+                        patient);
+                commonConverter.updateRiskLevel(Constants.HIGH.equalsIgnoreCase(assessmentDTO.getRiskLevel()) ? Constants.HIGH : Constants.NA,
+                        relatedPerson);
+            }
             createProvsionalDiagnosisCondition(bundle, assessmentDTO,
                     (Objects.nonNull(assessmentDTO.getPatientReference()) ? assessmentDTO.getPatientReference() : FhirConstants.PATIENT_IDENTIFIER_URL),
                     relatedPerson, provenanceDTO);

@@ -2501,12 +2501,18 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(confirmDiagnosisDTO) || (Objects.nonNull(confirmDiagnosisDTO)
                 && (Objects.isNull(confirmDiagnosisDTO.getMentalHealthLevels())
                 || confirmDiagnosisDTO.getMentalHealthLevels().isEmpty()))) {
-            if ((!Objects.isNull(patientDetailsDTO.getPhq4FirstScore()) && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4FirstScore()))) {
+            if ((!Objects.isNull(patientDetailsDTO.getPhq4FirstScore())
+                    && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4FirstScore()))) {
                 mentalLevels.add(Constants.GAD7);
             }
-            if ((!Objects.isNull(patientDetailsDTO.getPhq4SecondScore()) && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4SecondScore()))) {
+            if ((!Objects.isNull(patientDetailsDTO.getPhq4SecondScore())
+                    && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4SecondScore()))) {
                 mentalLevels.add(Constants.PHQ9);
             }
+        }
+        if (Objects.nonNull(confirmDiagnosisDTO.getMentalHealthLevels()) &&
+                !confirmDiagnosisDTO.getMentalHealthLevels().isEmpty()) {
+            mentalLevels.addAll(confirmDiagnosisDTO.getMentalHealthLevels());
         }
         if(mentalLevels.isEmpty()) {
             mentalLevels.add(Constants.PHQ4);

@@ -2236,9 +2236,8 @@ public class PatientServiceImpl implements PatientService {
                     StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
                             Constants.ENROLLED, Constants.AND, Patient.SP_ORGANIZATION));
         } else if (Constants.NOT_ENROLLED.equalsIgnoreCase(patientRequestDTO.getFilter().getEnrollmentStatus())) {
-            url = url.replace(StringUtil.concatString(Constants.SP_LIST_PATIENT_REGISTRATION),
-                    StringUtil.concatString(Constants.SP_PATIENT_REFERRED, Constants.EQUAL_SYMBOL,
-                            Constants.YES, Constants.AND, Patient.SP_ORGANIZATION));
+            url = url.concat(StringUtil.concatString(Constants.AND, Constants.SP_PATIENT_STATUS, Constants.COLON,
+                    Constants.NOT, Constants.EQUAL_SYMBOL, Constants.ENROLLED));
         }
         if (Boolean.TRUE.equals(patientRequestDTO.getFilter().getIsRedRiskPatient())) {
             url = url.concat(Constants.FILTER_RED_RISK);

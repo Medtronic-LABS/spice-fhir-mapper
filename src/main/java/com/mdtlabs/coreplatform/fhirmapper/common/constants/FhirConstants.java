@@ -141,7 +141,7 @@ public class FhirConstants {
     public static final Map<String, String> CONFIRM_DIAGNOSIS_TYPE_MAP = Map.of(Constants.NCD, Constants.NCD,
             Constants.MENTAL_HEALTH, Constants.MENTAL_HEALTH, Constants.MATERNAL_HEALTH, Constants.MATERNAL_HEALTH,
             Constants.OTHER, Constants.OTHER);
-    public static final Map<String, List<String>> CONFIRM_DIAGNOSIS_CATEGORY = Map.of(Constants.NCD, List.of(Constants.DIABETES, Constants.HYPERTENSION),
+    public static final Map<String, List<String>> CONFIRM_DIAGNOSIS_CATEGORY = Map.of(Constants.NCD, List.of(Constants.DIABETES, Constants.HYPERTENSION, Constants.HIV.toUpperCase()),
             Constants.MENTAL_HEALTH, List.of(Constants.MENTAL_HEALTH, Constants.SUBSTANCE_DISORDER), Constants.MATERNAL_HEALTH, List.of(Constants.PREGNANCY_TYPE));
 
     public static final String PREGNANCY_DETAILS = "pregnancy-details";

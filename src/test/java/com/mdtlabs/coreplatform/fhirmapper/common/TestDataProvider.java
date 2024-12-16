@@ -13,6 +13,7 @@ import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.*;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CarePlan;
@@ -52,11 +53,6 @@ import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserSelectedTenantContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserTenantsContextHolder;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserResponseDTO;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.District;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
@@ -261,6 +257,11 @@ public class TestDataProvider {
         Country country = new Country();
         country.setId(TestConstants.ONE);
         UserDTO userDTO = TestDataProvider.getUserDTO();
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setId(TestConstants.ONE);
+        userContextDTO.setIsSuperUser(Boolean.FALSE);
+        userContextDTO.setTenantId(TestConstants.ONE);
+        userContextDTO.setCountry(country);
         userDTO.setId(TestConstants.ONE);
         userDTO.setIsSuperUser(Boolean.FALSE);
         userDTO.setTenantId(TestConstants.ONE);
@@ -268,7 +269,7 @@ public class TestDataProvider {
         commonUtil.when(CommonUtil::getAuthToken).thenReturn(TestConstants.BEARER_TEST);
         commonUtil.when(CommonUtil::getClient).thenReturn(TestConstants.ADMIN);
         userSelectedTenantContextHolder.when(UserSelectedTenantContextHolder::get).thenReturn(1L);
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
     }
 
     /**

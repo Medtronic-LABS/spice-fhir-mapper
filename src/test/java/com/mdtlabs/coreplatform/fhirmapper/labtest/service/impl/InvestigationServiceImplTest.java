@@ -9,6 +9,7 @@ import java.util.Map;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
@@ -591,6 +592,7 @@ class InvestigationServiceImplTest {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         Bundle bundle = TestDataProvider.getDiagnosticReportBundle();
+        Bundle  investigationHistoryBundle = new Bundle();
 
         //when
         when(restApiUtil.getBatchRequest("Encounter?_sort=-date&subject=Patient/Patient/urn:uuid:null&identifier=nullinvestigation-status|Investigated&_count=9999"))
@@ -601,6 +603,7 @@ class InvestigationServiceImplTest {
                 .thenReturn(bundle);
         when(restApiUtil.getBatchRequest("Practitioner?_id=Patient/urn:uuid:null")).thenReturn(TestDataProvider.getPractitionerBundle());
         when(fhirUtils.getIdFromReference(any())).thenReturn(TestConstants.PATIENT_REFERENCE);
+        when(restApiUtil.getBatchRequest(any())).thenReturn(investigationHistoryBundle);
 
         //then
         LabTestHistoryDTO response = investigationService.getNcdInvestigatedDetails(requestDTO);
@@ -725,12 +728,14 @@ class InvestigationServiceImplTest {
         country.setId(1L);
         country.setName("United States");
         userDTO.setCountry(country);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setCountry(country);
 
         //when
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
         when(restApiUtil.getBatchRequest("Practitioner?_id=2")).thenReturn(TestDataProvider.getPractitionerBundle());
         when(fhirUtils.getIdFromReference(any())).thenReturn(TestConstants.TWO_STR);
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
 
         //then
         List<LabTestDTO> response = investigationService.getInvestigationByNames(requestDTO, names);

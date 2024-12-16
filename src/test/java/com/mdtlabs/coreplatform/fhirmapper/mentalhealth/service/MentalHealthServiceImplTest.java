@@ -1,15 +1,16 @@
 package com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service;
 
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.Location;
-import org.hl7.fhir.r4.model.Observation;
-import org.hl7.fhir.r4.model.QuestionnaireResponse;
-import org.hl7.fhir.r4.model.Reference;
-import org.hl7.fhir.r4.model.RelatedPerson;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import org.hl7.fhir.r4.model.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -23,6 +24,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import static org.junit.Assert.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,9 +34,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
@@ -72,6 +72,12 @@ public class MentalHealthServiceImplTest {
     @Mock
     CommonConverter commonConverter;
 
+    @Mock
+    FhirUtils fhirUtils;
+
+    @Mock
+    AssessmentService assessmentService;
+
     @Test
     void createMentalHealth() {
         AssessmentDTO request = TestDataProvider.getAssessmentDTO();
@@ -79,14 +85,22 @@ public class MentalHealthServiceImplTest {
         request.setMemberReference(TestConstants.ONE.toString());
         request.setUserId(1L);
         request.setSiteId(2L);
-//        request.setRelatedPersonFhirId(TestConstants.ONE.toString());
+        request.setPhq4(TestDataProvider.getMentalHealthRequest());
+        request.setGad7(TestDataProvider.getMentalHealthRequest());
+        request.setEncounter(TestDataProvider.getEncounterDTO());
+        request.getEncounter().setId(TestDataProvider.getEncounterDTO().getId());
+        request.getEncounter().setProvenance(TestDataProvider.getProvenance());
+        request.getEncounter().getProvenance().setOrganizationId(TestConstants.UNIQUE_ID);
         request.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
+        request.setPatientId(TestConstants.PATIENT_ID);
         request.setId(TestConstants.ENCOUNTER_REFERENCE);
         request.setAssessmentTakenOn(new Date());
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         Encounter encounter = TestDataProvider.getEncounter();
         Location location = TestDataProvider.getLocation();
-        Observation observation = TestDataProvider.getBloodPressureObservation();
+        Observation observation = TestDataProvider.getMentalHealthObservation();
+        //Observation observation = new Observation();
+        // Observation mentalHealthObservation = TestDataProvider.getMentalHealthObservation();
         observation.setDerivedFrom(List.of((new Reference(
                 String.format(FhirConstants.QUESTIONNAIRE_RESPONSE_ID,TestConstants.ONE_STR)))));
         QuestionnaireResponse questionnaireResponse = TestDataProvider.getQuestionnaireResponse();
@@ -103,21 +117,115 @@ public class MentalHealthServiceImplTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
         ReflectionTestUtils.setField(mentalHealthService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         Bundle relatedBundle = TestDataProvider.getRelatedPersonBundle();
+        relatedBundle.addEntry()
+                        .setResource(relatedPerson);
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+        Observation vitalSignsObservation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
 
+        //when
+        when(restApiUtil.getPatientById(any())).thenReturn(TestDataProvider.getPatient());
         when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
         when(encounterConverter.createEncounter(null, relatedPerson, location,
                 null, new Date())).thenReturn(encounter);
         when(questionnaireResponseConverter.createMentalHealthQuestionnaireResponse(request.getPhq9(), request.getAssessmentTakenOn() , Constants.PHQ9)).thenReturn(questionnaireResponse);
-        Observation vitalSignsObservation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+        when(questionnaireResponseConverter.createMentalHealthQuestionnaireResponse(request.getPhq9(), request.getAssessmentTakenOn() , Constants.PHQ4)).thenReturn(questionnaireResponse);
+        when(questionnaireResponseConverter.createMentalHealthQuestionnaireResponse(request.getPhq9(), request.getAssessmentTakenOn() , Constants.GAD7)).thenReturn(questionnaireResponse);
+
         when(vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO,bundle)).thenReturn(observation);
         when(restApiUtil.constructRequestEntity(bundle)).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
                 response);
 
-
         mentalHealthService.createMentalHealth(request);
         verify(questionnaireResponseConverter, atLeastOnce()).createMentalHealthQuestionnaireResponse(request.getPhq9(), request.getAssessmentTakenOn() , Constants.PHQ9);
+    }
+
+
+    @Test
+    void createQuestionnaireResponse(){
+        AssessmentDTO request = TestDataProvider.getAssessmentDTO();
+        request.setPhq4(TestDataProvider.getMentalHealthRequest());
+        request.setPhq9(TestDataProvider.getMentalHealthRequest());
+        request.setGad7(TestDataProvider.getMentalHealthRequest());
+        Patient patient = TestDataProvider.getPatient();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Encounter encounter = TestDataProvider.getEncounter();
+        Bundle bundle = new Bundle();
+        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
+        request.getEncounter().getProvenance().setOrganizationId(TestConstants.UNIQUE_ID);
+              QuestionnaireResponse questionnaireResponse = TestDataProvider.getQuestionnaireResponse();
+        questionnaireResponse.setAuthor(TestDataProvider.getQuestionnaireResponse().getAuthor());
+        Map<String, QuestionnaireResponse> questionnaireResponses = new HashMap<>();
+        questionnaireResponses.put(Constants.PHQ4, questionnaireResponse);
+
+        //when
+        when(questionnaireResponseConverter.createMentalHealthQuestionnaireResponse(
+                request.getPhq4(), request.getAssessmentTakenOn(), Constants.PHQ4)).thenReturn(questionnaireResponse);
+        when(questionnaireResponseConverter.createMentalHealthQuestionnaireResponse(
+                request.getPhq9(), request.getAssessmentTakenOn(), Constants.PHQ9)).thenReturn(questionnaireResponse);
+        when(questionnaireResponseConverter.createMentalHealthQuestionnaireResponse(
+                request.getGad7(), request.getAssessmentTakenOn(), Constants.GAD7)).thenReturn(questionnaireResponse);
+        mentalHealthService.createQuestionnaireResponse(request,patient,relatedPerson,encounter,bundle,provenanceDTO);
+    }
+
+    @Test
+    void getMentalHealthDetails() {
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        MentalHealthDTO mentalHealthDTO = new MentalHealthDTO();
+        QuestionnaireResponse response = TestDataProvider.getQuestionnaireResponse();
+        request.setMemberReference(TestConstants.STRING_VALUE);
+        mentalHealthDTO.setMentalHealthDetails(List.of(TestDataProvider.getMentalHealthDetailsDTO()));
+        mentalHealthDTO.setEncounterId(fhirUtils.getIdFromReference(response.getEncounter().getReference()));
+        mentalHealthDTO.setQuestionnaireId(TestConstants.UNIQUE_ID);
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl(request.getMemberReference())
+                .setResource(response)
+                .getRequest()
+                .setUrl(String.format(Constants.QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID, request.getMemberReference(), request.getType()))
+                .setMethod(Bundle.HTTPVerb.GET);
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        mentalHealthService.getMentalHealthDetails(request);
+
+    }
+
+    @Test
+    void createMentalHealthCondition() {
+        AssessmentDTO mentalHealth = TestDataProvider.getAssessmentDTO();
+        Bundle bundle = new Bundle();
+        Bundle relatedPersonBundle = TestDataProvider.getRelatedPersonBundle();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+
+        bundle.addEntry()
+                .setResource(relatedPerson);
+        Patient patient = TestDataProvider.getPatient();
+        mentalHealth.setEncounter(TestDataProvider.getEncounterDTO());
+        Observation substanceAbuse = TestDataProvider.getSubstanceAbuseObservation();
+        Observation suicideScreener = TestDataProvider.getSuicideScreenerObservation();
+        Encounter encounter = TestDataProvider.getEncounter();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getEncounterById(mentalHealth.getEncounter().getId())).thenReturn(encounter);
+        when(assessmentService.createSubstanceAbuseObservation(mentalHealth, encounter)).thenReturn(substanceAbuse);
+        when(assessmentService.createSuicideObservation(mentalHealth, encounter)).thenReturn(suicideScreener);
+        mentalHealthService.createMentalHealthCondition(mentalHealth);
+    }
+
+    @Test
+    void getMentalHealthCondition() {
+        AssessmentDTO request = TestDataProvider.getAssessmentDTO();
+        request.setMemberReference(TestConstants.STRING_VALUE);
+        Bundle observationBundle = TestDataProvider.getObservationBundle();
+        request.setType(MetaCodeConstants.SUICIDE_SCREENER_KEY);
+        request.setType(MetaCodeConstants.SUBSTANCE_ABUSE_KEY);
+        Observation response = new Observation();
+        response.setComponent(TestDataProvider.getObservstionComponentList());
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(observationBundle);
+        mentalHealthService.getMentalHealthCondition(request);
     }
 
 }

@@ -325,7 +325,8 @@ class NcdMedicalReviewServiceImplTest {
     void ncdMedicalReviewSummary() {
         //given
         MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
-        String batchRequest = "Encounter?_id=2&_revinclude=Observation:encounter&_revinclude=MedicationRequest:encounter&_revinclude=DiagnosticReport:encounter&_count=9999999";
+        medicalReviewRequestDTO.setPatientVisitId(TestConstants.PATIENT_ID);
+        String batchRequest = "Encounter?_id=patientId&_revinclude=Observation:encounter&_revinclude=MedicationRequest:encounter&_revinclude=DiagnosticReport:encounter&_count=9999999";
         Bundle bundle = new Bundle();
         bundle.setType(Bundle.BundleType.TRANSACTION);
         Observation observation = new Observation();
@@ -345,6 +346,8 @@ class NcdMedicalReviewServiceImplTest {
         observation.setComponent(theComponent);
         observation.setCode(new CodeableConcept().setText("physicalExaminations"));
         bundle.addEntry().setResource(observation);
+        String encounterId = TestConstants.UNIQUE_ID;
+
 
         //when
         when(restApiUtil.getBatchRequest("Encounter/null/$everything?_count=9999999")).thenReturn(bundle);

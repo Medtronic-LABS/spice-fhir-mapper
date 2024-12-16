@@ -90,7 +90,6 @@ public class AssessmentServiceImplTest {
      */
     @Test
     void createAssessment() {
-        TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
         Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
@@ -123,7 +122,6 @@ public class AssessmentServiceImplTest {
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.COMPLETED);
 
         //When
-        TestDataProvider.getStaticMock();
         when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
         when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
@@ -178,7 +176,6 @@ public class AssessmentServiceImplTest {
 
         AssessmentDTO responseTwo = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseTwo);
-        TestDataProvider.cleanUp();
     }
 
     /**
@@ -186,7 +183,6 @@ public class AssessmentServiceImplTest {
      */
     @Test
     void createAssessmentWithPatient() {
-        TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
         Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
@@ -221,7 +217,6 @@ public class AssessmentServiceImplTest {
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.COMPLETED);
 
         //When
-        TestDataProvider.getStaticMock();
         when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
         when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
@@ -289,7 +284,6 @@ public class AssessmentServiceImplTest {
 
         AssessmentDTO responseTwo = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseTwo);
-        TestDataProvider.cleanUp();
     }
 
     /**
@@ -297,7 +291,6 @@ public class AssessmentServiceImplTest {
      */
     @Test
     void createAssessmentWithPatientANC() {
-        TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOAnc();
         Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.setAssessmentType(Constants.ANC);
@@ -316,7 +309,6 @@ public class AssessmentServiceImplTest {
         IQuery<IBaseBundle> resource = mockClient.forResource(Encounter.class);
 
         //When
-        TestDataProvider.getStaticMock();
         when(client.search()).thenReturn((mockClient));
         when(mockClient.forResource(Encounter.class)).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
@@ -352,7 +344,6 @@ public class AssessmentServiceImplTest {
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
-        TestDataProvider.cleanUp();
     }
 
     /**
@@ -360,7 +351,6 @@ public class AssessmentServiceImplTest {
      */
     @Test
     void createAssessmentWithPatientPNC() {
-        TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOPnc();
         Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.setAssessmentType(Constants.PNC);
@@ -379,7 +369,6 @@ public class AssessmentServiceImplTest {
         IQuery<IBaseBundle> resource = mockClient.forResource(Encounter.class);
 
         //When
-        TestDataProvider.getStaticMock();
         when(client.search()).thenReturn((mockClient));
         when(mockClient.forResource(Encounter.class)).thenReturn(resource);
         when(resource.where(any(ICriterion.class))).thenReturn(resource);
@@ -414,7 +403,6 @@ public class AssessmentServiceImplTest {
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
-        TestDataProvider.cleanUp();
     }
 
     /**
@@ -422,7 +410,6 @@ public class AssessmentServiceImplTest {
      */
     @Test
     void createAssessmentWithPatientPNCChild() {
-        TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOPncChild();
         Observation heightObservation = TestDataProvider.getHeightObservation();
         assessmentDTO.setAssessmentType(Constants.CHILDHOOD_VISIT);
@@ -452,7 +439,6 @@ public class AssessmentServiceImplTest {
         Observation observation = new Observation();
 
         //When
-        TestDataProvider.getStaticMock();
         when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
         when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
@@ -493,7 +479,6 @@ public class AssessmentServiceImplTest {
 
         AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseOne);
-        TestDataProvider.cleanUp();
     }
 
     /**
@@ -501,7 +486,6 @@ public class AssessmentServiceImplTest {
      */
     @Test
     void createOtherAssessment() {
-        TestDataProvider.init();
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOOther();
         Observation observation = TestDataProvider.getHeightObservation();
         assessmentDTO.getEncounter().setPatientReference(Constants.OTHER_SYMPTOMS);
@@ -535,7 +519,6 @@ public class AssessmentServiceImplTest {
         medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.COMPLETED);
 
         //When
-        TestDataProvider.getStaticMock();
         when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
         when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
         when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
@@ -626,8 +609,6 @@ public class AssessmentServiceImplTest {
         assessmentDTO.getAssessmentDetails().setPncChild(null);
         responseValues = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(responseValues);
-
-        TestDataProvider.cleanUp();
     }
 
 }

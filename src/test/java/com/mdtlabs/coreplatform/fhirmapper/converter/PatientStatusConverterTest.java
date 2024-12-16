@@ -3,6 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthStatus;
 import org.hl7.fhir.r4.model.Condition;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -113,5 +115,28 @@ class PatientStatusConverterTest {
         //then
         Condition response = patientStatusConverter.updateConfirmedDiagnosis(confirmDiagnosisDTO, condition, type, diagnoses);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void setMentalHealthStatus(){
+        Condition condition = new Condition();
+        MentalHealthStatus mentalHealthStatus = new MentalHealthStatus();
+        mentalHealthStatus.setStatus("Known Patient");
+        String value = Constants.MENTAL_HEALTH_STATUS;
+        mentalHealthStatus.setComments(TestConstants.STRING_VALUE);
+        mentalHealthStatus.setMentalHealthDisorder(new ArrayList<>());
+        patientStatusConverter.setMentalHealthStatus(condition,mentalHealthStatus,value);
+    }
+
+    @Test
+    void  createConfirmedMentalHealthStatus() {
+        Condition condition = new Condition();
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        MentalHealthStatus mentalHealthStatus = new MentalHealthStatus();
+        mentalHealthStatus.setStatus("Known Patient");
+        mentalHealthStatus.setMentalHealthDisorder(new ArrayList<>());
+        patientStatusDto.setSubstanceUseStatus(mentalHealthStatus);
+        patientStatusDto.setMentalHealthStatus(mentalHealthStatus);
+        patientStatusConverter.createConfirmedMentalHealthStatus(patientStatusDto, condition);
     }
 }

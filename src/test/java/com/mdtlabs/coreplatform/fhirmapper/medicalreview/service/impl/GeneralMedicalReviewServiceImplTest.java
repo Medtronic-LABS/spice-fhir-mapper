@@ -1,10 +1,6 @@
-/*
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
@@ -13,7 +9,9 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -81,6 +79,13 @@ class GeneralMedicalReviewServiceImplTest {
 
     @Mock
     private CommonConverter commonConverter;
+
+    @Mock
+    private PatientConverter patientConverter;
+
+    @Mock
+    private SpiceConverter spiceConverter;
+
     @Test
     void createGeneralMedicalReview() {
         //given
@@ -331,7 +336,7 @@ class GeneralMedicalReviewServiceImplTest {
         when(fhirUtils.getUniqueId()).thenReturn(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_FIVE);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
         when(patientStatusConverter.updateConfirmedDiagnosis(confirmDiagnosisDTO, null, Constants.HYPERTENSION, List.of(Constants.HYPERTENSION_DIAGNOSIS_VALUE))).thenReturn(condition);
-        doNothing().when(patientStatusConverter).setReference(condition, confirmDiagnosisDTO.getPatientReference());
+        doNothing().when(patientStatusConverter).setReference(condition, confirmDiagnosisDTO.getPatientReference(),TestConstants.PATIENT_ID);
         doNothing().when(commonConverter).setConditionInBundle(new Bundle(),condition, FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_FIVE), Boolean.FALSE, confirmDiagnosisDTO.getProvenanceDTO());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
@@ -399,165 +404,189 @@ class GeneralMedicalReviewServiceImplTest {
         assertNotNull(actualResponse);
     }
 
-    @Test
-    void testSavePatientPsychology_Success() {
-        PsychologyDTO request = new PsychologyDTO();
-        request.setPatientVisitId(1L);
-        NoteAssessment noteAssessment = new NoteAssessment();
-        noteAssessment.setNote("abc");
-        request.setNoteAssessments(List.of(noteAssessment));
-        request.setProvenance(new ProvenanceDTO());
-        request.setMemberReference(2L);
-
-        Encounter mockEncounter = new Encounter();
-        mockEncounter.setId("1");
-
-        when(restApiUtil.getEncounterById(String.valueOf(request.getPatientVisitId())))
-                .thenReturn(mockEncounter);
-        when(fhirAssessmentMapper.createNoteObservation(any(), any(), anyString(), anyString(), anyString(), anyBoolean(), any()))
-                .thenReturn(new Observation());
-        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(ResponseEntity.ok(new FhirResponseDTO()));
-
-        PsychologyDTO result = generalMedicalReviewService.savePatientPsychology(request);
-
-        assertNotNull(result);
-        assertEquals(request.getMemberReference(), result.getMemberReference());
-    }
 
     @Test
-    void testSavePatientPsychology_NullEncounterThrowsBadRequest() {
-        PsychologyDTO request = new PsychologyDTO();
-        request.setPatientVisitId(1L);
-        NoteAssessment noteAssessment = new NoteAssessment();
-        noteAssessment.setNote("abc");
-        request.setNoteAssessments(List.of(noteAssessment));
+    void testCreatePatientStatus() {
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        Condition condition = new Condition();
+        List<Identifier> identifiers = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setValue(Constants.DIABETES);
+        identifiers.add(identifier);
+        condition.setIdentifier(identifiers);
+        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        resultBundle.setIdentifier(identifier);
+        resultBundle.addEntry()
+                .setResource(condition);
+        MentalHealthStatus mentalHealthStatus = new MentalHealthStatus();
+        mentalHealthStatus.setStatus(Constants.KNOWN_PATIENT);
+        patientStatusDTO.setMentalHealthStatus(mentalHealthStatus);
+        NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
+        ncdPatientStatus.setDiabetesStatus(Constants.KNOWN_PATIENT);
+        ncdPatientStatus.setHypertensionStatus(Constants.KNOWN_PATIENT);
+        patientStatusDTO.setNcdPatientStatus(ncdPatientStatus);
+        patientStatusDTO.setSubstanceUseStatus(mentalHealthStatus);
+        ProvenanceDTO patientProvenance = new ProvenanceDTO();
+        patientProvenance.setModifiedDate(new Date());
+        patientStatusDTO.setProvenance(patientProvenance);
+        patientStatusDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        RelatedPerson relatedPerson = new RelatedPerson();
+        List<HumanName> theName = new ArrayList<>();
+        HumanName name1 = new HumanName();
+        name1.setUse(HumanName.NameUse.OFFICIAL);
+        name1.setFamily("Doe");
+        name1.addGiven("John");
+        name1.addPrefix("Mr.");
+        name1.addSuffix("Jr.");
+        theName.add(name1);
+        relatedPerson.setName(theName);
+        relatedPerson.setBirthDate(TestDataProvider.getBioMetricsDTO().getDateOfBirth());
 
-        when(restApiUtil.getEncounterById(anyString())).thenReturn(null);
-
-        BadRequestException exception = assertThrows(BadRequestException.class,
-                () -> generalMedicalReviewService.savePatientPsychology(request));
-
-        assertEquals(1032, exception.getCode());
-    }
-
-    @Test
-    void testSavePatientPsychology_EmptyNoteAssessmentsThrowsValidation() {
-
-        PsychologyDTO request = new PsychologyDTO();
-        request.setPatientVisitId(1L);
-        NoteAssessment noteAssessment = new NoteAssessment();
-        noteAssessment.setNote("abc");
-        request.setProvenance(new ProvenanceDTO());
-        request.setMemberReference(2L);
-        request.setNoteAssessments(null);
-
-        when(restApiUtil.getEncounterById(anyString())).thenReturn(new Encounter());
-        Validation exception = assertThrows(Validation.class,
-                () -> generalMedicalReviewService.savePatientPsychology(request));
-
-        assertEquals(1037, exception.getCode());
-    }
-
-    @Test
-    void testSavePatientPsychology_NullResponseBodyThrowsValidation() {
-
-        PsychologyDTO request = new PsychologyDTO();
-        request.setPatientVisitId(1L);
-        NoteAssessment noteAssessment = new NoteAssessment();
-        noteAssessment.setNote("abc");
-        request.setNoteAssessments(List.of(noteAssessment));
-
-        when(restApiUtil.getEncounterById(anyString())).thenReturn(new Encounter());
-        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(ResponseEntity.ok(null));
-
-        Validation exception = assertThrows(Validation.class,
-                () -> generalMedicalReviewService.savePatientPsychology(request));
-
-        assertEquals(1006, exception.getCode());
-    }
-
-    @Test
-    void testGetPatientPsychologyByRelatedPersonId_Success() {
-        PsychologyDTO request = new PsychologyDTO();
-        request.setPatientVisitId(1L);
-        NoteAssessment noteAssessment = new NoteAssessment();
-        noteAssessment.setNote("abc");
-        request.setNoteAssessments(List.of(noteAssessment));
-
-        request.setMemberReference(1L);
-        ProvenanceDTO provenance = new ProvenanceDTO();
-        provenance.setUserId("user123");
-        request.setProvenance(provenance);
         Bundle bundle = new Bundle();
         bundle.addEntry()
-                .setFullUrl("123")
-                .setResource(getObservationWithClinicalNotes().setIdentifier(List.of(new Identifier().setValue(Constants.PSYCHOLOGY_ASSESSMENT))).setDerivedFrom(List.of(new Reference("Observation/123"))))
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
                 .getRequest()
-                .setUrl(String.format(FhirConstants.PATIENT_ID, "123"))
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
                 .setMethod(Bundle.HTTPVerb.PUT);
-
-        bundle.addEntry()
-                .setFullUrl("123")
-                .setResource(getObservationWithClinicalNotes().setIdentifier(List.of(new Identifier().setValue(Constants.PSYCHOLOGY_NOTES))))
-                .getRequest()
-                .setUrl(String.format(FhirConstants.PATIENT_ID, "123"))
-                .setMethod(Bundle.HTTPVerb.PUT);
-
-        bundle.addEntry()
-                .setFullUrl("123")
-                .setResource(getObservationWithClinicalNotes().setIdentifier(List.of(new Identifier().setValue(Constants.PSYCHOLOGY_NOTES))))
-                .getRequest()
-                .setUrl(String.format(FhirConstants.PATIENT_ID, "456"))
-                .setMethod(Bundle.HTTPVerb.PUT);
-
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
-
-        PsychologyDTO result = generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request);
-
-        assertNotNull(result);
-        assertNotNull(result.getUserDTO());
-    }
-
-    private Observation getObservationWithClinicalNotes() {
-        Observation observation = TestDataProvider.getBmiObservation();
-        observation.setIdElement(new IdType(null, null, "123", ""));
-        observation.setNote(List.of(new Annotation().setText("abc")));
-        return observation;
+        when(restApiUtil.getBatchRequest(any())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequest("RelatedPerson?_id=Patient/urn:uuid:null")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        generalMedicalReviewService.createPatientStatus(patientStatusDTO);
     }
 
     @Test
-    void testGetPatientPsychologyByRelatedPersonId_MissingFieldsThrowsValidation() {
-        PsychologyDTO request = new PsychologyDTO();
-        request.setPatientVisitId(1L);
-        NoteAssessment noteAssessment = new NoteAssessment();
-        noteAssessment.setNote("abc");
-        request.setNoteAssessments(List.of(noteAssessment));
-        request.setMemberReference(null);
-
-        Validation exception = assertThrows(Validation.class,
-                () -> generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request));
-
-        assertEquals(1033, exception.getCode());
+    void testCreatePatientStatus_HYPERTENSION() {
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        Condition condition = new Condition();
+        List<Identifier> identifiers = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setValue(Constants.HYPERTENSION);
+        identifiers.add(identifier);
+        condition.setIdentifier(identifiers);
+        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        resultBundle.setIdentifier(identifier);
+        resultBundle.addEntry()
+                .setResource(condition);
+        ProvenanceDTO patientProvenance = new ProvenanceDTO();
+        patientProvenance.setModifiedDate(new Date());
+        patientStatusDTO.setProvenance(patientProvenance);
+        patientStatusDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        generalMedicalReviewService.createPatientStatus(patientStatusDTO);
     }
 
     @Test
-    void testGetPatientPsychologyByRelatedPersonId_ServerErrorThrowsDataNotFoundException() {
-        PsychologyDTO request = new PsychologyDTO();
-        request.setPatientVisitId(1L);
-        NoteAssessment noteAssessment = new NoteAssessment();
-        noteAssessment.setNote("abc");
-        request.setNoteAssessments(List.of(noteAssessment));
-        request.setMemberReference(1L);
-        ProvenanceDTO provenance = new ProvenanceDTO();
-        provenance.setUserId("user123");
-        request.setProvenance(provenance);
-
-        when(restApiUtil.getBatchRequest(anyString())).thenThrow(new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR));
-
-        DataNotFoundException exception = assertThrows(DataNotFoundException.class,
-                () -> generalMedicalReviewService.getPatientPsychologyByRelatedPersonId(request));
-
-        assertEquals(1035, exception.getCode());
+    void testCreatePatientStatus_MENTAL_HEALTH_STATUS() {
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        Condition condition = new Condition();
+        List<Identifier> identifiers = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setValue(Constants.MENTAL_HEALTH_STATUS);
+        identifiers.add(identifier);
+        condition.setIdentifier(identifiers);
+        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        resultBundle.setIdentifier(identifier);
+        resultBundle.addEntry()
+                .setResource(condition);
+        ProvenanceDTO patientProvenance = new ProvenanceDTO();
+        patientProvenance.setModifiedDate(new Date());
+        patientStatusDTO.setProvenance(patientProvenance);
+        patientStatusDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        generalMedicalReviewService.createPatientStatus(patientStatusDTO);
     }
 
-}*/
+    @Test
+    void testCreatePatientStatus_SUBSTANCE_DISORDER() {
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        Condition condition = new Condition();
+        List<Identifier> identifiers = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setValue(Constants.SUBSTANCE_DISORDER);
+        identifiers.add(identifier);
+        condition.setIdentifier(identifiers);
+        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        resultBundle.setIdentifier(identifier);
+        resultBundle.addEntry()
+                .setResource(condition);
+        ProvenanceDTO patientProvenance = new ProvenanceDTO();
+        patientProvenance.setModifiedDate(new Date());
+        patientStatusDTO.setProvenance(patientProvenance);
+        patientStatusDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        generalMedicalReviewService.createPatientStatus(patientStatusDTO);
+    }
+
+    @Test
+    void testGetPatientStatusDetails() {
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        Condition condition = new Condition();
+        List<Identifier> identifiers = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setValue(Constants.DIABETES);
+        identifiers.add(identifier);
+        condition.setIdentifier(identifiers);
+        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        resultBundle.setIdentifier(identifier);
+        resultBundle.addEntry()
+                .setResource(condition);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
+    }
+
+    @Test
+    void testGetPatientStatusDetails_HYPERTENSION() {
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        Condition condition = new Condition();
+        List<Identifier> identifiers = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setValue(Constants.HYPERTENSION);
+        identifiers.add(identifier);
+        condition.setIdentifier(identifiers);
+        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        resultBundle.setIdentifier(identifier);
+        resultBundle.addEntry()
+                .setResource(condition);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
+    }
+
+    @Test
+    void testGetPatientStatusDetails_MENTAL_HEALTH_STATUS() {
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        Condition condition = new Condition();
+        List<Identifier> identifiers = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setValue(Constants.MENTAL_HEALTH_STATUS);
+        identifiers.add(identifier);
+        condition.setIdentifier(identifiers);
+        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        resultBundle.setIdentifier(identifier);
+        resultBundle.addEntry()
+                .setResource(condition);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
+    }
+
+    @Test
+    void testGetPatientStatusDetails_SUBSTANCE_DISORDER() {
+        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
+        Condition condition = new Condition();
+        List<Identifier> identifiers = new ArrayList<>();
+        Identifier identifier = new Identifier();
+        identifier.setValue(Constants.SUBSTANCE_DISORDER);
+        identifiers.add(identifier);
+        condition.setIdentifier(identifiers);
+        MentalHealthStatus mentalHealthStatus = new MentalHealthStatus();
+        mentalHealthStatus.setStatus(TestConstants.STRING_VALUE);
+        patientStatusDTO.setMentalHealthStatus(mentalHealthStatus);
+        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        resultBundle.setIdentifier(identifier);
+        resultBundle.addEntry()
+                .setResource(condition);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
+    }
+
+}

@@ -51,21 +51,25 @@ class PatientConverterTest {
 
     @Test
     void createPatientTest() {
+        TestDataProvider.init();
         BioMetricsDTO bioMetricsDTO = TestDataProvider.getBioMetricsDTO();
         BioDataDTO bioDataDTO = TestDataProvider.getBioData();
         Patient patient = null;
 
         // when
+        TestDataProvider.getStaticMock();
         when(commonConverter.getFhirPhoneNumberCategory(anyString())).thenReturn(ContactPoint.ContactPointUse.TEMP);
         when(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), null)).thenReturn(new HumanName());
 
         Patient response = patientConverter.createPatient(patient, bioDataDTO, bioMetricsDTO, new Date());
         Assertions.assertNotNull(response);
+        TestDataProvider.cleanUp();
     }
 
     @Test
     void createPatientTestWithNullDob() {
+        TestDataProvider.init();
         BioMetricsDTO bioMetricsDTO = TestDataProvider.getBioMetricsDTO();
         BioDataDTO bioDataDTO = TestDataProvider.getBioData();
         Patient patient = null;
@@ -75,12 +79,14 @@ class PatientConverterTest {
         bioMetricsDTO.setGender(TestConstants.TEXT);
 
         // when
+        TestDataProvider.getStaticMock();
         when(commonConverter.getFhirPhoneNumberCategory(anyString())).thenReturn(ContactPoint.ContactPointUse.TEMP);
         when(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), null)).thenReturn(new HumanName());
 
         Patient response = patientConverter.createPatient(patient, bioDataDTO, bioMetricsDTO, new Date());
         Assertions.assertNotNull(response);
+        TestDataProvider.cleanUp();
     }
 
     @Test

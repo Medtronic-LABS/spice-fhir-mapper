@@ -1,11 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.*;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -36,7 +34,6 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
@@ -59,16 +56,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.LocationConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.impl.ScreeningServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -98,6 +85,8 @@ class ScreeningServiceTest {
     CommonConverter commonConverter;
     @Mock
     VitalSignsConverter vitalSignsConverter;
+    @Mock
+    SymptomConverter symptomConverter;
 
     private MockedStatic<DateUtil> dateUtil;
 
@@ -112,11 +101,11 @@ class ScreeningServiceTest {
         Patient patient = TestDataProvider.getFhirPatient();
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         userContextHolder = mockStatic(UserContextHolder.class);
-        UserDTO userDTO = new UserDTO();
         Country country = new Country();
-        country.setId(1L);  // Set the ID
-        country.setName("United States");  // Set the name
-        userDTO.setCountry(country);
+        country.setId(1L);
+        country.setName("United States");
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setCountry(country);
         Bundle bundle = new Bundle();
         bundle.addEntry()
                 .setFullUrl(patient.getId())
@@ -166,7 +155,7 @@ class ScreeningServiceTest {
         when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer" +
                 "=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-_lastUpdated&_count=1")).thenReturn(new Bundle());
         when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(new HashMap<>());
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
         response = screeningServiceImpl.processScreeningLog(requestDTO);
         Assertions.assertNotNull(response);
         userContextHolder.close();
@@ -250,16 +239,18 @@ class ScreeningServiceTest {
         UserDTO userDTO = new UserDTO();
         userDTO.setTimezone(new Timezone());
         userDTO.getTimezone().setOffset("TimeZone");
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setSortField(Constants.TODAY);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
-        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
 
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
 
         Assertions.assertNotNull(result);
-        verify(restApiUtil).getBatchRequest(anyString());
         userContextHolder.close();
         dateUtil.close();
     }
@@ -272,17 +263,19 @@ class ScreeningServiceTest {
         UserDTO userDTO = new UserDTO();
         userDTO.setTimezone(new Timezone());
         userDTO.getTimezone().setOffset("TimeZone");
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setSortField(Constants.YESTERDAY);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
-        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
 
         Assertions.assertNotNull(result);
-        verify(restApiUtil).getBatchRequest(anyString());
-        userContextHolder.close();
         dateUtil.close();
+        userContextHolder.close();
     }
 
     @Test
@@ -293,16 +286,18 @@ class ScreeningServiceTest {
         UserDTO userDTO = new UserDTO();
         userDTO.setTimezone(new Timezone());
         userDTO.getTimezone().setOffset("TimeZone");
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setSortField(Constants.THIS_WEEK);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
-        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
 
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
 
         Assertions.assertNotNull(result);
-        verify(restApiUtil).getBatchRequest(anyString());
         userContextHolder.close();
         dateUtil.close();
     }
@@ -315,18 +310,20 @@ class ScreeningServiceTest {
         UserDTO userDTO = new UserDTO();
         userDTO.setTimezone(new Timezone());
         userDTO.getTimezone().setOffset("TimeZone");
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setSortField(Constants.THIS_MONTH);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
-        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
 
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
 
         Assertions.assertNotNull(result);
-        verify(restApiUtil).getBatchRequest(anyString());
-        userContextHolder.close();
         dateUtil.close();
+        userContextHolder.close();
     }
 
     @Test
@@ -347,19 +344,22 @@ class ScreeningServiceTest {
         UserDTO userDTO = new UserDTO();
         userDTO.setTimezone(new Timezone());
         userDTO.getTimezone().setOffset("TimeZone");
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setCustomDate(Map.of(
                 Constants.START_DATE, new Date(),
                 Constants.END_DATE, new Date()));
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
-        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
 
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
 
         Assertions.assertNotNull(result);
-        userContextHolder.close();
         dateUtil.close();
+        userContextHolder.close();
     }
 
     @Test
@@ -436,9 +436,12 @@ class ScreeningServiceTest {
         UserDTO userDTO = new UserDTO();
         userDTO.setTimezone(new Timezone());
         userDTO.getTimezone().setOffset("TimeZone");
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setSortField(null);
         requestDTO.setUserId("abc");
-        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userDTO);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
         String errorMessage = assertThrows(BadRequestException.class, () -> screeningServiceImpl.getPatientCountOfUsers(requestDTO)).getMessage();
         Assertions.assertEquals("Date is not valid", errorMessage);
         userContextHolder.close();

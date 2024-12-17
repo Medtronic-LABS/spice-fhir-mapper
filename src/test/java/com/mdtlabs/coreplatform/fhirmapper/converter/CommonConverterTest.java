@@ -783,7 +783,7 @@ class CommonConverterTest {
         village.setName(TestConstants.BLANK_STRING);
 
         //then
-        Address response = commonConverter.createAddress(country, district, chiefdom, village);
+        Address response = commonConverter.createAddress(country, district, chiefdom, village, null);
         Assertions.assertNotNull(response);
     }
 

@@ -226,7 +226,7 @@ public class PatientConverter {
         patient.setAddress(new ArrayList<>());
         patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(),
                 request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
-                request.getBioData().getVillage()));
+                request.getBioData().getVillage(), request.getBioData().getOtherVillage()));
         patient.addAddress(new Address().setUse(Address.AddressUse.TEMP).setText(request.getBioData().getLandmark()));
         if (!Objects.isNull(request.getBioMetrics())) {
             patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));

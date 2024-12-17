@@ -2509,7 +2509,7 @@ public class PatientServiceImpl implements PatientService {
                 mentalLevels.add(Constants.PHQ9);
             }
         }
-        if (Objects.nonNull(confirmDiagnosisDTO.getMentalHealthLevels()) &&
+        if (Objects.nonNull(confirmDiagnosisDTO) && Objects.nonNull(confirmDiagnosisDTO.getMentalHealthLevels()) &&
                 !confirmDiagnosisDTO.getMentalHealthLevels().isEmpty()) {
             mentalLevels.addAll(confirmDiagnosisDTO.getMentalHealthLevels());
         }

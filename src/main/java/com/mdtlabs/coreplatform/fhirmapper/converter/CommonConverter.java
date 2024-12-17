@@ -833,7 +833,7 @@ public class CommonConverter {
      * Set Suicide Component to FHIR observation entity based on suicideQuestion.
      *
      * @param observation       The FHIR Observation entity.
-     * @param suicideQuestion   The Suicide question.
+     * @param entry   The Suicide question.
      *
      */
     public void setSuicideComponent(Observation observation,
@@ -1083,7 +1083,7 @@ public class CommonConverter {
             List<Address> newAddressList = new ArrayList<>();
             newAddressList.add(createAddress(bioDataDTO.getCountry(),
                     bioDataDTO.getDistrict(), bioDataDTO.getChiefdom(),
-                    bioDataDTO.getVillage()));
+                    bioDataDTO.getVillage(), bioDataDTO.getOtherVillage()));
             newAddressList.add(new Address().setUse(Address.AddressUse.TEMP).setText(bioDataDTO.getLandmark()));
             return newAddressList;
         }
@@ -1097,7 +1097,7 @@ public class CommonConverter {
      * @param chiefdom chiefdom detasils
      * @param village village details
      */
-    public Address createAddress(DataDTO country, DataDTO district, DataDTO chiefdom, DataDTO village) {
+    public Address createAddress(DataDTO country, DataDTO district, DataDTO chiefdom, DataDTO village, String otherVillage) {
         Address address = new Address();
         address.setUse(AddressUse.HOME);
         if (!Objects.isNull(country)) {
@@ -1110,7 +1110,8 @@ public class CommonConverter {
             address.setCity(chiefdom.getName());
         }
         if (!Objects.isNull(village)) {
-            address.setText(Objects.nonNull(village.getName()) ? village.getName() : village.getOtherText());
+            address.setText(Objects.nonNull(otherVillage) && village.getName().equals(Constants.OTHER) ? otherVillage :
+                    village.getName());
         }
         return address;
     }
@@ -1419,8 +1420,10 @@ public class CommonConverter {
                     diabetesConditionReference.get());
             Condition hypertensionCondition = patientStatusConverter.createHypertensionStatus(patientStatusDto,
                     hypertensionConditionReference.get());
-            patientStatusConverter.setReference(diabetesCondition, patientStatusDto.getPatientReference());
-            patientStatusConverter.setReference(hypertensionCondition, patientStatusDto.getPatientReference());
+            patientStatusConverter.setReference(diabetesCondition, patientStatusDto.getPatientReference(),
+                    patientStatusDto.getPatientVisitId());
+            patientStatusConverter.setReference(hypertensionCondition, patientStatusDto.getPatientReference(),
+                    patientStatusDto.getPatientVisitId());
             this.setConditionInBundle(bundle, diabetesCondition,
                     FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
             this.setConditionInBundle(bundle, hypertensionCondition,
@@ -1466,7 +1469,8 @@ public class CommonConverter {
                                      Condition condition, Boolean isUpdate) {
         condition = patientStatusConverter.createConfirmedNCDStatus(patientStatusDto,
                 condition);
-        patientStatusConverter.setReference(condition, patientStatusDto.getPatientReference());
+        patientStatusConverter.setReference(condition, patientStatusDto.getPatientReference(),
+                patientStatusDto.getPatientVisitId());
         this.setConditionInBundle(bundle, condition,
                 FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL, isUpdate, patientStatusDto.getProvenance());
     }
@@ -1496,13 +1500,15 @@ public class CommonConverter {
         }
         if (mentalHealth.hasVerificationStatus()) {
             uuid = fhirUtils.getUniqueId();
-            patientStatusConverter.setReference(mentalHealth, patientStatusDto.getPatientReference());
+            patientStatusConverter.setReference(mentalHealth, patientStatusDto.getPatientReference(),
+                    patientStatusDto.getPatientVisitId());
             this.setConditionInBundle(bundle, mentalHealth,
                     StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), Objects.nonNull(mentalHealthCondition.get()), patientStatusDto.getProvenance());
         }
         if (substance.hasVerificationStatus()) {
             uuid = fhirUtils.getUniqueId();
-            patientStatusConverter.setReference(substance, patientStatusDto.getPatientReference());
+            patientStatusConverter.setReference(substance, patientStatusDto.getPatientReference(),
+                    patientStatusDto.getPatientVisitId());
             this.setConditionInBundle(bundle, substance,
                     StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), Objects.nonNull(substanceCondition.get()), patientStatusDto.getProvenance());
         }
@@ -1525,7 +1531,8 @@ public class CommonConverter {
         String uuid = fhirUtils.getUniqueId();
         condition = patientStatusConverter.createConfirmedMentalHealthStatus(patientStatusDto,
                 condition);
-        patientStatusConverter.setReference(condition, patientStatusDto.getPatientReference());
+        patientStatusConverter.setReference(condition, patientStatusDto.getPatientReference(),
+                patientStatusDto.getPatientVisitId());
         this.setConditionInBundle(bundle, condition,
                 StringUtil.concatString(Constants.FHIR_BASE_URL, uuid), isUpdate, patientStatusDto.getProvenance());
     }

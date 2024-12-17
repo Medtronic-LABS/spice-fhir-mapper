@@ -650,7 +650,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     Condition condition = commonConverter.getConfirmDiagnosis(confirmDiagnosisDTO.getPatientReference(), type);
                     Condition diagnosisCondition = patientStatusConverter.updateConfirmedDiagnosis(confirmDiagnosisDTO,
                             condition, type, diagnosis);
-                    patientStatusConverter.setReference(diagnosisCondition, confirmDiagnosisDTO.getPatientReference());
+                    patientStatusConverter.setReference(diagnosisCondition, confirmDiagnosisDTO.getPatientReference(), null);
                     commonConverter.setConditionInBundle(bundle, diagnosisCondition,
                             FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(uuid.get()), Objects.nonNull(condition),
                             confirmDiagnosisDTO.getProvenanceDTO());

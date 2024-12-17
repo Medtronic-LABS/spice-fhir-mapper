@@ -396,7 +396,7 @@ class ScreeningServiceTest {
         Encounter encounter = new Encounter();
         encounter.setIdentifier(List.of(new Identifier().setSystem(Constants.TYPE).setValue(PatientStatusConstants.ASSESSMENT)));
         bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(encounter));
-        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle);
+        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle, bundle);
 
         Assertions.assertEquals(0, result.getAssessed());
         Assertions.assertEquals(0, result.getScreened());
@@ -407,7 +407,7 @@ class ScreeningServiceTest {
     void testGetCountOfPatientsEmptyBundle() {
         Bundle bundle = new Bundle();
 
-        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle);
+        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle, bundle);
 
         Assertions.assertEquals(0, result.getScreened());
         Assertions.assertEquals(0, result.getAssessed());
@@ -422,7 +422,7 @@ class ScreeningServiceTest {
         entry.setResource(relatedPerson);
         bundle.setEntry(List.of(entry));
 
-        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle);
+        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle, bundle);
 
         Assertions.assertEquals(0, result.getScreened());
         Assertions.assertEquals(0, result.getAssessed());

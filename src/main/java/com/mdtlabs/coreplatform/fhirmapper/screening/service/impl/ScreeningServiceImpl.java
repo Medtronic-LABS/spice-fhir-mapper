@@ -17,9 +17,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
@@ -1121,7 +1123,11 @@ public class ScreeningServiceImpl implements ScreeningService {
                 dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
         Logger.logInfo("The url to fetch dashboard count is: " + url);
         Bundle bundle = restApiUtil.getBatchRequest(url);
-        return getCountOfPatients(bundle);
+        String investigationUrl = String.format(Constants.PROVENANCE_INCLUDES_DIAGNOSTIC_REPORT, Constants.USER_PRACTIONER.concat(requestDTO.getUserId()),
+                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
+        Logger.logInfo("The url to fetch investigation dashboard count is: " + investigationUrl);
+        Bundle putBundle = restApiUtil.getBatchRequest(investigationUrl);
+        return getCountOfPatients(bundle, putBundle);
     }
 
     /**
@@ -1172,17 +1178,25 @@ public class ScreeningServiceImpl implements ScreeningService {
      *
      * @return patient count details entity.
      */
-    public DashboardDetails getCountOfPatients(Bundle bundle) {
+    public DashboardDetails getCountOfPatients(Bundle bundle, Bundle putBundle) {
         DashboardDetails dashboardDetails = new DashboardDetails();
         AtomicLong screened = new AtomicLong();
         AtomicLong assessed = new AtomicLong();
         AtomicLong enrolled = new AtomicLong();
         AtomicLong referred = new AtomicLong();
-        AtomicLong investigated = new AtomicLong();
-        AtomicLong dispensed = new AtomicLong();
+        long investigated = 0L;
+        long dispensed = 0L;
         AtomicLong lifestyleCount = new AtomicLong();
         AtomicLong notesCount = new AtomicLong();
 
+        if (!putBundle.getEntry().isEmpty()) {
+            Map<ResourceType, List<Resource>> resources = putBundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
+            List<DiagnosticReport> diagnosticReports = resources.getOrDefault(ResourceType.DiagnosticReport, List.of()).stream().map(resource -> (DiagnosticReport) resource).toList();
+            investigated = Long.parseLong(String.valueOf(diagnosticReports.size()));
+            List<MedicationRequest> medicationRequests = resources.getOrDefault(ResourceType.MedicationRequest, List.of()).stream().map(resource -> (MedicationRequest) resource).toList();
+            dispensed = Long.parseLong(String.valueOf(medicationRequests.size()));;
+        }
         if (!bundle.getEntry().isEmpty()) {
             Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
                     .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
@@ -1232,13 +1246,6 @@ public class ScreeningServiceImpl implements ScreeningService {
                     } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
                             PatientStatusConstants.ASSESSMENT.equals(identifier.getValue())) {
                         assessed.addAndGet(1);
-                    } else if (FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.INVESTIGATED.equals(identifier.getValue()) && !FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE.equals(identifier.getValue())) {
-                        investigated.addAndGet(1);
-                    } else if (FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.PRESCRIPTION_DISPENSED.equals(identifier.getValue())) {
-                        dispensed.addAndGet(1);
                     }
                 });
             });
@@ -1246,8 +1253,8 @@ public class ScreeningServiceImpl implements ScreeningService {
             dashboardDetails.setAssessed(assessed.get());
             dashboardDetails.setRegistered(enrolled.get());
             dashboardDetails.setReferred(referred.get());
-            dashboardDetails.setDispensed(dispensed.get());
-            dashboardDetails.setInvestigated(investigated.get());
+            dashboardDetails.setDispensed(dispensed);
+            dashboardDetails.setInvestigated(investigated);
             dashboardDetails.setNutritionistLifestyleCount(lifestyleCount.get());
             dashboardDetails.setPsychologicalNotesCount(notesCount.get());
         }

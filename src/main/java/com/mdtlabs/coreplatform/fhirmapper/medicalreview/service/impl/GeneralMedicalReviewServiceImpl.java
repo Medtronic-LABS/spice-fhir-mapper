@@ -692,7 +692,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             throw new DataNotFoundException(2003);
         }
         int nonReviewedTestCount = investigationService.getLabtestCount(request);
-        int psychologyReviewedCount = getObservationCount(request, Constants.PRELIMINARY, Constants.OBSERVATION_PSYCHOLOGY_NOTES);
+        int psychologyReviewedCount = getObservationCount(request, Constants.PRELIMINARY, Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT);
         int nutritionLifestyleReviewedCount = getObservationCount(request, Constants.AMENDED,
                 Constants.OBSERVATION_NUTRITION_LIFESTYLE);
         int prescriptionDaysCompletedCount = prescriptionService.getPrescriptionCount(request);
@@ -773,7 +773,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
         } else if (Constants.PSYCHOLOGICAL_REVIEW_STATUS.equals(request.getMenuName())) {
             url = String.format(Constants.GET_OBSERVATION_BY_IDENTIFIER, Constants.PRELIMINARY,
-                    FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.OBSERVATION_PSYCHOLOGY_NOTES,
+                    FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT,
                     Constants.PATIENT.concat(Constants.FORWARD_SLASH).concat(request.getPatientReference()));
         }
         return url;

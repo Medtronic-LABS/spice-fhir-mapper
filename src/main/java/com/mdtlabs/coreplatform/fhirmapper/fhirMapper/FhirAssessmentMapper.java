@@ -1807,7 +1807,7 @@ public class FhirAssessmentMapper {
                                          String identifier, String code, String note, boolean isCounselorAssessment, Long noteObservationId) {
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
-        observation.setStatus(Observation.ObservationStatus.REGISTERED);
+        observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setIssued(new Date());
         observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
         if (StringUtils.isNotBlank(note)) {
@@ -1815,7 +1815,7 @@ public class FhirAssessmentMapper {
         }
         observation.setCode(fhirUtils.setCodes(code));
         if (isCounselorAssessment) {
-            observation.setStatus(Observation.ObservationStatus.FINAL);
+            observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
             if (Objects.nonNull(noteObservationId)) {
                 observation.setDerivedFrom(List.of(new Reference(ResourceType.Observation.name().concat(Constants.FORWARD_SLASH)
                         .concat(String.valueOf(noteObservationId)))));

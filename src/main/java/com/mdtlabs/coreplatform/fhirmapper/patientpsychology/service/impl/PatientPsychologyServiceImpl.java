@@ -90,10 +90,6 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
         } else if (!CollectionUtils.isEmpty(request.getCounselorAssessments())) {
             request.getCounselorAssessments().forEach(counselorAssessment -> {
                 if (StringUtil.isNotBlank(counselorAssessment.getCounselorAssessment())) {
-                    if (Objects.nonNull(counselorAssessment.getId())) {
-                        updateObservationStatus(String.valueOf(counselorAssessment.getId()),
-                                Observation.ObservationStatus.PRELIMINARY);
-                    }
                     Observation observation = fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO,
                             request.getProvenance(), Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT, Constants.PSYCHOLOGY,
                             counselorAssessment.getCounselorAssessment(), true ,

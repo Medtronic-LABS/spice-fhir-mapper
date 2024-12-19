@@ -155,7 +155,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
-                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + identifier + Constants.AND + Constants.PATIENT_ACTIVE_STATUS);
+                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + identifier ,
+                FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL + Constants.VERTICAL_BAR + request.getCountryId());
         Bundle responseBundle = restApiUtil.getBatchRequest(relatedPersonSearch);
 
         for (Bundle.BundleEntryComponent entry : responseBundle.getEntry()) {

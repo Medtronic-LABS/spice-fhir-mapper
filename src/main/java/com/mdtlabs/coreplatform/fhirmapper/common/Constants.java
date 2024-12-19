@@ -528,7 +528,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ORGANIZATION_FILTER = "organization eq %s";
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
             "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
-    public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
+    public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&identifier=%s&active=true&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
     public static final String MENTAL_HEALTH_OBSERVATION_QUERY = "Observation?identifier=%s&performer=%s&_sort=-_lastUpdated&_count=1&_include=Observation:has-member";
     public static final String GET_RED_RISK_DETAILS = "Observation?identifier=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
     public static final String PRESCRIPTION_DISPENSE_ENCOUNTER_LIST_QUERY = "Encounter?_id=%s&subject=Patient/%s&identifier=%s&_sort=-_lastUpdated";

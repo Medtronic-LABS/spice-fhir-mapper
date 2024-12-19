@@ -181,9 +181,6 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
             if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getAssessedBy())) {
                 patientNutritionLifestyle.setAssessedBy(patientNutritionLifestyleUpdateDTO.getAssessedBy());
             }
-            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getReferredBy())) {
-                patientNutritionLifestyle.setReferredBy(patientNutritionLifestyleUpdateDTO.getReferredBy());
-            }
             if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getReferredDate())) {
                 patientNutritionLifestyle.setReferredDate(patientNutritionLifestyleUpdateDTO.getReferredDate());
             }

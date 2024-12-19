@@ -271,6 +271,11 @@ public class FhirMapper {
             });
         }
 
+        if (!Objects.isNull(member.getDeceasedReason())) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DECEASED_REASON_URL)
+                    .setValue(member.getDeceasedReason());
+        }
+
         if (Objects.nonNull(member.getHouseholdId()) && (relatedPerson.getIdentifier().stream().noneMatch(i -> i.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)))) {
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
                     .setValue(member.getHouseholdId());

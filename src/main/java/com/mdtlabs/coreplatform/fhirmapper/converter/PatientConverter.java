@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -69,6 +70,7 @@ public class PatientConverter {
     public Patient createPatient(Patient patient, BioDataDTO bioDataDTO,
                                  BioMetricsDTO bioMetricsDTO, Date dateOfBirth) {
         if (Objects.isNull(patient)) {
+            String userCountryId = String.valueOf(UserContextHolder.getUserDto().getCountry().getId());
             patient = new Patient();
             patient.addIdentifier()
                     .setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
@@ -80,6 +82,10 @@ public class PatientConverter {
             patient.addIdentifier()
                     .setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
                     .setValue(Constants.NA);
+            if (Objects.nonNull(userCountryId)) {
+                patient.addIdentifier().setSystem(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)
+                        .setValue(userCountryId);
+            }
         }
         patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), bioDataDTO.getInitial())));

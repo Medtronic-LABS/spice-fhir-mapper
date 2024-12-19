@@ -18,7 +18,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
@@ -634,7 +633,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         for (DiagnosisDTO diagnosis : confirmDiagnosisDTO.getConfirmDiagnosis()) {
             diagnosisCategories = getDiagnosisCategoryByValue(diagnosis, diagnosisMap);
             if (diagnosis.getType().equals(Constants.OTHER)) {
-                diagnosisCategories.put(Constants.OTHER, List.of(Constants.OTHER_DIAGNOSIS_VALUE));
+                diagnosisCategories.put(Constants.OTHER, List.of(Constants.OTHER_LOWER_CASE));
             }
         }
 

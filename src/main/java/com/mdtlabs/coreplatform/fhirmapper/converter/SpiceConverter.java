@@ -449,8 +449,7 @@ public class SpiceConverter {
         Optional<ContactPoint.ContactPointUse> phoneNumberCategory = relatedPerson.getTelecom().stream()
                 .filter(contactPoint -> ContactPoint.ContactPointSystem.PHONE.getDisplay()
                         .equals(contactPoint.getSystem().getDisplay()))
-                .map(ContactPoint::getUse)
-                .findFirst();
+                .map(ContactPoint::getUse).filter(Objects::nonNull).findFirst();
         if (phoneNumberCategory.isPresent()) {
             bioDataDTO.setPhoneNumberCategory(
                     this.getSpicePhoneNumberCategory(phoneNumberCategory.get()));
@@ -570,7 +569,7 @@ public class SpiceConverter {
             }
             default -> {
                 Logger.logInfo(gender.getDisplay());
-                return null;
+                return Constants.OTHER_LOWER_CASE;
             }
         }
     }

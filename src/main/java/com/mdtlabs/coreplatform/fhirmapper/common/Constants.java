@@ -822,7 +822,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SUBSTANCE_DISORDER = "Substance Disorder";
     public static final String PREGNANCY_TYPE = "Pregnancy";
     public static final String OTHER = "Other";
-    public static final String OTHER_DIAGNOSIS_VALUE = "other";
+    public static final String OTHER_LOWER_CASE = "other";
     public static final String HYPERTENSION_DIAGNOSIS_VALUE = "hypertension";
     public static final String DOUBLE_QUOTE = "\"";
     public static final String COUNSELOR = "Counselor";

@@ -145,6 +145,7 @@ public class SearchPersonDetailsConverter {
         if (Objects.nonNull(observation)) {
             pregnancyConverter.convertObservationToPregnancyDetails(pregnancyDetailsDTO, observation);
             patientDetailsDTO.setIsPregnant(pregnancyDetailsDTO.getIsPregnant());
+            pregnancyDetailsDTO.setIsDangerSymptoms(patientDetailsDTO.getRedRiskPatient());
             patientDetailsDTO.setPregnancyDetails(pregnancyDetailsDTO);
         }
     }
@@ -255,11 +256,11 @@ public class SearchPersonDetailsConverter {
             setLastRefillDetails(patientDetailsDTO, searchPersonDetailsDTO.getPatient());
             return patientDetailsDTO;
         }
-        this.setPregnancyDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
         this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
         this.setMentalHealthDetails(patientDetailsDTO, searchPersonDetailsDTO.getMentalHealthObservation());
         this.setRedRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRedRiskObservation());
+        this.setPregnancyDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
 
         if (isAssessment) {
             if (Objects.nonNull(searchPersonDetailsDTO.getBpObservation())
@@ -593,6 +594,7 @@ public class SearchPersonDetailsConverter {
                         .getValueStringType().getValue());
             }
         }
+        patientDetailsDTO.setRedRiskPatient(Objects.nonNull(patientDetailsDTO.getRedRiskPatient()));
     }
 
     /**

@@ -2497,6 +2497,14 @@ public class PatientServiceImpl implements PatientService {
                         fhirUtils.getIdFromReference(relatedPerson.getPatient().getReference())));
                 PatientDetailsDTO patientDetailDTO = searchPersonDetailsConverter
                         .constructSearchPersonDetails(searchPersonDetailsDTO, Constants.OFFLINE_ASSESSMENT);
+                if (!Objects.isNull(searchPersonDetailsDTO.getPatient())) {
+                    requestDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
+                    ConfirmDiagnosisDTO confirmDiagnosisDTO = getPatientDiagnosisDetails(requestDTO, Boolean.TRUE);
+                    ConfirmDiagnosisDTO diagnosisDTOS = addMentalHealthDetails(patientDetailDTO, confirmDiagnosisDTO);
+                    patientDetailDTO.setConfirmDiagnosis(diagnosisDTOS);
+                } else {
+                    addMentalHealthDetails(patientDetailDTO, null);
+                }
                 patientDetailDTO.setIsActive(Objects.nonNull(searchPersonDetailsDTO.getPatient())
                         ? searchPersonDetailsDTO.getPatient().getActive()
                         : searchPersonDetailsDTO.getRelatedPerson().getActive());

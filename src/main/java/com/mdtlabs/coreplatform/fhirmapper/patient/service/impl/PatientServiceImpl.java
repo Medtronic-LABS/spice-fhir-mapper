@@ -2223,8 +2223,9 @@ public class PatientServiceImpl implements PatientService {
         url = StringUtil.concatString(url, Constants.AND,
                 MedicationRequest.SP_STATUS, Constants.EQUAL_SYMBOL,
                 MedicationRequest.MedicationRequestStatus.ACTIVE.toCode(), Constants.AND,
-                Constants.SP_VALIDITY_PERIOD, Constants.EQUAL_SYMBOL,
-                SearchComparator.GE.toCode(), CommonUtils.getDatesUsingUserTimezone().get(Constants.TODAY_START_DATE), Constants.AND,
+                MedicationRequest.SP_IDENTIFIER, Constants.EQUAL_SYMBOL,
+                FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.PRESCRIBED,
+                Constants.AND,
                 Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL,
                 ResourceType.MedicationRequest.toString(), Constants.COLON, MedicationRequest.SP_PATIENT);
         return url;

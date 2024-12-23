@@ -57,4 +57,6 @@ public class PatientRequestDTO {
     private Boolean isDiagnosisRequired;
 
     private boolean isReferredReasonsRequired;
+
+    private String searchType;
 }

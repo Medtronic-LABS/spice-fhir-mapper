@@ -1992,28 +1992,7 @@ public class PatientServiceImpl implements PatientService {
                     StringUtil.concatString(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL,
                             Constants.VERTICAL_BAR, requestDTO.getCountryId())));
         }
-        url = StringUtil.concatString(url, Constants.AND, Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
-                Constants.EMPTY_SPACE, Constants.CO, Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
-        if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
-            Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
-            url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                    Constants.OR, Constants.EMPTY_SPACE,
-                    Constants.SP_PHONE, Constants.EMPTY_SPACE,
-                    Constants.CO, Constants.EMPTY_SPACE,
-                    Constants.SEARCH_TEXT_FILL_UP);
-            url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                    Constants.OR, Constants.EMPTY_SPACE,
-                    Constants.SP_VIRTUAL_ID, Constants.EMPTY_SPACE,
-                    Constants.CO, Constants.EMPTY_SPACE,
-                    Constants.SEARCH_TEXT_FILL_UP);
-        } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
-            Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
-            url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                    Constants.OR, Constants.EMPTY_SPACE,
-                    RelatedPerson.SP_NAME, Constants.EMPTY_SPACE,
-                    Constants.CO, Constants.EMPTY_SPACE,
-                    Constants.SEARCH_TEXT_FILL_UP);
-        }
+        url = getUrlBySearchType(url, requestDTO);
         if (Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType())) {
             url = StringUtil.concatString(url, Constants.AND,
                     Constants.SP_PATIENT_STATUS, Constants.COLON, Constants.NOT,
@@ -2043,14 +2022,52 @@ public class PatientServiceImpl implements PatientService {
                 url = addFilterInURL(url, requestDTO);
             }
         }
-        url = url.replace(Constants.SEARCH_TEXT_FILL_UP, StringUtil.concatString(Constants.DOUBLE_QUOTE,
-                requestDTO.getSearchText(), Constants.DOUBLE_QUOTE));
+        url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());
         if (!Constants.INVESTIGATION.equalsIgnoreCase(requestDTO.getType())
                 && !Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.RelatedPerson.toString())
                     .replace(RelatedPerson.SP_PATIENT, Constants.SP_RELATED_PERSON);
         }
         return url;
+    }
+
+    /**
+     * <p>
+     * Adds filter parameters to the given URL based on the SearchType.
+     * </p>
+     *
+     * @param url The URL to which filter parameters will be added.
+     * @param requestDTO The PatientRequestDTO containing filter parameters.
+     * @return The URL with filter parameters added.
+     */
+    private String getUrlBySearchType(String url, PatientRequestDTO requestDTO) {
+        url = StringUtil.concatString(url, Constants.AND);
+        String searchType = Objects.nonNull(requestDTO.getSearchType())
+                ? requestDTO.getSearchType().toLowerCase() : Constants.EMPTY_STRING;
+        switch (searchType) {
+            case RelatedPerson.SP_PHONE:
+                url = StringUtil.concatString(url, Constants.SP_PHONE);
+                break;
+            case Constants.SP_NATIONAL_ID:
+                url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID);
+                break;
+            case Constants.SP_VIRTUAL_ID:
+                url = StringUtil.concatString(url, Constants.SP_VIRTUAL_ID);
+                break;
+            case RelatedPerson.SP_NAME:
+                url = StringUtil.concatString(url, RelatedPerson.SP_NAME);
+                break;
+            default:
+                if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
+                    url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE);
+                } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
+                    url = StringUtil.concatString(url, Constants.SP_NAME_NATIONAL_ID);
+                } else {
+                    url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID);
+                }
+                break;
+        }
+        return StringUtil.concatString(url, Constants.EQUAL_SYMBOL, Constants.SEARCH_TEXT_FILL_UP);
     }
 
     /**
@@ -2074,6 +2091,18 @@ public class PatientServiceImpl implements PatientService {
                 .replace(Constants.SP_PHONE,
                         StringUtil.concatString(RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD, Constants.SP_PHONE))
+                .replace(Constants.SP_NAME_NATIONAL_ID_VIRTUAL_ID_PHONE,
+                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                                Constants.PERIOD,
+                                Constants.SP_NAME_NATIONAL_ID_VIRTUAL_ID_PHONE))
+                .replace(Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE,
+                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                                Constants.PERIOD,
+                                Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE))
+                .replace(Constants.SP_NAME_NATIONAL_ID,
+                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                                Constants.PERIOD,
+                                Constants.SP_NAME_NATIONAL_ID))
                 .replace(Constants.SP_NATIONAL_ID,
                         StringUtil.concatString(RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
@@ -2368,7 +2397,7 @@ public class PatientServiceImpl implements PatientService {
                 Constants.SEARCH_RELATED_PERSON,
                 requestDTO.getId());
         Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
-        String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, 
+        String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.OBSERVATION_VITAL_SIGNS,
                 requestDTO.getId());
         Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);

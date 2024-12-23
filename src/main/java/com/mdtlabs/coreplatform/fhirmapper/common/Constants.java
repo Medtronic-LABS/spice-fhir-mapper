@@ -782,6 +782,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_NEXT_MEDICAL_REVIEW_DATE = "next-medical-review-date";
     public static final String SP_NATIONAL_ID = "national-id";
     public static final String SP_VIRTUAL_ID = "virtual-id";
+    public static final String SP_NAME_NATIONAL_ID = "name-national-id-search";
+    public static final String SP_NATIONAL_ID_VIRTUAL_ID_PHONE = "national-id-virtual-id-phone-search";
+    public static final String SP_NAME_NATIONAL_ID_VIRTUAL_ID_PHONE = "name-national-id-virtual-id-phone-search";
     public static final String SP_PHONE = "phone-search";
     public static final String SP_RELATED_PERSON = "related-person";
     public static final String SP_PATIENT_STATUS = "patient-status";

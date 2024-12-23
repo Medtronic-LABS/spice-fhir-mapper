@@ -495,6 +495,10 @@ public class HistoryServiceImpl implements HistoryService {
             }
         }
 
+        if (patientVisits.isEmpty()) {
+            return null;
+        }
+
         if (Objects.nonNull(requestDTO.getPatientVisitId())) {
             response.setPatientVisitId(requestDTO.getPatientVisitId());
         }

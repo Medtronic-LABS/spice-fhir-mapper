@@ -904,7 +904,7 @@ public class FhirMapper {
             if (Objects.nonNull(dosageDoseAndRateComponent.getDose()) &&
                     dosageDoseAndRateComponent.getDose() instanceof Quantity quantity) {
                 prescriptionDTO.setDosageUnitName(quantity.getUnit());
-                prescriptionDTO.setDosageUnitValue(String.valueOf(quantity.getValue().doubleValue()));
+                prescriptionDTO.setDosageUnitValue(Objects.isNull(quantity.getValue()) ? null :  String.valueOf(quantity.getValue().doubleValue()));
             }
             if (Objects.nonNull(dosageDoseAndRateComponent.getType())) {
                 prescriptionDTO.setDosageFormName(dosageDoseAndRateComponent.getType().getText());

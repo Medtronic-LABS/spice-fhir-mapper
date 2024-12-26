@@ -25,7 +25,6 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RiskDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
@@ -738,6 +737,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 observation.addPerformer(new
                         Reference(String.format(FhirConstants.ORGANIZATION_ID, assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
             }
+        } else if (Objects.nonNull(observation) && Objects.nonNull(observation.getIdPart())) {
+            commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl, provenanceDTO);
         }
     }
 
@@ -899,8 +900,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                             observation = response;
                             observation.setEffective(new DateTimeType(assessmentDTO.getAssessmentTakenOn()));
                             observation.setComponent(new ArrayList<>());
+                            assessmentDTO.getSubstanceAbuse().remove(Constants.OBSERVATION_ID);
                             for (Map.Entry<String, String> data : assessmentDTO.getSubstanceAbuse().entrySet()) {
-                                commonConverter.setSubstanceAbuseComponent(observation, data);
+                                commonConverter.setSuicideOrSubstanceComponent(observation, data);
                                 observation.setValue(new StringType(String.valueOf(assessmentDTO.getCageAid())));
                             }
                         }
@@ -931,8 +933,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                             observation = response;
                             observation.setEffective(new DateTimeType(assessmentDTO.getAssessmentTakenOn()));
                             observation.setComponent(new ArrayList<>());
+                            assessmentDTO.getSuicideScreener().remove(Constants.OBSERVATION_ID);
                             for (Map.Entry<String, String> data : assessmentDTO.getSuicideScreener().entrySet()) {
-                                    commonConverter.setSuicideComponent(observation, data);
+                                    commonConverter.setSuicideOrSubstanceComponent(observation, data);
                                 }
                             }
                         }

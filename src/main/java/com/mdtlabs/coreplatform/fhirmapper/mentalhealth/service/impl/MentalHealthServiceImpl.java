@@ -345,9 +345,8 @@ public class MentalHealthServiceImpl implements MentalHealthService {
                     assessmentDTO.setEncounter(encounterDetailsDTO);
                     if (response.hasComponent()) {
                         response.getComponent().forEach(component -> {
-                            if (Objects.nonNull(component.getCode().getText())
-                                    && Objects.nonNull(MetaCodeConstants.MENTAL_HEALTH_QUESTIONS.get(component.getCode().getText()))) {
-                                responseMap.put(MetaCodeConstants.MENTAL_HEALTH_QUESTIONS.get(component.getCode().getText()), component.getValueCodeableConcept().getText());
+                            if (Objects.nonNull(component.getCode().getText())) {
+                                responseMap.put(component.getCode().getText(), component.getValueCodeableConcept().getText());
                             }
                         });
                     }

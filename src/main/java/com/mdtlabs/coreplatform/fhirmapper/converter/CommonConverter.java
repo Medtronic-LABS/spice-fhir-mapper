@@ -260,7 +260,7 @@ public class CommonConverter {
                 fhirUtils.setCodes(MetaCodeConstants.SUICIDE_SCREENER_KEY));
 
         for (Map.Entry<String, String> entry : suicideScreener.entrySet()) {
-            setSuicideComponent(suicideScreenerObservation, entry);
+            setSuicideOrSubstanceComponent(suicideScreenerObservation, entry);
         }
         if (Objects.nonNull(date)) {
             suicideScreenerObservation.setEffective(new DateTimeType(date));
@@ -291,7 +291,7 @@ public class CommonConverter {
         substanceAbuseObservation.setValue(new StringType(cageAid.toString()));
 
         for (Map.Entry<String, String> entry : substanceAbuse.entrySet()) {
-            setSubstanceAbuseComponent(substanceAbuseObservation, entry);
+            setSuicideOrSubstanceComponent(substanceAbuseObservation, entry);
         }
         if (Objects.nonNull(date)) {
             substanceAbuseObservation.setEffective(new DateTimeType(date));
@@ -830,64 +830,17 @@ public class CommonConverter {
     }
 
     /**
-     * Set Suicide Component to FHIR observation entity based on suicideQuestion.
+     * Set Suicide or Substance Component to FHIR observation entity based on suicideQuestion.
      *
      * @param observation       The FHIR Observation entity.
      * @param entry   The Suicide question.
      *
      */
-    public void setSuicideComponent(Observation observation,
-                                     Map.Entry<String, String> entry) {
-
-        switch (entry.getKey()) {
-            case MetaCodeConstants.IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN ->
-                fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
-                        MetaCodeConstants.IF_YES_HAVE_YOU_EVER_ATTEMPTED_OR_HAD_A_PLAN_KEY, observation.getComponent());
-
-            case MetaCodeConstants.HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING ->
-                fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
-                        MetaCodeConstants.HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING_KEY, observation.getComponent());
-
-            default -> Logger.logInfo(entry.getKey());
-        }
-    }
-
-    /**
-     * Set Substance Component to FHIR observation entity based on
-     * substance abuse question.
-     *
-     * @param observation              The FHIR Observation entity.
-     * @param entry   The Substance question and answers entry.
-     *
-     */
-    public void setSubstanceAbuseComponent(Observation observation,
-                                            Map.Entry<String, String> entry) {
-        Observation.ObservationComponentComponent component
-                = new Observation.ObservationComponentComponent();
-
-        switch (entry.getKey()) {
-            case MetaCodeConstants.DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE ->
-                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
-                    MetaCodeConstants.DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE_KEY, observation.getComponent());
-
-            case MetaCodeConstants.HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE ->
-                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
-                    MetaCodeConstants.HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE_KEY, observation.getComponent());
-
-            case MetaCodeConstants.HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE ->
-                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
-                    MetaCodeConstants.HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE_KEY, observation.getComponent());
-
-            case MetaCodeConstants.HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE ->
-                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
-                    MetaCodeConstants.HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE_KEY, observation.getComponent());
-
-            case MetaCodeConstants.HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING ->
-                    fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
-                    MetaCodeConstants.HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING_KEY, observation.getComponent());
-
-            default -> Logger.logInfo(entry.getKey());
-        }
+    public void setSuicideOrSubstanceComponent(Observation observation,
+                                               Map.Entry<String, String> entry) {
+        fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
+                entry.getKey(), observation.getComponent());
+        Logger.logInfo(entry.getKey());
     }
 
     /**

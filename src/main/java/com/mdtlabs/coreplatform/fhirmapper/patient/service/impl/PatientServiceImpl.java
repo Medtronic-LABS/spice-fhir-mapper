@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
+import org.checkerframework.checker.units.qual.C;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
@@ -2059,11 +2060,14 @@ public class PatientServiceImpl implements PatientService {
                 break;
             default:
                 if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
-                    url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE);
+                    url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE,
+                            Constants.PARAMQUALIFIER_STRING_CONTAINS);
                 } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
-                    url = StringUtil.concatString(url, Constants.SP_NAME_NATIONAL_ID);
+                    url = StringUtil.concatString(url, Constants.SP_NAME_NATIONAL_ID,
+                            Constants.PARAMQUALIFIER_STRING_CONTAINS);
                 } else {
-                    url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID);
+                    url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID,
+                            Constants.PARAMQUALIFIER_STRING_CONTAINS);
                 }
                 break;
         }

@@ -912,6 +912,10 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                         FhirConstants.ORGANIZATION_ID, encounterDetails.getProvenance().getOrganizationId())));
                 medicationRequest.setRecorder(new Reference(String.format(FhirConstants.PRACTITIONER_ID,
                         encounterDetails.getProvenance().getUserId())));
+                if (Objects.nonNull(encounterDetails.getPatientVisitId())) {
+                    medicationRequest.setEncounter(new Reference(String.format(FhirConstants.ENCOUNTER_ID,
+                            encounterDetails.getPatientVisitId())));
+                }
                 MedicationDispense medicationDispense = fhirAssessmentMapper.mapMedicationDispense(prescription, medicationRequest, encounterDetails);
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, medicationRequest.getIdPart()),

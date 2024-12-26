@@ -21,6 +21,7 @@ import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
@@ -1186,7 +1187,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         AtomicLong enrolled = new AtomicLong();
         AtomicLong referred = new AtomicLong();
         long investigated = 0L;
-        long dispensed = 0L;
+        AtomicLong dispensed = new AtomicLong();
         AtomicLong lifestyleCount = new AtomicLong();
         AtomicLong notesCount = new AtomicLong();
 
@@ -1195,8 +1196,6 @@ public class ScreeningServiceImpl implements ScreeningService {
                     .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
             List<DiagnosticReport> diagnosticReports = resources.getOrDefault(ResourceType.DiagnosticReport, List.of()).stream().map(resource -> (DiagnosticReport) resource).toList();
             investigated = Long.parseLong(String.valueOf(diagnosticReports.size()));
-            List<MedicationRequest> medicationRequests = resources.getOrDefault(ResourceType.MedicationRequest, List.of()).stream().map(resource -> (MedicationRequest) resource).toList();
-            dispensed = Long.parseLong(String.valueOf(medicationRequests.size()));;
         }
         if (!bundle.getEntry().isEmpty()) {
             Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
@@ -1204,6 +1203,14 @@ public class ScreeningServiceImpl implements ScreeningService {
             List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
             List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
             List<Observation> observations = resources.getOrDefault(ResourceType.Observation, List.of()).stream().map(resource -> (Observation) resource).toList();
+            List<MedicationDispense> medicationDispenses = resources.getOrDefault(ResourceType.MedicationDispense, List.of()).stream().map(resource -> (MedicationDispense) resource).toList();
+            medicationDispenses.forEach(medicationDispense -> {
+                medicationDispense.getIdentifier().forEach(identifier -> {
+                    if(identifier.getSystem().contains(Constants.PRESCRIPTION_FILLED_DAYS) && !identifier.getValue().equals(String.valueOf(Constants.ZERO))) {
+                        dispensed.addAndGet(1);
+                    }
+                });
+            });
             List<RelatedPerson> uniqueRelatedPersons = relatedPersons.stream()
                     .collect(Collectors.toMap(
                             RelatedPerson::getIdPart,
@@ -1254,7 +1261,7 @@ public class ScreeningServiceImpl implements ScreeningService {
             dashboardDetails.setAssessed(assessed.get());
             dashboardDetails.setRegistered(enrolled.get());
             dashboardDetails.setReferred(referred.get());
-            dashboardDetails.setDispensed(dispensed);
+            dashboardDetails.setDispensed(dispensed.get());
             dashboardDetails.setInvestigated(investigated);
             dashboardDetails.setNutritionistLifestyleCount(lifestyleCount.get());
             dashboardDetails.setPsychologicalNotesCount(notesCount.get());

@@ -2086,44 +2086,44 @@ public class PatientServiceImpl implements PatientService {
      * @return The URL with search parameters replaced.
      */
     private String replaceSearchParams(String url) {
-        return url.replace(Patient.SP_IDENTIFIER,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT, Constants.PERIOD,
+        return url.replace(StringUtil.concatString(Constants.AND, Patient.SP_IDENTIFIER),
+                        StringUtil.concatString(Constants.AND,RelatedPerson.SP_PATIENT, Constants.PERIOD,
                                 Patient.SP_IDENTIFIER))
-                .replace(Constants.SP_VIRTUAL_ID,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT, Constants.PERIOD,
+                .replace(StringUtil.concatString(Constants.AND, Constants.SP_VIRTUAL_ID),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT, Constants.PERIOD,
                                 Constants.SP_VIRTUAL_ID))
-                .replace(RelatedPerson.SP_NAME,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT, Constants.PERIOD,
+                .replace(StringUtil.concatString(Constants.AND, RelatedPerson.SP_NAME),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT, Constants.PERIOD,
                                 RelatedPerson.SP_NAME))
-                .replace(Constants.SP_PHONE,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                .replace(StringUtil.concatString(Constants.AND, Constants.SP_PHONE),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD, Constants.SP_PHONE))
-                .replace(Constants.SP_NAME_NATIONAL_ID_VIRTUAL_ID_PHONE,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                .replace(StringUtil.concatString(Constants.AND, Constants.SP_NAME_NATIONAL_ID_VIRTUAL_ID_PHONE),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
                                 Constants.SP_NAME_NATIONAL_ID_VIRTUAL_ID_PHONE))
-                .replace(Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                .replace(StringUtil.concatString(Constants.AND, Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
                                 Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE))
-                .replace(Constants.SP_NAME_NATIONAL_ID,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                .replace(StringUtil.concatString(Constants.AND, Constants.SP_NAME_NATIONAL_ID),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
                                 Constants.SP_NAME_NATIONAL_ID))
-                .replace(Constants.SP_NATIONAL_ID,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                .replace(StringUtil.concatString(Constants.AND, Constants.SP_NATIONAL_ID),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
                                 Constants.SP_NATIONAL_ID))
-                .replace(Patient.SP_ORGANIZATION,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                .replace(StringUtil.concatString(Constants.AND, Patient.SP_ORGANIZATION),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
                                 Patient.SP_ORGANIZATION))
-                .replace(Constants.SP_LIST_PATIENT_REGISTRATION,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                .replace(StringUtil.concatString(Constants.AND, Constants.SP_LIST_PATIENT_REGISTRATION),
+                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
                                 Constants.SP_LIST_PATIENT_REGISTRATION))
-                .replace(Patient.SP_ACTIVE,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
+                .replace(StringUtil.concatString(Constants.QUESTION_MARK, Patient.SP_ACTIVE),
+                        StringUtil.concatString(Constants.QUESTION_MARK, RelatedPerson.SP_PATIENT,
                                 Constants.PERIOD,
                                 Patient.SP_ACTIVE))
                 .replace(Constants.SP_RISK_LEVEL,

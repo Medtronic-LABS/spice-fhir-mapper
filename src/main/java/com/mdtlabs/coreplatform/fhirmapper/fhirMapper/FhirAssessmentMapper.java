@@ -1413,8 +1413,8 @@ public class FhirAssessmentMapper {
         }
         if (filledDays == prescripedDays) {
             medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.COMPLETED);
+            updateIdentifier(medicationRequest, Constants.PRESCRIPTION_DISPENSED);
         }
-        updateIdentifier(medicationRequest, Constants.PRESCRIPTION_DISPENSED);
         return medicationRequest;
     }
 

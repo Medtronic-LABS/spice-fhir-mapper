@@ -20,7 +20,6 @@ import java.util.stream.Collectors;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
-import org.checkerframework.checker.units.qual.C;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
@@ -50,7 +49,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
@@ -78,6 +76,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -1831,6 +1830,8 @@ public class PatientServiceImpl implements PatientService {
                 url = addSortInURL(url, requestDTO);
                 url = url.replace(ResourceType.Patient.toString(), ResourceType.RelatedPerson.toString())
                         .replace(RelatedPerson.SP_PATIENT, Constants.SP_RELATED_PERSON);
+                url = url.replace(StringUtil.concatString(Constants.SP_RELATED_PERSON, Constants.HYPHEN, Constants.STATUS),
+                        Constants.SP_PATIENT_STATUS);
             }
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
                     requestDTO.getLimit(), requestDTO.getSkip()));
@@ -2028,6 +2029,8 @@ public class PatientServiceImpl implements PatientService {
                 && !Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.RelatedPerson.toString())
                     .replace(RelatedPerson.SP_PATIENT, Constants.SP_RELATED_PERSON);
+            url = url.replace(StringUtil.concatString(Constants.SP_RELATED_PERSON, Constants.HYPHEN, Constants.STATUS),
+                    Constants.SP_PATIENT_STATUS);
         }
         return url;
     }
@@ -2306,6 +2309,7 @@ public class PatientServiceImpl implements PatientService {
     private String addSortInURL(String url, PatientRequestDTO patientRequestDTO) {
         if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsHighLowBg())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.Observation.toString());
+            url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Observation.toString());
             url =
                     url.replace(Constants.AND, StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                             Constants.PERIOD)).replace(Constants.QUESTION_MARK,
@@ -2314,6 +2318,7 @@ public class PatientServiceImpl implements PatientService {
             url = url.concat(Constants.SORT_HIGH_LOW_BG);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsHighLowBp())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.Observation.toString());
+            url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Observation.toString());
             url = url.replace(Constants.AND, StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                     Constants.PERIOD)).replace(Constants.QUESTION_MARK, StringUtil.concatString(Constants.QUESTION_MARK,
                     RelatedPerson.SP_PATIENT,
@@ -2322,6 +2327,7 @@ public class PatientServiceImpl implements PatientService {
             url = url.concat(Constants.SORT_HIGH_LOW_BP);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsAssessmentDueDate())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.Appointment.toString());
+            url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Appointment.toString());
             url = url.replace(Constants.AND, StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                     Constants.PERIOD)).replace(Constants.QUESTION_MARK, StringUtil.concatString(Constants.QUESTION_MARK,
                     RelatedPerson.SP_PATIENT,
@@ -2334,6 +2340,7 @@ public class PatientServiceImpl implements PatientService {
             url = url.concat(Constants.SORT_ASSESSMENT_DATE);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsMedicalReviewDueDate())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.Appointment.toString());
+            url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Appointment.toString());
             url = url.replace(Constants.AND, StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                     Constants.PERIOD)).replace(Constants.QUESTION_MARK, StringUtil.concatString(Constants.QUESTION_MARK,
                     RelatedPerson.SP_PATIENT,

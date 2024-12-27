@@ -2442,9 +2442,10 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public List<PatientDetailsDTO> getPatientDetailsByVillageIds(RequestDTO requestDTO) {
         List<PatientDetailsDTO> patientDetails = new ArrayList<>();
-        String url = String.format(Constants.RELATED_PERSON_QUERY_BASED_ON_VILLAGE,
-                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
-                        requestDTO.getVillageId()));
+        List<String> villageIdentifiers = requestDTO.getVillageIds().stream()
+                .map(village -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        String url = String.format(Constants.RELATED_PERSON_QUERY_BASED_ON_VILLAGE, String.join(Constants.COMMA, villageIdentifiers));
         Calendar calendar = Calendar.getInstance();
         if (Objects.nonNull(requestDTO.getLastSyncTime())) {
             calendar.setTime(requestDTO.getLastSyncTime());

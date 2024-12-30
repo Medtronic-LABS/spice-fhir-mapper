@@ -987,11 +987,7 @@ public class CommonConverter {
      */
     public HumanName createHumanName(String firstName, String middleName, String lastName, String initial) {
         HumanName name = new HumanName();
-        if (Objects.nonNull(middleName)) {
-            name.setText(StringUtil.concatString(firstName, middleName, lastName));
-        } else {
-            name.setText(StringUtil.concatString(firstName, lastName));
-        }
+        name.setText(StringUtil.concatString(firstName, lastName));
         if (Objects.nonNull(initial)) {
             name.setPrefix(List.of(new StringType(initial)));
         }

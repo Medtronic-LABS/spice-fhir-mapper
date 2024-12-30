@@ -4,6 +4,9 @@ import lombok.Data;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 
 /**
  * <p>
@@ -127,6 +130,8 @@ public class RequestDTO {
 
     private String siteFhirId;
 
+    private Integer sortOrder;
+
     public RequestDTO() {
     }
 
@@ -138,5 +143,9 @@ public class RequestDTO {
     public RequestDTO(String patientReference, List<String> diagnosisType) {
         this.patientReference = patientReference;
         this.diagnosisType = diagnosisType;
+    }
+
+    public Integer getSortOrder() {
+        return Objects.isNull(sortOrder) ? Constants.ONE : sortOrder;
     }
 }

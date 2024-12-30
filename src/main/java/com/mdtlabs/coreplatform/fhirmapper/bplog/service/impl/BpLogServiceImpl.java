@@ -148,7 +148,9 @@ public class BpLogServiceImpl implements BpLogService {
                         Constants.VERTICAL_BAR,
                         Constants.OBSERVATION_BLOOD_PRESSURE)),
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientBpLogRequestData.getMemberId()), Constants.AND,
-                Constants.DATE_PARAM_ASC, Constants.AND, String.format(Constants.COUNT_PARAM, patientBpLogRequestData.getLimit()),
+                patientBpLogRequestData.getSortOrder() == -1 ? Constants.PARAM_SORT_DESC : Constants.PARAM_SORT_ASC,
+                Constants.EQUAL_SYMBOL, Observation.SP_DATE,
+                Constants.AND, String.format(Constants.COUNT_PARAM, patientBpLogRequestData.getLimit()),
                 Constants.AND, String.format(Constants.OFFSET_PARAM, patientBpLogRequestData.getSkip()));
         return url;
     }

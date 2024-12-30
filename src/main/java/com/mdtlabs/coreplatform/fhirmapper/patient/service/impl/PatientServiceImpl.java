@@ -2229,9 +2229,7 @@ public class PatientServiceImpl implements PatientService {
         url = replaceSearchParams(url);
         url = StringUtil.concatString(url, Constants.AND,
                 MedicationRequest.SP_STATUS, Constants.EQUAL_SYMBOL,
-                MedicationRequest.MedicationRequestStatus.ACTIVE.toCode(), Constants.AND,
-                MedicationRequest.SP_IDENTIFIER, Constants.EQUAL_SYMBOL,
-                FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.PRESCRIBED,
+                MedicationRequest.MedicationRequestStatus.ACTIVE.toCode(),
                 Constants.AND,
                 Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL,
                 ResourceType.MedicationRequest.toString(), Constants.COLON, MedicationRequest.SP_PATIENT);

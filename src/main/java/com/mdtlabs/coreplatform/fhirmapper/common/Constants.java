@@ -759,6 +759,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MATERNAL_HEALTH = "Maternal Health";
 
     public static final String ENROLLED = "ENROLLED";
+    public static final String ENROLLMENT = "enrollment";
     public static final String SCREENING_SEARCH_PARAM = "Observation?code:text=%s&performer=%s&_sort=-_lastUpdated";
     public static final String DOOR_TO_DOOR = "Door to Door";
     public static final String CAMP = "camp";

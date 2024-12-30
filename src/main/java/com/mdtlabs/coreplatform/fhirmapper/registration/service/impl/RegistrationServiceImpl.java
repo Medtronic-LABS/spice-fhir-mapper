@@ -18,12 +18,14 @@ import javax.sql.DataSource;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentTreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import org.hl7.fhir.r4.model.Bundle;
@@ -31,12 +33,14 @@ import org.hl7.fhir.r4.model.Coverage;
 
 import org.hl7.fhir.r4.model.Coverage.ClassComponent;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
@@ -133,7 +137,16 @@ public class RegistrationServiceImpl implements RegistrationService {
         EnrollmentResponseDTO response = new EnrollmentResponseDTO();
         RelatedPerson member = createMember(request, bundle);
         Patient patient = createPatient(request, member,bundle);
+        Encounter encounter = new Encounter();
+        encounter.setStatus(Encounter.EncounterStatus.FINISHED);
+        encounter.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(PatientStatusConstants.ENROLLMENT)));
+        encounter.setPeriod(new Period().setStartElement(new DateTimeType(request.getProvenance().getModifiedDate())));
+        encounter.setStatus(Encounter.EncounterStatus.FINISHED);
+        encounter.setServiceProvider(new Reference(
+                StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
+                        request.getProvenance().getOrganizationId())));
         linkPatientToRelatedPerson(member, request);
+        linkPatientAndRelatedPersonToEncounter(encounter, request);
         if (Objects.nonNull(request.getBioMetrics()) && Objects.nonNull(request.getBioMetrics().getIsPregnant())) {
             PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
             pregnancyDetailsDTO.setProvenance(request.getProvenance());
@@ -164,6 +177,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             setObservationDetails(bundle, vitalSignsObservation, request, FhirConstants.VITAL_SIGNS_IDENTIFIER_URL,
                     pregnancyDetailsDTO.getProvenance());
         }
+        commonConverter.setEncounterDetailsInBundle(bundle, encounter,
+                FhirConstants.ENCOUNTER_IDENTIFIER_URL, request.getProvenance());
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(
                 fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
 
@@ -219,6 +234,20 @@ public class RegistrationServiceImpl implements RegistrationService {
      */
     private void linkPatientToRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request) {
         relatedPerson.setPatient(new Reference(request.getPatientId()));
+    }
+
+    /**
+     * Links a patient to a related person
+     *
+     * @param encounter
+     * @param request
+     */
+    private void linkPatientAndRelatedPersonToEncounter(Encounter encounter, EnrollmentRequestDTO request) {
+        encounter.setSubject(new Reference(request.getPatientId()));
+        Encounter.EncounterParticipantComponent
+                participantComponent = new Encounter.EncounterParticipantComponent();
+        participantComponent.setIndividual(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, request.getMemberId())));
+        encounter.addParticipant(participantComponent);
     }
 
     /**

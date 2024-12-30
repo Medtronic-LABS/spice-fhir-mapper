@@ -12,4 +12,5 @@ public class PatientStatusConstants {
     public static final String ENROLLED = "ENROLLED";
     public static final String ASSESSMENT = "assessment";
     public static final String SCREENING = "screening";
+    public static final String ENROLLMENT = "enrollment";
 }

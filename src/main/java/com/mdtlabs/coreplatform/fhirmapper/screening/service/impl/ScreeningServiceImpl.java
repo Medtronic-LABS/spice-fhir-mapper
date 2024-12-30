@@ -1222,10 +1222,6 @@ public class ScreeningServiceImpl implements ScreeningService {
 
             uniqueRelatedPersons.forEach(relatedPerson -> {
                 relatedPerson.getIdentifier().forEach(identifier -> {
-                    if (identifier.getSystem().contains(Constants.PATIENT_STATUS_TYPE) &&
-                            PatientStatusConstants.ENROLLED.equalsIgnoreCase(identifier.getValue())) {
-                        enrolled.addAndGet(1);
-                    }
                     if (identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED) &&
                             Constants.YES.equalsIgnoreCase(identifier.getValue())) {
                         referred.addAndGet(1);
@@ -1254,6 +1250,9 @@ public class ScreeningServiceImpl implements ScreeningService {
                     } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
                             PatientStatusConstants.ASSESSMENT.equals(identifier.getValue())) {
                         assessed.addAndGet(1);
+                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            PatientStatusConstants.ENROLLMENT.equals(identifier.getValue())) {
+                        enrolled.addAndGet(1);
                     }
                 });
             });

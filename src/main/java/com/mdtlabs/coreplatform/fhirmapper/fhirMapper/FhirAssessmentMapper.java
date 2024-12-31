@@ -1319,16 +1319,15 @@ public class FhirAssessmentMapper {
         medicationRequest.getDispenseRequest().getValidityPeriod().setEnd(DateUtil.addDate(DateUtil.subtractDates(DateUtil.getCurrentDay(),
                 Constants.ONE), Math.toIntExact(prescriptionRequest.getPrescribedDays())));
         medicationRequest.setIntent(MedicationRequest.MedicationRequestIntent.PROPOSAL);
+        CodeableConcept medicationCodeableConcept = new CodeableConcept();
+        medicationCodeableConcept.setText(prescriptionRequest.getMedicationName());
         if (Objects.nonNull(prescriptionRequest.getCodeDetails())) {
-            CodeableConcept medicationCodeableConcept = new CodeableConcept();
-            medicationCodeableConcept.setText(prescriptionRequest.getMedicationName());
             medicationCodeableConcept.addCoding()
                     .setSystem(prescriptionRequest.getCodeDetails().getUrl())
                     .setCode(prescriptionRequest.getCodeDetails().getCode())
                     .setDisplay(prescriptionRequest.getMedicationName());
-            medicationRequest.setMedication(medicationCodeableConcept);
         }
-
+        medicationRequest.setMedication(medicationCodeableConcept);
         return medicationRequest;
     }
 

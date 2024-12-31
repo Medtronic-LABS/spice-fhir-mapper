@@ -415,8 +415,9 @@ public class InvestigationServiceImpl implements InvestigationService {
             diagnosticReport.addPerformer().setDisplay(labTest.getRecommendedName())
                     .setReference(Constants.FHIR_RESOURCE_PRACTITIONER.concat(Constants.FORWARD_SLASH)
                             .concat(labTest.getRecommendedBy()));
+            diagnosticReport.getCode().setText(labTest.getTestName());
             if (Objects.nonNull(labTest.getCodeDetails())) {
-                diagnosticReport.getCode().setText(labTest.getTestName())
+               diagnosticReport.getCode()
                         .addCoding().setDisplay(labTest.getTestName())
                         .setSystem(labTest.getCodeDetails().getUrl())
                         .setCode(labTest.getCodeDetails().getCode());

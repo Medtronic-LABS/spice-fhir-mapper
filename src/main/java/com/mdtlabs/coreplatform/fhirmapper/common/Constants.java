@@ -1018,7 +1018,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String MEDICAL_REVIEW_APPOINTMENT_TYPE = "medicalreview";
     public static final String QUESTIONNAIRE_RESPONSE_ID = "QuestionnaireResponse?_id=%s&identifier=%s";
-    public static final String QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID = "QuestionnaireResponse?source=%s&identifier=%s";
+    public static final String QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID = "QuestionnaireResponse?source=%s&identifier=%s&_sort=-_lastUpdated&_count=1";
 
 
 

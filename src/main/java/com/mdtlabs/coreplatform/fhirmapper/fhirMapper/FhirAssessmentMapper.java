@@ -1357,6 +1357,7 @@ public class FhirAssessmentMapper {
         if (identifierOpt.isPresent()) {
             medicationDispense.addIdentifier(identifierOpt.get());
         }
+        medicationDispense.setWhenHandedOver(new Date());
         MedicationDispense.MedicationDispensePerformerComponent
                 organizationComponent = new MedicationDispense.MedicationDispensePerformerComponent();
         organizationComponent.setActor(new Reference(String.format(FhirConstants.ORGANIZATION_ID,

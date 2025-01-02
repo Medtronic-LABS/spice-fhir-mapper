@@ -838,10 +838,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         Bundle prescriptionBundle = getPrescriptionBundle(requestDTO);
         List<PrescriptionDTO> prescriptionDTOList = new ArrayList<>();
         prescriptionBundle.getEntry().forEach(entry -> {
-            if (entry.getResource() instanceof MedicationRequest medicationRequest
-                    && Constants.ZERO <
-                    fhirMapper.getRemainingPrescriptionDays(
-                            medicationRequest.getDispenseRequest().getValidityPeriod().getEnd())) {
+            if (entry.getResource() instanceof MedicationRequest medicationRequest) {
                 PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
                 prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
                 prescriptionDTOList.add(prescriptionDTO);

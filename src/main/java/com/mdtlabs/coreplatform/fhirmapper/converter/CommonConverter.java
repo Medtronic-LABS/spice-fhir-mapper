@@ -404,7 +404,7 @@ public class CommonConverter {
             observation.setSubject(new Reference(
                     String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
 
-            if (Objects.nonNull(observation.getPerformer()) && !observation.getPerformer().contains(fhirUtils.getReferenceUrl(ResourceType.Patient, patient.getIdPart()))) {
+            if (Objects.nonNull(observation.getPerformer()) && !observation.getPerformer().stream().map(Reference::getReference).toList().contains(StringUtil.concatString(FhirConstants.PATIENT, Constants.FORWARD_SLASH, patient.getIdPart()))) {
 
                 observation.addPerformer(new Reference(
                         String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
@@ -415,7 +415,7 @@ public class CommonConverter {
         }
 
         if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdPart())) {
-            if (!observation.getPerformer().contains(fhirUtils.getReferenceUrl(ResourceType.Patient, patient.getIdPart()))) {
+            if (!observation.getPerformer().stream().map(Reference::getReference).toList().contains(StringUtil.concatString(FhirConstants.RELATED_PERSON, Constants.FORWARD_SLASH, relatedPerson.getIdPart()))) {
                 observation.addPerformer(new Reference(
                         String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart())));
             }

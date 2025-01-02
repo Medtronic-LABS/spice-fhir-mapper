@@ -730,15 +730,13 @@ public class AssessmentServiceImpl implements AssessmentService {
                                        Observation observation,
                                        String identifierUrl, AssessmentDTO assessmentDTO, Patient patient,
                                        RelatedPerson relatedPerson, ProvenanceDTO provenanceDTO) {
-        if (Objects.nonNull(observation) && Objects.isNull(observation.getIdPart())) {
+        if (Objects.nonNull(observation)) {
             commonConverter.setObservationReference(observation, patient, relatedPerson);
             commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl, provenanceDTO);
-            if (!observation.hasPerformer()) {
+            if (!observation.hasPerformer() || (observation.hasPerformer() && !observation.getPerformer().stream().map(Reference::getReference).toList().contains(StringUtil.concatString(FhirConstants.ORGANIZATION, Constants.FORWARD_SLASH, assessmentDTO.getEncounter().getProvenance().getOrganizationId())))) {
                 observation.addPerformer(new
                         Reference(String.format(FhirConstants.ORGANIZATION_ID, assessmentDTO.getEncounter().getProvenance().getOrganizationId())));
             }
-        } else if (Objects.nonNull(observation) && Objects.nonNull(observation.getIdPart())) {
-            commonConverter.setObservationDetailsInBundle(bundle, observation, identifierUrl, provenanceDTO);
         }
     }
 

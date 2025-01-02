@@ -634,8 +634,9 @@ public class SearchPersonDetailsConverter {
         if (Objects.nonNull(observation)) {
             Map<String, String> suicideDetails = new HashMap<>();
             spiceConverter.setSuicideScreenerDetails(observation, suicideDetails);
-
-            if (!suicideDetails.isEmpty() && suicideDetails.containsValue(Constants.NO.toLowerCase())) {
+            String suicidalIdeation = suicideDetails.get(MetaCodeConstants.HAVE_YOU_THOUGHT_OF_ENDING_YOUR_LIFE_OR_NOT_WORTH_LIVING);
+            if (!suicideDetails.isEmpty() && Objects.nonNull(suicidalIdeation)
+                    && suicidalIdeation.contains(Constants.NO.toLowerCase())) {
                 patientDetailsResponseDTO.setSuicidalIdeation(Constants.NO.toLowerCase());
             } else {
                 patientDetailsResponseDTO.setSuicidalIdeation(Constants.YES.toLowerCase());

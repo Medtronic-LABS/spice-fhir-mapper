@@ -667,6 +667,8 @@ public class FhirMapper {
                     householdMemberDTO.setHouseholdId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
                     householdMemberDTO.setMotherPatientId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.DECEASED_REASON_URL)) {
+                    householdMemberDTO.setDeceasedReason(identifier.getValue());
                 }
             });
         }

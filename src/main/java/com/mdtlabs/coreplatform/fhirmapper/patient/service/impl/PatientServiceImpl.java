@@ -2930,6 +2930,7 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request, boolean isFromDetails) {
+        Logger.logInfo("Patient reference to get diagnosis details is: " + request.getPatientReference());
         ConfirmDiagnosisDTO confirmDiagnosisDTO = new ConfirmDiagnosisDTO();
         if (Objects.isNull(request.getPatientReference())) {
             return new ConfirmDiagnosisDTO();

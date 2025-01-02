@@ -760,7 +760,13 @@ public class FhirAssessmentMapper {
             categories.forEach(category -> {
                 Map<String, String> categoryMap = new HashMap<>();
                 String value = category.getText();
-                categoryMap.put(Constants.NAME, fhirUtils.getCodeDetails().get(value).getText());
+                if (Objects.nonNull(fhirUtils.getCodeDetails().get(value))) {
+                    categoryMap.put(Constants.NAME, fhirUtils.getCodeDetails().get(value).getText());
+                } else {
+                    String name = value.replaceAll(Constants.WORD_SPACE_REGEX, "$1 $2").toLowerCase();
+                    name = name.substring(Constants.ZERO, Constants.ONE).toUpperCase() + name.substring(Constants.ONE);
+                    categoryMap.put(Constants.NAME, name);
+                }
                 categoryMap.put(Constants.VALUE, value);
                 if (FhirConstants.ANXIETY.equals(category.getText())) {
                     mentalHealthLevels.add(Constants.GAD7);

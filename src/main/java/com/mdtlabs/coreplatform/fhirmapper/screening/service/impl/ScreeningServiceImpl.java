@@ -1007,6 +1007,11 @@ public class ScreeningServiceImpl implements ScreeningService {
             questionnaireResponse = questionnaireResponseConverter
                     .createHIVQuestionnaireResponse(requestDTO.getHivHistory(), questionnaireResponse);
         }
+        if (Objects.nonNull(requestDTO.getRisksOfHIVInfection())) {
+            isQuestionnaireResponse = true;
+            questionnaireResponse = questionnaireResponseConverter
+                    .createHIVQuestionnaireResponse(requestDTO.getRisksOfHIVInfection(), questionnaireResponse);
+        }
         if (isQuestionnaireResponse) {
             questionnaireResponse = questionnaireResponseConverter.createBasicQuestionnaireResponse(questionnaireResponse, requestDTO.getScreeningDateTime(), Constants.HIV);
             questionnaireResponseConverter.setReference(questionnaireResponse, patient, relatedPerson);

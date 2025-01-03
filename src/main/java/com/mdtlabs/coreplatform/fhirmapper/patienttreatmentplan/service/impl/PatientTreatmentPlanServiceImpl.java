@@ -138,12 +138,12 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
 
         if (isProvisonal) {
             if (Constants.FREQUENCY_MEDICAL_REVIEW.equals(frequency.getType())) {
-                Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration());
+                Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration(), null);
                 treatmentplan.setNextMedicalReviewDate(date);
                 createOrUpdateAppointment(frequency.getType(), date, treatmentplan.getMemberReference(), treatmentplan.getPatientReference(),
                     transactionBundle, treatmentplan.getProvenance());
             } else if (!Objects.isNull(frequency.getPeriod()) && !Objects.isNull(frequency.getDuration())){
-                Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration());
+                Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration(), null);
                 if (Constants.FREQUENCY_BP_CHECK.equals(frequency.getType())) {
                     treatmentplan.setNextBpAssessmentDate(date);
                 }
@@ -505,7 +505,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     /**
      * {@inheritDoc}
      */
-    public Date updateNextVisitDateForPatient(String memberReference,String patientReference, String assessmentType, CarePlan carePlan, ProvenanceDTO provenance) {
+    public Date updateNextVisitDateForPatient(String memberReference,String patientReference, String assessmentType, CarePlan carePlan, ProvenanceDTO provenance, Date assessmentDate) {
         String period = null;
         Integer duration = null;
         Timing timing = null;
@@ -520,7 +520,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             }
         }
         if (!Objects.isNull(period) && !Objects.isNull(duration)) {
-            visitDate = DateUtil.getTreatmentPlanFollowupDate(period, duration);
+            visitDate = DateUtil.getTreatmentPlanFollowupDate(period, duration, assessmentDate);
             createOrUpdateAppointment(assessmentType, visitDate, memberReference, patientReference, null, provenance);
         }
         return visitDate;

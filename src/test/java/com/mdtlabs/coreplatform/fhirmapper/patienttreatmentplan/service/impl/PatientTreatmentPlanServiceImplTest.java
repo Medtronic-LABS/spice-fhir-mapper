@@ -249,6 +249,6 @@ class PatientTreatmentPlanServiceImplTest {
 
         //then
         Date response = patientTreatmentPlanService.updateNextVisitDateForPatient(memberReference, patientReference,
-                assessmentType, carePlan, provenance);
+                assessmentType, carePlan, provenance, null);
     }
 }

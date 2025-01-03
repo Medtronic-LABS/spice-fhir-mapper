@@ -2099,13 +2099,13 @@ public class AssessmentServiceImpl implements AssessmentService {
         TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
         if (!Objects.isNull(patientTreatmentPlan)) {
             if (!Objects.isNull(assessmentDto.getBpLog())) {
-                Date nextBpDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BP_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+                Date nextBpDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BP_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance(), assessmentDto.getAssessmentTakenOn());
                 treatmentPlanDTO.setNextBpAssessmentDate(nextBpDate);
             }
             if (!Objects.isNull(assessmentDto.getGlucoseLog())
                     && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())
                     || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c()))) {
-                Date nextBgDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance());
+                Date nextBgDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance(), assessmentDto.getAssessmentTakenOn());
                 treatmentPlanDTO.setNextBgAssessmentDate(nextBgDate);
             }
         } else if (Constants.ASSESSMENT.equals(assessmentDto.getType()) && StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel())) {

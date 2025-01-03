@@ -210,6 +210,7 @@ public class IntensificationAlgorithm {
         requestDTO.setMemberId(memberId);
         requestDTO.setSkip(Constants.ZERO);
         requestDTO.setLimit(Constants.THREE);
+        requestDTO.setSortOrder(Constants.MINUS_ONE);
        return glucoseLogService.getPatientGlucoseLogs(requestDTO);
     }
 

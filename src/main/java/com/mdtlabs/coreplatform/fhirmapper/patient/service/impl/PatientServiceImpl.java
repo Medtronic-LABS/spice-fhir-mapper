@@ -1904,7 +1904,7 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public Map<String, PatientDetailsDTO> listNcdPatients(PatientRequestDTO requestDTO) {
-        String url = constructPatientSearchURL(requestDTO);
+        String url = constructSearch(requestDTO);
         if (!(Constants.ZERO == requestDTO.getLimit() && Constants.ZERO == requestDTO.getSkip())) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
                     requestDTO.getLimit(), requestDTO.getSkip()));
@@ -1931,6 +1931,29 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         return patientDetails;
+    }
+
+    private String constructSearch(PatientRequestDTO requestDTO) {
+        String url = StringUtil.concatString(ResourceType.Patient.toString(), Constants.QUESTION_MARK,
+                String.format(Constants.ID_WHERE, requestDTO.getId()));
+        url = StringUtil.concatString(url, Constants.AND);
+        if (Objects.nonNull(requestDTO.getSearchText()) && !requestDTO.getSearchText().isEmpty()) {
+            if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
+                Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
+                url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE,
+                        Constants.PARAMQUALIFIER_STRING_CONTAINS);
+            } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
+                Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
+                url = StringUtil.concatString(url, Constants.SP_NAME_NATIONAL_ID,
+                        Constants.PARAMQUALIFIER_STRING_CONTAINS);
+            } else {
+                url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID,
+                        Constants.PARAMQUALIFIER_STRING_CONTAINS);
+            }
+            url = StringUtil.concatString(url, Constants.EQUAL_SYMBOL, Constants.SEARCH_TEXT_FILL_UP);
+            url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());
+        }
+        return url;
     }
 
     /**

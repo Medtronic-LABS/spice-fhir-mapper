@@ -146,14 +146,6 @@ public class ScreeningServiceImpl implements ScreeningService {
         organization.setId(String.valueOf(request.getSiteId()));
         Patient patient = null;
         RelatedPerson relatedPerson = null;
-        BioDataDTO bioDataDTO = null;
-        RelatedPerson duplicateCheckResponse = checkDuplicateNudge(request.getBioData(), request.getCountryId());
-        if (Objects.nonNull(duplicateCheckResponse)) {
-            bioDataDTO = new BioDataDTO();
-            setValidatePatientResponse(duplicateCheckResponse, bioDataDTO);
-            bioDataDTO.setDuplicatePatient(Boolean.TRUE);
-            return bioDataDTO;
-        }
         String identifier = request.getBioData().getIdentityValue();
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
                 FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + identifier ,

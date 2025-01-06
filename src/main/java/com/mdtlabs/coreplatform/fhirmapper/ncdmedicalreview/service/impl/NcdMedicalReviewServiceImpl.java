@@ -893,7 +893,9 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
                     if (resource.getResource() instanceof DiagnosticReport) {
                         DiagnosticReport diagnosticReport = (DiagnosticReport) resource.getResource();
-                        response.getInvestigations().add(diagnosticReport.getCode().getText());
+                        if (diagnosticReport.hasStatus() && !Objects.equals(DiagnosticReport.DiagnosticReportStatus.CANCELLED, diagnosticReport.getStatus())) {
+                            response.getInvestigations().add(diagnosticReport.getCode().getText());
+                        }
                     }
                 });
             }

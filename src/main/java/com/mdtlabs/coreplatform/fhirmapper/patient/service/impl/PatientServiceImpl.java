@@ -2020,8 +2020,9 @@ public class PatientServiceImpl implements PatientService {
         url = getUrlBySearchType(url, requestDTO);
         if (Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType())) {
             url = StringUtil.concatString(url, Constants.AND,
-                    Constants.SP_PATIENT_STATUS, Constants.COLON, Constants.NOT,
-                    Constants.EQUAL_SYMBOL, Constants.ENROLLED);
+                    Constants.SP_PATIENT_STATUS,
+                    Constants.EQUAL_SYMBOL, FhirConstants.SCREENED, Constants.COMMA,
+            FhirConstants.ASSESSED, Constants.COMMA, FhirConstants.MEDICAL_REVIEWED);
         } else if (Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(requestDTO.getType())) {
             url = constructUrlForNutrition(url);
         } else if (Constants.INVESTIGATION.equalsIgnoreCase(requestDTO.getType())) {

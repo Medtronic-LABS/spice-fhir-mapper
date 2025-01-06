@@ -1049,6 +1049,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OBSERVATION_CURRENT_MEDICATION = "currentMedication";
     public static final String OBSERVATION_PATIENT_SYMPTOM = "patientSymptom";
     public static final String WORD_SPACE_REGEX = "([a-z])([A-Z])";
+    public static final String ENCOUNTER_TYPE_MENTAL_HEALTH = "mentalhealth";
 
     private Constants() {
 

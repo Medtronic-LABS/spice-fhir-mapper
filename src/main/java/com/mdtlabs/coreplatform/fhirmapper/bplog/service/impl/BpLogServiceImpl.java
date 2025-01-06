@@ -100,9 +100,15 @@ public class BpLogServiceImpl implements BpLogService {
      */
     private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO patientBpLogRequestData) {
         if (Constants.ZERO == patientBpLogRequestData.getSkip() && !patientBpLogs.getBpLogList().isEmpty()) {
+            BpLogDTO bpLogList = null;
+            if (patientBpLogRequestData.getSortOrder().equals(Constants.ONE)) {
+                bpLogList = patientBpLogs.getBpLogList().getLast();
+            } else {
+                bpLogList = patientBpLogs.getBpLogList().getFirst();
+            }
             Bundle bundle = restApiUtil.getBatchRequest(
-                    constructBpLogSymptomObservationUrl(patientBpLogs.getBpLogList().getFirst()));
-            patientBpLogs.setLatestBpLog(patientBpLogs.getBpLogList().getFirst());
+                    constructBpLogSymptomObservationUrl(bpLogList));
+            patientBpLogs.setLatestBpLog(bpLogList);
             patientBpLogs.getLatestBpLog().setSymptoms(symptomConverter.getSymptomListByBundle(bundle));
         }
     }

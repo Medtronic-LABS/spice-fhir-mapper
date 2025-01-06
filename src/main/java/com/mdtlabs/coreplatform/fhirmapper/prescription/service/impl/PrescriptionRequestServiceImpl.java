@@ -1040,7 +1040,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                 if (medicationRequest.hasDispenseRequest() && medicationRequest.getDispenseRequest()
                         .hasValidityPeriod()) {
                     Date endDate = medicationRequest.getDispenseRequest().getValidityPeriod().getEnd();
-                    if (endDate != null && endDate.before(new Date())) {
+                    if (endDate != null && (endDate.before(new Date()) || endDate.equals(new Date()))) {
                         count++;
                     }
                 }

@@ -101,6 +101,8 @@ public class MentalHealthServiceImpl implements MentalHealthService {
             } else {
                 encounter = encounterConverter.createEncounter(patient, relatedPerson, null, null,
                         mentalHealth.getAssessmentTakenOn());
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                        .setValue(Constants.ENCOUNTER_TYPE_MENTAL_HEALTH);
                 commonConverter.setEncounterDetailsInBundle(bundle, encounter, FhirConstants.ENCOUNTER_IDENTIFIER_URL, mentalHealth.getEncounter().getProvenance());
             }
             Map<String, QuestionnaireResponse> questionnaireResponses = createQuestionnaireResponse(mentalHealth,

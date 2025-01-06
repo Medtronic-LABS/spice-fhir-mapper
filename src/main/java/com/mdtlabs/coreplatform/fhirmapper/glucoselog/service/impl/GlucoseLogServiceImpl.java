@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Observation;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -127,8 +128,14 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                                             RequestDTO patientGlucoseLogRequestData) {
         if (Constants.ZERO == patientGlucoseLogRequestData.getSkip()
                 && !patientGlucoseLogs.getGlucoseLogList().isEmpty()) {
+            GlucoseLogDTO glucoseLogDTO = null;
+            if (patientGlucoseLogRequestData.getSortOrder().equals(Constants.ONE)) {
+                glucoseLogDTO = patientGlucoseLogs.getGlucoseLogList().getLast();
+            } else {
+                glucoseLogDTO = patientGlucoseLogs.getGlucoseLogList().getFirst();
+            }
             Bundle bundle = restApiUtil.getBatchRequest(
-                    constructGlucoseLogSymptomObservationUrl(patientGlucoseLogs.getGlucoseLogList().getFirst(), patientGlucoseLogRequestData.getMemberId()));
+                    constructGlucoseLogSymptomObservationUrl(glucoseLogDTO, patientGlucoseLogRequestData.getMemberId()));
             patientGlucoseLogs.setLatestGlucoseLog(setLatestGlucoseLog(patientGlucoseLogs.getGlucoseLogList()));
             patientGlucoseLogs.getLatestGlucoseLog().setSymptoms(symptomConverter.getSymptomListByBundle(bundle));
         }

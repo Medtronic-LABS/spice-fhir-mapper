@@ -2039,8 +2039,10 @@ public class PatientServiceImpl implements PatientService {
                 } else if (Objects.nonNull(requestDTO.getFilter())
                         && Constants.NOT_ENROLLED.equalsIgnoreCase(requestDTO.getFilter().getEnrollmentStatus())) {
                     url = StringUtil.concatString(url, Constants.AND,
-                            Constants.SP_PATIENT_STATUS, Constants.COLON, Constants.NOT,
-                            Constants.EQUAL_SYMBOL, Constants.ENROLLED);
+                            Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
+                            FhirConstants.SCREENED, Constants.COMMA,
+                            FhirConstants.ASSESSED, Constants.COMMA,
+                            FhirConstants.MEDICAL_REVIEWED);
                 }
             }
             if (Objects.nonNull(requestDTO.getFilter())) {
@@ -2175,38 +2177,48 @@ public class PatientServiceImpl implements PatientService {
         if (Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(requestDTO.getType())) {
             url = constructUrlForNutrition(url);
         } else if (Constants.INVESTIGATION.equalsIgnoreCase(requestDTO.getType())) {
-            url = constructUrlForInvestigation(url);
             if (Objects.nonNull(requestDTO.getFilter())
                     && Objects.nonNull(requestDTO.getFilter().getLabTestReferredOn())) {
                 Map<String, String> datesForFilter = getDatesFilter(requestDTO.getFilter(), new HashMap<>());
                 url = StringUtil.concatString(url,
                         Constants.AND,
-                        DiagnosticReport.SP_ISSUED,
-                        Constants.EQUAL_SYMBOL,
+                        Constants.PARAM_HAS, Constants.COLON,
+                        ResourceType.DiagnosticReport.toString(), Constants.COLON,
+                        DiagnosticReport.SP_PATIENT, Constants.COLON,
+                        Constants.SP_REGISTERED_ISSUED, Constants.EQUAL_SYMBOL,
                         SearchComparator.GE.toCode(),
                         datesForFilter.get(Constants.LAB_TEST_REFERRED_START_DATE),
                         Constants.AND,
-                        DiagnosticReport.SP_ISSUED,
-                        Constants.EQUAL_SYMBOL,
+                        Constants.PARAM_HAS, Constants.COLON,
+                        ResourceType.DiagnosticReport.toString(), Constants.COLON,
+                        DiagnosticReport.SP_PATIENT, Constants.COLON,
+                        Constants.SP_REGISTERED_ISSUED, Constants.EQUAL_SYMBOL,
                         SearchComparator.LE.toCode(),
                         datesForFilter.get(Constants.LAB_TEST_REFERRED_END_DATE));
+            } else {
+                url = constructUrlForInvestigation(url);
             }
         } else if (Constants.DISPENSE.equalsIgnoreCase(requestDTO.getType())) {
-            url = constructUrlForDispense(url);
             if (Objects.nonNull(requestDTO.getFilter())
                     && Objects.nonNull(requestDTO.getFilter().getPrescriptionReferredOn())) {
                 Map<String, String> datesForFilter = getDatesFilter(requestDTO.getFilter(), new HashMap<>());
                 url = StringUtil.concatString(url,
                         Constants.AND,
-                        MedicationRequest.SP_AUTHOREDON,
-                        Constants.EQUAL_SYMBOL,
+                        Constants.PARAM_HAS, Constants.COLON,
+                        ResourceType.MedicationRequest.toString(), Constants.COLON,
+                        MedicationRequest.SP_PATIENT, Constants.COLON,
+                        Constants.SP_ACTIVE_AUTHORED_ON, Constants.EQUAL_SYMBOL,
                         SearchComparator.GE.toCode(),
                         datesForFilter.get(Constants.PRESCRIPTION_REFERRED_START_DATE),
                         Constants.AND,
-                        MedicationRequest.SP_AUTHOREDON,
-                        Constants.EQUAL_SYMBOL,
+                        Constants.PARAM_HAS, Constants.COLON,
+                        ResourceType.MedicationRequest.toString(), Constants.COLON,
+                        MedicationRequest.SP_PATIENT, Constants.COLON,
+                        Constants.SP_ACTIVE_AUTHORED_ON, Constants.EQUAL_SYMBOL,
                         SearchComparator.LE.toCode(),
                         datesForFilter.get(Constants.PRESCRIPTION_REFERRED_END_DATE));
+            } else {
+                url = constructUrlForDispense(url);
             }
         }
         if (Objects.nonNull(requestDTO.getFilter())) {
@@ -2224,17 +2236,12 @@ public class PatientServiceImpl implements PatientService {
      * @return the modified URL as a String
      */
     private String constructUrlForNutrition(String url) {
-        url = url.replace(ResourceType.Patient.toString(), ResourceType.Observation.toString());
-        url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Observation.toString());
-        url = replaceSearchParams(url);
         url = StringUtil.concatString(url, Constants.AND,
-                Constants.IDENTIFIER, Constants.EQUAL_SYMBOL,
-                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
-                Constants.OBSERVATION_NUTRITION_LIFESTYLE, Constants.AND,
-                Observation.SP_STATUS, Constants.EQUAL_SYMBOL,
-                Observation.ObservationStatus.REGISTERED.toCode(), Constants.AND,
-                Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL,
-                ResourceType.Observation.toString(), Constants.COLON, Observation.SP_PATIENT);
+                Constants.PARAM_HAS, Constants.COLON,
+                ResourceType.Observation.toString(), Constants.COLON,
+                Observation.SP_PATIENT, Constants.COLON,
+                Constants.SP_NUTRITION_LIFESTYLE_STATUS, Constants.EQUAL_SYMBOL,
+                Observation.ObservationStatus.REGISTERED.toCode());
         return url;
     }
 
@@ -2247,15 +2254,12 @@ public class PatientServiceImpl implements PatientService {
      * @return the modified URL as a String
      */
     private String constructUrlForDispense(String url) {
-        url = url.replace(ResourceType.Patient.toString(), ResourceType.MedicationRequest.toString());
-        url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.MedicationRequest.toString());
-        url = replaceSearchParams(url);
         url = StringUtil.concatString(url, Constants.AND,
+                Constants.PARAM_HAS, Constants.COLON,
+                ResourceType.MedicationRequest.toString(), Constants.COLON,
+                MedicationRequest.SP_PATIENT, Constants.COLON,
                 MedicationRequest.SP_STATUS, Constants.EQUAL_SYMBOL,
-                MedicationRequest.MedicationRequestStatus.ACTIVE.toCode(),
-                Constants.AND,
-                Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL,
-                ResourceType.MedicationRequest.toString(), Constants.COLON, MedicationRequest.SP_PATIENT);
+                MedicationRequest.MedicationRequestStatus.ACTIVE.toCode());
         return url;
     }
 
@@ -2268,15 +2272,13 @@ public class PatientServiceImpl implements PatientService {
      * @return the modified URL as a String
      */
     private String constructUrlForInvestigation(String url) {
-        url = url.replace(ResourceType.Patient.toString(), ResourceType.DiagnosticReport.toString());
-        url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.DiagnosticReport.toString());
-        url = replaceSearchParams(url);
         url = url.replace(Constants.SP_RELATED_PERSON, DiagnosticReport.SP_PATIENT);
         url = StringUtil.concatString(url, Constants.AND,
+                Constants.PARAM_HAS, Constants.COLON,
+                ResourceType.DiagnosticReport.toString(), Constants.COLON,
+                DiagnosticReport.SP_PATIENT, Constants.COLON,
                 DiagnosticReport.SP_STATUS, Constants.EQUAL_SYMBOL,
-                DiagnosticReport.DiagnosticReportStatus.REGISTERED.toCode(), Constants.AND,
-                Constants.PARAM_INCLUDE, Constants.EQUAL_SYMBOL,
-                ResourceType.DiagnosticReport.toString(), Constants.COLON, DiagnosticReport.SP_PATIENT);
+                DiagnosticReport.DiagnosticReportStatus.REGISTERED.toCode());
         return url;
     }
 
@@ -2294,8 +2296,10 @@ public class PatientServiceImpl implements PatientService {
                     StringUtil.concatString(Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
                             Constants.ENROLLED, Constants.AND, Patient.SP_ORGANIZATION));
         } else if (Constants.NOT_ENROLLED.equalsIgnoreCase(patientRequestDTO.getFilter().getEnrollmentStatus())) {
-            url = url.concat(StringUtil.concatString(Constants.AND, Constants.SP_PATIENT_STATUS, Constants.COLON,
-                    Constants.NOT, Constants.EQUAL_SYMBOL, Constants.ENROLLED));
+            url = url.concat(StringUtil.concatString(Constants.AND, Constants.SP_PATIENT_STATUS, Constants.EQUAL_SYMBOL,
+                    FhirConstants.SCREENED, Constants.COMMA,
+                    FhirConstants.ASSESSED, Constants.COMMA,
+                    FhirConstants.MEDICAL_REVIEWED));
         }
         if (Boolean.TRUE.equals(patientRequestDTO.getFilter().getIsRedRiskPatient())) {
             url = url.concat(Constants.FILTER_RED_RISK);
@@ -2334,8 +2338,13 @@ public class PatientServiceImpl implements PatientService {
             url =
                     url.replace(Constants.AND, StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
                             Constants.PERIOD)).replace(Constants.QUESTION_MARK,
-                            "?patient.");
+                            StringUtil.concatString(Constants.QUESTION_MARK,
+                                    RelatedPerson.SP_PATIENT,
+                                    Constants.PERIOD));
             url = url.concat(Constants.INCLUDE_OBSERVATION_PATIENT);
+            url = StringUtil.concatString(url, Constants.AND, Observation.SP_IDENTIFIER, Constants.EQUAL_SYMBOL,
+                    FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                    Constants.OBSERVATION_VITAL_SIGNS);
             url = url.concat(Constants.SORT_HIGH_LOW_BG);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsHighLowBp())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.Observation.toString());
@@ -2345,6 +2354,9 @@ public class PatientServiceImpl implements PatientService {
                     RelatedPerson.SP_PATIENT,
                     Constants.PERIOD));
             url = url.concat(Constants.INCLUDE_OBSERVATION_PATIENT);
+            url = StringUtil.concatString(url, Constants.AND, Observation.SP_IDENTIFIER, Constants.EQUAL_SYMBOL,
+                    FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                    Constants.OBSERVATION_VITAL_SIGNS);
             url = url.concat(Constants.SORT_HIGH_LOW_BP);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsAssessmentDueDate())) {
             url = url.replace(ResourceType.Patient.toString(), ResourceType.Appointment.toString());
@@ -2372,13 +2384,7 @@ public class PatientServiceImpl implements PatientService {
             url = url.concat(Constants.INCLUDE_APPOINTMENT_PATIENT);
             url = url.concat(Constants.SORT_MEDICAL_REVIEW_DATE);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsRedRisk())) {
-            if (Constants.INVESTIGATION.equalsIgnoreCase(patientRequestDTO.getType())
-                    || Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(patientRequestDTO.getType())
-                    || Constants.DISPENSE.equalsIgnoreCase(patientRequestDTO.getType())) {
-                url = url.concat(Constants.SORT_RED_RISK_PATIENT_LINK);
-            } else {
-                url = url.concat(Constants.SORT_RED_RISK);
-            }
+            url = url.concat(Constants.SORT_RED_RISK);
         }
         return url;
     }

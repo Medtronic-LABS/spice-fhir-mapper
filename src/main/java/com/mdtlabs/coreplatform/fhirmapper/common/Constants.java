@@ -792,6 +792,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_PATIENT_REFERRED = "is-patient-referred";
     public static final String SP_LIST_PATIENT_REGISTRATION = "list-patient-type-registration";
     public static final String SP_ORGANIZATION = "organization";
+    public static final String SP_NUTRITION_LIFESTYLE_STATUS = "nutrition-lifestyle-status";
+    public static final String SP_REGISTERED_ISSUED = "registered-issued";
+    public static final String SP_ACTIVE_AUTHORED_ON = "active-authored-on";
     public static final String FILTER_RED_RISK = "&risk-level=High";
     public static final String FILTER_CVD_RISK_LEVEL = "&_has:Observation:patient:cvd-risk=";
     public static final String FILTER_ASSESSMENT_DATE = "&_has:Appointment:patient:next-bp-assessment-date=";

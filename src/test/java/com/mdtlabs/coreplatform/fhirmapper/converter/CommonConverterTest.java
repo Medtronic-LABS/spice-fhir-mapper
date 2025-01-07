@@ -140,7 +140,7 @@ class CommonConverterTest {
 
         // when
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
-        observation = commonConverter.createRegularSmokerObservation(new Date());
+        observation = commonConverter.createRegularSmokerObservation(true, new Date());
 
         // Assertions
         Assertions.assertNotNull(observation);
@@ -152,7 +152,7 @@ class CommonConverterTest {
 
         // when
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
-        observation = commonConverter.createRegularSmokerObservation(null);
+        observation = commonConverter.createRegularSmokerObservation(false,null);
 
         // Assertions
         Assertions.assertNotNull(observation);

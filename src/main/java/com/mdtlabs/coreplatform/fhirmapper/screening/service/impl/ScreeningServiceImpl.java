@@ -811,12 +811,10 @@ public class ScreeningServiceImpl implements ScreeningService {
     private Observation createRegularSmokerObservation(ScreeningLogRequestDTO requestDTO,
                                                        Encounter encounter, Organization organization) {
         Observation observation = null;
-        if (Boolean.TRUE.equals(requestDTO.getBioMetrics().getIsRegularSmoker())) {
-            observation = commonConverter.createRegularSmokerObservation(requestDTO.getScreeningDateTime());
-            commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
-            commonConverter.setObservationText(observation, FhirConstants.REGULAR_SMOKER);
-        }
-        return  observation;
+        observation = commonConverter.createRegularSmokerObservation(requestDTO.getBioMetrics().getIsRegularSmoker(), requestDTO.getScreeningDateTime());
+        commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+        commonConverter.setObservationText(observation, FhirConstants.REGULAR_SMOKER);
+        return observation;
     }
 
     /**

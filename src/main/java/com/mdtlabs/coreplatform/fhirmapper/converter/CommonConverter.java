@@ -17,6 +17,7 @@ import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Address.AddressUse;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Attachment;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -191,13 +192,16 @@ public class CommonConverter {
      *
      * @return Converted FHIR Observation entity.
      */
-    public Observation createRegularSmokerObservation(Date date) {
+    public Observation createRegularSmokerObservation(Boolean isRegularSmoker, Date date) {
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).
                 setValue(Constants.OBSERVATION_REGULAR_SMOKER);
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.REGULAR_SMOKER_KEY));
-
+        observation.getValueCodeableConcept().addCoding()
+                .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
+                .setCode((isRegularSmoker ? Constants.YES_CODE : Constants.NO_CODE))
+                .setDisplay(isRegularSmoker ? Constants.YES : Constants.NO);
         if (Objects.nonNull(date)) {
             observation.setEffective(new DateTimeType(date));
         } else {

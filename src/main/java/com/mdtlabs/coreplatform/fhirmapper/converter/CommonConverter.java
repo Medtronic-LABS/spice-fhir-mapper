@@ -1392,7 +1392,7 @@ public class CommonConverter {
      */
     public Condition getConfirmDiagnosis(String patientId, String type) {
         AtomicReference<Condition> confirmedNCDCondition = new AtomicReference<>();
-        String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientId, type);
+        String url = String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER, patientId, type);
         Bundle resultBundle = restApiUtil.getBatchRequest(url);
         resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Condition)

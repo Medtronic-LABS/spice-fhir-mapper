@@ -630,7 +630,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         if (Objects.nonNull(confirmDiagnosisDTO.getDiagnosisNotes())) {
             diagnosisMap.put(Constants.OTHER, null);
         }
+        List<String> requestDiagnosis = new ArrayList<>();
         for (DiagnosisDTO diagnosis : confirmDiagnosisDTO.getConfirmDiagnosis()) {
+            requestDiagnosis.add(diagnosis.getType());
             diagnosisCategories = getDiagnosisCategoryByValue(diagnosis, diagnosisMap);
             if (diagnosis.getType().equals(Constants.OTHER)) {
                 diagnosisCategories.put(Constants.OTHER, List.of(Constants.OTHER_LOWER_CASE));
@@ -655,6 +657,15 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                             confirmDiagnosisDTO.getProvenanceDTO());
                 }
         );
+        if(!requestDiagnosis.contains(Constants.HIV.toUpperCase())) {
+            Condition condition = commonConverter.getConfirmDiagnosis(confirmDiagnosisDTO.getPatientReference(), Constants.HIV.toUpperCase());
+            if(Objects.nonNull(condition)) {
+                condition.setVerificationStatus(fhirUtils.setCodes(Constants.UNCONFIRMED));
+                commonConverter.setConditionInBundle(bundle, condition,
+                        FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(uuid.get()), Objects.nonNull(condition),
+                        confirmDiagnosisDTO.getProvenanceDTO());
+            }
+        }
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
     }
 

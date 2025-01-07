@@ -825,6 +825,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String INITIAL_REVIEWED = "initialReviewed";
 
     public static final String CONFIRMED = "confirmed";
+    public static final String UNCONFIRMED = "unconfirmed";
     public static final String PROVISIONAL = "provisional";
     public static final String SUBSTANCE_DISORDER = "Substance Disorder";
     public static final String PREGNANCY_TYPE = "Pregnancy";

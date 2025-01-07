@@ -305,7 +305,7 @@ class NcdMedicalReviewServiceImplTest {
                 ncdMedicalReviewDTO.getMemberReference(),
                 ncdMedicalReviewDTO.getPatientReference(),
                 null,
-                ncdMedicalReviewDTO.getProvenance()
+                ncdMedicalReviewDTO.getProvenance(), Boolean.FALSE
         );
         assertEquals(nextVisitDate, ncdMedicalReviewDTO.getNextMedicalReviewDate());
     }

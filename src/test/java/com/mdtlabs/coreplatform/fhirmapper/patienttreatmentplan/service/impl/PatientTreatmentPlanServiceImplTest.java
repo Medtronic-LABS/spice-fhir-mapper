@@ -181,7 +181,7 @@ class PatientTreatmentPlanServiceImplTest {
 
         //then
         patientTreatmentPlanService.createOrUpdateAppointment(assessmentType, nextVisitDate,
-                memberRef, patientRef, transactionBundle, provenance);
+                memberRef, patientRef, transactionBundle, provenance, Boolean.TRUE);
     }
 
     @Test
@@ -196,7 +196,7 @@ class PatientTreatmentPlanServiceImplTest {
 
         //then
         patientTreatmentPlanService.createOrUpdateAppointment(assessmentType, nextVisitDate, memberRef,
-                patientRef, transactionBundle, provenance);
+                patientRef, transactionBundle, provenance, Boolean.FALSE);
     }
 
     @Test

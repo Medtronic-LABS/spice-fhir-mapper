@@ -838,7 +838,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 ncdMedicalReviewDTO.getMemberReference(),
                 ncdMedicalReviewDTO.getPatientReference(),
                 null,
-                ncdMedicalReviewDTO.getProvenance());
+                ncdMedicalReviewDTO.getProvenance(), Boolean.FALSE);
 
     }
 

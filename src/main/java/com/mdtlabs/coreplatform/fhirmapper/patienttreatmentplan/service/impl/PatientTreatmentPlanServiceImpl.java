@@ -141,7 +141,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                 Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration(), null);
                 treatmentplan.setNextMedicalReviewDate(date);
                 createOrUpdateAppointment(frequency.getType(), date, treatmentplan.getMemberReference(), treatmentplan.getPatientReference(),
-                    transactionBundle, treatmentplan.getProvenance());
+                    transactionBundle, treatmentplan.getProvenance(), Boolean.TRUE);
             } else if (!Objects.isNull(frequency.getPeriod()) && !Objects.isNull(frequency.getDuration())){
                 Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration(), null);
                 if (Constants.FREQUENCY_BP_CHECK.equals(frequency.getType())) {
@@ -413,7 +413,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                                           String memberRef,
                                           String patientRef,
                                           Bundle transactionBundle,
-                                          ProvenanceDTO provenance) {
+                                          ProvenanceDTO provenance, boolean isProvisional) {
         boolean isBundleSave = false;        
         if (Objects.isNull(transactionBundle)) {
             transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
@@ -423,7 +423,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                 Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType), memberRef));
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
             createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType), nextVisitDate, memberRef, patientRef, transactionBundle, provenance);
-        } else {
+        } else if (!isProvisional) {
             Appointment appointment = null;
             for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
                 if (entry.getResource() instanceof Appointment) {
@@ -521,7 +521,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         }
         if (!Objects.isNull(period) && !Objects.isNull(duration)) {
             visitDate = DateUtil.getTreatmentPlanFollowupDate(period, duration, assessmentDate);
-            createOrUpdateAppointment(assessmentType, visitDate, memberReference, patientReference, null, provenance);
+            createOrUpdateAppointment(assessmentType, visitDate, memberReference, patientReference, null, provenance, Boolean.FALSE);
         }
         return visitDate;
     }

@@ -57,7 +57,7 @@ public interface PatientTreatmentPlanService {
 	 * @param provenance The provenance information for the appointment.
 	 */
 	void createOrUpdateAppointment(String assessmentType, Date nextVisitDate, String memberRef, String patientRef,
-			Bundle transactionBundle, ProvenanceDTO provenance);
+			Bundle transactionBundle, ProvenanceDTO provenance, boolean isProvisional);
 
 
 	/**

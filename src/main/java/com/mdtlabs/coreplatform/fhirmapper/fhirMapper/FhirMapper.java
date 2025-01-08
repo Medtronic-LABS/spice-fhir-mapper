@@ -17,6 +17,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Dosage;
@@ -301,7 +302,7 @@ public class FhirMapper {
         }
 
         setPregnancyStatus(member.getIsPregnant(), relatedPerson);
-
+        setGeoLocation(member, relatedPerson);
         return relatedPerson;
     }
 
@@ -360,6 +361,57 @@ public class FhirMapper {
             extension.setValue(new StringType(value));
             resource.addExtension(extension);
         }
+    }
+
+    /**
+     * Method used to add the geolocation extension to related person from household member if not exist.
+     *
+     * @param member - carry the Household member dto values to set in extension.
+     * @param resource - Related Person resource to which the geolocation is to be set.
+     */
+    public void setGeoLocation(HouseholdMemberDTO member, RelatedPerson resource) {
+        // Find the geolocation extension
+        Extension geoLocationExtension = resource.getExtension().stream()
+                .filter(ext -> FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL.equals(ext.getUrl()))
+                .findFirst()
+                .orElse(null);
+
+        if (Objects.isNull(geoLocationExtension)) {
+            createGeoLocationExtension(resource, member);
+        }
+    }
+
+    /**
+     * Create geolocation extension and add the location extension.
+     *
+     * @param member - carry the Household member dto values to set in extension.
+     * @param resource - Related Person resource to which the geolocation is to be set.
+     */
+    public void createGeoLocationExtension(RelatedPerson resource, HouseholdMemberDTO member) {
+        // Create the geolocation extension
+        Extension geoLocationExtension = new Extension();
+        geoLocationExtension.setUrl(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL);
+
+        // Create and add latitude and longitude extensions in one step
+        geoLocationExtension.addExtension(createLocationExtension(Constants.LATITUDE, member.getLatitude()));
+        geoLocationExtension.addExtension(createLocationExtension(Constants.LONGITUDE, member.getLongitude()));
+
+        // Add the geolocation extension to the RelatedPerson resource
+        resource.addExtension(geoLocationExtension);
+    }
+
+    /**
+     * Create Location extension for the geolocation.
+     *
+     * @param url - Url to create the extension
+     * @param value - Value of the extension
+     * @return - Returns the location extension.
+     */
+    public Extension createLocationExtension(String url, Double value) {
+        Extension locationExtension = new Extension();
+        locationExtension.setUrl(url);
+        locationExtension.setValue(new DecimalType(value));
+        return locationExtension;
     }
 
     /**

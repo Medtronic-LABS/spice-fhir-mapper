@@ -49,6 +49,7 @@ public class FhirIdentifierConstants {
 
     //Extension URL
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");
+    public static final String GEOLOCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/geolocation";
 
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");
     public static final String IDENTITY_TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "identity-type");

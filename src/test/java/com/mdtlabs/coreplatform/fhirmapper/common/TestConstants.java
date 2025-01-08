@@ -91,4 +91,7 @@ public class TestConstants {
     public static final int INT_ONE = 1;
     public static final String SIGNATURE = "signature";
     public static final String PRESCRIPTION_DAYS_COMPLETED_COUNT = "prescriptionDaysCompletedCount";
+    public static final int INT_TWO = 2;
+    public static final String LATITUDE = "latitude";
+    public static final String LONGITUDE = "longitude";
 }

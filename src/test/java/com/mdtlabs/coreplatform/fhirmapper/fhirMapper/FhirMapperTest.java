@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
@@ -10,8 +11,10 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Dosage;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
@@ -259,4 +262,160 @@ class FhirMapperTest {
         Assertions.assertNotNull(response);
     }
 
+    @Test
+    void testSetGeoLocationWhenExtensionDoesNotExist() {
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        RelatedPerson resource = new RelatedPerson();
+        member.setLatitude(12.3456);
+        member.setLongitude(65.4321);
+
+        underTest.setGeoLocation(member, resource);
+
+        Assertions.assertEquals(TestConstants.INT_ONE, resource.getExtension().size());
+        Extension geoLocationExtension = resource.getExtension().getFirst();
+        Assertions.assertEquals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL, geoLocationExtension.getUrl());
+    }
+
+    @Test
+    void testSetGeoLocationWhenExtensionExists() {
+        // Arrange
+        RelatedPerson resource = new RelatedPerson();
+        Extension existingGeoLocation = new Extension();
+        existingGeoLocation.setUrl(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL);
+
+        resource.addExtension(existingGeoLocation);
+
+        Assertions.assertEquals(1, resource.getExtension().size());
+        Assertions.assertEquals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL, existingGeoLocation.getUrl());
+    }
+
+    @Test
+    public void testCreateGeoLocationExtension_ValidLatitudeLongitude() {
+        RelatedPerson resource = new RelatedPerson();
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setLatitude(37.7749);
+        member.setLongitude(-122.4194);
+
+        underTest.createGeoLocationExtension(resource, member);
+        Assertions.assertEquals(TestConstants.INT_ONE, resource.getExtension().size());
+
+        Extension geoLocationExtension = resource.getExtension().getFirst();
+        Assertions.assertEquals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL, geoLocationExtension.getUrl());
+        Assertions.assertEquals(TestConstants.INT_TWO, geoLocationExtension.getExtension().size());
+        assertGeoLocation(geoLocationExtension, 37.7749, -122.4194);
+    }
+
+
+    @Test
+    public void testCreateGeoLocationExtension_MaxLatitude() {
+        RelatedPerson resource = new RelatedPerson();
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setLatitude(90.0);
+        member.setLongitude(0.0);
+
+        underTest.createGeoLocationExtension(resource, member);
+
+        Assertions.assertEquals(TestConstants.INT_ONE, resource.getExtension().size());
+        Extension geoLocationExtension = resource.getExtension().getFirst();
+
+        Assertions.assertEquals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL, geoLocationExtension.getUrl());
+        Assertions.assertEquals(TestConstants.INT_TWO, geoLocationExtension.getExtension().size());
+
+        assertGeoLocation(geoLocationExtension, 90.0, 0.0);
+    }
+
+    @Test
+    public void testCreateGeoLocationExtension_MinLatitude() {
+        RelatedPerson resource = new RelatedPerson();
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setLatitude(-90.0);
+        member.setLongitude(0.0);
+
+        underTest.createGeoLocationExtension(resource, member);
+
+        Assertions.assertEquals(TestConstants.INT_ONE, resource.getExtension().size());
+        Extension geoLocationExtension = resource.getExtension().getFirst();
+        Assertions.assertEquals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL, geoLocationExtension.getUrl());
+        Assertions.assertEquals(TestConstants.INT_TWO, geoLocationExtension.getExtension().size());
+
+        assertGeoLocation(geoLocationExtension, -90, 0.0);
+    }
+
+    @Test
+    public void testCreateGeoLocationExtension_MaxLongitude() {
+        RelatedPerson resource = new RelatedPerson();
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setLatitude(0.0);
+        member.setLongitude(180.0);
+
+        underTest.createGeoLocationExtension(resource, member);
+
+        Assertions.assertEquals(TestConstants.INT_ONE, resource.getExtension().size());
+        Extension geoLocationExtension = resource.getExtension().getFirst();
+
+        Assertions.assertEquals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL, geoLocationExtension.getUrl());
+        Assertions.assertEquals(TestConstants.INT_TWO, geoLocationExtension.getExtension().size());
+
+        assertGeoLocation(geoLocationExtension, 0.0, 180);
+    }
+
+    @Test
+    public void testCreateGeoLocationExtension_MinLongitude() {
+        RelatedPerson resource = new RelatedPerson();
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setLatitude(0.0);
+        member.setLongitude(-180.0);
+
+        underTest.createGeoLocationExtension(resource, member);
+
+        Assertions.assertEquals(TestConstants.INT_ONE, resource.getExtension().size());
+
+        Extension geoLocationExtension = resource.getExtension().getFirst();
+
+        Assertions.assertEquals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL, geoLocationExtension.getUrl());
+
+        Assertions.assertEquals(TestConstants.INT_TWO, geoLocationExtension.getExtension().size());
+
+        assertGeoLocation(geoLocationExtension, 0.0, -180.0);
+    }
+
+    @Test
+    public void testCreateLocationExtension_ValidInputs() {
+        Extension result = underTest.createLocationExtension(TestConstants.LATITUDE, 12.34);
+        Assertions.assertEquals(TestConstants.LATITUDE, result.getUrl());
+
+        DecimalType actualLatitude = (DecimalType) result.getValue();
+        Assertions.assertEquals(new DecimalType(12.34).getValue(), actualLatitude.getValue());
+    }
+
+    @Test
+    public void testCreateLocationExtension_NullUrl() {
+        Extension result = underTest.createLocationExtension(null, 10.0);
+        Assertions.assertNull(result.getUrl());
+        DecimalType actualLatitude = (DecimalType) result.getValue();
+        Assertions.assertEquals(new DecimalType(10.0).getValue(), actualLatitude.getValue());
+    }
+
+    @Test
+    public void testCreateLocationExtension_EmptyStringUrl() {
+        Extension result = underTest.createLocationExtension(TestConstants.BLANK_STRING, 15.75);
+        Assertions.assertEquals(TestConstants.BLANK_STRING, result.getUrl());
+        DecimalType actualLatitude = (DecimalType) result.getValue();
+        Assertions.assertEquals(new DecimalType(15.75).getValue(), actualLatitude.getValue());
+    }
+
+    // Helper method for asserting.
+    private void assertGeoLocation(Extension geoLocationExtension, double expectedLatitudeValue, double expectedLongitudeValue) {
+        if (Objects.nonNull(expectedLatitudeValue)) {
+            Assertions.assertEquals(TestConstants.LATITUDE, geoLocationExtension.getExtension().getFirst().getUrl());
+            DecimalType actualLatitude = (DecimalType) geoLocationExtension.getExtension().getFirst().getValue();
+            Assertions.assertEquals(new DecimalType(expectedLatitudeValue).getValue(), actualLatitude.getValue());
+        }
+
+        if (Objects.nonNull(expectedLatitudeValue)) {
+            Assertions.assertEquals(TestConstants.LONGITUDE, geoLocationExtension.getExtension().get(1).getUrl());
+            DecimalType actualLongitude = (DecimalType) geoLocationExtension.getExtension().get(1).getValue();
+            Assertions.assertEquals(new DecimalType(expectedLongitudeValue).getValue(), actualLongitude.getValue());
+        }
+    }
 }

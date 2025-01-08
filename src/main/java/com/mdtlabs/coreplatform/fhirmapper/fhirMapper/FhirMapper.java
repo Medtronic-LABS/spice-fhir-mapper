@@ -724,6 +724,22 @@ public class FhirMapper {
                 }
             });
         }
+        if (!Objects.isNull(relatedPerson.getExtension()) && !relatedPerson.getExtension().isEmpty()) {
+            relatedPerson.getExtension().forEach(extension -> {
+                if (extension.getUrl().equals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL)) {
+                    extension.getExtension().forEach(locationExtension -> {
+                        if (locationExtension.getUrl().equals(Constants.LATITUDE)) {
+                            DecimalType latitude = (DecimalType) locationExtension.getValue();
+                            householdMemberDTO.setLatitude(latitude.getValue().doubleValue());
+                        }
+                        if (locationExtension.getUrl().equals(Constants.LONGITUDE)) {
+                            DecimalType longitude = (DecimalType) locationExtension.getValue();
+                            householdMemberDTO.setLongitude(longitude.getValue().doubleValue());
+                        }
+                    });
+                }
+            });
+        }
         setPregnancyExtension(relatedPerson, householdMemberDTO);
         return householdMemberDTO;
     }

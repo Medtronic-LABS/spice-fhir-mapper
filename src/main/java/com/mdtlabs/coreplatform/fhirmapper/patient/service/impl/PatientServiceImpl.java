@@ -2006,7 +2006,10 @@ public class PatientServiceImpl implements PatientService {
         String url = StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.QUESTION_MARK,
                 RelatedPerson.SP_ACTIVE, Constants.EQUAL_SYMBOL, String.valueOf(Boolean.TRUE));
         if (Objects.nonNull(requestDTO.getSiteId()) && (Constants.ASSESSMENT.equalsIgnoreCase(requestDTO.getType())
-                || Constants.MT_PATIENTS.equalsIgnoreCase(requestDTO.getType()))) {
+                || Constants.MT_PATIENTS.equalsIgnoreCase(requestDTO.getType())
+                || Constants.INVESTIGATION.equalsIgnoreCase(requestDTO.getType())
+                || Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(requestDTO.getType())
+                || Constants.DISPENSE.equalsIgnoreCase(requestDTO.getType()))) {
             url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
                     StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
                             Constants.VERTICAL_BAR, requestDTO.getSiteId())));
@@ -2274,6 +2277,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private String constructUrlForInvestigation(String url) {
         url = url.replace(Constants.SP_RELATED_PERSON, DiagnosticReport.SP_PATIENT);
+        url = url.replace(ResourceType.RelatedPerson.toString(), ResourceType.Patient.toString());
         url = StringUtil.concatString(url, Constants.AND,
                 Constants.PARAM_HAS, Constants.COLON,
                 ResourceType.DiagnosticReport.toString(), Constants.COLON,

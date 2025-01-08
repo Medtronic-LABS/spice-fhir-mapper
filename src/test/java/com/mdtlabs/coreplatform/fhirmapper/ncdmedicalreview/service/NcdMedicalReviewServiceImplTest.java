@@ -162,7 +162,6 @@ class NcdMedicalReviewServiceImplTest {
         NCDMedicalReviewDTO request = new NCDMedicalReviewDTO();
         request.setMemberReference("dsds");
 
-        System.out.println(bundle.isEmpty());
         when(restApiUtil.getBatchRequest(String.format("RelatedPerson?_id=%s&_include=RelatedPerson:patient",
                 request.getMemberReference()))).thenReturn(bundle);
         assertThrows(NullPointerException.class,()->{
@@ -175,7 +174,6 @@ class NcdMedicalReviewServiceImplTest {
     void createNcdMedicalReviewAndValidPatientAndRelatedPerson() {
 
         NCDMedicalReviewDTO request = TestDataProvider.getNCDMedicalReviewDTO();
-        System.out.println("request : "+request);
         Bundle bundle = new Bundle();
         Patient patient = TestDataProvider.getPatient();
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
@@ -191,7 +189,6 @@ class NcdMedicalReviewServiceImplTest {
         encounter.setId(String.valueOf(1212));
         when(encounterConverter.createEncounter(request.getPatientReference(), request.getMemberReference(), FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, request.getProvenance())).thenReturn(encounter);
-        System.out.println(encounter);
         Bundle bundle1 = new Bundle();
 //        when(restApiUtil.getBatchRequest(String.format("Condition?identifier=%s|&subject=Patient/%s", FhirConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, request.getPatientReference()))).thenReturn(bundle1);
         when(patientVisitService.updatePatientVisitStatus(any(),anyBoolean(),anyBoolean(),anyBoolean(),anyString())).thenReturn(encounter);
@@ -204,10 +201,8 @@ class NcdMedicalReviewServiceImplTest {
 
         when(restApiUtil.postBatchRequest(anyString(),any())).thenReturn(responseEntity);
 
-        System.out.println("request.getEncounterReference : " + request.getEncounterReference());
         Map<String, String> response = ncdMedicalReviewService.createNcdMedicalReview(request);
 
-        System.out.println("response :============= "+response);
 
         Assertions.assertNotNull(response);
         Assertions.assertTrue(response.containsKey("KEY_ENCOUNTER_REFERENCE"));

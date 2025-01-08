@@ -8,6 +8,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
@@ -109,6 +110,9 @@ public class EncounterConverter {
             if (!codeableConcept.getCoding().isEmpty()) {
                 classHistory.setClass_(codeableConcept.getCoding().get(0));
                 encounter.addClassHistory(classHistory);
+            } else {
+                encounter.addClassHistory(new Encounter.ClassHistoryComponent().setClass_(new Coding().setDisplay(type)));
+
             }
         }
    }

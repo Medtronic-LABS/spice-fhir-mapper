@@ -977,7 +977,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             return prescriptionHistoryDTO;
         }
         String prescribedHistoryUrl = String.format(Constants.GET_PRESCRIPTION_BY_PATIENT_AND_ENCOUNTER,
-                request.getPatientReference(), encounterId);
+                request.getPatientReference());
         Bundle prescribeHistoryBundle = restApiUtil.getBatchRequest(prescribedHistoryUrl);
         List<String> medicationIds = prescribeHistoryBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)

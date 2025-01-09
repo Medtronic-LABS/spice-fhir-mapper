@@ -142,7 +142,7 @@ public class SearchPersonDetailsConverter {
                                         Observation observation) {
         PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
 
-        if (Objects.nonNull(observation)) {
+        if (Objects.nonNull(observation) && Observation.ObservationStatus.PRELIMINARY.equals(observation.getStatus())) {
             pregnancyConverter.convertObservationToPregnancyDetails(pregnancyDetailsDTO, observation);
             patientDetailsDTO.setIsPregnant(pregnancyDetailsDTO.getIsPregnant());
             pregnancyDetailsDTO.setIsDangerSymptoms(patientDetailsDTO.getRedRiskPatient());

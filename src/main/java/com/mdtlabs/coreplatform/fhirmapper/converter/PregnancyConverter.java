@@ -276,35 +276,32 @@ public class PregnancyConverter {
      * @param observation the observation to convert to the pregnancy details
      */
     public void convertObservationToPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO, Observation observation) {
-        if (Observation.ObservationStatus.PRELIMINARY.equals(observation.getStatus())) {
-            for (Observation.ObservationComponentComponent observationComponentComponent : observation.getComponent()) {
-                switch (observationComponentComponent.getCode().getText()) {
-                    case MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY -> pregnancyDetailsDTO.setLastMenstrualPeriod(
-                            observationComponentComponent.getValueDateTimeType().getValue());
-                    case MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY -> pregnancyDetailsDTO.setEstimatedDeliveryDate(
-                            observationComponentComponent.getValueDateTimeType().getValue());
-                    case MetaCodeConstants.GRAVIDA_KEY -> pregnancyDetailsDTO.setGravida(
-                            observationComponentComponent.getValueStringType().getValue());
-                    case MetaCodeConstants.PARITY_KEY -> pregnancyDetailsDTO.setParity(
-                            observationComponentComponent.getValueStringType().getValue());
-                    case MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY -> pregnancyDetailsDTO.setNoOfFetus(
-                            observationComponentComponent.getValueStringType().getValue());
-                    case MetaCodeConstants.MATERNAL_OUTCOMES_KEY -> pregnancyDetailsDTO.setMaternalOutcomes(
-                            observationComponentComponent.getValueStringType().getValue());
-                    case MetaCodeConstants.NEONATAL_OUTCOMES_KEY -> pregnancyDetailsDTO.setNeonatalOutcomes(
-                            observationComponentComponent.getValueStringType().getValue());
-                    case MetaCodeConstants.ACTUAL_DELIVERY_DATE -> pregnancyDetailsDTO.setActualDeliveryDate(
-                            observationComponentComponent.getValueDateTimeType().getValue());
-                    case MetaCodeConstants.GESTATIONAL_AGE_KEY -> pregnancyDetailsDTO.setGestationalAge(
-                            observationComponentComponent.getValueStringType().getValue());
-                    case MetaCodeConstants.IS_ON_TREATMENT_KEY -> pregnancyDetailsDTO.setIsOnTreatment(
-                            Constants.YES.equals(observationComponentComponent.getValueCodeableConcept().getText()));
-                    case MetaCodeConstants.IS_PREGNANT_KEY -> pregnancyDetailsDTO.setIsPregnant(
-                            Constants.YES.equals(observationComponentComponent.getValueCodeableConcept().getText()));
-                    case MetaCodeConstants.IS_PREGNANT_RISK_KEY ->
-                            pregnancyDetailsDTO.setIsPregnancyRisk(
-                                    observationComponentComponent.getValueBooleanType().getValue());
-                }
+        for (Observation.ObservationComponentComponent observationComponentComponent : observation.getComponent()) {
+            switch (observationComponentComponent.getCode().getText()) {
+                case MetaCodeConstants.LAST_MENSTRUAL_PERIOD_DATE_KEY -> pregnancyDetailsDTO.setLastMenstrualPeriod(
+                        observationComponentComponent.getValueDateTimeType().getValue());
+                case MetaCodeConstants.ESTIMATED_DELIVERY_DATE_KEY -> pregnancyDetailsDTO.setEstimatedDeliveryDate(
+                        observationComponentComponent.getValueDateTimeType().getValue());
+                case MetaCodeConstants.GRAVIDA_KEY -> pregnancyDetailsDTO.setGravida(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.PARITY_KEY -> pregnancyDetailsDTO.setParity(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.PREGNANCY_FETUSES_NUMBER_KEY -> pregnancyDetailsDTO.setNoOfFetus(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.MATERNAL_OUTCOMES_KEY -> pregnancyDetailsDTO.setMaternalOutcomes(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.NEONATAL_OUTCOMES_KEY -> pregnancyDetailsDTO.setNeonatalOutcomes(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.ACTUAL_DELIVERY_DATE -> pregnancyDetailsDTO.setActualDeliveryDate(
+                        observationComponentComponent.getValueDateTimeType().getValue());
+                case MetaCodeConstants.GESTATIONAL_AGE_KEY -> pregnancyDetailsDTO.setGestationalAge(
+                        observationComponentComponent.getValueStringType().getValue());
+                case MetaCodeConstants.IS_ON_TREATMENT_KEY -> pregnancyDetailsDTO.setIsOnTreatment(
+                        Constants.YES.equals(observationComponentComponent.getValueCodeableConcept().getText()));
+                case MetaCodeConstants.IS_PREGNANT_KEY -> pregnancyDetailsDTO.setIsPregnant(
+                        Constants.YES.equals(observationComponentComponent.getValueCodeableConcept().getText()));
+                case MetaCodeConstants.IS_PREGNANT_RISK_KEY -> pregnancyDetailsDTO.setIsPregnancyRisk(
+                        observationComponentComponent.getValueBooleanType().getValue());
             }
         }
     }

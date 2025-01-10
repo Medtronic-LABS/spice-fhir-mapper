@@ -185,8 +185,10 @@ public class ScreeningServiceImpl implements ScreeningService {
         provenanceDTO.setOrganizationId(request.getSiteId().toString());
         provenanceDTO.setModifiedDate(request.getScreeningDateTime());
         Location location = createLocation(request, organization);
-        patient = createPatient(request, patient, organization);
-        relatedPerson = createRelatedPerson(request, patient, relatedPerson);
+        if (!isPatientEnrolled(patient)) {
+            patient = createPatient(request, patient, organization);
+            relatedPerson = createRelatedPerson(request, patient, relatedPerson);
+        }
         Encounter encounter = createEncounter(patient, relatedPerson, location, organization, request);
         ServiceRequest serviceRequest = createReferralTicket(request, patient, relatedPerson, encounter);
         List<ServiceRequest> serviceRequests = updateOldReferralTicket(request, patient);
@@ -271,6 +273,21 @@ public class ScreeningServiceImpl implements ScreeningService {
                     relatedPersonIdentifiers.stream().findFirst().get().getValue());
         }
         return request.getBioData();
+    }
+
+    /**
+     * Checks if the given patient is enrolled.
+     *
+     * @param patient The FHIR Patient entity to check.
+     * @return true if the patient is enrolled, false otherwise.
+     */
+    private boolean isPatientEnrolled(Patient patient) {
+        if (Objects.nonNull(patient)) {
+            return patient.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem()
+                    .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL) && identifier.getValue()
+                    .equals(FhirConstants.ENROLLED));
+        }
+        return false;
     }
 
     /**
@@ -448,10 +465,10 @@ public class ScreeningServiceImpl implements ScreeningService {
             }
             commonConverter.setPatientOrganization(patient, organization);
         }
-        if (Boolean.TRUE.equals(requestDTO.getIsReferAssessment())) {
+        if (Objects.nonNull(requestDTO.getIsReferAssessment())) {
             patient.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
-                    identifier.setValue(Constants.YES);
+                    identifier.setValue(Boolean.TRUE.equals(requestDTO.getIsReferAssessment()) ? Constants.YES : Constants.NO);
                 }
             });
         }

@@ -2125,6 +2125,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         assessmentDto.setNextBgAssessmentDate(treatmentPlanDTO.getNextBgAssessmentDate());
         assessmentDto.setNextBpAssessmentDate(treatmentPlanDTO.getNextBpAssessmentDate());
+        assessmentDto.setNextMedicalReviewDate(treatmentPlanDTO.getNextMedicalReviewDate());
         if (Objects.nonNull(response)) {
             assessmentDto.setTreatmentPlanResponse(convertToAssessmentTreatmentPlan(response));
         }

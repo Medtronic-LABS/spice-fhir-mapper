@@ -65,7 +65,7 @@ public class BpLogServiceImpl implements BpLogService {
     private PatientBpLogsDTO constructPatientBpLogDTO(RequestDTO patientBpLogRequestData, Bundle bundle) {
         PatientBpLogsDTO bpLogsDTO = new PatientBpLogsDTO();
         constructBpLogListDTO(bpLogsDTO, bundle);
-        setLatestBpLogSymptom(bpLogsDTO, patientBpLogRequestData);
+        setLatestBpLogSymptom(bpLogsDTO, patientBpLogRequestData, bundle);
         setTotalCount(bpLogsDTO, patientBpLogRequestData);
         bpLogsDTO.setLimit(patientBpLogRequestData.getLimit());
         bpLogsDTO.setSkip(patientBpLogRequestData.getSkip());
@@ -98,11 +98,21 @@ public class BpLogServiceImpl implements BpLogService {
      * @param patientBpLogs patient bp log information
      * @param patientBpLogRequestData RequestDTO  to retrieve patient bp log information.
      */
-    private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO patientBpLogRequestData) {
+    private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO patientBpLogRequestData, Bundle observationBundle) {
         if (Constants.ZERO == patientBpLogRequestData.getSkip() && !patientBpLogs.getBpLogList().isEmpty()) {
             BpLogDTO bpLogList = null;
             if (patientBpLogRequestData.getSortOrder().equals(Constants.ONE)) {
-                bpLogList = patientBpLogs.getBpLogList().getLast();
+                RequestDTO requestDTO = new RequestDTO();
+                requestDTO.setSortOrder(Constants.MINUS_ONE);
+                requestDTO.setLimit(Constants.ONE);
+                requestDTO.setMemberId(patientBpLogRequestData.getMemberId());
+                requestDTO.setSkip(Constants.ZERO);
+                Bundle latestBundle = restApiUtil.getBatchRequest(constructBpLogObservationUrl(requestDTO));
+                List<BpLogDTO> bpLogs = new ArrayList<>();
+                if (Objects.nonNull(latestBundle.getEntry()) && !latestBundle.getEntry().isEmpty()) {
+                    constructBpLog(latestBundle.getEntry().getFirst(), bpLogs);
+                }
+                bpLogList = bpLogs.getFirst();
             } else {
                 bpLogList = patientBpLogs.getBpLogList().getFirst();
             }
@@ -122,23 +132,35 @@ public class BpLogServiceImpl implements BpLogService {
     private void constructBpLogListDTO(PatientBpLogsDTO patientBpLogs, Bundle bundle) {
         List<BpLogDTO> bpLogDTOS = new ArrayList<>();
         for (Bundle.BundleEntryComponent bundleEntryComponent : bundle.getEntry()) {
-            BpLogDTO bpLogDTO = new BpLogDTO();
-            Observation observation = ((Observation) bundleEntryComponent.getResource());
-            for (Observation.ObservationComponentComponent observationComponent : observation.getComponent()) {
-                if (MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(observationComponent.getCode().getText())) {
-                    bpLogDTO.setAvgSystolic(Double.parseDouble(observationComponent.getValueQuantity().getValue().toString()));
-                } else if (MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(observationComponent.getCode().getText())) {
-                    bpLogDTO.setAvgDiastolic(Double.parseDouble(observationComponent.getValueQuantity().getValue().toString()));
-                }
-            }
-            if (Objects.nonNull(observation.getEffectiveDateTimeType())) {
-                bpLogDTO.setBpTakenOn(observation.getEffectiveDateTimeType().getValue());
-            }
-            bpLogDTO.setCreatedAt(observation.getMeta().getLastUpdated());
-            bpLogDTO.setEncounterId(fhirUtils.getIdFromReference(observation.getEncounter().getReference()));
-            bpLogDTOS.add(bpLogDTO);
+            constructBpLog(bundleEntryComponent, bpLogDTOS);
         }
         patientBpLogs.setBpLogList(bpLogDTOS);
+    }
+
+    /**
+     * <p>
+     * Construct and set the BP log information.
+     * </p>
+     *
+     * @param bpLogDTOS  bp log information of the patient
+     * @param bundleEntryComponent The saved bundle component of the observation.
+     */
+    private void constructBpLog(Bundle.BundleEntryComponent bundleEntryComponent, List<BpLogDTO> bpLogDTOS) {
+        BpLogDTO bpLogDTO = new BpLogDTO();
+        Observation observation = ((Observation) bundleEntryComponent.getResource());
+        for (Observation.ObservationComponentComponent observationComponent : observation.getComponent()) {
+            if (MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(observationComponent.getCode().getText())) {
+                bpLogDTO.setAvgSystolic(Double.parseDouble(observationComponent.getValueQuantity().getValue().toString()));
+            } else if (MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(observationComponent.getCode().getText())) {
+                bpLogDTO.setAvgDiastolic(Double.parseDouble(observationComponent.getValueQuantity().getValue().toString()));
+            }
+        }
+        if (Objects.nonNull(observation.getEffectiveDateTimeType())) {
+            bpLogDTO.setBpTakenOn(observation.getEffectiveDateTimeType().getValue());
+        }
+        bpLogDTO.setCreatedAt(observation.getMeta().getLastUpdated());
+        bpLogDTO.setEncounterId(fhirUtils.getIdFromReference(observation.getEncounter().getReference()));
+        bpLogDTOS.add(bpLogDTO);
     }
 
     /**

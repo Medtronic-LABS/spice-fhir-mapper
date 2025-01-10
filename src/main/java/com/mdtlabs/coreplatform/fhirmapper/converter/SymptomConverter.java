@@ -227,7 +227,7 @@ public class SymptomConverter {
                             MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS);
                     case MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES_KEY -> symptoms.add(
                             MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES);
-                    case MetaCodeConstants.EXCESSIVE_THIRST_KEY -> symptoms.add(MetaCodeConstants.EXCESSIVE_THIRST_KEY);
+                    case MetaCodeConstants.EXCESSIVE_THIRST_KEY -> symptoms.add(MetaCodeConstants.EXCESSIVE_THIRST);
                     case MetaCodeConstants.SIGNIFICANT_HUNGER_KEY -> symptoms.add(MetaCodeConstants.SIGNIFICANT_HUNGER);
                     case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY ->
                             symptoms.add(MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND);

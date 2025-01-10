@@ -130,20 +130,29 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                 && !patientGlucoseLogs.getGlucoseLogList().isEmpty()) {
             GlucoseLogDTO glucoseLogDTO = null;
             if (patientGlucoseLogRequestData.getSortOrder().equals(Constants.ONE)) {
-                glucoseLogDTO = patientGlucoseLogs.getGlucoseLogList().getLast();
+                RequestDTO requestDTO = new RequestDTO();
+                requestDTO.setSortOrder(Constants.MINUS_ONE);
+                requestDTO.setLimit(Constants.ONE);
+                requestDTO.setMemberId(patientGlucoseLogRequestData.getMemberId());
+                requestDTO.setSkip(Constants.ZERO);
+                Bundle latestBundle = restApiUtil.getBatchRequest(constructGlucoseLogObservationUrl(requestDTO));
+                List<GlucoseLogDTO> bgLogs = new ArrayList<>();
+                if (Objects.nonNull(latestBundle.getEntry()) && !latestBundle.getEntry().isEmpty()) {
+                    Observation observation = ((Observation) latestBundle.getEntry().getFirst().getResource());
+                    bgLogs.add(bloodGlucoseConverter.convertObservationToGlucoseLogDTO(observation));
+                }
+                glucoseLogDTO = bgLogs.getFirst();
             } else {
                 glucoseLogDTO = patientGlucoseLogs.getGlucoseLogList().getFirst();
             }
             Bundle bundle = restApiUtil.getBatchRequest(
                     constructGlucoseLogSymptomObservationUrl(glucoseLogDTO, patientGlucoseLogRequestData.getMemberId()));
-            patientGlucoseLogs.setLatestGlucoseLog(setLatestGlucoseLog(patientGlucoseLogs.getGlucoseLogList()));
+            patientGlucoseLogs.setLatestGlucoseLog(setLatestGlucoseLog(patientGlucoseLogs.getGlucoseLogList(), glucoseLogDTO));
             patientGlucoseLogs.getLatestGlucoseLog().setSymptoms(symptomConverter.getSymptomListByBundle(bundle));
         }
     }
 
-    private GlucoseLogDTO setLatestGlucoseLog(List<GlucoseLogDTO> glucoseLogDTOList) {
-        GlucoseLogDTO clonedGlucoseLogDTO = glucoseLogDTOList.getFirst();
-        GlucoseLogDTO latestGlucoseLogDTO = clonedGlucoseLogDTO.clone();
+    private GlucoseLogDTO setLatestGlucoseLog(List<GlucoseLogDTO> glucoseLogDTOList, GlucoseLogDTO latestGlucoseLogDTO) {
         Double glucoseValue = latestGlucoseLogDTO.getGlucoseValue();
         if (Objects.isNull(glucoseValue)) {
             for (GlucoseLogDTO glucoseLog : glucoseLogDTOList) {

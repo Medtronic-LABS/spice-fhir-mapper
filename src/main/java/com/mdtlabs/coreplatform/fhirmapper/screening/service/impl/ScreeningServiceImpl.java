@@ -9,11 +9,8 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -22,7 +19,6 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.MedicationDispense;
-import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
@@ -179,6 +175,7 @@ public class ScreeningServiceImpl implements ScreeningService {
     private BioDataDTO createScreeningLogInFhir(ScreeningLogRequestDTO request,
                                                 Organization organization, Patient patient,
                                                 RelatedPerson relatedPerson ) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String userCountryId = String.valueOf(UserContextHolder.getUserDto().getCountry().getId());
         ProvenanceDTO provenanceDTO = new ProvenanceDTO();
         provenanceDTO.setUserId(request.getUserId().toString());
@@ -201,14 +198,14 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation symptomObservation = createSymptomObservation(request.getGlucoseLog(), encounter);
         Observation substanceAbuse = createSubstanceAbuseObservation(request, encounter, organization);
         Observation regularSmoker = createRegularSmokerObservation(request, encounter, organization);
-        Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization, relatedPerson);
+        Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization, relatedPerson,
+                patient, bundle);
         QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(request, organization,
                 patient, relatedPerson, encounter);
         Observation mentalHealthObservation = createMentalHealthObservation(request, relatedPerson,
                 questionnaireResponse);
         QuestionnaireResponse HIVquestionnaireResponse = createHIVQuestionnaireResponse(request, organization,
                 patient, relatedPerson, encounter);
-        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         ResponseEntity<FhirResponseDTO> responseEntity;
         Map<String, List<String>> responseWithFhirIds;
 
@@ -258,6 +255,7 @@ public class ScreeningServiceImpl implements ScreeningService {
             responseWithFhirIds =  fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
             request.getBioData().setMemberReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON)) ? responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst() : null);
             request.getBioData().setPatientReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.PATIENT)) ? responseWithFhirIds.get(FhirConstants.PATIENT).getFirst() : null);
+            request.getBioData().setEncounterReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.ENCOUNTER)) ? responseWithFhirIds.get(FhirConstants.ENCOUNTER).getFirst() : null);
         }
         if (Objects.nonNull(patient)) {
             List<Identifier> patientIdentifiers = patient.getIdentifier().stream().filter(
@@ -627,6 +625,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.PREGNANCY_IDENTIFIER_URL));
         vitalSignsDTO.setMentalHealthObservation(commonConverter
                 .getObservationFromBundleByIdentifier(bundle, FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL));
+        vitalSignsDTO.setRedRiskObservation(commonConverter
+                .getObservationFromBundleByIdentifier(bundle, FhirConstants.RED_RISK_OBSERVATION_IDENTIFIER_URL));
         if (Objects.nonNull(request.getBioData().getLandmark())) {
             vitalSignsDTO.setScreenedLandmark(request.getBioData().getLandmark());
         }
@@ -708,11 +708,12 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     private Observation createPregnancyObservation(ScreeningLogRequestDTO requestDTO,
                                                    Encounter encounter, Organization organization,
-                                                   RelatedPerson relatedPerson) {
+                                                   RelatedPerson relatedPerson, Patient patient, Bundle bundle) {
         Observation observation =  null;
         PregnancyDetailsDTO pregnancyDetailsDTO = requestDTO.getPregnancyAnc();
         if (Objects.nonNull(pregnancyDetailsDTO)) {
             ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+            provenanceDTO.setUserId(requestDTO.getUserId().toString());
             provenanceDTO.setModifiedDate(requestDTO.getScreeningDateTime());
             provenanceDTO.setOrganizationId(requestDTO.getSiteId().toString());
             pregnancyDetailsDTO.setProvenance(provenanceDTO);
@@ -727,6 +728,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                     pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.FALSE);
                 } else {
                     pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.TRUE);
+                    createRedRiskObservation(relatedPerson, patient, bundle, provenanceDTO);
                 }
             } else if (Objects.nonNull(requestDTO.getBioMetrics())
                     && (requestDTO.getBioMetrics().getAge() < 18 || requestDTO.getBioMetrics().getAge() > 35)) {
@@ -744,6 +746,46 @@ public class ScreeningServiceImpl implements ScreeningService {
             commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
         }
         return  observation;
+    }
+
+    /**
+     * <p>
+     * Create patient red risk observation based on given
+     * assessment details
+     * </p>
+     *
+     * @param relatedPerson The Fhir RelatedPerson entity
+     */
+    private void createRedRiskObservation(RelatedPerson relatedPerson, Patient patient, Bundle bundle,
+                                          ProvenanceDTO provenanceDTO) {
+        Observation redRiskObservation = commonConverter.createRiskLevelObservation(Constants.HIGH,
+                null, null);
+        setPatientRiskDetailsInBundle(redRiskObservation, patient, relatedPerson, provenanceDTO, bundle);
+        commonConverter.updateRiskLevel(Constants.HIGH , patient);
+        commonConverter.updateRiskLevel(Constants.HIGH, relatedPerson);
+
+    }
+
+
+    /**
+     * <p>
+     * Sets patient mental health and red risk details in bundle
+     * </p>
+     *
+     * @param redRiskObservation          The FHIR Observation entity
+     * @param patient                     The FHIR Patient entity.
+     * @param relatedPerson               The FHIR RelatedPerson entity.
+     * @param provenanceDTO               The ProvenanceDTO entity to store performers information
+     * @param bundle                      The FHIR bundle entity it contains patient vital observations
+     */
+    private void setPatientRiskDetailsInBundle(Observation redRiskObservation,
+                                               Patient patient, RelatedPerson relatedPerson,
+                                               ProvenanceDTO provenanceDTO, Bundle bundle) {
+        if (Objects.nonNull(redRiskObservation)) {
+            commonConverter.setObservationReference(redRiskObservation, patient, relatedPerson);
+            commonConverter.setObservationDetailsInBundle(bundle, redRiskObservation,
+                    FhirConstants.RED_RISK_OBSERVATION_IDENTIFIER_URL, provenanceDTO);
+        }
     }
 
     /**

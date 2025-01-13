@@ -91,7 +91,8 @@ public class IntensificationAlgorithm {
         try {
             Integer dateDiff = DateUtil.getCalendarDiff(formatter.parse(formatter.format(patientLabTest.getRecommendedOn())), formatter.parse(formatter.format(new Date()))) + 1;
             if (Objects.isNull(intensificationResult.get(labTestName))) {
-                if (dateDiff >= Constants.INVESTIGATION_INTENSIFICATION_CRITERIA.get(labTestName)) {
+                if (Objects.nonNull(Constants.INVESTIGATION_INTENSIFICATION_CRITERIA.get(labTestName)) &&
+                        dateDiff >= Constants.INVESTIGATION_INTENSIFICATION_CRITERIA.get(labTestName)) {
                     intensificationResult.put(labTestName, new ArrayList<>(Arrays.asList(patientLabTest)));
                 }
             } else if (intensificationResult.get(labTestName).size() < Constants.THREE) {

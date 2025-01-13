@@ -405,7 +405,7 @@ public class PatientConverter {
                 && Objects.nonNull(request.getBioData().getChiefdom()) && Objects.nonNull(request.getBioData().getVillage())) {
             relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(),
                     request.getBioData().getDistrict(),
-                    request.getBioData().getChiefdom(), request.getBioData().getVillage())));
+                    request.getBioData().getChiefdom(), request.getBioData().getVillage(), request.getBioData().getOtherVillage())));
         }
     }
     /**
@@ -418,13 +418,16 @@ public class PatientConverter {
      * @return           new Created Address object.
      */
     private Address createAddress(BioDataDTO.DataDTO country, BioDataDTO.DataDTO district, BioDataDTO.DataDTO chiefdom,
-                                  BioDataDTO.DataDTO village) {
+                                  BioDataDTO.DataDTO village, String otherVillage) {
         Address address = new Address();
         address.setUse(Address.AddressUse.HOME);
         address.setCountry(country.getName());
         address.setDistrict(district.getName());
         address.setCity(chiefdom.getName());
-        address.setText(village.getName());
+        if (!Objects.isNull(village)) {
+            address.setText(Objects.nonNull(otherVillage) && village.getName().equals(Constants.OTHER) ? otherVillage :
+                    village.getName());
+        }
         return address;
     }
 

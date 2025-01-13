@@ -616,7 +616,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CONDITION_QUERY_VERIFICATION_STATUS = "Condition?subject=Patient/%s" +
             "&verification-status:code=confirmed&_count=9999";
     public static final String PROVISIONAL_DIAGNOSIS_QUERY = "Condition?asserter=RelatedPerson/%s" +
-            "&verification-status:code=provisional&_count=9999";
+            "&verification-status:text=provisional&_count=9999";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_ENCOUNTER = "DiagnosticReport?encounter=%s&status:not=cancelled";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient" +

@@ -154,7 +154,6 @@ public class SearchPersonDetailsConverter {
      * <p>
      * Checks whether the observation is taken last 24 hours or not
      * </p>
-     *
      * @param observation  The FHIR Observation entity
      * @return             True if the observation is taken within 24 hours
      *

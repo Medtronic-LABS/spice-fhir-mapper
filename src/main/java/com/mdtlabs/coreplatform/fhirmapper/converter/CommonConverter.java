@@ -1024,7 +1024,7 @@ public class CommonConverter {
             addresses.forEach(address -> {
                 if (Address.AddressUse.HOME.equals(address.getUse())) {
                     updateAddress(address, bioDataDTO.getCountry(), bioDataDTO.getDistrict(), bioDataDTO.getChiefdom(),
-                            bioDataDTO.getVillage());
+                            bioDataDTO.getVillage(), bioDataDTO.getOtherVillage());
                 } else if (Address.AddressUse.TEMP.equals(address.getUse())) {
                     if (Objects.nonNull(bioDataDTO.getLandmark())) {
                         address.setText(bioDataDTO.getLandmark());
@@ -1078,7 +1078,8 @@ public class CommonConverter {
      * @param village village details
      * @return address
      */
-    public Address updateAddress(Address address, DataDTO country, DataDTO district, DataDTO chiefdom, DataDTO village) {
+    public Address updateAddress(Address address, DataDTO country, DataDTO district, DataDTO chiefdom,
+                                 DataDTO village, String otherVillage) {
         if (!Objects.isNull(country)) {
             address.setCountry(country.getName());
         }
@@ -1089,7 +1090,8 @@ public class CommonConverter {
             address.setCity(chiefdom.getName());
         }
         if (!Objects.isNull(village)) {
-            address.setText(village.getName());
+            address.setText(Objects.nonNull(otherVillage) && village.getName().equals(Constants.OTHER) ? otherVillage :
+                    village.getName());
         }
         return address;
     }
@@ -1243,7 +1245,9 @@ public class CommonConverter {
             riskObservation.setStatus(Observation.ObservationStatus.FINAL);
             riskObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.RISK_LEVEL));
             riskObservation.setValue(new StringType(riskLevel));
-            riskObservation.addPerformer(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
+            if (Objects.nonNull(memberReference)) {
+                riskObservation.addPerformer(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
+            }
         }
         if (Objects.nonNull(riskMessage)) {
             riskObservation.setComponent(new ArrayList<>());

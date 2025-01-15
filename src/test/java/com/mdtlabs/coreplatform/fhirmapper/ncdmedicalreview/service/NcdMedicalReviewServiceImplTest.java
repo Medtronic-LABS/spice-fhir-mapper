@@ -13,10 +13,10 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
@@ -62,10 +62,12 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.impl.NcdMedicalReviewServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.impl.PatientVisitServiceImpl;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -100,6 +102,12 @@ class NcdMedicalReviewServiceImplTest {
 
     @Mock
     private PatientTreatmentPlanService patientTreatmentPlanService;
+
+    @Mock
+    private FhirMapper fhirMapper;
+
+    @Mock
+    private PrescriptionRequestService prescriptionRequestService;
 
     @Test
     void getPatientLifestyleAndResultBundleEmpty() {
@@ -324,35 +332,39 @@ class NcdMedicalReviewServiceImplTest {
     @Test
     void ncdMedicalReviewSummary() {
         //given
+        String batchRequest = "Encounter?_id=3&_revinclude=Observation:encounter&_revinclude=MedicationRequest:encounter&_revinclude=DiagnosticReport:encounter&_count=9999999";
         MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
-        medicalReviewRequestDTO.setPatientVisitId(TestConstants.PATIENT_ID);
-        String batchRequest = "Encounter?_id=patientId&_revinclude=Observation:encounter&_revinclude=MedicationRequest:encounter&_revinclude=DiagnosticReport:encounter&_count=9999999";
+        medicalReviewRequestDTO.setPatientVisitId(TestConstants.STRING_THREE);
+        Patient patient = TestDataProvider.getPatient();
+        Condition condition = TestDataProvider.getCondition();
+        condition.getIdentifier().getFirst().setValue("comorbidities");
+        Observation observation = TestDataProvider.getHeightObservation();
+        observation.getCode().setText("physicalExaminations");
         Bundle bundle = new Bundle();
-        bundle.setType(Bundle.BundleType.TRANSACTION);
-        Observation observation = new Observation();
-        List<Observation.ObservationComponentComponent> theComponent = new ArrayList<>();
-        Observation.ObservationComponentComponent component1 = new Observation.ObservationComponentComponent();
-        CodeableConcept code1 = new CodeableConcept();
-        code1.setText("Blood Pressure");
-        code1.addCoding(new Coding("http://loinc.org", "12345-6", "Systolic Blood Pressure"));
-        component1.setCode(code1);
-        theComponent.add(component1);
-        Observation.ObservationComponentComponent component2 = new Observation.ObservationComponentComponent();
-        CodeableConcept code2 = new CodeableConcept();
-        code2.setText("Heart Rate");
-        code2.addCoding(new Coding("http://loinc.org", "67890-1", "Heart Rate"));
-        component2.setCode(code2);
-        theComponent.add(component2);
-        observation.setComponent(theComponent);
-        observation.setCode(new CodeableConcept().setText("physicalExaminations"));
-        bundle.addEntry().setResource(observation);
-        String encounterId = TestConstants.UNIQUE_ID;
-
+        bundle.addEntry()
+                .setResource(patient)
+                .getRequest()
+                .setMethod(Bundle.HTTPVerb.PUT);
+        bundle.addEntry()
+                .setResource(condition)
+                .getRequest()
+                .setMethod(Bundle.HTTPVerb.PUT);
+        bundle.addEntry()
+                .setResource(observation)
+                .getRequest()
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Bundle medicationRequestBundle = TestDataProvider.getMedicationBundle();
+        MedicationRequest medicationRequest = TestDataProvider.getMedicationRequest();
+        medicationRequest.setMedication(new CodeableConcept());
+        medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.COMPLETED);
+        medicationRequest.hasMedicationCodeableConcept();
+        medicationRequestBundle.getEntry().getFirst().setResource(medicationRequest);
 
         //when
-        when(restApiUtil.getBatchRequest("Encounter/null/$everything?_count=9999999")).thenReturn(bundle);
         when(restApiUtil.getBatchRequest("Encounter?part-of=null&_sort=part-of&status:not=cancelled")).thenReturn(TestDataProvider.getEncounterBundle());
-        when(restApiUtil.getBatchRequest(batchRequest)).thenReturn(TestDataProvider.getMedicationBundle());
+        when(restApiUtil.getBatchRequest(batchRequest)).thenReturn(medicationRequestBundle);
+        when(restApiUtil.getBatchRequest("Encounter/null/$everything?_count=9999999")).thenReturn(bundle);
+        when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(TestDataProvider.getPrescriptionDTO());
 
         //then
         NcdMedicalReviewResponse response = ncdMedicalReviewService.ncdMedicalReviewSummary(medicalReviewRequestDTO);
@@ -406,7 +418,10 @@ class NcdMedicalReviewServiceImplTest {
         resultBundle.addEntry().setResource(null);
         String resultBundleUrl = "Condition?identifier=nullpatient-diagnosis-status|&subject=Patient/4309";
         Patient patient = new Patient();
+        patient.setId(TestConstants.TWO_STR);
+        patient.setIdentifier(List.of(new Identifier().setSystem("nullpatient-status").setValue("SCREENED")));
         RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setIdentifier(List.of(new Identifier().setSystem("nullpatient-status").setValue("SCREENED")));
 
         //when
         when(restApiUtil.getBatchRequest(resultBundleUrl)).thenReturn(resultBundle);

@@ -1,13 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,7 +13,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.http.HttpStatus;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
@@ -28,14 +31,17 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummar
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
@@ -45,6 +51,7 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -70,6 +77,9 @@ class MedicalReviewControllerTest {
 
     @Mock
     HistoryService historyService;
+
+    @Mock
+    private NcdMedicalReviewService ncdMedicalReviewService;
 
     @Test
     void createGeneralMedicalReview() {
@@ -368,7 +378,8 @@ class MedicalReviewControllerTest {
         medicalReviewController.updateConfirmDiagnosis(confirmDiagnosisDTO);
         verify(generalMedicalReviewService, atLeastOnce()).updateConfirmDiagnosis(confirmDiagnosisDTO);
     }
-    
+
+    @Test
     void createPncChild() {
         //given
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
@@ -434,5 +445,104 @@ class MedicalReviewControllerTest {
         Boolean actualResponse = medicalReviewController.updateViewCount(request);
         assertNotNull(actualResponse);
         assertEquals(Boolean.TRUE, actualResponse);
+    }
+
+    @Test
+    void createChild() {
+        //given
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        //when
+        when(medicalPncReviewService.createChild(householdMemberDTO)).thenReturn(new HouseholdMemberDTO());
+
+        //then
+        HouseholdMemberDTO result = medicalReviewController.createChild(householdMemberDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void updateAppointmentDate() {
+        //given
+        NCDMedicalReviewDTO request = TestDataProvider.getNCDMedicalReviewDTO();
+
+        medicalReviewController.updateAppointmentDate(request);
+        //then
+        verify(ncdMedicalReviewService, times(1)).addOrUpdateNextVisitDate(request);
+    }
+
+    @Test
+    void getPatientLifestyleDetails() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        List<LifestyleResponseDTO> lifestyleResponseDTOS = new ArrayList<>();
+
+        //when
+        when(ncdMedicalReviewService.getPatientLifestyle(request)).thenReturn(lifestyleResponseDTOS);
+
+        //then
+        List<LifestyleResponseDTO> result = medicalReviewController.getPatientLifestyleDetails(request);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createSummary() {
+        //test
+        NCDMedicalReviewDTO request = TestDataProvider.getNCDMedicalReviewDTO();
+
+        //then
+        medicalReviewController.createSummary(request);
+        verify(ncdMedicalReviewService, atLeastOnce()).addOrUpdateNextVisitDate(request);
+    }
+
+    @Test
+    void getNcdMedicalReviewDetails() {
+        //given
+        MedicalReviewRequestDTO request = TestDataProvider.getMedicalReviewRequestDTO();
+
+        //when
+        when(ncdMedicalReviewService.ncdMedicalReviewSummary(request)).thenReturn(new NcdMedicalReviewResponse());
+
+        //then
+        NcdMedicalReviewResponse result = medicalReviewController.getNcdMedicalReviewDetails(request);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createNcdMedicalReview() {
+        //given
+        NCDMedicalReviewDTO request = TestDataProvider.getNCDMedicalReviewDTO();
+
+        //when
+        when(ncdMedicalReviewService.createNcdMedicalReview(request)).thenReturn(new HashMap<>());
+
+        //then
+        Map<String, String> result = medicalReviewController.createNcdMedicalReview(request);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getPatientStatusDetails() {
+        //given
+        PatientStatusDTO patientStatus = new PatientStatusDTO();
+
+        //when
+        when(generalMedicalReviewService.getPatientStatusDetails(patientStatus)).thenReturn(new PatientStatusDTO());
+
+        //then
+        PatientStatusDTO result = medicalReviewController.getPatientStatusDetails(patientStatus);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createPatientStatus() {
+        //given
+        PatientStatusDTO patientStatus = new PatientStatusDTO();
+
+        //when
+        when(generalMedicalReviewService.createPatientStatus(patientStatus)).thenReturn(new PatientStatusDTO());
+
+        //then
+        PatientStatusDTO result = medicalReviewController.createPatientStatus(patientStatus);
+        Assertions.assertNotNull(result);
     }
 }

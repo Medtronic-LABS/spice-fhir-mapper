@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -19,7 +20,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
@@ -60,53 +62,35 @@ class SymptomConverterTest {
     void getSymptomListByBundle() {
         //given
         Bundle bundle = new Bundle();
-        Observation observation1 = new Observation();
-        Observation.ObservationComponentComponent component1 = new Observation.ObservationComponentComponent();
-        component1.setCode(new CodeableConcept().setText(MetaCodeConstants.FREQUENT_URINATION_KEY));
-        observation1.addComponent(component1);
-        Observation.ObservationComponentComponent component2 = new Observation.ObservationComponentComponent();
-        component2.setCode(new CodeableConcept().setText(MetaCodeConstants.FAINTING_KEY));
-        observation1.addComponent(component2);
-        Observation.ObservationComponentComponent component3 = new Observation.ObservationComponentComponent();
-        component3.setCode(new CodeableConcept().setText(MetaCodeConstants.SEIZURES_KEY));
-        observation1.addComponent(component3);
-        Observation.ObservationComponentComponent component4 = new Observation.ObservationComponentComponent();
-        component4.setCode(new CodeableConcept().setText(MetaCodeConstants.BLURRY_VISION_AND_SUDDEN_VISION_LOSS_KEY));
-        observation1.addComponent(component4);
-        Observation.ObservationComponentComponent component5 = new Observation.ObservationComponentComponent();
-        component5.setCode(new CodeableConcept().setText(MetaCodeConstants.NUMBNESS_ON_SIDE_OF_BODY_KEY));
-        observation1.addComponent(component5);
-        Observation.ObservationComponentComponent component6 = new Observation.ObservationComponentComponent();
-        component6.setCode(new CodeableConcept().setText(MetaCodeConstants.SWELLING_OF_LIMBS_KEY));
-        observation1.addComponent(component6);
-        Observation.ObservationComponentComponent component7 = new Observation.ObservationComponentComponent();
-        component7.setCode(new CodeableConcept().setText(MetaCodeConstants.DIZZINESS_UPON_STANDING_KEY));
-        observation1.addComponent(component7);
-        Observation.ObservationComponentComponent component8 = new Observation.ObservationComponentComponent();
-        component8.setCode(new CodeableConcept().setText(MetaCodeConstants.CHEST_PAIN_OR_DISCOMFORT_KEY));
-        observation1.addComponent(component8);
-        Observation.ObservationComponentComponent component9 = new Observation.ObservationComponentComponent();
-        component9.setCode(new CodeableConcept().setText(MetaCodeConstants.SWELLING_OF_TONGUE_OR_LIPS_KEY));
-        observation1.addComponent(component9);
-        Observation.ObservationComponentComponent component10 = new Observation.ObservationComponentComponent();
-        component10.setCode(new CodeableConcept().setText(MetaCodeConstants.PALPITATIONS_OR_IRREGULAR_HEARTBEATS_KEY));
-        observation1.addComponent(component10);
-        Observation.ObservationComponentComponent component11 = new Observation.ObservationComponentComponent();
-        component11.setCode(new CodeableConcept().setText(MetaCodeConstants.SHORTNESS_OF_BREATH_WITH_USUAL_ACTIVITIES_KEY));
-        observation1.addComponent(component11);
-        Observation.ObservationComponentComponent component12 = new Observation.ObservationComponentComponent();
-        component12.setCode(new CodeableConcept().setText(MetaCodeConstants.EXCESSIVE_THIRST_KEY));
-        observation1.addComponent(component12);
-        Observation.ObservationComponentComponent component13 = new Observation.ObservationComponentComponent();
-        component13.setCode(new CodeableConcept().setText(MetaCodeConstants.SIGNIFICANT_HUNGER_KEY));
-        observation1.addComponent(component13);
-        Observation.ObservationComponentComponent component14 = new Observation.ObservationComponentComponent();
-        component14.setCode(new CodeableConcept().setText(MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY));
-        observation1.addComponent(component14);
-        bundle.addEntry(new Bundle.BundleEntryComponent().setResource(observation1));
+        for (String code : TestDataProvider.getSymptomName()) {
+            Observation observation = new Observation();
+            Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+            component.setCode(new CodeableConcept().setText(code));
+            observation.addComponent(component);
+            bundle.addEntry(new Bundle.BundleEntryComponent().setResource(observation));
+        }
 
         //then
         List<String> response = symptomConverter.getSymptomListByBundle(bundle);
         Assertions.assertNotNull(response);
     }
+
+    @Test
+    void createSymptomObservation() {
+        //given
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        List<DiabetesDTO> symptoms = new ArrayList<>();
+        for (String name : TestDataProvider.getSymptomName()) {
+            DiabetesDTO diabetesDTO = new DiabetesDTO();
+            diabetesDTO.setName(name);
+            symptoms.add(diabetesDTO);
+        }
+        glucoseLogDTO.setDiabetes(symptoms);
+        Date date = new Date();
+
+        //then
+        Observation result = symptomConverter.createSymptomObservation(glucoseLogDTO, date);
+        Assertions.assertNotNull(result);
+    }
+
 }

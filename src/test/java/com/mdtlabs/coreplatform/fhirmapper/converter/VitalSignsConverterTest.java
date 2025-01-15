@@ -45,15 +45,15 @@ class VitalSignsConverterTest {
         Bundle bundle = new Bundle();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
 
         //then
-        Observation observation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, bundle);
+        Observation observation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, new Bundle());
         Assertions.assertNotNull(observation);
     }
 
     @Test
-    void createOrUpdateVitalSignsBundleNull() {
+    void createOrUpdateVitalSignsBundleNotNull() {
         //when
         VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
         vitalSignsDTO.setRelatedPersonId(TestConstants.TWO_STR);
@@ -63,6 +63,7 @@ class VitalSignsConverterTest {
         code.setText("Blood Glucose Level");
         bgObservation.setCode(code);
         Observation redRiskObservation = new Observation();
+        redRiskObservation.setId(TestConstants.TWO_STR);
         StringType type = new StringType("riskLevel");
         redRiskObservation.setValue(type);
         Observation bpObservation = new Observation();
@@ -79,15 +80,42 @@ class VitalSignsConverterTest {
         vitalSignsDTO.setSubstanceAbuseObservation(new Observation());
         vitalSignsDTO.setPregnancyObservation(new Observation());
         vitalSignsDTO.setMentalHealthObservation(new Observation());
-        vitalSignsDTO.setRedRiskObservation(new Observation());
         vitalSignsDTO.setRegularSmokerObservation(new Observation());
         Bundle bundle = TestDataProvider.getObservationBundle();
+        Bundle vitalResponsBundle = new Bundle();
+        for (String observationCode : TestDataProvider.getObservationCode()) {
+            Observation observation = new Observation();
+            observation.setId(TestConstants.TWO_STR);
+            observation.setCode(new CodeableConcept().setText(observationCode));
+            vitalResponsBundle.addEntry().setResource(observation);
+        }
 
         //when
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest("Observation?_id=2&_include=Observation:derived-from&_include=Observation:subject")).thenReturn(vitalResponsBundle);
 
         //then
         Observation response = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, new Bundle());
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createVitalSignsObservation() {
+        //given
+        VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+
+        //then
+        Observation observation = vitalSignsConverter.createVitalSignsObservation(vitalSignsDTO);
+        Assertions.assertNotNull(observation);
+    }
+
+    @Test
+    void createVitalSignsObservationIsNotEmpty() {
+        //given
+        VitalSignsDTO vitalSignsDTO = TestDataProvider.getVitalSignsDTO();
+
+        //then
+        Observation observation = vitalSignsConverter.createVitalSignsObservation(vitalSignsDTO);
+        Assertions.assertNotNull(observation);
     }
 }

@@ -5,21 +5,18 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.ICriterion;
-import ca.uhn.fhir.rest.gclient.IQuery;
-import ca.uhn.fhir.rest.gclient.IUntypedQuery;
-
-import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
-import org.hl7.fhir.instance.model.api.IBaseBundle;
-import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.internal.stubbing.defaultanswers.ReturnsDeepStubs;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -30,17 +27,36 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -68,6 +84,20 @@ class MedicalReviewPregnancyPNCServiceImplTest {
     @Mock
     private LabourServiceImpl labourService;
 
+    @Mock
+    private PrescriptionRequestService prescriptionRequestService;
+
+    @Mock
+    private InvestigationService investigationService;
+
+    @Mock
+    private RelationshipAlgorithm relationshipAlgoritham;
+
+    @Mock
+    private HouseholdService householdService;
+
+    @Mock
+    private SpiceServiceApiInterface spiceServiceApiInterface;
 
     @Test
     void savePncMedicalReview() {
@@ -98,7 +128,11 @@ class MedicalReviewPregnancyPNCServiceImplTest {
         PncMedicalReviewDTO pncMedicalReviewDTO = new PncMedicalReviewDTO();
         PncMotherMedicalReviewDTO pncMotherMedicalReviewDTO = new PncMotherMedicalReviewDTO();
         pncMotherMedicalReviewDTO.setEncounter(TestDataProvider.getEncounterDetailsData());
+        pncMotherMedicalReviewDTO.setNeonateOutcome(TestConstants.TWO_STR);
+        pncMotherMedicalReviewDTO.setLabourDTO(new LabourDTO());
+        pncMotherMedicalReviewDTO.setClinicalNotes(TestConstants.TWO_STR);
         PncChildMedicalReviewDTO pncChildMedicalReviewDTO = new PncChildMedicalReviewDTO();
+        pncChildMedicalReviewDTO.setIsChildAlive(Boolean.FALSE);
         pncChildMedicalReviewDTO.setEncounter(encounterDetailsDTO);
 
         pncMedicalReviewDTO.setPncMother(pncMotherMedicalReviewDTO);
@@ -138,133 +172,106 @@ class MedicalReviewPregnancyPNCServiceImplTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
+        when(fhirAssessmentMapper.setObservation(any(), anyString(), anyString())).thenReturn(observation);
+        when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(observation);
 
         //then
         Map<String, String> response = medicalReviewPregnancyPNCService.savePncMedicalReview(pncMedicalReviewDTO);
         Assertions.assertNotNull(response);
     }
 
-//    @Test
+    @Test
     void getPNCMedicalReviewDetails() {
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(medicalReviewPregnancyPNCService, TestConstants.FHIR_SERVER_URL,
-                TestConstants.URL);
-        // Mock the behavior of the client search
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
+        //given
+        String motherId = TestConstants.TWO_STR;
+        String childId = TestConstants.ONE_STR;
+        String motherPatientReference = TestConstants.PATIENT_REFERENCE;
         Bundle bundle = new Bundle();
-        Encounter encounter = new Encounter();
-        encounter.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                .setValue(TestConstants.URL);
-        encounter.addIdentifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL)
-                .setValue(TestConstants.ONE_STR);
+        Encounter encounter = TestDataProvider.getEncounter();
+        List<Identifier> theIdentifier = new ArrayList<>();
+        theIdentifier.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(TestConstants.TWO_STR));
+        theIdentifier.add(new Identifier().setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL).setValue(TestConstants.TWO_STR));
+        encounter.setIdentifier(theIdentifier);
+        Reference reference = new Reference();
+        reference.setReference(TestConstants.BLANK_STRING);
+        bundle.addEntry().setResource(encounter);
 
-        Observation observationPresentingComplaints = new Observation();
-        observationPresentingComplaints.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(Constants.PRESENTING_COMPLAINTS);
-        Observation.ObservationComponentComponent comPc = new Observation.ObservationComponentComponent();
-        comPc.getCode().setText(Constants.CLINICAL_NOTES);
-        comPc.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationPresentingComplaints.addComponent(comPc);
-        observationPresentingComplaints.addNote(new Annotation().setText(Constants.CLINICAL_NOTES));
+        //when
+        when(fhirAssessmentMapper.getEncounterDetails(motherId, Boolean.TRUE)).thenReturn(bundle);
+        when(fhirAssessmentMapper.getEncounterDetails(childId, Boolean.TRUE)).thenReturn(bundle);
 
-        Observation observationSe = new Observation();
-        observationSe.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(Constants.SYSTEMIC_EXAMINATIONS);
-        Observation.ObservationComponentComponent coms = new Observation.ObservationComponentComponent();
-        coms.getCode().setText(Constants.CLINICAL_NOTES);
-        coms.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationSe.addComponent(coms);
-        observationSe.addNote(new Annotation().setText(Constants.CLINICAL_NOTES));
+        //then
+        PncMedicalReviewDTO result = medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(motherId, childId, motherPatientReference);
+        Assertions.assertNotNull(result);
+    }
 
-        Observation observationPe = new Observation();
-        observationPe.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(Constants.PHYSICAL_EXAMINATIONS);
-        Observation.ObservationComponentComponent comPe = new Observation.ObservationComponentComponent();
-        comPe.getCode().setText(Constants.CLINICAL_NOTES);
-        comPe.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationPe.addComponent(comPe);
-        observationPe.addNote(new Annotation().setText(Constants.CLINICAL_NOTES));
+    @Test
+    void getPNCMedicalReviewDetailsForCondition() {
+        //given
+        String motherId = TestConstants.TWO_STR;
+        String childId = TestConstants.ONE_STR;
+        String motherPatientReference = TestConstants.PATIENT_REFERENCE;
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(TestDataProvider.getCondition());
 
-        Observation observationAF = new Observation();
-        observationAF.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(Constants.PNC_MOTHER_MEDICAL_REVIEW);
-        Observation.ObservationComponentComponent com = new Observation.ObservationComponentComponent();
-        com.getCode().setText(Constants.CLINICAL_NOTES);
-        com.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationAF.addComponent(com);
+        //when
+        when(fhirAssessmentMapper.getEncounterDetails(motherId, Boolean.TRUE)).thenReturn(bundle);
+        when(fhirAssessmentMapper.getEncounterDetails(childId, Boolean.TRUE)).thenReturn(bundle);
 
-        Observation observationsfMo = new Observation();
-        observationsfMo.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(Constants.PNC_MOTHER_SYSTEMIC_EXAMINATION);
-        Observation.ObservationComponentComponent value = new Observation.ObservationComponentComponent();
-        value.getCode().setText(Constants.BREAST_CONDITION);
-        value.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationsfMo.addComponent(com);
+        //then
+        PncMedicalReviewDTO result = medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(motherId, childId, motherPatientReference);
+        Assertions.assertNotNull(result);
+    }
 
-        Observation.ObservationComponentComponent valueA = new Observation.ObservationComponentComponent();
-        valueA.getCode().setText(Constants.BREAST_CONDITION_NOTES);
-        valueA.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationsfMo.addComponent(valueA);
+    @Test
+    void getPNCMedicalReviewDetailsForPatient() {
+        //given
+        String motherId = TestConstants.TWO_STR;
+        String childId = TestConstants.ONE_STR;
+        String motherPatientReference = TestConstants.PATIENT_REFERENCE;
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(TestDataProvider.getPatient());
 
-        Observation.ObservationComponentComponent valueB = new Observation.ObservationComponentComponent();
-        valueB.getCode().setText(Constants.INVOLUTIONS_OF_THE_UTERUS_NOTES);
-        valueB.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationsfMo.addComponent(valueB);
+        //when
+        when(fhirAssessmentMapper.getEncounterDetails(motherId, Boolean.TRUE)).thenReturn(bundle);
+        when(fhirAssessmentMapper.getEncounterDetails(childId, Boolean.TRUE)).thenReturn(bundle);
 
-        Observation.ObservationComponentComponent valueC = new Observation.ObservationComponentComponent();
-        valueC.getCode().setText(Constants.INVOLUTIONS_OF_THE_UTERUS);
-        valueC.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationsfMo.addComponent(valueC);
+        //then
+        PncMedicalReviewDTO result = medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(motherId, childId, motherPatientReference);
+        Assertions.assertNotNull(result);
+    }
 
-        Observation.ObservationComponentComponent comMother = new Observation.ObservationComponentComponent();
-        comMother.getCode().setText(Constants.MOTHER_ALIVE);
-        comMother.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationAF.addComponent(comMother);
-        observationAF.addNote(new Annotation().setText(Constants.CLINICAL_NOTES));
+    @Test
+    void getPNCMedicalReviewDetailsForObservation() {
+        //given
+        String motherId = TestConstants.TWO_STR;
+        String childId = TestConstants.ONE_STR;
+        String motherPatientReference = TestConstants.PATIENT_REFERENCE;
+        Bundle bundle = new Bundle();
+        Observation observation = new Observation();
+        List<Identifier> theIdentifier = new ArrayList<>();
+        for (String name : List.of("presentingComplaints", "systemicExaminations", "PNC_MOTHER_REVIEW", "clinicalNotes", "physicalExaminations", "PNC_CHILD_REVIEW", "pncMotherPhysicalExaminations", "pncMotherSystemicExamination")) {
+            theIdentifier.add(new Identifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(name));
+        }
+        List<Observation.ObservationComponentComponent> theComponents = new ArrayList<>();
+        for (String name : List.of("cordExamination", "congenitalDetect", "breastFeeding", "exclusiveBreastFeeding", "breastCondition", "breastConditionCondition", "involutionsOfTheUterus", "involutionsOfTheUterusCondition")) {
+            Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+            component.setCode(new CodeableConcept().setText(name));
+            theComponents.add(component);
+        }
+        observation.setComponent(theComponents);
+        observation.setIdentifier(theIdentifier);
+        Reference reference = new Reference();
+        reference.setReference(TestConstants.BLANK_STRING);
+        bundle.addEntry().setResource(observation);
 
-        Observation observationCF = new Observation();
-        observationCF.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(Constants.PNC_CHILD_MEDICAL_REVIEW);
-        Observation.ObservationComponentComponent comCf = new Observation.ObservationComponentComponent();
-        comCf.getCode().setText(Constants.CLINICAL_NOTES);
-        comCf.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationCF.addComponent(comCf);
+        //when
+        when(fhirAssessmentMapper.getEncounterDetails(motherId, Boolean.TRUE)).thenReturn(bundle);
+        when(fhirAssessmentMapper.getEncounterDetails(childId, Boolean.TRUE)).thenReturn(bundle);
 
-        Observation.ObservationComponentComponent comChild = new Observation.ObservationComponentComponent();
-        comChild.getCode().setText(Constants.MOTHER_ALIVE);
-        comChild.getValueCodeableConcept().setText(Constants.CLINICAL_NOTES);
-        observationCF.addComponent(comChild);
-        observationCF.addNote(new Annotation().setText(Constants.CLINICAL_NOTES));
-        bundle.setEntry(List.of(new Bundle.BundleEntryComponent().setResource(observationAF),
-                new Bundle.BundleEntryComponent().setResource(observationSe),
-                new Bundle.BundleEntryComponent().setResource(observationPresentingComplaints),
-                new Bundle.BundleEntryComponent().setResource(observationPe),
-                new Bundle.BundleEntryComponent().setResource(observationCF),
-                new Bundle.BundleEntryComponent().setResource(observationsfMo),
-                new Bundle.BundleEntryComponent().setResource(encounter)));
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<IBaseBundle> resource = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.byUrl(any())).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-
-        Bundle bundlePerson = new Bundle();
-        bundlePerson.setEntry(List.of(new Bundle.BundleEntryComponent().setResource(new RelatedPerson())));
-        IUntypedQuery<IBaseBundle> mockClientPerson = client.search();
-        IQuery<IBaseBundle> resourcePerson = mockClient.byUrl(TestConstants.FHIR_SERVER_URL);
-        when(client.search()).thenReturn((mockClientPerson));
-        when(mockClientPerson.forResource(any(Class.class))).thenReturn(resourcePerson);
-        when(resourcePerson.count(0)).thenReturn(resourcePerson);
-        when(resourcePerson.revInclude(any())).thenReturn(resourcePerson);
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(resourcePerson.where(any(ICriterion.class))).thenReturn(resourcePerson);
-        when(resourcePerson.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        PncMedicalReviewDTO pncMedicalReviewDTO = medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(
-                TestConstants.PATIENT_ID, TestConstants.PATIENT_ID, TestConstants.PATIENT_REFERENCE);
-        Assertions.assertNotNull(pncMedicalReviewDTO);
-        TestDataProvider.cleanUp();
+        //then
+        PncMedicalReviewDTO result = medicalReviewPregnancyPNCService.getPNCMedicalReviewDetails(motherId, childId, motherPatientReference);
+        Assertions.assertNotNull(result);
     }
 
     @Test
@@ -305,5 +312,63 @@ class MedicalReviewPregnancyPNCServiceImplTest {
         medicalReviewPregnancyPNCService.createPncChild(householdMemberDTO);
         verify(labourService).createChild(householdMemberDTO.getHouseholdId(),
                 householdMemberDTO);
+    }
+
+    @Test
+    void createChildWithHouseHoldIsNull() {
+        //given
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setHouseholdId(null);
+        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        TestDataProvider.init();
+
+        //when
+        when(householdService.getHouseholdById(any())).thenReturn(householdDTO);
+        when(householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId())).thenReturn(TestConstants.TEN);
+        when(householdService.createHouseholdMember(any())).thenReturn(householdMemberDTO);
+
+        //then
+        HouseholdMemberDTO result = medicalReviewPregnancyPNCService.createChild(householdMemberDTO);
+        Assertions.assertNotNull(result);
+        TestDataProvider.cleanUp();
+    }
+
+    @Test
+    void createChild() {
+        //given
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+
+        //when
+        when(householdService.getHouseholdById(any())).thenReturn(householdDTO);
+        when(householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId())).thenReturn(TestConstants.TEN);
+        when(householdService.createHouseholdMember(any())).thenReturn(householdMemberDTO);
+
+        //then
+        HouseholdMemberDTO result = medicalReviewPregnancyPNCService.createChild(householdMemberDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createLabourMedicalReview() {
+        //given
+        PncMotherMedicalReviewDTO motherDTO = TestDataProvider.getPncMotherMedicalReviewData();
+        LabourDTO labourDTO = new LabourDTO();
+        labourDTO.setDateAndTimeOfLabourOnset(new Date());
+        labourDTO.setDateAndTimeOfDelivery(new Date());
+        labourDTO.setNoOfNeoNates(TestConstants.INT_ONE);
+        labourDTO.setNeonatePatientId(TestConstants.PATIENT_ID);
+        labourDTO.setDeliveryByOther(TestConstants.OTHER);
+        motherDTO.setLabourDTO(labourDTO);
+        Bundle bundle = new Bundle();
+        Observation observation = TestDataProvider.getHeightObservation();
+
+        //when
+        when(fhirAssessmentMapper.setObservation(any(), anyString(), anyString())).thenReturn(observation);
+        when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(TestConstants.BLANK_STRING);
+
+        //then
+        String result = medicalReviewPregnancyPNCService.createLabourMedicalReview(motherDTO, bundle);
+        Assertions.assertNotNull(result);
     }
 }

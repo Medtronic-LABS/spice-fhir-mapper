@@ -16,6 +16,7 @@ import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
@@ -257,6 +258,40 @@ class FhirMapperTest {
         //then
         response = underTest.mapPrescriptionDTO(medicationRequest);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void mapDispensePrescriptionDTO() {
+        //given
+        MedicationDispense medicationDispense = new MedicationDispense();
+        List<Identifier> theIdentifier = new ArrayList<>();
+        Identifier identifier1 = new Identifier().setSystem("nullmedication-id").setValue("12345");
+        Identifier identifier2 = new Identifier().setSystem("nullprescription-id").setValue("98765");
+        Identifier identifier3 = new Identifier().setSystem("nullprescription-filled-days").setValue("98765");
+        Identifier identifier4 = new Identifier().setSystem("already-filled-days").setValue("98765");
+        theIdentifier.add(identifier1);
+        theIdentifier.add(identifier2);
+        theIdentifier.add(identifier3);
+        theIdentifier.add(identifier4);
+        medicationDispense.setIdentifier(theIdentifier);
+        List<Annotation> theNote = new ArrayList<>();
+        theNote.add(new Annotation());
+        theNote.add(new Annotation());
+        medicationDispense.setNote(theNote);
+        List<Dosage> theDosageInstruction = new ArrayList<>();
+        Dosage dosage = new Dosage();
+        dosage.setTiming(new Timing().setRepeat(new Timing.TimingRepeatComponent().setPeriod(TestConstants.ONE)));
+        dosage.setPatientInstruction(TestConstants.TWO_STR);
+        dosage.setAdditionalInstruction(new ArrayList<>());
+        List<Dosage.DosageDoseAndRateComponent> theDoseAndRate = new ArrayList<>();
+        theDoseAndRate.add(new Dosage.DosageDoseAndRateComponent());
+        dosage.setDoseAndRate(theDoseAndRate);
+        theDosageInstruction.add(dosage);
+        medicationDispense.setDosageInstruction(theDosageInstruction);
+
+        //then
+        PrescriptionDTO result = underTest.mapDispensePrescriptionDTO(medicationDispense);
+        Assertions.assertNotNull(result);
     }
 
 }

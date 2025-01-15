@@ -764,9 +764,9 @@ class InvestigationServiceImplTest {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(TestConstants.STRING_THREE);
         requestDTO.setRoleName("LAB_TECHNICIAN");
-        String url = "DiagnosticReport?identifier=nulllab-test-name|&subject=Patient/3&status=registered&_count" +
-                "=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_include=" +
-                "DiagnosticReport:result&_sort=-_lastUpdated";
+        String url = "DiagnosticReport?identifier=nulllab-test-name|&subject=Patient/3&status=registered&_count=9999&_include=" +
+                "DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_include=DiagnosticReport:result&_sort=" +
+                "-issued";
 
         //when
         TestDataProvider.getStaticMock();

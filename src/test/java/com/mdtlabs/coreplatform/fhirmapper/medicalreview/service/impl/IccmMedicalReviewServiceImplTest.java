@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -159,6 +161,47 @@ class IccmMedicalReviewServiceImplTest {
         //then
         response = iccmMedicalReviewService.getMedicalReviewSummaryByEncounter(medicalReviewRequest, examinationName, TestConstants.DIAGNOSIS_TYPE);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void checkAndCloseRmnchDetails() {
+        //given
+        UnderFiveIccmDTO underFiveIccmDTO = TestDataProvider.getUnderFiveIccmData();
+        Bundle bundle = new Bundle();
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(dateOfBirth);
+
+        //when
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+
+        //then
+        iccmMedicalReviewService.checkAndCloseRmnchDetails(underFiveIccmDTO, bundle);
+    }
+
+    @Test
+    void getMedicalReviewDetailsForUnderFive() {
+        //given
+        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
+        medicalReviewRequestDTO.setAssessmentName("UNDER_FIVE_YEARS");
+
+        //then
+        iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(medicalReviewRequestDTO);
+    }
+
+    @Test
+    void getMedicalReviewDetailsForUnderTwo() {
+        //given
+        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
+        medicalReviewRequestDTO.setAssessmentName("UNDER_TWO_MONTHS");
+
+        //then
+        iccmMedicalReviewService.getMedicalReviewDetailsForUnderFive(medicalReviewRequestDTO);
     }
 
 }

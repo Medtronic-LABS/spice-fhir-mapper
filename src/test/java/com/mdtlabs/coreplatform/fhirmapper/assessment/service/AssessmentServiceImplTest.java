@@ -1,58 +1,72 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.service;
 
-import java.util.ArrayList;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import ca.uhn.fhir.rest.client.api.IGenericClient;
-import ca.uhn.fhir.rest.gclient.ICriterion;
-import ca.uhn.fhir.rest.gclient.IQuery;
-import ca.uhn.fhir.rest.gclient.IUntypedQuery;
-import org.hl7.fhir.instance.model.api.IBaseBundle;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Coding;
-import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.internal.stubbing.defaultanswers.ReturnsDeepStubs;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl.AssessmentServiceImpl;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TbDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.impl.PatientServiceImpl;
+import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 
 /**
  * <p>
@@ -85,530 +99,496 @@ public class AssessmentServiceImplTest {
     @Mock
     private HouseholdService householdService;
 
-    /**
-     * Creates new Assessment  Unit Test case
-     */
+    @Mock
+    private SpiceConverter spiceConverter;
+
+    @Mock
+    private PatientConverter patientConverter;
+
+    @Mock
+    private CommonConverter commonConverter;
+
+    @Mock
+    private EncounterConverter encounterConverter;
+
+    @Mock
+    private MentalHealthService mentalHealthService;
+
+    @Mock
+    private VitalSignsConverter vitalSignsConverter;
+
+    @Mock
+    private PatientTreatmentPlanService patientTreatmentPlanService;
+
+    @Mock
+    private CqlApiInterface cqlApiInterface;
+
     @Test
-    void createAssessment() {
+    void createNcdAssessmentException() {
+        //given
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
-        Observation observation = TestDataProvider.getHeightObservation();
-        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
-        assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
-        ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
 
-        // Mock the behavior of the client search
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
-        String bundleDto = "";
-        HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                String.valueOf(ResourceType.RelatedPerson), TestDataProvider.getHouseholdData());
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
-
-        assessmentDTO.getEncounter().setId(TestConstants.TWO_STR);
-        assessmentDTO.getEncounter().setMemberId(TestConstants.TWO_STR);
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId(TestConstants.TWO_STR);
-        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
-        householdMemberDTO.setDateOfBirth(new Date());
-        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
-        DiagnosticReport diagnosticReport = new DiagnosticReport();
-        MedicationDispense medicationDispense = new MedicationDispense();
-        medicationDispense.getMedicationCodeableConcept().setText("ORSAssessmentDTO");
-        medicationDispense.getMedicationCodeableConcept().setCoding(List.of(new Coding().setCode("ORSAssessmentDTO")));
-        medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.COMPLETED);
-
-        //When
-        when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
-        when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
-        doNothing().when(patientService).setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
-        when(householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId())).thenReturn(householdMemberDTO);
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.DIARRHOEA,
-                Constants.DIARRHOEA)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
-                Constants.FEVER)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH,
-                Constants.COUGH)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_FEVER, Constants.FEVER)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_COUGH, Constants.COUGH)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_DIARRHOEA, Constants.DIARRHOEA)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH_OR_DIFFICULT_BREATHING, Constants.COUGH)).thenReturn(
-                new Observation());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
-                responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(
-                Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
-        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.URL);
-        when(fhirAssessmentMapper.setMedicationDispense(assessmentDTO.getEncounter(), "ORSAssessmentDTO", "COMPLETED", null)).thenReturn(medicationDispense);
-        when(fhirAssessmentMapper.mapDiagnosticReport(Constants.RDT_TEST, assessmentDTO,
-                TestConstants.STRING_VALUE, TestConstants.URL)).thenReturn(diagnosticReport);
-        doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, diagnosticReport, bundle, assessmentDTO.getEncounter().getProvenance());
-        doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, medicationDispense, bundle, assessmentDTO.getEncounter().getProvenance());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
-
-        AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseOne);
-
-        //referred false
-        assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.DIARRHOEA,
-                Constants.DIARRHOEA)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
-                Constants.FEVER)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH,
-                Constants.COUGH)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
-
-        AssessmentDTO responseTwo = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseTwo);
+        //then
+        Assertions.assertThrows(SpiceValidation.class, ()->assessmentService.createNcdAssessment(assessmentDTO));
     }
 
-    /**
-     * Creates new Assessment  Unit Test case
-     */
     @Test
-    void createAssessmentWithPatient() {
+    void createNcdAssessment() {
+        //given
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
-        Observation observation = TestDataProvider.getHeightObservation();
-        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
-        assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
-        ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
+        assessmentDTO.setAssessmentTakenOn(new Date());
+        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.setBioMetrics(TestDataProvider.getBioMetricsDTO());
+        assessmentDTO.setMemberReference(TestConstants.PATIENT_REFERENCE);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
-        String bundleDto = "";
-        HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                String.valueOf(ResourceType.RelatedPerson), TestDataProvider.getHouseholdData());
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<IBaseBundle> resource = mockClient.forResource(Encounter.class);
-        assessmentDTO.getAssessmentDetails().getIccm().getDiarrhoea().setDiarrhoeaSigns(null);
-        assessmentDTO.getAssessmentDetails().getIccm().getDiarrhoea().setOrsDispensedStatus(TestConstants.COUNTRY);
-        assessmentDTO.getAssessmentDetails().getIccm().getFever().setAct(TestConstants.COUNTRY);
-        assessmentDTO.getAssessmentDetails().getIccm().getFever().setRdtTest(TestConstants.COUNTRY);
-        assessmentDTO.getAssessmentDetails().getIccm().getCough().setAmoxicillin(TestConstants.COUNTRY);
-        assessmentDTO.getEncounter().setId(TestConstants.TWO_STR);
-        assessmentDTO.getEncounter().setMemberId(TestConstants.TWO_STR);
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId(TestConstants.TWO_STR);
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(TestDataProvider.getCondition())
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Patient patient = TestDataProvider.getPatient();
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getPatientById(any())).thenReturn(patient);
+        when(patientConverter.createPatient(any(), any(), any(), any())).thenReturn(TestDataProvider.getPatient());
+        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(encounterConverter.createEncounter(patient, (RelatedPerson) bundle.getEntry().getFirst().getResource(), null, null, assessmentDTO.getAssessmentTakenOn())).thenReturn(TestDataProvider.getEncounter());
+        when(mentalHealthService.createQuestionnaireResponse(any(), any(), any(), any(), any(), any())).thenReturn(new HashMap<>());
+
+        //then
+        AssessmentDTO response = assessmentService.createNcdAssessment(assessmentDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void setObservationDetails() {
+        //given
+        Bundle bundle = new Bundle();
+        Observation observation = TestDataProvider.getBloodGlucoseObservation();
+        observation.setId(TestConstants.TWO_STR);
+        String identifierUrl = TestConstants.URL;
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        Patient patient = TestDataProvider.getPatient();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
+
+        //then
+        assessmentService.setObservationDetails(bundle, observation, identifierUrl, assessmentDTO, patient, relatedPerson, provenanceDTO);
+    }
+
+    @Test
+    void createSubstanceAbuseObservationWithId() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        Map<String, String> substanceAbuse = new HashMap<>();
+        substanceAbuse.put("ObId", TestConstants.TWO_STR);
+        substanceAbuse.put("Observation", TestConstants.TWO_STR);
+        assessmentDTO.setSubstanceAbuse(substanceAbuse);
+        Encounter encounter = TestDataProvider.getEncounter();
+
+        //when
+        when(commonConverter.createSubstanceAbuseObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+
+        //then
+        Observation result = assessmentService.createSubstanceAbuseObservation(assessmentDTO, encounter);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createSubstanceAbuseObservation() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        Map<String, String> substanceAbuse = new HashMap<>();
+        substanceAbuse.put("ObservationId", TestConstants.TWO_STR);
+        substanceAbuse.put("Observation", TestConstants.TWO_STR);
+        assessmentDTO.setSubstanceAbuse(substanceAbuse);
+        Encounter encounter = TestDataProvider.getEncounter();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        Observation result = assessmentService.createSubstanceAbuseObservation(assessmentDTO, encounter);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createSuicideObservationWithId() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        Map<String, String> suicideScreener = new HashMap<>();
+        suicideScreener.put("ObservationId", TestConstants.TWO_STR);
+        suicideScreener.put("Observation", TestConstants.TWO_STR);
+        assessmentDTO.setSuicideScreener(suicideScreener);
+        Encounter encounter = TestDataProvider.getEncounter();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        Observation result = assessmentService.createSuicideObservation(assessmentDTO, encounter);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createSuicideObservation() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        Map<String, String> suicideScreener = new HashMap<>();
+        suicideScreener.put("Ob", TestConstants.TWO_STR);
+        suicideScreener.put("Obi", TestConstants.TWO_STR);
+        assessmentDTO.setSuicideScreener(suicideScreener);
+        Encounter encounter = TestDataProvider.getEncounter();
+
+        //when
+        when(commonConverter.createSuicideScreenerObservation(any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+
+        //then
+        Observation result = assessmentService.createSuicideObservation(assessmentDTO, encounter);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createTB() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        TbDTO tbDTO = new TbDTO();
+        tbDTO.setHasCough(Boolean.TRUE);
+        assessmentDetailsDTO.setTb(tbDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+
+        //then
+        assessmentService.createTB(assessmentDTO);
+    }
+
+    @Test
+    void getLatestBpLog() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        BpLogDTO response = assessmentService.getLatestBpLog(assessmentDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getLatestGlucoseLog() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        GlucoseLogDTO response = assessmentService.getLatestGlucoseLog(assessmentDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createAssessmentTypeNonCommunity() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("NON_COMMUNITY");
+        assessmentDTO.setAssessmentTakenOn(new Date());
+        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.setBioMetrics(TestDataProvider.getBioMetricsDTO());
+        assessmentDTO.setMemberReference(TestConstants.PATIENT_REFERENCE);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(TestDataProvider.getCondition())
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Patient patient = TestDataProvider.getPatient();
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getPatientById(any())).thenReturn(patient);
+        when(patientConverter.createPatient(any(), any(), any(), any())).thenReturn(TestDataProvider.getPatient());
+        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(encounterConverter.createEncounter(patient, (RelatedPerson) bundle.getEntry().getFirst().getResource(), null, null, assessmentDTO.getAssessmentTakenOn())).thenReturn(TestDataProvider.getEncounter());
+        when(mentalHealthService.createQuestionnaireResponse(any(), any(), any(), any(), any(), any())).thenReturn(new HashMap<>());
+
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createAssessmentException() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("ANC");
+        FhirResponseDTO fhirResponseDTO = null;
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+
+        //then
+        Assertions.assertThrows(Validation.class, ()-> assessmentService.createAssessment(assessmentDTO));
+    }
+
+    @Test
+    void createAssessmentWithANC() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("ANC");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        AncDTO ancDTO = new AncDTO();
+        ancDTO.setAncSigns(List.of(TestConstants.BLANK_STRING));
+        ancDTO.setTakesFancidarTablets(Boolean.TRUE);
+        ancDTO.setTakesIronFloatTablets(Boolean.TRUE);
+        assessmentDetailsDTO.setAnc(ancDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
+
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(TestDataProvider.getHeightObservation());
+
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createAssessmentWithICCM() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("ICCM");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        ICCMDTO iccmdto = new ICCMDTO();
+        iccmdto.setGeneralDangerSigns(new GeneralDangerSignsDTO());
+        iccmdto.setNutritionalStatusDetails(new NutritionalStatusDTO());
+        iccmdto.setDiarrhoea(new DiarrhoeaDTO());
+        iccmdto.setFever(new FeverDTO());
+        CoughDTO coughDTO = new CoughDTO();
+        coughDTO.setNoOfDaysOfCough(TestConstants.ONE);
+        coughDTO.setBreathPerMinute(TestConstants.ONE);
+        coughDTO.setAmoxicillin(TestConstants.BLANK_STRING);
+        coughDTO.setChestInDrawing(Boolean.TRUE);
+        iccmdto.setCough(coughDTO);
+        assessmentDetailsDTO.setIccm(iccmdto);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
-        householdMemberDTO.setDateOfBirth(new Date());
-        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
-        DiagnosticReport diagnosticReport = new DiagnosticReport();
-        MedicationDispense medicationDispense = new MedicationDispense();
-        medicationDispense.getMedicationCodeableConcept().setText("zincAssessmentDTO");
-        medicationDispense.getMedicationCodeableConcept().setCoding(List.of(new Coding().setCode("ORSAssessmentDTO")));
-        medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.COMPLETED);
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
 
-        //When
-        when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
-        when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
-        doNothing().when(patientService).setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
-        when(householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId())).thenReturn(householdMemberDTO);
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(Encounter.class)).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
 
-
-        // Mock the behavior of the client search
-        IGenericClient clientPatient = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundlePatient = new Bundle();
-        bundlePatient.addEntry(new Bundle.BundleEntryComponent().setResource(new Patient()));
-        IUntypedQuery<IBaseBundle> mockClientPatient = client.search();
-        IQuery<IBaseBundle> resourcePatient = mockClient.forResource(Patient.class);
-
-        //When
-        when(clientPatient.search()).thenReturn((mockClientPatient));
-        when(mockClient.forResource(Patient.class)).thenReturn(resourcePatient);
-        when(resourcePatient.where(any(ICriterion.class))).thenReturn(resourcePatient);
-        when(resourcePatient.returnBundle(any(Class.class)).execute()).thenReturn(bundlePatient);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.DIARRHOEA,
-                Constants.DIARRHOEA)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
-                Constants.FEVER)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH,
-                Constants.COUGH)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
-                responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(
-                Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_FEVER, Constants.FEVER)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_COUGH, Constants.COUGH)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_DIARRHOEA, Constants.DIARRHOEA)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH_OR_DIFFICULT_BREATHING, Constants.COUGH)).thenReturn(
-                new Observation());
-        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.URL);
-        when(fhirAssessmentMapper.setMedicationDispense(assessmentDTO.getEncounter(), "ORSAssessmentDTO", "COMPLETED", null)).thenReturn(medicationDispense);
-        when(fhirAssessmentMapper.mapDiagnosticReport(Constants.RDT_TEST, assessmentDTO,
-                TestConstants.STRING_VALUE, TestConstants.URL)).thenReturn(diagnosticReport);
-        doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, diagnosticReport, bundle, assessmentDTO.getEncounter().getProvenance());
-        doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, medicationDispense, bundle, assessmentDTO.getEncounter().getProvenance());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(
-                new Observation());
-
-        AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseOne);
-
-        //referred false
-        assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
-        assessmentDTO.getAssessmentDetails().getIccm().getFever().setHasFever(Boolean.FALSE);
-        assessmentDTO.getAssessmentDetails().getIccm().getCough().setHasCough(Boolean.FALSE);
-        assessmentDTO.getAssessmentDetails().getIccm().getDiarrhoea().setHasDiarrhoea(Boolean.FALSE);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
-
-        AssessmentDTO responseTwo = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseTwo);
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
     }
 
-    /**
-     * Creates new Assessment  Unit Test case
-     */
     @Test
-    void createAssessmentWithPatientANC() {
-        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOAnc();
-        Observation observation = TestDataProvider.getHeightObservation();
-        assessmentDTO.setAssessmentType(Constants.ANC);
-        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
-        assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
-        ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
-        String bundleDto = "";
-        HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                String.valueOf(ResourceType.RelatedPerson), TestDataProvider.getHouseholdData());
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<IBaseBundle> resource = mockClient.forResource(Encounter.class);
-
-        //When
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(Encounter.class)).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-
-        // Mock the behavior of the client search
-        IGenericClient clientPatient = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundlePatient = new Bundle();
-        bundlePatient.addEntry(new Bundle.BundleEntryComponent().setResource(new Patient()));
-        IUntypedQuery<IBaseBundle> mockClientPatient = client.search();
-        IQuery<IBaseBundle> resourcePatient = mockClient.forResource(Patient.class);
-
-        //When
-        when(clientPatient.search()).thenReturn((mockClientPatient));
-        when(mockClient.forResource(Patient.class)).thenReturn(resourcePatient);
-        when(resourcePatient.where(any(ICriterion.class))).thenReturn(resourcePatient);
-        when(resourcePatient.returnBundle(any(Class.class)).execute()).thenReturn(bundlePatient);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.ANC, Constants.ANC)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
-                responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(
-                Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
-        when(fhirAssessmentMapper.createSignsObservation(assessmentDTO.getAssessmentDetails().getAnc().getAncSigns(),
-                assessmentDTO.getEncounter(), Constants.SIGNS,
-                assessmentDTO.getAssessmentDetails().getAnc().getOtherSigns())).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
-
-
-        AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseOne);
-    }
-
-    /**
-     * Creates new Assessment  Unit Test case
-     */
-    @Test
-    void createAssessmentWithPatientPNC() {
-        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOPnc();
-        Observation observation = TestDataProvider.getHeightObservation();
-        assessmentDTO.setAssessmentType(Constants.PNC);
-        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
-        assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
-        ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
-        String bundleDto = "";
-        HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                String.valueOf(ResourceType.RelatedPerson), TestDataProvider.getHouseholdData());
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<IBaseBundle> resource = mockClient.forResource(Encounter.class);
-
-        //When
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(Encounter.class)).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-
-        // Mock the behavior of the client search
-        IGenericClient clientPatient = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundlePatient = new Bundle();
-        bundlePatient.addEntry(new Bundle.BundleEntryComponent().setResource(new Patient()));
-        IUntypedQuery<IBaseBundle> mockClientPatient = client.search();
-        IQuery<IBaseBundle> resourcePatient = mockClient.forResource(Patient.class);
-
-        //When
-        when(clientPatient.search()).thenReturn((mockClientPatient));
-        when(mockClient.forResource(Patient.class)).thenReturn(resourcePatient);
-        when(resourcePatient.where(any(ICriterion.class))).thenReturn(resourcePatient);
-        when(resourcePatient.returnBundle(any(Class.class)).execute()).thenReturn(bundlePatient);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.PNC_NEONATE, Constants.PNC_NEONATE)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.PNC_MOTHER, Constants.PNC_MOTHER)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
-                responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(
-                Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
-
-
-        AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseOne);
-    }
-
-    /**
-     * Creates new Assessment  Unit Test case
-     */
-    @Test
-    void createAssessmentWithPatientPNCChild() {
-        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOPncChild();
-        Observation heightObservation = TestDataProvider.getHeightObservation();
-        assessmentDTO.setAssessmentType(Constants.CHILDHOOD_VISIT);
-        assessmentDTO.getEncounter().setPatientReference(TestConstants.PATIENT_REFERENCE);
-        assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
-        ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        // Mock the behavior of the client search
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
-        String bundleDto = "";
-        HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                String.valueOf(ResourceType.RelatedPerson), TestDataProvider.getHouseholdData());
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<IBaseBundle> resource = mockClient.forResource(Encounter.class);
-
-        assessmentDTO.getEncounter().setId(TestConstants.TWO_STR);
-        assessmentDTO.getEncounter().setMemberId(TestConstants.TWO_STR);
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId(TestConstants.TWO_STR);
+    void createAssessmentWithOtherSymptom() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("OTHER_SYMPTOMS");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        OtherSymptomsDTO otherSymptomsDTO = new OtherSymptomsDTO();
+        FeverDTO feverDTO = new FeverDTO();
+        feverDTO.setRdtTest(TestConstants.BLANK_STRING);
+        feverDTO.setNoOfDaysOfFever(TestConstants.ONE);
+        feverDTO.setAct(TestConstants.BLANK_STRING);
+        feverDTO.setTemperature(TestConstants.ONE_DOUBLE);
+        otherSymptomsDTO.setFever(feverDTO);
+        assessmentDetailsDTO.setOtherSymptoms(otherSymptomsDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
-        householdMemberDTO.setDateOfBirth(new Date());
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
         PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+        pregnancyInfo.setPncCreatedDate(new Date());
 
-        Observation observation = new Observation();
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
 
-        //When
-        when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
-        when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
-        doNothing().when(patientService).setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
-        when(householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId())).thenReturn(householdMemberDTO);
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(Encounter.class)).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-
-        // Mock the behavior of the client search
-        IGenericClient clientPatient = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundlePatient = new Bundle();
-        bundlePatient.addEntry(new Bundle.BundleEntryComponent().setResource(new Patient()));
-        IUntypedQuery<IBaseBundle> mockClientPatient = client.search();
-        IQuery<IBaseBundle> resourcePatient = mockClient.forResource(Patient.class);
-
-        //When
-        when(clientPatient.search()).thenReturn((mockClientPatient));
-        when(mockClient.forResource(Patient.class)).thenReturn(resourcePatient);
-        when(resourcePatient.where(any(ICriterion.class))).thenReturn(resourcePatient);
-        when(resourcePatient.returnBundle(any(Class.class)).execute()).thenReturn(bundlePatient);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.CHILDHOOD_VISIT, Constants.CHILDHOOD_VISIT)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.PNC_MOTHER, Constants.PNC_MOTHER)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
-                responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(
-                Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.CHILDHOOD, Constants.CHILDHOOD)).thenReturn(observation);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(heightObservation);
-
-
-        AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseOne);
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
     }
 
-    /**
-     * Creates new Assessment  Unit Test case
-     */
     @Test
-    void createOtherAssessment() {
-        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTOOther();
-        Observation observation = TestDataProvider.getHeightObservation();
-        assessmentDTO.getEncounter().setPatientReference(Constants.OTHER_SYMPTOMS);
-        assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
-        assessmentDTO.setId(TestConstants.ENCOUNTER_REFERENCE);
-        ReflectionTestUtils.setField(assessmentService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
-        // Mock the behavior of the client search
-        IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
-        Bundle bundle = new Bundle();
-        bundle.setEntry(new ArrayList<>());
-        String bundleDto = "";
-        HttpHeaders headers = new HttpHeaders();
-        FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
-                String.valueOf(ResourceType.RelatedPerson), TestDataProvider.getHouseholdData());
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        IUntypedQuery<IBaseBundle> mockClient = client.search();
-        IQuery<RelatedPerson> resource = mockClient.forResource(any(Class.class));
-
-        assessmentDTO.getEncounter().setId(TestConstants.TWO_STR);
-        assessmentDTO.getEncounter().setMemberId(TestConstants.TWO_STR);
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId(TestConstants.TWO_STR);
+    void createAssessmentWithPNCMother() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("PNC_MOTHER");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PncMotherDTO pncMotherDTO = new PncMotherDTO();
+        pncMotherDTO.setPncMotherSigns(List.of(TestConstants.BLANK_STRING, TestConstants.BLANK_STRING));
+        pncMotherDTO.setChlorhexidine(Boolean.TRUE);
+        assessmentDetailsDTO.setPncMother(pncMotherDTO);
+        EncounterDetailsDTO encounter = TestDataProvider.getEncounterDTO();
+        encounter.setVisitNumber(TestConstants.INT_ONE);
+        encounter.setProvenance(TestDataProvider.getProvenance());
+        assessmentDTO.setEncounter(encounter);
+        assessmentDetailsDTO.setPncMother(pncMotherDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
-        householdMemberDTO.setDateOfBirth(new Date());
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
         PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+        pregnancyInfo.setPncCreatedDate(new Date());
 
-        DiagnosticReport diagnosticReport = new DiagnosticReport();
-        MedicationDispense medicationDispense = new MedicationDispense();
-        medicationDispense.getMedicationCodeableConcept().setText("ACTAssessmentDTO");
-        medicationDispense.getMedicationCodeableConcept().setCoding(List.of(new Coding().setCode("ORSAssessmentDTO")));
-        medicationDispense.setStatus(MedicationDispense.MedicationDispenseStatus.COMPLETED);
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+        when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(TestDataProvider.getHeightObservation());
 
-        //When
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(observation);
-        when(patientService.getPatientVitals(requestDTO)).thenReturn(pregnancyInfo);
-        when(fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle, assessmentDTO.getAssessmentType(), null)).thenReturn(TestConstants.TWO_STR);
-        doNothing().when(patientService).setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
-        when(householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId())).thenReturn(householdMemberDTO);
-        when(client.search()).thenReturn((mockClient));
-        when(mockClient.forResource(any(Class.class))).thenReturn(resource);
-        when(resource.where(any(ICriterion.class))).thenReturn(resource);
-        when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.DIARRHOEA,
-                Constants.DIARRHOEA)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
-                Constants.FEVER)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH,
-                Constants.COUGH)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
-                responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(
-                Map.of(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID)));
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_FEVER, Constants.FEVER)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_COUGH, Constants.COUGH)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.HAS_DIARRHOEA, Constants.DIARRHOEA)).thenReturn(
-                new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH_OR_DIFFICULT_BREATHING, Constants.COUGH)).thenReturn(
-                new Observation());
-        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.URL);
-        when(fhirAssessmentMapper.setMedicationDispense(assessmentDTO.getEncounter(), "ORSAssessmentDTO", "COMPLETED", null)).thenReturn(medicationDispense);
-        when(fhirAssessmentMapper.mapDiagnosticReport(Constants.RDT_TEST, assessmentDTO,
-                TestConstants.STRING_VALUE, TestConstants.URL)).thenReturn(diagnosticReport);
-        doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, diagnosticReport, bundle, assessmentDTO.getEncounter().getProvenance());
-        doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.POST, medicationDispense, bundle, assessmentDTO.getEncounter().getProvenance());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, Constants.SUMMARY)).thenReturn(
-                new Observation());
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
+    }
 
-        AssessmentDTO responseOne = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseOne);
+    @Test
+    void createAssessmentWithPNCNeonate() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("PNC_NEONATE");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PncNeonatalDTO pncNeonatalDTO = new PncNeonatalDTO();
+        pncNeonatalDTO.setDeathOfNewborn(Boolean.TRUE);
+        pncNeonatalDTO.setPncNeonatalSigns(List.of(TestConstants.BLANK_STRING));
+        EncounterDetailsDTO encounter = TestDataProvider.getEncounterDTO();
+        encounter.setVisitNumber(TestConstants.INT_ONE);
+        encounter.setProvenance(TestDataProvider.getProvenance());
+        assessmentDTO.setEncounter(encounter);
+        assessmentDetailsDTO.setPncNeonatal(pncNeonatalDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+        pregnancyInfo.setPncCreatedDate(new Date());
 
-        //referred false
-        assessmentDTO.getEncounter().setReferred(Boolean.FALSE);
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.DIARRHOEA,
-                Constants.DIARRHOEA)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.FEVER,
-                Constants.FEVER)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.COUGH,
-                Constants.COUGH)).thenReturn(new Observation());
-        when(fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(), Constants.SUMMARY, null)).thenReturn(
-                new Observation());
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+        when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(TestDataProvider.getHeightObservation());
 
-        AssessmentDTO responseTwo = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseTwo);
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
+    }
 
-        assessmentDTO.getAssessmentDetails().getOtherSymptoms().getFever().setHasFever(Boolean.FALSE);
-        assessmentDTO.getAssessmentDetails().getOtherSymptoms().setSignsAndSymptoms(null);
-        AssessmentDTO responseValues = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseValues);
+    @Test
+    void createAssessmentWithChildHoodVisit() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("CHILDHOOD_VISIT");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
 
-        assessmentDTO.getAssessmentDetails().getOtherSymptoms().getFever().setHasFever(Boolean.FALSE);
-        responseValues = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseValues);
+        PncChildDTO pncChildDTO = new PncChildDTO();
+        EncounterDetailsDTO encounter = TestDataProvider.getEncounterDTO();
+        pncChildDTO.setDeathOfBaby(Boolean.TRUE);
+        encounter.setVisitNumber(TestConstants.INT_ONE);
+        encounter.setProvenance(TestDataProvider.getProvenance());
+        assessmentDTO.setEncounter(encounter);
 
-        assessmentDTO.getAssessmentDetails().setOtherSymptoms(null);
-        responseValues = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseValues);
+        assessmentDetailsDTO.setPncChild(pncChildDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+        pregnancyInfo.setPncCreatedDate(new Date());
 
-        assessmentDTO.setAssessmentType(Constants.ICCM);
-        assessmentDTO.getAssessmentDetails().setIccm(null);
-        responseValues = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseValues);
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+        when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(TestDataProvider.getHeightObservation());
 
-        assessmentDTO.setAssessmentType(Constants.ANC);
-        assessmentDTO.getAssessmentDetails().setAnc(null);
-        responseValues = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseValues);
-
-        assessmentDTO.setAssessmentType(Constants.PNC);
-        assessmentDTO.getAssessmentDetails().setPncMother(null);
-        assessmentDTO.getAssessmentDetails().setPncNeonatal(null);
-        responseValues = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseValues);
-
-        assessmentDTO.setAssessmentType(Constants.CHILDHOOD_VISIT);
-        assessmentDTO.getAssessmentDetails().setPncChild(null);
-        responseValues = assessmentService.createAssessment(assessmentDTO);
-        Assertions.assertNotNull(responseValues);
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
     }
 
 }

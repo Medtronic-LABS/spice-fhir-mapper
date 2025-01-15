@@ -1,21 +1,24 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
-import java.util.*;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
-import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServiceImpl;
-import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
-import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
-import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.PaymentNotice;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,19 +35,47 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthStatus;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServiceImpl;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
-import org.springframework.web.client.HttpServerErrorException;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -204,6 +235,62 @@ class GeneralMedicalReviewServiceImplTest {
     }
 
     @Test
+    void getGeneralMedicalReviewDetailsWithPatient() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(TestDataProvider.getPatient());
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        LabTestDTO labTestDTO = TestDataProvider.getLabTestDTO();
+
+        //when
+        when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
+        when(fhirAssessmentMapper.getEncounterDetails(TestConstants.STRING_VALUE, Boolean.TRUE)).thenReturn(bundle);
+        when(fhirUtils.getIdFromHistoryUrl(TestConstants.STRING_VALUE)).thenReturn(TestConstants.TWO_STR);
+        when(prescriptionService.getPrescriptionsByEncounter(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE))
+                .thenReturn(List.of(prescriptionDTO));
+        when(investigationService.getInvestigationsByEncounter(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE))
+                .thenReturn(List.of(labTestDTO));
+
+        //then
+        GeneralMedicalReviewSummaryDetailsDTO response = generalMedicalReviewService.getGeneralMedicalReviewDetails(
+                TestConstants.STRING_VALUE, TestConstants.STRING_VALUE);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getGeneralMedicalReviewDetailsWithCondition() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(TestDataProvider.getCondition());
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        LabTestDTO labTestDTO = TestDataProvider.getLabTestDTO();
+
+        //when
+        when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
+        when(fhirAssessmentMapper.getEncounterDetails(TestConstants.STRING_VALUE, Boolean.TRUE)).thenReturn(bundle);
+        when(fhirUtils.getIdFromHistoryUrl(TestConstants.STRING_VALUE)).thenReturn(TestConstants.TWO_STR);
+        when(prescriptionService.getPrescriptionsByEncounter(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE))
+                .thenReturn(List.of(prescriptionDTO));
+        when(investigationService.getInvestigationsByEncounter(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE))
+                .thenReturn(List.of(labTestDTO));
+
+        //then
+        GeneralMedicalReviewSummaryDetailsDTO response = generalMedicalReviewService.getGeneralMedicalReviewDetails(
+                TestConstants.STRING_VALUE, TestConstants.STRING_VALUE);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
     void getGeneralMedicalReviewDetailsForObservation() {
         //given
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -276,9 +363,12 @@ class GeneralMedicalReviewServiceImplTest {
         generalMedicalReviewSummaryDTO.setProvenance(TestDataProvider.getProvenance());
         generalMedicalReviewSummaryDTO.setPatientStatus(Constants.ON_TREATMENT);
         generalMedicalReviewSummaryDTO.setCategory(Constants.RMNCH);
+        generalMedicalReviewSummaryDTO.setMedicalSupplies(List.of(TestConstants.BLANK_STRING));
+        generalMedicalReviewSummaryDTO.setEncounterType("MOTHER_DELIVERY_REVIEW");
+        generalMedicalReviewSummaryDTO.setNextVisitDate(new Date());
 
         PaymentNotice paymentNotice = new PaymentNotice();
-        Encounter encounter = new Encounter();
+        Encounter encounter = TestDataProvider.getEncounter();
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
 
         String bundleDto = new String();
@@ -299,8 +389,7 @@ class GeneralMedicalReviewServiceImplTest {
                 paymentNotice,
                 bundle,
                 generalMedicalReviewSummaryDTO.getProvenance());
-        when(fhirAssessmentMapper.updateEncounterStatusDetails(generalMedicalReviewSummaryDTO.getId(), generalMedicalReviewSummaryDTO.getProvenance(),
-                generalMedicalReviewSummaryDTO.getPatientStatus(), bundle)).thenReturn(encounter);
+        when(fhirAssessmentMapper.updateEncounterStatusDetails(any(), any(), any(), any())).thenReturn(encounter);
         doNothing().when(patientService).updateReferralTicketByMemberId(any(), any());
         when(patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE,
                 Boolean.TRUE, null)).thenReturn(referralDetailsDTO);
@@ -519,7 +608,7 @@ class GeneralMedicalReviewServiceImplTest {
     }
 
     @Test
-    void testGetPatientStatusDetails() {
+    void testGetPatientStatusDetailsNull() {
         PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
         Condition condition = new Condition();
         List<Identifier> identifiers = new ArrayList<>();
@@ -532,61 +621,71 @@ class GeneralMedicalReviewServiceImplTest {
         resultBundle.addEntry()
                 .setResource(condition);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
-        generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
+        PatientStatusDTO result = generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
+        Assertions.assertNull(result);
     }
 
     @Test
-    void testGetPatientStatusDetails_HYPERTENSION() {
+    void testGetPatientStatusDetails() {
         PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
-        Condition condition = new Condition();
-        List<Identifier> identifiers = new ArrayList<>();
-        Identifier identifier = new Identifier();
-        identifier.setValue(Constants.HYPERTENSION);
-        identifiers.add(identifier);
-        condition.setIdentifier(identifiers);
-        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        resultBundle.setIdentifier(identifier);
-        resultBundle.addEntry()
-                .setResource(condition);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
-        generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
-    }
-
-    @Test
-    void testGetPatientStatusDetails_MENTAL_HEALTH_STATUS() {
-        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
-        Condition condition = new Condition();
-        List<Identifier> identifiers = new ArrayList<>();
-        Identifier identifier = new Identifier();
-        identifier.setValue(Constants.MENTAL_HEALTH_STATUS);
-        identifiers.add(identifier);
-        condition.setIdentifier(identifiers);
-        Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        resultBundle.setIdentifier(identifier);
-        resultBundle.addEntry()
-                .setResource(condition);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
-        generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
-    }
-
-    @Test
-    void testGetPatientStatusDetails_SUBSTANCE_DISORDER() {
-        PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
-        Condition condition = new Condition();
+        Condition substanceCondition = new Condition();
         List<Identifier> identifiers = new ArrayList<>();
         Identifier identifier = new Identifier();
         identifier.setValue(Constants.SUBSTANCE_DISORDER);
         identifiers.add(identifier);
-        condition.setIdentifier(identifiers);
+        substanceCondition.setIdentifier(identifiers);
         MentalHealthStatus mentalHealthStatus = new MentalHealthStatus();
+        Condition mentalHealthCondition = new Condition();
+        List<Identifier> identifiersone = new ArrayList<>();
+        Identifier identifierone = new Identifier();
+        identifierone.setValue(Constants.MENTAL_HEALTH_STATUS);
+        identifiersone.add(identifierone);
+        mentalHealthCondition.setIdentifier(identifiersone);
+        Condition hypertensionCondition = new Condition();
+        List<Identifier> identifierstwo = new ArrayList<>();
+        Identifier identifiertwo = new Identifier();
+        identifiertwo.setValue(Constants.HYPERTENSION);
+        identifierstwo.add(identifiertwo);
+        hypertensionCondition.setIdentifier(identifierstwo);
+        Condition diabetesCondition = new Condition();
+        List<Identifier> identifiersthree = new ArrayList<>();
+        Identifier identifierthree = new Identifier();
+        identifierthree.setValue(Constants.DIABETES);
+        identifiersthree.add(identifierthree);
+        diabetesCondition.setIdentifier(identifiersthree);
         mentalHealthStatus.setStatus(TestConstants.STRING_VALUE);
         patientStatusDTO.setMentalHealthStatus(mentalHealthStatus);
         Bundle resultBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        resultBundle.setIdentifier(identifier);
-        resultBundle.addEntry()
-                .setResource(condition);
+        resultBundle.setIdentifier(identifierone);
+        resultBundle.addEntry().setResource(mentalHealthCondition);
+        resultBundle.addEntry().setResource(substanceCondition);
+        resultBundle.addEntry().setResource(hypertensionCondition);
+        resultBundle.addEntry().setResource(diabetesCondition);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
-        generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
+        PatientStatusDTO result = generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void checkAndCloseRmnchDetails() {
+        //given
+        GeneralMedicalReviewDTO generalMedicalReviewDTO = TestDataProvider.getGeneralMedicalReviewDTO();
+        generalMedicalReviewDTO.setEncounter(TestDataProvider.getEncounterDTO());
+        Bundle bundle = new Bundle();
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(dateOfBirth);
+
+        //when
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+
+        //then
+        generalMedicalReviewService.checkAndCloseRmnchDetails(generalMedicalReviewDTO, bundle);
     }
 
 }

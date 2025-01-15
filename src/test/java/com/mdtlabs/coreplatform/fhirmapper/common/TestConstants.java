@@ -91,4 +91,9 @@ public class TestConstants {
     public static final int INT_ONE = 1;
     public static final String SIGNATURE = "signature";
     public static final String PRESCRIPTION_DAYS_COMPLETED_COUNT = "prescriptionDaysCompletedCount";
+    public static final String TEST_DATE = "29/06/2001";
+    public static final int NEGATIVE_ONE = -1;
+    public static final Boolean BOOLEAN_TRUE = Boolean.TRUE;
+    public static final Boolean BOOLEAN_FALSE = Boolean.FALSE;
+    public static final int INT_ZERO = 0;
 }

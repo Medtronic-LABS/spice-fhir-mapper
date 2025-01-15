@@ -1,11 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
-import org.hl7.fhir.r4.model.Address;
-import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
@@ -46,7 +43,6 @@ class SearchPersonDetailsConverterTest {
         searchPersonDetailsDTO.setRelatedPerson(null);
         searchPersonDetailsDTO.setPatient(TestDataProvider.getPatient());
         String type = "assessment";
-        searchPersonDetailsDTO.setPatient(TestDataProvider.getPatient());
 
         //then
         PatientDetailsDTO response = searchPersonDetailsConverter.constructSearchPersonDetails(searchPersonDetailsDTO, type);

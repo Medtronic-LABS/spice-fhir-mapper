@@ -500,10 +500,13 @@ class PrescriptionRequestServiceImplTest {
         //given
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();
         commonUtil = mockStatic(CommonUtil.class);
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        prescriptionDTO.setMedicationId(TestConstants.ONE_STR);
 
         //when
         when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getMedicationBundle());
         when(adminServiceApiInterface.getAllMedicationByIds(any(),any(),any())).thenReturn(TestDataProvider.getMedicationDTOList());
+        when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(prescriptionDTO);
 
         //then
         List<PrescriptionDTO> response = prescriptionRequestService.listDispensePrescription(requestDTO);

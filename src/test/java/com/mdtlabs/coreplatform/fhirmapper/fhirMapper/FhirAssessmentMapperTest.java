@@ -12,9 +12,14 @@ import ca.uhn.fhir.rest.gclient.IUntypedQuery;
 import org.hl7.fhir.instance.model.api.IBaseBundle;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.DomainResource;
+import org.hl7.fhir.r4.model.Dosage;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
@@ -28,6 +33,7 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.Timing;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,24 +43,35 @@ import org.mockito.internal.stubbing.defaultanswers.ReturnsDeepStubs;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.APGARScoreDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.Code;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -74,6 +91,12 @@ class FhirAssessmentMapperTest {
     private UserService userService;
 
     @Mock
+    private RedisTemplate<String, Map<String,  List<MetaDataDTO>>> redisTemplate;
+
+    @Mock
+    private ValueOperations valueOperations;
+
+    @Mock
     private RestApiUtil restApiUtil;
 
     @Test
@@ -81,6 +104,8 @@ class FhirAssessmentMapperTest {
         //given
         Patient patient = new Patient();
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setIsPregnant(Boolean.TRUE);
+
         //then
         Patient result = fhirAssessmentMapper.setPatient(patient, householdMemberDTO, TestConstants.ADMIN);
         assertNotNull(result);
@@ -392,8 +417,453 @@ class FhirAssessmentMapperTest {
 
     @Test
     void mapMedicationRequest() {
-        MedicationRequest response = fhirAssessmentMapper.mapMedicationRequest(TestDataProvider.getPrescriptionDTO(),
-                new MedicationRequest());
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        prescriptionDTO.setCodeDetails(new Code(TestConstants.CODE, TestConstants.URL));
+        MedicationRequest response = fhirAssessmentMapper.mapMedicationRequest(prescriptionDTO, new MedicationRequest());
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void setIccmStatus() {
+        //given
+        String iccmStatus = TestConstants.ICCM;
+        String status = TestConstants.ICCM;
+
+        //then
+        String result = fhirAssessmentMapper.setIccmStatus(iccmStatus, status);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void changePatientStatusToDisplayFormat() {
+        //given
+        String pregnantStatus = "Pregnant";
+        String onTreatmentStatus = "OnTreatment";
+
+        //then
+        String pregnantStatusResult = fhirAssessmentMapper.changePatientStatusToDisplayFormat(pregnantStatus);
+        String onTreatmentStatusResult = fhirAssessmentMapper.changePatientStatusToDisplayFormat(onTreatmentStatus);
+        Assertions.assertNotNull(pregnantStatusResult);
+        Assertions.assertNotNull(onTreatmentStatusResult);
+    }
+
+    @Test
+    void getSummaryStatus() {
+        //given
+        Patient patient = TestDataProvider.getPatient();
+
+        //then
+        List<Map<String, String>> result = fhirAssessmentMapper.getSummaryStatus(patient);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void updateEncounterStatusDetails() {
+        //given
+        String id = TestConstants.STRING_THREE;
+        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
+        String status = TestConstants.ACTIVE_UPPER;
+        Bundle updateBundle = new Bundle();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        Encounter result = fhirAssessmentMapper.updateEncounterStatusDetails(id, provenanceDTO, status, updateBundle);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getEncounterDetails() {
+        //given
+        String id = TestConstants.STRING_THREE;
+        boolean includeObservation = Boolean.TRUE;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        Bundle result = fhirAssessmentMapper.getEncounterDetails(id, includeObservation);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void setPregnancyStatus() {
+        //given
+        Boolean status = Boolean.TRUE;
+        DomainResource resource = new Patient();
+        resource.setExtension(List.of(new Extension("nullfhir/StructureDefinition/pregnant-status")));
+
+        //then
+        DomainResource result = fhirAssessmentMapper.setPregnancyStatus(status, resource);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void updateEncounter() {
+        //given
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        Bundle bundle = new Bundle();
+        String encounterType = TestConstants.ENCOUNTER;
+        String partOfEncounter = TestConstants.ENCOUNTER;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        fhirAssessmentMapper.updateEncounter(encounterDetailsDTO, bundle, encounterType, partOfEncounter);
+    }
+
+    @Test
+    void createBirthHistory() {
+        //given
+        List<String> signs = new ArrayList<>();
+        Double weight = TestConstants.ONE_DOUBLE;
+        Integer gestationalAge = TestConstants.INT_ONE;
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        Bundle bundle = new Bundle();
+
+        //when
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        fhirAssessmentMapper.createBirthHistory(signs, weight, gestationalAge, encounterDetailsDTO, bundle);
+    }
+
+    @Test
+    void updatePreviousEncounters() {
+        //given
+        List<String> identifier = new ArrayList<>();
+        Bundle bundle = new Bundle();
+        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
+        String patientReference = TestConstants.PATIENT_REFERENCE;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        fhirAssessmentMapper.updatePreviousEncounters(identifier, bundle, provenanceDTO, patientReference);
+    }
+
+    @Test
+    void setEncounter() {
+        //given
+        Encounter encounter = TestDataProvider.getEncounter();
+        EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
+        encounterDetails.setPrescribed(Boolean.TRUE);
+        encounterDetails.setDispensed(Boolean.FALSE);
+        encounterDetails.setDiagnosisType(TestConstants.DIAGNOSIS_TYPE);
+        String encounterType = TestConstants.ENCOUNTER;
+        boolean isEncounterCreate = Boolean.TRUE;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        Encounter result = fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, isEncounterCreate);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void mapToDiagnosis() {
+        //given
+        Condition condition = TestDataProvider.getCondition();
+        boolean isMedicalReviewSummary = Boolean.TRUE;
+        String type = TestConstants.DIAGNOSIS_TYPE;
+
+        //then
+        DiagnosisDTO.DiseaseDTO result = fhirAssessmentMapper.mapToDiagnosis(condition, isMedicalReviewSummary, type);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getProvisionalDiagnosisDetails() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        bundle.getEntry().getFirst().setResource(TestDataProvider.getCondition());
+
+        //then
+        List<String> result = fhirAssessmentMapper.getProvisionalDiagnosisDetails(bundle);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void mapToDiagnosisBundle() {
+        //given
+        Bundle bundle = TestDataProvider.getObservationBundle();
+        bundle.getEntry().getFirst().setResource(TestDataProvider.getCondition());
+        Map<String, MetaCodeDetails> codeDetailsMap = new HashMap<>();
+        codeDetailsMap.put("Problem List Item" , new MetaCodeDetails());
+
+        //when
+        when(fhirUtils.getCodeDetails()).thenReturn(codeDetailsMap);
+
+        //then
+        ConfirmDiagnosisDTO result = fhirAssessmentMapper.mapToDiagnosis(bundle);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createNotes() {
+        //given
+        String title = TestConstants.BLANK_STRING;
+        String notes = TestConstants.BLANK_STRING;
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+
+        //then
+        Observation result = fhirAssessmentMapper.createNotes(title, notes, encounterDetailsDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createObservationComponentTest() {
+        //given
+        Boolean value = Boolean.TRUE;
+        String question = TestConstants.BLANK_STRING;
+
+        //then
+        fhirAssessmentMapper.createObservationComponent(value, question);
+    }
+
+    @Test
+    void createSignsObservationNull() {
+        //given
+        List<String> signs = new ArrayList<>();
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        String identifier = TestConstants.BLANK_STRING;
+        String note = TestConstants.BLANK_STRING;
+
+        //then
+        fhirAssessmentMapper.createSignsObservation(signs, encounterDetailsDTO, identifier, note);
+    }
+
+    @Test
+    void createSignsObservation() {
+        //given
+        List<String> signs = TestDataProvider.getSymptomName();
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        String identifier = TestConstants.BLANK_STRING;
+        String note = TestConstants.BLANK_STRING;
+
+        //then
+        Observation result = fhirAssessmentMapper.createSignsObservation(signs, encounterDetailsDTO, identifier, note);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createApgarObservationComponent() {
+        //given
+        APGARScoreDTO apgarScoreDTO = new APGARScoreDTO();
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        String identifier = TestConstants.BLANK_STRING;
+
+        //then
+        Observation result = fhirAssessmentMapper.createApgarObservationComponent(apgarScoreDTO, encounterDetailsDTO, identifier);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createReferralTicket() {
+        //given
+        ReferralDetailsDTO referralDetailsDTO = TestDataProvider.getReferralDetailsDTO();
+        referralDetailsDTO.setPatientStatus(TestConstants.PATIENT);
+        referralDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        referralDetailsDTO.setNextVisitDate(new Date());
+
+        //then
+        ServiceRequest serviceRequest = fhirAssessmentMapper.createReferralTicket(referralDetailsDTO);
+        Assertions.assertNotNull(serviceRequest);
+    }
+
+    @Test
+    void saveObservationWithList() {
+        //given
+        List<String> values = new ArrayList<>();
+        values.add(TestConstants.BLANK_STRING);
+
+        //then
+        fhirAssessmentMapper.saveObservationWithList(values);
+    }
+
+    @Test
+    void createObservationComponents() {
+        //given
+        Double value = TestConstants.ONE_DOUBLE;
+        String unit = TestConstants.BLANK_STRING;
+        String question = TestConstants.BLANK_STRING;
+        List< Observation.ObservationComponentComponent > components = new ArrayList<>();
+
+        //then
+        fhirAssessmentMapper.createObservationComponent(value, unit, question, components);
+    }
+
+    @Test
+    void mapMedicationDispense() {
+        //given
+        PrescriptionDTO prescriptionRequest = TestDataProvider.getPrescriptionDTO();
+        MedicationRequest medicationRequest = TestDataProvider.getMedicationRequest();
+        medicationRequest.setDosageInstruction(List.of(new Dosage().setTiming(new Timing().setRepeat(new Timing.TimingRepeatComponent().setPeriod(TestConstants.ONE_DOUBLE)))));
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+
+        //then
+        MedicationDispense result = fhirAssessmentMapper.mapMedicationDispense(prescriptionRequest, medicationRequest, encounterDetailsDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void UpdateDispenseRequest() {
+        //given
+        PrescriptionDTO prescriptionRequest = TestDataProvider.getPrescriptionDTO();
+        MedicationRequest medicationRequest = TestDataProvider.getMedicationRequest();
+        medicationRequest.setDosageInstruction(List.of(new Dosage().setTiming(new Timing().setRepeat(new Timing.TimingRepeatComponent().setPeriod(TestConstants.ONE_DOUBLE)))));
+
+        //then
+        MedicationRequest result = fhirAssessmentMapper.UpdateDispenseRequest(prescriptionRequest, medicationRequest);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void updateVitalObservationsStatus() {
+        //given
+        List<String> types = new ArrayList<>();
+        Bundle bundle = new Bundle();
+        String memberId = TestConstants.BLANK_STRING;
+        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        fhirAssessmentMapper.updateVitalObservationsStatus(types, bundle, memberId, provenanceDTO);
+    }
+
+    @Test
+    void getPatientBasicDetails() {
+        //given
+        List<String> types = new ArrayList<>();
+        String patientReference = TestConstants.PATIENT_REFERENCE;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        Bundle result = fhirAssessmentMapper.getPatientBasicDetails(types, patientReference);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createVitalObservations() {
+        //given
+        Bundle bundle = new Bundle();
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        String type = TestConstants.DIAGNOSIS_TYPE;
+        Boolean value = Boolean.TRUE;
+        String patient = TestConstants.PATIENT;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, type, value, patient);
+    }
+
+    @Test
+    void createVitalObservationAndBooleanValue() {
+        //given
+        Bundle bundle = new Bundle();
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        String type = TestConstants.DIAGNOSIS_TYPE;
+        Boolean value = Boolean.TRUE;
+        String patient = TestConstants.PATIENT;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, type, value, patient);
+    }
+
+    @Test
+    void createVitalObservationAndStringValue() {
+        //given
+        Bundle bundle = new Bundle();
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        String type = TestConstants.DIAGNOSIS_TYPE;
+        String value = TestConstants.BLANK_STRING;
+        String patient = TestConstants.PATIENT;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, type, value, patient);
+    }
+
+    @Test
+    void createVitalObservationAndDoubleValue() {
+        //given
+        Bundle bundle = new Bundle();
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        String type = TestConstants.DIAGNOSIS_TYPE;
+        Double value = TestConstants.ONE_DOUBLE;
+        String patient = TestConstants.PATIENT;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, type, value, patient);
+    }
+
+    @Test
+    void createVitalObservationAndSys() {
+        //given
+        Bundle bundle = new Bundle();
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        encounterDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        Double sys = TestConstants.ONE_DOUBLE;
+        Double dis = TestConstants.ONE_DOUBLE;
+        Double pulse = TestConstants.ONE_DOUBLE;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+
+        //then
+        fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, sys, dis, pulse);
+    }
+
+    @Test
+    void createObservationQuestionAndComponent() {
+        //given
+        String question = TestConstants.BLANK_STRING;
+        List<Observation.ObservationComponentComponent> components = new ArrayList<>();
+
+        //then
+        fhirAssessmentMapper.createObservationComponent(question, components);
+    }
+
+    @Test
+    void createNoteObservation() {
+        //given
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
+        String identifier = TestConstants.BLANK_STRING;
+        String code = TestConstants.CODE;
+        String note = TestConstants.BLANK_STRING;
+        boolean isCounselorAssessment = Boolean.TRUE;
+        Long noteObservationId = TestConstants.ONE;
+
+        //then
+        fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO, provenanceDTO, identifier, code, note, isCounselorAssessment, noteObservationId);
     }
 }

@@ -6,6 +6,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
+
 import org.hl7.fhir.r4.model.*;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -172,7 +173,7 @@ class MedicalReviewPregnancyANCServiceImplTest {
         when(patientService.getPatientVitals(request)).thenReturn(pregnancyInfo);
         doNothing().when(patientService).closePncDetails(bundle, new RequestDTO());
         doNothing().when(fhirAssessmentMapper).createVitalObservation(bundle, medicalReviewPregnancyDTO.getEncounter(),
-                        Constants.HEIGHT, medicalReviewPregnancyDTO.getPregnancyDetails().getHeight(),
+                Constants.HEIGHT, medicalReviewPregnancyDTO.getPregnancyDetails().getHeight(),
                 medicalReviewPregnancyDTO.getEncounter().getPatientReference());
         doNothing().when(fhirAssessmentMapper).createVitalObservation(bundle, medicalReviewPregnancyDTO.getEncounter(),
                 medicalReviewPregnancyDTO.getPregnancyDetails().getSystolic(),
@@ -224,24 +225,76 @@ class MedicalReviewPregnancyANCServiceImplTest {
     void getPregnancyMedicalReviewDetails() {
         //given
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-
         Identifier identifier = new Identifier();
         identifier.setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL);
         identifier.setValue(TestConstants.REFERRED);
-
+        Identifier visitIdentifier = new Identifier();
+        visitIdentifier.setSystem(FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL);
+        visitIdentifier.setValue(TestConstants.TWO_STR);
         Encounter encounter = new Encounter();
-        encounter.setIdentifier(List.of(identifier));
-
+        encounter.setIdentifier(List.of(visitIdentifier, identifier));
         List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
         Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
         bundleEntryComponent.setResource(encounter);
         entry.add(bundleEntryComponent);
         bundle.setEntry(entry);
         bundle.setTotal(Constants.ZERO);
-
         PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
         LabTestDTO labTestDTO = TestDataProvider.getLabTestDTO();
+        List<String> types = new ArrayList<>();
+        types.add(Constants.HEIGHT);
 
+        //when
+        when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
+        when(fhirAssessmentMapper.getEncounterDetails(TestConstants.STRING_VALUE, Boolean.TRUE)).thenReturn(bundle);
+        when(fhirAssessmentMapper.getPatientBasicDetails(types, TestConstants.STRING_VALUE)).thenReturn(bundle);
+        when(prescriptionService.getPrescriptionsByEncounter(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE)).thenReturn(List.of(prescriptionDTO));
+        when(investigationService.getInvestigationsByEncounter(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE)).thenReturn(List.of(labTestDTO));
+
+        //then
+        MedicalReviewPregnancySummaryDetailsDTO response = medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPregnancyMedicalReviewDetailsForCondition() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(TestDataProvider.getCondition());
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+        bundle.setTotal(Constants.ZERO);
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        LabTestDTO labTestDTO = TestDataProvider.getLabTestDTO();
+        List<String> types = new ArrayList<>();
+        types.add(Constants.HEIGHT);
+
+        //when
+        when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
+        when(fhirAssessmentMapper.getEncounterDetails(TestConstants.STRING_VALUE, Boolean.TRUE)).thenReturn(bundle);
+        when(fhirAssessmentMapper.getPatientBasicDetails(types, TestConstants.STRING_VALUE)).thenReturn(bundle);
+        when(prescriptionService.getPrescriptionsByEncounter(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE)).thenReturn(List.of(prescriptionDTO));
+        when(investigationService.getInvestigationsByEncounter(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE)).thenReturn(List.of(labTestDTO));
+
+        //then
+        MedicalReviewPregnancySummaryDetailsDTO response = medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPregnancyMedicalReviewDetailsForPatient() {
+        //given
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(TestDataProvider.getPatient());
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+        bundle.setTotal(Constants.ZERO);
+        PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
+        LabTestDTO labTestDTO = TestDataProvider.getLabTestDTO();
         List<String> types = new ArrayList<>();
         types.add(Constants.HEIGHT);
 
@@ -260,36 +313,32 @@ class MedicalReviewPregnancyANCServiceImplTest {
     @Test
     void getPregnancyMedicalReviewDetailsForObservation() {
         //given
-        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-
-        Reference reference = new Reference();
-        reference.setId(TestConstants.TWO_STR);
-
-
-        Identifier identifier = new Identifier();
-        identifier.setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL);
-        identifier.setValue(Constants.PRESENTING_COMPLAINTS);
-
-        CodeableConcept codeableConcept = new CodeableConcept();
-        codeableConcept.setText(Constants.CLINICAL_NOTES);
+        Bundle bundle = TestDataProvider.getObservationBundle();
         Observation observation = new Observation();
-        observation.setCode(codeableConcept);
-        observation.setPerformer(List.of(reference));
-
-        observation.setIdentifier(List.of(identifier));
-
-        List<Observation.ObservationComponentComponent> theComponent = new ArrayList<>();
-        observation.setComponent(theComponent);
-
-        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
-        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
-        bundleEntryComponent.setResource(observation);
-        entry.add(bundleEntryComponent);
-        bundle.setEntry(entry);
-
+        observation.setId(TestConstants.TWO_STR);
+        List<Identifier> theIdentifier = new ArrayList<>();
+        Identifier identifier1 = new Identifier();
+        identifier1.setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue("presentingComplaints");
+        Identifier identifier2 = new Identifier();
+        identifier2.setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue("obstetricExaminations");
+        Identifier identifier3 = new Identifier();
+        identifier3.setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue("ANC_REVIEW");
+        theIdentifier.add(identifier1);
+        theIdentifier.add(identifier2);
+        theIdentifier.add(identifier3);
+        observation.setIdentifier(theIdentifier);
+        observation.setCode(new CodeableConcept().setText("clinicalNotes"));
+        List<Observation.ObservationComponentComponent> observationComponentComponents = new ArrayList<>();
+        for (String name : List.of("bmi","fundalHeight","fetalHeartRate","weight","systolic","diastolic","pulse")) {
+            Observation.ObservationComponentComponent observationComponentComponent = new Observation.ObservationComponentComponent();
+            observationComponentComponent.setValue(new Quantity().setValue(TestConstants.ONE));
+            observationComponentComponent.setCode(new CodeableConcept().setText(name));
+            observationComponentComponents.add(observationComponentComponent);
+        }
+        observation.setComponent(observationComponentComponents);
+        bundle.getEntry().getFirst().setResource(observation);
         PrescriptionDTO prescriptionDTO = TestDataProvider.getPrescriptionDTO();
         LabTestDTO labTestDTO = TestDataProvider.getLabTestDTO();
-
         List<String> types = new ArrayList<>();
         types.add(Constants.HEIGHT);
 
@@ -303,12 +352,22 @@ class MedicalReviewPregnancyANCServiceImplTest {
         //then
         MedicalReviewPregnancySummaryDetailsDTO response = medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE);
         Assertions.assertNotNull(response);
+    }
 
+    @Test
+    void getLatestEncounter() {
         //given
-        codeableConcept.setText(Constants.CLINICAL_NOTES);
-        identifier.setValue(Constants.OBSTETRIC_EXAMINATION);
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        List<String> types = new ArrayList<>();
+        types.add(Constants.HEIGHT);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(fhirAssessmentMapper.getEncounterDetails(TestConstants.TWO_STR, Boolean.TRUE)).thenReturn(TestDataProvider.getEncounterBundle());
+        when(fhirAssessmentMapper.getPatientBasicDetails(types, requestDTO.getPatientReference())).thenReturn(TestDataProvider.getObservationBundle());
+
         //then
-        response = medicalReviewPregnancyANCService.getPregnancyMedicalReviewDetails(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE);
+        MedicalReviewPregnancySummaryDetailsDTO response = medicalReviewPregnancyANCService.getLatestEncounter(requestDTO);
         Assertions.assertNotNull(response);
     }
 }

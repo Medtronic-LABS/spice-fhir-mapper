@@ -16,6 +16,8 @@ import static org.mockito.Mockito.when;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 
 /**
  * <p>
@@ -53,6 +55,24 @@ class AssessmentControllerTest {
         when(assessmentService.createTB(assessmentDTO)).thenReturn(new ResponseEntity<>(HttpStatus.OK));
         ResponseEntity responsevalue = assessmentController.createTB(assessmentDTO);
         Assertions.assertNotNull(responsevalue);
+    }
+
+    @Test
+    void getLatestBpLog() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        when(assessmentService.getLatestBpLog(assessmentDTO)).thenReturn(TestDataProvider.getBpLogRequest());
+        BpLogDTO response = assessmentController.getLatestBpLog(assessmentDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getLatestGlucoseLog() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        when(assessmentService.getLatestGlucoseLog(assessmentDTO)).thenReturn(TestDataProvider.getGlucoseLogRequest());
+        GlucoseLogDTO response = assessmentController.getLatestGlucoseLog(assessmentDTO);
+        Assertions.assertNotNull(response);
     }
     
 }

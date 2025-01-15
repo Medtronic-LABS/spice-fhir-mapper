@@ -1,12 +1,30 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.*;
-import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.IntegerType;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Provenance;
+import org.hl7.fhir.r4.model.Quantity;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -41,22 +60,37 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SearchPersonDetailsConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
@@ -111,10 +145,59 @@ class PatientServiceImplTest {
     @Mock
     private EncounterConverter encounterConverter;
 
+    @Mock
+    private ConditionConverter conditionConverter;
+
+    @Test
+    void getPatientListIsOne() {
+        //given
+        PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+        patientRequestDTO.setReferencePatientId(TestConstants.PATIENT_ID);
+        patientRequestDTO.setSearchText(TestConstants.DIAGNOSIS_TYPE);
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(TestDataProvider.getRelatedPerson());
+        String url = "ServiceRequest?priority=urgent&_elements=subject&_count=99999&requisition=medicalReview&subject.active=true&_id:not=null,abcd-efgh-ijkl-mnop&subject.pregnancy-extension-search=NO,NA&status=active,on-hold&subject.identifier=nullvillage-id|1L&subject.name=malaria";
+        String urlList = "RelatedPerson?_count=10&_getpagesoffset=0&pregnancy-extension-search=YES&identifier=nullvillage-id|1L&active=true";
+
+        //when
+        when(restApiUtil.getBatchRequest("ServiceRequest?_count=9999&_sort=-_id&subject=Patient/patientId")).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequest(url)).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequest(urlList)).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest("RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true&identifier=nullvillage-id|1L")).thenReturn(bundle);
+
+        //then
+        Map<String, Object> response = patientService.getPatientList(patientRequestDTO);
+        assertFalse(response.isEmpty());
+    }
+
+    @Test
+    void getPatientListAndSizeIsZero() {
+        //given
+        PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+        patientRequestDTO.setReferencePatientId(TestConstants.PATIENT_ID);
+        patientRequestDTO.setSkip(50);
+        patientRequestDTO.setSearchText(TestConstants.ONE_STR);
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(TestDataProvider.getPatient());
+        bundle.addEntry().setResource(TestDataProvider.getPatient());
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(fhirMapper.toPatient(any(), any())).thenReturn(TestDataProvider.getPatientDTO());
+        //then
+        Map<String, Object> response = patientService.getPatientList(patientRequestDTO);
+        assertFalse(response.isEmpty());
+    }
+
     @Test
     void getPatientList() {
         //given
         PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+        PatientFilterDTO filterDTO = new PatientFilterDTO();
+        patientRequestDTO.setSkip(100);
+        filterDTO.setPatientStatus(List.of("Recovered"));
+        filterDTO.setVisitDate(List.of(TestConstants.ONE_STR, TestConstants.TWO_STR));
+        patientRequestDTO.setFilter(filterDTO);
         Bundle bundle = new Bundle();
 
         //when
@@ -122,30 +205,6 @@ class PatientServiceImplTest {
 
         //then
         Map<String, Object> response = patientService.getPatientList(patientRequestDTO);
-        assertFalse(response.isEmpty());
-
-        //given
-        patientRequestDTO = TestDataProvider.getPatientRequestDTO();
-        patientRequestDTO.setSkip(50);
-
-        //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
-
-        //then
-        response = patientService.getPatientList(patientRequestDTO);
-        assertFalse(response.isEmpty());
-
-        //given
-        PatientFilterDTO filterDTO = new PatientFilterDTO();
-        filterDTO.setPatientStatus(List.of("Recovered"));
-        patientRequestDTO.setSkip(100);
-        patientRequestDTO.setFilter(filterDTO);
-
-        //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
-
-        //then
-        response = patientService.getPatientList(patientRequestDTO);
         assertFalse(response.isEmpty());
     }
 
@@ -197,10 +256,28 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(response);
     }
 
+//    @Test
+    void getPatientDetailsWithBundleTotalOne() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(TestDataProvider.getPatient());
+        bundle.setTotal(TestConstants.TEN);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId())).thenReturn(householdMemberDTO);
+
+        //then
+        PatientDetailsDTO response = patientService.getPatientDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
    @Test
     void getPatientDetailsByPatientReference() {
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, TestConstants.STRING_THREE))).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, TestConstants.STRING_THREE).concat("&active=true"))).thenReturn(new Bundle());
 
         //then
         Bundle response = patientService.getPatientDetailsByPatientReference(TestConstants.STRING_THREE);
@@ -256,7 +333,7 @@ class PatientServiceImplTest {
         //when
         when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
                 FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, TestConstants.TWO_STR))).thenReturn(bundle);
-        when(fhirAssessmentMapper.extractStatus(Constants.REFERRED, Constants.SKIP_STATUS)).thenReturn(Constants.REFERRED);
+        when(fhirAssessmentMapper.extractStatus("", Constants.SKIP_STATUS)).thenReturn(Constants.REFERRED);
         when(restApiUtil.getBatchRequest("Observation?identifier=nullobservation-type|PatientVitals&performer=RelatedPerson/patientId&status=preliminary&_count=9999"))
                 .thenReturn(bundle);
 
@@ -801,10 +878,24 @@ class PatientServiceImplTest {
     @Test
     void listPatientsWithValidRequest() {
         // given
+        TestDataProvider.init();
+        TestDataProvider.dateUtilInit();
         PatientRequestDTO requestDTO = new PatientRequestDTO();
+        PatientFilterDTO patientFilterDTO = new PatientFilterDTO();
+        patientFilterDTO.setEnrollmentStatus(TestConstants.ACTIVE_UPPER);
+        patientFilterDTO.setIsRedRiskPatient(Boolean.TRUE);
+        patientFilterDTO.setIsRedRiskPatient(Boolean.TRUE);
+        patientFilterDTO.setCvdRiskLevel(TestConstants.RISK_LEVEL);
+        patientFilterDTO.setAssessmentDate(TestConstants.TEST_DATE);
+        patientFilterDTO.setMedicalReviewDate("today");
+        patientFilterDTO.setAssessmentDate("today");
+        patientFilterDTO.setLabTestReferredOn("today");
+        patientFilterDTO.setPrescriptionReferredOn("today");
+        patientFilterDTO.setEnrollmentStatus("ENROLLED");
+        requestDTO.setFilter(patientFilterDTO);
         requestDTO.setSiteId("siteId");
-        requestDTO.setSkip(0);
         requestDTO.setLimit(10);
+        requestDTO.setType("nutritionLifestyle");
         Bundle bundle = new Bundle();
         List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
         Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
@@ -813,6 +904,8 @@ class PatientServiceImplTest {
         bundle.setEntry(entry);
 
         // when
+        TestDataProvider.getStaticMock();
+        TestDataProvider.getDateUtilStaticMock();
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
         when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class))).thenReturn(new PatientDetailsDTO());
 
@@ -821,6 +914,81 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(response);
         assertTrue(response.containsKey(Constants.PATIENT_LIST));
         assertTrue(response.containsKey(Constants.TOTAL_COUNT));
+        TestDataProvider.dateUtilCleanUp();
+        TestDataProvider.cleanUp();
+    }
+
+    @Test
+    void listPatientsWithValidRequestWithTypeInvestigation() {
+        // given
+        TestDataProvider.init();
+        TestDataProvider.dateUtilInit();
+        PatientRequestDTO requestDTO = new PatientRequestDTO();
+        PatientFilterDTO patientFilterDTO = new PatientFilterDTO();
+        patientFilterDTO.setMedicalReviewDate("tomorrow");
+        patientFilterDTO.setAssessmentDate("tomorrow");
+        patientFilterDTO.setLabTestReferredOn("tomorrow");
+        patientFilterDTO.setPrescriptionReferredOn("tomorrow");
+        patientFilterDTO.setEnrollmentStatus("NOT_ENROLLED");
+        requestDTO.setFilter(patientFilterDTO);
+        requestDTO.setSiteId("siteId");
+        requestDTO.setLimit(10);
+        requestDTO.setType("investigation");
+        requestDTO.setFilter(patientFilterDTO);
+        Bundle bundle = new Bundle();
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(TestDataProvider.getPatient());
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        // when
+        TestDataProvider.getStaticMock();
+        TestDataProvider.getDateUtilStaticMock();
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class))).thenReturn(new PatientDetailsDTO());
+
+        // then
+        Map<String, Object> response = patientService.listPatients(requestDTO);
+        Assertions.assertNotNull(response);
+        assertTrue(response.containsKey(Constants.PATIENT_LIST));
+        assertTrue(response.containsKey(Constants.TOTAL_COUNT));
+        TestDataProvider.dateUtilCleanUp();
+        TestDataProvider.cleanUp();
+    }
+
+    @Test
+    void listPatientsWithValidRequestWithTypeDispense() {
+        // given
+        TestDataProvider.init();
+        TestDataProvider.dateUtilInit();
+        PatientRequestDTO requestDTO = new PatientRequestDTO();
+        PatientFilterDTO patientFilterDTO = new PatientFilterDTO();
+        patientFilterDTO.setPrescriptionReferredOn(TestConstants.REFERRED);
+        requestDTO.setFilter(patientFilterDTO);
+        requestDTO.setSiteId("siteId");
+        requestDTO.setLimit(10);
+        requestDTO.setType("dispense");
+        Bundle bundle = new Bundle();
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(TestDataProvider.getPatient());
+        entry.add(bundleEntryComponent);
+        bundle.setEntry(entry);
+
+        // when
+        TestDataProvider.getStaticMock();
+        TestDataProvider.getDateUtilStaticMock();
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class))).thenReturn(new PatientDetailsDTO());
+
+        // then
+        Map<String, Object> response = patientService.listPatients(requestDTO);
+        Assertions.assertNotNull(response);
+        assertTrue(response.containsKey(Constants.PATIENT_LIST));
+        assertTrue(response.containsKey(Constants.TOTAL_COUNT));
+        TestDataProvider.dateUtilCleanUp();
+        TestDataProvider.cleanUp();
     }
 
     @Test
@@ -877,7 +1045,7 @@ class PatientServiceImplTest {
         pregnancyBundle.setEntry(new ArrayList<>());
         Bundle relatedPersonBundle = getBundle(new RelatedPerson());
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/123&_sort=-_lastUpdated&_count=1")).thenReturn(pregnancyBundle);
+        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/123&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
 
         // When
         Boolean result = patientService.updatePregnancyANCRisk(pregnancyDetailsDTO);
@@ -909,7 +1077,7 @@ class PatientServiceImplTest {
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
 
         when(restApiUtil.getPatientById(anyString())).thenReturn(new Patient());
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/123&_sort=-_lastUpdated&_count=1")).thenReturn(pregnancyBundle);
+        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/123&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
         when(pregnancyConverter.updatePregnancyObservation(any(), any())).thenReturn(new Observation());
         Observation pregnancyObservation = (Observation) pregnancyBundle.getEntry().getFirst().getResource();
         Boolean status = patientService.updatePregnancyANCRisk(pregnancyDetailsDTO);
@@ -987,19 +1155,27 @@ class PatientServiceImplTest {
         requestDTO.setPatientId(TestConstants.TWO_STR);
         requestDTO.setReason(Constants.PATIENT_DEAD);
         requestDTO.setProvenance(TestDataProvider.getProvenance());
+        requestDTO.setType("");
 
-        Bundle bundle = getBundle(new RelatedPerson());
+        Bundle bundle = getBundle(new Patient());
+        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(TestDataProvider.getRelatedPerson()));
         Bundle vitalResponsBundle = getBundle(new Observation());
 
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         patientDetailsDTO.setId(TestConstants.TWO_STR);
-        patientDetailsDTO.setPhq4score("3");
+        patientDetailsDTO.setPhq4score("1");
+        SearchPersonDetailsDTO searchPersonDetailsDTO = new SearchPersonDetailsDTO();
+        searchPersonDetailsDTO.setPatient((Patient) bundle.getEntry().getFirst().getResource());
+        searchPersonDetailsDTO.setRelatedPerson((RelatedPerson) bundle.getEntry().getLast().getResource());
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest("RelatedPerson?active=true&_id=2&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link")).thenReturn(bundle);
         when((restApiUtil.getBatchRequest("Observation?identifier=nullobservation-type|vitalsigns&performer=RelatedPerson/2&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject"))).thenReturn(vitalResponsBundle);
-        when(searchPersonDetailsConverter.constructSearchPersonDetails(any(), anyString())).thenReturn(patientDetailsDTO);
+        when(searchPersonDetailsConverter.constructSearchPersonDetails(searchPersonDetailsDTO , requestDTO.getType())).thenReturn(patientDetailsDTO);
+        when(restApiUtil.getBatchRequest("Condition?subject=Patient/2&verification-status:code=confirmed&_count=9999")).thenReturn(vitalResponsBundle);
+        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(bundle);
 
         PatientDetailsDTO response = patientService.searchPatientDetails(requestDTO);
+        Assertions.assertNotNull(response);
     }
 
     @Test
@@ -1077,7 +1253,7 @@ class PatientServiceImplTest {
         when(restApiUtil.getPatientById(StringUtil.concatString(any(), FhirConstants.PATIENT,
                 Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientReference()))).thenReturn(patient);
         when(restApiUtil.getBatchRequest("RelatedPerson?_id=null")).thenReturn(relatedPersonBundle);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-_lastUpdated&_count=1")).thenReturn(pregnancyBundle);
+        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
         when(pregnancyConverter.updatePregnancyObservation(pregnancyObservation, pregnancyDetailsDTO)).thenReturn(pregnancyObservation);
         patientService.updatePregnancyANCRisk(pregnancyDetailsDTO);
     }
@@ -1129,19 +1305,27 @@ class PatientServiceImplTest {
         PregnancyDetailsDTO pregnancyDetailsDTO = TestDataProvider.getPregnancyDetailsDTO();
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         Patient patient = TestDataProvider.getPatient();
-        assert pregnancyDetailsDTO != null;
         pregnancyDetailsDTO.setMemberReference(requestDTO.getId());
-        Bundle bundle = TestDataProvider.getBundle(TestDataProvider.getCondition());
-        bundle.addEntry().setResource(bundle);
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(TestDataProvider.getRelatedPerson());
+        Observation observation = TestDataProvider.getHeightObservation();
+        observation.setCode(new CodeableConcept().setText("pregnancy"));
+        bundle.addEntry().setResource(observation);
+        bundle.addEntry().setResource(TestDataProvider.getPatient());
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry().setResource(TestDataProvider.getCondition());
         SearchPersonDetailsDTO searchPersonDetailsDTO = new SearchPersonDetailsDTO();
         searchPersonDetailsDTO.setRelatedPerson(relatedPerson);
         searchPersonDetailsDTO.setPatient(patient);
         searchPersonDetailsDTO.setPregnancyObservation(TestDataProvider.getPregnancyAncObservation());
         searchPersonDetailsDTO.setWeightObservation(TestDataProvider.getWeightObservation());
+        String url = "Observation?identifier=nullobservation-type|vitalsigns&performer=RelatedPerson/2&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
-        patientService.getPregnancyDetails(requestDTO);
+        when(restApiUtil.getBatchRequest("Condition?identifier=Pregnancy&asserter=RelatedPerson/2")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        PregnancyDetailsDTO result = patientService.getPregnancyDetails(requestDTO);
+        Assertions.assertNotNull(result);
     }
 
     @Test
@@ -1170,6 +1354,331 @@ class PatientServiceImplTest {
 
         patientService.updatePatientOverallStatus(bundle,patientStatus,provenanceDTO,memberId);
 
+    }
+
+    @Test
+    void updateCoverage() {
+        //given
+        Patient patient = TestDataProvider.getPatient();
+        EnrollmentRequestDTO enrollmentRequestDTO = TestDataProvider.getEnrollmentRequestDTO();
+        Bundle transactionBundle = new Bundle();
+        Coverage coverage = new Coverage();
+        transactionBundle.addEntry().setResource(coverage);
+
+        //when
+        when(restApiUtil.getBatchRequest("Coverage?patient=2")).thenReturn(transactionBundle);
+
+        //then
+        patientService.updateCoverage(patient, enrollmentRequestDTO, transactionBundle);
+        verify(restApiUtil, atLeastOnce()).getBatchRequest("Coverage?patient=2");
+    }
+
+    @Test
+    void updateCoverageWithNewBundle() {
+        //given
+        Patient patient = TestDataProvider.getPatient();
+        EnrollmentRequestDTO enrollmentRequestDTO = TestDataProvider.getEnrollmentRequestDTO();
+        Bundle transactionBundle = new Bundle();
+
+        //when
+        when(restApiUtil.getBatchRequest("Coverage?patient=2")).thenReturn(transactionBundle);
+
+        //then
+        patientService.updateCoverage(patient, enrollmentRequestDTO, transactionBundle);
+        verify(restApiUtil, atLeastOnce()).getBatchRequest("Coverage?patient=2");
+    }
+
+    @Test
+    void getReferralTicketes() {
+        //given
+        String patientId = TestConstants.TWO_STR;
+        String serviceRequestId = TestConstants.TWO_STR;
+        String type = TestConstants.DIAGNOSIS_TYPE;
+        String assessmentType = TestConstants.ASSESSMENT;
+        String url = "ServiceRequest?_count=9999&_sort=-_id&subject=Patient/2&_include=ServiceRequest:requester&_include=" +
+                "ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=" +
+                "Provenance:target&identifier:not=nullpatient-status|Recovered&_id=ServiceRequest/2&requisition=nullticket-type|malaria";
+        Bundle bundle = new Bundle();
+        Provenance provenance = new Provenance();
+        List<Reference> theReference = new ArrayList<>();
+        Reference reference = new Reference();
+        reference.setReferenceElement(new StringType(TestConstants.ONE_STR));
+        theReference.add(reference);
+        provenance.setTarget(theReference);
+        provenance.setAgent(List.of(new Provenance.ProvenanceAgentComponent().setRole(List.of(new CodeableConcept().setText("POST")))));
+        ServiceRequest serviceRequest = new ServiceRequest();
+        serviceRequest.setId(TestConstants.ONE_STR);
+        serviceRequest.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue("Referred")));
+        bundle.addEntry().setResource(provenance);
+        bundle.addEntry().setResource(serviceRequest);
+
+        //when
+        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        when(fhirAssessmentMapper.setReferralTicket(any(), any(), any(), any())).thenReturn(TestDataProvider.getReferralTicketDTO());
+
+        //then
+        List<ReferralTicketDTO> result = patientService.getReferralTicketes(patientId, serviceRequestId, type, assessmentType);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getReferralTicketesForServiceRequest() {
+        //given
+        String patientId = TestConstants.TWO_STR;
+        String serviceRequestId = TestConstants.TWO_STR;
+        String type = TestConstants.DIAGNOSIS_TYPE;
+        String assessmentType = TestConstants.ASSESSMENT;
+        String url = "ServiceRequest?_count=9999&_sort=-_id&subject=Patient/2&_include=ServiceRequest:requester&_include=" +
+                "ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=" +
+                "Provenance:target&identifier:not=nullpatient-status|Recovered&_id=ServiceRequest/2&requisition=nullticket-type|malaria";
+        Bundle bundle = new Bundle();
+        ServiceRequest serviceRequest = new ServiceRequest();
+        bundle.addEntry().setResource(serviceRequest);
+
+        //when
+        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+
+        //then
+        List<ReferralTicketDTO> result = patientService.getReferralTicketes(patientId, serviceRequestId, type, assessmentType);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getPatientDiagnosisAndPatientReferenceNull() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        Boolean isMedicalReviewSummary = Boolean.TRUE;
+        boolean includeAllCategories = Boolean.TRUE;
+
+        //then
+        List<DiagnosisDTO.DiseaseDTO> result = patientService.getPatientDiagnosis(request, isMedicalReviewSummary, includeAllCategories);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getPatientDiagnosis() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        Boolean isMedicalReviewSummary = Boolean.TRUE;
+        boolean includeAllCategories = Boolean.TRUE;
+        Bundle bundle = new Bundle();
+        Condition condition = TestDataProvider.getCondition();
+        bundle.addEntry().setResource(condition);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(fhirAssessmentMapper.mapToDiagnosis(condition, isMedicalReviewSummary, request.getType())).thenReturn(new DiagnosisDTO.DiseaseDTO());
+
+        //then
+        List<DiagnosisDTO.DiseaseDTO> result = patientService.getPatientDiagnosis(request, isMedicalReviewSummary, includeAllCategories);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void setPatientReferenceInEncounterDetails() {
+        //given
+        EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
+        Bundle bundle = new Bundle();
+
+        //then
+        patientService.setPatientReferenceInEncounterDetails(encounterDetails, bundle);
+    }
+
+    @Test
+    void setPatientReferenceInEncounterDetailsNull() {
+        //given
+        EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
+        encounterDetails.setPatientReference(null);
+        encounterDetails.setMemberId(null);
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(TestDataProvider.getPatient());
+
+        //when
+        when(householdService.getHouseholdMemberByPatientId(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+
+        //then
+        patientService.setPatientReferenceInEncounterDetails(encounterDetails, bundle);
+    }
+
+    @Test
+    void createOrUpdateMedicalReviewEncounter() {
+        //given
+        String encounterId = TestConstants.STRING_THREE;
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        String encounterType = TestConstants.ENCOUNTER;
+        String partOfEncounter = TestConstants.ENCOUNTER;
+        Bundle bundle = new Bundle();
+
+        //then
+        String result = patientService.createOrUpdateMedicalReviewEncounter(encounterId, encounterDetailsDTO, encounterType, partOfEncounter, bundle);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createOrUpdateMedicalReviewEncounterIdIsNull() {
+        //given
+        String encounterId = null;
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        String encounterType = TestConstants.ENCOUNTER;
+        String partOfEncounter = TestConstants.ENCOUNTER;
+        Bundle bundle = new Bundle();
+
+        //when
+        when(fhirAssessmentMapper.createEncounter(encounterDetailsDTO, bundle, encounterType, partOfEncounter)).thenReturn(TestConstants.TWO_STR);
+
+        //then
+        String result = patientService.createOrUpdateMedicalReviewEncounter(encounterId, encounterDetailsDTO, encounterType, partOfEncounter, bundle);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getPregnancyInfoByVillages() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        String url = "Observation?identifier=nullobservation-type|PatientVitals&performer=RelatedPerson/1,RelatedPerson/2&status=preliminary&_count=9999";
+        Bundle bundle = new Bundle();
+        Observation observation = TestDataProvider.getHeightObservation();
+        bundle.addEntry().setResource(observation);
+
+        //when
+        when(householdService.getHouseholdMemberByVillagesWithPatientVitals(request.getVillageIds(), request.getLastSyncTime(),
+                request.getCurrentSyncTime(), List.of(Constants.ID), request.getSkip(), request.getLimit())).
+                thenReturn(List.of(TestConstants.ONE_STR, TestConstants.TWO_STR));
+        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        when(fhirUtils.getIdFromReference(any())).thenReturn(TestConstants.TWO_STR);
+
+        //then
+        List<PregnancyInfo> result = patientService.getPregnancyInfoByVillages(request);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getPatientVitals() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setMemberId(TestConstants.TWO_STR);
+        Bundle bundle = new Bundle();
+        Observation observation = TestDataProvider.getHeightObservation();
+        bundle.addEntry().setResource(observation);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+
+        //then
+        PregnancyInfo result = patientService.getPatientVitals(requestDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void handlePatientDeath() {
+        //given
+        String assessmentType = TestConstants.ASSESSMENT;
+        Bundle bundle = new Bundle();
+        String memberId = TestConstants.TWO_STR;
+        String encounterId = TestConstants.STRING_THREE;
+        ProvenanceDTO provenance = TestDataProvider.getProvenance();
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(new Bundle());
+
+        //then
+        patientService.handlePatientDeath(assessmentType, bundle, memberId, encounterId, provenance);
+        verify(fhirAssessmentMapper, atLeastOnce()).updateVitalObservationsStatus(any(), any(), any(), any());
+    }
+
+    @Test
+    void searchPatientsContainTotalCount() {
+        //given
+        PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+        patientRequestDTO.setSearchText(TestConstants.TWO_STR);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(new Bundle());
+
+        //then
+        Map<String, Object> result = patientService.searchPatients(patientRequestDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void searchPatients() {
+        //given
+        PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+        patientRequestDTO.setSearchText(TestConstants.TWO_STR);
+        patientRequestDTO.setSkip(TestConstants.INT_ONE);
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(TestDataProvider.getRelatedPerson());
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest("RelatedPerson?active=true&national-id-virtual-id-phone-search:contains=2&_sort=-_lastUpdated&_count=10&_getpagesoffset=1")).thenReturn(bundle);
+
+        //then
+        Map<String, Object> result = patientService.searchPatients(patientRequestDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getPatientDetailsByVillageIds() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setVillageIds(List.of(TestConstants.ONE_STR, TestConstants.TWO_STR));
+        requestDTO.setCurrentSyncTime(new Date());
+        requestDTO.setLastSyncTime(new Date());
+        String url = "Observation?identifier=nullobservation-type|vitalsigns&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-_lastUpdated&_include=Observation:derived-from&_count=1";
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
+        Bundle bundle = new Bundle();
+        Observation observation = TestDataProvider.getHeightObservation();
+
+        bundle.addEntry().setResource(observation);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        when(searchPersonDetailsConverter.constructSearchPersonDetails(any(), anyString())).thenReturn(patientDetailsDTO);
+
+        //then
+        List<PatientDetailsDTO> result = patientService.getPatientDetailsByVillageIds(requestDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createPregnancyDetails() {
+        //given
+        PregnancyDetailsDTO pregnancyDetailsDTO = TestDataProvider.getPregnancyDetailsDTO();
+        NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
+        ncdPatientStatus.setDiabetesStatus("Known Patient");
+        ncdPatientStatus.setHypertensionStatus("Known Patient");
+        pregnancyDetailsDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        pregnancyDetailsDTO.setNcdPatientStatus(ncdPatientStatus);
+        pregnancyDetailsDTO.setActualDeliveryDate(new Date());
+        pregnancyDetailsDTO.setProvenance(TestDataProvider.getProvenance());
+        Patient patient = TestDataProvider.getPatient();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(relatedPerson);
+        Condition condition = new Condition();
+        condition.setIdentifier(List.of(new Identifier().setValue("Diabetes")));
+        Condition hypertensionCondition = new Condition();
+        hypertensionCondition.setIdentifier(List.of(new Identifier().setValue("Hypertension")));
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry().setResource(condition);
+        conditionBundle.addEntry().setResource(hypertensionCondition);
+        Encounter encounter = TestDataProvider.getEncounter();
+
+        //when
+        when(restApiUtil.getBatchRequest("RelatedPerson?_id=null")).thenReturn(bundle);
+        when(restApiUtil.getPatientById("nullPatient/Patient/urn:uuid:null")).thenReturn(patient);
+        when(restApiUtil.getBatchRequest("Condition?subject=Patient/Patient/urn:uuid:null&identifier=Hypertension,Diabetes,Substance Disorder,Mental Health Status")).thenReturn(conditionBundle);
+        when(encounterConverter.createEncounter((Patient) any(), any(), any(), any(), any())).thenReturn(encounter);
+        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-date&_count=1")).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequest("Condition?identifier=Pregnancy&asserter=RelatedPerson/null")).thenReturn(conditionBundle);
+
+        //then
+        PregnancyDetailsDTO result = patientService.createPregnancyDetails(pregnancyDetailsDTO);
+        Assertions.assertNotNull(result);
     }
 }
 

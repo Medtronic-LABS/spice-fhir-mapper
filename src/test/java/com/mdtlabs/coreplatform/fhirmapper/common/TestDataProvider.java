@@ -46,7 +46,11 @@ import org.hl7.fhir.r4.model.StringType;
 import org.mockito.MockedStatic;
 import org.modelmapper.ModelMapper;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
@@ -60,6 +64,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Role;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.User;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
@@ -132,6 +137,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.EarProblemDTO;
@@ -142,6 +148,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.JaundiceDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.NonBreastfeedingProblemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.VerySevereDiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 
 /**
  * This class used to set testData for unit Testcases
@@ -156,6 +163,7 @@ public class TestDataProvider {
     private static MockedStatic<UserContextHolder> userContextHolder;
     private static MockedStatic<UserSelectedTenantContextHolder> userSelectedTenantContextHolder;
     private static MockedStatic<UserTenantsContextHolder> userTenantsContextHolder;
+    private static MockedStatic<DateUtil> dateUtil;
 
     /**
      * Static Mock data initiate
@@ -165,6 +173,10 @@ public class TestDataProvider {
         userSelectedTenantContextHolder = mockStatic(UserSelectedTenantContextHolder.class);
         userContextHolder = mockStatic(UserContextHolder.class);
         userTenantsContextHolder = mockStatic(UserTenantsContextHolder.class);
+    }
+
+    public static void dateUtilInit() {
+        dateUtil = mockStatic(DateUtil.class);
     }
 
     public static void cleanUp() {
@@ -262,6 +274,7 @@ public class TestDataProvider {
         userContextDTO.setIsSuperUser(Boolean.FALSE);
         userContextDTO.setTenantId(TestConstants.ONE);
         userContextDTO.setCountry(country);
+        userContextDTO.setTimezone(getTimezone());
         userDTO.setId(TestConstants.ONE);
         userDTO.setIsSuperUser(Boolean.FALSE);
         userDTO.setTenantId(TestConstants.ONE);
@@ -271,6 +284,33 @@ public class TestDataProvider {
         userSelectedTenantContextHolder.when(UserSelectedTenantContextHolder::get).thenReturn(1L);
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
     }
+
+    public static void getDateUtilStaticMock() {
+        dateUtil.when(() -> DateUtil.getStartDayOfWeekByUserTimeZone(any())).thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.formatDate(anyString(), anyString())).thenReturn(new Date(TestConstants.TEST_DATE));
+        dateUtil.when(() -> DateUtil.addDateWithTimezone(any(), eq(7), any()))
+                .thenReturn(new Date(TestConstants.TEST_DATE));
+        dateUtil.when(() -> DateUtil.convertDateToString(any())).thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(any(), eq(TestConstants.INT_ZERO), eq(TestConstants.BOOLEAN_FALSE)))
+                .thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(any(), eq(TestConstants.INT_ZERO), eq(TestConstants.BOOLEAN_TRUE)))
+                .thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(any(), eq(TestConstants.INT_ONE), eq(TestConstants.BOOLEAN_FALSE)))
+                .thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(any(), eq(TestConstants.INT_ONE), eq(TestConstants.BOOLEAN_TRUE)))
+                .thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(any(), eq(TestConstants.NEGATIVE_ONE), eq(TestConstants.BOOLEAN_TRUE)))
+                .thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(any(), eq(TestConstants.NEGATIVE_ONE), eq(TestConstants.BOOLEAN_FALSE)))
+                .thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.getStartDayOfMonthByUserTimeZone(any())).thenReturn(TestConstants.TEST_DATE);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn(TestConstants.TEST_DATE);
+    }
+
+    public static void dateUtilCleanUp() {
+        dateUtil.close();
+    }
+
 
     /**
      * Set Household Object For Test Data
@@ -655,6 +695,7 @@ public class TestDataProvider {
                 .setValue(getHouseholdData().getHouseholdNo().toString());
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(getHouseholdData().getVillageId());
+        group.setMember(List.of(new Group.GroupMemberComponent().setEntity(new Reference().setReference("Device"))));
 
         Coding coding = new Coding(TestConstants.URL, TestConstants.YES_CODE, TestConstants.YES);
         Group.GroupCharacteristicComponent groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
@@ -662,6 +703,8 @@ public class TestDataProvider {
         codeableConcept.setText(TestConstants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP);
         groupCharacteristicComponent.setCode(codeableConcept);
         groupCharacteristicComponent.getValueCodeableConcept().addCoding(coding);
+        groupCharacteristicComponent.setValue(new Reference());
+        groupCharacteristicComponent.getValueReference().setReference("Location");
         group.getCharacteristic().add(groupCharacteristicComponent);
 
         groupCharacteristicComponent = new Group.GroupCharacteristicComponent();
@@ -1010,6 +1053,7 @@ public class TestDataProvider {
 
         pncMotherMedicalReviewDTO.setId(TestConstants.STRING_VALUE);
         pncMotherMedicalReviewDTO.setVisitNumber(1);
+        pncMotherMedicalReviewDTO.setEncounter(getEncounterDTO());
         pncMotherMedicalReviewDTO.getEncounter().setPatientReference(TestConstants.STRING_VALUE);
         pncMotherMedicalReviewDTO.setPatientStatus(TestConstants.STRING_VALUE);
         pncMotherMedicalReviewDTO.setIsMotherAlive(true);
@@ -2437,6 +2481,66 @@ public class TestDataProvider {
         entry.add(bundleEntryComponent);
         bundle.setEntry(entry);
         return bundle;
+    }
+
+    public static VitalSignsDTO getVitalSignsDTO() {
+        VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
+        vitalSignsDTO.setRelatedPersonId(TestConstants.TWO_STR);
+        vitalSignsDTO.setScreenedLandmark(TestConstants.LANDMARK);
+        vitalSignsDTO.setBpObservation(new Observation());
+        vitalSignsDTO.setBgObservation(new Observation());
+        vitalSignsDTO.setHeightObservation(new Observation());
+        vitalSignsDTO.setWeightObservation(new Observation());
+        vitalSignsDTO.setBmiObservation(new Observation());
+        vitalSignsDTO.setTemperatureObservation(new Observation());
+        vitalSignsDTO.setSuicideObservation(new Observation());
+        vitalSignsDTO.setRegularSmokerObservation(new Observation());
+        vitalSignsDTO.setSubstanceAbuseObservation(new Observation());
+        vitalSignsDTO.setPregnancyObservation(new Observation());
+        vitalSignsDTO.setMentalHealthObservation(new Observation());
+        vitalSignsDTO.setRedRiskObservation(new Observation());
+        return vitalSignsDTO;
+    }
+
+    public static List<String> getSymptomName() {
+        List<String> names = new ArrayList<>();
+        names.add("Frequent urination");
+        names.add("Fainting");
+        names.add("Seizures");
+        names.add("Blurry vision, Sudden vision loss");
+        names.add("Numbness on side of body/ limb");
+        names.add("Swelling of limbs");
+        names.add("Dizziness upon standing up");
+        names.add("Chest pain or discomfort");
+        names.add("Swelling of tongue or lips");
+        names.add("Palpitations or irregular heart beats");
+        names.add("Shortness of breath with usual activities");
+        names.add("Excessive thirst");
+        names.add("Significant hunger");
+        names.add("Slow healing or infected foot wound");
+        names.add("Foot numbness, tingling, and/ or pain");
+        names.add("Significant fatigue or weakness");
+        names.add("Unplanned weight loss");
+        names.add("No symptoms");
+        names.add("Other");
+        return names;
+    }
+
+    public static List<String> getObservationCode() {
+        List<String> codes = new ArrayList<>();
+        codes.add("riskLevel");
+        codes.add("temperature");
+        codes.add("mentalHealth");
+        codes.add("pregnancy");
+        codes.add("areYouaRegularSmokerOrHaveYouBeenaRegularSmokerInThePast12Months");
+        codes.add("substanceAbuse");
+        codes.add("suicideScreener");
+        codes.add("weight");
+        codes.add("height");
+        codes.add("bmi");
+        codes.add("bloodGlucose");
+        codes.add("bloodPressure");
+        return codes;
     }
 
 }

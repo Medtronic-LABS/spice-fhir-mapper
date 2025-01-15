@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.controller;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
@@ -350,6 +353,55 @@ class PatientControllerTest {
 
         //then
         PatientDTO response = patientController.getPatientById(requestDTO);
+    }
+
+    @Test
+    void listPatients() {
+        //given
+        PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+
+        //when
+        when(patientService.listNcdPatients(patientRequestDTO)).thenReturn(new HashMap<>());
+
+        //then
+        Map<String, PatientDetailsDTO> result = patientController.listPatients(patientRequestDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void listPatientDetails() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+
+        //when
+        when(patientService.getPatientDetailsByVillageIds(requestDTO)).thenReturn(new ArrayList<>());
+
+        //then
+        List<PatientDetailsDTO> result = patientController.listPatientDetails(requestDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void updateReferredSite() {
+        //given
+        ScreeningLogRequestDTO screeningLogRequestDTO = TestDataProvider.getScreeningLogRequest();
+
+        //then
+        patientController.updateReferredSite(screeningLogRequestDTO);
+        verify(patientService, atLeastOnce()).updateReferredSite(screeningLogRequestDTO);
+    }
+
+    @Test
+    void updatePregnancyANCRisk() {
+        //given
+        PregnancyDetailsDTO pregnancyDetailsDTO = TestDataProvider.getPregnancyDetailsDTO();
+
+        //when
+        when(patientService.updatePregnancyANCRisk(pregnancyDetailsDTO)).thenReturn(Boolean.TRUE);
+
+        //then
+        Boolean result = patientController.updatePregnancyANCRisk(pregnancyDetailsDTO);
+        Assertions.assertNotNull(result);
     }
 
 }

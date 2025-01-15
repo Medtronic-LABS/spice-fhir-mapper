@@ -1,19 +1,23 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.*;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -38,6 +42,7 @@ import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
@@ -56,6 +61,17 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.LocationConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.impl.ScreeningServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -98,8 +114,14 @@ class ScreeningServiceTest {
     @Test
     void processScreeningLogTest() {
         ScreeningLogRequestDTO requestDTO = TestDataProvider.getScreeningLogRequest();
+        requestDTO.setIsReferAssessment(Boolean.TRUE);
+        requestDTO.setReferredReasons(List.of(TestConstants.BLANK_STRING));
         Patient patient = TestDataProvider.getFhirPatient();
+        patient.setId(TestConstants.TWO_STR);
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        List<Identifier> theIdentifiers = new ArrayList<>();
+        theIdentifiers.add(new Identifier().setSystem("patient-status"));
+        relatedPerson.setIdentifier(theIdentifiers);
         userContextHolder = mockStatic(UserContextHolder.class);
         Country country = new Country();
         country.setId(1L);
@@ -133,6 +155,8 @@ class ScreeningServiceTest {
         String fhirServerUrl = TestConstants.FHIR_SERVER_URL;
         HttpEntity httpEntity = new HttpEntity<>(bundle, new HttpHeaders());
         ResponseEntity<FhirResponseDTO> responseDTOResponseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(new ServiceRequest());
 
         // set
         ReflectionTestUtils.setField(screeningServiceImpl,fhirServerUrl, fhirServerUrl);
@@ -152,10 +176,12 @@ class ScreeningServiceTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(httpEntity);
         when(restApiUtil.postBatchRequest(fhirServerUrl,
                 httpEntity)).thenReturn(responseDTOResponseEntity);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer" +
-                "=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-_lastUpdated&_count=1")).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-date&_count=1")).thenReturn(new Bundle());
         when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(new HashMap<>());
+        when(restApiUtil.getBatchRequest("ServiceRequest?subject=2&status=active&_sort=-_lastUpdated")).thenReturn(serviceRequestBundle);
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+
+        //then
         response = screeningServiceImpl.processScreeningLog(requestDTO);
         Assertions.assertNotNull(response);
         userContextHolder.close();
@@ -167,7 +193,7 @@ class ScreeningServiceTest {
         ScreeningLogRequestDTO requestDTO = TestDataProvider.getScreeningLogRequest();
         requestDTO.setCountryId(TestConstants.NATIONAL_ID);
         String relatedPersonByNationalIdUrl = "RelatedPerson?identifier=nullnational-id|national-id&identifier=nullcountry-id|nationalId&&active=true";
-        String relatedPersonByBasicDetailsUrl = "RelatedPerson?name:contains=Text&name:contains=Text&telecom=Text&active=true&identifier=nullcountry-id|nationalId&&active=true";
+        String relatedPersonByBasicDetailsUrl = "RelatedPerson?name:contains=TEXT&name:contains=TEXT&telecom=Text&active=true&identifier=nullcountry-id|nationalId&&active=true";
         Patient patient = TestDataProvider.getFhirPatient();
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         Bundle bundle = new Bundle();
@@ -184,6 +210,13 @@ class ScreeningServiceTest {
                 .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
                 .setMethod(Bundle.HTTPVerb.PUT);
         Observation substanceAbuseObservation = TestDataProvider.getSubstanceAbuseObservation();
+        CodeableConcept valueCodeableConcept = new CodeableConcept();
+        Coding coding = new Coding()
+                .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
+                .setCode(Constants.YES.equalsIgnoreCase(requestDTO.getSuicidalIdeation()) ? Constants.YES_CODE : Constants.NO_CODE)
+                .setDisplay(Constants.YES.equalsIgnoreCase(requestDTO.getSuicidalIdeation()) ? Constants.YES : Constants.NO);
+        valueCodeableConcept.addCoding(coding);
+        substanceAbuseObservation.setValue(valueCodeableConcept);
         Location location = TestDataProvider.getLocation();
         Encounter encounter = TestDataProvider.getEncounter();
         BioDataDTO response = null;
@@ -193,7 +226,11 @@ class ScreeningServiceTest {
         ReflectionTestUtils.setField(screeningServiceImpl,fhirServerUrl, fhirServerUrl);
         Map<String, Object> siteDetails = new HashMap<>();
         Patient patientObject = TestDataProvider.getFhirPatient();
-        patientObject.getIdentifier().getFirst().setSystem("nullpatient-status");
+        patientObject.setId(TestConstants.TWO_STR);
+        List<Identifier> theIdentifiers = new ArrayList<>();
+        theIdentifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue("ENROLLED"));
+        theIdentifiers.add(new Identifier().setSystem(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL).setValue(TestConstants.TWO_STR));
+        patientObject.setIdentifier(theIdentifiers);
         siteDetails.put("Organization" , new Organization());
         siteDetails.put("Patient", patientObject);
         RelatedPerson relatedPersonByNationalId = TestDataProvider.getRelatedPerson();
@@ -201,10 +238,11 @@ class ScreeningServiceTest {
         theGiven.add(new StringType("John"));
         theGiven.add(new StringType("Doe"));
         relatedPersonByNationalId.getName().getFirst().setGiven(theGiven);
+        TestDataProvider.init();
 
         //when
         when(restApiUtil.getRelatedPerson(relatedPersonByNationalIdUrl)).thenReturn(relatedPersonByNationalId);
-        when(restApiUtil.getRelatedPerson(relatedPersonByBasicDetailsUrl)).thenReturn(TestDataProvider.getRelatedPerson());
+        when(restApiUtil.getRelatedPerson(relatedPersonByBasicDetailsUrl)).thenReturn(relatedPersonByNationalId);
         when(fhirUtils.getOldestEncounter(any())).thenReturn(new Encounter());
         when(fhirUtils.getRelatedPersonIdFromEncounter(any())).thenReturn("abcd-efgh-ijkl-mnop");
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
@@ -221,14 +259,16 @@ class ScreeningServiceTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(httpEntity);
         when(restApiUtil.postBatchRequest(fhirServerUrl,
                 httpEntity)).thenReturn(responseDTOResponseEntity);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer" +
-                "=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-_lastUpdated&_count=1")).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-date&_count=1")).thenReturn(new Bundle());
         when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(new HashMap<>());
         when(restApiUtil.getSiteDetails(anyString())).thenReturn(siteDetails);
+        when(commonConverter.createSuicideScreenerObservation(any(), any())).thenReturn(substanceAbuseObservation);
+        TestDataProvider.getStaticMock();
 
         //then
         response = screeningServiceImpl.processScreeningLog(requestDTO);
         Assertions.assertNotNull(response);
+        TestDataProvider.cleanUp();
     }
 
     @Test
@@ -389,17 +429,22 @@ class ScreeningServiceTest {
     @Test
     void testGetCountOfPatientsWithEntries() {
         Bundle bundle = getSampleBundle();
-        RelatedPerson relatedPerson = new RelatedPerson();
-        relatedPerson.setIdentifier(List.of(new Identifier().setSystem(Constants.PATIENT_STATUS_TYPE)
-                .setValue(PatientStatusConstants.SCREENING)));
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Encounter encounter = TestDataProvider.getEncounter();
+        Observation observation = TestDataProvider.getHeightObservation();
+        MedicationDispense medicationDispense = new MedicationDispense();
+        medicationDispense.setIdentifier(List.of(new Identifier().setSystem("prescription-filled-days").setValue(TestConstants.TWO_STR)));
+        relatedPerson.setIdentifier(List.of(new Identifier().setSystem(Constants.PATIENT_STATUS_TYPE).setValue(PatientStatusConstants.SCREENING), new Identifier().setSystem("is-patient-referred").setValue("YES")));
+        observation.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue("psychologyAssessment"), new Identifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue("nutritionLifestyle")));
+        encounter.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(FhirConstants.SCREENING), new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue("assessment"), new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue("enrollment")));
         bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(relatedPerson));
-        Encounter encounter = new Encounter();
-        encounter.setIdentifier(List.of(new Identifier().setSystem(Constants.TYPE).setValue(PatientStatusConstants.ASSESSMENT)));
         bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(encounter));
+        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(observation));
+        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(medicationDispense));
         DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle, bundle);
 
-        Assertions.assertEquals(0, result.getAssessed());
-        Assertions.assertEquals(0, result.getScreened());
+        Assertions.assertEquals(1, result.getAssessed());
+        Assertions.assertEquals(1, result.getScreened());
         Assertions.assertEquals(1, result.getRegistered());
     }
 

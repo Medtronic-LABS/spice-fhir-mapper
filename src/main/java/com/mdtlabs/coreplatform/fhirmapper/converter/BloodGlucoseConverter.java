@@ -192,12 +192,6 @@ public class BloodGlucoseConverter {
      */
     public GlucoseLogDTO convertObservationToGlucoseLogDTO(Observation observation) {
         GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
-//        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
-//            if (FhirConstants.FBS.equalsIgnoreCase(component.getCode().getText())
-//                    || FhirConstants.RBS.equalsIgnoreCase(component.getCode().getText())) {
-//                glucoseLogDTO.setGlucoseType(component.getCode().getText());
-//            }
-//        }
         if (Objects.nonNull(observation.getValueQuantity())
                 && Objects.nonNull(observation.getValueQuantity().getValue())) {
             glucoseLogDTO.setGlucoseUnit(observation.getValueQuantity().getUnit());

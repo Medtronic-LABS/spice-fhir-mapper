@@ -34,10 +34,13 @@ import org.springframework.stereotype.Component;
 
 import static java.util.Objects.nonNull;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -62,7 +65,13 @@ public class FhirUtils {
     @Autowired
     private RedisTemplate<String, Map<String, MetaCodeDetails>> redisTemplate;
 
+    @Autowired
+    private RedisTemplate<String, Map<String, List<MetaDataDTO>>> metaRedisTemplate;
+
     private Map<String, MetaCodeDetails> codeDetails = new HashMap<>();
+
+    @Autowired
+    private SpiceServiceApiInterface spiceServiceApiInterface;
 
     @Getter
     private static String fhirIdentifierUrl;
@@ -464,7 +473,25 @@ public class FhirUtils {
      */
     public String getText(String key) {
         MetaCodeDetails codeDetails = getCodeDetails().get(key);
-        return !Objects.isNull(codeDetails) ? codeDetails.getText() : key;
+        Map<String, List<MetaDataDTO>> valuesMap = metaRedisTemplate.opsForValue().get(Constants.META);
+        if (Objects.isNull(valuesMap) || valuesMap.isEmpty()) {
+            spiceServiceApiInterface.setMetaData(CommonUtil.getAuthToken(), CommonUtil.getClient());
+        }
+        if (Objects.nonNull(valuesMap) && !valuesMap.isEmpty()) {
+            if (Objects.isNull(codeDetails)
+                    || Objects.isNull(codeDetails.getFormName())
+                    || !valuesMap.containsKey(codeDetails.getFormName())) {
+                codeDetails = new MetaCodeDetails();
+                codeDetails.setFormName(Constants.META);
+            }
+            for (MetaDataDTO metaDataDTO : valuesMap.get(codeDetails.getFormName())) {
+                if (key.equals(metaDataDTO.getValue())) {
+                    codeDetails.setText(metaDataDTO.getDisplayValue());
+                    break;
+                }
+            }
+        }
+        return Objects.nonNull(codeDetails) ? codeDetails.getText() : key;
     }
 
     /**

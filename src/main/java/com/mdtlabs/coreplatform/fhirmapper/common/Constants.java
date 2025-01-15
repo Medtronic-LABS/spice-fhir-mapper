@@ -953,6 +953,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String VALUE = "value";
     public static final String NAME = "name";
+    public static final String DISPLAY_VALUE = "displayValue";
     public static final String SIGNATURE = "signature";
     public static final String ASSESSMENT_TYPE_SCREENING = "screening";
     public static final String ASSESSMENT_TYPE_ASSESSMENT = "assessment";

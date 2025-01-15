@@ -16,6 +16,7 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.StringType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
@@ -33,6 +34,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -45,6 +47,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptom
  */
 @Component
 public class SpiceConverter {
+
 
     /**
      * <p>

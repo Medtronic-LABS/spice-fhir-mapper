@@ -229,11 +229,20 @@ public class PatientConverter {
                 request.getBioData().getMiddleName(),
                 request.getBioData().getLastName(),
                 request.getBioData().getInitial())));
-        patient.setAddress(new ArrayList<>());
-        patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(),
-                request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
-                request.getBioData().getVillage(), request.getBioData().getOtherVillage()));
-        patient.addAddress(new Address().setUse(Address.AddressUse.TEMP).setText(request.getBioData().getLandmark()));
+        if (Constants.PATIENT_UPDATION_TYPE.equals(mapType) && Objects.nonNull(request.getBioData().getLandmark())) {
+            patient.getAddress().forEach(address -> {
+                if (Address.AddressUse.TEMP.equals(address.getUse())) {
+                    address.setText(request.getBioData().getLandmark());
+                }
+            });
+        } else {
+            patient.setAddress(new ArrayList<>());
+            patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(),
+                    request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
+                    request.getBioData().getVillage(), request.getBioData().getOtherVillage()));
+            patient.addAddress(new Address().setUse(Address.AddressUse.TEMP)
+                    .setText(request.getBioData().getLandmark()));
+        }
         if (!Objects.isNull(request.getBioMetrics())) {
             patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender()));
             patient.setBirthDate(request.getBioMetrics().getDateOfBirth());
@@ -403,11 +412,21 @@ public class PatientConverter {
                 request.getBioData().getPhoneNumberCategory()));
         if (Objects.nonNull(request.getBioData().getCountry()) && Objects.nonNull(request.getBioData().getDistrict())
                 && Objects.nonNull(request.getBioData().getChiefdom()) && Objects.nonNull(request.getBioData().getVillage())) {
-            relatedPerson.setAddress(List.of(createAddress(request.getBioData().getCountry(),
-                    request.getBioData().getDistrict(),
-                    request.getBioData().getChiefdom(), request.getBioData().getVillage(), request.getBioData().getOtherVillage())));
+            relatedPerson.setAddress(new ArrayList<>());
+            relatedPerson.addAddress(createAddress(request.getBioData().getCountry(),
+                    request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
+                    request.getBioData().getVillage(), request.getBioData().getOtherVillage()));
+            relatedPerson.addAddress(new Address().setUse(Address.AddressUse.TEMP).setText(request.getBioData().getLandmark()));
+        }
+        if (mapType.equals(Constants.PATIENT_UPDATION_TYPE) && Objects.nonNull(request.getBioData().getLandmark())) {
+            relatedPerson.getAddress().forEach(address -> {
+                if (Address.AddressUse.TEMP.equals(address.getUse())) {
+                    address.setText(request.getBioData().getLandmark());
+                }
+            });
         }
     }
+
     /**
      * Creates Address where patients address details added.
      *

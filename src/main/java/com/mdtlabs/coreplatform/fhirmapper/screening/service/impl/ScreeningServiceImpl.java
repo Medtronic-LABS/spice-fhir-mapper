@@ -463,7 +463,7 @@ public class ScreeningServiceImpl implements ScreeningService {
             }
             commonConverter.setPatientOrganization(patient, organization);
         }
-        if (Objects.nonNull(requestDTO.getIsReferAssessment())) {
+        if (Objects.nonNull(requestDTO.getIsReferAssessment()) && Objects.nonNull(patient)) {
             patient.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
                     identifier.setValue(Boolean.TRUE.equals(requestDTO.getIsReferAssessment()) ? Constants.YES : Constants.NO);

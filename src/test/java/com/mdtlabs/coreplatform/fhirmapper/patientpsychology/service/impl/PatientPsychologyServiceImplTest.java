@@ -3,7 +3,10 @@ package com.mdtlabs.coreplatform.fhirmapper.patientpsychology.service.impl;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NoteAssessment;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -30,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
@@ -157,7 +161,7 @@ class PatientPsychologyServiceImplTest {
         Observation noteObservation = new Observation();
         noteObservation.setId(String.valueOf(123));
         noteObservation.setCode(new CodeableConcept().setText("Psychology Note"));
-        noteObservation.addIdentifier().setValue("psychology-notes");
+        noteObservation.addIdentifier().setValue("psychologyNotes");
         noteObservation.addPerformer().setReference("Practitioner/practitioner1");
 
         Annotation note = new Annotation();
@@ -170,7 +174,7 @@ class PatientPsychologyServiceImplTest {
         Observation assessmentObservation = new Observation();
         assessmentObservation.setId(String.valueOf(12345));
         assessmentObservation.setCode(new CodeableConcept().setText("Psychology Assessment"));
-        assessmentObservation.addIdentifier().setValue("psychology-assessment");
+        assessmentObservation.addIdentifier().setValue("psychologyAssessment");
         assessmentObservation.addPerformer().setReference("Practitioner/practitioner1");
         List<Annotation> assessmentNotes = new ArrayList<>();
         assessmentNotes.add(new Annotation().setText("psychology assessment"));
@@ -234,7 +238,7 @@ class PatientPsychologyServiceImplTest {
     }
 
 
-//    @Test
+    @Test
     public void savePatientPsychology_Success() {
         // Arrange
         PsychologyDTO request = new PsychologyDTO();
@@ -269,16 +273,16 @@ class PatientPsychologyServiceImplTest {
                 .thenReturn(new Observation());
         when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
 
-        List<String> fhirIds = null;
+        List<String> fhirIds = new ArrayList<>();
         fhirIds.add("sda");
         fhirIds.add("sdas");
         // Instantiate FhirResponseDTO with the list of IDs
         FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
-
+        fhirResponseDTO.setId(String.valueOf(123));
         // Create a ResponseEntity containing the FHIR response DTO
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
         // Mocking the postBatchRequest method to return the valid ResponseEntity
-        when(restApiUtil.postBatchRequest(anyString(), any())).thenReturn(responseEntity);
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
 
         // Act
         PsychologyDTO responseDTO = psychologyService.savePatientPsychology(request);
@@ -286,5 +290,165 @@ class PatientPsychologyServiceImplTest {
         // Assert
         assertNotNull(responseDTO);
         assertEquals(request.getPatientVisitId(), responseDTO.getPatientVisitId());
+    }
+
+    @Test
+    void getPatientPsychologyByRelatedPersonIdWhenRequestIsValid_withAssessment() {
+        PsychologyDTO request = new PsychologyDTO();
+        request.setMemberReference(123L);
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+        provenanceDTO.setUserId("provenanceUser123");
+        request.setProvenance(provenanceDTO);
+
+        Bundle bundle= getBundleAndSetAssessmentObservation(getSampleBundle());
+
+        when(restApiUtil.getBatchRequest(any(String.class))).thenReturn(bundle);
+        List<PsychologyDTO> result = psychologyService.getPatientPsychologyByRelatedPersonId(request);
+        assertNotNull(result);
+    }
+
+    private Bundle getBundleAndSetAssessmentObservation(Bundle bundle) {
+        List<Observation> observations = new ArrayList<>();
+
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+           if (entry.getResource() instanceof Observation) {
+                observations.add((Observation) entry.getResource());
+            }
+        }
+        List<Observation> assessmentObservations = observations.stream().filter(observation ->
+                        Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT.equals(observation.getIdentifier().getFirst().getValue()))
+                .collect(Collectors.toList());
+        assessmentObservations.clear();
+        Observation assessmentObservation = getAssessmentObservation();
+        assessmentObservations.add(assessmentObservation);
+        Bundle.BundleEntryComponent assessmentEntry = new Bundle.BundleEntryComponent();
+        assessmentEntry.setResource(assessmentObservation);
+        bundle.addEntry(assessmentEntry);
+        return bundle;
+    }
+
+    private Observation getAssessmentObservation() {
+        Observation assessmentObservation = new Observation();
+        assessmentObservation.setId(String.valueOf(12345));
+        assessmentObservation.setCode(new CodeableConcept().setText("Psychology Assessment"));
+        assessmentObservation.addIdentifier().setValue("psychologyAssessment");
+        assessmentObservation.addPerformer().setReference("Practitioner/practitioner1");
+        List<Reference> referenceList = new ArrayList<>();
+        Reference reference = new Reference();
+        reference.setId(String.valueOf(123));
+        reference.setReference("reference/123");
+        reference.setType("reference type");
+        referenceList.add(reference);
+        assessmentObservation.setDerivedFrom(referenceList);
+        List<Annotation> assessmentNotes = new ArrayList<>();
+        assessmentNotes.add(new Annotation().setText("psychology assessment"));
+        assessmentObservation.setNote(assessmentNotes);
+        return assessmentObservation;
+    }
+
+    @Test
+    public void savePatientPsychologySuccessWithCounselorAssessments() {
+        List<NoteAssessment> noteAssessments = new ArrayList<>();
+        NoteAssessment noteAssessment = new NoteAssessment();
+        noteAssessment.setCounselorAssessment("asa");
+        noteAssessment.setId(123L);
+        noteAssessments.add(noteAssessment);
+
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        request.setCounselorAssessments(noteAssessments);
+
+        Reference subject = new Reference();
+        subject.setId(String.valueOf(123));
+        subject.setReference("subject-reference");
+
+        Reference individual = new Reference();
+        individual.setId(String.valueOf(1234));
+        individual.setReference("individual-reference");
+
+        Encounter.EncounterParticipantComponent component = new Encounter.EncounterParticipantComponent();
+        component.setIndividual(individual);
+
+        List<Encounter.EncounterParticipantComponent> participants = new ArrayList<>();
+        participants.add(component);
+
+        Encounter encounter = new Encounter();
+        encounter.setId(String.valueOf(123));
+        encounter.setSubject(subject);
+        encounter.setParticipant(participants);
+
+        List<String> fhirIds = new ArrayList<>();
+        fhirIds.add("sda");
+        fhirIds.add("sdas");
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId(String.valueOf(123));
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO(); // Mock DTO
+        Bundle bundle = new Bundle();
+
+        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(new Observation());
+        when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+
+        PsychologyDTO responseDTO = psychologyService.savePatientPsychology(request);
+
+        assertNotNull(responseDTO);
+        assertEquals(request.getPatientVisitId(), responseDTO.getPatientVisitId());
+    }
+
+    @Test
+    public void savePatientPsychologySuccessWithCounselorAssementString() {
+        PsychologyDTO request = new PsychologyDTO();
+        request.setPatientVisitId(1L);
+        request.setCounselorAssessment("counsellor assessment");
+
+        Reference subject = new Reference();
+        subject.setId(String.valueOf(123));
+        subject.setReference("subject-reference");
+
+        Reference individual = new Reference();
+        individual.setId(String.valueOf(1234));
+        individual.setReference("individual-reference");
+
+        Encounter.EncounterParticipantComponent component = new Encounter.EncounterParticipantComponent();
+        component.setIndividual(individual);
+
+        List<Encounter.EncounterParticipantComponent> participants = new ArrayList<>();
+        participants.add(component);
+
+        Encounter encounter = new Encounter();
+        encounter.setId(String.valueOf(123));
+        encounter.setSubject(subject);
+        encounter.setParticipant(participants);
+
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO(); // Mock DTO
+        Bundle bundle = new Bundle();
+
+        List<String> fhirIds = new ArrayList<>();
+        fhirIds.add("sda");
+        fhirIds.add("sdas");
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId(String.valueOf(123));
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+
+        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(new Observation());
+        when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        PsychologyDTO responseDTO = psychologyService.savePatientPsychology(request);
+
+        assertNotNull(responseDTO);
+        assertEquals(request.getPatientVisitId(), responseDTO.getPatientVisitId());
+        // Verify interactions
+        verify(restApiUtil).getEncounterById("1");
+        verify(fhirAssessmentMapper).createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any());
+        verify(fhirAssessmentMapper).addObservationToBundle(any(), any(), any());
+        verify(restApiUtil).postBatchRequest(any(), any());
     }
 }

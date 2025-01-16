@@ -43,6 +43,8 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.Timing;
+import org.jetbrains.annotations.NotNull;
 import org.mockito.MockedStatic;
 import org.modelmapper.ModelMapper;
 
@@ -1514,16 +1516,18 @@ public class TestDataProvider {
 
     public static List<PrescriptionDTO> getPrescriptionDTOList() {
         List<PrescriptionDTO> prescriptions = new ArrayList<>();
-        PrescriptionDTO prescription1 = new PrescriptionDTO();
-        prescription1.setMedicationName("Paracetamol");
-        prescription1.setFrequency(TestConstants.INT_ONE);
-        prescription1.setPrescribedDays(TestConstants.FIVE);
-        prescriptions.add(prescription1);
-        PrescriptionDTO prescription2 = new PrescriptionDTO();
-        prescription2.setMedicationName("Amoxicillin");
-        prescription2.setFrequency(TestConstants.INT_ONE);
-        prescription2.setPrescribedDays(TestConstants.FIVE);
-        prescriptions.add(prescription2);
+        PrescriptionDTO prescriptionParacetamol = new PrescriptionDTO();
+        prescriptionParacetamol.setPrescriptionId("prescriptionid1");
+        prescriptionParacetamol.setMedicationName("Paracetamol");
+        prescriptionParacetamol.setFrequency(TestConstants.INT_ONE);
+        prescriptionParacetamol.setPrescribedDays(TestConstants.FIVE);
+        prescriptions.add(prescriptionParacetamol);
+        PrescriptionDTO prescriptionAmoxicillin = new PrescriptionDTO();
+        prescriptionAmoxicillin.setMedicationName("Amoxicillin");
+        prescriptionAmoxicillin.setFrequency(TestConstants.INT_ONE);
+        prescriptionAmoxicillin.setPrescribedDays(TestConstants.FIVE);
+        prescriptionParacetamol.setPrescriptionId("prescriptionid2");
+        prescriptions.add(prescriptionAmoxicillin);
         return prescriptions;
     }
 
@@ -1556,32 +1560,32 @@ public class TestDataProvider {
 
     public static List<MedicationDTO> getMedicationDTOList() {
         List<MedicationDTO> medicationDTOList = new ArrayList<>();
-        MedicationDTO medication1 = new MedicationDTO();
-        medication1.setId(1L);
-        medication1.setName("Paracetamol");
-        medication1.setClassificationId(101L);
-        medication1.setDosageFormId(201L);
-        medication1.setBrandId(301L);
-        medication1.setClassificationName("Analgesic");
-        medication1.setBrandName("Tylenol");
-        medication1.setDosageFormName("Tablet");
-        medication1.setCountryId(1L);
-        medication1.setTenantId(1001L);
-        medication1.setCodeDetails(new Code("PARA500", "Active"));
-        MedicationDTO medication2 = new MedicationDTO();
-        medication2.setId(2L);
-        medication2.setName("Ibuprofen");
-        medication2.setClassificationId(102L);
-        medication2.setDosageFormId(202L);
-        medication2.setBrandId(302L);
-        medication2.setClassificationName("Anti-inflammatory");
-        medication2.setBrandName("Advil");
-        medication2.setDosageFormName("Capsule");
-        medication2.setCountryId(1L);
-        medication2.setTenantId(1001L);
-        medication2.setCodeDetails(new Code("IBU200", "Active"));
-        medicationDTOList.add(medication1);
-        medicationDTOList.add(medication2);
+        MedicationDTO medicationParacetamol = new MedicationDTO();
+        medicationParacetamol.setId(1L);
+        medicationParacetamol.setName("Paracetamol");
+        medicationParacetamol.setClassificationId(101L);
+        medicationParacetamol.setDosageFormId(201L);
+        medicationParacetamol.setBrandId(301L);
+        medicationParacetamol.setClassificationName("Analgesic");
+        medicationParacetamol.setBrandName("Tylenol");
+        medicationParacetamol.setDosageFormName("Tablet");
+        medicationParacetamol.setCountryId(1L);
+        medicationParacetamol.setTenantId(1001L);
+        medicationParacetamol.setCodeDetails(new Code("PARA500", "Active"));
+        MedicationDTO medicationIbuprofen = new MedicationDTO();
+        medicationIbuprofen.setId(2L);
+        medicationIbuprofen.setName("Ibuprofen");
+        medicationIbuprofen.setClassificationId(102L);
+        medicationIbuprofen.setDosageFormId(202L);
+        medicationIbuprofen.setBrandId(302L);
+        medicationIbuprofen.setClassificationName("Anti-inflammatory");
+        medicationIbuprofen.setBrandName("Advil");
+        medicationIbuprofen.setDosageFormName("Capsule");
+        medicationIbuprofen.setCountryId(1L);
+        medicationIbuprofen.setTenantId(1001L);
+        medicationIbuprofen.setCodeDetails(new Code("IBU200", "Active"));
+        medicationDTOList.add(medicationParacetamol);
+        medicationDTOList.add(medicationIbuprofen);
         return medicationDTOList;
     }
 
@@ -1591,14 +1595,14 @@ public class TestDataProvider {
         Observation observation = new Observation();
         observation.setId(TestConstants.TWO_STR);
         List<Identifier> theIdentifier = new ArrayList<>();
-        Identifier identifier1 = new Identifier();
-        identifier1.setSystem("http://hospital.org/patient-id")
+        Identifier patientIdentifier = new Identifier();
+        patientIdentifier.setSystem("http://hospital.org/patient-id")
                 .setValue("12345");
-        Identifier identifier2 = new Identifier();
-        identifier2.setSystem("http://national.org/insurance-id")
+        Identifier insuranceIdentifier = new Identifier();
+        insuranceIdentifier.setSystem("http://national.org/insurance-id")
                 .setValue("98765");
-        theIdentifier.add(identifier1);
-        theIdentifier.add(identifier2);
+        theIdentifier.add(patientIdentifier);
+        theIdentifier.add(insuranceIdentifier);
         observation.setIdentifier(theIdentifier);
         Narrative narrative = new Narrative();
         narrative.setStatus(Narrative.NarrativeStatus.GENERATED);
@@ -1642,9 +1646,9 @@ public class TestDataProvider {
     public static Bundle getPractitionerBundle() {
         Practitioner practitioner = new Practitioner();
         List<HumanName> theName = new ArrayList<>();
-        HumanName name1 = new HumanName();
-        name1.setText("value");
-        theName.add(name1);
+        HumanName humanName = new HumanName();
+        humanName.setText("value");
+        theName.add(humanName);
         practitioner.setName(theName);
         practitioner.setId(TestConstants.STRING_THREE);
         Bundle bundle = new Bundle();
@@ -1701,15 +1705,17 @@ public class TestDataProvider {
 
     public static Bundle getCarePlanBundle() {
         CarePlan carePlan = new CarePlan();
-        List<CarePlan.CarePlanActivityComponent> activities = new ArrayList<>();
-        CarePlan.CarePlanActivityComponent activity1 = new CarePlan.CarePlanActivityComponent();
-        activity1.setDetail(new CarePlan.CarePlanActivityDetailComponent().setDescription("Take medication twice a day")
-                .setStatus(CarePlan.CarePlanActivityStatus.INPROGRESS).setCode(getCodeableConceptTest().setText(TestConstants.ASSESSMENT)));
-        CarePlan.CarePlanActivityComponent activity2 = new CarePlan.CarePlanActivityComponent();
-        activity2.setDetail(new CarePlan.CarePlanActivityDetailComponent().setDescription("Attend physiotherapy sessions")
-                .setStatus(CarePlan.CarePlanActivityStatus.NOTSTARTED).setCode(getCodeableConceptTest().setText("BP Check")));
-        activities.add(activity1);
-        activities.add(activity2);
+                List<CarePlan.CarePlanActivityComponent> activities = new ArrayList<>();
+        CarePlan.CarePlanActivityComponent assessmentActivity = new CarePlan.CarePlanActivityComponent();
+        assessmentActivity.setDetail(new CarePlan.CarePlanActivityDetailComponent().setDescription("Take medication twice a day")
+                .setStatus(CarePlan.CarePlanActivityStatus.INPROGRESS).setCode(getCodeableConceptTest().setText(TestConstants.ASSESSMENT))
+                .setScheduled(getTiming()));
+        CarePlan.CarePlanActivityComponent bpCheckActivity = new CarePlan.CarePlanActivityComponent();
+        bpCheckActivity.setDetail(new CarePlan.CarePlanActivityDetailComponent().setDescription("Attend physiotherapy sessions")
+                .setStatus(CarePlan.CarePlanActivityStatus.NOTSTARTED).setCode(getCodeableConceptTest().setText("BP Check"))
+                .setScheduled(getTiming()));
+        activities.add(assessmentActivity);
+        activities.add(bpCheckActivity);
         carePlan.setActivity(activities);
         carePlan.setId("careplan-example");
         carePlan.setTitle("Example Care Plan");
@@ -1721,6 +1727,17 @@ public class TestDataProvider {
         entry.setResource(carePlan);
         bundle.addEntry(entry);
         return bundle;
+    }
+
+    @NotNull
+    private static Timing getTiming() {
+        Timing timing = new Timing();
+        Timing.TimingRepeatComponent repeatComponent = new Timing.TimingRepeatComponent();
+        repeatComponent.setFrequency(2);
+        repeatComponent.setDuration(1);
+        repeatComponent.setDurationUnit(Timing.UnitsOfTime.D);
+        timing.setRepeat(repeatComponent);
+        return timing;
     }
 
     public static List<Observation.ObservationComponentComponent> getObservstionComponentList() {

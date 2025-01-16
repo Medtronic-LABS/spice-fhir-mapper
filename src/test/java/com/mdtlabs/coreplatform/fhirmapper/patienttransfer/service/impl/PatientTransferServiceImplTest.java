@@ -3,6 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.patienttransfer.service.impl;
 import java.util.Map;
 
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -107,6 +109,7 @@ class PatientTransferServiceImplTest {
         //given
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        requestDTO.setTransferSite("chery hospital");
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         Bundle bundle = new Bundle();
         bundle.addEntry()
@@ -122,5 +125,69 @@ class PatientTransferServiceImplTest {
 
         //then
         patientTransferService.updatePatientRecords(requestDTO);
+    }
+
+    @Test
+    void updatePatientRecordsThrowDataNotAcceptableException() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+
+        //when
+        Bundle patientBundle = removePatientLinkFromBundle(TestDataProvider.getRelatedPersonBundle());
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(patientBundle);
+
+        assertThrows(DataNotAcceptableException.class, () -> patientTransferService.updatePatientRecords(requestDTO));
+    }
+
+    @Test
+    void validatePatientTransferWhenNotEnrolled() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Bundle patientBundle = changePatientIdentifierFromBundle(TestDataProvider.getRelatedPersonBundle());
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(patientBundle);
+        assertThrows(DataNotAcceptableException.class, () -> patientTransferService.validatePatientTransfer(requestDTO));
+    }
+
+    private Bundle changePatientIdentifierFromBundle(Bundle bundle) {
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof Patient) {
+                Patient patient = (Patient) entry.getResource();
+                for (Identifier identifier : patient.getIdentifier()) {
+                    identifier.setValue("SCREENING");
+                    identifier.setSystem("patient-status");
+                }
+                entry.setResource(patient);
+            }
+        }
+        return bundle;
+    }
+
+    private Bundle removePatientLinkFromBundle(Bundle bundle) {
+        Patient patient = new Patient();
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof Patient) {
+                patient = (Patient) entry.getResource();
+                patient.getLink().clear();
+                entry.setResource(patient);
+            }
+        }
+        return bundle;
     }
 }

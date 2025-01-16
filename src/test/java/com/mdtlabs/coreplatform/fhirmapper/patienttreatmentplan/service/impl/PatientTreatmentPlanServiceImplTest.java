@@ -1,19 +1,23 @@
 package com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.impl;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Reference;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -54,7 +58,7 @@ class PatientTreatmentPlanServiceImplTest {
     @Mock
     private FhirUtils fhirUtils;
 
-    @Mock
+    @Spy
     private SpiceConverter spiceConverter;
 
         @Test
@@ -73,6 +77,7 @@ class PatientTreatmentPlanServiceImplTest {
         frequencies.add(secondFrequency);
         treatmentPlanDTO.setFrequencies(frequencies);
         treatmentPlanDTO.setBGDefaultFrequency(Boolean.TRUE);
+        treatmentPlanDTO.setPregnancyAnc(true);
         Bundle bundle = new Bundle();
 
         //when
@@ -250,5 +255,52 @@ class PatientTreatmentPlanServiceImplTest {
         //then
         Date response = patientTreatmentPlanService.updateNextVisitDateForPatient(memberReference, patientReference,
                 assessmentType, carePlan, provenance, null);
+    }
+
+    @Test
+    void testCreateProvisionalPlan() {
+        //given
+        TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
+        treatmentPlanDTO.setHba1c(Boolean.TRUE);
+        FrequencyDTO firstFrequency = TestDataProvider.getFrequencyDTO();
+        firstFrequency.setName("Every 2 weeks");
+        firstFrequency.setType("default");
+        FrequencyDTO secondFrequency = TestDataProvider.getFrequencyDTO();
+        FrequencyDTO thirdFrequency = TestDataProvider.getFrequencyDTO();
+        thirdFrequency.setName("Every 3 months");
+        thirdFrequency.setType("HbA1c Check");
+        FrequencyDTO forthFrequency = TestDataProvider.getFrequencyDTO();
+        forthFrequency.setName("Every 1 month");
+        forthFrequency.setType("default");
+        treatmentPlanDTO.setCvdRiskLevel(firstFrequency.getRiskLevel());
+        treatmentPlanDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        List<FrequencyDTO> frequencies = new ArrayList<>();
+        frequencies.add(firstFrequency);
+        frequencies.add(secondFrequency);
+        frequencies.add(thirdFrequency);
+        frequencies.add(forthFrequency);
+
+        treatmentPlanDTO.setFrequencies(frequencies);
+        treatmentPlanDTO.setBGDefaultFrequency(Boolean.TRUE);
+        treatmentPlanDTO.setPregnancyAnc(true);
+
+        Bundle bundle = new Bundle();
+
+        //when
+        Bundle responseBundle =TestDataProvider.getObservationBundle();
+        Observation pregnancyAncObservation = TestDataProvider.getPregnancyAncObservation();
+
+
+        Bundle.BundleEntryComponent observationEntry = new Bundle.BundleEntryComponent();
+        observationEntry.setResource(pregnancyAncObservation);
+        responseBundle.setEntry(Arrays.asList(new Bundle.BundleEntryComponent().setResource(pregnancyAncObservation)));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(responseBundle);
+        when(restApiUtil.getBatchRequest(String.format("Observation?performer=RelatedPerson/%s&code:text=%s&_sort=-_lastUpdated&_count=1",
+                "reference", FhirConstants.PREGNANCY))).thenReturn(responseBundle);
+
+        //then
+        TreatmentPlanResponseDTO response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, bundle);
+        Assertions.assertNotNull(response);
     }
 }

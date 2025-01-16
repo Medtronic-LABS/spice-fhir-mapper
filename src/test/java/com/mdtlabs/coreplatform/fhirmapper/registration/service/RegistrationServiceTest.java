@@ -5,13 +5,17 @@ import java.util.List;
 
 import javax.sql.DataSource;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -102,7 +106,10 @@ public class RegistrationServiceTest {
     @Mock
     private SimpleJdbcCall jdbcCall;
 
-//    @Test
+    @Mock
+    private PatientTreatmentPlanService patientTreatmentPlanService;
+
+    @Test
     void testRegisterPatientAndMember() {
         EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
         Bundle memberbundle = new Bundle().setEntry(new ArrayList<>());
@@ -148,8 +155,18 @@ public class RegistrationServiceTest {
         patient.addName(new HumanName().setText(""));
         when(restApiUtil.getBatchRequest(any())).thenReturn(memberbundle);
         when(restApiUtil.getBatchRequest(any())).thenReturn(patientbundle);
+        CarePlan careplan= getCarePlan();
+        when(patientTreatmentPlanService.getCarePlanForPatient(any())).thenReturn(careplan);
         response = registrationService.registerPatientAndMember(request);
         assertNotNull(response);
+    }
+
+    private CarePlan getCarePlan() {
+
+        Bundle carePlanBundle = TestDataProvider.getCarePlanBundle();
+        CarePlan resource = (CarePlan) carePlanBundle.getEntry().getFirst().getResource();
+
+        return resource;
     }
 
 
@@ -224,6 +241,26 @@ public class RegistrationServiceTest {
         Assertions.assertNull(response);
     }
 
+    @Test
+    void isPatientPresentInRelatedPersonThrowValidationException() {
+        //given
+        BioDataDTO request = TestDataProvider.BioDataDTO();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        relatedPerson.addIdentifier().setSystem(Constants.PATIENT_STATUS_IDENTIFIER)
+                .setValue(TestConstants.ENROLLED);
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
+        assertThrows(Validation.class, () -> registrationService.isPatientPresentInRelatedPerson(request));
+    }
+
 //    @Test
     void registerPatientAndMember() {
         //given
@@ -247,5 +284,60 @@ public class RegistrationServiceTest {
 
         //then
         registrationService.registerPatientAndMember(enrollmentRequestDTO);
+    }
+
+    @Test
+    void testRegisterPatientAndMemberHasRelatedPersonResource() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setPatientId(String.valueOf(123));
+        request.getBioMetrics().setIsPregnant(true);
+        List<Bundle.BundleEntryComponent> memberResourceEntry = new ArrayList<>();
+        Bundle.BundleEntryComponent memberComponent = new Bundle.BundleEntryComponent();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(TestConstants.ENROLLED);
+        memberComponent.setResource(relatedPerson);
+        memberResourceEntry.add(memberComponent);
+        Bundle memberbundle = new Bundle().setEntry(memberResourceEntry);
+        
+        Bundle patientbundle = new Bundle().setEntry(new ArrayList<>());
+
+        List<Bundle.BundleEntryComponent> pregnancyEntry= new ArrayList<>();
+        Bundle.BundleEntryComponent pregnancyComponent = new Bundle.BundleEntryComponent();
+        pregnancyComponent.setResource(relatedPerson);
+        pregnancyEntry.add(pregnancyComponent);
+
+        Bundle patientPregnancybundle = new Bundle();
+        patientPregnancybundle.setEntry(pregnancyEntry);
+
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
+        when(restApiUtil.getBatchRequest(String.format("RelatedPerson?identifier=%s|%s&identifier=%s|%s", FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue(),
+                FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()).concat(Constants.PATIENT_ACTIVE_STATUS))).thenReturn(memberbundle);
+        String uniqueId = fhirUtils.getUniqueId();
+        when(restApiUtil.getBatchRequest(String.format("RelatedPerson?_id=%s", request.getId()).concat(Constants.PATIENT_ACTIVE_STATUS))).thenReturn(patientbundle);
+        when(restApiUtil.getBatchRequest(String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
+                Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), request.getMemberId()))).thenReturn(patientPregnancybundle);
+
+        when(fhirUtils.getUniqueId()).thenReturn(uniqueId);
+
+
+        Observation observation = new Observation();
+        when(vitalSignsConverter.createOrUpdateVitalSigns(any(),any())).thenReturn(observation);
+        when(restApiUtil.postBatchRequest(null, null)).thenReturn(responseEntity);
+        when(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(),
+                request.getBioData().getLastName(), null)).thenReturn(new HumanName());
+        when(converter.createPregnancyObservation(any(PregnancyDetailsDTO.class))).thenReturn(new Observation());
+        Organization organization = TestDataProvider.getOrganization();
+        when(organizationRepository.findByFormDataIdAndFormName(any(), any())).thenReturn(organization);
+        doAnswer(invocation -> {
+            Patient patient = invocation.getArgument(0);
+            patient.setName(List.of(new HumanName().setText("hey")));
+            patient.setGender(Enumerations.AdministrativeGender.MALE);
+
+            return null;
+        }).when(patientConverter).mapPatient(any(Patient.class), any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
+
+        EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+        assertNotNull(response);
     }
 }

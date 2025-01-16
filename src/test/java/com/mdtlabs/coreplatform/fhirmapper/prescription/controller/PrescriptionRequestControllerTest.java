@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.commonservice.common.contexts.SelectedAppTypeContextHolder;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -14,10 +16,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import com.mdtlabs.coreplatform.fhirmapper.common.IntensificationAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
@@ -26,6 +24,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionPredictionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
+
+import static org.junit.Assert.assertEquals;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -147,6 +148,7 @@ class PrescriptionRequestControllerTest {
         prescriptionRequestController.removePrescription(prescriptionRequestDTO);
     }
 
+
     @Test
     void getPrescriptionsRequestFormNotNull() {
         //given
@@ -222,5 +224,36 @@ class PrescriptionRequestControllerTest {
         //then
         PrescriptionPredictionDTO response = prescriptionRequestController.getPrescriptionPrediction(requestDTO);
         Assertions.assertNotNull(response);
+    }
+    @Test
+    void removePrescriptionRequestForNCD() {
+        SelectedAppTypeContextHolder.set(Constants.NON_COMMUNITY);
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = new PrescriptionRequestDTO();
+
+        //when
+        doNothing().when(prescriptionRequestService).removePrescription(prescriptionRequestDTO,
+                MedicationRequest.MedicationRequestStatus.CANCELLED);
+
+        //then
+        prescriptionRequestController.removePrescription(prescriptionRequestDTO);
+
+        verify(prescriptionRequestService, times(1)).removePrescription(
+                prescriptionRequestDTO,
+                MedicationRequest.MedicationRequestStatus.CANCELLED
+        );
+    }
+
+    @Test
+    void getPrescriptionsRequestForNCD() {
+        SelectedAppTypeContextHolder.set(Constants.NON_COMMUNITY);
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        PrescriptionHistoryDTO prescriptionHistoryDTO = new PrescriptionHistoryDTO();
+
+        when(prescriptionRequestService.getNcdPrescribedDetails(requestDTO)).thenReturn(prescriptionHistoryDTO);
+
+        PrescriptionHistoryDTO response = prescriptionRequestController.getPrescribedDetails(requestDTO);
+        verify(prescriptionRequestService, times(1)).getNcdPrescribedDetails(requestDTO);
+        assertEquals(prescriptionHistoryDTO, response);
     }
 }

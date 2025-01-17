@@ -513,7 +513,8 @@ public class InvestigationServiceImpl implements InvestigationService {
     private LabTestDTO mapDiagnosticReportToLabTestDTO(DiagnosticReport diagnosticReport, boolean showResult,
                                                        Bundle investigationBundle) {
         LabTestDTO labTestDTO = new LabTestDTO();
-        if (Objects.nonNull(diagnosticReport)) {
+        if (Objects.nonNull(diagnosticReport) && diagnosticReport.hasStatus()
+                && !diagnosticReport.getStatus().equals(DiagnosticReport.DiagnosticReportStatus.CANCELLED)) {
             Practitioner recommendedName = getPractitionerById(investigationBundle, fhirUtils.getIdFromReference
                     (diagnosticReport.getPerformer().getFirst().getReference()));
             labTestDTO.setId(diagnosticReport.getIdPart());

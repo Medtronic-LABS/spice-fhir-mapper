@@ -804,10 +804,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FILTER_CVD_RISK_LEVEL = "&_has:Observation:patient:cvd-risk=";
     public static final String FILTER_ASSESSMENT_DATE = "&_has:Appointment:patient:next-bp-assessment-date=";
     public static final String FILTER_MEDICAL_REVIEW_DATE = "&_has:Appointment:patient:next-medical-review-date=";
-    public static final String SORT_HIGH_LOW_BG = "&_sort=patient.risk-level,-blood-glucose,-_lastUpdated";
-    public static final String SORT_HIGH_LOW_BP = "&_sort=patient.risk-level,-average-systolic,-_lastUpdated";
-    public static final String SORT_ASSESSMENT_DATE = "&_sort=patient.risk-level,-next-bp-assessment-date,-_lastUpdated";
-    public static final String SORT_MEDICAL_REVIEW_DATE = "&_sort=patient.risk-level,-next-medical-review-date,-_lastUpdated";
+    public static final String SORT_HIGH_LOW_BG = "&_sort=-blood-glucose,-_lastUpdated";
+    public static final String SORT_HIGH_LOW_BP = "&_sort=-average-systolic,-_lastUpdated";
+    public static final String SORT_ASSESSMENT_DATE = "&_sort=-next-bp-assessment-date,-_lastUpdated";
+    public static final String SORT_MEDICAL_REVIEW_DATE = "&_sort=-next-medical-review-date,-_lastUpdated";
     public static final String SORT_RED_RISK = "&_sort=risk-level,-_lastUpdated";
     public static final String SORT_RED_RISK_PATIENT_LINK = "&_sort=patient.risk-level,-_lastUpdated";
     public static final String INCLUDE_APPOINTMENT_PATIENT = "&_include=Appointment:patient";

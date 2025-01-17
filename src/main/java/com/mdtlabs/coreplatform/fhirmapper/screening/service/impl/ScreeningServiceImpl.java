@@ -730,8 +730,9 @@ public class ScreeningServiceImpl implements ScreeningService {
                     pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.TRUE);
                     createRedRiskObservation(relatedPerson, patient, bundle, provenanceDTO);
                 }
-            } else if (Objects.nonNull(requestDTO.getBioMetrics())
-                    && (requestDTO.getBioMetrics().getAge() < 18 || requestDTO.getBioMetrics().getAge() > 35)) {
+            }
+            if (Objects.equals(Boolean.TRUE, pregnancyDetailsDTO.getIsPregnant()) && (Objects.nonNull(requestDTO.getBioMetrics())
+                    && (requestDTO.getBioMetrics().getAge() < 18 || requestDTO.getBioMetrics().getAge() > 35))) {
                 pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.TRUE);
             }
             String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),

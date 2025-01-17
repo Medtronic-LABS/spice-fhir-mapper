@@ -202,6 +202,7 @@ public class CommonConverter {
                 .setSystem(FhirIdentifierConstants.FHIR_YES_NO_CODE)
                 .setCode((isRegularSmoker ? Constants.YES_CODE : Constants.NO_CODE))
                 .setDisplay(isRegularSmoker ? Constants.YES : Constants.NO);
+        observation.getValueCodeableConcept().setText(isRegularSmoker ? Constants.YES : Constants.NO);
         if (Objects.nonNull(date)) {
             observation.setEffective(new DateTimeType(date));
         } else {

@@ -116,9 +116,10 @@ public class SpiceConverter {
      *
      */
     public void setRegularSmokerDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
-        bioMetricsDTO.setIsRegularSmoker(false);
-        if (Objects.nonNull(observation)) {
-            bioMetricsDTO.setIsRegularSmoker(true);
+        bioMetricsDTO.setIsRegularSmoker(Boolean.FALSE);
+        if (Objects.nonNull(observation) && observation.hasValueCodeableConcept()) {
+            bioMetricsDTO.setIsRegularSmoker(Objects.equals(Constants.YES, observation.getValueCodeableConcept().getText())
+                    ? Boolean.TRUE : Boolean.FALSE);
         }
     }
 

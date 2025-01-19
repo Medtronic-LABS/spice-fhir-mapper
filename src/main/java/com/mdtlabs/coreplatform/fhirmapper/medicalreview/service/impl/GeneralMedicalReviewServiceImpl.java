@@ -627,9 +627,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         AtomicReference<String> uuid = new AtomicReference<>();
         Map<String, List<String>> diagnosisCategories = new HashMap<>();
         Map<String, List<String>> diagnosisMap = new HashMap<>();
-        if (Objects.nonNull(confirmDiagnosisDTO.getDiagnosisNotes())) {
-            diagnosisMap.put(Constants.OTHER, null);
-        }
+        diagnosisMap.put(Constants.OTHER, null);
         List<String> requestDiagnosis = new ArrayList<>();
         for (DiagnosisDTO diagnosis : confirmDiagnosisDTO.getConfirmDiagnosis()) {
             requestDiagnosis.add(diagnosis.getType());

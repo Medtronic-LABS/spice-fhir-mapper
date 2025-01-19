@@ -2657,6 +2657,10 @@ public class PatientServiceImpl implements PatientService {
         Encounter encounter = encounterConverter.createEncounter(patient, relatedPerson, null, null,
                 Objects.isNull(pregnancyDetailsDTO.getProvenance().getModifiedDate())
                         ? new Date() : pregnancyDetailsDTO.getProvenance().getModifiedDate());
+        if (Objects.nonNull(pregnancyDetailsDTO.getPatientVisitId())) {
+            encounter.setPartOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                    Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientVisitId())));
+        }
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, pregnancyDetailsDTO.getProvenance().getOrganizationId())));
@@ -3126,6 +3130,7 @@ public class PatientServiceImpl implements PatientService {
         patientStatusDTO.setProvenance(pregnancyDetailsDTO.getProvenance());
         patientStatusDTO.setMemberReference(pregnancyDetailsDTO.getMemberReference());
         patientStatusDTO.setPatientReference(pregnancyDetailsDTO.getPatientReference());
+        patientStatusDTO.setPatientVisitId(pregnancyDetailsDTO.getPatientVisitId());
         commonConverter.createOrUpdateDiabetesAndHypertensionPatientStatus(patientStatusDTO, bundle,
                 diabetesCondition, hypertensionCondition, Objects.nonNull(diabetesCondition.get()));
         if (Constants.KNOWN_PATIENT.equals(patientStatusDTO.getNcdPatientStatus().getDiabetesStatus())

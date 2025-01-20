@@ -1692,8 +1692,6 @@ public class AssessmentServiceImpl implements AssessmentService {
     public ResponseEntity<FhirResponseDTO> createTB(AssessmentDTO assessmentDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String uuid = fhirUtils.getUniqueId();
-        String patientReference = "";
-
         Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
                 assessmentDTO.getEncounter(),
                 assessmentDTO.getAssessmentType(), Boolean.TRUE);
@@ -1745,7 +1743,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Constants.TAKES_FANCIDAR_TABLETS,
                 assessment,
                 fancidarTabletStatus)));
-        String ironFloatTabletStatus = anc.getTakesIronFloatTablets() ? Constants.COMPLETED : Constants.UNKNOWN;
+        String ironFloatTabletStatus = Objects.nonNull(anc.getTakesIronFloatTablets()) ? Constants.COMPLETED : Constants.UNKNOWN;
         ancObservation.addPartOf(new Reference(createMedicationDispense(bundle,
                 Constants.TAKES_IRON_FLOAT_TABLETS,
                 assessment,

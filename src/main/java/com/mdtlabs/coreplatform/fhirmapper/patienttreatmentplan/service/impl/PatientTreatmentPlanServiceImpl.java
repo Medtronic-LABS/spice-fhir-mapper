@@ -139,9 +139,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         if (isProvisonal) {
             if (Constants.FREQUENCY_MEDICAL_REVIEW.equals(frequency.getType())) {
                 Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration(), null);
-                treatmentplan.setNextMedicalReviewDate(date);
-                createOrUpdateAppointment(frequency.getType(), date, treatmentplan.getMemberReference(), treatmentplan.getPatientReference(),
-                    transactionBundle, treatmentplan.getProvenance(), Boolean.TRUE);
+                treatmentplan.setNextMedicalReviewDate(createOrUpdateAppointment(frequency.getType(), date, treatmentplan.getMemberReference(),
+                        treatmentplan.getPatientReference(),
+                    transactionBundle, treatmentplan.getProvenance(), Boolean.TRUE));
             } else if (!Objects.isNull(frequency.getPeriod()) && !Objects.isNull(frequency.getDuration())){
                 Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration(), null);
                 if (Constants.FREQUENCY_BP_CHECK.equals(frequency.getType())) {
@@ -408,13 +408,14 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     /**
      * {@inheritDoc}
      */
-    public void createOrUpdateAppointment(String assessmentType,
+    public Date createOrUpdateAppointment(String assessmentType,
                                           Date nextVisitDate,
                                           String memberRef,
                                           String patientRef,
                                           Bundle transactionBundle,
                                           ProvenanceDTO provenance, boolean isProvisional) {
-        boolean isBundleSave = false;        
+        boolean isBundleSave = false;
+        Date appointmentDate = null;
         if (Objects.isNull(transactionBundle)) {
             transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
             isBundleSave = true;
@@ -422,6 +423,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_APPOINTMENT_BY_RELATED_PERSON_ID,
                 Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType), memberRef));
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            appointmentDate = nextVisitDate;
             createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType), nextVisitDate, memberRef, patientRef, transactionBundle, provenance);
         } else if (!isProvisional) {
             Appointment appointment = null;
@@ -437,6 +439,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         if (isBundleSave) {
             restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
         }
+        return appointmentDate;
     }
 
     /**

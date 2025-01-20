@@ -1938,6 +1938,7 @@ public class PatientServiceImpl implements PatientService {
                 String.format(Constants.ID_WHERE, requestDTO.getId()));
         url = StringUtil.concatString(url, Constants.AND);
         if (Objects.nonNull(requestDTO.getSearchText()) && !requestDTO.getSearchText().isEmpty()) {
+            requestDTO.setSearchText(requestDTO.getSearchText().replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING));
             if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
                 Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
                 url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE,

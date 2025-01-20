@@ -1740,7 +1740,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         ancObservation.setComponent(createComponentsForAnc(anc));
         String refUrl = fhirAssessmentMapper.addObservationToBundle(ancObservation, bundle,
                 assessment.getEncounter().getProvenance());
-        String fancidarTabletStatus = anc.getTakesFancidarTablets() ? Constants.COMPLETED : Constants.UNKNOWN;
+        String fancidarTabletStatus = Objects.nonNull(anc.getTakesFancidarTablets()) ? Constants.COMPLETED : Constants.UNKNOWN;
         ancObservation.addPartOf(new Reference(createMedicationDispense(bundle,
                 Constants.TAKES_FANCIDAR_TABLETS,
                 assessment,

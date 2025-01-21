@@ -12,12 +12,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
-import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -66,7 +60,6 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
-import org.springframework.util.CollectionUtils;
 
 /**
  * <p>
@@ -763,7 +756,8 @@ public class InvestigationServiceImpl implements InvestigationService {
         }
         List<LabTestDTO> labTests = new ArrayList<>();
         String investigationHistoryUrl = String.format(Constants.INVESTIGATION_BY_ENCOUNTER,
-                ResourceType.Encounter.name().concat(Constants.FORWARD_SLASH).concat(request.getPatientVisitId()));
+                ResourceType.Encounter.name().concat(Constants.FORWARD_SLASH).concat(request.getPatientVisitId()))
+                .concat(Constants.STATUS_NOT_CANCELLED);
         Bundle investigationHistoryBundle = restApiUtil.getBatchRequest(investigationHistoryUrl);
         investigationHistoryBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {

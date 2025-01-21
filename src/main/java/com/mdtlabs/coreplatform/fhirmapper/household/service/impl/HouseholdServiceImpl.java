@@ -931,7 +931,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public int getRelatedPersonCountByHouseholdId(String householdId) {
         Bundle bundle = restApiUtil.getBatchRequest(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
-                FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, householdId), Constants.PATIENT_ACTIVE_STATUS));
+                FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, householdId)));
         return bundle.getTotal();
     }
 

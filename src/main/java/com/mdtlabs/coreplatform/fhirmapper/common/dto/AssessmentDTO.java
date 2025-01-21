@@ -116,6 +116,9 @@ public class AssessmentDTO {
 
     private String type;
 
+    private long updatedAt;
+
+
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);

@@ -858,6 +858,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     }
 
+    public static final List<String> FREQUENCIES = List.of(FREQUENCY_BP_CHECK, FREQUENCY_BG_CHECK, FREQUENCY_HBA1C_CHECK, FREQUENCY_MEDICAL_REVIEW, FREQUENCY_CHO_CHECK);
     public static final String BG_PROVISIONAL_FREQUENCY_NAME = "Physician Approval Pending";
     public static final String MEDICAL_REVIEW_FREQUENCY = "Medical Review Frequency";
     public static final String BP_CHECK_FREQUENCY = "Blood Pressure Check Frequency";

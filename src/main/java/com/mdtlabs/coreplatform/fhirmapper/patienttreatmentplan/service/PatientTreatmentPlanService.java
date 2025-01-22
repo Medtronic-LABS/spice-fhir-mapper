@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service;
 
 import java.util.Date;
+import java.util.List;
 
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
@@ -26,7 +27,7 @@ public interface PatientTreatmentPlanService {
 	 * @param treatmentplan request
 	 * @return TreatmentPlanResponseDTO 
 	 */
-    TreatmentPlanResponseDTO createProvisionalPlan(TreatmentPlanDTO treatmentplan, Bundle bundle);
+    TreatmentPlanResponseDTO createProvisionalPlan(TreatmentPlanDTO treatmentplan, Bundle bundle, CarePlan carePlan, List<String> details);
 
     /**
 	 * This method is used to get patient treatment plan details.

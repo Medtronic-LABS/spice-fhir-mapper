@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -2096,19 +2097,31 @@ public class AssessmentServiceImpl implements AssessmentService {
         CarePlan patientTreatmentPlan = patientTreatmentPlanService.getCarePlanForPatient(assessmentDto.getMemberReference());
         TreatmentPlanDTO treatmentPlanDTO = new TreatmentPlanDTO();
 
-        TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
+        List<String> details = new ArrayList<>();
         if (!Objects.isNull(patientTreatmentPlan)) {
-            if (!Objects.isNull(assessmentDto.getBpLog())) {
+            patientTreatmentPlan.getActivity().forEach(
+                   activityComponent ->  details.add(activityComponent.getDetail().getCode().getText())
+            );
+        }
+        TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
+        if (!Objects.isNull(patientTreatmentPlan) && (details.contains(Constants.FREQUENCY_BP_CHECK) || details.contains(Constants.FREQUENCY_BG_CHECK))) {
+            if (!Objects.isNull(assessmentDto.getBpLog()) && details.contains(Constants.FREQUENCY_BP_CHECK)) {
                 Date nextBpDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BP_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance(), assessmentDto.getAssessmentTakenOn());
                 treatmentPlanDTO.setNextBpAssessmentDate(nextBpDate);
             }
             if (!Objects.isNull(assessmentDto.getGlucoseLog())
                     && (!Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())
-                    || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c()))) {
+                    || !Objects.isNull(assessmentDto.getGlucoseLog().getHba1c()))
+                    && details.contains(Constants.FREQUENCY_BG_CHECK)) {
                 Date nextBgDate = patientTreatmentPlanService.updateNextVisitDateForPatient(assessmentDto.getMemberReference(),assessmentDto.getPatientId(), Constants.FREQUENCY_BG_CHECK, patientTreatmentPlan, assessmentDto.getEncounter().getProvenance(), assessmentDto.getAssessmentTakenOn());
                 treatmentPlanDTO.setNextBgAssessmentDate(nextBgDate);
             }
-        } else if (Constants.ASSESSMENT.equals(assessmentDto.getType()) && StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel())) {
+        }
+
+        if (Constants.ASSESSMENT.equals(assessmentDto.getType())
+                && (Objects.isNull(patientTreatmentPlan) || Objects.equals(CarePlan.CarePlanStatus.DRAFT, patientTreatmentPlan.getStatus()))
+                && ((StringUtils.isNotBlank(assessmentDto.getCvdRiskLevel()) && !new HashSet<>(details).containsAll(List.of(Constants.FREQUENCY_BP_CHECK, Constants.FREQUENCY_BG_CHECK, Constants.FREQUENCY_HBA1C_CHECK, Constants.FREQUENCY_MEDICAL_REVIEW)))
+                || (Objects.nonNull(assessmentDto.getPregnancyAnc()) && !new HashSet<>(details).containsAll(List.of(Constants.FREQUENCY_MEDICAL_REVIEW, Constants.FREQUENCY_CHO_CHECK))))) {
             boolean isPregnancyAnc = Objects.isNull(assessmentDto.getPregnancyAnc()) ? false : true;
             treatmentPlanDTO.setBGDefaultFrequency((!Objects.isNull(assessmentDto.getGlucoseLog()) &&
                     !Objects.isNull(assessmentDto.getGlucoseLog().getGlucoseValue())));
@@ -2121,7 +2134,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             treatmentPlanDTO.setPatientReference(Objects.isNull(assessmentDto.getPatientReference()) ?
                     assessmentDto.getPatientId() : assessmentDto.getPatientReference());
             treatmentPlanDTO.setFrequencies(spiceServiceApiInterface.getFrequencies(CommonUtil.getAuthToken(), CommonUtil.getClient()));
-            response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, null);
+            response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, null, Objects.isNull(patientTreatmentPlan) ? null : patientTreatmentPlan, details);
         }
         assessmentDto.setNextBgAssessmentDate(treatmentPlanDTO.getNextBgAssessmentDate());
         assessmentDto.setNextBpAssessmentDate(treatmentPlanDTO.getNextBpAssessmentDate());

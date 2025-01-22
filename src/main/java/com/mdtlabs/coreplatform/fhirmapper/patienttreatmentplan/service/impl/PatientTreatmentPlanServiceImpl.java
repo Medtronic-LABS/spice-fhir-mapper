@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.impl;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -72,8 +73,8 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         this.spiceConverter = spiceConverter;
     }
 
-    private final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?status=active&contributor=RelatedPerson/%s&_sort=-_lastUpdated";
-    private final String GET_CAREPLAN_BY_PATIENT = "CarePlan?status=active&subject=%s&_sort=-_lastUpdated";
+    private final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?contributor=RelatedPerson/%s&_sort=-_lastUpdated";
+    private final String GET_CAREPLAN_BY_PATIENT = "CarePlan?subject=%s&_sort=-_lastUpdated";
     private final String GET_CAREPLAN_BY_ID = "CarePlan?_id=%s";
     private final String GET_APPOINTMENT_BY_IDS = "Appointment?_id=%s";
     private final String GET_APPOINTMENT_BY_RELATED_PERSON_ID =
@@ -83,15 +84,23 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     /**
      * {@inheritDoc}
      */
-    public TreatmentPlanResponseDTO createProvisionalPlan(TreatmentPlanDTO treatmentplan, Bundle transactioBundle) {
+    public TreatmentPlanResponseDTO createProvisionalPlan(TreatmentPlanDTO treatmentplan, Bundle transactioBundle,
+                                                          CarePlan existingCarePlan, List<String> details) {
         if (Objects.isNull(transactioBundle)) { 
             transactioBundle = new Bundle().setType(BundleType.TRANSACTION);
         }
         TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
         List<FrequencyDTO> frequenciesByRisk = getFrequencies(treatmentplan);
-        CarePlan carePlan = createCarePlan(frequenciesByRisk, transactioBundle, treatmentplan, true);
+        CarePlan carePlan;
+        if (Objects.isNull(existingCarePlan)) {
+            carePlan = createCarePlan(frequenciesByRisk, transactioBundle, treatmentplan, true);
+        } else {
+            carePlan = updateCarePlan(frequenciesByRisk, transactioBundle, treatmentplan,details, existingCarePlan);
+        }
         response = constructTreatmentPlanRespose(carePlan);
-        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactioBundle));
+        if (carePlan.hasActivity()) {
+            restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactioBundle));
+        }
         return response;
     }
 
@@ -110,7 +119,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
 
         CarePlan carePlan = new CarePlan();
         carePlan.addIdentifier().setSystem(FhirIdentifierConstants.CARE_PLAN_SYSTEM_URL).setValue(Constants.PATIENT_TREATMENT_PLAN);
-        carePlan.setStatus(CarePlanStatus.ACTIVE);
+        carePlan.setStatus(isProvisonal ? CarePlanStatus.DRAFT : CarePlanStatus.COMPLETED);
         carePlan.setIntent(isProvisonal ? CarePlanIntent.PROPOSAL: CarePlanIntent.PLAN);
         carePlan.setTitle(Constants.PATIENT_TREATMENT_PLAN_TITLE);
         carePlan.setCreated(new Date());
@@ -281,15 +290,17 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      */
     private List<FrequencyDTO> getFrequencies(TreatmentPlanDTO treatmentPlan) {        
         List<FrequencyDTO> frequencyByRiskLevel = new ArrayList<>();
-        treatmentPlan.getFrequencies().forEach(frequency -> {
-            if (treatmentPlan.getCvdRiskLevel().equals(frequency.getRiskLevel())) {    
-                frequencyByRiskLevel.add(frequency);
-            }
-        });
+        if (Objects.nonNull(treatmentPlan.getCvdRiskLevel())) {
+            treatmentPlan.getFrequencies().forEach(frequency -> {
+                if (treatmentPlan.getCvdRiskLevel().equals(frequency.getRiskLevel())) {
+                    frequencyByRiskLevel.add(frequency);
+                }
+            });
+        }
         if (treatmentPlan.isHba1c()) {
             FrequencyDTO hba1cFrequency = treatmentPlan.getFrequencies().stream().filter(frequency -> Constants.HBA1C_DEFAULT_FREQUENCY.equals(frequency.getName()) && Constants.FREQUENCY_HBA1C_CHECK.equals(frequency.getType())).findAny().get();
             frequencyByRiskLevel.add(hba1cFrequency);
-        } else {
+        } else if (!treatmentPlan.isPregnancyAnc() && Objects.nonNull(treatmentPlan.getCvdRiskLevel())){
             FrequencyDTO frequency = new FrequencyDTO();
             frequency.setType(Constants.FREQUENCY_HBA1C_CHECK);
             frequencyByRiskLevel.add(frequency);
@@ -302,7 +313,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             frequency.setPeriod(Constants.BG_DEFAULT_FREQUENCY_PERIOD);
             frequency.setName(Constants.BG_DEFAULT_FREQUENCY);
             frequencyByRiskLevel.add(frequency);
-        } else {
+        } else if (!treatmentPlan.isPregnancyAnc() && Objects.nonNull(treatmentPlan.getCvdRiskLevel())){
             frequencyByRiskLevel.removeIf(frequency -> Constants.FREQUENCY_BG_CHECK.equals(frequency.getType()));
             FrequencyDTO frequency = new FrequencyDTO();
             frequency.setType(Constants.FREQUENCY_BG_CHECK);
@@ -371,6 +382,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_BY_ID, treatmentplan.getCarePlanId()));
         if (!bundle.getEntry().isEmpty()) {
             CarePlan carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();
+            carePlan.setStatus(CarePlanStatus.COMPLETED);
 
             for (CarePlanActivityComponent carePlanActivityComponent : carePlan.getActivity()) {
                 CarePlanActivityDetailComponent detailComponent = carePlanActivityComponent.getDetail();
@@ -527,5 +539,33 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             createOrUpdateAppointment(assessmentType, visitDate, memberReference, patientReference, null, provenance, Boolean.FALSE);
         }
         return visitDate;
+    }
+
+    /**
+     * <p>
+     * The function updates a care plan by adding activities based on provided frequencies
+     * and setting its status to completed or draft.
+     * </p>
+     *
+     * @param frequencies       A list of FrequencyDTO objects containing information about the frequencies.
+     * @param transactionBundle The bundle to be saved
+     * @param treatmentplan     TreatmentPlanDTO treatmentplan to be constructed,
+     * @param details           It contains information about the details of the care plan activities.
+     * @param carePlan          It represents the care plan that needs to be updated based on the provided
+     *                          frequencies, treatment plan, transaction bundle, and details.
+     * @return The updated care plan is returned.
+     */
+    private CarePlan updateCarePlan(List<FrequencyDTO> frequencies, Bundle transactionBundle, TreatmentPlanDTO treatmentplan, List<String> details, CarePlan carePlan) {
+        for (FrequencyDTO frequency : frequencies) {
+            if (!details.contains(frequency.getType())) {
+                carePlan.addActivity(createCarePlanActivity(frequency, treatmentplan, transactionBundle, Boolean.TRUE));
+                details.add(frequency.getType());
+            }
+        }
+        carePlan.setStatus(new HashSet<>(details).containsAll(Constants.FREQUENCIES) ? CarePlanStatus.COMPLETED : CarePlanStatus.DRAFT);
+        fhirUtils.setBundle(StringUtil.concatString(ResourceType.CarePlan.toString(), Constants.FORWARD_SLASH, carePlan.getIdPart()),
+                Constants.EMPTY_SPACE,
+                HTTPVerb.PUT, carePlan, transactionBundle, treatmentplan.getProvenance());
+        return carePlan;
     }
 }

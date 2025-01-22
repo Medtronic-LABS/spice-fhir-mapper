@@ -1319,9 +1319,11 @@ public class PatientServiceImpl implements PatientService {
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, patient.getLink().get(Constants.ZERO).getOther().getReferenceElement().getIdPart()));
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
 
-        if(!Objects.isNull(requestDTO.getReason())) {
+        if (!Objects.isNull(requestDTO.getReason())) {
             patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_DELETE_REASON_IDENTIFIER_URL)
-                    .setValue(requestDTO.getReason());
+                    .setValue(Objects.nonNull(requestDTO.getOtherReason()) ? StringUtil.concatString(Constants.OTHER ,
+                            Constants.EMPTY_SPACE,  Constants.HYPHEN, Constants.EMPTY_SPACE,
+                            requestDTO.getOtherReason()) : requestDTO.getReason());
             if(Constants.PATIENT_DEAD.equals(requestDTO.getReason())) {
                 patient.setDeceased(new BooleanType(Boolean.TRUE));
             }

@@ -45,6 +45,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
@@ -343,7 +344,11 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             PregnancyDetailsDTO pregnancyAncDTO = new PregnancyDetailsDTO();
             spiceConverter.setPregnancySymptomDetails(pregancyObservation, pregnancyAncDTO);
             lastMenstrualDate = pregnancyAncDTO.getLastMenstrualPeriod();
-            boolean isDangerSymptom = !pregnancyAncDTO.getPregnancySymptoms().isEmpty();
+            List<PregnancySymptomDTO> dangerSymptoms = pregnancyAncDTO.getPregnancySymptoms();
+
+            boolean isDangerSymptom = !Objects.isNull(dangerSymptoms) && !dangerSymptoms.isEmpty()
+                    && (!(dangerSymptoms.size() == 1 && dangerSymptoms.getFirst().getName().equals(Constants.NO_SYMPTOMS)))
+            ? Boolean.TRUE: Boolean.FALSE;
 
             if (Objects.nonNull(lastMenstrualDate)) {
                 int gestationalWeeks = DateUtil.getWeeks(lastMenstrualDate);
@@ -360,8 +365,10 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                             .toList();
                     frequencyByRisk.removeIf(
                             frequency -> frequency.getType().equalsIgnoreCase(Constants.FREQUENCY_MEDICAL_REVIEW));
-                    medicalReviewFrequencies.get(0).setType(Constants.FREQUENCY_MEDICAL_REVIEW);
-                    frequencyByRisk.add(medicalReviewFrequencies.get(0));
+                    FrequencyDTO clonedFrequency = medicalReviewFrequencies.getFirst();
+                    FrequencyDTO medicalReviewFrequency = clonedFrequency.clone();
+                    medicalReviewFrequency.setType(Constants.FREQUENCY_MEDICAL_REVIEW);
+                    frequencyByRisk.add(medicalReviewFrequency);
                     ModelMapper mapper = new ModelMapper();
                     List<FrequencyDTO> choFrequencies = defaultFrequencies.stream()
                             .filter(frequency -> frequency.getName().equals(Constants.EVERY_ONE_MONTH)).toList();

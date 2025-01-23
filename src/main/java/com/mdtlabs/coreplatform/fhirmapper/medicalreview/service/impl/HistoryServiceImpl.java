@@ -485,7 +485,7 @@ public class HistoryServiceImpl implements HistoryService {
                         Encounter encounter = (Encounter) resource.getResource();
                         patientVisits.add(Map.of(Constants.ID, encounter.getIdPart(), Constants.DATE, encounter.getPeriod().getStart()));
                     }
-                    Bundle.BundleEntryComponent encounterComponent = bundle.getEntry().getFirst();
+                    Bundle.BundleEntryComponent encounterComponent = bundle.getEntry().getLast();
                     if (encounterComponent.getResource() instanceof Encounter) {
                         Encounter encounter = (Encounter) encounterComponent.getResource();
                         requestDTO.setPatientVisitId(encounter.getIdPart());

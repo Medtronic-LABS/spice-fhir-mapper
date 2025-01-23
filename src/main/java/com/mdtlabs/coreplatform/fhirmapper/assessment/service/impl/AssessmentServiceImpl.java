@@ -2221,6 +2221,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         observationBundle.getEntry().forEach(entry -> {
             Observation observation = (Observation) entry.getResource();
             glucoseLogDTO.setBgTakenOn(observation.getEffectiveDateTimeType().getValue());
+            if (observation.hasValueQuantity() && Objects.nonNull(observation.getValueQuantity().getValue())) {
+                glucoseLogDTO.setGlucoseValue(observation.getValueQuantity().getValue().doubleValue());
+            }
         });
         return glucoseLogDTO;
     }

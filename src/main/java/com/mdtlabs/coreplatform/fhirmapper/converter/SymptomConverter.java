@@ -59,7 +59,16 @@ public class SymptomConverter {
         for (SymptomDTO symptomDTO : symptoms) {
             Observation.ObservationComponentComponent symptomComponent =
                     new Observation.ObservationComponentComponent();
-            switch (symptomDTO.getName()) {
+            String name = symptomDTO.getName();
+            if (Objects.equals(MetaCodeConstants.NO_SYMPTOMS, name)) {
+                if (Objects.equals(Constants.HYPERTENSION, symptomDTO.getType())) {
+                    name = MetaCodeConstants.NO_SYMPTOMS_HYPERTENSION_KEY;
+                } else if (Objects.equals(Constants.DIABETES, symptomDTO.getType())) {
+                    name = MetaCodeConstants.NO_SYMPTOMS_DIABETES_KEY;
+                }
+            }
+
+            switch (name) {
                 case MetaCodeConstants.FREQUENT_URINATION -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.FREQUENT_URINATION_KEY));
                 case MetaCodeConstants.FAINTING -> symptomComponent.setCode(fhirUtils.setCodes(
@@ -99,6 +108,10 @@ public class SymptomConverter {
                         MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY));
                 case MetaCodeConstants.NO_SYMPTOMS -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.NO_SYMPTOMS_KEY));
+                case MetaCodeConstants.NO_SYMPTOMS_HYPERTENSION_KEY -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.NO_SYMPTOMS_HYPERTENSION_KEY));
+                case MetaCodeConstants.NO_SYMPTOMS_DIABETES_KEY -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.NO_SYMPTOMS_DIABETES_KEY));
                 case MetaCodeConstants.OTHER -> {
                     symptomComponent.setCode(fhirUtils.setCodes(
                             MetaCodeConstants.OTHER_KEY));
@@ -142,7 +155,12 @@ public class SymptomConverter {
         for (DiabetesDTO symptomDTO : symptoms) {
             Observation.ObservationComponentComponent symptomComponent =
                     new Observation.ObservationComponentComponent();
-            switch (symptomDTO.getName()) {
+
+            String name = symptomDTO.getName();
+            if (Objects.equals(MetaCodeConstants.NO_SYMPTOMS, name)) {
+                    name = MetaCodeConstants.NO_SYMPTOMS_DIABETES_KEY;
+            }
+            switch (name) {
                 case MetaCodeConstants.FREQUENT_URINATION -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.FREQUENT_URINATION_KEY));
                 case MetaCodeConstants.FAINTING -> symptomComponent.setCode(fhirUtils.setCodes(
@@ -182,6 +200,8 @@ public class SymptomConverter {
                         MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY));
                 case MetaCodeConstants.NO_SYMPTOMS -> symptomComponent.setCode(fhirUtils.setCodes(
                         MetaCodeConstants.NO_SYMPTOMS_KEY));
+                case MetaCodeConstants.NO_SYMPTOMS_DIABETES_KEY -> symptomComponent.setCode(fhirUtils.setCodes(
+                        MetaCodeConstants.NO_SYMPTOMS_DIABETES_KEY));
                 case MetaCodeConstants.OTHER -> {
                     symptomComponent.setCode(fhirUtils.setCodes(
                             MetaCodeConstants.OTHER_KEY));
@@ -204,12 +224,13 @@ public class SymptomConverter {
      * @param bundle the bundle of observations containing the patient symptoms
      * @return the list of symptoms
      */
-    public List<String> getSymptomListByBundle(Bundle bundle) {
+    public List<String> getSymptomListByBundle(Bundle bundle, boolean isBpLog) {
         List<String> symptoms = new ArrayList<>();
         for (Bundle.BundleEntryComponent bundleEntryComponent : bundle.getEntry()) {
             Observation observation = ((Observation) bundleEntryComponent.getResource());
             for (Observation.ObservationComponentComponent observationComponent : observation.getComponent()) {
-                switch (observationComponent.getCode().getText()) {
+                String name = observationComponent.getCode().getText();
+                switch (name) {
                     case MetaCodeConstants.FREQUENT_URINATION_KEY -> symptoms.add(MetaCodeConstants.FREQUENT_URINATION);
                     case MetaCodeConstants.FAINTING_KEY -> symptoms.add(MetaCodeConstants.FAINTING);
                     case MetaCodeConstants.SEIZURES_KEY -> symptoms.add(MetaCodeConstants.SEIZURES);
@@ -237,6 +258,16 @@ public class SymptomConverter {
                             symptoms.add(MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS);
                     case MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY ->
                             symptoms.add(MetaCodeConstants.UNPLANNED_WEIGHT_LOSS);
+                    case MetaCodeConstants.NO_SYMPTOMS_HYPERTENSION_KEY -> {
+                        if (isBpLog) {
+                            symptoms.add(MetaCodeConstants.NO_SYMPTOMS);
+                        }
+                    }
+                    case MetaCodeConstants.NO_SYMPTOMS_DIABETES_KEY ->{
+                        if (!isBpLog) {
+                            symptoms.add(MetaCodeConstants.NO_SYMPTOMS);
+                        }
+                    }
                     case MetaCodeConstants.NO_SYMPTOMS_KEY -> symptoms.add(MetaCodeConstants.NO_SYMPTOMS);
                     case MetaCodeConstants.OTHER_KEY -> symptoms.add(MetaCodeConstants.OTHER);
                 }

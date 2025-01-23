@@ -74,7 +74,7 @@ class PatientStatusConverterTest {
         String patientId = TestDataProvider.getPatient().getId();
 
         //then
-        patientStatusConverter.setReference(condition, patientId, null);
+        patientStatusConverter.setReference(condition, patientId, null, null);
     }
 
     @Test
@@ -84,7 +84,7 @@ class PatientStatusConverterTest {
         String patientId = null;
 
         //then
-        patientStatusConverter.setReference(condition, patientId, null);
+        patientStatusConverter.setReference(condition, patientId, null, null);
     }
 
     @Test

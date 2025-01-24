@@ -728,7 +728,7 @@ public class InvestigationServiceImpl implements InvestigationService {
             if (encounters.isEmpty()) {
                 return new LabTestHistoryDTO();
             } else {
-                String encounterId = (String) encounters.get(0).get(Constants.ID);
+                String encounterId = (String) encounters.getLast().get(Constants.ID);
                 request.setPatientVisitId(encounterId);
                 LabTestHistoryDTO labTestHistoryDTO = getInvestigationHistoryByVisitId(request);
                 labTestHistoryDTO.setHistory(encounters);
@@ -853,7 +853,7 @@ public class InvestigationServiceImpl implements InvestigationService {
      */
     private List<Map<String, Object>> getEncounterByVisit(RequestDTO request) {
         List<Map<String, Object>> encounterList = new ArrayList<>();
-        String url = String.format(Constants.GET_INVESTIGATION_ENCOUNTER_QUERY, request.getPatientReference(),
+        String url = String.format(Constants.GET_INVESTIGATION_ASC_ENCOUNTER_QUERY, request.getPatientReference(),
                 StringUtil.concatString(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.INVESTIGATED));
         Bundle bundle = restApiUtil.getBatchRequest(url);
         bundle.getEntry().stream().forEach(resource -> {

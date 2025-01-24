@@ -506,6 +506,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     patientStatusDto.getProvenance().getOrganizationId())));
             commonConverter.setPatientAndRelatedPersonLink(patient, relatedPerson);
             setPatientStatus(relatedPerson, patient);
+            commonConverter.setRelatedPersonDetailsInBundle(bundle, relatedPerson, null, patientStatusDto.getProvenance());
         }
         commonConverter.setPatientDetailsInBundle(bundle, patient,
                 FhirConstants.PATIENT_IDENTIFIER_URL, patientStatusDto.getProvenance());

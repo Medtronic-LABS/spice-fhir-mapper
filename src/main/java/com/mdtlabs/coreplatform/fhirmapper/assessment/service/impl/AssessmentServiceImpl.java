@@ -303,7 +303,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation temperatureObservation = createTemperatureObservation(assessmentDTO, encounter);
         Map<String, QuestionnaireResponse> questionnaireResponses = mentalHealthService.createQuestionnaireResponse(assessmentDTO,
                 patient, relatedPerson, encounter, bundle, provenanceDTO);
-        Observation mentalHealthObservation = createMentalHealthObservation(assessmentDTO, relatedPerson, questionnaireResponses);
+        Observation mentalHealthObservation = createMentalHealthObservation(assessmentDTO, relatedPerson, questionnaireResponses, encounter);
         Observation redRiskObservation = createRedRiskObservation(assessmentDTO, relatedPerson);
 
         commonConverter.setPatientDetailsInBundle(bundle, patient,
@@ -557,7 +557,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private Observation createMentalHealthObservation(AssessmentDTO assessmentDTO,
                                                       RelatedPerson relatedPerson,
-                                                      Map<String, QuestionnaireResponse> questionnaireResponses) {
+                                                      Map<String, QuestionnaireResponse> questionnaireResponses, Encounter encounter) {
         MentalHealthObservationDTO mentalHealthObservationDTO = new MentalHealthObservationDTO();
         Map<String, String> mentalHealthRiskDetails = new HashMap<>();
         Observation observation = null;
@@ -599,7 +599,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             mentalHealthObservationDTO.setMentalRiskDetails(mentalHealthRiskDetails);
             mentalHealthObservationDTO.setRelatedPersonId(relatedPerson.getIdPart());
             mentalHealthObservationDTO.setQuestionnaireResponses(questionnaireResponses);
-            observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO);
+            observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO, encounter, null);
         }
         return  observation;
     }

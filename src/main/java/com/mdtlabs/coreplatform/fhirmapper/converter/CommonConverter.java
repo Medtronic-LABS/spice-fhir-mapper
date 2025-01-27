@@ -388,7 +388,7 @@ public class CommonConverter {
 
         if (Objects.nonNull(encounter) && Objects.nonNull(encounter.getIdPart())) {
             observation.setEncounter(new Reference(
-                    String.format(FhirConstants.ENCOUNTER_IDENTIFIER_URL, encounter.getIdPart())));
+                    String.format(FhirConstants.ENCOUNTER_ID, encounter.getIdPart())));
         } else if (Objects.nonNull(encounter)) {
             observation.setEncounter(new Reference(FhirConstants.ENCOUNTER_IDENTIFIER_URL));
         }

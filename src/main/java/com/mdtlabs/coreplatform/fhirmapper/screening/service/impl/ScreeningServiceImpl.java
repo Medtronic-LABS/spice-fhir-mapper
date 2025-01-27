@@ -203,7 +203,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         QuestionnaireResponse questionnaireResponse = createQuestionnaireResponse(request, organization,
                 patient, relatedPerson, encounter);
         Observation mentalHealthObservation = createMentalHealthObservation(request, relatedPerson,
-                questionnaireResponse);
+                questionnaireResponse, encounter, organization);
         QuestionnaireResponse HIVquestionnaireResponse = createHIVQuestionnaireResponse(request, organization,
                 patient, relatedPerson, encounter);
         ResponseEntity<FhirResponseDTO> responseEntity;
@@ -946,7 +946,7 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     private Observation createMentalHealthObservation(ScreeningLogRequestDTO requestDTO,
                                                       RelatedPerson relatedPerson,
-                                                      QuestionnaireResponse questionnaireResponse) {
+                                                      QuestionnaireResponse questionnaireResponse, Encounter encounter, Organization organization) {
         MentalHealthObservationDTO mentalHealthObservationDTO = new MentalHealthObservationDTO();
         Map<String, String> riskDetails = new HashMap<>();
         Map<String, QuestionnaireResponse> questionnaireResponses = new HashMap<>();
@@ -978,7 +978,7 @@ public class ScreeningServiceImpl implements ScreeningService {
             mentalHealthObservationDTO.setMentalRiskDetails(riskDetails);
             mentalHealthObservationDTO.setRelatedPersonId(relatedPerson.getIdPart());
             mentalHealthObservationDTO.setQuestionnaireResponses(questionnaireResponses);
-            observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO);
+            observation = questionnaireResponseConverter.processMentalHealthDetails(mentalHealthObservationDTO, encounter, organization);
         }
         return  observation;
     }

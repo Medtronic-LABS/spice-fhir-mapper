@@ -332,7 +332,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @param request
      * @param bundle
      */
-    private void createCondition(String conditionName, String identifierValue, NCDMedicalReviewDTO request,
+    private Condition createCondition(String conditionName, String identifierValue, NCDMedicalReviewDTO request,
                 Bundle bundle) {
         Condition condition = new Condition();
         condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_TYPE_SYSTEM_URL).setValue(identifierValue);
@@ -348,7 +348,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         String uuid = fhirUtils.getUniqueId();
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
         String url = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
-        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, request.getProvenance());      
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, condition, bundle, request.getProvenance());
+        return condition;   
     }
 
     /**
@@ -439,6 +440,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             String observationUrl =  addObservationToBundle(observation, bundle, request.getProvenance());
             currentMedicationDetails.getMedications().stream().forEach(medication -> {
                 MedicationStatement medicationStatement = createMedicationStatement(medication.getValue(), MetaCodeConstants.CURRUNT_MEDICATION, request, bundle);
+                medicationStatement.addIdentifier().setSystem(FhirIdentifierConstants.META_CURRENT_MEDICATION_ID).setValue(medication.getId().toString());
                 medicationStatement.addReasonReference(fhirUtils.getReferenceUrl(ResourceType.Observation, observationUrl));
             });
         }
@@ -482,7 +484,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         if (!Objects.isNull(comorbidities)
                 && !comorbidities.isEmpty()) {
                 comorbidities.stream().forEach(comobidity -> {
-                    createCondition(comobidity.getValue(), MetaCodeConstants.COMORBIDITIES, request, bundle);
+                    Condition condition = createCondition(comobidity.getValue(), MetaCodeConstants.COMORBIDITIES, request, bundle);
+                    condition.addIdentifier().setSystem(FhirIdentifierConstants.META_COMORBIDITY_ID).setValue(comobidity.getId().toString());
             }); 
         }
     }
@@ -498,7 +501,9 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         if (!Objects.isNull(complications)
                 && !complications.isEmpty()) {
             complications.stream().forEach(complication -> {
-                createCondition(complication.getValue(), MetaCodeConstants.COMPLICATIONS, request, bundle);
+                Condition condition = createCondition(complication.getValue(), MetaCodeConstants.COMPLICATIONS, request, bundle);
+                condition.addIdentifier().setSystem(FhirIdentifierConstants.META_COMPLICATION_ID).setValue(complication.getId().toString());
+
             });
         }
     }

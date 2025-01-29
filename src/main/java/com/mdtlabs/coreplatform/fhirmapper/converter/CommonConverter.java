@@ -969,7 +969,7 @@ public class CommonConverter {
     /* Creates HumanName where patients name details added.
      *
      * Creates Contact point where patients telecom details added.
-     * 
+     *
      * @param phoneNumber
      * @param phoneNumberCategory
      * @return ContactPoint

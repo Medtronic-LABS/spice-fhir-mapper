@@ -93,6 +93,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SearchPersonDetailsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
@@ -143,6 +144,9 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private PatientConverter patientConverter;
+
+    @Autowired
+    private PatientStatusConverter patientStatusConverter;
 
     @Autowired
     private SpiceConverter spiceConverter;
@@ -2640,7 +2644,6 @@ public class PatientServiceImpl implements PatientService {
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         Patient patient = null;
-
         if (Objects.nonNull(pregnancyDetailsDTO.getPatientReference())) {
             patient = restApiUtil.getPatientById(StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT,
                     Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientReference()));
@@ -2650,9 +2653,24 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.nonNull(pregnancyDetailsDTO.getNcdPatientStatus())) {
             createPatientStatus(pregnancyDetailsDTO, bundle);
         }
-
         if (Objects.nonNull(pregnancyDetailsDTO.getActualDeliveryDate())) {
-            // TODO remove the GDM from the confirm diagnosis
+            Bundle conditionBundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, pregnancyDetailsDTO.getPatientReference()));
+            for (Bundle.BundleEntryComponent resource : conditionBundle.getEntry()) {
+                Condition condition = (Condition) resource.getResource();
+                condition.getIdentifier().forEach(identifier -> {
+                    if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL)) {
+                        Condition ncdCondition = removeNCDDiagnosis(condition);
+                        commonConverter.setConditionInBundle(bundle, ncdCondition,
+                                FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, Boolean.TRUE,
+                                pregnancyDetailsDTO.getProvenance());
+                    } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL)) {
+                        Condition maternalHealthCondition = removeMaternalHealthDiagnosis(condition);
+                        commonConverter.setConditionInBundle(bundle, maternalHealthCondition,
+                                FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, Boolean.TRUE,
+                                pregnancyDetailsDTO.getProvenance());
+                    }
+                });
+            }
             pregnancyDetailsDTO.setIsPregnant(Boolean.FALSE);
             pregnancyDetailsDTO.setIsPregnancyRisk(Boolean.FALSE);
         }
@@ -2696,6 +2714,42 @@ public class PatientServiceImpl implements PatientService {
 
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         return pregnancyDetailsDTO;
+    }
+
+    /**
+     * <p>
+     * Removes maternal health diagnoses from the given pregnancy details.
+     * </p>
+     *
+     * @param maternalHealthCondition The condition,
+     *                            including any maternal health diagnoses to be removed.
+     */
+    private Condition removeMaternalHealthDiagnosis(Condition maternalHealthCondition) {
+        maternalHealthCondition.setVerificationStatus(fhirUtils.setCodes(Constants.UNCONFIRMED));
+        return maternalHealthCondition;
+    }
+
+    /**
+     * <p>
+     * Removes NCD diagnoses from the given pregnancy details.
+     * </p>
+     *
+     * @param ncdCondition The condition,
+     *                            including any NCD diagnoses to be removed.
+     */
+    private Condition removeNCDDiagnosis(Condition ncdCondition) {
+        List<CodeableConcept> categories = ncdCondition.getCategory();
+        List<CodeableConcept> newCategories = new ArrayList<>();
+        categories.forEach(category -> {
+            if (!category.getText().equals(Constants.GESTATIONAL_DIABETES_MELLITUS)) {
+                newCategories.add(category);
+            }
+        });
+        ncdCondition.setCategory(newCategories);
+        if (newCategories.isEmpty()) {
+            ncdCondition.setVerificationStatus(fhirUtils.setCodes(Constants.UNCONFIRMED));
+        }
+        return ncdCondition;
     }
 
     /**

@@ -491,7 +491,7 @@ public class FhirUtils {
                 }
             }
         }
-        return Objects.nonNull(codeDetails) ? codeDetails.getText() : key;
+        return (Objects.nonNull(codeDetails) && Objects.nonNull(codeDetails.getText())) ? codeDetails.getText() : key;
     }
 
     /**

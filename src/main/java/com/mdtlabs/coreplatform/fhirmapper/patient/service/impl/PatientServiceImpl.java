@@ -2017,9 +2017,11 @@ public class PatientServiceImpl implements PatientService {
                 || Constants.INVESTIGATION.equalsIgnoreCase(requestDTO.getType())
                 || Constants.NUTRITION_LIFESTYLE.equalsIgnoreCase(requestDTO.getType())
                 || Constants.DISPENSE.equalsIgnoreCase(requestDTO.getType()))) {
-            url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
-                    StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
-                            Constants.VERTICAL_BAR, requestDTO.getSiteId())));
+            url = StringUtil.concatString(url, Constants.IDENTIFIER_QUERY);
+            List<String> siteIds = Arrays.stream(requestDTO.getSiteId().split(","))
+                    .map(id -> StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
+                            Constants.VERTICAL_BAR, String.valueOf(id))).toList();
+            url = String.format(url, String.join(Constants.COMMA, siteIds));
         }
         if (Objects.nonNull(requestDTO.getCountryId())
                 && (Constants.REGISTRATION.equalsIgnoreCase(requestDTO.getType()))) {

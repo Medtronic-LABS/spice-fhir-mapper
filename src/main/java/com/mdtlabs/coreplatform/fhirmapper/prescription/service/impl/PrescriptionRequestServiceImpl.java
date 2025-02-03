@@ -721,7 +721,8 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, true, false, false, patientReference);
         fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
-                Bundle.HTTPVerb.PUT, encounter, transactionBundle, prescriptionRequestDTO.getProvenance());
+                Bundle.HTTPVerb.PUT, encounter, transactionBundle,
+                prescriptionRequestDTO.getEncounter().getProvenance());
         ResponseEntity<FhirResponseDTO> responseData = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
         if (Objects.isNull(responseData.getBody())) {
             throw new Validation(1006);

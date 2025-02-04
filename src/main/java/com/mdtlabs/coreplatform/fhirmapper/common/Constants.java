@@ -295,6 +295,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CHEST_INDRAWING = "chestIndrawing";
     public static final String STRIDOR = "stridor";
     public static final String HAS_FEVER = "hasFever";
+    public static final String HAS_NIGHT_SWEATS = "hasNightSweats";
     public static final String HAS_DIARRHOEA = "diarrhoea";
     public static final String IS_MOTHER_HAS_FEVER = "isMotherHasFever";
     public static final String MICROSCOPY_RESULT = "microscopyResult";

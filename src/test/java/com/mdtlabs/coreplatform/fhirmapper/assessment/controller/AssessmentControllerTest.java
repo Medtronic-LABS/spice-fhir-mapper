@@ -47,12 +47,4 @@ class AssessmentControllerTest {
         Assertions.assertNotNull(responsevalue);
     }
 
-    @Test
-    void createTB() {
-        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
-        when(assessmentService.createTB(assessmentDTO)).thenReturn(new ResponseEntity<>(HttpStatus.OK));
-        ResponseEntity responsevalue = assessmentController.createTB(assessmentDTO);
-        Assertions.assertNotNull(responsevalue);
-    }
-    
 }

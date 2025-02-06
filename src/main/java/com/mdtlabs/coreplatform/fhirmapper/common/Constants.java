@@ -412,6 +412,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CHILDHOOD = "Childhood";
     public static final String STATUS = "status";
     public static final String ASSESSMENT_TYPE = "assessmentType";
+    public static final String ASSESSMENT_LOCATION_TYPE = "assessmentLocationType";
     public static final String ASSESSMENT_CATEGORY = "assessmentCategory";
     public static final String IS_EDITABLE = "is_editable";
     public static final String QUESTION_MARK = "?";
@@ -768,8 +769,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ENROLLED = "ENROLLED";
     public static final String ENROLLMENT = "enrollment";
     public static final String SCREENING_SEARCH_PARAM = "Observation?code:text=%s&performer=%s&_sort=-_lastUpdated";
-    public static final String DOOR_TO_DOOR = "Door to Door";
-    public static final String CAMP = "camp";
+    public static final String DOOR_TO_DOOR = "Door to door";
+    public static final String CAMP = "Camp";
 
     public static final Map<String, String>  FREQUNCY_TYPE_VALUE_MAP = new HashMap<>();
     public static final String FREQUENCY_BP_CHECK = "BP Check";

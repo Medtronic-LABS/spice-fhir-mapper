@@ -279,6 +279,11 @@ public class AssessmentServiceImpl implements AssessmentService {
                         ? null
                         : assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_CATEGORY),
                 assessmentDTO.getAssessmentTakenOn());
+        if (Objects.nonNull(assessmentDTO.getAssessmentLocation())
+                && Objects.nonNull(assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_LOCATION_TYPE))) {
+            encounterConverter.setEncounterClassHistory(encounter,
+                    assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_LOCATION_TYPE));
+        }
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
         encounter.setServiceProvider(new Reference(
                 StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
@@ -680,13 +685,13 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!Objects.isNull(assessmentDTO.getAssessmentLocation()) && !assessmentDTO.getAssessmentLocation().isEmpty()) {
             location = new Location();
             location.setStatus(Location.LocationStatus.ACTIVE);
-            if (assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_TYPE).equals(Constants.DOOR_TO_DOOR)) {
+            if (Constants.DOOR_TO_DOOR.equals(assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_LOCATION_TYPE))) {
                 CodeableConcept codeableConcept = new CodeableConcept();
                 Coding coding = new Coding(LocationPhysicalType.HO.getSystem(), LocationPhysicalType.HO.toCode(),
                         LocationPhysicalType.HO.getDefinition());
                 codeableConcept.addCoding(coding);
                 location.setPhysicalType(codeableConcept);
-            } else if (assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_TYPE).equals(Constants.CAMP)) {
+            } else if (Constants.CAMP.equals(assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_LOCATION_TYPE))) {
                 CodeableConcept codeableConcept = new CodeableConcept();
                 Coding coding = new Coding(LocationPhysicalType.WA.getSystem(), LocationPhysicalType.WA.toCode(),
                         LocationPhysicalType.WA.getDefinition());

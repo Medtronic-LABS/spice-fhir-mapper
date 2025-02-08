@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import lombok.Data;
 
@@ -112,4 +113,11 @@ public class PregnancyDetailsDTO {
 
     private String patientVisitId;
 
+    public Double getTemperature() {
+        Double temperature = this.temperature;
+        if (Objects.nonNull(temperature)) {
+            temperature = (double) Math.round(this.temperature);
+        }
+        return temperature;
+    }
 }

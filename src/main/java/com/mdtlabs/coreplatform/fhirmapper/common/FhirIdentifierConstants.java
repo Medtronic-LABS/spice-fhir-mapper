@@ -18,6 +18,7 @@ public class FhirIdentifierConstants {
     public static final String PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-id");
     public static final String MOTHER_PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mother-patient-id");
     public static final String VILLAGE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "village-id");
+    public static final String DECEASED_REASON_URL = StringUtil.concatString(BASE_URL, "deceased-reason");
     public static final String OTHER_VILLAGE_NAME_URL = StringUtil.concatString(BASE_URL, "other-village-name");
     public static final String OBSERVATION_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "observation-type");
     public static final String VISIT_NUMBER_SYSTEM_URL = StringUtil.concatString(BASE_URL, "visit-count");
@@ -48,6 +49,7 @@ public class FhirIdentifierConstants {
 
     //Extension URL
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");
+    public static final String GEOLOCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/geolocation";
 
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");
     public static final String IDENTITY_TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "identity-type");

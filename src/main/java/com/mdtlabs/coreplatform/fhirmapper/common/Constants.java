@@ -295,6 +295,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CHEST_INDRAWING = "chestIndrawing";
     public static final String STRIDOR = "stridor";
     public static final String HAS_FEVER = "hasFever";
+    public static final String HAS_NIGHT_SWEATS = "hasNightSweats";
     public static final String HAS_DIARRHOEA = "diarrhoea";
     public static final String IS_MOTHER_HAS_FEVER = "isMotherHasFever";
     public static final String MICROSCOPY_RESULT = "microscopyResult";
@@ -1064,6 +1065,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GESTATIONAL_DIABETES_MELLITUS = "gestationalDiabetesMellitus";
     public static final String PRE_ECLAMPSIA = "preEclampsia";
     public static final String ECLAMPSIA = "eclampsia";
+    public static final String LATITUDE = "latitude";
+    public static final String LONGITUDE = "longitude";
 
     private Constants() {
 

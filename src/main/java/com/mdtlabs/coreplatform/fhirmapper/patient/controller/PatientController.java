@@ -23,6 +23,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
@@ -413,5 +414,15 @@ public class PatientController {
     @PostMapping("/ncd-search/list")
     public Map<String, PatientDetailsDTO> listPatients(@RequestBody PatientRequestDTO patientRequestDTO) {
         return patientService.listNcdPatients(patientRequestDTO);
+    }
+
+    /**
+     * update patient as deceased and close followup and referral tickets.
+     *
+     * @param householdMemberDTO - RequestDTO Entity
+     */
+    @PostMapping("/update-deceased")
+    public void updatePatientDeceased(@RequestBody HouseholdMemberDTO householdMemberDTO) {
+        patientService.updatePatientDeceased(householdMemberDTO);
     }
 }

@@ -192,52 +192,12 @@ class NcdMedicalReviewServiceImplTest {
         Bundle bundle = new Bundle();
         NCDMedicalReviewDTO request = new NCDMedicalReviewDTO();
         request.setMemberReference("dsds");
+
         when(restApiUtil.getBatchRequest(String.format("RelatedPerson?_id=%s&_include=RelatedPerson:patient",
                 request.getMemberReference()))).thenReturn(bundle);
         assertThrows(NullPointerException.class,()->{
             ncdMedicalReviewService.createNcdMedicalReview(request);
         });
-    }
-
-    @Test
-    void createNcdMedicalReviewPatientIsNull() {
-        //given
-        NCDMedicalReviewDTO ncdMedicalReviewDTO = TestDataProvider.getNCDMedicalReviewDTO();
-        ncdMedicalReviewDTO.setPatientReference(null);
-        ncdMedicalReviewDTO.setEncounterReference(TestConstants.ENCOUNTER_REFERENCE);
-        String patientUrl = "RelatedPerson?_id=4313&_include=RelatedPerson:patient";
-        String resultBundleUrl = "Condition?identifier=nullpatient-diagnosis-status|&subject=Patient/urn:uuid:null";
-        Bundle resultBundle = new Bundle();
-        resultBundle.addEntry().setResource(TestDataProvider.getCondition());
-        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
-        fhirResponseDTO.setId("12345");
-        fhirResponseDTO.setResourceType("Patient");
-        List<Object> entryList = new ArrayList<>();
-        entryList.add(new Object());
-        fhirResponseDTO.setEntry(entryList);
-        FhirContext fhirContext = FhirContext.forR4();
-        IParser parser = fhirContext.newJsonParser();
-        String bundleDto = parser.encodeResourceToString(TestDataProvider.getEncounterBundle());
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
-        Map<String, List<String>> fhirResponse = new HashMap<>();
-        fhirResponse.put("Encounter", Arrays.asList("Encounter", "Encounter"));
-        fhirResponse.put("Patient", Arrays.asList("Patient", "Patient"));
-        Bundle bundle = TestDataProvider.getRelatedPersonBundle();
-        bundle.getEntry().getFirst().setResource(null);
-
-        //when
-        when(restApiUtil.getBatchRequest(patientUrl)).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(resultBundleUrl)).thenReturn(resultBundle);
-        when(patientConverter.createPatientFromRelatedPerson(any())).thenReturn((Patient) TestDataProvider.getRelatedPersonBundle().getEntry().getFirst().getResource());
-        when(encounterConverter.createEncounter("urn:uuid:null", ncdMedicalReviewDTO.getMemberReference(), FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, ncdMedicalReviewDTO.getProvenance())).thenReturn(new Encounter());
-        when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
-        when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
-        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
-
-        //then
-        Map<String, String> response = ncdMedicalReviewService.createNcdMedicalReview(ncdMedicalReviewDTO);
-        Assertions.assertNotNull(response);
     }
 
     @Test

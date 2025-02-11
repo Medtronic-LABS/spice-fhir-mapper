@@ -47,21 +47,6 @@ public class AssessmentController {
     }
 
     /**
-     * Endpoint for saving TB workflow information.
-     * <p>
-     * Accepts TB assessment details and delegates to {@link AssessmentService#createTB(AssessmentDTO)}
-     * for creation and management of TB-specific workflows.
-     * </p>
-     *
-     * @param assessmentDTO The TB assessment details.
-     * @return A {@link ResponseEntity} indicating the outcome of the operation.
-     */
-    @PostMapping("/tb/create")
-    public ResponseEntity createTB(@RequestBody AssessmentDTO assessmentDTO) {
-        return assessmentService.createTB(assessmentDTO);
-    }
-
-    /**
      * <p>
      * This method is used to get a latest BpLog Assessment.
      * </p>

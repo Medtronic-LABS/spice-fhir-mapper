@@ -70,7 +70,7 @@ public class FollowUpDTO implements Serializable {
 
     private Long referredDateSince;
 
-    private Date createdAt;
+    private long createdAt;
 
     private Integer retryAttempts;
 

@@ -188,7 +188,6 @@ class PatientPsychologyServiceImplTest {
         Bundle.BundleEntryComponent assessmentEntry = new Bundle.BundleEntryComponent();
         assessmentEntry.setResource(assessmentObservation);
         bundle.addEntry(assessmentEntry);
-
         return bundle;
 
     }
@@ -222,17 +221,16 @@ class PatientPsychologyServiceImplTest {
     public void savePatientPsychologyWhenResponseIsNull() {
         PsychologyDTO request = new PsychologyDTO();
         request.setPatientVisitId(1L);
-
         Encounter encounter = new Encounter();
-        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        ResponseEntity<FhirResponseDTO> responseEntity = null;
 
+
+        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
         when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
                 .thenReturn(new Observation());
-
-        ResponseEntity<FhirResponseDTO> responseEntity = null;
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
 
-        Validation thrown = assertThrows(Validation.class, () -> {
+        assertThrows(Validation.class, () -> {
             psychologyService.savePatientPsychology(request);
         });
     }
@@ -244,21 +242,16 @@ class PatientPsychologyServiceImplTest {
         PsychologyDTO request = new PsychologyDTO();
         request.setPatientVisitId(1L);
         request.setClinicianNotes(Collections.singletonList("Note 1"));
-
         Reference subject = new Reference();
         subject.setId(String.valueOf(123));
         subject.setReference("subject-reference");
-
         Reference individual = new Reference();
         individual.setId(String.valueOf(1234));
         individual.setReference("individual-reference");
-
         Encounter.EncounterParticipantComponent component = new Encounter.EncounterParticipantComponent();
         component.setIndividual(individual);
-
         List<Encounter.EncounterParticipantComponent> participants = new ArrayList<>();
         participants.add(component);
-
         Encounter encounter = new Encounter();
         encounter.setId(String.valueOf(123));
         encounter.setSubject(subject);
@@ -276,6 +269,11 @@ class PatientPsychologyServiceImplTest {
         List<String> fhirIds = new ArrayList<>();
         fhirIds.add("sda");
         fhirIds.add("sdas");
+
+        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
+                .thenReturn(new Observation());
+        when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
         // Instantiate FhirResponseDTO with the list of IDs
         FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
         fhirResponseDTO.setId(String.valueOf(123));
@@ -286,7 +284,6 @@ class PatientPsychologyServiceImplTest {
 
         // Act
         PsychologyDTO responseDTO = psychologyService.savePatientPsychology(request);
-
         // Assert
         assertNotNull(responseDTO);
         assertEquals(request.getPatientVisitId(), responseDTO.getPatientVisitId());

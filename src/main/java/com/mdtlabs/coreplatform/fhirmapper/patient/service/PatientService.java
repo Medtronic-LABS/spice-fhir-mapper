@@ -15,6 +15,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
@@ -384,4 +385,10 @@ public interface PatientService {
      */
     Patient createPatientByMemberReference(String memberReference, ProvenanceDTO provenanceDTO, Bundle bundle);
 
+    /**
+     * update patient as deceased and close followup and referral tickets.
+     *
+     * @param householdMemberDTO - RequestDTO Entity
+     */
+    void updatePatientDeceased(HouseholdMemberDTO householdMemberDTO);
 }

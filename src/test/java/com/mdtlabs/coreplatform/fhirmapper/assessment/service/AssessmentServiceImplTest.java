@@ -259,25 +259,6 @@ public class AssessmentServiceImplTest {
     }
 
     @Test
-    void createTB() {
-        //given
-        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
-        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
-        TbDTO tbDTO = new TbDTO();
-        tbDTO.setHasCough(Boolean.TRUE);
-        assessmentDetailsDTO.setTb(tbDTO);
-        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
-        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
-
-        //when
-        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
-
-        //then
-        assessmentService.createTB(assessmentDTO);
-    }
-
-    @Test
     void getLatestBpLog() {
         //given
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();

@@ -96,4 +96,7 @@ public class TestConstants {
     public static final Boolean BOOLEAN_TRUE = Boolean.TRUE;
     public static final Boolean BOOLEAN_FALSE = Boolean.FALSE;
     public static final int INT_ZERO = 0;
+    public static final int INT_TWO = 2;
+    public static final String LATITUDE = "latitude";
+    public static final String LONGITUDE = "longitude";
 }

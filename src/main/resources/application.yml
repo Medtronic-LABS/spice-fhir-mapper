@@ -41,6 +41,7 @@ app:
   smart-anc: ${SMART_ANC_ENABLED}
   labTestIntensificationList: ${LAB_TEST_INTENSIFICATION_LIST}
   prescriptionPredictionDays: ${PRESCRIPTION_PREDICTION_DAYS}
+  auth-token-time-limit-in-minutes: ${AUTH_TOKEN_TIME_LIMIT_IN_MINUTES:240}
 
 spicelog:
   fileName: './log/SpiceApplicationLog.log'

@@ -489,6 +489,15 @@ public class HouseholdServiceImpl implements HouseholdService {
             fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson);
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                     Constants.FORWARD_SLASH, householdMemberDTO.getId());
+            //need to be removed in future
+            if (Objects.isNull(householdMemberDTO.getPatientId())) {
+                relatedPerson.getIdentifier().forEach(identifier -> {
+                    if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
+                        householdMemberDTO.setPatientId(identifier.getValue());
+                    }
+                });
+            }
+            //need to be removed in future
             updatePatient(householdMemberDTO.getPatientId(), householdMemberDTO, bundle);
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
             fhirUtils.setBundle(url,
@@ -931,7 +940,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public int getRelatedPersonCountByHouseholdId(String householdId) {
         Bundle bundle = restApiUtil.getBatchRequest(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
-                FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, householdId), Constants.PATIENT_ACTIVE_STATUS));
+                FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, householdId)));
         return bundle.getTotal();
     }
 

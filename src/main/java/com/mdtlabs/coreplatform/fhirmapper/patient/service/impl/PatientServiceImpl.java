@@ -3164,6 +3164,13 @@ public class PatientServiceImpl implements PatientService {
         return patient;
     }
 
+    @Override
+    public void updatePatientDeceased(HouseholdMemberDTO householdMemberDTO) {
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        handlePatientDeath(null, bundle, householdMemberDTO.getId(), null, householdMemberDTO.getProvenance());
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+    }
+
     private void createPatientStatus(PregnancyDetailsDTO pregnancyDetailsDTO, Bundle bundle) {
         fhirUtils.initiateCodesMap();
         pregnancyDetailsDTO.getProvenance().setModifiedDate(new Date());

@@ -41,18 +41,6 @@ public interface AssessmentService {
     public AssessmentDTO createAssessment(@RequestBody AssessmentDTO assessmentDTO);
 
     /**
-     * Creates a TB workflow based on assessment details.
-     * <p>
-     * This method is responsible for creating and managing TB-specific workflows. It takes an {@link AssessmentDTO}
-     * containing assessment details relevant to TB management and processes it according to the defined TB workflow logic.
-     * </p>
-     *
-     * @param assessmentDto The assessment details relevant to TB management.
-     * @return A {@link ResponseEntity} containing a {@link FhirResponseDTO}, which encapsulates the outcome of the TB workflow creation process.
-     */
-    public ResponseEntity<FhirResponseDTO> createTB(AssessmentDTO assessmentDto);
-
-    /**
      * <p>
      * Creates a new assessment based on AssessmentDTO.
      * </p>

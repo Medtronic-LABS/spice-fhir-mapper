@@ -971,6 +971,15 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createReferralTicketForICCM(assessmentDTO, bundle);
                 }
                 break;
+            case Constants.TB:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getTb())) {
+                    checkAndCloseRmnchDetails(assessmentDTO, bundle);
+                    createTB(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.TB);
+                    createReferralTicketForTB(assessmentDTO, bundle);
+                }
+                break;
             case Constants.OTHER_SYMPTOMS:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getOtherSymptoms())) {
                     checkAndCloseRmnchDetails(assessmentDTO, bundle);
@@ -1140,6 +1149,24 @@ public class AssessmentServiceImpl implements AssessmentService {
             requestDTO.setCloseReferralTicket(Boolean.TRUE);
             requestDTO.setClosedReason(Constants.REFERRED);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            createReferralTicketForAssessment(assessmentDTO, bundle, null);
+        }
+    }
+
+    /**
+     * Create Service Request for the Referred Patient
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        FHIR bundle Object
+     */
+    private void createReferralTicketForTB(AssessmentDTO assessmentDTO, Bundle bundle) {
+        if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus()) && Objects.nonNull(assessmentDTO.getFollowUp()) &&
+                assessmentDTO.getFollowUp().getEncounterType().equals(assessmentDTO.getReferralTicketType())) {
+            RequestDTO requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(), Constants.ASSESSMENT,
+                    null, Constants.RECOVERED);
+            requestDTO.setClosedReason(Constants.RECOVERED);
+            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+        } else if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         }
     }
@@ -1695,45 +1722,34 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * {@inheritDoc}
+     * Create Observation For TB
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle Object
      */
-    @Override
-    public ResponseEntity<FhirResponseDTO> createTB(AssessmentDTO assessmentDTO) {
-        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        String uuid = fhirUtils.getUniqueId();
-        String patientReference = "";
-
-        Encounter encounter = fhirAssessmentMapper.setEncounter(new Encounter(),
-                assessmentDTO.getEncounter(),
-                assessmentDTO.getAssessmentType(), Boolean.TRUE);
-        String encounterReference = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
-                Constants.FORWARD_SLASH,
-                Constants.FHIR_BASE_URL, uuid);
-        fhirUtils.setBundle(encounterReference,
-                StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
-                Bundle.HTTPVerb.POST,
-                encounter,
-                bundle,
-                assessmentDTO.getEncounter().getProvenance());
+    private void createTB(AssessmentDTO assessmentDTO, Bundle bundle) {
         fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(), Constants.HAS_COUGH,
-                assessmentDTO.getAssessmentDetails().getTb().isHasCough(),
+                assessmentDTO.getAssessmentDetails().getTb().getHasCough(),
                 assessmentDTO.getAssessmentType(),
                 bundle);
         fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(),
                 Constants.COUGH_LASTED_THAN_2_WEEKS,
-                assessmentDTO.getAssessmentDetails().getTb().isCoughLastedThan2Weeks(),
+                assessmentDTO.getAssessmentDetails().getTb().getHasCoughLastedLonger(),
+                assessmentDTO.getAssessmentType(),
+                bundle);
+        fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(), Constants.HAS_NIGHT_SWEATS,
+                assessmentDTO.getAssessmentDetails().getTb().getHasNightSweats(),
                 assessmentDTO.getAssessmentType(),
                 bundle);
         fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(), Constants.HAS_FEVER,
-                assessmentDTO.getAssessmentDetails().getTb().isHasFever(),
+                assessmentDTO.getAssessmentDetails().getTb().getHasFever(),
                 assessmentDTO.getAssessmentType(),
                 bundle);
         fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(),
                 Constants.WEIGHT_LOSS,
-                assessmentDTO.getAssessmentDetails().getTb().isWeightLoss(),
+                assessmentDTO.getAssessmentDetails().getTb().getHasWeightLoss(),
                 assessmentDTO.getAssessmentType(),
                 bundle);
-        return restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
     }
 
     /**
@@ -1749,12 +1765,12 @@ public class AssessmentServiceImpl implements AssessmentService {
         ancObservation.setComponent(createComponentsForAnc(anc));
         String refUrl = fhirAssessmentMapper.addObservationToBundle(ancObservation, bundle,
                 assessment.getEncounter().getProvenance());
-        String fancidarTabletStatus = anc.getTakesFancidarTablets() ? Constants.COMPLETED : Constants.UNKNOWN;
+        String fancidarTabletStatus = Objects.nonNull(anc.getTakesFancidarTablets()) ? Constants.COMPLETED : Constants.UNKNOWN;
         ancObservation.addPartOf(new Reference(createMedicationDispense(bundle,
                 Constants.TAKES_FANCIDAR_TABLETS,
                 assessment,
                 fancidarTabletStatus)));
-        String ironFloatTabletStatus = anc.getTakesIronFloatTablets() ? Constants.COMPLETED : Constants.UNKNOWN;
+        String ironFloatTabletStatus = Objects.nonNull(anc.getTakesIronFloatTablets()) ? Constants.COMPLETED : Constants.UNKNOWN;
         ancObservation.addPartOf(new Reference(createMedicationDispense(bundle,
                 Constants.TAKES_IRON_FLOAT_TABLETS,
                 assessment,

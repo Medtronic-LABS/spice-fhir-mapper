@@ -72,6 +72,8 @@ public class PatientDTO {
 
     private String HHId;
 
+    private boolean isTbIMRCompleted;
+
     private String type;
 
 }

@@ -136,6 +136,8 @@ public class RequestDTO {
 
     private Date birthDate;
 
+    private boolean isTbIMRCompleted;
+
     public RequestDTO() {
     }
 

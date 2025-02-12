@@ -405,6 +405,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
             patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
             requestDTO.setPatientReference(patientDTO.getId());
+            patientDetailsDTO.setTbIMRCompleted(patientDTO.isTbIMRCompleted());
             requestDTO.setType(null);
             patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
         }

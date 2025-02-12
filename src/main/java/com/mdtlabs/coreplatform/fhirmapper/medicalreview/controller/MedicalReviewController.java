@@ -18,6 +18,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TBSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewTBDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
@@ -35,6 +37,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
@@ -68,6 +71,8 @@ public class MedicalReviewController {
 
     private NcdMedicalReviewService ncdMedicalReviewService;
 
+    private TbMedicalReviewService tbMedicalReviewService;
+
 
     @Autowired
     public MedicalReviewController(GeneralMedicalReviewService generalMedicalReviewService,
@@ -76,7 +81,7 @@ public class MedicalReviewController {
                 IccmMedicalReviewService iccmMedicalReviewService,
                 LabourService labourService,
                 HistoryService historyService,
-                NcdMedicalReviewService ncdMedicalReviewService) {
+                NcdMedicalReviewService ncdMedicalReviewService, TbMedicalReviewService tbMedicalReviewService) {
         this.generalMedicalReviewService = generalMedicalReviewService;
         this.medicalPncReviewService = medicalPncReviewService;
         this.medicalReviewANCService = medicalReviewANCService;
@@ -84,6 +89,7 @@ public class MedicalReviewController {
         this.labourService = labourService;
         this.historyService = historyService;
         this.ncdMedicalReviewService = ncdMedicalReviewService;
+        this.tbMedicalReviewService = tbMedicalReviewService;
     }
 
     /**
@@ -98,6 +104,20 @@ public class MedicalReviewController {
     @PostMapping("/iccm-general/create")
     public Map<String, String> createGeneralMedicalReview(@RequestBody GeneralMedicalReviewDTO requestDTO) {
         return generalMedicalReviewService.createGeneralMedicalReview(requestDTO);
+    }
+
+    /**
+     * Creates a general medical review.
+     * <p>
+     * This endpoint accepts a DTO containing patient information and creates a general medical review.
+     * </p>
+     *
+     * @param requestDTO DTO containing patient information.
+     * @return A map containing the ID of the created medical review.
+     */
+    @PostMapping("/tb/create")
+    public Map<String, String> createTBMedicalReview(@RequestBody MedicalReviewTBDTO requestDTO) {
+        return tbMedicalReviewService.createTBMedicalReview(requestDTO);
     }
 
     /**
@@ -258,6 +278,21 @@ public class MedicalReviewController {
     }
 
     /**
+     * Retrieves tb summary details..
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the unique identifier for the medical review,
+     * and returns a {@link TBSummaryDetailsDTO} containing tb summary details.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the unique identifier for the medical review.
+     * @return A {@link TBSummaryDetailsDTO} containing tb summary details.
+     */
+    @PostMapping("/tb/details")
+    public TBSummaryDetailsDTO getTBMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
+        return tbMedicalReviewService.getTBMedicalReviewSummaryDetails(requestDTO);
+    }
+
+    /**
      * Creates a postnatal care (PNC) medical review.
      * <p>
      * This endpoint processes a POST request containing a {@link PncMedicalReviewDTO} with the PNC medical review data,
@@ -351,6 +386,54 @@ public class MedicalReviewController {
     }
 
     /**
+     * Creates a height observation.
+     * <p>
+     * This endpoint processes a POST request containing an {@link ObservationDTO} with the height data,
+     * and creates a height observation.
+     * </p>
+     *
+     * @param observationDTO The {@link ObservationDTO} containing the height data.
+     * @return An {@link ObservationDTO} indicating the result of the operation.
+     */
+    @PostMapping("/height/create")
+    public ObservationDTO createHeight(@RequestBody ObservationDTO observationDTO) {
+        observationDTO.setType(Constants.HEIGHT);
+        return medicalReviewANCService.createValueObservation(observationDTO);
+    }
+
+    /**
+     * Creates a patient type observation.
+     * <p>
+     * This endpoint processes a POST request containing an {@link ObservationDTO} with the patient data,
+     * and creates a patient type observation.
+     * </p>
+     *
+     * @param observationDTO The {@link ObservationDTO} containing the patient type data.
+     * @return An {@link ObservationDTO} indicating the result of the operation.
+     */
+    @PostMapping("/patient-type/create")
+    public ObservationDTO createPatientType(@RequestBody ObservationDTO observationDTO) {
+        observationDTO.setType(Constants.PATIENT_TYPE);
+        return medicalReviewANCService.createValueObservation(observationDTO);
+    }
+
+    /**
+     * Creates a BMI observation.
+     * <p>
+     * This endpoint processes a POST request containing an {@link ObservationDTO} with the bmi data,
+     * and creates a bmi observation.
+     * </p>
+     *
+     * @param observationDTO The {@link ObservationDTO} containing the bmi data.
+     * @return An {@link ObservationDTO} indicating the result of the operation.
+     */
+    @PostMapping("/bmi/create")
+    public ObservationDTO createBMI(@RequestBody ObservationDTO observationDTO) {
+        observationDTO.setType(Constants.BMI);
+        return tbMedicalReviewService.createBMIObservation(observationDTO);
+    }
+
+    /**
      * Retrieves the weight of a patient.
      * <p>
      * This endpoint processes a POST request containing a {@link RequestDTO} with the patient's ID,
@@ -364,6 +447,59 @@ public class MedicalReviewController {
     public Map<String, Double> getWeight(@RequestBody RequestDTO requestDTO) {
         requestDTO.setType(Constants.WEIGHT);
         return medicalReviewANCService.getPatientWeight(requestDTO);
+    }
+
+    /**
+     * Retrieves the patient type of a patient.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the patient's ID,
+     * and returns a {@link Map} containing the patient type of the patient.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A {@link Map} containing the patient type of the patient.
+     */
+    @PostMapping("/patient-type")
+    public Map<String, String> getPatientType(@RequestBody RequestDTO requestDTO) {
+        requestDTO.setType(Constants.PATIENT_TYPE);
+        return tbMedicalReviewService.getPatientType(requestDTO);
+    }
+
+    /**
+     * Retrieves the bmi of a patient.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the patient's ID,
+     * and returns a {@link Map} containing the bmi of the patient.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A {@link Map} containing the bmi of the patient.
+     */
+    @PostMapping("/bmi")
+    public Map<String, Double> getBMI(@RequestBody RequestDTO requestDTO) {
+        requestDTO.setType(Constants.BMI);
+        return tbMedicalReviewService.getPatientBMI(requestDTO);
+    }
+
+    @PostMapping("/bmi-history")
+    public List<ObservationDTO> getBMIHistory(@RequestBody RequestDTO requestDTO) {
+        return tbMedicalReviewService.getPatientBMIHistory(requestDTO);
+    }
+
+    /**
+     * Retrieves the height of a patient.
+     * <p>
+     * This endpoint processes a POST request containing a {@link RequestDTO} with the patient's ID,
+     * and returns a {@link Map} containing the weight of the patient.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
+     * @return A {@link Map} containing the weight of the patient.
+     */
+    @PostMapping("/height")
+    public Map<String, Double> getHeight(@RequestBody RequestDTO requestDTO) {
+        requestDTO.setType(Constants.HEIGHT);
+        return tbMedicalReviewService.getPatientHeight(requestDTO);
     }
 
     /**

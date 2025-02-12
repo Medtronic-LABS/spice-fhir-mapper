@@ -36,4 +36,6 @@ public class MedicalReviewRequestDTO {
 
     private String villageId;
 
+    private boolean isTbIMRCompleted;
+
 }

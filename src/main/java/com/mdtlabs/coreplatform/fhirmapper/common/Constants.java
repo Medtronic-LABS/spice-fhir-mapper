@@ -70,8 +70,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     //Medical Review
     public static final String ABOVE_5_GENERAL_MEDICAL_REVIEW = "ABOVE_FIVE_YEARS";
     public static final String PREGNANCY_ANC_MEDICAL_REVIEW = "ANC_REVIEW";
+    public static final String TB_MEDICAL_REVIEW = "TB_REVIEW";
     public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "MOTHER_DELIVERY_REVIEW";
     public static final String LABOUR_DETAILS = "MOTHER_LABOUR_DETAILS";
+    public static final String BMI_DETAILS = "BMI_DETAILS";
     public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "NEONATE_BIRTH_REVIEW";
     public static final String PNC_MOTHER_MEDICAL_REVIEW = "PNC_MOTHER_REVIEW";
     public static final String PNC_CHILD_MEDICAL_REVIEW = "PNC_CHILD_REVIEW";
@@ -114,6 +116,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String UNKNOWN = "UNKNOWN";
     public static final String COMPLETED = "COMPLETED";
     public static final String DISPENSED = "DISPENSED";
+
+    //TB
+    public static final String COMORBIDITIES = "comorbidities";
 
     //ANC
     public static final String TAKES_FANCIDAR_TABLETS = "takesFancidarTablets";
@@ -198,6 +203,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GENDER = "gender";
     public static final String NEONATE_OUTCOME = "neonateOutcome";
     public static final String HEIGHT = "height";
+    public static final String PATIENT_TYPE = "patient-type";
     public static final String WEIGHT = "weight";
     public static final String WAZ = "WAZ";
     public static final String WHZ = "WHZ";
@@ -485,7 +491,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
             , DATE_OF_DELIVERY, PNC_CREATED_DATE);
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU);
-    public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME);
+    public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME, PATIENT_TYPE);
     public static final int MAX_LIMIT = 99999;
 
     //Query Params
@@ -566,6 +572,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "&status=preliminary";
     public static final String PATIENT_BASIC_DETAILS_PARAMS_USE_PATIENT = "Observation?identifier=%s|%s&code:text=%s&subject=%s" +
             "&status=preliminary";
+    public static final String PATIENT_BMI_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";
     public static final String UPDATE_ENCOUNTER_PARAMS = "Encounter?identifier=%s|%s&status=in-progress&subject=%s";
     public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_count=9999&_sort=-_id&subject=%s";
     public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s&priority=urgent";

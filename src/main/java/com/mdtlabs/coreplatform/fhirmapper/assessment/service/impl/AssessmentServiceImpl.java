@@ -1170,13 +1170,26 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        FHIR bundle Object
      */
     private void createReferralTicketForTB(AssessmentDTO assessmentDTO, Bundle bundle) {
-        if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus()) && Objects.nonNull(assessmentDTO.getFollowUp()) &&
-                assessmentDTO.getFollowUp().getEncounterType().equals(assessmentDTO.getReferralTicketType())) {
-            RequestDTO requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(), Constants.ASSESSMENT,
-                    null, Constants.RECOVERED);
+        if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
+            RequestDTO requestDTO = getRequestDto(assessmentDTO, Constants.TB, Constants.MEDICAL_REVIEW,
+                    List.of(Constants.ACTIVE), Constants.RECOVERED);
+            requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
             requestDTO.setClosedReason(Constants.RECOVERED);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            if (Objects.nonNull(assessmentDTO.getFollowUp()) &&
+                    assessmentDTO.getFollowUp().getEncounterType().equals(assessmentDTO.getReferralTicketType())) {
+                requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(), Constants.ASSESSMENT,
+                        null, Constants.RECOVERED);
+                requestDTO.setClosedReason(Constants.RECOVERED);
+                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+                requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(),
+                        Constants.MEDICAL_REVIEW, List.of(Constants.ACTIVE), Constants.RECOVERED);
+                requestDTO.setClosedReason(Constants.RECOVERED);
+                requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
+                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            }
         } else if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
+            assessmentDTO.getEncounter().getProvenance().setModifiedDate(assessmentDTO.getAssessmentDetails().getTb().getDateOfOnset());
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         }
     }

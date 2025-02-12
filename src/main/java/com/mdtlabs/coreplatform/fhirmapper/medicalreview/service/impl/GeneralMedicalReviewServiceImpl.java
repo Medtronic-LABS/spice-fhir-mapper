@@ -264,6 +264,22 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     encounterDetailsDTO, Constants.MEDICAL_SUPPLIES, null);
             fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
         }
+        if (summaryDTO.getCategory().equals(Constants.TB)) {
+            Bundle patientBundle = patientService.getPatientDetailsByPatientReference(summaryDTO.getPatientReference());
+            if (Constants.ZERO < patientBundle.getTotal()) {
+                Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
+                if (!patient.getIdentifier().isEmpty()) {
+                    patient.getIdentifier().forEach(identifier -> {
+                        if (identifier.getSystem().equals(FhirIdentifierConstants.TB_IMR_SYSTEM_URL)) {
+                            identifier.setValue(Constants.YES);
+                        }
+                    });
+                }
+                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
+                                patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()), Bundle.HTTPVerb.PUT,
+                        patient, bundle, summaryDTO.getProvenance());
+            }
+        }
         //set Payment Notice
         createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
         processReferralTickets(summaryDTO, bundle);
@@ -294,7 +310,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             //update Existing Ticket Status
             RequestDTO requestDTO = getRequestDto(summaryDTO,
                     StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                            Constants.CHILDHOOD_VISIT), Boolean.FALSE);
+                            Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.TB), Boolean.FALSE);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         }
         if (labourDelivery) {

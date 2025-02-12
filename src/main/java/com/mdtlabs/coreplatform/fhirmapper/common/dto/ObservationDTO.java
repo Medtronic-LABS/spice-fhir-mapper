@@ -36,7 +36,11 @@ public class ObservationDTO {
 
     private Double diastolic;
 
+    private Double bmi;
+
     private Boolean booleanValue;
+
+    private String patientType;
 
     EncounterDetailsDTO encounter;
 

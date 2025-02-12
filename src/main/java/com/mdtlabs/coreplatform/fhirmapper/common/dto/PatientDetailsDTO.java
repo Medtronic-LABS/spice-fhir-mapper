@@ -210,6 +210,8 @@ public class PatientDetailsDTO {
 
     private List<String> referredReasons;
 
+    private boolean isTbIMRCompleted;
+
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && Objects.equals(Constants.HIGH, this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);

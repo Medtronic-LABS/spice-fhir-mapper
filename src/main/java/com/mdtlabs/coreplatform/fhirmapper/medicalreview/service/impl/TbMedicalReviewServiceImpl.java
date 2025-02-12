@@ -1,0 +1,340 @@
+package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
+
+import ca.uhn.fhir.context.FhirContext;
+import ca.uhn.fhir.parser.IParser;
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewTBDTO;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
+import org.hl7.fhir.r4.model.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
+
+    private final FhirAssessmentMapper fhirAssessmentMapper;
+
+    private final FhirUtils fhirUtils;
+
+    private final PrescriptionRequestService prescriptionService;
+
+    private final InvestigationService investigationService;
+
+    private final PatientService patientService;
+
+    @Value("${app.fhir-server-url}")
+    private String fhirServerUrl;
+
+    private final RestApiUtil restApiUtil;
+
+    public TbMedicalReviewServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, PrescriptionRequestService prescriptionService, InvestigationService investigationService, PatientService patientService, RestApiUtil restApiUtil) {
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.fhirUtils = fhirUtils;
+        this.prescriptionService = prescriptionService;
+        this.investigationService = investigationService;
+        this.patientService = patientService;
+        this.restApiUtil = restApiUtil;
+    }
+
+    @Override
+    public Map<String, Double> getPatientHeight(RequestDTO requestDTO) {
+        Map<String, Double> responseMap = new HashMap<>();
+        List<String> types = new ArrayList<>();
+        types.add(Constants.HEIGHT);
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(types, requestDTO.getPatientReference());
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
+            responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
+        }
+        return responseMap;
+    }
+
+    @Override
+    public Map<String, String> getPatientType(RequestDTO requestDTO) {
+        Map<String, String> responseMap = new HashMap<>();
+        List<String> types = new ArrayList<>();
+        types.add(Constants.PATIENT_TYPE);
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(types, requestDTO.getPatientReference());
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
+            responseMap.put(observation.getCode().getText(), observation.getValueStringType().getValue());
+        }
+        return responseMap;
+    }
+
+    @Override
+    public ObservationDTO createBMIObservation(ObservationDTO observationDto) {
+        fhirUtils.initiateCodesMap();
+        if (!Objects.isNull(observationDto.getEncounter().getPatientReference()) && (!observationDto.getEncounter().getPatientReference().contains(Constants.PATIENT))) {
+            observationDto.getEncounter().setPatientReference(StringUtil.concatString(Constants.PATIENT, Constants.FORWARD_SLASH, observationDto.getEncounter().getPatientReference()));
+        }
+        Observation observation = fhirAssessmentMapper.setObservation(observationDto.getEncounter(),
+                Constants.BMI_DETAILS, Constants.BMI_DETAILS);
+        String id = fhirUtils.getUniqueId();
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL, id);
+        // Create a new bundle for transaction
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        if (Objects.isNull(observationDto.getPatientReference())) {
+            Map<String, String> patientRefDetails = patientService.createPatient(observationDto.getEncounter().getPatientId(),
+                    bundle, observationDto.getEncounter().getProvenance());
+            observationDto.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
+            observationDto.getEncounter().setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
+        } else {
+            observationDto.getEncounter().setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                    Constants.FORWARD_SLASH,
+                    observationDto.getPatientReference()));
+        }
+        fhirAssessmentMapper.createValueObservation(observationDto, bundle);
+        fhirAssessmentMapper.createObservationComponent(observation.getEffectiveDateTimeType().getValue(),
+                Constants.DATE, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(observationDto.getHeight(),
+                Constants.HEIGHT, observation.getComponent(), Constants.CM);
+        fhirAssessmentMapper.createObservationComponent(observationDto.getWeight(),
+                Constants.WEIGHT, observation.getComponent(), Constants.KG);
+        fhirAssessmentMapper.createObservationComponent(observationDto.getBmi(),
+                Constants.BMI,
+                observation.getComponent(), Constants.KGM2);
+        fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL, id), Bundle.HTTPVerb.POST,
+                observation, bundle, observationDto.getEncounter().getProvenance());
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        response.get(String.valueOf(ResourceType.Encounter));
+        observationDto.setPatientReference(!Objects.isNull(response.get(String.valueOf(ResourceType.Patient)))
+                && !response.get(String.valueOf(ResourceType.Patient)).isEmpty()
+                ? response.get(String.valueOf(ResourceType.Patient)).getFirst()
+                : fhirUtils.getIdFromResourceUrl(observationDto.getEncounter().getPatientReference()));
+        return observationDto;
+    }
+
+    @Override
+    public Map<String, Double> getPatientBMI(RequestDTO requestDTO) {
+        Map<String, Double> responseMap = new HashMap<>();
+        List<String> types = new ArrayList<>();
+        types.add(Constants.BMI);
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(types, requestDTO.getPatientReference());
+        if (basicDetails.getTotal() > Constants.ZERO) {
+            Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
+            responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
+        }
+        return responseMap;
+    }
+
+    @Override
+    public List<ObservationDTO> getPatientBMIHistory(RequestDTO requestDTO) {
+        String url = String.format(Constants.PATIENT_BMI_HISTORY,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.BMI_DETAILS, requestDTO.getMemberId());
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        List<ObservationDTO> response = new ArrayList<>();
+        for (Bundle.BundleEntryComponent bundleComponent : bundle.getEntry()) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            Observation observation = (Observation) bundleComponent.getResource();
+            observation.getComponent().forEach(component -> {
+                if (Constants.BMI.equals(component.getCode().getText())) {
+                    observationDTO.setBmi(
+                            component.getValueQuantity().getValue().doubleValue());
+                } else if (Constants.HEIGHT.equals(component.getCode().getText())) {
+                    observationDTO.setHeight(
+                            component.getValueQuantity().getValue().doubleValue());
+                } else if (Constants.WEIGHT.equals(component.getCode().getText())) {
+                    observationDTO.setWeight(
+                            component.getValueQuantity().getValue().doubleValue());
+                }
+            });
+            observationDTO.setDateValue(observation.getEffectiveDateTimeType().getValue());
+            response.add(observationDTO);
+        }
+        return response;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public TBSummaryDetailsDTO getTBMedicalReviewSummaryDetails(RequestDTO request) {
+        fhirUtils.initiateCodesMap();
+        TBSummaryDetailsDTO tbSummaryDetails = new TBSummaryDetailsDTO();
+        if (!request.isTbIMRCompleted()) {
+            if (!Objects.isNull(request.getPatientReference())) {
+                String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                        Constants.TB, request.getPatientReference());
+                Bundle bundle = restApiUtil.getBatchRequest(url);
+
+                if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
+                    Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
+                    TbDTO tbDTOResponse = getTBLatestAssessmentDetails(encounter.getIdPart());
+                    tbSummaryDetails.setTbSummary(tbDTOResponse);
+                }
+            }
+            return tbSummaryDetails;
+        }
+        Bundle bundle = fhirAssessmentMapper.getEncounterDetails(request.getId(), Boolean.TRUE);
+        tbSummaryDetails.setId(fhirUtils.getIdFromHistoryUrl(request.getId()));
+        getTBMedicalReviewDetails(bundle, tbSummaryDetails);
+        tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getId(), request.getPatientReference()));
+        tbSummaryDetails.setInvestigations(investigationService.getInvestigationsByEncounter(request.getId(), request.getPatientReference()));
+        return tbSummaryDetails;
+    }
+
+    private TbDTO getTBLatestAssessmentDetails(String id) {
+        Bundle bundle = fhirAssessmentMapper.getEncounterDetails(id, Boolean.TRUE);
+        TbDTO tbDTO = new TbDTO();
+        bundle.getEntry().forEach(entry -> {
+            ResourceType resourceType = entry.getResource().getResourceType();
+            if (ResourceType.Observation.equals(resourceType)) {
+                Observation observation = (Observation) entry.getResource();
+                if (Constants.HAS_COUGH.equals(observation.getCode().getText())) {
+                    tbDTO.setHasCough(observation.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
+                }
+                if (Constants.COUGH_LASTED_THAN_2_WEEKS.equals(observation.getCode().getText())) {
+                    tbDTO.setHasCoughLastedLonger(observation.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
+                }
+                if (Constants.HAS_FEVER.equals(observation.getCode().getText())) {
+                    tbDTO.setHasFever(observation.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
+                }
+                if (Constants.HAS_NIGHT_SWEATS.equals(observation.getCode().getText())) {
+                    tbDTO.setHasNightSweats(observation.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
+                }
+                if (Constants.WEIGHT_LOSS.equals(observation.getCode().getText())) {
+                    tbDTO.setHasWeightLoss(observation.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
+                }
+            }
+        });
+        return tbDTO;
+    }
+
+    /**
+     * Get Signs from Observation
+     *
+     * @param observation Observation Object
+     * @return List of signs
+     */
+    private List<String> getSignsFromObservation(Observation observation) {
+        return observation.getComponent()
+                .stream()
+                .map(component -> fhirUtils.getText(component.getCode().getText()))
+                .collect(Collectors.toList());
+    }
+
+    private void getTBMedicalReviewDetails(Bundle bundle, TBSummaryDetailsDTO tbSummaryDetails) {
+        FhirContext fhirContext = FhirContext.forR4();
+        IParser parser = fhirContext.newJsonParser();
+        String bundleDto = parser.encodeResourceToString(bundle);
+        bundle.getEntry().forEach(entry -> {
+            ResourceType resourceType = entry.getResource().getResourceType();
+            if (ResourceType.Observation.equals(resourceType)) {
+                Observation observation = (Observation) entry.getResource();
+                observation.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+                        if (Constants.PRESENTING_COMPLAINTS.equals(identifier.getValue())) {
+                            tbSummaryDetails.setPresentingComplaints(
+                                    getSignsFromObservation(observation));
+                            tbSummaryDetails.setPresentingComplaintsNotes(
+                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
+                                            null);
+                        }
+                        if (Constants.SYSTEMIC_EXAMINATIONS.equals(identifier.getValue())) {
+                            tbSummaryDetails.setSystemicExaminations(getSignsFromObservation(observation));
+                            tbSummaryDetails.setSystemicExaminationNotes(
+                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
+                                            null);
+                        }
+                        if (Constants.COMORBIDITIES.equals(identifier.getValue())) {
+                            tbSummaryDetails.setComorbidities(getSignsFromObservation(observation));
+                        }
+                        if (Constants.CLINICAL_NOTES.equals(observation.getCode().getText())) {
+                            tbSummaryDetails.setClinicalNotes(
+                                    observation.getValueCodeableConcept().getText());
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, String> createTBMedicalReview(MedicalReviewTBDTO medicalReviewTBDTO) {
+        fhirUtils.initiateCodesMap();
+        medicalReviewTBDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
+        medicalReviewTBDTO.getEncounter().setDiagnosisType(Constants.TB_MEDICAL_REVIEW);
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        patientService.setPatientReferenceInEncounterDetails(medicalReviewTBDTO.getEncounter(), bundle);
+        String encounterId = patientService.createOrUpdateMedicalReviewEncounter(medicalReviewTBDTO.getId(),
+                medicalReviewTBDTO.getEncounter(), Constants.TB_MEDICAL_REVIEW, null, bundle);
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL);
+        medicalReviewTBDTO.setId(encounterId);
+        Observation observation = fhirAssessmentMapper.createNotes(Constants.CLINICAL_NOTES,
+                medicalReviewTBDTO.getClinicalNotes(), medicalReviewTBDTO.getEncounter());
+        Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(medicalReviewTBDTO.getPresentingComplaints(), medicalReviewTBDTO.getEncounter(),
+                Constants.PRESENTING_COMPLAINTS, medicalReviewTBDTO.getPresentingComplaintsNotes());
+        if (!Objects.isNull(presentingComplains)) {
+            fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
+                    medicalReviewTBDTO.getEncounter().getProvenance());
+        }
+        Observation comorbidities = fhirAssessmentMapper.createSignsObservation(medicalReviewTBDTO.getComorbidities(), medicalReviewTBDTO.getEncounter(),
+                Constants.COMORBIDITIES, medicalReviewTBDTO.getComorbiditiesNotes());
+        if (!Objects.isNull(comorbidities)) {
+            fhirAssessmentMapper.addObservationToBundle(comorbidities, bundle,
+                    medicalReviewTBDTO.getEncounter().getProvenance());
+        }
+        Observation systemicExamination = fhirAssessmentMapper.createSignsObservation(medicalReviewTBDTO.getSystemicExaminations(), medicalReviewTBDTO.getEncounter(),
+                Constants.SYSTEMIC_EXAMINATIONS, medicalReviewTBDTO.getSystemicExaminationsNotes());
+        if (!Objects.isNull(systemicExamination)) {
+            fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
+                    medicalReviewTBDTO.getEncounter().getProvenance());
+        }
+        fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL),
+                Bundle.HTTPVerb.POST,
+                observation,
+                bundle,
+                medicalReviewTBDTO.getEncounter().getProvenance());
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        Map<String, String> responseMap = new HashMap<>();
+        responseMap.put(Constants.KEY_ENCOUNTER_ID, !Objects.isNull(response.get(String.valueOf(ResourceType.Encounter)))
+                && !response.get(String.valueOf(ResourceType.Encounter)).isEmpty()
+                ? response.get(String.valueOf(ResourceType.Encounter)).getFirst()
+                : fhirUtils.getIdFromReference(medicalReviewTBDTO.getId()));
+        responseMap.put(Constants.KEY_PATIENT_REFERENCE,
+                !Objects.isNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+                        !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+                        response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                        fhirUtils.getIdFromReference(medicalReviewTBDTO.getEncounter().getPatientReference()));
+        return responseMap;
+
+    }
+
+}

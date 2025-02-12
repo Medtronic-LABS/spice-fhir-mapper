@@ -33,6 +33,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummar
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ImmunisationSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TBSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
@@ -48,6 +49,7 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalR
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
@@ -86,11 +88,13 @@ public class HistoryServiceImpl implements HistoryService {
 
     private final ImmunisationService immunisationService;
 
+    private final TbMedicalReviewService tbMedicalReviewService;
+
     public HistoryServiceImpl(ImmunisationService immunisationService, RestApiUtil restApiUtil,
                               NcdMedicalReviewService ncdMedicalReviewService, PatientService patientService,
                               LabourServiceImpl labourService, MedicalReviewPregnancyPNCService medicalReviewPregnancyPNCService,
                               MedicalReviewPregnancyANCService medicalReviewPregnancyANCService, IccmMedicalReviewService iccmMedicalReviewService,
-                              GeneralMedicalReviewService generalMedicalReviewService, FhirUtils fhirUtils) {
+                              GeneralMedicalReviewService generalMedicalReviewService, FhirUtils fhirUtils, TbMedicalReviewService tbMedicalReviewService) {
         this.immunisationService = immunisationService;
         this.restApiUtil = restApiUtil;
         this.ncdMedicalReviewService = ncdMedicalReviewService;
@@ -101,6 +105,7 @@ public class HistoryServiceImpl implements HistoryService {
         this.iccmMedicalReviewService = iccmMedicalReviewService;
         this.generalMedicalReviewService = generalMedicalReviewService;
         this.fhirUtils = fhirUtils;
+        this.tbMedicalReviewService = tbMedicalReviewService;
     }
 
     /**
@@ -219,7 +224,8 @@ public class HistoryServiceImpl implements HistoryService {
                             Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW,
                             Constants.PNC_CHILD_MEDICAL_REVIEW,
                             Constants.PNC_MOTHER_MEDICAL_REVIEW,
-                            Constants.FHIR_RESOURCE_IMMUNIZATION);
+                            Constants.FHIR_RESOURCE_IMMUNIZATION,
+                            Constants.TB_MEDICAL_REVIEW);
             return client.search()
                     .forResource(Encounter.class)
                     .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
@@ -360,6 +366,15 @@ public class HistoryServiceImpl implements HistoryService {
                 medicalReviewHistory.setNextVisitDate(
                         getNextVisitDateFromServiceRequest(
                                 getServiceRequestByEncounterId(immunisationSummaryDTO.getEncounterId())));
+                medicalReviewHistory.setType(identifier.getValue());
+                break;
+            case Constants.TB_MEDICAL_REVIEW:
+                RequestDTO request = new RequestDTO();
+                request.setPatientReference(requestDTO.getPatientReference());
+                request.setId(encounter.getIdPart());
+                request.setTbIMRCompleted(requestDTO.isTbIMRCompleted());
+                TBSummaryDetailsDTO tbSummaryDetailsDTO = tbMedicalReviewService.getTBMedicalReviewSummaryDetails(request);
+                medicalReviewHistory.setReviewDetails(tbSummaryDetailsDTO);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
         }

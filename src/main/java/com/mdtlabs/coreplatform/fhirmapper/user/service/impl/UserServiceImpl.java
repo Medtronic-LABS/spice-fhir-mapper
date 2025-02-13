@@ -97,8 +97,10 @@ public class UserServiceImpl implements UserService {
         healthFacilityRequestDTO.setFhirId(response.get(String.valueOf(ResourceType.Organization)).get(Constants.ZERO));
 
         List<UserRequestDTO> userRequestDTOList = new ArrayList<>();
-        for (UserRequestDTO userRequestDTO : healthFacilityRequestDTO.getUsers()) {
-            userRequestDTOList.add(createUser(userRequestDTO));
+        if (Objects.nonNull(healthFacilityRequestDTO.getUsers()) && !healthFacilityRequestDTO.getUsers().isEmpty()) {
+            for (UserRequestDTO userRequestDTO : healthFacilityRequestDTO.getUsers()) {
+                userRequestDTOList.add(createUser(userRequestDTO));
+            }
         }
         healthFacilityRequestDTO.setUsers(userRequestDTOList);
         return healthFacilityRequestDTO;

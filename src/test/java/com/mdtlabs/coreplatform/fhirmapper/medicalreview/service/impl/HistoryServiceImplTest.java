@@ -153,25 +153,6 @@ class HistoryServiceImplTest {
 
     }
 
-//    @Test
-    void getHistory() {
-        //given
-        MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
-        medicalReviewRequestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
-        medicalReviewRequestDTO.setEncounterId(TestConstants.STRING_THREE);
-        TestDataProvider.init();
-        String fhirServerUrl = "http://fhirserver.com";
-        FhirContext fhirContext = FhirContext.forR4();
-        IGenericClient client = fhirContext.newRestfulGenericClient(fhirServerUrl);
-
-        //when
-        when(fhirUtils.getClient(null, null, null)).thenReturn(client);
-
-        //then
-        historyService.getHistory(medicalReviewRequestDTO);
-        TestDataProvider.cleanUp();
-    }
-
     @Test
     void getPncHistory() {
         //given

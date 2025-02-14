@@ -92,6 +92,8 @@ class FhirMapperTest {
     @Test
     void setRelatedPerson() {
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setLatitude(TestConstants.ONE_DOUBLE);
+        householdMemberDTO.setLongitude(TestConstants.ONE_DOUBLE);
         RelatedPerson relatedPerson = underTest.setRelatedPerson(householdMemberDTO, new RelatedPerson());
         Assertions.assertNotNull(relatedPerson);
         householdMemberDTO.setGender(null);

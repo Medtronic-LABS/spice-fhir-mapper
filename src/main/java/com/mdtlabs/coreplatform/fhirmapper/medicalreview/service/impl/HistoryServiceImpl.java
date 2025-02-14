@@ -22,7 +22,6 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +31,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ImmunisationSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
@@ -43,6 +43,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.immunisation.service.ImmunisationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
@@ -50,8 +51,6 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPr
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ImmunisationSummaryDTO;
-import com.mdtlabs.coreplatform.fhirmapper.immunisation.service.ImmunisationService;
 
 /**
  * <p>
@@ -64,40 +63,44 @@ import com.mdtlabs.coreplatform.fhirmapper.immunisation.service.ImmunisationServ
 @Service
 public class HistoryServiceImpl implements HistoryService {
 
-    @Autowired
-    private FhirUtils fhirUtils;
-
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    @Autowired
-    private GeneralMedicalReviewService generalMedicalReviewService;
+    private final FhirUtils fhirUtils;
 
-    @Autowired
-    private IccmMedicalReviewService iccmMedicalReviewService;
+    private final GeneralMedicalReviewService generalMedicalReviewService;
 
-    @Autowired
-    private MedicalReviewPregnancyANCService medicalReviewPregnancyANCService;
+    private final IccmMedicalReviewService iccmMedicalReviewService;
 
-    @Autowired
-    private MedicalReviewPregnancyPNCService medicalReviewPregnancyPNCService;
+    private final MedicalReviewPregnancyANCService medicalReviewPregnancyANCService;
 
-    @Autowired
-    private LabourServiceImpl labourService;
+    private final MedicalReviewPregnancyPNCService medicalReviewPregnancyPNCService;
 
-    @Autowired
-    private PatientService patientService;
+    private final LabourServiceImpl labourService;
 
-    @Autowired
-    private NcdMedicalReviewService ncdMedicalReviewService;
+    private final PatientService patientService;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final NcdMedicalReviewService ncdMedicalReviewService;
 
-    ImmunisationService immunisationService;
+    private final RestApiUtil restApiUtil;
 
-    public HistoryServiceImpl(ImmunisationService immunisationService) {
+    private final ImmunisationService immunisationService;
+
+    public HistoryServiceImpl(ImmunisationService immunisationService, RestApiUtil restApiUtil,
+                              NcdMedicalReviewService ncdMedicalReviewService, PatientService patientService,
+                              LabourServiceImpl labourService, MedicalReviewPregnancyPNCService medicalReviewPregnancyPNCService,
+                              MedicalReviewPregnancyANCService medicalReviewPregnancyANCService, IccmMedicalReviewService iccmMedicalReviewService,
+                              GeneralMedicalReviewService generalMedicalReviewService, FhirUtils fhirUtils) {
         this.immunisationService = immunisationService;
+        this.restApiUtil = restApiUtil;
+        this.ncdMedicalReviewService = ncdMedicalReviewService;
+        this.patientService = patientService;
+        this.labourService = labourService;
+        this.medicalReviewPregnancyPNCService = medicalReviewPregnancyPNCService;
+        this.medicalReviewPregnancyANCService = medicalReviewPregnancyANCService;
+        this.iccmMedicalReviewService = iccmMedicalReviewService;
+        this.generalMedicalReviewService = generalMedicalReviewService;
+        this.fhirUtils = fhirUtils;
     }
 
     /**
@@ -539,7 +542,7 @@ public class HistoryServiceImpl implements HistoryService {
             });
         }
         resources.sort(Comparator.comparing(resource -> resource.getMeta().getLastUpdated()));
-        resources.stream().forEach( resource -> {
+        resources.stream().forEach(resource -> {
             getObservationResponse(response, resource);
         });
     }
@@ -669,7 +672,7 @@ public class HistoryServiceImpl implements HistoryService {
             Observation observation = (Observation) resource;
             if (Constants.OBSERVATION_PHYSICAL_EXAMINATION.equals(observation.getCode().getText())) {
                 AtomicReference<String> notes = new AtomicReference<>();
-                if(observation.hasNote()) {
+                if (observation.hasNote()) {
                     observation.getNote().forEach(note -> {
                         notes.set(String.valueOf(note.getText()));
                     });

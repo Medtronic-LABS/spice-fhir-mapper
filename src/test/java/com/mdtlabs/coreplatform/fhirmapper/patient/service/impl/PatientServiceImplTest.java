@@ -1660,9 +1660,9 @@ class PatientServiceImplTest {
         Bundle bundle = new Bundle();
         bundle.addEntry().setResource(relatedPerson);
         Condition condition = new Condition();
-        condition.setIdentifier(List.of(new Identifier().setValue("Diabetes")));
+        condition.setIdentifier(List.of(new Identifier().setValue("Diabetes").setSystem(FhirIdentifierConstants.PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL)));
         Condition hypertensionCondition = new Condition();
-        hypertensionCondition.setIdentifier(List.of(new Identifier().setValue("Hypertension")));
+        hypertensionCondition.setIdentifier(List.of(new Identifier().setValue("Hypertension").setSystem(FhirIdentifierConstants.PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL)));
         Bundle conditionBundle = new Bundle();
         conditionBundle.addEntry().setResource(condition);
         conditionBundle.addEntry().setResource(hypertensionCondition);
@@ -1671,6 +1671,7 @@ class PatientServiceImplTest {
         //when
         when(restApiUtil.getBatchRequest("RelatedPerson?_id=null")).thenReturn(bundle);
         when(restApiUtil.getPatientById("nullPatient/Patient/urn:uuid:null")).thenReturn(patient);
+        when(restApiUtil.getBatchRequest("Condition?subject=Patient/Patient/urn:uuid:null&verification-status:code=confirmed&_count=9999")).thenReturn(conditionBundle);
         when(restApiUtil.getBatchRequest("Condition?subject=Patient/Patient/urn:uuid:null&identifier=Hypertension,Diabetes,Substance Disorder,Mental Health Status")).thenReturn(conditionBundle);
         when(encounterConverter.createEncounter((Patient) any(), any(), any(), any(), any())).thenReturn(encounter);
         when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-date&_count=1")).thenReturn(TestDataProvider.getObservationBundle());

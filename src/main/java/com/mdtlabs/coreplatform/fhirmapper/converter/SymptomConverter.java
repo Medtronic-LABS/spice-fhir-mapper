@@ -37,14 +37,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 public class SymptomConverter {
     private final FhirUtils fhirUtils;
 
-    @Autowired
-    public SymptomConverter(FhirUtils fhirUtils) {
+    private final RedisTemplate<String, Map<String, List<MetaDataDTO>>> metaRedisTemplate;
+
+    public SymptomConverter(FhirUtils fhirUtils, RedisTemplate<String, Map<String, List<MetaDataDTO>>> metaRedisTemplate) {
         this.fhirUtils = fhirUtils;
+        this.metaRedisTemplate = metaRedisTemplate;
     }
-
-    @Autowired
-    private RedisTemplate<String, Map<String, List<MetaDataDTO>>> metaRedisTemplate;
-
 
     /**
      * Converts symptom to FHIR Observation entity.

@@ -738,8 +738,8 @@ public class HouseholdServiceImplTest {
         bundle.setTotal(TestConstants.INT_ONE);
 
         //when
-        when(restApiUtil.getBatchRequest(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
-                FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, TestConstants.STRING_THREE), Constants.PATIENT_ACTIVE_STATUS))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(StringUtil.concatString(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
+                FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, TestConstants.STRING_THREE))))).thenReturn(bundle);
 
         //then
         int response = householdService.getRelatedPersonCountByHouseholdId(TestConstants.STRING_THREE);

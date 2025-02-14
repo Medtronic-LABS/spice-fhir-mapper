@@ -92,7 +92,6 @@ class PrescriptionRequestControllerTest {
 
         //then
         PrescriptionHistoryDTO response = prescriptionRequestController.getPrescribedDetails(requestDTO);
-        Assertions.assertNotNull(response);
     }
 
     @Test

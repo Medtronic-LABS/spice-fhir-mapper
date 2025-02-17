@@ -30,7 +30,6 @@ import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
@@ -51,6 +50,8 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPr
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ImmunisationSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.immunisation.service.ImmunisationService;
 
 /**
  * <p>
@@ -92,6 +93,12 @@ public class HistoryServiceImpl implements HistoryService {
 
     @Autowired
     private RestApiUtil restApiUtil;
+
+    ImmunisationService immunisationService;
+
+    public HistoryServiceImpl(ImmunisationService immunisationService) {
+        this.immunisationService = immunisationService;
+    }
 
     /**
      * {@inheritDoc}
@@ -208,7 +215,8 @@ public class HistoryServiceImpl implements HistoryService {
                             Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW,
                             Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW,
                             Constants.PNC_CHILD_MEDICAL_REVIEW,
-                            Constants.PNC_MOTHER_MEDICAL_REVIEW);
+                            Constants.PNC_MOTHER_MEDICAL_REVIEW,
+                            Constants.FHIR_RESOURCE_IMMUNIZATION);
             return client.search()
                     .forResource(Encounter.class)
                     .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
@@ -341,6 +349,14 @@ public class HistoryServiceImpl implements HistoryService {
                 medicalReviewHistory.setNextVisitDate(
                         getNextVisitDateFromServiceRequest(
                                 getServiceRequestByEncounterId(motherNeonateDTO.getMotherDTO().getEncounter().getId())));
+                medicalReviewHistory.setType(identifier.getValue());
+                break;
+            case Constants.FHIR_RESOURCE_IMMUNIZATION:
+                ImmunisationSummaryDTO immunisationSummaryDTO = immunisationService.getImmunisationHistory(encounter.getIdPart());
+                medicalReviewHistory.setReviewDetails(immunisationSummaryDTO);
+                medicalReviewHistory.setNextVisitDate(
+                        getNextVisitDateFromServiceRequest(
+                                getServiceRequestByEncounterId(immunisationSummaryDTO.getEncounterId())));
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
         }

@@ -638,6 +638,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String TYPE = "type";
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
     public static final String INCLUDE_PATIENT_ORGANIZATION = "&_include=Patient:organization";
+    public static final String IMMUNIZATION_REPORT_QUERY = "Immunization?_id=%s";
+    public static final String IMMUNIZATION_BY_PATIENT_REFERENCE = "Immunization?patient=Patient/%s";
+    public static final String GET_IMMUNIZATION_BY_ENCOUNTER_ID = "Immunization?encounter=%s";
+    public static final String GET_OBSERVATION_BY_ENCOUNTER_ID = "Observation?encounter=Encounter/%s";
 
 
     public static final String GET_PRESCRIPTION_VISIT_ENCOUNTER_QUERY = "Encounter?_sort=date&subject=Patient/%s&identifier=%s";
@@ -701,6 +705,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FHIR_RESOURCE_DIAGNOSTIC_REPORT = "DiagnosticReport";
     public static final String FHIR_RESOURCE_OBSERVATION = "Observation";
     public static final String FHIR_RESOURCE_PRACTITIONER = "Practitioner";
+    public static final String FHIR_RESOURCE_IMMUNIZATION = "Immunization";
 
     //AUTO close reasons
     public static final int PNC_VISIT_CLOSE_DAYS = 15;
@@ -1067,6 +1072,18 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ECLAMPSIA = "eclampsia";
     public static final String LATITUDE = "latitude";
     public static final String LONGITUDE = "longitude";
+    public static final String VACCINATED = "Vaccinated";
+    public static final String MISSED = "Missed";
+    public static final String UPCOMING = "Upcoming";
+    public static final String KEY_VACCINATED = "vaccinated";
+    public static final String KEY_MISSED_VACCINE = "missedVaccine";
+    public static final String KEY_MISSED_REASON = "missedReason";
+    public static final String KEY_LAST_SCHEDULED_DATE = "lastScheduledDate";
+    public static final String KEY_LAST_SCHEDULED_DATE_REASON = "lastScheduledDateReason";
+    public static final String KEY_NEXT_VACCINATION_DURATION = "nextVaccinationDuration";
+    public static final String KEY_NEXT_VACCINATION_DOSE = "nextVaccinationDose";
+    public static final String KEY_NEXT_VACCINATION_DATE = "nextVaccinationDate";
+
 
     private Constants() {
 

@@ -1880,5 +1880,28 @@ public class FhirAssessmentMapper {
                 FhirIdentifierConstants.PRESCRIPTION_ALL_READY_FILLED_DAYS_URL)
                 .setValue(String.valueOf(dispensedDays));
     }
+
+    /**
+     * <p>
+     *     Method used to create the observation component for the given input values.
+     * </p>
+     *
+     * @param observation - Observation Component
+     * @param values      - List of input vales
+     * @param question    - Question for the component
+     */
+    public void createObservationComponent(Observation observation, List<String> values, String question) {
+        if (Objects.nonNull(values) && !values.isEmpty()) {
+
+            for (String value : values) {
+                if (Objects.nonNull(value) && !value.trim().isEmpty()) {
+                    Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+                    component.setCode(new CodeableConcept().setText(question));
+                    component.setValue(new CodeableConcept().setText(value));
+                    observation.addComponent(component);
+                }
+            }
+        }
+    }
 }
 

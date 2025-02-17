@@ -134,6 +134,8 @@ public class RequestDTO {
 
     private Integer sortOrder;
 
+    private Date birthDate;
+
     public RequestDTO() {
     }
 

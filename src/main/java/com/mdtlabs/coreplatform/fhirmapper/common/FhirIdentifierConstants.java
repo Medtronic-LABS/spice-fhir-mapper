@@ -46,6 +46,10 @@ public class FhirIdentifierConstants {
     public static final String PHONE_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "phone");
     public static final String PHONE_CATEGORY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "phone-category");
     public static final String MODIFIED_DATE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "modified-time");
+    public static final String IMMUNIZATION = StringUtil.concatString(BASE_URL, "immunization");
+    public static final String EXTENSION_AGE_GROUP_TYPE = StringUtil.concatString(BASE_URL, "age-group-type");
+    public static final String EXTENSION_AGE_GROUP_VALUE = StringUtil.concatString(BASE_URL, "age-group-value");
+    public static final String EXTENSION_SCHEDULED_DATE = StringUtil.concatString(BASE_URL, "scheduled-date");
 
     //Extension URL
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");

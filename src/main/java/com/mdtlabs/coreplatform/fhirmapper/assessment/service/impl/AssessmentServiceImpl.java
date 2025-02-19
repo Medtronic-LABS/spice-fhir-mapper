@@ -18,6 +18,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CBSDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
@@ -980,6 +981,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createReferralTicketForTB(assessmentDTO, bundle);
                 }
                 break;
+            case Constants.CBS:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getCbs())) {
+                    assessmentDTO.setReferralTicketType(Constants.CBS);
+                    createCBS(assessmentDTO.getAssessmentDetails().getCbs(), assessmentDTO, bundle);
+                }
+                break;
             case Constants.OTHER_SYMPTOMS:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getOtherSymptoms())) {
                     checkAndCloseRmnchDetails(assessmentDTO, bundle);
@@ -995,6 +1002,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                     assessmentDTO.setReferralTicketVisitType(Constants.RMNCH_VISIT);
                     updatePregnancyDetails(assessmentDTO, bundle);
                     createANCObservation(assessmentDTO, bundle);
+                    if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getCbs())) {
+                        createCBS(assessmentDTO.getAssessmentDetails().getAnc().getCbs(), assessmentDTO, bundle);
+                    }
                     createSummary(assessmentDTO, bundle);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.TRUE);
                 }
@@ -1396,6 +1406,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         createDiarrhoea(assessmentDTO, bundle);
         createFever(assessmentDTO, iccmDto.getFever(), bundle);
         createCough(assessmentDTO, bundle);
+        if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getIccm().getCbs())) {
+            createCBS(assessmentDTO.getAssessmentDetails().getIccm().getCbs(), assessmentDTO, bundle);
+        }
     }
 
     /**
@@ -1750,6 +1763,30 @@ public class AssessmentServiceImpl implements AssessmentService {
                 assessmentDTO.getAssessmentDetails().getTb().getHasWeightLoss(),
                 assessmentDTO.getAssessmentType(),
                 bundle);
+    }
+
+    /**
+     * Create Observation For CBS
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle Object
+     */
+    private void createCBS(CBSDTO cbsdto, AssessmentDTO assessmentDTO, Bundle bundle) {
+        if (!Objects.isNull(cbsdto.getBirth())) {
+            fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(), Constants.BIRTH, Constants.CBS,
+                    assessmentDTO.getAssessmentDetails().getCbs().getBirth(),
+                    bundle);
+        }
+        if (!Objects.isNull(cbsdto.getNotifiableConditions())) {
+            Observation observation = fhirAssessmentMapper.createSignsObservation(
+                    cbsdto.getNotifiableConditions(),
+                    assessmentDTO.getEncounter(), Constants.CBS_SIGNS,
+                    null);
+            if (!Objects.isNull(observation)) {
+                fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                        assessmentDTO.getEncounter().getProvenance());
+            }
+        }
     }
 
     /**

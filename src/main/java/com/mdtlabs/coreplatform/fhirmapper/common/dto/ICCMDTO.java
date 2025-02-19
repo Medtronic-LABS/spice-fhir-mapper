@@ -25,4 +25,6 @@ public class ICCMDTO {
 
     private CoughDTO cough;
 
+    private CBSDTO cbs;
+
 }

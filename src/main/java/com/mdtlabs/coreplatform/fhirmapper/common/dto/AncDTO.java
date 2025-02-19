@@ -51,4 +51,6 @@ public class AncDTO {
 
     private Boolean deathOfMother;
 
+    private CBSDTO cbs;
+
 }

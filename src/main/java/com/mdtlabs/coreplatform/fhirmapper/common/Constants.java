@@ -98,7 +98,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ORS = "ORS";
     public static final String JELLY_WATER = "JellyWater";
     public static final String SSS = "sss";
-
+    public static final String BIRTH = "birth";
+    public static final String CBS_SIGNS = "cbs_signs";
     //Fever
     public static final String RDT_TEST = "RDTTest";
     public static final String ACT = "ACT";
@@ -445,6 +446,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String WEIGHT_LOSS = "weightLoss";
     public static final String FHIR_HISTORY_ID_REGEX = "/_history";
     public static final String TB = "TB";
+    public static final String CBS = "CBS";
     public static final Map<String, List<FhirCodeDTO>> CODES = new HashMap<>();
     public static final String CLINIC = "Clinic";
     public static final String LOINC_URL = "http://loinc.org";

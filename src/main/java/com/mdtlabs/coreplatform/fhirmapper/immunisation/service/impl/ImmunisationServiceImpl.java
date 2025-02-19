@@ -320,9 +320,9 @@ public class ImmunisationServiceImpl implements ImmunisationService {
     public List<ImmunisationDTO> getImmunisation(RequestDTO requestDTO) {
         List<ImmunisationDTO> immunisationList = new ArrayList<>();
 
-        if (Objects.nonNull(requestDTO.getPatientId()) && Objects.nonNull(requestDTO.getBirthDate())) {
+        if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.nonNull(requestDTO.getBirthDate())) {
             Bundle immunisationBundle = restApiUtil.getBatchRequest(
-                    String.format(Constants.IMMUNIZATION_BY_PATIENT_REFERENCE, requestDTO.getPatientId()));
+                    String.format(Constants.IMMUNIZATION_BY_PATIENT_REFERENCE, requestDTO.getPatientReference()));
 
             if (Objects.nonNull(immunisationBundle.getEntry())) {
                 for (Bundle.BundleEntryComponent entry : immunisationBundle.getEntry()) {
@@ -412,7 +412,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      */
     @Override
     public Map<String, String> createImmunisationSummary(ImmunisationSummaryDTO request) {
-        if (Objects.isNull(request.getEncounterId()) || Objects.isNull(request.getPatientId())
+        if (Objects.isNull(request.getEncounterId()) || Objects.isNull(request.getPatientReference())
                 || Objects.isNull(request.getNextVaccinationDate())) {
             throw new DataNotAcceptableException(1018);
         }
@@ -425,7 +425,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         updateObservation(request, bundle, provenanceDTO);
         restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
         response.put(Constants.KEY_ENCOUNTER_ID, request.getEncounterId());
-        response.put(Constants.KEY_PATIENT_REFERENCE, request.getPatientId());
+        response.put(Constants.KEY_PATIENT_REFERENCE, request.getPatientReference());
         return response;
     }
 
@@ -447,7 +447,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
                 .setValue(Constants.MEDICAL_REVIEW));
         serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
         serviceRequest.setSubject(new Reference(StringUtil.concatString(Constants.PATIENT,
-                Constants.FORWARD_SLASH, request.getPatientId())));
+                Constants.FORWARD_SLASH, request.getPatientReference())));
         serviceRequest.setEncounter(new Reference(StringUtil.concatString(Constants.FHIR_RESOURCE_ENCOUNTER,
                 Constants.FORWARD_SLASH, request.getEncounterId())));
         serviceRequest.setOccurrence(new DateTimeType(request.getNextVaccinationDate()));
@@ -485,7 +485,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         fhirAssessmentMapper.createObservationComponent(request.getNextVaccinationDate(),
                 Constants.KEY_NEXT_VACCINATION_DATE, observation.getComponent());
         fhirUtils.setBundle(Constants.OBSERVATION.concat(Constants.FORWARD_SLASH)
-                        .concat(observation.getId()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
+                        .concat(observation.getIdPart()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
                 observation, bundle, provenanceDTO);
     }
 
@@ -533,7 +533,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      * @param summaryDTO  - Summary dto
      */
     private void extractReferences(Observation observation, ImmunisationSummaryDTO summaryDTO) {
-        summaryDTO.setPatientId(observation.getSubject().getReference());
+        summaryDTO.setPatientReference(observation.getSubject().getReference());
         summaryDTO.setMemberId(observation.getPerformerFirstRep().getReference());
         summaryDTO.setEncounterId(observation.getEncounter().getReference());
     }

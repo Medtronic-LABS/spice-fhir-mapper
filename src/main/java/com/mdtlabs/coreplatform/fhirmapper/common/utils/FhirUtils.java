@@ -477,7 +477,7 @@ public class FhirUtils {
         if (Objects.isNull(valuesMap) || valuesMap.isEmpty()) {
             spiceServiceApiInterface.setMetaData(CommonUtil.getAuthToken(), CommonUtil.getClient());
         }
-        if (Objects.nonNull(valuesMap) && !valuesMap.isEmpty() &&
+        if (Objects.nonNull(valuesMap) && !valuesMap.isEmpty() && Objects.nonNull(codeDetails) &&
                 Objects.nonNull(valuesMap.get(codeDetails.getFormName()))) {
             for (MetaDataDTO metaDataDTO : valuesMap.get(codeDetails.getFormName())) {
                 if (key.equals(metaDataDTO.getValue())) {

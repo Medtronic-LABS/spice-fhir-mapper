@@ -195,7 +195,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation weightObservation = createWeightObservation(request, encounter, organization);
         Observation bmiObservation = createBmiObservation(request, encounter, organization);
         Observation suicideScreener = createSuicideObservation(request, encounter, organization);
-        Observation symptomObservation = createSymptomObservation(request.getGlucoseLog(), encounter);
+        Observation symptomObservation = createSymptomObservation(request.getGlucoseLog(), encounter, Constants.DIABETES);
         Observation substanceAbuse = createSubstanceAbuseObservation(request, encounter, organization);
         Observation regularSmoker = createRegularSmokerObservation(request, encounter, organization);
         Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization, relatedPerson,
@@ -295,10 +295,10 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @param encounter     the encounter associated with the observation
      * @return an Observation object representing the symptom observation created
      */
-    private Observation createSymptomObservation(GlucoseLogDTO glucoseLogDTO, Encounter encounter) {
+    private Observation createSymptomObservation(GlucoseLogDTO glucoseLogDTO, Encounter encounter, String type) {
         Observation observation =  null;
         if (Objects.nonNull(glucoseLogDTO.getDiabetes())) {
-            observation = symptomConverter.createSymptomObservation(glucoseLogDTO, glucoseLogDTO.getBgTakenOn());
+            observation = symptomConverter.createSymptomObservation(glucoseLogDTO, glucoseLogDTO.getBgTakenOn(), type);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.SYMPTOM);
         }

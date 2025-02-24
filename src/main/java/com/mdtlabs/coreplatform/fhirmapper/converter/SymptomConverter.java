@@ -52,10 +52,12 @@ public class SymptomConverter {
      * @param symptoms List of patient symptoms.
      * @return The FHIR Observation entity representing.
      */
-    public Observation createSymptomObservation(List<SymptomDTO> symptoms, Date recorderDate) {
+    public Observation createSymptomObservation(List<SymptomDTO> symptoms, Date recorderDate, String type) {
         Observation symptomObservation = new Observation();
-        symptomObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(Constants.OBSERVATION_PATIENT_SYMPTOM);
+        if (Objects.nonNull(type)) {
+            symptomObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                    .setValue(Constants.OBSERVATION_PATIENT_SYMPTOM.concat(type));
+        }
         DateTimeType effectiveDateTime;
         if (Objects.nonNull(recorderDate)) {
             effectiveDateTime = new DateTimeType(recorderDate);
@@ -63,16 +65,18 @@ public class SymptomConverter {
             effectiveDateTime = new DateTimeType(new Date());
         }
         for (SymptomDTO symptomDTO : symptoms) {
-            Observation.ObservationComponentComponent symptomComponent =
-                    new Observation.ObservationComponentComponent();
-            symptomComponent.setCode(fhirUtils.setCodes(symptomDTO.getValue()));
-            if (MetaCodeConstants.OTHER_KEY.equals(symptomDTO.getValue())) {
-                symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.OTHER_KEY));
-                if (Objects.nonNull(symptomDTO.getOtherSymptom())) {
-                    symptomComponent.setValue(new StringType(symptomDTO.getOtherSymptom()));
+            if (Objects.nonNull(type) && type.equals(symptomDTO.getType())) {
+                Observation.ObservationComponentComponent symptomComponent =
+                        new Observation.ObservationComponentComponent();
+                symptomComponent.setCode(fhirUtils.setCodes(symptomDTO.getValue()));
+                if (MetaCodeConstants.OTHER_KEY.equals(symptomDTO.getValue())) {
+                    symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.OTHER_KEY));
+                    if (Objects.nonNull(symptomDTO.getOtherSymptom())) {
+                        symptomComponent.setValue(new StringType(symptomDTO.getOtherSymptom()));
+                    }
                 }
+                symptomObservation.addComponent(symptomComponent);
             }
-            symptomObservation.addComponent(symptomComponent);
         }
         symptomObservation.setEffective(effectiveDateTime);
         return symptomObservation;
@@ -92,11 +96,13 @@ public class SymptomConverter {
      * @param recorderDate the date when the observation is recorded
      * @return an Observation object representing the recorded symptom
      */
-    public Observation createSymptomObservation(GlucoseLogDTO glucoseLogDTO, Date recorderDate) {
+    public Observation createSymptomObservation(GlucoseLogDTO glucoseLogDTO, Date recorderDate, String type) {
         List<DiabetesDTO> symptoms = glucoseLogDTO.getDiabetes();
         Observation symptomObservation = new Observation();
-        symptomObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
-                .setValue(Constants.OBSERVATION_PATIENT_SYMPTOM);
+        if (Objects.nonNull(type)) {
+            symptomObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                    .setValue(Constants.OBSERVATION_PATIENT_SYMPTOM.concat(type));
+        }
         DateTimeType effectiveDateTime;
         if (Objects.nonNull(recorderDate)) {
             effectiveDateTime = new DateTimeType(recorderDate);
@@ -135,8 +141,12 @@ public class SymptomConverter {
         for (Bundle.BundleEntryComponent bundleEntryComponent : bundle.getEntry()) {
             Observation observation = ((Observation) bundleEntryComponent.getResource());
             for (Observation.ObservationComponentComponent observationComponent : observation.getComponent()) {
-                String text = getSymptomText(observationComponent.getCode().getText(), isBpLog ?
-                        Constants.HYPERTENSION : Constants.DIABETES);
+                String text =
+                        observation.getIdentifier().stream().anyMatch(
+                                identifier -> Constants.OBSERVATION_PATIENT_SYMPTOM.equals(identifier.getValue()))
+                                ? getSymptomText(observationComponent.getCode().getText(), isBpLog ?
+                                Constants.HYPERTENSION : Constants.DIABETES)
+                                : fhirUtils.getText(observationComponent.getCode().getText());
                 if (Objects.nonNull(text)) {
                     symptoms.add(text);
                 }

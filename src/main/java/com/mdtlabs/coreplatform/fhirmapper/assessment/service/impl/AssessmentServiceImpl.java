@@ -303,7 +303,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation pregnancyObservation = createPregnancyObservation(assessmentDTO, encounter);
         Observation suicideScreener = createSuicideObservation(assessmentDTO, encounter);
         Observation substanceAbuse = createSubstanceAbuseObservation(assessmentDTO, encounter);
-        Observation symptomObservation = createSymptomObservation(assessmentDTO, encounter);
+        Observation bpSymptomObservation = createSymptomObservation(assessmentDTO, encounter, Constants.HYPERTENSION);
+        Observation bgSymptomObservation = createSymptomObservation(assessmentDTO, encounter, Constants.DIABETES);
         Observation complianceObservation = createComplianceObservation(assessmentDTO, encounter);
         Observation temperatureObservation = createTemperatureObservation(assessmentDTO, encounter);
         Map<String, QuestionnaireResponse> questionnaireResponses = mentalHealthService.createQuestionnaireResponse(assessmentDTO,
@@ -331,7 +332,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, pregnancyObservation, FhirConstants.PREGNANCY_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
-        setObservationDetails(bundle, symptomObservation, FhirConstants.SYMPTOM_IDENTIFIER_URL,
+        setObservationDetails(bundle, bpSymptomObservation, FhirConstants.SYMPTOM_IDENTIFIER_URL.concat(Constants.HYPERTENSION),
+                assessmentDTO, patient, relatedPerson, provenanceDTO);
+        setObservationDetails(bundle, bgSymptomObservation,
+                FhirConstants.SYMPTOM_IDENTIFIER_URL.concat(Constants.DIABETES),
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, complianceObservation, FhirConstants.COMPLIANCE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
@@ -616,10 +620,13 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param encounter     The FHIR Encounter entity
      * @return {@link Observation} Converted FHIR Observation entity.
      */
-    private Observation createSymptomObservation(AssessmentDTO assessmentDTO, Encounter encounter) {
+    private Observation createSymptomObservation(AssessmentDTO assessmentDTO, Encounter encounter, String type) {
         Observation observation =  null;
-        if (Objects.nonNull(assessmentDTO.getNcdSymptoms())) {
-            observation = symptomConverter.createSymptomObservation(assessmentDTO.getNcdSymptoms(), assessmentDTO.getAssessmentTakenOn());
+        if (Objects.nonNull(assessmentDTO.getNcdSymptoms())
+                && !assessmentDTO.getNcdSymptoms().isEmpty()
+                && assessmentDTO.getNcdSymptoms().stream().anyMatch(symptomDTO -> type.equals(symptomDTO.getType()))) {
+            observation = symptomConverter.createSymptomObservation(assessmentDTO.getNcdSymptoms(),
+                    assessmentDTO.getAssessmentTakenOn(), type);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.SYMPTOM);
         }

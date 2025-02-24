@@ -79,6 +79,7 @@ public class RestApiUtil {
      * @return A {@link Bundle} object containing the response from the FHIR server.
      */
     public Bundle getBatchRequest(String url) {
+        System.out.println("---------------------- url: " + url);
         HttpEntity<String> res = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, url), HttpMethod.GET, constructRequestEntityWithoutBundle(),
                 String.class);
         FhirContext ctx = FhirContext.forR4();
@@ -121,6 +122,7 @@ public class RestApiUtil {
         FhirContext fhirContext = FhirContext.forR4();
         IParser parser = fhirContext.newJsonParser();
         String bundleDto = parser.encodeResourceToString(bundle);
+        System.out.println("\nbundleDto:\n\t " + bundleDto);
         HttpHeaders headers = new HttpHeaders();
         headers.set(Constants.CLIENT, CommonUtil.getClient());
         headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());

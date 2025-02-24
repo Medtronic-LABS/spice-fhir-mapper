@@ -19,6 +19,7 @@ import org.mockito.quality.Strictness;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiabetesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
@@ -42,7 +43,7 @@ class SymptomConverterTest {
 
         // when
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
-        observation = symptomConverter.createSymptomObservation(symptomDTOList, new Date());
+        observation = symptomConverter.createSymptomObservation(symptomDTOList, new Date(), null);
         Assertions.assertNotNull(observation);
     }
 
@@ -54,7 +55,7 @@ class SymptomConverterTest {
 
         // when
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
-        observation = symptomConverter.createSymptomObservation(symptomDTOList, null);
+        observation = symptomConverter.createSymptomObservation(symptomDTOList, null, null);
         Assertions.assertNotNull(observation);
     }
 
@@ -89,7 +90,7 @@ class SymptomConverterTest {
         Date date = new Date();
 
         //then
-        Observation result = symptomConverter.createSymptomObservation(glucoseLogDTO, date);
+        Observation result = symptomConverter.createSymptomObservation(glucoseLogDTO, date, null);
         Assertions.assertNotNull(result);
     }
 

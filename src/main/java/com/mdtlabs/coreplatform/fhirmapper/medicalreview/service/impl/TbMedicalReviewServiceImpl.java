@@ -57,7 +57,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         Map<String, Double> responseMap = new HashMap<>();
         List<String> types = new ArrayList<>();
         types.add(Constants.HEIGHT);
-        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(types, requestDTO.getPatientReference());
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), types);
         if (basicDetails.getTotal() > Constants.ZERO) {
             Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
@@ -70,7 +70,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         Map<String, String> responseMap = new HashMap<>();
         List<String> types = new ArrayList<>();
         types.add(Constants.PATIENT_TYPE);
-        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(types, requestDTO.getPatientReference());
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), types);
         if (basicDetails.getTotal() > Constants.ZERO) {
             Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             responseMap.put(observation.getCode().getText(), observation.getValueStringType().getValue());
@@ -132,7 +132,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         Map<String, Double> responseMap = new HashMap<>();
         List<String> types = new ArrayList<>();
         types.add(Constants.BMI);
-        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(types, requestDTO.getPatientReference());
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), types);
         if (basicDetails.getTotal() > Constants.ZERO) {
             Observation observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());

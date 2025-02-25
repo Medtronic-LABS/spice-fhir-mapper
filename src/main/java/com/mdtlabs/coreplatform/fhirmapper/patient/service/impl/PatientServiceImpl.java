@@ -1061,7 +1061,9 @@ public class PatientServiceImpl implements PatientService {
                     : diseaseCondition.getDiseaseCondition();
             if (!patientConditions.containsKey(diseaseName)) {
                 Condition condition = new Condition();
-                condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL).setValue("diagnosis");
+                condition.addIdentifier()
+                        .setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL)
+                        .setValue(diseaseCondition.isSiteOfDisease() ? Constants.SITE_OF_DISEASE : "diagnosis");
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DISEASE_TYPE_URL).setValue(diagnosis.getType());
                 condition.setCategory(List.of(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCategory())));
                 condition.setCode(fhirUtils.createCodeableConcept(diseaseName));
@@ -1071,7 +1073,10 @@ public class PatientServiceImpl implements PatientService {
                 condition.setClinicalStatus(codeableConcept);
                 condition.setRecordedDate(new Date());
                 condition.setSubject(new Reference(patientId));
-
+                if (Objects.nonNull(diagnosis.getMemberId())) {
+                    condition.setAsserter(new Reference(
+                            String.format(FhirConstants.RELATED_PERSON_ID, diagnosis.getMemberId())));
+                }
                 String uuid = fhirUtils.getUniqueId();
                 String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
                 String url = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
@@ -1097,19 +1102,33 @@ public class PatientServiceImpl implements PatientService {
             return new ArrayList<>();
         }
         fhirUtils.initiateCodesMap();
-        Bundle bundle = restApiUtil.getBatchRequest(!Objects.isNull(request.getType()) ?
-                String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()) :
-                String.format(Constants.CONDITION_QUERY_WITHOUT_TYPE, request.getPatientReference()));
+        Bundle bundle;
+        if (!Objects.isNull(request.getType()) && request.getType().equals(Constants.TB)) {
+            bundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_FOR_TB, request.getPatientReference(), request.getType()));
+        } else {
+            bundle = restApiUtil.getBatchRequest(!Objects.isNull(request.getType()) ?
+                    String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()) :
+                    String.format(Constants.CONDITION_QUERY_WITHOUT_TYPE, request.getPatientReference()));
+        }
         List<DiagnosisDTO.DiseaseDTO> diseases = new ArrayList<>();
         Set<String> diseaseCategory = new HashSet<>();
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
                 DiseaseDTO diseaseDTO = fhirAssessmentMapper.mapToDiagnosis((Condition) resource.getResource(),
                         isMedicalReviewSummary, request.getType());
+                if (!Objects.isNull(request.getType()) && request.getType().equals(Constants.TB)) {
+                    Condition condition = (Condition) resource.getResource();
+                    condition.getIdentifier().forEach(condtionIdentifier -> {
+                        if (condtionIdentifier.getSystem().equals(FhirIdentifierConstants.CONDITION_SYSTEM_URL) && condtionIdentifier.getValue().equals(Constants.SITE_OF_DISEASE)) {
+                            diseaseDTO.setSiteOfDisease(Boolean.TRUE);
+                        }
+                    });
+                }
                 if (includeAllCategories || !diseaseCategory.contains(diseaseDTO.getDiseaseCategory())) {
                     diseaseCategory.add(diseaseDTO.getDiseaseCategory());
                     diseases.add(diseaseDTO);
                 }
+
             });
         }
         return diseases;
@@ -1122,7 +1141,8 @@ public class PatientServiceImpl implements PatientService {
      * @return Map<String, Condition>
      */
     private Map<String, Condition> getPatientConditions(String patientId, String type) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY, patientId, type));
+        Bundle bundle = Constants.TB.equals(type) ? restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_FOR_TB, patientId, type)) :
+                restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY, patientId, type));
         Map<String, Condition> patientConditions = new HashMap<>();
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {

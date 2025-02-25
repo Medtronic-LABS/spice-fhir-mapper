@@ -26,6 +26,8 @@ public class DiagnosisDTO {
 
     private String value;
 
+    private String memberId;
+
     @Data
     public static class DiseaseDTO {
 
@@ -41,5 +43,6 @@ public class DiagnosisDTO {
 
         private String type;
 
+        private boolean isSiteOfDisease;
     }
 }

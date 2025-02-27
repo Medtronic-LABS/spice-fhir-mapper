@@ -202,26 +202,24 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
             ResourceType resourceType = entry.getResource().getResourceType();
             if (ResourceType.Observation.equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
-                if (Constants.HAS_COUGH.equals(observation.getCode().getText())) {
-                    tbDTO.setHasCough(observation.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                }
-                if (Constants.COUGH_LASTED_THAN_2_WEEKS.equals(observation.getCode().getText())) {
-                    tbDTO.setHasCoughLastedLonger(observation.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                }
-                if (Constants.HAS_FEVER.equals(observation.getCode().getText())) {
-                    tbDTO.setHasFever(observation.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                }
-                if (Constants.HAS_NIGHT_SWEATS.equals(observation.getCode().getText())) {
-                    tbDTO.setHasNightSweats(observation.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                }
-                if (Constants.WEIGHT_LOSS.equals(observation.getCode().getText())) {
-                    tbDTO.setHasWeightLoss(observation.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                }
+                observation.getComponent().forEach(component -> {
+                    if (Constants.HAS_COUGH.equals(component.getCode().getText())) {
+                        tbDTO.setHasCough(
+                                Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
+                    } else if (Constants.COUGH_LASTED_THAN_2_WEEKS.equals(component.getCode().getText())) {
+                        tbDTO.setHasCoughLastedLonger(
+                                Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
+                    } else if (Constants.HAS_FEVER.equals(component.getCode().getText())) {
+                        tbDTO.setHasFever(
+                                Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
+                    } else if (Constants.HAS_NIGHT_SWEATS.equals(component.getCode().getText())) {
+                        tbDTO.setHasNightSweats(
+                                Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
+                    } else if (Constants.WEIGHT_LOSS.equals(component.getCode().getText())) {
+                        tbDTO.setHasWeightLoss(
+                                Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
+                    }
+                });
             }
         });
         return tbDTO;

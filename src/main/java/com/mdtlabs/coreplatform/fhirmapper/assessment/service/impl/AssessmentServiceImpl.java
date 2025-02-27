@@ -1754,28 +1754,27 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle Object
      */
     private void createTB(AssessmentDTO assessmentDTO, Bundle bundle) {
-        fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(), Constants.HAS_COUGH,
-                assessmentDTO.getAssessmentDetails().getTb().getHasCough(),
-                assessmentDTO.getAssessmentType(),
-                bundle);
-        fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(),
+        Observation tbObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
+                Constants.TB, Constants.TB);
+        List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasCough(),
+                Constants.HAS_COUGH,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasCoughLastedLonger(),
                 Constants.COUGH_LASTED_THAN_2_WEEKS,
-                assessmentDTO.getAssessmentDetails().getTb().getHasCoughLastedLonger(),
-                assessmentDTO.getAssessmentType(),
-                bundle);
-        fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(), Constants.HAS_NIGHT_SWEATS,
-                assessmentDTO.getAssessmentDetails().getTb().getHasNightSweats(),
-                assessmentDTO.getAssessmentType(),
-                bundle);
-        fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(), Constants.HAS_FEVER,
-                assessmentDTO.getAssessmentDetails().getTb().getHasFever(),
-                assessmentDTO.getAssessmentType(),
-                bundle);
-        fhirAssessmentMapper.createObservation(assessmentDTO.getEncounter(),
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasNightSweats(),
+                Constants.HAS_NIGHT_SWEATS,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasFever(),
+                Constants.HAS_FEVER,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasWeightLoss(),
                 Constants.WEIGHT_LOSS,
-                assessmentDTO.getAssessmentDetails().getTb().getHasWeightLoss(),
-                assessmentDTO.getAssessmentType(),
-                bundle);
+                componentComponents);
+        tbObservation.setComponent(componentComponents);
+        fhirAssessmentMapper.addObservationToBundle(tbObservation, bundle,
+                assessmentDTO.getEncounter().getProvenance());
     }
 
     /**

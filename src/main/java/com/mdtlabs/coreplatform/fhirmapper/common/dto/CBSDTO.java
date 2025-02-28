@@ -20,4 +20,6 @@ public class CBSDTO {
 
     private String birth;
 
+    private String otherNotes;
+
 }

@@ -502,7 +502,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_TOTAL_PARAMS = "ServiceRequest?priority=urgent&_elements=subject" +
             "&_count=99999&requisition=%s&subject.active=true";
     public static final String PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER = "Provenance?agent=%s&agent-role:text=POST&recorded=ge%s&recorded=le%s&_include=Provenance:target:RelatedPerson&_include=Provenance:target:Encounter&_include=Provenance:target:Observation&_include=Provenance:target:MedicationDispense&_count=999999";
-    public static final String PROVENANCE_INCLUDES_DIAGNOSTIC_REPORT = "Provenance?agent=%s&agent-role:text=PUT&recorded=ge%s&recorded=le%s&_include=Provenance:target:DiagnosticReport&_count=999999";
+    public static final String PROVENANCE_INCLUDES_DIAGNOSTIC_REPORT = "Provenance?agent=%s&agent-role:text=PUT&recorded=ge%s&recorded=le%s&_include=Provenance:target:DiagnosticReport&_include=Provenance:target:Observation&_count=999999";
     public static final String PREGNANT_SEARCH_PARAM = "&subject.pregnancy-extension-search=NO,NA";
     public static final String PREGNANT_PATIENT_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&pregnancy-extension-search=YES";
     public static final String PREGNANT_TOTAL_PARAMS = "RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true";

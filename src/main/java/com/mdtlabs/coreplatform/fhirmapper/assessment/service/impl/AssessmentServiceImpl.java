@@ -1569,7 +1569,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             Observation observation = fhirAssessmentMapper.createSignsObservation(
                     iccmDto.getDiarrhoea().getCbs().getNotifiableConditions(),
                     assessmentDTO.getEncounter(), Constants.CBS_SIGNS,
-                    iccmDto.getDiarrhoea().getCbs().getOtherNotes());
+                    iccmDto.getDiarrhoea().getCbs().getOtherNotifiableConditions());
             if (!Objects.isNull(observation)) {
                 String cbsSignReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
                         assessmentDTO.getEncounter().getProvenance());
@@ -1708,7 +1708,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             Observation observation = fhirAssessmentMapper.createSignsObservation(
                     feverDTO.getCbs().getNotifiableConditions(),
                     assessmentDTO.getEncounter(), Constants.CBS_SIGNS,
-                    feverDTO.getCbs().getOtherNotes());
+                    feverDTO.getCbs().getOtherNotifiableConditions());
             if (!Objects.isNull(observation)) {
                 String cbsSignReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
                         assessmentDTO.getEncounter().getProvenance());
@@ -1825,7 +1825,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             Observation observation = fhirAssessmentMapper.createSignsObservation(
                     cbsdto.getNotifiableConditions(),
                     assessmentDTO.getEncounter(), Constants.CBS_SIGNS,
-                    cbsdto.getOtherNotes());
+                    cbsdto.getOtherNotifiableConditions());
             if (!Objects.isNull(observation)) {
                 String cbsSignReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
                         assessmentDTO.getEncounter().getProvenance());

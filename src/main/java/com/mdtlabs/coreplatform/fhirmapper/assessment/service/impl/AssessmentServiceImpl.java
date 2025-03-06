@@ -1195,7 +1195,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 patientService.updateReferralTicketByMemberId(requestDTO, bundle);
             }
         } else if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            assessmentDTO.getEncounter().getProvenance().setModifiedDate(assessmentDTO.getAssessmentDetails().getTb().getDateOfOnset());
+            assessmentDTO.getEncounter().getProvenance().setModifiedDate(assessmentDTO.getAssessmentDetails()
+                    .getTb().getTbScreening().getDateOfOnset());
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         }
     }
@@ -1782,19 +1783,19 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation tbObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.TB, Constants.TB);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasCough(),
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getTbScreening().getHasCough(),
                 Constants.HAS_COUGH,
                 componentComponents);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasCoughLastedLonger(),
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getTbScreening().getHasCoughLastedLonger(),
                 Constants.COUGH_LASTED_THAN_2_WEEKS,
                 componentComponents);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasNightSweats(),
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getTbScreening().getHasNightSweats(),
                 Constants.HAS_NIGHT_SWEATS,
                 componentComponents);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasFever(),
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getTbScreening().getHasFever(),
                 Constants.HAS_FEVER,
                 componentComponents);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getHasWeightLoss(),
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getTbScreening().getHasWeightLoss(),
                 Constants.WEIGHT_LOSS,
                 componentComponents);
         tbObservation.setComponent(componentComponents);

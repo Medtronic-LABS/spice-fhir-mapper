@@ -1065,6 +1065,7 @@ public class PatientServiceImpl implements PatientService {
                         .setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL)
                         .setValue(diseaseCondition.isSiteOfDisease() ? Constants.SITE_OF_DISEASE : "diagnosis");
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DISEASE_TYPE_URL).setValue(diagnosis.getType());
+                condition.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(diagnosis.getVillageId());
                 condition.setCategory(List.of(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCategory())));
                 condition.setCode(fhirUtils.createCodeableConcept(diseaseName));
                 CodeableConcept codeableConcept = new CodeableConcept();

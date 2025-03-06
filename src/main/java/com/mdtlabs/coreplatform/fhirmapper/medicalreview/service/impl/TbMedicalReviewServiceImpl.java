@@ -198,27 +198,29 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
     private TbDTO getTBLatestAssessmentDetails(String id) {
         Bundle bundle = fhirAssessmentMapper.getEncounterDetails(id, Boolean.TRUE);
         TbDTO tbDTO = new TbDTO();
+        TBScreeningDTO screening = new TBScreeningDTO();
         bundle.getEntry().forEach(entry -> {
             ResourceType resourceType = entry.getResource().getResourceType();
             if (ResourceType.Observation.equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
                 observation.getComponent().forEach(component -> {
                     if (Constants.HAS_COUGH.equals(component.getCode().getText())) {
-                        tbDTO.setHasCough(
+                        screening.setHasCough(
                                 Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
                     } else if (Constants.COUGH_LASTED_THAN_2_WEEKS.equals(component.getCode().getText())) {
-                        tbDTO.setHasCoughLastedLonger(
+                        screening.setHasCoughLastedLonger(
                                 Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
                     } else if (Constants.HAS_FEVER.equals(component.getCode().getText())) {
-                        tbDTO.setHasFever(
+                        screening.setHasFever(
                                 Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
                     } else if (Constants.HAS_NIGHT_SWEATS.equals(component.getCode().getText())) {
-                        tbDTO.setHasNightSweats(
+                        screening.setHasNightSweats(
                                 Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
                     } else if (Constants.WEIGHT_LOSS.equals(component.getCode().getText())) {
-                        tbDTO.setHasWeightLoss(
+                        screening.setHasWeightLoss(
                                 Constants.YES.equalsIgnoreCase(component.getValueCodeableConcept().getText()));
                     }
+                    tbDTO.setTbScreening(screening);
                 });
             }
         });

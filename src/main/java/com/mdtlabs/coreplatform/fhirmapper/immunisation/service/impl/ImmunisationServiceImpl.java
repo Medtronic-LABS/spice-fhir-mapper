@@ -412,8 +412,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      */
     @Override
     public Map<String, String> createImmunisationSummary(ImmunisationSummaryDTO request) {
-        if (Objects.isNull(request.getEncounterId()) || Objects.isNull(request.getPatientReference())
-                || Objects.isNull(request.getNextVaccinationDate())) {
+        if (Objects.isNull(request.getEncounterId()) || Objects.isNull(request.getPatientReference())) {
             throw new DataNotAcceptableException(1018);
         }
         Map<String, String> response = new HashMap<>();
@@ -422,7 +421,9 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         //Service Request
         createServiceRequest(request, bundle, provenanceDTO);
         //Observation
-        updateObservation(request, bundle, provenanceDTO);
+        if (Objects.nonNull(request.getNextVaccinationDate())) {
+            updateObservation(request, bundle, provenanceDTO);
+        }
         restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
         response.put(Constants.KEY_ENCOUNTER_ID, request.getEncounterId());
         response.put(Constants.KEY_PATIENT_REFERENCE, request.getPatientReference());

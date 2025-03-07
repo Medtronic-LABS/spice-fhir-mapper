@@ -20,6 +20,8 @@ public class AssessmentDetailsDTO {
 
     private AncDTO anc;
 
+    private FamilyPlanningDTO familyPlanning;
+
     private PncMotherDTO pncMother;
 
     private PncNeonatalDTO pncNeonatal;

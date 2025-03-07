@@ -867,6 +867,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MENTAL_HEALTH_STATUS = "Mental Health Status";
     public static final String OFFLINE_ASSESSMENT = "offline_assessment";
     public static final String OBSERVATION_ID = "ObservationId";
+    public static final String FAMILY_PLANNING = "FAMILY_PLANNING";
+    public static final String IS_USING_FAMILY_PLANNING_METHOD = "isUsingFamilyPlanningMethod";
+    public static final String HAS_SIDE_EFFECTS = "hasSideEffects";
+    public static final String NEEDS_OTHER_FAMILY_PLANNING_METHOD = "needsOtherFamilyPlanningMethod";
+    public static final String FAMILY_PLANNING_METHOD = "familyPlanningMethod";
+    public static final String SIDE_EFFECTS_DESCRIPTION = "sideEffectsDescription";
+    public static final String CONDOMS_STATUS = "condomsStatus";
+    public static final String CONTRACEPTIVE_STATUS = "contraceptiveStatus";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");

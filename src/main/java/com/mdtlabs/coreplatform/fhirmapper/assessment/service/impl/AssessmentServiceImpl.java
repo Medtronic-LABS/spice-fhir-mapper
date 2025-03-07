@@ -10,35 +10,6 @@ import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentTreatmentPlanDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.CBSDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
-import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
-
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CarePlan;
@@ -70,29 +41,56 @@ import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
-import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentTreatmentPlanDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CBSDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.ComplianceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
@@ -981,6 +979,15 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createReferralTicketForTB(assessmentDTO, bundle);
                 }
                 break;
+            case Constants.FAMILY_PLANNING:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getFamilyPlanning())) {
+                    checkAndCloseRmnchDetails(assessmentDTO, bundle);
+                    createFamilyPlanning(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.FAMILY_PLANNING);
+                    createReferralTicketForFamilyPlanning(assessmentDTO, bundle);
+                }
+                break;
             case Constants.CBS:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getCbs())) {
                     assessmentDTO.setReferralTicketType(Constants.CBS);
@@ -1077,6 +1084,66 @@ public class AssessmentServiceImpl implements AssessmentService {
                 }
                 break;
         }
+    }
+
+    /**
+     * Create Service Request for the family planning
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        FHIR bundle Object
+     */
+    private void createReferralTicketForFamilyPlanning(AssessmentDTO assessmentDTO, Bundle bundle) {
+        if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
+            RequestDTO requestDTO = getRequestDto(assessmentDTO, Constants.FAMILY_PLANNING, Constants.MEDICAL_REVIEW,
+                    List.of(Constants.ACTIVE), Constants.RECOVERED);
+            requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
+            requestDTO.setClosedReason(Constants.RECOVERED);
+            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            if (Objects.nonNull(assessmentDTO.getFollowUp()) &&
+                    assessmentDTO.getFollowUp().getEncounterType().equals(assessmentDTO.getReferralTicketType())) {
+                requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(), Constants.ASSESSMENT,
+                        null, Constants.RECOVERED);
+                requestDTO.setClosedReason(Constants.RECOVERED);
+                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+                requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(),
+                        Constants.MEDICAL_REVIEW, List.of(Constants.ACTIVE), Constants.RECOVERED);
+                requestDTO.setClosedReason(Constants.RECOVERED);
+                requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
+                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            }
+        }
+    }
+
+    /**
+     * Create Observation For Family Planning
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle Object
+     */
+    private void createFamilyPlanning(AssessmentDTO assessmentDTO, Bundle bundle) {
+        Observation familyPlanningObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
+                Constants.FAMILY_PLANNING, Constants.FAMILY_PLANNING);
+        List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getIsUsingFamilyPlanningMethod(),
+                Constants.IS_USING_FAMILY_PLANNING_METHOD,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getFamilyPlanningMethod(),
+                Constants.FAMILY_PLANNING_METHOD, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getHasSideEffects(),
+                Constants.HAS_SIDE_EFFECTS,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getSideEffectsDescription(),
+                Constants.SIDE_EFFECTS_DESCRIPTION, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getNeedsOtherFamilyPlanningMethod(),
+                Constants.NEEDS_OTHER_FAMILY_PLANNING_METHOD,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getCondomsStatus(),
+                Constants.CONDOMS_STATUS, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getContraceptiveStatus(),
+                Constants.CONTRACEPTIVE_STATUS, componentComponents);
+        familyPlanningObservation.setComponent(componentComponents);
+        fhirAssessmentMapper.addObservationToBundle(familyPlanningObservation, bundle,
+                assessmentDTO.getEncounter().getProvenance());
     }
 
     /**

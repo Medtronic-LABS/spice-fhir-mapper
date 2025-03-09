@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.apiinterface;
 
 import java.util.List;
+import java.util.Set;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
  * Interface for spice-service communication.
@@ -55,4 +58,36 @@ public interface SpiceServiceApiInterface {
             @RequestHeader("client") String client, @RequestBody HouseholdMemberDTO householdMemberDTO)
             throws FeignException;
 
+    /**
+     * Creates a patient overall status in patient detaols
+     *
+     * @param token auth token
+     * @param client auth client
+     * @param referralDetailsDTO ReferralDetailsDTO DTO
+     */
+    @PostMapping("/patient/overall-status/create")
+    void createPatientStatus(@RequestHeader("Authorization") String token,
+                                    @RequestHeader("client") String client, @RequestBody ReferralDetailsDTO referralDetailsDTO);
+
+    /**
+     * update a patient overall status in patient detaols
+     *
+     * @param token auth token
+     * @param client auth client
+     * @param referralDetailsDTO ReferralDetailsDTO DTO
+     */
+    @PostMapping("/patient/overall-status/update")
+    void updatePatientStatus(@RequestHeader("Authorization") String token,
+                             @RequestHeader("client") String client, @RequestBody ReferralDetailsDTO referralDetailsDTO);
+
+    /**
+     * fetch a patient overall status in patient detaols
+     *
+     * @param token auth token
+     * @param client auth client
+     * @param requestDTO RequestDTO
+     */
+    @PostMapping("/patient/overall-status")
+    Set<String> getPatientOverallStatus(@RequestHeader("Authorization") String token,
+                                        @RequestHeader("client") String client, @RequestBody RequestDTO requestDTO);
 }

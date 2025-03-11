@@ -1155,6 +1155,38 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Creates an Observation object related to family planning methods for a given encounter.
+     *
+     * @param familyPlanningMethods A list of strings representing different family planning methods.
+     * @param encounterDetailsDTO  The encounter details including information such as patient reference, member ID, and encounter ID.
+     * @param identifier A unique identifier for the observation.
+     * @return An Observation object populated with the relevant data, or null if no family planning methods are provided.
+     */
+    public Observation createFamilyPlanningMethodObservation(List<String> familyPlanningMethods, EncounterDetailsDTO encounterDetailsDTO,
+                                              String identifier) {
+        if (Objects.isNull(familyPlanningMethods) || familyPlanningMethods.isEmpty()) {
+            return null;
+        }
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
+        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
+        observation.setCode(fhirUtils.setCodes(identifier));
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
+            observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
+        }
+        if (!Objects.isNull(encounterDetailsDTO.getMemberId())) {
+            observation.addPerformer(new Reference(
+                    StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
+                            encounterDetailsDTO.getMemberId())));
+        }
+        familyPlanningMethods.forEach(sign -> {
+            createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
+        });
+        return observation;
+    }
+
+    /**
      * Creates an Observation for the APGAR score at one minute.
      *
      * @param apgarScoreDTO       List of APGARScoreDTO objects containing the APGAR score components.

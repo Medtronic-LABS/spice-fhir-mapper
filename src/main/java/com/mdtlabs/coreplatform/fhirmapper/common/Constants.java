@@ -875,6 +875,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SIDE_EFFECTS_DESCRIPTION = "sideEffectsDescription";
     public static final String CONDOMS_STATUS = "condomsStatus";
     public static final String CONTRACEPTIVE_STATUS = "contraceptiveStatus";
+    public static final String IS_FAMILY_DH_DIAGNOSED = "isFamilyDHDiagnosed";
+    public static final String IS_ALCOHOLIC = "isAlcoholic";
+    public static final String WAIST_CIRCUMFERENCE = "waistCircumference";
+    public static final String IS_SMOKER = "isSmoker";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");

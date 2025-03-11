@@ -1300,6 +1300,10 @@ public class ScreeningServiceImpl implements ScreeningService {
                             Constants.PSYCHOLOGY_ASSESSMENT.equals(identifier.getValue())) {
                         notesCount.addAndGet(1);
                     }
+                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
+                        lifestyleCount.addAndGet(1);
+                    }
                 });
             });
 

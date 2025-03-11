@@ -649,7 +649,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_ENCOUNTER_BY_ID_QUERY = "Encounter?_id=%s";
     public static final String INCLUDE_PATIENT_ORGANIZATION = "&_include=Patient:organization";
     public static final String IMMUNIZATION_REPORT_QUERY = "Immunization?_id=%s";
-    public static final String IMMUNIZATION_BY_PATIENT_REFERENCE = "Immunization?patient=Patient/%s";
+    public static final String IMMUNIZATION_BY_PATIENT_REFERENCE = "Immunization?patient=Patient/%s&_count=99";
     public static final String GET_IMMUNIZATION_BY_ENCOUNTER_ID = "Immunization?encounter=%s";
     public static final String GET_OBSERVATION_BY_ENCOUNTER_ID = "Observation?encounter=Encounter/%s";
 

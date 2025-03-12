@@ -549,6 +549,21 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
+     * Retrieves a household members by their IDs.
+     * <p>
+     * Given a household member IDs, this method retrieves the corresponding household member object.
+     * It utilizes the {@link HouseholdService} to fetch the household member data from the database.
+     * </p>
+     *
+     * @param memberIds The IDs of the household member to retrieve.
+     * @return The list of HouseholdMemberDTO object corresponding to the given ID.
+     */
+    public List<HouseholdMemberDTO> getHouseHoldByMemberIds(List<String> memberIds) {
+        Bundle memberBundle = getHouseholdMemberByIds(memberIds);
+        return fhirMapper.toHouseholdMembers(memberBundle);
+    }
+
+    /**
      * Get Household by id
      *
      * @param groupIds household ids

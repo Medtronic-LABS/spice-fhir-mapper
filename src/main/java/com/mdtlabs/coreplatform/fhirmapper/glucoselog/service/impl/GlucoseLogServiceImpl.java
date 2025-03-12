@@ -145,8 +145,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
             } else {
                 glucoseLogDTO = patientGlucoseLogs.getGlucoseLogList().getFirst();
             }
-            Bundle bundle = restApiUtil.getBatchRequest(
-                    constructGlucoseLogSymptomObservationUrl(glucoseLogDTO, patientGlucoseLogRequestData.getMemberId()));
+            Bundle bundle = restApiUtil.getBatchRequest(constructGlucoseLogSymptomObservationUrl(glucoseLogDTO));
             patientGlucoseLogs.setLatestGlucoseLog(setLatestGlucoseLog(patientGlucoseLogs.getGlucoseLogList(), glucoseLogDTO));
             patientGlucoseLogs.getLatestGlucoseLog().setSymptoms(symptomConverter.getSymptomListByBundle(bundle,
                     Boolean.FALSE));
@@ -212,7 +211,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      * @param glucoseLogDTO construct the latest symptom observation url.
      * @return the symptom observation url.
      */
-    private String constructGlucoseLogSymptomObservationUrl(GlucoseLogDTO glucoseLogDTO, String memberId) {
+    private String constructGlucoseLogSymptomObservationUrl(GlucoseLogDTO glucoseLogDTO) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
                 String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
@@ -220,9 +219,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                         Constants.COMMA,
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
                         Constants.OBSERVATION_PATIENT_SYMPTOM)),
-                Constants.AND, String.format(Constants.PERFORMER_PARAM, memberId),
-                Constants.AND, Constants.DATE_PARAM_ASC, Constants.AND,
-                String.format(Constants.COUNT_PARAM, Constants.ONE)
+                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, glucoseLogDTO.getEncounterId())
         );
         return url;
     }

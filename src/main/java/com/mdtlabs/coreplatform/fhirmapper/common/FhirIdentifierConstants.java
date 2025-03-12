@@ -102,4 +102,7 @@ public class FhirIdentifierConstants {
     public static final String META_CURRENT_MEDICATION_ID = StringUtil.concatString(BASE_URL, "current-medication-id");
 
     public static final String TB_IMR_SYSTEM_URL = StringUtil.concatString(BASE_URL, "tb-imr-status");
+
+    public static final String MEDICATION_GROUP_ID = StringUtil.concatString(BASE_URL, "medication-group-id");
+    public static final String PRESCRIBED_CATEGORY_URL = StringUtil.concatString(BASE_URL, "category-id");
 }

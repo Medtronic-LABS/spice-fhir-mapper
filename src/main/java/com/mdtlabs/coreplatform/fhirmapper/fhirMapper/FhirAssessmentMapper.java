@@ -49,8 +49,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
-import io.micrometer.common.util.StringUtils;
-
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
@@ -75,6 +73,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
+import io.micrometer.common.util.StringUtils;
 
 /**
  * <p>
@@ -1345,7 +1344,7 @@ public class FhirAssessmentMapper {
                     .setValue(prescriptionRequest.getMedicationId());
             medicationRequest.getMedicationReference().setDisplay(prescriptionRequest.getMedicationName());
         }
-        updateIdentifier(medicationRequest, Constants.PRESCRIBED);
+        updateIdentifier(medicationRequest, Constants.PRESCRIBED,prescriptionRequest);
         medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.ACTIVE);
         medicationRequest.setAuthoredOn(prescriptionRequest.getPrescribedSince());
         Dosage dosage = new Dosage();
@@ -1458,26 +1457,51 @@ public class FhirAssessmentMapper {
         if (filledDays == prescripedDays) {
             medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.COMPLETED);
         }
-        updateIdentifier(medicationRequest, Constants.PRESCRIPTION_DISPENSED);
+        updateIdentifier(medicationRequest, Constants.PRESCRIPTION_DISPENSED,prescriptionRequest);
         return medicationRequest;
     }
 
-    private void updateIdentifier(MedicationRequest medicationRequest, String status) {
-        Optional<Identifier> identifierOpt = medicationRequest.getIdentifier().stream()
-                .filter(identifier -> FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL.equals(identifier.getSystem()))
+    /**
+     * Update Identifier in Medication Request
+     *
+     * @param medicationRequest - Medication Details
+     * @param status - identifier value
+     * @param prescriptionRequest - Prescription details
+     */
+    private void updateIdentifier(MedicationRequest medicationRequest, String status,PrescriptionDTO prescriptionRequest) {
+        updateMedicationIdentifier(medicationRequest,FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL,status);
+        if(StringUtil.isNotBlank(prescriptionRequest.getGroupName())) {
+            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_GROUP_ID, prescriptionRequest.getGroupName());
+        }
+        if(StringUtil.isNotBlank(prescriptionRequest.getCategoryName())) {
+            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL, prescriptionRequest.getCategoryName());
+        }
+    }
+
+    /**
+     * Generic Method which update Medication Details in Identifier Field
+     *
+     * @param medicationRequest - Medication Details
+     * @param fhirIdentifer - Unique Id for Identifier
+     * @param value - identifier value
+     */
+    private void updateMedicationIdentifier(MedicationRequest medicationRequest,String fhirIdentifer,String value){
+        Optional<Identifier> identifierOpt = medicationRequest.getIdentifier().stream().
+                 filter(identifier -> fhirIdentifer.equals(identifier.getSystem()))
                 .findFirst();
         identifierOpt.ifPresentOrElse(
                 identifier -> {
-                    identifier.setValue(status);
+                    identifier.setValue(value);
                 },
                 () -> {
                     Identifier newIdentifier = new Identifier();
-                    newIdentifier.setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL);
-                    newIdentifier.setValue(status);
+                    newIdentifier.setSystem(fhirIdentifer);
+                    newIdentifier.setValue(value);
                     medicationRequest.addIdentifier(newIdentifier);
                 }
         );
     }
+
 
     /**
      * <p>

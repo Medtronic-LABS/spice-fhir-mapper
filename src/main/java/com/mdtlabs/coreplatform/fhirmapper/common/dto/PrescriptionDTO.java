@@ -54,6 +54,8 @@ public class PrescriptionDTO {
 
     private Code codeDetails;
 
+    private String categoryName;
+
     // africa
     private String classificationName;
 
@@ -80,4 +82,6 @@ public class PrescriptionDTO {
     private String reason;
 
     private Boolean isDeleted;
+
+    private String groupName;
 }

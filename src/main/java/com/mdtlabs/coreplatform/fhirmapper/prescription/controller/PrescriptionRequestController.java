@@ -2,11 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.prescription.controller;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
-import com.mdtlabs.coreplatform.commonservice.common.annotations.ConfigureAppType;
-import com.mdtlabs.coreplatform.commonservice.common.contexts.SelectedAppTypeContextHolder;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
@@ -15,11 +11,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mdtlabs.coreplatform.commonservice.common.annotations.ConfigureAppType;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.SelectedAppTypeContextHolder;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.IntensificationAlgorithm;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionPredictionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionPredictionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;

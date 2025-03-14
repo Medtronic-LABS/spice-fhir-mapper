@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.assessment.service;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -25,12 +26,14 @@ import org.springframework.http.ResponseEntity;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl.AssessmentServiceImpl;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -41,12 +44,15 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FamilyPlanningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FeverDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralDangerSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
@@ -54,7 +60,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.TbDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SignsAndSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
@@ -571,5 +577,91 @@ public class AssessmentServiceImplTest {
         AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(result);
     }
+
+    @Test
+    void createAssessmentWithNCD() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("NCD");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setNcd(new NCDDTO());
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        NCDDTO ncddto =  assessmentDTO.getAssessmentDetails().getNcd();
+        NCDDetails ncdDetails = new NCDDetails();
+        ncddto.setNcdDetails(ncdDetails);
+        ncddto.getNcdDetails().setHeight(TestConstants.ONE_DOUBLE);
+        SignsAndSymptomsDTO signsAndSymptomsDTO = new SignsAndSymptomsDTO();
+        List<String> symptoms = List.of(TestConstants.STRING_VALUE);
+        signsAndSymptomsDTO.setSymptoms(symptoms);
+        ncddto.setSignsAndSymptoms(signsAndSymptomsDTO);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+        pregnancyInfo.setPncCreatedDate(new Date());
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        Observation observation = new Observation();
+        List<Observation.ObservationComponentComponent> componentComponents = new ArrayList<>();
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(fhirAssessmentMapper.createSignsObservation(signsAndSymptomsDTO.getSymptoms(), assessmentDTO.getEncounter(), Constants.SIGNS, signsAndSymptomsDTO.getOtherConcerningSymptoms())).thenReturn(observation);
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(ncddto.getNcdDetails().getHeight(), Constants.HEIGHT, componentComponents, Constants.CM);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+        when(fhirAssessmentMapper.createSignsObservation(
+                signsAndSymptomsDTO.getSymptoms(),
+                assessmentDTO.getEncounter(), Constants.SIGNS,
+                signsAndSymptomsDTO.getOtherConcerningSymptoms())).thenReturn(observation);
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createAssessmentWithFamilyPlanning() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("FAMILY_PLANNING");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setFamilyPlanning(new FamilyPlanningDTO());
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FamilyPlanningDTO familyPlanningDTO =  assessmentDTO.getAssessmentDetails().getFamilyPlanning();
+        familyPlanningDTO.setFamilyPlanningMethods(List.of(TestConstants.STRING_VALUE));
+        familyPlanningDTO.setOtherFamilyPlanningMethod(TestConstants.STRING_VALUE);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+        pregnancyInfo.setPncCreatedDate(new Date());
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        Observation observation = new Observation();
+        List<Observation.ObservationComponentComponent> componentComponents = new ArrayList<>();
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(fhirAssessmentMapper.createSignsObservation(familyPlanningDTO.getFamilyPlanningMethods(),
+                assessmentDTO.getEncounter(), Constants.FAMILY_PLANNING_METHODS,
+                familyPlanningDTO.getOtherFamilyPlanningMethod())).thenReturn(observation);
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getHasSideEffects(),
+                Constants.HAS_SIDE_EFFECTS,
+                componentComponents);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
+    }
+
+
 
 }

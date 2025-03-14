@@ -1099,40 +1099,34 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Create Service Request for the family planning
+     * Creates a family planning assessment observation and adds it to the provided FHIR bundle.
      *
-     * @param assessmentDTO Assessment Details
-     * @param bundle        FHIR bundle Object
+     * @param assessmentDTO The AssessmentDTO object that contains the assessment details, including family planning information.
+     * @param bundle The FHIR Bundle to which the created observation will be added.
      */
-    private void createReferralTicketForFamilyPlanning(AssessmentDTO assessmentDTO, Bundle bundle) {
-        if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            RequestDTO requestDTO = getRequestDto(assessmentDTO, Constants.FAMILY_PLANNING, Constants.MEDICAL_REVIEW,
-                    List.of(Constants.ACTIVE), Constants.RECOVERED);
-            requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
-            requestDTO.setClosedReason(Constants.RECOVERED);
-            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-            if (Objects.nonNull(assessmentDTO.getFollowUp()) &&
-                    assessmentDTO.getFollowUp().getEncounterType().equals(assessmentDTO.getReferralTicketType())) {
-                requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(), Constants.ASSESSMENT,
-                        null, Constants.RECOVERED);
-                requestDTO.setClosedReason(Constants.RECOVERED);
-                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-                requestDTO = getRequestDto(assessmentDTO, assessmentDTO.getFollowUp().getReason(),
-                        Constants.MEDICAL_REVIEW, List.of(Constants.ACTIVE), Constants.RECOVERED);
-                requestDTO.setClosedReason(Constants.RECOVERED);
-                requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
-                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+    private void createFamilyPlanning(AssessmentDTO assessmentDTO, Bundle bundle) {
+        createFamilyPlanningAssessment(assessmentDTO, bundle);
+        FamilyPlanningDTO familyPlanningDTO = assessmentDTO.getAssessmentDetails().getFamilyPlanning();
+        if (!Objects.isNull(familyPlanningDTO.getFamilyPlanningMethods()) || !familyPlanningDTO.getFamilyPlanningMethods().isEmpty()) {
+            Observation observation = fhirAssessmentMapper.createSignsObservation(
+                    familyPlanningDTO.getFamilyPlanningMethods(),
+                    assessmentDTO.getEncounter(), Constants.FAMILY_PLANNING_METHODS,
+                    familyPlanningDTO.getOtherFamilyPlanningMethod());
+            if (!Objects.isNull(observation)) {
+                fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                        assessmentDTO.getEncounter().getProvenance());
             }
         }
     }
 
-    /**
-     * Create Observation For Family Planning
-     *
-     * @param assessmentDTO Assessment Details
-     * @param bundle        Bundle Object
-     */
-    private void createFamilyPlanning(AssessmentDTO assessmentDTO, Bundle bundle) {
+
+        /**
+         * Create Observation For Family Planning
+         *
+         * @param assessmentDTO Assessment Details
+         * @param bundle        Bundle Object
+         */
+    private void createFamilyPlanningAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
 
         Observation familyPlanningObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.FAMILY_PLANNING, Constants.FAMILY_PLANNING);
@@ -1144,8 +1138,8 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         if (!Objects.isNull(familyPlanning.getFamilyPlanningMethods()) && !familyPlanning.getFamilyPlanningMethods().isEmpty()) {
             Observation observation =
-                    fhirAssessmentMapper.createFamilyPlanningMethodObservation(familyPlanning.getFamilyPlanningMethods(),
-                            assessmentDTO.getEncounter(), Constants.FAMILY_PLANNING_METHOD);
+                    fhirAssessmentMapper.createSignsObservation(familyPlanning.getFamilyPlanningMethods(),
+                            assessmentDTO.getEncounter(), Constants.FAMILY_PLANNING_METHOD, null);
             if (!Objects.isNull(observation)) {
                 String reference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
                         assessmentDTO.getEncounter().getProvenance());

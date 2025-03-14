@@ -872,6 +872,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HAS_SIDE_EFFECTS = "hasSideEffects";
     public static final String NEEDS_OTHER_FAMILY_PLANNING_METHOD = "needsOtherFamilyPlanningMethod";
     public static final String FAMILY_PLANNING_METHOD = "familyPlanningMethod";
+    public static final String FAMILY_PLANNING_METHODS = "familyPlanningMethods";
     public static final String SIDE_EFFECTS_DESCRIPTION = "sideEffectsDescription";
     public static final String CONDOMS_STATUS = "condomsStatus";
     public static final String CONTRACEPTIVE_STATUS = "contraceptiveStatus";

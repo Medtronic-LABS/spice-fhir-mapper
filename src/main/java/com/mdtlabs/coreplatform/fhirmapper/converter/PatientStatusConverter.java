@@ -8,6 +8,7 @@ import java.util.Objects;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.stereotype.Component;
@@ -223,7 +224,7 @@ public class PatientStatusConverter {
                 condition.addNote(note);
             }
         }
-        condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(value);
+        updatePatientDiagnosisStatus(value, condition);
     }
 
     /**
@@ -257,5 +258,22 @@ public class PatientStatusConverter {
             condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL).setValue(Constants.MENTAL_HEALTH);
         }
         return condition;
+    }
+
+
+    public void updatePatientDiagnosisStatus(String value, Condition condition) {
+        boolean hasPatientDiagnosisStatus = false;
+        for (Identifier identifier : condition.getIdentifier()) {
+            if (FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL.equals(identifier.getSystem())) {
+                identifier.setValue(value);
+                hasPatientDiagnosisStatus = true;
+            }
+        }
+        if (!hasPatientDiagnosisStatus) {
+            Identifier identifier = new Identifier();
+            identifier.setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL);
+            identifier.setValue(value);
+            condition.addIdentifier(identifier);
+        }
     }
 }

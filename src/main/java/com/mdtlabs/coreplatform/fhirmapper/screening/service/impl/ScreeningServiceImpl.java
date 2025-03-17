@@ -195,7 +195,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation weightObservation = createWeightObservation(request, encounter, organization);
         Observation bmiObservation = createBmiObservation(request, encounter, organization);
         Observation suicideScreener = createSuicideObservation(request, encounter, organization);
-        Observation symptomObservation = createSymptomObservation(request.getGlucoseLog(), encounter);
+        Observation symptomObservation = createSymptomObservation(request.getGlucoseLog(), encounter, Constants.DIABETES);
         Observation substanceAbuse = createSubstanceAbuseObservation(request, encounter, organization);
         Observation regularSmoker = createRegularSmokerObservation(request, encounter, organization);
         Observation pregnancyObservation = createPregnancyObservation(request, encounter, organization, relatedPerson,
@@ -295,10 +295,10 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @param encounter     the encounter associated with the observation
      * @return an Observation object representing the symptom observation created
      */
-    private Observation createSymptomObservation(GlucoseLogDTO glucoseLogDTO, Encounter encounter) {
+    private Observation createSymptomObservation(GlucoseLogDTO glucoseLogDTO, Encounter encounter, String type) {
         Observation observation =  null;
         if (Objects.nonNull(glucoseLogDTO.getDiabetes())) {
-            observation = symptomConverter.createSymptomObservation(glucoseLogDTO, glucoseLogDTO.getBgTakenOn());
+            observation = symptomConverter.createSymptomObservation(glucoseLogDTO, glucoseLogDTO.getBgTakenOn(), type);
             commonConverter.setObservationEncounterAndOrganization(observation, null, encounter);
             commonConverter.setObservationText(observation, FhirConstants.SYMPTOM);
         }
@@ -1251,6 +1251,15 @@ public class ScreeningServiceImpl implements ScreeningService {
                     .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
             List<DiagnosticReport> diagnosticReports = resources.getOrDefault(ResourceType.DiagnosticReport, List.of()).stream().map(resource -> (DiagnosticReport) resource).toList();
             investigated = Long.parseLong(String.valueOf(diagnosticReports.size()));
+            List<Observation> observations = resources.getOrDefault(ResourceType.Observation, List.of()).stream().map(resource -> (Observation) resource).toList();
+            observations.forEach(observation -> {
+                observation.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
+                        lifestyleCount.addAndGet(1);
+                    }
+                });
+            });
         }
         if (!bundle.getEntry().isEmpty()) {
             Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
@@ -1287,12 +1296,13 @@ public class ScreeningServiceImpl implements ScreeningService {
 
             observations.forEach(observation -> {
                 observation.getIdentifier().forEach(identifier -> {
+                        if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.PSYCHOLOGY_ASSESSMENT.equals(identifier.getValue())) {
+                        notesCount.addAndGet(1);
+                    }
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
                             Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
                         lifestyleCount.addAndGet(1);
-                    } else if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.PSYCHOLOGY_ASSESSMENT.equals(identifier.getValue())) {
-                        notesCount.addAndGet(1);
                     }
                 });
             });
@@ -1311,15 +1321,16 @@ public class ScreeningServiceImpl implements ScreeningService {
                     }
                 });
             });
-            dashboardDetails.setScreened(screened.get());
-            dashboardDetails.setAssessed(assessed.get());
-            dashboardDetails.setRegistered(enrolled.get());
-            dashboardDetails.setReferred(referred.get());
-            dashboardDetails.setDispensed(dispensed.get());
-            dashboardDetails.setInvestigated(investigated);
-            dashboardDetails.setNutritionistLifestyleCount(lifestyleCount.get());
-            dashboardDetails.setPsychologicalNotesCount(notesCount.get());
+
         }
+        dashboardDetails.setScreened(screened.get());
+        dashboardDetails.setAssessed(assessed.get());
+        dashboardDetails.setRegistered(enrolled.get());
+        dashboardDetails.setReferred(referred.get());
+        dashboardDetails.setDispensed(dispensed.get());
+        dashboardDetails.setInvestigated(investigated);
+        dashboardDetails.setNutritionistLifestyleCount(lifestyleCount.get());
+        dashboardDetails.setPsychologicalNotesCount(notesCount.get());
         return dashboardDetails;
     }
 }

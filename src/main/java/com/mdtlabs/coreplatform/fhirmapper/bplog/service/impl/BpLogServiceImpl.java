@@ -191,9 +191,13 @@ public class BpLogServiceImpl implements BpLogService {
      */
     private String constructBpLogSymptomObservationUrl(BpLogDTO bpLogDTO) {
         String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
-                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
-                                Constants.VERTICAL_BAR, Constants.OBSERVATION_PATIENT_SYMPTOM)),
-                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, bpLogDTO.getEncounterId()));
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                        Constants.OBSERVATION_PATIENT_SYMPTOM, Constants.HYPERTENSION,
+                        Constants.COMMA,
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                        Constants.OBSERVATION_PATIENT_SYMPTOM)),
+                        Constants.AND, String.format(Constants.ENCOUNTER_PARAM, bpLogDTO.getEncounterId()));
         return url;
     }
 }

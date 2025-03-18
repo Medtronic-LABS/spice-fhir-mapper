@@ -38,6 +38,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabourDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -202,6 +203,11 @@ public class LabourServiceImpl implements LabourService {
             String statusRef = fhirAssessmentMapper.addObservationToBundle(status, bundle,
                     motherDTO.getEncounter().getProvenance());
             observation.addHasMember(new Reference(statusRef));
+        }
+        if (Objects.nonNull(motherDTO.getLabourDTO())
+                && (Objects.nonNull(motherDTO.getLabourDTO().getDateAndTimeOfDelivery()))) {
+            motherDTO.getEncounter().setId(encounterId);
+            createFamilyPlanningFollowup(motherDTO.getEncounter(), bundle);
         }
         fhirAssessmentMapper.createObservationComponent(motherDTO.getTear(), Constants.TEAR,
                 observation.getComponent());
@@ -795,6 +801,28 @@ public class LabourServiceImpl implements LabourService {
                 .withNoParameters(Parameters.class)
                 .returnResourceType(Bundle.class)
                 .execute();
+    }
+
+    /**
+     * Creates a referral ticket for family planning
+     *
+     * @param encounterDetails Encounter detail of the member
+     * @param bundle           FHIR bundle
+     */
+    private void createFamilyPlanningFollowup(EncounterDetailsDTO encounterDetails, Bundle bundle) {
+        ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
+        referralDetailsDTO.setPatientStatus(Constants.REFERRED);
+        referralDetailsDTO.setProvenance(encounterDetails.getProvenance());
+        referralDetailsDTO.setReferredReason(Constants.FAMILY_PLANNING_CONSULT);
+        referralDetailsDTO.setPatientReference(encounterDetails.getPatientReference());
+        referralDetailsDTO.setReferred(Boolean.TRUE);
+        referralDetailsDTO.setEncounterType(Constants.FAMILY_PLANNING);
+        referralDetailsDTO.setCurrentPatientStatus(Constants.REFERRED);
+        referralDetailsDTO.setEncounterId(encounterDetails.getId());
+        referralDetailsDTO.setCategory(Constants.FAMILY_PLANNING);
+        referralDetailsDTO.setMemberId(encounterDetails.getMemberId());
+        referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
     }
 
 }

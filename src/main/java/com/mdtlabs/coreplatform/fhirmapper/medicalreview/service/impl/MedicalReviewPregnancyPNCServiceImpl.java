@@ -38,6 +38,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -219,12 +220,16 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 !Objects.isNull(pncMedicalReviewDTO.getInvolutionsOfTheUterus())) {
             createSystemicExaminationQuestion(pncMedicalReviewDTO, observation, bundle);
         }
+        if (Objects.nonNull(pncMedicalReviewDTO.getLabourDTO())
+                && (Objects.nonNull(pncMedicalReviewDTO.getLabourDTO().getDateAndTimeOfDelivery()))) {
+            pncMedicalReviewDTO.getEncounter().setId(encounterId);
+            createFamilyPlanningFollowup(pncMedicalReviewDTO.getEncounter(), bundle);
+        }
         patientService.updatePatientStatus(bundle,
                 Boolean.FALSE,
                 pncMedicalReviewDTO.getEncounter().getProvenance(),
                 pncMedicalReviewDTO.getEncounter().getPatientId(),
                 Boolean.FALSE.equals(pncMedicalReviewDTO.getIsMotherAlive()) ? Boolean.FALSE : null);
-
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, pncMedicalReviewDTO.getEncounter().getProvenance());
         pncMedicalReviewDTO.getEncounter().setPatientReference(
@@ -664,5 +669,28 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         } else {
             throw new SpiceValidation(1009);
         }
+    }
+
+    /**
+     * Creates a referral ticket for family planning
+     *
+     * @param encounterDetails Encounter detail of the member
+     * @param bundle           FHIR bundle
+     */
+    private void createFamilyPlanningFollowup(EncounterDetailsDTO encounterDetails, Bundle bundle) {
+
+        ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
+        referralDetailsDTO.setPatientStatus(Constants.REFERRED);
+        referralDetailsDTO.setProvenance(encounterDetails.getProvenance());
+        referralDetailsDTO.setReferredReason(Constants.FAMILY_PLANNING_CONSULT);
+        referralDetailsDTO.setPatientReference(encounterDetails.getPatientReference());
+        referralDetailsDTO.setReferred(Boolean.TRUE);
+        referralDetailsDTO.setEncounterType(Constants.FAMILY_PLANNING);
+        referralDetailsDTO.setCurrentPatientStatus(Constants.REFERRED);
+        referralDetailsDTO.setEncounterId(encounterDetails.getId());
+        referralDetailsDTO.setCategory(Constants.FAMILY_PLANNING);
+        referralDetailsDTO.setMemberId(encounterDetails.getMemberId());
+        referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
     }
 }

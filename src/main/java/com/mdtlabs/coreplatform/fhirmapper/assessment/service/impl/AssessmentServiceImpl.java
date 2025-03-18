@@ -1047,6 +1047,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     assessmentDTO.setReferralTicketVisitType(Constants.RMNCH_VISIT);
                     createSummary(assessmentDTO, bundle);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE);
+                    createFamilyPlanningTicket(assessmentDTO, bundle);
                 }
                 break;
             case Constants.PNC_NEONATE:
@@ -1268,6 +1269,8 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        FHIR bundle Object
      */
     private void createReferralTicketForTB(AssessmentDTO assessmentDTO, Bundle bundle) {
+        assessmentDTO.getEncounter().getProvenance().setModifiedDate(assessmentDTO.getAssessmentDetails()
+                .getTb().getTbScreening().getDateOfOnset());
         if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             RequestDTO requestDTO = getRequestDto(assessmentDTO, Constants.TB, Constants.MEDICAL_REVIEW,
                     List.of(Constants.ACTIVE), Constants.RECOVERED);
@@ -1275,8 +1278,6 @@ public class AssessmentServiceImpl implements AssessmentService {
             requestDTO.setClosedReason(Constants.RECOVERED);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         } else if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            assessmentDTO.getEncounter().getProvenance().setModifiedDate(assessmentDTO.getAssessmentDetails()
-                    .getTb().getTbScreening().getDateOfOnset());
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         }
     }
@@ -1413,6 +1414,31 @@ public class AssessmentServiceImpl implements AssessmentService {
             ReferralDetailsDTO referralDetailsDTO = createReferralDetailsDTOForVisit(assessmentDTO, visitNumber,
                     assessmentType);
             patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, isPregnant);
+        }
+    }
+
+    /**
+     * Create Family planing referral ticket
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle Object
+     */
+    private void createFamilyPlanningTicket(AssessmentDTO assessmentDTO, Bundle bundle) {
+        if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother()) &&
+                !Objects.isNull(assessmentDTO.getAssessmentDetails().getPncMother().getDateOfDelivery())) {
+            ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
+            referralDetailsDTO.setPatientStatus(Constants.REFERRED);
+            referralDetailsDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
+            referralDetailsDTO.setReferredReason(Constants.FAMILY_PLANNING_CONSULT);
+            referralDetailsDTO.setPatientReference(assessmentDTO.getEncounter().getPatientReference());
+            referralDetailsDTO.setReferred(Boolean.TRUE);
+            referralDetailsDTO.setEncounterType(Constants.FAMILY_PLANNING);
+            referralDetailsDTO.setCurrentPatientStatus(Constants.REFERRED);
+            referralDetailsDTO.setEncounterId(assessmentDTO.getId());
+            referralDetailsDTO.setCategory(Constants.FAMILY_PLANNING);
+            referralDetailsDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+            referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
+            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
         }
     }
 

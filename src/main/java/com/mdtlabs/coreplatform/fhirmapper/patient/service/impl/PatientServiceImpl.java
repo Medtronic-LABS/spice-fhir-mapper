@@ -1760,7 +1760,8 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setPatientStatus(Constants.RECOVERED);
         requestDTO.setCategory(StringUtil.concatString(Constants.RMNCH, Constants.COMMA, Constants.ICCM,
                 Constants.COMMA, Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT, Constants.COMMA,
-                Constants.CHILD_VISIT));
+                Constants.CHILD_VISIT, Constants.COMMA, Constants.TB, Constants.COMMA, Constants.FAMILY_PLANNING,
+                Constants.COMMA, Constants.NCD, Constants.COMMA, Constants.CBS));
         requestDTO.setTicketType(
                 StringUtil.concatString(Constants.MEDICAL_REVIEW, Constants.COMMA, Constants.ASSESSMENT));
         requestDTO.setClosedEncounterType(assessmentType);

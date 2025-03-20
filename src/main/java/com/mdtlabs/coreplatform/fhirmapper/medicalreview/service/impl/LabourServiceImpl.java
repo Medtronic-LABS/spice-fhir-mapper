@@ -817,6 +817,7 @@ public class LabourServiceImpl implements LabourService {
         referralDetailsDTO.setPatientReference(encounterDetails.getPatientReference());
         referralDetailsDTO.setReferred(Boolean.TRUE);
         referralDetailsDTO.setEncounterType(Constants.FAMILY_PLANNING);
+        referralDetailsDTO.setReferredSiteId(encounterDetails.getProvenance().getOrganizationId());
         referralDetailsDTO.setCurrentPatientStatus(Constants.REFERRED);
         referralDetailsDTO.setEncounterId(encounterDetails.getId());
         referralDetailsDTO.setCategory(Constants.FAMILY_PLANNING);

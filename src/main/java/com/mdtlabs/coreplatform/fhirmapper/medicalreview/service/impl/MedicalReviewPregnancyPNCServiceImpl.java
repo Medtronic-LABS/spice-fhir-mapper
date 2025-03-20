@@ -678,7 +678,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * @param bundle           FHIR bundle
      */
     private void createFamilyPlanningFollowup(EncounterDetailsDTO encounterDetails, Bundle bundle) {
-
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
         referralDetailsDTO.setPatientStatus(Constants.REFERRED);
         referralDetailsDTO.setProvenance(encounterDetails.getProvenance());
@@ -688,6 +687,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         referralDetailsDTO.setEncounterType(Constants.FAMILY_PLANNING);
         referralDetailsDTO.setCurrentPatientStatus(Constants.REFERRED);
         referralDetailsDTO.setEncounterId(encounterDetails.getId());
+        referralDetailsDTO.setReferredSiteId(encounterDetails.getProvenance().getOrganizationId());
         referralDetailsDTO.setCategory(Constants.FAMILY_PLANNING);
         referralDetailsDTO.setMemberId(encounterDetails.getMemberId());
         referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);

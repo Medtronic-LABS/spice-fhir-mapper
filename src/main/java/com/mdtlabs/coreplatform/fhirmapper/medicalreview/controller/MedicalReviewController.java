@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -715,5 +716,18 @@ public class MedicalReviewController {
     @PostMapping("/pnc-child-create")
     public HouseholdMemberDTO createChild(@RequestBody HouseholdMemberDTO householdMemberDTO) {
         return medicalPncReviewService.createChild(householdMemberDTO);
+    }
+
+    /**
+     * <p>
+     *     Method used to get the birth details of patient.
+     * </p>
+     *
+     * @param requestDTO - Request params to fetch data.
+     * @return           - Returns the neonate details.
+     */
+    @PostMapping("/birth-details")
+    public NeonateDTO getBirthDetails(@RequestBody RequestDTO requestDTO) {
+        return historyService.getBirthDetails(requestDTO);
     }
 }

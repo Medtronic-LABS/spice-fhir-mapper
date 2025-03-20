@@ -3,6 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
  * <p>
@@ -52,4 +54,14 @@ public interface HistoryService {
      * @return {@link NCDMedicalReviewHistoryDTO} The history based on given request is retrieved.
      */
     NCDMedicalReviewHistoryDTO getNCDMedicalReviewSummaryHistory(MedicalReviewRequestDTO requestDTO);
+
+    /**
+     * <p>
+     *     Method used to get the birth details of patient.
+     * </p>
+     *
+     * @param requestDTO - Request params to fetch data.
+     * @return           - Returns the neonate details.
+     */
+    NeonateDTO getBirthDetails(RequestDTO requestDTO);
 }

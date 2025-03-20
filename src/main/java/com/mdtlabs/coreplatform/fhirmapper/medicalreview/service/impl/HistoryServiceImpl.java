@@ -12,12 +12,18 @@ import java.util.stream.Collectors;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.ICriterion;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Parameters;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -90,11 +96,14 @@ public class HistoryServiceImpl implements HistoryService {
 
     private final TbMedicalReviewService tbMedicalReviewService;
 
+    private final HouseholdService householdService;
+
     public HistoryServiceImpl(ImmunisationService immunisationService, RestApiUtil restApiUtil,
                               NcdMedicalReviewService ncdMedicalReviewService, PatientService patientService,
                               LabourServiceImpl labourService, MedicalReviewPregnancyPNCService medicalReviewPregnancyPNCService,
                               MedicalReviewPregnancyANCService medicalReviewPregnancyANCService, IccmMedicalReviewService iccmMedicalReviewService,
-                              GeneralMedicalReviewService generalMedicalReviewService, FhirUtils fhirUtils, TbMedicalReviewService tbMedicalReviewService) {
+                              GeneralMedicalReviewService generalMedicalReviewService, FhirUtils fhirUtils, TbMedicalReviewService tbMedicalReviewService,
+                              HouseholdService householdService) {
         this.immunisationService = immunisationService;
         this.restApiUtil = restApiUtil;
         this.ncdMedicalReviewService = ncdMedicalReviewService;
@@ -106,6 +115,7 @@ public class HistoryServiceImpl implements HistoryService {
         this.generalMedicalReviewService = generalMedicalReviewService;
         this.fhirUtils = fhirUtils;
         this.tbMedicalReviewService = tbMedicalReviewService;
+        this.householdService = householdService;
     }
 
     /**
@@ -137,7 +147,7 @@ public class HistoryServiceImpl implements HistoryService {
             Bundle bundle = getMedicalReviewBundle(requestDTO, isPncHistory);
             bundleToHistoryDTO(medicalReviewHistoryDTO, bundle, requestDTO, isPncHistory);
         }
-        return medicalReviewHistoryDTO;
+            return medicalReviewHistoryDTO;
     }
 
     /**
@@ -706,5 +716,33 @@ public class HistoryServiceImpl implements HistoryService {
                 response.getMedicalReview().getNotes().add(observation.getValueCodeableConcept().getText());
             }
         }
+    }
+
+    @Override
+    public NeonateDTO getBirthDetails(RequestDTO requestDTO) {
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(requestDTO.getMemberId());
+        if (Objects.isNull(householdMemberDTO) || Objects.isNull(householdMemberDTO.getMotherPatientId())) {
+            throw new DataNotFoundException(1019);
+        }
+        NeonateDTO neonateDTO = new NeonateDTO();
+
+        if (Objects.nonNull(requestDTO.getPatientReference())) {
+            MedicalReviewRequestDTO medicalReviewRequestDTO = new MedicalReviewRequestDTO();
+            medicalReviewRequestDTO.setPatientReference(requestDTO.getPatientReference());
+            Bundle medicalReviewBundle = getMedicalReviewBundle(medicalReviewRequestDTO, false);
+
+            if (Objects.nonNull(medicalReviewBundle) && !medicalReviewBundle.getEntry().isEmpty() &&
+                    ResourceType.Encounter.equals(medicalReviewBundle.getEntry().getFirst().getResource().getResourceType())) {
+
+                IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+                Bundle neonatBundle =  client.operation().onInstance(new IdType(Constants.FHIR_RESOURCE_ENCOUNTER, medicalReviewBundle
+                        .getEntry().getFirst().getResource().getIdPart())).named(Constants.EVERYTHING)
+                        .withNoParameters(Parameters.class).returnResourceType(Bundle.class).execute();
+                labourService.setNeonateDetails(neonatBundle,neonateDTO);
+            }
+        } else {
+            neonateDTO.setNeonateOutcome(Constants.LIVE_BIRTH);
+        }
+        return neonateDTO;
     }
 }

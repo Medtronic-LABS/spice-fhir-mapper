@@ -1107,6 +1107,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String KEY_NEXT_VACCINATION_DOSE = "nextVaccinationDose";
     public static final String KEY_NEXT_VACCINATION_DATE = "nextVaccinationDate";
     public static final String FAMILY_PLANNING_CONSULT = "Family Planning consult";
+    public static final String LIVE_BIRTH = "liveBirth";
 
 
     private Constants() {

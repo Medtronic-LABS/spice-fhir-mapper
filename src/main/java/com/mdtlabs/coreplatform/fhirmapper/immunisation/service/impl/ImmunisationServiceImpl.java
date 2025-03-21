@@ -94,16 +94,17 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         createEncounter(requestDTO.getEncounter(), bundle);
         String encounterId = requestDTO.getEncounter().getId();
         String patientId = requestDTO.getEncounter().getPatientReference();
+        String missedReason = requestDTO.getMissedReason();
 
         for (ImmunisationDTO immunisation : immunisationList) {
             bundle = Objects.isNull(immunisation.getId())
                     ? createImmunisation(immunisation, bundle, requestDTO.getEncounter().getProvenance(),
-                    encounterId, patientId, vaccinatedDose, missedDose)
+                    encounterId, patientId, vaccinatedDose, missedDose, missedReason)
                     : updateImmunisation(immunisation, bundle, requestDTO.getEncounter().getProvenance(), encounterId,
-                    vaccinatedDose, missedDose);
+                    vaccinatedDose, missedDose, missedReason);
         }
         createSummaryObservation(bundle, encounterId, patientId, requestDTO.getEncounter(),
-                requestDTO.getMissedReason(), vaccinatedDose, missedDose, immunisationList.getLast().getScheduledDate());
+                missedReason, vaccinatedDose, missedDose, immunisationList.getLast().getScheduledDate());
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
                 restApiUtil.constructRequestEntity(bundle));
         Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(Objects.requireNonNull(responseEntity.getBody()));
@@ -146,11 +147,12 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      * @return                - Returns the updated transaction bundle.
      */
     private Bundle createImmunisation(ImmunisationDTO immunisationDTO, Bundle bundle, ProvenanceDTO provenanceDTO,
-                                      String encounterId, String patientId, List<String> vaccinatedDose, List<String> missedDose) {
+                                      String encounterId, String patientId, List<String> vaccinatedDose, List<String> missedDose,
+                                      String missedReason) {
         String uuid = fhirUtils.getUniqueId();
         String id = StringUtil.concatString(Constants.FHIR_RESOURCE_IMMUNIZATION,
                 Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
-        Immunization immunization = mapImmunization(immunisationDTO, encounterId, patientId, vaccinatedDose, missedDose);
+        Immunization immunization = mapImmunization(immunisationDTO, encounterId, patientId, vaccinatedDose, missedDose, missedReason);
         fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
                 Bundle.HTTPVerb.POST, immunization, bundle, provenanceDTO);
         return bundle;
@@ -167,7 +169,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      * @return                - Returns the mapped Immunization resource.
      */
     private Immunization mapImmunization(ImmunisationDTO immunisationDTO, String encounterId, String patientId,
-                                         List<String> vaccinatedDose, List<String> missedDose) {
+                                         List<String> vaccinatedDose, List<String> missedDose, String missedReason) {
         Immunization immunization = new Immunization();
 
         if (Objects.nonNull(immunisationDTO)) {
@@ -179,6 +181,9 @@ public class ImmunisationServiceImpl implements ImmunisationService {
                 vaccinatedDose.add(immunisationDTO.getVaccineName());
             } else if (immunisationDTO.getStatus().equals(Constants.MISSED)) {
                 missedDose.add(immunisationDTO.getVaccineName());
+                if (StringUtil.isNotBlank(missedReason)) {
+                    createStatusReason(missedReason, immunization);
+                }
             }
 
             if (Objects.nonNull(immunisationDTO.getVaccinatedDate())) {
@@ -197,6 +202,22 @@ public class ImmunisationServiceImpl implements ImmunisationService {
                     .setValue(new DateTimeType(immunisationDTO.getScheduledDate()));
         }
         return immunization;
+    }
+
+    /**
+     * <p>
+     *     Method used to create the status reason for missed immunisation vaccines.
+     * </p>
+     *
+     * @param reason       - Missed reason.
+     * @param immunization - Immunization resource.
+     */
+    private void createStatusReason(String reason, Immunization immunization) {
+        CodeableConcept statusReason = new CodeableConcept();
+        statusReason.addCoding()
+                .setSystem(FhirIdentifierConstants.IMMUNIZATION_REASON) // Replace with appropriate system
+                            .setCode(reason);
+        immunization.setStatusReason(statusReason);
     }
 
     /**
@@ -256,7 +277,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      * @return                - Returns the updated transaction bundle.
      */
     private Bundle updateImmunisation(ImmunisationDTO immunisationDTO, Bundle bundle, ProvenanceDTO provenance,
-                                      String encounterId, List<String> vaccinatedDose, List<String> missedDose) {
+                                      String encounterId, List<String> vaccinatedDose, List<String> missedDose, String missedReason) {
         Bundle immunisationBundle = restApiUtil.getBatchRequest(String.format(Constants.IMMUNIZATION_REPORT_QUERY,
                 immunisationDTO.getId()));
         Immunization immunization = (Immunization) immunisationBundle.getEntryFirstRep().getResource();
@@ -267,6 +288,9 @@ public class ImmunisationServiceImpl implements ImmunisationService {
             vaccinatedDose.add(immunisationDTO.getVaccineName());
         } else if (immunisationDTO.getStatus().equals(Constants.MISSED)) {
             missedDose.add(immunisationDTO.getVaccineName());
+            if (StringUtil.isNotBlank(missedReason)) {
+                createStatusReason(missedReason, immunization);
+            }
         }
 
         if (Objects.nonNull(immunisationDTO.getVaccinatedDate())) {
@@ -356,6 +380,10 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         immunisationDTO.setValue(((IntegerType) immunization.getExtensionByUrl(
                 FhirIdentifierConstants.EXTENSION_AGE_GROUP_VALUE).getValue()).getValue());
         immunisationDTO.setStatus(mapStatusToDto(immunization.getStatus()));
+
+        if (immunisationDTO.getStatus().equals(Constants.MISSED)) {
+            immunisationDTO.setReason(immunization.getStatusReason().getCodingFirstRep().getCode());
+        }
         immunisationDTO.setVaccineName(immunization.getVaccineCode().getCodingFirstRep().getCode());
         immunisationDTO.setVaccinatedDate((immunization.getOccurrence() instanceof DateTimeType)
                 ? ((DateTimeType) immunization.getOccurrence()).getValue() : null);

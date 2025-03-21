@@ -1145,42 +1145,31 @@ public class AssessmentServiceImpl implements AssessmentService {
          * @param assessmentDTO Assessment Details
          * @param bundle        Bundle Object
          */
-    private void createFamilyPlanningAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
+        private void createFamilyPlanningAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
 
-        Observation familyPlanningObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
-                Constants.FAMILY_PLANNING, Constants.FAMILY_PLANNING);
-        FamilyPlanningDTO familyPlanning = assessmentDTO.getAssessmentDetails().getFamilyPlanning();
-        List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getIsUsingFamilyPlanningMethod(),
-                Constants.IS_USING_FAMILY_PLANNING_METHOD,
-                componentComponents);
-
-        if (!Objects.isNull(familyPlanning.getFamilyPlanningMethods()) && !familyPlanning.getFamilyPlanningMethods().isEmpty()) {
-            Observation observation =
-                    fhirAssessmentMapper.createSignsObservation(familyPlanning.getFamilyPlanningMethods(),
-                            assessmentDTO.getEncounter(), Constants.FAMILY_PLANNING_METHOD, null);
-            if (!Objects.isNull(observation)) {
-                String reference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
-                        assessmentDTO.getEncounter().getProvenance());
-                familyPlanningObservation.addHasMember(new Reference(reference));
-            }
+            Observation familyPlanningObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
+                    Constants.FAMILY_PLANNING, Constants.FAMILY_PLANNING);
+            FamilyPlanningDTO familyPlanning = assessmentDTO.getAssessmentDetails().getFamilyPlanning();
+            List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+            fhirAssessmentMapper.createObservationComponent(familyPlanning.getIsUsingFamilyPlanningMethod(),
+                    Constants.IS_USING_FAMILY_PLANNING_METHOD,
+                    componentComponents);
+            fhirAssessmentMapper.createObservationComponent(familyPlanning.getHasSideEffects(),
+                    Constants.HAS_SIDE_EFFECTS,
+                    componentComponents);
+            fhirAssessmentMapper.createObservationComponent(familyPlanning.getSideEffectsDescription(),
+                    Constants.SIDE_EFFECTS_DESCRIPTION, componentComponents);
+            fhirAssessmentMapper.createObservationComponent(familyPlanning.getNeedsOtherFamilyPlanningMethod(),
+                    Constants.NEEDS_OTHER_FAMILY_PLANNING_METHOD,
+                    componentComponents);
+            fhirAssessmentMapper.createObservationComponent(familyPlanning.getCondomsStatus(),
+                    Constants.CONDOMS_STATUS, componentComponents);
+            fhirAssessmentMapper.createObservationComponent(familyPlanning.getContraceptiveStatus(),
+                    Constants.CONTRACEPTIVE_STATUS, componentComponents);
+            familyPlanningObservation.setComponent(componentComponents);
+            fhirAssessmentMapper.addObservationToBundle(familyPlanningObservation, bundle,
+                    assessmentDTO.getEncounter().getProvenance());
         }
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getHasSideEffects(),
-                Constants.HAS_SIDE_EFFECTS,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getSideEffectsDescription(),
-                Constants.SIDE_EFFECTS_DESCRIPTION, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getNeedsOtherFamilyPlanningMethod(),
-                Constants.NEEDS_OTHER_FAMILY_PLANNING_METHOD,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getCondomsStatus(),
-                Constants.CONDOMS_STATUS, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getContraceptiveStatus(),
-                Constants.CONTRACEPTIVE_STATUS, componentComponents);
-        familyPlanningObservation.setComponent(componentComponents);
-        fhirAssessmentMapper.addObservationToBundle(familyPlanningObservation, bundle,
-                assessmentDTO.getEncounter().getProvenance());
-    }
 
     /**
      * update Patient pregnancy details

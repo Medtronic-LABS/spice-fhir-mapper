@@ -8,6 +8,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -81,6 +82,8 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
     @Override
     public ObservationDTO createBMIObservation(ObservationDTO observationDto) {
         fhirUtils.initiateCodesMap();
+        Double bmi = CommonUtils.calculateBMI(observationDto.getHeight(), observationDto.getWeight());
+        observationDto.setBmi(bmi);
         if (!Objects.isNull(observationDto.getEncounter().getPatientReference()) && (!observationDto.getEncounter().getPatientReference().contains(Constants.PATIENT))) {
             observationDto.getEncounter().setPatientReference(StringUtil.concatString(Constants.PATIENT, Constants.FORWARD_SLASH, observationDto.getEncounter().getPatientReference()));
         }

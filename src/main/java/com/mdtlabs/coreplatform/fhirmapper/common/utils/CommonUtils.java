@@ -116,5 +116,13 @@ public class CommonUtils {
         return dateFilter;
     }
 
-
+    /**
+     * calculate BMI based on height and weight
+     *
+     * @return BMI value
+     */
+    public static Double calculateBMI(Double height, Double weight) {
+        Double heightInMeter = height / 100;
+        return weight / (heightInMeter * heightInMeter);
+    }
 }

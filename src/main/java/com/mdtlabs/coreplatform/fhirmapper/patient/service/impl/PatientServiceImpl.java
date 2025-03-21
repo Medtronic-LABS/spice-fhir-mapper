@@ -548,11 +548,15 @@ public class PatientServiceImpl implements PatientService {
         String existingStatus = Constants.EMPTY_STRING;
         String oldStatus = Constants.EMPTY_STRING;
         String patientStatus = Constants.EMPTY_STRING;
+        Boolean backupStatus = Boolean.FALSE;
         if (!Objects.isNull(patient)) {
             oldStatus = patient.getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(
                             identifier.getSystem()) && Objects.nonNull(identifier.getValue())).map(Identifier::getValue).findFirst()
                     .orElse(Constants.EMPTY_STRING);
+            backupStatus = patient.getIdentifier().stream()
+                    .anyMatch(identifier -> FhirIdentifierConstants.PATIENT_OLD_STATUS_SYSTEM_URL.equals(
+                            identifier.getSystem()));
         }
         Set<String> overallStatus = spiceServiceApiInterface.getPatientOverallStatus(CommonUtil.getAuthToken(), CommonUtil.getClient(), requestDTO);
         overallStatus.removeIf(status -> status.equalsIgnoreCase(Constants.RECOVERED));
@@ -574,16 +578,18 @@ public class PatientServiceImpl implements PatientService {
         }
 
         if (!Objects.isNull(responseMap.get(Constants.STATUS)) &&
-                !String.valueOf(responseMap.get(Constants.STATUS)).equalsIgnoreCase(patientStatus)) {
+                !String.valueOf(responseMap.get(Constants.STATUS)).equalsIgnoreCase(oldStatus)) {
             Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
             updatePatientOverallStatus(bundle, String.valueOf(responseMap.get(Constants.STATUS)),
                     requestDTO.getProvenance(), requestDTO.getMemberId());
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
             //need to remove in prod
-            Bundle oldbundle = new Bundle().setType(BundleType.TRANSACTION);
-            updatePatientOldStatus(oldbundle, oldStatus,
-                    requestDTO.getProvenance(), requestDTO.getMemberId());
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(oldbundle));
+            if (Boolean.FALSE.equals(backupStatus)) {
+                Bundle oldbundle = new Bundle().setType(BundleType.TRANSACTION);
+                updatePatientOldStatus(oldbundle, oldStatus,
+                        requestDTO.getProvenance(), requestDTO.getMemberId());
+                restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(oldbundle));
+            }
         }
 
         if (!Objects.isNull(responseMap.get(Constants.STATUS))) {

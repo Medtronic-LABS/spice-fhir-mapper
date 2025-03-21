@@ -376,13 +376,21 @@ public class MedicalReviewController {
      * and creates a weight observation.
      * </p>
      *
-     * @param requestDTO The {@link ObservationDTO} containing the weight data.
+     * @param observationDTO The {@link ObservationDTO} containing the weight data.
      * @return An {@link ObservationDTO} indicating the result of the operation.
      */
     @PostMapping("/weight/create")
-    public ObservationDTO createWeight(@RequestBody ObservationDTO requestDTO) {
-        requestDTO.setType(Constants.WEIGHT);
-        return medicalReviewANCService.createValueObservation(requestDTO);
+    public ObservationDTO createWeight(@RequestBody ObservationDTO observationDTO) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(observationDTO.getEncounter().getMemberId());
+        Map<String, Double> heightResponse = getHeight(requestDTO);
+        if (!heightResponse.isEmpty()) {
+            observationDTO.setHeight(heightResponse.get(Constants.HEIGHT));
+            observationDTO.setType(Constants.BMI);
+            tbMedicalReviewService.createBMIObservation(observationDTO);
+        }
+        observationDTO.setType(Constants.WEIGHT);
+        return medicalReviewANCService.createValueObservation(observationDTO);
     }
 
     /**
@@ -397,6 +405,14 @@ public class MedicalReviewController {
      */
     @PostMapping("/height/create")
     public ObservationDTO createHeight(@RequestBody ObservationDTO observationDTO) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(observationDTO.getEncounter().getMemberId());
+        Map<String, Double> weightResponse = getWeight(requestDTO);
+        if (!weightResponse.isEmpty()) {
+            observationDTO.setWeight(weightResponse.get(Constants.WEIGHT));
+            observationDTO.setType(Constants.BMI);
+            tbMedicalReviewService.createBMIObservation(observationDTO);
+        }
         observationDTO.setType(Constants.HEIGHT);
         return medicalReviewANCService.createValueObservation(observationDTO);
     }

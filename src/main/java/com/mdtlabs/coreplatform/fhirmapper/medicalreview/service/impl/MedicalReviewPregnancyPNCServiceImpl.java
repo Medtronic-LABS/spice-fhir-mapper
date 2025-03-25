@@ -221,7 +221,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
             createSystemicExaminationQuestion(pncMedicalReviewDTO, observation, bundle);
         }
         if (Objects.nonNull(pncMedicalReviewDTO.getLabourDTO())
-                && (Objects.nonNull(pncMedicalReviewDTO.getLabourDTO().getDateAndTimeOfDelivery()))) {
+                && Objects.nonNull(pncMedicalReviewDTO.getLabourDTO().getDateAndTimeOfDelivery())
+                && pncMedicalReviewDTO.getEncounter().getVisitNumber() == Constants.ONE) {
             pncMedicalReviewDTO.getEncounter().setId(encounterId);
             createFamilyPlanningFollowup(pncMedicalReviewDTO.getEncounter(), bundle);
         }

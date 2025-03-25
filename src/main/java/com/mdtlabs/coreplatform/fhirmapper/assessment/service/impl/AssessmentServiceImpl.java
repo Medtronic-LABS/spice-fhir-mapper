@@ -1442,7 +1442,8 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createFamilyPlanningTicket(AssessmentDTO assessmentDTO, Bundle bundle) {
         if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother()) &&
-                !Objects.isNull(assessmentDTO.getAssessmentDetails().getPncMother().getDateOfDelivery())) {
+                Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother().getDateOfDelivery())
+                && assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
             ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
             referralDetailsDTO.setPatientStatus(Constants.REFERRED);
             referralDetailsDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());

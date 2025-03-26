@@ -721,8 +721,12 @@ public class HistoryServiceImpl implements HistoryService {
     @Override
     public NeonateDTO getBirthDetails(RequestDTO requestDTO) {
         HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(requestDTO.getMemberId());
-        if (Objects.isNull(householdMemberDTO) || Objects.isNull(householdMemberDTO.getMotherPatientId())) {
+        if (Objects.isNull(householdMemberDTO)) {
             throw new DataNotFoundException(1019);
+        }
+
+        if (Objects.isNull(householdMemberDTO.getMotherPatientId())) {
+            return null;
         }
         NeonateDTO neonateDTO = new NeonateDTO();
 

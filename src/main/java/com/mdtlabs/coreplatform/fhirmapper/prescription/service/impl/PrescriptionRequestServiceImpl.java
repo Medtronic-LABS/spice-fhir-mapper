@@ -658,23 +658,27 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      * {@inheritDoc}
      */
     @Override
-    public void removePrescription(PrescriptionRequestDTO prescriptionRequestDTO,
+    public void removePrescription(List<PrescriptionRequestDTO> prescriptionRequestList,
                                    MedicationRequest.MedicationRequestStatus status) {
+        Map<String, PrescriptionRequestDTO> prescriptionIdMap = prescriptionRequestList.stream()
+                .collect(Collectors.toMap(PrescriptionRequestDTO::getPrescriptionId, prescription -> prescription, (existing, replacement) -> existing));
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle medicationBundle = getMedicationRequestById(Set.of(prescriptionRequestDTO.getPrescriptionId()));
+        Bundle medicationBundle = getMedicationRequestById(prescriptionIdMap.keySet());
         medicationBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof MedicationRequest medicationRequest) {
                 medicationRequest.setStatus(status);
                 Annotation annotation = new Annotation();
-                annotation.setText(prescriptionRequestDTO.getDiscontinuedReason());
+                annotation.setText(Objects.nonNull(prescriptionIdMap.get(medicationRequest.getId()))? prescriptionIdMap.get(medicationRequest.getId()).getDiscontinuedReason():null);
                 annotation.setTime(new Date());
                 medicationRequest.addNote(annotation);
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, medicationRequest.getIdPart()),
-                        Bundle.HTTPVerb.PUT, medicationRequest, bundle, prescriptionRequestDTO.getProvenance());
-                restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+                        Bundle.HTTPVerb.PUT, medicationRequest, bundle, Objects.nonNull(prescriptionIdMap.get(medicationRequest.getId()))? prescriptionIdMap.get(medicationRequest.getId()).getProvenance():null);
             }
         });
+        if(Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        }
     }
 
     /**

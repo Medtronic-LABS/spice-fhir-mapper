@@ -55,9 +55,9 @@ public interface PrescriptionRequestService {
     /**
      * Remove prescription by id
      *
-     * @param prescriptionRequestDTO - PrescriptionRequestDTO
+     * @param prescriptionRequestList - List of PrescriptionRequestDTO
      */
-    void removePrescription(PrescriptionRequestDTO prescriptionRequestDTO, MedicationRequest.MedicationRequestStatus status);
+    void removePrescription(List<PrescriptionRequestDTO> prescriptionRequestList, MedicationRequest.MedicationRequestStatus status);
 
     /**
      * Get prescription history by prescriptionId.

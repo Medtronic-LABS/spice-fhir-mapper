@@ -109,16 +109,16 @@ public class PrescriptionRequestController {
      * to be removed and performs the removal operation.
      * </p>
      *
-     * @param prescriptionRequestDTO The {@link PrescriptionRequestDTO} containing the ID of the prescription to be removed.
+     * @param prescriptionRequestList The {@link PrescriptionRequestDTO} containing the ID of the prescription to be removed.
      */
     @ConfigureAppType
     @PostMapping("/remove")
-    public void removePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
+    public void removePrescription(@RequestBody List<PrescriptionRequestDTO> prescriptionRequestList) {
         if (Constants.NON_COMMUNITY.equals(SelectedAppTypeContextHolder.get())) {
-            prescriptionRequestService.removePrescription(prescriptionRequestDTO,
+            prescriptionRequestService.removePrescription(prescriptionRequestList,
                     MedicationRequest.MedicationRequestStatus.CANCELLED);
         } else {
-            prescriptionRequestService.removePrescription(prescriptionRequestDTO,
+            prescriptionRequestService.removePrescription(prescriptionRequestList,
                     MedicationRequest.MedicationRequestStatus.COMPLETED);
         }
     }

@@ -298,7 +298,7 @@ class PrescriptionRequestServiceImplTest {
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
 
         //then
-        prescriptionRequestService.removePrescription(prescriptionRequestDTO, MedicationRequest.MedicationRequestStatus.COMPLETED);
+        prescriptionRequestService.removePrescription(List.of(prescriptionRequestDTO), MedicationRequest.MedicationRequestStatus.COMPLETED);
         Mockito.verify(restApiUtil).getBatchRequest(String.format(Constants.GET_PRESCRIPTION_PARAMS, String.join(Constants.COMMA,
                 prescriptionRequestDTO.getPrescriptionId())));
     }

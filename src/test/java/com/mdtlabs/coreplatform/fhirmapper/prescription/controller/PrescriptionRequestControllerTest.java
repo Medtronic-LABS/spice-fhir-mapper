@@ -74,11 +74,11 @@ class PrescriptionRequestControllerTest {
         PrescriptionRequestDTO prescriptionDTO = TestDataProvider.getPrescriptionRequestDTO();
 
         //when
-        doNothing().when(prescriptionRequestService).removePrescription(prescriptionDTO, MedicationRequest.MedicationRequestStatus.COMPLETED);
+        doNothing().when(prescriptionRequestService).removePrescription(List.of(prescriptionDTO), MedicationRequest.MedicationRequestStatus.COMPLETED);
 
         //then
-        prescriptionRequestController.removePrescription(prescriptionDTO);
-        verify(prescriptionRequestService).removePrescription(prescriptionDTO, MedicationRequest.MedicationRequestStatus.COMPLETED);
+        prescriptionRequestController.removePrescription(List.of(prescriptionDTO));
+        verify(prescriptionRequestService).removePrescription(List.of(prescriptionDTO), MedicationRequest.MedicationRequestStatus.COMPLETED);
     }
 
     @Test
@@ -140,11 +140,11 @@ class PrescriptionRequestControllerTest {
         PrescriptionRequestDTO prescriptionRequestDTO = new PrescriptionRequestDTO();
 
         //when
-        doNothing().when(prescriptionRequestService).removePrescription(prescriptionRequestDTO,
+        doNothing().when(prescriptionRequestService).removePrescription(List.of(prescriptionRequestDTO),
                 MedicationRequest.MedicationRequestStatus.CANCELLED);
 
         //then
-        prescriptionRequestController.removePrescription(prescriptionRequestDTO);
+        prescriptionRequestController.removePrescription(List.of(prescriptionRequestDTO));
     }
 
 
@@ -231,14 +231,14 @@ class PrescriptionRequestControllerTest {
         PrescriptionRequestDTO prescriptionRequestDTO = new PrescriptionRequestDTO();
 
         //when
-        doNothing().when(prescriptionRequestService).removePrescription(prescriptionRequestDTO,
+        doNothing().when(prescriptionRequestService).removePrescription(List.of(prescriptionRequestDTO),
                 MedicationRequest.MedicationRequestStatus.CANCELLED);
 
         //then
-        prescriptionRequestController.removePrescription(prescriptionRequestDTO);
+        prescriptionRequestController.removePrescription(List.of(prescriptionRequestDTO));
 
         verify(prescriptionRequestService, times(1)).removePrescription(
-                prescriptionRequestDTO,
+                List.of(prescriptionRequestDTO),
                 MedicationRequest.MedicationRequestStatus.CANCELLED
         );
     }

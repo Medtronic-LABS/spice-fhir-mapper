@@ -1444,7 +1444,10 @@ public class FhirAssessmentMapper {
     private void updateIdentifier(MedicationRequest medicationRequest, String status,PrescriptionDTO prescriptionRequest) {
         updateMedicationIdentifier(medicationRequest,FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL,status);
         if(StringUtil.isNotBlank(prescriptionRequest.getGroupName())) {
-            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_GROUP_ID, prescriptionRequest.getGroupName());
+            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_GROUP_NAME_URL, prescriptionRequest.getGroupName());
+        }
+        if(StringUtil.isNotBlank(prescriptionRequest.getGroupId())) {
+            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_GROUP_ID_URL, prescriptionRequest.getGroupId());
         }
         if(StringUtil.isNotBlank(prescriptionRequest.getCategoryName())) {
             updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL, prescriptionRequest.getCategoryName());

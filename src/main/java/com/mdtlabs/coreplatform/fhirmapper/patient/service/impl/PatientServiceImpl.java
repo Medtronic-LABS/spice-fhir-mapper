@@ -906,6 +906,8 @@ public class PatientServiceImpl implements PatientService {
         if (updatePrevious) {
             updatePreviousServiceRequest(referralTicketDTO, serviceRequest);
         }
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(referralTicketDTO.getMemberId());
+        referralTicketDTO.setPatientId(householdMemberDTO.getPatientId());
         spiceServiceApiInterface.createPatientStatus(CommonUtil.getAuthToken(), CommonUtil.getClient(), referralTicketDTO);
         fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
                 Bundle.HTTPVerb.POST, serviceRequest, bundle, referralTicketDTO.getProvenance());

@@ -33,6 +33,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
@@ -424,5 +425,18 @@ public class PatientController {
     @PostMapping("/update-deceased")
     public void updatePatientDeceased(@RequestBody HouseholdMemberDTO householdMemberDTO) {
         patientService.updatePatientDeceased(householdMemberDTO);
+    }
+
+    /**
+     * <p>
+     *     Method used to get the treatment details of patient.
+     * </p>
+     *
+     * @param request - Request params to fetch data.
+     * @return        - Returns List of treatment details.
+     */
+    @PostMapping("/treatment-details")
+    public List<TreatmentDetailsDTO> getTreatmentDetails(@RequestBody RequestDTO request) {
+        return patientService.getTreatmentDetails(request);
     }
 }

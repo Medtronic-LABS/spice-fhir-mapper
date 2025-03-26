@@ -80,11 +80,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
@@ -3303,5 +3305,220 @@ public class PatientServiceImpl implements PatientService {
             coverage.setStatus(Coverage.CoverageStatus.CANCELLED);
         }
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, coverage, bundle, request.getProvenance());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public List<TreatmentDetailsDTO> getTreatmentDetails(RequestDTO request) {
+        List<String> villageIdentifiers = request.getVillageIds().stream()
+                .map(village -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+
+        String villageIdentifier = String.join(Constants.COMMA, villageIdentifiers);
+
+        // Fetch Patient and MedicationRequest
+        String patientUrl = String.format(Constants.PATIENT_WITH_MED_REQUEST_QUERY, villageIdentifier, request.getSkip(), request.getLimit());
+        if (Objects.nonNull(request.getLastSyncTime())) {
+            patientUrl = StringUtil.concatString(patientUrl, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
+                    request.getLastSyncTime().toInstant().toString()));
+        }
+        if (Objects.nonNull(request.getCurrentSyncTime())) {
+            patientUrl = StringUtil.concatString(patientUrl, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
+                    request.getCurrentSyncTime().toInstant().toString()));
+        }
+        Bundle patientBundle = restApiUtil.getBatchRequest(patientUrl);
+        if (patientBundle == null || patientBundle.getEntry().isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        Map<String, Map<String, Object>> resultMap = new HashMap<>();
+        for (Bundle.BundleEntryComponent entry : patientBundle.getEntry()) {
+            Resource resource = entry.getResource();
+            if (resource instanceof Patient patient) {
+                processPatient(patient, resultMap);
+            } else if (resource instanceof MedicationRequest medicationRequest) {
+                processMedicationRequest(medicationRequest, resultMap);
+            }
+        }
+
+        // Fetch Condition based on patientId
+        fetchConditions(resultMap);
+        // Fetch Treatment start date from encounter
+        fetchEncounter(resultMap);
+        // Map resultMap to DTO list
+        return mapToTreatmentDetails(resultMap);
+    }
+
+    /**
+     * <p>
+     * Used to fetch the condition resource based on patient Ids
+     * <p/>
+     *
+     * @param resultMap {@link Map} The Condition resource value stored against patient id saved in this map
+     */
+    private void fetchConditions(Map<String, Map<String, Object>> resultMap) {
+        // Collect all patient IDs
+        String patientIdQuery = resultMap.keySet().stream()
+                .map(id -> Constants.PATIENT_PREFIX + id)
+                .collect(Collectors.joining(Constants.COMMA));
+        String conditionUrl = StringUtil.concatString(String.format(Constants.CONDITION_IDENTIFIER_QUERY,
+                        patientIdQuery, FhirIdentifierConstants.CONDITION_SYSTEM_URL), Constants.VERTICAL_BAR, Constants.DIAGNOSIS,
+                (String.format(Constants.PATIENT_IDENTIFIER, FhirIdentifierConstants.CONDITION_DISEASE_TYPE_URL)),
+                Constants.VERTICAL_BAR, Constants.TB);
+        Bundle conditionBundle = restApiUtil.getBatchRequest(conditionUrl);
+        for (Bundle.BundleEntryComponent entry : conditionBundle.getEntry()) {
+            Resource resource = entry.getResource();
+            if (resource instanceof Condition condition) {
+                processCondition(condition, resultMap);
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Used to fetch the encounter resource based on patient Ids
+     * <p/>
+     *
+     * @param resultMap {@link Map} The Encounter resource value stored against patient id saved in this map
+     */
+    private void fetchEncounter(Map<String, Map<String, Object>> resultMap) {
+        // Collect all patient IDs
+        String patientIdQuery = resultMap.keySet().stream()
+                .map(id -> Constants.PATIENT_PREFIX + id)
+                .collect(Collectors.joining(Constants.COMMA));
+        String encounterUrl = StringUtil.concatString(String.format(Constants.ENCOUNTER_IDENTIFIER, patientIdQuery,
+                        FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL), Constants.VERTICAL_BAR, Constants.TB_MEDICAL_REVIEW,
+                String.format(Constants.PATIENT_IDENTIFIER, FhirIdentifierConstants.TYPE_IDENTIFIER_URL),
+                Constants.VERTICAL_BAR, Constants.MEDICAL_REVIEW);
+        Bundle conditionBundle = restApiUtil.getBatchRequest(encounterUrl);
+        for (Bundle.BundleEntryComponent entry : conditionBundle.getEntry()) {
+            Resource resource = entry.getResource();
+            if (resource instanceof Encounter encounter) {
+                processEncounter(encounter, resultMap);
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Used to fetch the related person id from Patient resource.
+     * <p/>
+     *
+     * @param  patient - Patient resource.
+     * @param  resultMap {@link Map} The RelatedPerson id stored against patient id saved in this map.
+     */
+    private void processPatient(Patient patient, Map<String, Map<String, Object>> resultMap) {
+        String patientId = patient.getIdElement().getIdPart();
+        Map<String, Object> data = resultMap.computeIfAbsent(patientId, k -> new HashMap<>());
+        if (patient.hasLink()) {
+            for (Patient.PatientLinkComponent link : patient.getLink()) {
+                if (link.hasOther() && link.getOther().getReference().startsWith(Constants.RELATED_PERSON)) {
+                    String memberId = link.getOther().getReference().split(Constants.FORWARD_SLASH)[1];
+                    data.put(Constants.MEMBER_ID, memberId);
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * <p>
+     * Used to fetch the medication request from medicationRequest resource.
+     * <p/>
+     *
+     * @param  medicationRequest - MedicationRequest resource.
+     * @param  resultMap {@link Map} The MedicationRequest resource is stored against patient id saved in this map.
+     */
+    private void processMedicationRequest(MedicationRequest medicationRequest, Map<String, Map<String, Object>> resultMap) {
+        String patientId = medicationRequest.getSubject().getReferenceElement().getIdPart();
+        List<MedicationRequest> medicationRequests =
+                (List<MedicationRequest>) resultMap.computeIfAbsent(patientId, k -> new HashMap<>())
+                        .computeIfAbsent(Constants.MEDICATION_REQUEST, k -> new ArrayList<>());
+        medicationRequests.add(medicationRequest);
+    }
+
+    /**
+     * <p>
+     * Used to fetch the condition from condition resource.
+     * <p/>
+     *
+     * @param  condition - Condition resource.
+     * @param  resultMap {@link Map} The Condition resource is stored against patient id saved in this map.
+     */
+    private void processCondition(Condition condition, Map<String, Map<String, Object>> resultMap) {
+        String patientId = condition.getSubject().getReferenceElement().getIdPart();
+        List<Condition> conditions =
+                (List<Condition>) resultMap.computeIfAbsent(patientId, k -> new HashMap<>())
+                        .computeIfAbsent(Constants.CONDITION, k -> new ArrayList<>());
+        conditions.add(condition);
+    }
+
+    /**
+     * <p>
+     * Used to fetch the encounter from encounter resource.
+     * <p/>
+     *
+     * @param  encounter - Encounter resource.
+     * @param  resultMap {@link Map} The Encounter resource is stored against patient id saved in this map.
+     */
+    private void processEncounter(Encounter encounter, Map<String, Map<String, Object>> resultMap) {
+        String patientId = encounter.getSubject().getReferenceElement().getIdPart();
+        Map<String, Object> data = resultMap.computeIfAbsent(patientId, k -> new HashMap<>());
+        if (encounter.hasPeriod()) {
+            data.put(Constants.TREATMENT_START_DATE, encounter.getPeriod().getStart());
+        }
+    }
+
+    /**
+     * <p>
+     * Used to fetch List of TreatmentDetailsDTO from the resultMap.
+     * <p/>
+     *
+     * @param  resultMap {@link Map} The Encounter resource is stored against patient id saved in this map.
+     * @return List<TreatmentDetailsDTO> - Returns List of treatment details DTO.
+     */
+    private List<TreatmentDetailsDTO> mapToTreatmentDetails(Map<String, Map<String, Object>> resultMap) {
+        List<TreatmentDetailsDTO> treatmentDetails = new ArrayList<>();
+        for (Map.Entry<String, Map<String, Object>> entry : resultMap.entrySet()) {
+            Map<String, Object> data = entry.getValue();
+            TreatmentDetailsDTO treatmentDetailsDTO = new TreatmentDetailsDTO();
+            treatmentDetailsDTO.setMemberId((String) data.get(Constants.MEMBER_ID));
+            treatmentDetailsDTO.setTreatmentStartDate((Date) data.get(Constants.TREATMENT_START_DATE));
+            // Map medication requests
+            List<PrescriptionDTO> prescriptions = new ArrayList<>();
+            if (data.get(Constants.MEDICATION_REQUEST) instanceof List<?>) {
+                ((List<MedicationRequest>) data.get(Constants.MEDICATION_REQUEST)).forEach(medicationRequest -> {
+                    PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
+                    prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+                    prescriptions.add(prescriptionDTO);
+                });
+            }
+            treatmentDetailsDTO.setPrescriptions(prescriptions);
+            // Map diagnosis
+            List<TreatmentDetailsDTO.Diagnosis> diagnosis = new ArrayList<>();
+            if (data.get(Constants.CONDITION) instanceof List<?>) {
+                ((List<Condition>) data.get(Constants.CONDITION)).forEach(condition ->
+                        diagnosis.add(mapToDiagnosis(condition)));
+            }
+            treatmentDetailsDTO.setDiagnosis(diagnosis);
+            treatmentDetails.add(treatmentDetailsDTO);
+        }
+        return treatmentDetails;
+    }
+
+    /**
+     * <p>
+     * Used to fetch Diagnosis from condition resource.
+     * <p/>
+     *
+     * @param  condition - Condition resource.
+     * @return TreatmentDetailsDTO.Diagnosis - Returns diagnosis details.
+     */
+    private TreatmentDetailsDTO.Diagnosis mapToDiagnosis(Condition condition) {
+        TreatmentDetailsDTO.Diagnosis disease = new TreatmentDetailsDTO.Diagnosis();
+        disease.setCategory(fhirUtils.getText(condition.getCategoryFirstRep().getText()));
+        disease.setCondition(fhirUtils.getText(condition.getCode().getText()));
+        return disease;
     }
 }

@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service;
 
-import java.util.List;
 import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
@@ -109,4 +108,5 @@ public interface GeneralMedicalReviewService {
      * @return A {@link Boolean} object corresponds to the View update
      */
     Boolean updateViewCount(RequestDTO request);
+
 }

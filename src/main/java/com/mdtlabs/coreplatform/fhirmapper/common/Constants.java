@@ -1111,6 +1111,17 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FAMILY_PLANNING_CONSULT = "Family Planning consult";
     public static final String LIVE_BIRTH = "liveBirth";
 
+    // Rx Buddy Treatment Details
+    public static final String PATIENT_WITH_MED_REQUEST_QUERY =
+            "Patient?identifier=%s&_revinclude=MedicationRequest:subject&_getpagesoffset=%d&_count=%d";
+    public static final String PATIENT_PREFIX = "Patient/";
+    public static final String RELATED_PERSON = "RelatedPerson/";
+    public static final String MEDICATION_REQUEST = "MedicationRequest";
+    public static final String CONDITION = "Condition";
+    public static final String TREATMENT_START_DATE = "TreatmentStartDate";
+    public static final String DIAGNOSIS = "diagnosis";
+    public static final String CONDITION_IDENTIFIER_QUERY = "Condition?subject=%s&identifier=%s";
+    public static final String ENCOUNTER_IDENTIFIER = "Encounter?subject=%s&identifier=%s";
 
     private Constants() {
 

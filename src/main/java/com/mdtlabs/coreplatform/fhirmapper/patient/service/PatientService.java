@@ -2,9 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +24,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentDetailsDTO;
 
 public interface PatientService {
 
@@ -391,4 +390,14 @@ public interface PatientService {
      * @param householdMemberDTO - RequestDTO Entity
      */
     void updatePatientDeceased(HouseholdMemberDTO householdMemberDTO);
+
+    /**
+     * <p>
+     *     Method used to get the treatment details of patient.
+     * </p>
+     *
+     * @param request - Request params to fetch data.
+     * @return        - Returns List of treatment details.
+     */
+    List<TreatmentDetailsDTO> getTreatmentDetails(RequestDTO request);
 }

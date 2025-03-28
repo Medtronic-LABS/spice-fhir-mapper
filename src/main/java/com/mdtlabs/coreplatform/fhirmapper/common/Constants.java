@@ -54,6 +54,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OWNED_TREATED_BED_NET = "ownedTreatedBedNet";
     public static final String OWNED_AN_IMPROVED_LATRINE = "ownedAnImprovedLatrine";
     public static final String BED_NET_COUNT = "bedNetCount";
+    public static final String HAS_IMPROVED_WATER_RESOURCE = "hasImprovedWaterSource";
 
     //Encounter Names
     //Assessment Types

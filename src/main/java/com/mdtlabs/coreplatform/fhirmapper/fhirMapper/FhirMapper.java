@@ -112,6 +112,11 @@ public class FhirMapper {
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedAnImprovedLatrine())));
                         characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedAnImprovedLatrine() ? Constants.YES : Constants.NO);
                     } else if (characteristicComponent.getCode().getText()
+                            .equals(Constants.HAS_IMPROVED_WATER_RESOURCE)) {
+                        characteristicComponent.getValueCodeableConcept()
+                                .setCoding(List.of(getCoding(householdDTO.isHasImprovedWaterSource())));
+                        characteristicComponent.getValueCodeableConcept().setText(householdDTO.isHasImprovedWaterSource() ? Constants.YES : Constants.NO);
+                    } else if (characteristicComponent.getCode().getText()
                             .equals(Constants.OWNED_TREATED_BED_NET)) {
                         characteristicComponent.getValueCodeableConcept()
                                 .setCoding(List.of(getCoding(householdDTO.isOwnedTreatedBedNet())));
@@ -174,6 +179,9 @@ public class FhirMapper {
         group.getCharacteristic()
                 .add(getGroupCharacteristicComponent(Constants.OWNED_TREATED_BED_NET,
                         householdDTO.isOwnedTreatedBedNet()));
+        group.getCharacteristic()
+                .add(getGroupCharacteristicComponent(Constants.HAS_IMPROVED_WATER_RESOURCE,
+                        householdDTO.isHasImprovedWaterSource()));
         if (Objects.nonNull(householdDTO.getBedNetCount())) {
             group.getCharacteristic()
                     .add(getGroupCharacteristicComponent(Constants.BED_NET_COUNT,
@@ -830,6 +838,10 @@ public class FhirMapper {
                             .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
                 } else if (characteristicComponent.getCode().getText().equals(Constants.BED_NET_COUNT)) {
                     householdDTO.setBedNetCount(characteristicComponent.getValueQuantity().getValue().intValue());
+                } else if (characteristicComponent.getCode().getText()
+                        .equals(Constants.HAS_IMPROVED_WATER_RESOURCE)) {
+                    householdDTO.setHasImprovedWaterSource(characteristicComponent.getValueCodeableConcept()
+                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
                 }
             }
         });

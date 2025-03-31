@@ -2166,6 +2166,11 @@ public class AssessmentServiceImpl implements AssessmentService {
             fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
                     Constants.PNC_CREATED_DATE, assessment.getEncounter().getProvenance().getModifiedDate(),
                     assessment.getEncounter().getPatientReference());
+
+            if (!Objects.isNull(pnc.getNeonateOutcome())) {
+                fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(), Constants.NEONATE_OUTCOME,
+                        pnc.getNeonateOutcome(), assessment.getEncounter().getPatientReference());
+            }
         }
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.PNC, Constants.PNC);

@@ -577,6 +577,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_BMI_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";
     public static final String UPDATE_ENCOUNTER_PARAMS = "Encounter?identifier=%s|%s&status=in-progress&subject=%s";
     public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_count=9999&_sort=-_id&subject=%s";
+    public static final String SERVICE_REQUEST_PERFORMER_QUERY = "ServiceRequest?_count=9999&_sort=-_id&performer=%s";
     public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s&priority=urgent";
     public static final String SERVICE_REQUEST_STATUS_NOT_COMPLETE_QUERY = "&status=on-hold,active";
     public static final String SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY = "&identifier=%s|%s";

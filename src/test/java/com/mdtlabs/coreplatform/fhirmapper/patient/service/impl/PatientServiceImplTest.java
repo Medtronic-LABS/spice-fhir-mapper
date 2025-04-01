@@ -1417,7 +1417,7 @@ class PatientServiceImplTest {
         when(fhirAssessmentMapper.setReferralTicket(any(), any(), any(), any())).thenReturn(TestDataProvider.getReferralTicketDTO());
 
         //then
-        List<ReferralTicketDTO> result = patientService.getReferralTicketes(patientId, serviceRequestId, type, assessmentType);
+        List<ReferralTicketDTO> result = patientService.getReferralTicketes(patientId, patientId, serviceRequestId, type, assessmentType);
         Assertions.assertNotNull(result);
     }
 
@@ -1439,7 +1439,7 @@ class PatientServiceImplTest {
         when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
 
         //then
-        List<ReferralTicketDTO> result = patientService.getReferralTicketes(patientId, serviceRequestId, type, assessmentType);
+        List<ReferralTicketDTO> result = patientService.getReferralTicketes(patientId, patientId, serviceRequestId, type, assessmentType);
         Assertions.assertNotNull(result);
     }
 

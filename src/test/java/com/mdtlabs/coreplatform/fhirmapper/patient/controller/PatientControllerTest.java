@@ -156,13 +156,14 @@ class PatientControllerTest {
         //given
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();
         requestDTO.setPatientId(TestConstants.PATIENT_ID);
+        requestDTO.setMemberId(TestConstants.PATIENT_ID);
         requestDTO.setTicketId(TestConstants.TWO_STR);
         requestDTO.setType(TestConstants.ICCM);
         requestDTO.setTicketType(TestConstants.ASSESSMENT);
         List<ReferralTicketDTO> referralTicketDTOS = List.of(TestDataProvider.getReferralTicketDTO());
 
         //when
-        when(patientService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getTicketId(),
+        when(patientService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getMemberId(), requestDTO.getTicketId(),
                 requestDTO.getType(), requestDTO.getTicketType())).thenReturn(referralTicketDTOS);
 
         //then

@@ -1286,13 +1286,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        FHIR bundle Object
      */
     private void createReferralTicketForTB(AssessmentDTO assessmentDTO, Bundle bundle) {
-        if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
-            RequestDTO requestDTO = getRequestDto(assessmentDTO, Constants.TB, Constants.MEDICAL_REVIEW,
-                    List.of(Constants.ACTIVE), Constants.RECOVERED);
-            requestDTO.setUpdatePriorityStatus(Boolean.TRUE);
-            requestDTO.setClosedReason(Constants.RECOVERED);
-            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-        } else if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
+        if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             createReferralTicketForAssessment(assessmentDTO, bundle, null);
         }
     }
@@ -1490,7 +1484,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                                      List<String> ticketStatuses, String patientStatus) {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setCategory(
-                Constants.ICCM.equals(assessmentDTO.getReferralTicketType()) ? assessmentDTO.getReferralTicketType() :
+                Objects.isNull(assessmentDTO.getReferralTicketVisitType()) ? assessmentDTO.getReferralTicketType() :
                         StringUtil.concatString(assessmentDTO.getReferralTicketType(), Constants.COMMA,
                                 assessmentDTO.getReferralTicketVisitType()));
         requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());

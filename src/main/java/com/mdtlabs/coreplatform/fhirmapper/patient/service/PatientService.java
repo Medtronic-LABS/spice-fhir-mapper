@@ -95,7 +95,7 @@ public interface PatientService {
      * @param type             type of the Ticket
      * @return List of Tickets
      */
-    public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId, String type,
+    public List<ReferralTicketDTO> getReferralTicketes(String patientId, String memberId, String serviceRequestId, String type,
                                                        String assessmentType);
 
 

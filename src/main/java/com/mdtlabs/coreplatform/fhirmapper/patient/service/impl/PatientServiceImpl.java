@@ -193,7 +193,7 @@ public class PatientServiceImpl implements PatientService {
         url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
         List<String> excludedServiceRequestList = new ArrayList<>();
         if (!Objects.isNull(patientRequestDTO.getReferencePatientId())) {
-            excludedServiceRequestList = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null, false, null, false)
+            excludedServiceRequestList = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null,  null, false, null, false)
                     .getEntry().stream()
                     .map(entry -> entry.getResource().getIdPart())
                     .collect(Collectors.toList());
@@ -800,10 +800,10 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     @Override
-    public List<ReferralTicketDTO> getReferralTicketes(String patientId, String serviceRequestId, String type,
+    public List<ReferralTicketDTO> getReferralTicketes(String patientId, String memberId, String serviceRequestId, String type,
                                                        String assessmentType) {
         List<ReferralTicketDTO> referralTicketDTOS = new ArrayList<>();
-        Bundle bundle = getServiceRequestByPatientId(patientId, serviceRequestId, Boolean.TRUE, type, Boolean.TRUE);
+        Bundle bundle = getServiceRequestByPatientId(patientId, memberId, serviceRequestId, Boolean.TRUE, type, Boolean.TRUE);
         Map<String, Resource> resourceMap = new HashMap<>();
         Map<String, Provenance> providencdeResourceMap = new TreeMap<>();
         List<Map<String, Object>> referredDates = new ArrayList<>();
@@ -989,11 +989,16 @@ public class PatientServiceImpl implements PatientService {
      * @param serviceRequestId Service request Id
      * @return Bundle Object
      */
-    private Bundle getServiceRequestByPatientId(String patientFhirId, String serviceRequestId, Boolean includeResources,
+    private Bundle getServiceRequestByPatientId(String patientFhirId, String memberId, String serviceRequestId, Boolean includeResources,
                                                 String type, boolean skipRecovered) {
-        String url = String.format(Constants.SERVICE_REQUEST_QUERY,
-                StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientFhirId));
-
+        String url;
+        if (!Objects.isNull(memberId)) {
+            url = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY,
+                    StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
+        } else {
+            url = String.format(Constants.SERVICE_REQUEST_QUERY,
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientFhirId));
+        }
         if (Boolean.TRUE.equals(includeResources)) {
             url = StringUtil.concatString(url, Constants.INCLUDE_SUB_RESOURCES);
         }

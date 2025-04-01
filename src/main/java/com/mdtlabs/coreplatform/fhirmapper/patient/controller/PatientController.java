@@ -207,7 +207,7 @@ public class PatientController {
      */
     @PostMapping("/referral-tickets")
     public List<ReferralTicketDTO> getReferralTicket(@RequestBody RequestDTO requestDTO) {
-        return patientService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getTicketId(),
+        return patientService.getReferralTicketes(requestDTO.getPatientId(), requestDTO.getMemberId(), requestDTO.getTicketId(),
                 requestDTO.getType(), requestDTO.getTicketType());
     }
 

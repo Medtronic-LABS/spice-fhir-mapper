@@ -108,4 +108,5 @@ public class FhirIdentifierConstants {
     public static final String MEDICATION_GROUP_ID_URL = StringUtil.concatString(BASE_URL, "medication-group-id");
     public static final String PRESCRIBED_CATEGORY_URL = StringUtil.concatString(BASE_URL, "category-id");
     public static final String IMMUNIZATION_REASON = StringUtil.concatString(BASE_URL, "immunization-reason");
+    public static final String PRESCRIBED_INSTRUCTION = StringUtil.concatString(BASE_URL, "prescribed-instruction");
 }

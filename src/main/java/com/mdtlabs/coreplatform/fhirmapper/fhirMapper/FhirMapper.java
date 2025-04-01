@@ -868,6 +868,9 @@ public class FhirMapper {
             if (identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL)) {
                 prescriptionDTO.setCategoryName(identifier.getValue());
             }
+            if (identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIBED_INSTRUCTION)) {
+                prescriptionDTO.setInstruction(identifier.getValue());
+            }
         });
         prescriptionDTO.setIsActive(medicationRequest.getStatus().equals(MedicationRequest.MedicationRequestStatus.ACTIVE));
         if (!medicationRequest.getNote().isEmpty()) {

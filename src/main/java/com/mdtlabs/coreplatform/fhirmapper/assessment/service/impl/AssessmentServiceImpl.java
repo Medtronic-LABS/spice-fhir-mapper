@@ -1286,8 +1286,6 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        FHIR bundle Object
      */
     private void createReferralTicketForTB(AssessmentDTO assessmentDTO, Bundle bundle) {
-        assessmentDTO.getEncounter().getProvenance().setModifiedDate(assessmentDTO.getAssessmentDetails()
-                .getTb().getTbScreening().getDateOfOnset());
         if (Constants.RECOVERED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             RequestDTO requestDTO = getRequestDto(assessmentDTO, Constants.TB, Constants.MEDICAL_REVIEW,
                     List.of(Constants.ACTIVE), Constants.RECOVERED);
@@ -1542,6 +1540,10 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Constants.PNC_MOTHER.equals(assessmentDTO.getAssessmentType())) {
             referralDetailsDTO.setDateOfDelivery(
                     assessmentDTO.getAssessmentDetails().getPncMother().getDateOfDelivery());
+        }
+        if (Constants.TB.equals(assessmentDTO.getAssessmentType())) {
+            referralDetailsDTO.setDateOfOnset(assessmentDTO.getAssessmentDetails()
+                    .getTb().getTbScreening().getDateOfOnset());
         }
         referralDetailsDTO.setEncounterId(assessmentDTO.getId());
         referralDetailsDTO.setCategory(category);

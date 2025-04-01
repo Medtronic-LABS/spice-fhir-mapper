@@ -54,6 +54,8 @@ public class ReferralDetailsDTO {
 
     private String assessmentName;
 
+    private Date dateOfOnset;
+
     public String getPatientReference() {
         if (Objects.nonNull(this.patientReference) && !this.patientReference.contains(ResourceType.Patient.toString())) {
             this.patientReference = ResourceType.Patient + Constants.FORWARD_SLASH + this.patientReference;

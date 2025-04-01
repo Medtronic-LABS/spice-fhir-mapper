@@ -1199,7 +1199,7 @@ public class FhirAssessmentMapper {
                 .setValue(referralDetailsDTO.getCategory());
         serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
                 .setValue(referralDetailsDTO.getEncounterType());
-        serviceRequest.setAuthoredOn(referralDetailsDTO.getProvenance().getModifiedDate());
+        serviceRequest.setAuthoredOn(Objects.nonNull(referralDetailsDTO.getDateOfOnset()) ? referralDetailsDTO.getDateOfOnset() : referralDetailsDTO.getProvenance().getModifiedDate());
         serviceRequest.setPatientInstruction(referralDetailsDTO.getReferredReason());
         if (!Objects.isNull(referralDetailsDTO.getEncounterId())) {
             serviceRequest.setEncounter(new Reference(referralDetailsDTO.getEncounterId()));

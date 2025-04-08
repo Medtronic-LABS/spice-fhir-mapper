@@ -1446,8 +1446,8 @@ public class FhirAssessmentMapper {
         if (StringUtil.isNotBlank(prescriptionRequest.getGroupName())) {
             updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_GROUP_NAME_URL, prescriptionRequest.getGroupName());
         }
-        if (StringUtil.isNotBlank(prescriptionRequest.getGroupId())) {
-            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_GROUP_ID_URL, prescriptionRequest.getGroupId());
+        if (StringUtil.isNotBlank(prescriptionRequest.getGroupUniqueId())) {
+            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_GROUP_UNIQUE_ID_URL, prescriptionRequest.getGroupUniqueId());
         }
         if (StringUtil.isNotBlank(prescriptionRequest.getCategoryName())) {
             updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL, prescriptionRequest.getCategoryName());

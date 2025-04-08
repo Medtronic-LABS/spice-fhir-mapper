@@ -56,7 +56,7 @@ public class PrescriptionDTO {
 
     private String categoryName;
 
-    private String groupId;
+    private String groupUniqueId;
 
     private String groupName;
 

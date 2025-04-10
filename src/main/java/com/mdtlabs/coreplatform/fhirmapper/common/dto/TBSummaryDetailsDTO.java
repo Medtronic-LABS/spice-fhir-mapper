@@ -3,6 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 import lombok.Data;
 
 import java.util.Date;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import java.util.List;
 
 /**
@@ -22,17 +24,19 @@ public class TBSummaryDetailsDTO {
 
     private String presentingComplaintsNotes;
 
-    private List<String> systemicExaminations;
-
-    private String systemicExaminationNotes;
+    private List<SystemicExaminationDTO> systemicExaminations;
 
     private List<String> comorbidities;
 
-    private String memberId;
+    private String comorbiditiesNotes;
+
+    private String patientStatus;
 
     private String clinicalNotes;
 
     private Date lastReviewDate;
+
+    private List<DiseaseDTO> diagnosis;
 
     private List<PrescriptionDTO> prescriptions;
 

@@ -70,4 +70,11 @@ public class ReferralDetailsDTO {
         return this.encounterId;
     }
 
+    public EncounterDetailsDTO getEncounter() {
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+        encounterDetailsDTO.setProvenance(this.provenance);
+        encounterDetailsDTO.setMemberId(this.memberId);
+        encounterDetailsDTO.setPatientReference(this.patientReference);
+        return encounterDetailsDTO;
+    }
 }

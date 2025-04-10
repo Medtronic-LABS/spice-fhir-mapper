@@ -264,25 +264,35 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     encounterDetailsDTO, Constants.MEDICAL_SUPPLIES, null);
             fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
         }
+        if (!Objects.isNull(summaryDTO.getTreatmentOutcome()) && !summaryDTO.getTreatmentOutcome().isEmpty()) {
+            Observation observation = fhirAssessmentMapper.setObservation(encounterDetailsDTO,
+                    Constants.TB_TREATMENT_OUTCOME, Constants.TB_TREATMENT_OUTCOME);
+            fhirAssessmentMapper.createObservationComponent(summaryDTO.getTreatmentOutcome(), Constants.TREATMENT_OUTCOME,
+                    observation.getComponent());
+            fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
+        }
         if (summaryDTO.getCategory().equals(Constants.TB)) {
-            Bundle patientBundle = patientService.getPatientDetailsByPatientReference(summaryDTO.getPatientReference());
-            if (Constants.ZERO < patientBundle.getTotal()) {
-                Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
-                if (!patient.getIdentifier().isEmpty()) {
-                    patient.getIdentifier().forEach(identifier -> {
-                        if (identifier.getSystem().equals(FhirIdentifierConstants.TB_IMR_SYSTEM_URL)) {
-                            identifier.setValue(Constants.YES);
-                        }
-                    });
-                }
-                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
-                                patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()), Bundle.HTTPVerb.PUT,
-                        patient, bundle, summaryDTO.getProvenance());
+            if (!summaryDTO.getPatientStatus().equals(Constants.RECOVERED) && !summaryDTO.isTbIMRCompleted()) {
+                fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, Constants.TB_IMR_STATUS,
+                        Boolean.TRUE, summaryDTO.getEncounter().getPatientReference());
+            } else if (summaryDTO.getPatientStatus().equals(Constants.RECOVERED) && summaryDTO.isTbIMRCompleted()) {
+                fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.TB_IMR_STATUS, Constants.TB_PRESUMPTIVE_NO), bundle,
+                        summaryDTO.getMemberId(), summaryDTO.getProvenance());
             }
         }
         //set Payment Notice
-        createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
-        processReferralTickets(summaryDTO, bundle);
+        if (summaryDTO.getCategory().equals(Constants.TB) && summaryDTO.getPatientStatus().equals(Constants.DIED)) {
+            patientService.updatePatientStatus(bundle,
+                    null,
+                    summaryDTO.getEncounter().getProvenance(),
+                    summaryDTO.getPatientId(),
+                    Boolean.FALSE);
+            patientService.handlePatientDeath(Constants.TB_MEDICAL_REVIEW, bundle, summaryDTO.getEncounter().getMemberId(),
+                    encounterDetailsDTO.getId(), summaryDTO.getEncounter().getProvenance());
+        } else {
+            createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
+            processReferralTickets(summaryDTO, bundle);
+        }
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         return summaryDTO;
     }

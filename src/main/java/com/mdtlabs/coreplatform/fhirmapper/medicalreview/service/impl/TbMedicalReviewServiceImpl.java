@@ -176,25 +176,36 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
     public TBSummaryDetailsDTO getTBMedicalReviewSummaryDetails(RequestDTO request) {
         fhirUtils.initiateCodesMap();
         TBSummaryDetailsDTO tbSummaryDetails = new TBSummaryDetailsDTO();
-        if (!request.isTbIMRCompleted()) {
-            if (!Objects.isNull(request.getPatientReference())) {
-                String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                        Constants.TB, request.getPatientReference());
-                Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (!Objects.isNull(request.getPatientReference())) {
+            String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                    Constants.TB, request.getPatientReference());
+            Bundle bundle = restApiUtil.getBatchRequest(url);
 
-                if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
-                    Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
-                    TbDTO tbDTOResponse = getTBLatestAssessmentDetails(encounter.getIdPart());
-                    tbSummaryDetails.setTbSummary(tbDTOResponse);
-                }
+            if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
+                Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
+                TbDTO tbDTOResponse = getTBLatestAssessmentDetails(encounter.getIdPart());
+                tbSummaryDetails.setTbSummary(tbDTOResponse);
             }
-            return tbSummaryDetails;
         }
-        Bundle bundle = fhirAssessmentMapper.getEncounterDetails(request.getId(), Boolean.TRUE);
-        tbSummaryDetails.setId(fhirUtils.getIdFromHistoryUrl(request.getId()));
-        getTBMedicalReviewDetails(bundle, tbSummaryDetails);
-        tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getId(), request.getPatientReference()));
-        tbSummaryDetails.setInvestigations(investigationService.getInvestigationsByEncounter(request.getId(), request.getPatientReference()));
+        if (Objects.isNull(request.getId()) && (!Objects.isNull(request.getPatientReference()))) {
+            String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                    Constants.TB_MEDICAL_REVIEW, request.getPatientReference());
+            Bundle bundle = restApiUtil.getBatchRequest(url);
+            if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
+                Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
+                Bundle encounterBundle = fhirAssessmentMapper.getEncounterDetails(encounter.getIdPart(), Boolean.TRUE);
+                getTBMedicalReviewDetails(encounterBundle, tbSummaryDetails, request);
+                tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(encounter.getIdPart(), request.getPatientReference()));
+                tbSummaryDetails.setInvestigations(investigationService.getInvestigationsByEncounter(encounter.getIdPart(), request.getPatientReference()));
+                return tbSummaryDetails;
+            }
+        } else {
+            Bundle bundle = fhirAssessmentMapper.getEncounterDetails(request.getId(), Boolean.TRUE);
+            tbSummaryDetails.setId(fhirUtils.getIdFromHistoryUrl(request.getId()));
+            getTBMedicalReviewDetails(bundle, tbSummaryDetails, request);
+            tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getId(), request.getPatientReference()));
+            tbSummaryDetails.setInvestigations(investigationService.getInvestigationsByEncounter(request.getId(), request.getPatientReference()));
+        }
         return tbSummaryDetails;
     }
 
@@ -243,13 +254,38 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 .collect(Collectors.toList());
     }
 
-    private void getTBMedicalReviewDetails(Bundle bundle, TBSummaryDetailsDTO tbSummaryDetails) {
-        FhirContext fhirContext = FhirContext.forR4();
-        IParser parser = fhirContext.newJsonParser();
-        String bundleDto = parser.encodeResourceToString(bundle);
+    /**
+     * Get Signs from ObservationComponen
+     *
+     * @param observation Observation Object
+     * @return List of SystemicExaminationDTO
+     */
+    private List<SystemicExaminationDTO> getSignsFromObservationComponent(Observation observation) {
+        List<SystemicExaminationDTO> systemicExaminationDTOList = new ArrayList<>();
+        if (observation.getComponent() != null) {
+            for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+                if (component.getCode() != null && component.getCode().getText() != null) {
+                    SystemicExaminationDTO systemicExaminationDTO = new SystemicExaminationDTO();
+                    systemicExaminationDTO.setName(fhirUtils.getText(component.getCode().getText()));
+                    systemicExaminationDTO.setValue(component.hasValueCodeableConcept() ? component.getValueCodeableConcept().getText() : "");
+                    systemicExaminationDTOList.add(systemicExaminationDTO);
+                }
+            }
+        }
+        return systemicExaminationDTOList;
+    }
+
+    private void getTBMedicalReviewDetails(Bundle bundle, TBSummaryDetailsDTO tbSummaryDetails, RequestDTO requestDTO) {
         bundle.getEntry().forEach(entry -> {
             ResourceType resourceType = entry.getResource().getResourceType();
-            if (ResourceType.Observation.equals(resourceType)) {
+            if (ResourceType.Encounter.equals(resourceType)) {
+                Encounter encounter = (Encounter) entry.getResource();
+                encounter.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && !Objects.isNull(identifier.getValue())) {
+                        tbSummaryDetails.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
+                    }
+                });
+            } else if (ResourceType.Observation.equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
                 observation.getIdentifier().forEach(identifier -> {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -261,13 +297,12 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                                             null);
                         }
                         if (Constants.SYSTEMIC_EXAMINATIONS.equals(identifier.getValue())) {
-                            tbSummaryDetails.setSystemicExaminations(getSignsFromObservation(observation));
-                            tbSummaryDetails.setSystemicExaminationNotes(
-                                    !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
-                                            null);
+                            tbSummaryDetails.setSystemicExaminations(getSignsFromObservationComponent(observation));
                         }
                         if (Constants.COMORBIDITIES.equals(identifier.getValue())) {
                             tbSummaryDetails.setComorbidities(getSignsFromObservation(observation));
+                            tbSummaryDetails.setComorbiditiesNotes(!(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
+                                    null);
                         }
                         if (Constants.CLINICAL_NOTES.equals(observation.getCode().getText())) {
                             tbSummaryDetails.setClinicalNotes(
@@ -277,6 +312,8 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 });
             }
         });
+        requestDTO.setType(Constants.TB);
+        tbSummaryDetails.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, Boolean.FALSE, Boolean.TRUE));
     }
 
 
@@ -309,11 +346,23 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
             fhirAssessmentMapper.addObservationToBundle(comorbidities, bundle,
                     medicalReviewTBDTO.getEncounter().getProvenance());
         }
-        Observation systemicExamination = fhirAssessmentMapper.createSignsObservation(medicalReviewTBDTO.getSystemicExaminations(), medicalReviewTBDTO.getEncounter(),
-                Constants.SYSTEMIC_EXAMINATIONS, medicalReviewTBDTO.getSystemicExaminationsNotes());
-        if (!Objects.isNull(systemicExamination)) {
-            fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
-                    medicalReviewTBDTO.getEncounter().getProvenance());
+        if (Objects.nonNull(medicalReviewTBDTO.getSystemicExaminations())) {
+            Observation systemicExamination = fhirAssessmentMapper.setObservation(medicalReviewTBDTO.getEncounter(),
+                    Constants.SYSTEMIC_EXAMINATIONS, Constants.SYSTEMIC_EXAMINATIONS);
+            medicalReviewTBDTO.getSystemicExaminations().forEach(systemicExaminationDTO -> {
+                if (systemicExaminationDTO != null && systemicExaminationDTO.getName() != null) {
+                    fhirAssessmentMapper.createObservationComponent(
+                            systemicExaminationDTO.getValue(),
+                            systemicExaminationDTO.getName(),
+                            systemicExamination.getComponent()
+                    );
+                }
+            });
+            fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle, medicalReviewTBDTO.getEncounter().getProvenance());
+        }
+        if (Objects.nonNull(medicalReviewTBDTO.getPresumptiveTbNo())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewTBDTO.getEncounter(), Constants.TB_PRESUMPTIVE_NO,
+                    medicalReviewTBDTO.getPresumptiveTbNo(), medicalReviewTBDTO.getEncounter().getPatientReference());
         }
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL),
                 Bundle.HTTPVerb.POST,

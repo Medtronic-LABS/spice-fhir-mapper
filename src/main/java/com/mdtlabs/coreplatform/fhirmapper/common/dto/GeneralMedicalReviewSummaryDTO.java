@@ -21,6 +21,8 @@ public class GeneralMedicalReviewSummaryDTO {
 
     private String memberId;
 
+    private String patientId;
+
     private String encounterType;
 
     private String cost;
@@ -36,6 +38,10 @@ public class GeneralMedicalReviewSummaryDTO {
     private ReferralDetailsDTO referralDetails;
 
     private ProvenanceDTO provenance;
+
+    private String treatmentOutcome;
+
+    private boolean isTbIMRCompleted;
 
     public EncounterDetailsDTO getEncounter() {
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();

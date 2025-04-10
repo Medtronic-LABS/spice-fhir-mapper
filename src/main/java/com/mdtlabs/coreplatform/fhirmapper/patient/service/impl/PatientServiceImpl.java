@@ -411,9 +411,9 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
             patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
             requestDTO.setPatientReference(patientDTO.getId());
-            patientDetailsDTO.setTbIMRCompleted(patientDTO.isTbIMRCompleted());
             requestDTO.setType(null);
             patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
+            getTbPatientVitals(patientDetailsDTO);
         }
         patientDetailsDTO.setVillage(householdMemberDTO.getVillage());
         patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
@@ -430,6 +430,32 @@ public class PatientServiceImpl implements PatientService {
         patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
                 patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
         return patientDetailsDTO;
+    }
+
+    /**
+     * get PatientTB details
+     *
+     * @param patientDetailsDTO
+     */
+    private void getTbPatientVitals(PatientDetailsDTO patientDetailsDTO) {
+        Bundle observationBundle = getPatientVitalObservations(List.of(patientDetailsDTO.getMemberId()));
+        observationBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Observation)
+                .map(resource -> (Observation) resource)
+                .forEach(observation -> {
+                    String observationCode = observation.getCode().getText();
+                    switch (observationCode) {
+                        case Constants.TB_IMR_STATUS:
+                            patientDetailsDTO.setTbIMRCompleted(observation.getValueBooleanType().getValue());
+                            break;
+                        case Constants.TB_PRESUMPTIVE_NO:
+                            patientDetailsDTO.setPresumptiveTbNo(observation.getValueStringType().getValue());
+                            break;
+                        default:
+                            break;
+                    }
+                });
     }
 
     /**
@@ -933,9 +959,9 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setProvenance(referralTicketDTO.getProvenance());
         requestDTO.setCategory(!referralTicketDTO.getCategory().equals(Constants.RMNCH) ?
                 StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                        Constants.CHILDHOOD_VISIT) :
+                        Constants.CHILDHOOD_VISIT, Constants.TB) :
                 StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                        Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT));
+                        Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT, Constants.TB));
         requestDTO.setReason(null);
         requestDTO.setEncounterId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
                 referralTicketDTO.getEncounterId()));
@@ -944,6 +970,12 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setClosedEncounterType(referralTicketDTO.getAssessmentName());
         referralTicketDTO.setEncounterType(referralTicketDTO.getAssessmentName());
         updateReferralTicketByMemberId(requestDTO, bundle);
+        if (!Objects.isNull(referralTicketDTO.getCategory()) && referralTicketDTO.getCategory().equals(Constants.TB)) {
+            referralTicketDTO.getEncounter().setPatientReference(referralTicketDTO.getPatientReference());
+            referralTicketDTO.getEncounter().setId(referralTicketDTO.getEncounterId());
+            fhirAssessmentMapper.createVitalObservation(bundle, referralTicketDTO.getEncounter(), Constants.TB_IMR_STATUS,
+                    Boolean.TRUE, referralTicketDTO.getPatientReference());
+        }
         if (!Objects.isNull(referralTicketDTO.getEncounterId())) {
             fhirAssessmentMapper.updateEncounterStatusDetails(
                     fhirUtils.getIdFromResourceUrl(referralTicketDTO.getEncounterId()),
@@ -1088,7 +1120,7 @@ public class PatientServiceImpl implements PatientService {
                 Condition condition = new Condition();
                 condition.addIdentifier()
                         .setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL)
-                        .setValue(diseaseCondition.isSiteOfDisease() ? Constants.SITE_OF_DISEASE : "diagnosis");
+                        .setValue(Objects.isNull(diseaseCondition.getType()) ? Constants.DIAGNOSIS : (diseaseCondition.getType().equals(Constants.SITE_OF_DISEASE) ? Constants.SITE_OF_DISEASE : (diseaseCondition.getType().equals(Constants.ORGAN_AFFECTED) ? Constants.ORGAN_AFFECTED : Constants.DIAGNOSIS)));
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_DISEASE_TYPE_URL).setValue(diagnosis.getType());
                 condition.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(diagnosis.getVillageId());
                 condition.setCategory(List.of(fhirUtils.createCodeableConcept(diseaseCondition.getDiseaseCategory())));
@@ -1145,8 +1177,11 @@ public class PatientServiceImpl implements PatientService {
                 if (!Objects.isNull(request.getType()) && request.getType().equals(Constants.TB)) {
                     Condition condition = (Condition) resource.getResource();
                     condition.getIdentifier().forEach(condtionIdentifier -> {
-                        if (condtionIdentifier.getSystem().equals(FhirIdentifierConstants.CONDITION_SYSTEM_URL) && condtionIdentifier.getValue().equals(Constants.SITE_OF_DISEASE)) {
-                            diseaseDTO.setSiteOfDisease(Boolean.TRUE);
+                        if (condtionIdentifier.getSystem().equals(FhirIdentifierConstants.CONDITION_SYSTEM_URL)) {
+                            diseaseDTO.setType(condtionIdentifier.getValue().equals(Constants.SITE_OF_DISEASE)
+                                    ? Constants.SITE_OF_DISEASE : (condtionIdentifier.getValue().equals(Constants.ORGAN_AFFECTED)
+                                    ? Constants.ORGAN_AFFECTED : diseaseDTO.getType())
+                            );
                         }
                     });
                 }

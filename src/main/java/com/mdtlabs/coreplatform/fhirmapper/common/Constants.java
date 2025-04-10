@@ -75,6 +75,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW = "MOTHER_DELIVERY_REVIEW";
     public static final String LABOUR_DETAILS = "MOTHER_LABOUR_DETAILS";
     public static final String BMI_DETAILS = "BMI_DETAILS";
+    public static final String TB_TREATMENT_OUTCOME = "TB_TREATMENT_OUTCOME";
     public static final String PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW = "NEONATE_BIRTH_REVIEW";
     public static final String PNC_MOTHER_MEDICAL_REVIEW = "PNC_MOTHER_REVIEW";
     public static final String PNC_CHILD_MEDICAL_REVIEW = "PNC_CHILD_REVIEW";
@@ -345,6 +346,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DELIVERY_TYPE = "deliveryType";
     public static final String DELIVERY_BY = "deliveryBy";
     public static final String DELIVERY_AT = "deliveryAt";
+    public static final String TREATMENT_OUTCOME = "treatmentOutcome";
     public static final String DELIVERY_AT_OTHER = "deliveryAtOther";
     public static final String DELIVERY_STATUS = "deliveryStatus";
     public static final String DELIVERY_BY_OTHER = "deliveryByOther";
@@ -361,7 +363,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GRAVIDA = "gravida";
     public static final String PARITY = "parity";
     public static final String PATIENT_BLOOD_GROUP = "patientBloodGroup";
-    public static final String SITE_OF_DISEASE = "site-of-disease";
+    public static final String SITE_OF_DISEASE = "siteOfDisease";
+    public static final String ORGAN_AFFECTED = "organAffected";
 
     public static final String MOTHER_ALIVE = "motherAlive";
     public static final String CHILD_ALIVE = "childAlive";
@@ -380,6 +383,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ON_TREATMENT = "OnTreatment";
     public static final String ON_TREATMENT_DISPLAY = "On Treatment";
     public static final String RECOVERED = "Recovered";
+    public static final String DIED = "Died";
     public static final String REFERRED = "Referred";
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
@@ -484,6 +488,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     //VITAL OBSERVATION
     public static final String ANC_VISIT_NUMBER = "ancVisitNumber";
+    public static final String TB_IMR_STATUS = "tbIMRStatus";
+    public static final String TB_PRESUMPTIVE_NO = "tbPresumptiveNo";
     public static final String PNC_VISIT_NUMBER = "pncVisitNumber";
     public static final String CHILDHOOD_VISIT_NUMBER = "childhoodVisitNumber";
     public static final String NEONATE_DEATH_RECORDED_BY_PHU = "isNeonateDeathRecordedByPHU";
@@ -492,8 +498,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             , NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
             , DATE_OF_DELIVERY, PNC_CREATED_DATE);
-    public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU);
-    public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME, PATIENT_TYPE);
+    public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS);
+    public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME, PATIENT_TYPE,TB_PRESUMPTIVE_NO);
     public static final int MAX_LIMIT = 99999;
 
     //Query Params
@@ -684,7 +690,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
     public static final String PREGNANCY_CONDITION_QUERY = "Condition?identifier=%s&asserter=RelatedPerson/%s";
     public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
-    public static final String CONDITION_QUERY_FOR_TB = "Condition?subject=Patient/%s&identifier=diagnosis,site-of-disease&identifier=%s&clinical-status:code=active&_count=9999";
+    public static final String CONDITION_QUERY_FOR_TB = "Condition?subject=Patient/%s&identifier=diagnosis,siteOfDisease,organAffected&identifier=%s&clinical-status:code=active&_count=9999";
     public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
             "&clinical-status:code=active&_count=9999";
 

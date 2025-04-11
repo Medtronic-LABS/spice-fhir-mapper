@@ -710,7 +710,18 @@ public class FhirAssessmentMapper {
                 condition.getCategory().getFirst().getText() : fhirUtils.getText(condition.getCategory().getFirst().getText())) : condition.getCategory().getFirst().getText());
         disease.setDiseaseCondition(isMedicalReviewSummary ? (Objects.isNull(fhirUtils.getText(condition.getCode().getText())) ?
                 condition.getCode().getText() : fhirUtils.getText(condition.getCode().getText())) : condition.getCode().getText());
-        disease.setType(type);
+        if (!Objects.isNull(type) && type.equals(Constants.TB)) {
+            condition.getIdentifier().forEach(condtionIdentifier -> {
+                if (condtionIdentifier.getSystem().equals(FhirIdentifierConstants.CONDITION_SYSTEM_URL)) {
+                    disease.setType(condtionIdentifier.getValue().equals(Constants.SITE_OF_DISEASE)
+                            ? Constants.SITE_OF_DISEASE : (condtionIdentifier.getValue().equals(Constants.ORGAN_AFFECTED)
+                            ? Constants.ORGAN_AFFECTED : type)
+                    );
+                }
+            });
+        } else {
+            disease.setType(type);
+        }
         return disease;
     }
 

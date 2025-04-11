@@ -313,7 +313,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
             }
         });
         requestDTO.setType(Constants.TB);
-        tbSummaryDetails.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, Boolean.FALSE, Boolean.TRUE));
+        tbSummaryDetails.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.TRUE));
     }
 
 

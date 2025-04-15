@@ -1128,6 +1128,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DIAGNOSIS = "diagnosis";
     public static final String CONDITION_IDENTIFIER_QUERY = "Condition?subject=%s&identifier=%s";
     public static final String ENCOUNTER_IDENTIFIER = "Encounter?subject=%s&identifier=%s";
+    public static final String CLINICAL_STATUS_CODE = "clinical-status:code=active";
 
     private Constants() {
 

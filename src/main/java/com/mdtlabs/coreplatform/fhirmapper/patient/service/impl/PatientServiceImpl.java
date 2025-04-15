@@ -3354,14 +3354,6 @@ public class PatientServiceImpl implements PatientService {
 
         // Fetch Patient and MedicationRequest
         String patientUrl = String.format(Constants.PATIENT_WITH_MED_REQUEST_QUERY, villageIdentifier, request.getSkip(), request.getLimit());
-        if (Objects.nonNull(request.getLastSyncTime())) {
-            patientUrl = StringUtil.concatString(patientUrl, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
-                    request.getLastSyncTime().toInstant().toString()));
-        }
-        if (Objects.nonNull(request.getCurrentSyncTime())) {
-            patientUrl = StringUtil.concatString(patientUrl, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
-                    request.getCurrentSyncTime().toInstant().toString()));
-        }
         Bundle patientBundle = restApiUtil.getBatchRequest(patientUrl);
         if (patientBundle == null || patientBundle.getEntry().isEmpty()) {
             return Collections.emptyList();
@@ -3400,7 +3392,7 @@ public class PatientServiceImpl implements PatientService {
         String conditionUrl = StringUtil.concatString(String.format(Constants.CONDITION_IDENTIFIER_QUERY,
                         patientIdQuery, FhirIdentifierConstants.CONDITION_SYSTEM_URL), Constants.VERTICAL_BAR, Constants.DIAGNOSIS,
                 (String.format(Constants.PATIENT_IDENTIFIER, FhirIdentifierConstants.CONDITION_DISEASE_TYPE_URL)),
-                Constants.VERTICAL_BAR, Constants.TB);
+                Constants.VERTICAL_BAR, Constants.TB, Constants.CLINICAL_STATUS_CODE);
         Bundle conditionBundle = restApiUtil.getBatchRequest(conditionUrl);
         for (Bundle.BundleEntryComponent entry : conditionBundle.getEntry()) {
             Resource resource = entry.getResource();
@@ -3531,29 +3523,13 @@ public class PatientServiceImpl implements PatientService {
             }
             treatmentDetailsDTO.setPrescriptions(prescriptions);
             // Map diagnosis
-            List<TreatmentDetailsDTO.Diagnosis> diagnosis = new ArrayList<>();
-            if (data.get(Constants.CONDITION) instanceof List<?>) {
-                ((List<Condition>) data.get(Constants.CONDITION)).forEach(condition ->
-                        diagnosis.add(mapToDiagnosis(condition)));
+            if (data.get(Constants.CONDITION) instanceof List<?> conditionList && !conditionList.isEmpty()) {
+                Condition condition = ((List<Condition>) conditionList).get(0);
+                treatmentDetailsDTO.setDiagnosis(fhirUtils.getText(condition.getCode().getText()));
+                treatmentDetailsDTO.setDateDiagnosed(condition.getRecordedDate());
             }
-            treatmentDetailsDTO.setDiagnosis(diagnosis);
             treatmentDetails.add(treatmentDetailsDTO);
         }
         return treatmentDetails;
-    }
-
-    /**
-     * <p>
-     * Used to fetch Diagnosis from condition resource.
-     * <p/>
-     *
-     * @param  condition - Condition resource.
-     * @return TreatmentDetailsDTO.Diagnosis - Returns diagnosis details.
-     */
-    private TreatmentDetailsDTO.Diagnosis mapToDiagnosis(Condition condition) {
-        TreatmentDetailsDTO.Diagnosis disease = new TreatmentDetailsDTO.Diagnosis();
-        disease.setCategory(fhirUtils.getText(condition.getCategoryFirstRep().getText()));
-        disease.setCondition(fhirUtils.getText(condition.getCode().getText()));
-        return disease;
     }
 }

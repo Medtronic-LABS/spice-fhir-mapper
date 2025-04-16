@@ -3377,9 +3377,10 @@ public class PatientServiceImpl implements PatientService {
                         Constants.VERTICAL_BAR, String.valueOf(village))).toList();
 
         String villageIdentifier = String.join(Constants.COMMA, villageIdentifiers);
-
-        // Fetch Patient and MedicationRequest
-        String patientUrl = String.format(Constants.PATIENT_WITH_MED_REQUEST_QUERY, villageIdentifier, request.getSkip(), request.getLimit());
+        // Fetch Patient
+        String patientUrl = StringUtil.concatString(String.format(Constants.PATIENT_IDENTIFIER_QUERY, villageIdentifier), String.format(Constants.PATIENT_IDENTIFIER,
+                        StringUtil.concatString(FhirIdentifierConstants.TB_CONFIRM_PATIENT, Constants.VERTICAL_BAR, Constants.YES)), Constants.AND,
+                String.format(Constants.PAGINATE_PARAMS, request.getLimit(), request.getSkip()));
         Bundle patientBundle = restApiUtil.getBatchRequest(patientUrl);
         if (patientBundle == null || patientBundle.getEntry().isEmpty()) {
             return Collections.emptyList();
@@ -3390,17 +3391,38 @@ public class PatientServiceImpl implements PatientService {
             Resource resource = entry.getResource();
             if (resource instanceof Patient patient) {
                 processPatient(patient, resultMap);
-            } else if (resource instanceof MedicationRequest medicationRequest) {
-                processMedicationRequest(medicationRequest, resultMap);
             }
         }
-
+        // Fetch Medication based on patientId
+        fetchMedication(resultMap);
         // Fetch Condition based on patientId
         fetchConditions(resultMap);
         // Fetch Treatment start date from encounter
         fetchEncounter(resultMap);
         // Map resultMap to DTO list
         return mapToTreatmentDetails(resultMap);
+    }
+
+    /**
+     * <p>
+     * Used to fetch the medication resource based on patient Ids
+     * <p/>
+     *
+     * @param resultMap {@link Map} The MedicationRequest resource value stored against patient id saved in this map
+     */
+    private void fetchMedication(Map<String, Map<String, Object>> resultMap) {
+        // Collect all patient IDs
+        String patientIdQuery = resultMap.keySet().stream()
+                .map(id -> Constants.PATIENT_PREFIX + id)
+                .collect(Collectors.joining(Constants.COMMA));
+        String medicationUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, patientIdQuery, Constants.ACTIVE);
+        Bundle medicationBundle = restApiUtil.getBatchRequest(medicationUrl);
+        for (Bundle.BundleEntryComponent entry : medicationBundle.getEntry()) {
+            Resource resource = entry.getResource();
+            if (resource instanceof MedicationRequest medicationRequest) {
+                processMedicationRequest(medicationRequest, resultMap);
+            }
+        }
     }
 
     /**
@@ -3469,6 +3491,7 @@ public class PatientServiceImpl implements PatientService {
                 if (link.hasOther() && link.getOther().getReference().startsWith(Constants.RELATED_PERSON)) {
                     String memberId = link.getOther().getReference().split(Constants.FORWARD_SLASH)[1];
                     data.put(Constants.MEMBER_ID, memberId);
+                    data.put(Constants.TB, Boolean.TRUE);
                     break;
                 }
             }
@@ -3537,6 +3560,7 @@ public class PatientServiceImpl implements PatientService {
             Map<String, Object> data = entry.getValue();
             TreatmentDetailsDTO treatmentDetailsDTO = new TreatmentDetailsDTO();
             treatmentDetailsDTO.setMemberId((String) data.get(Constants.MEMBER_ID));
+            treatmentDetailsDTO.setIsTbConfirmed((Boolean) data.get(Constants.TB));
             treatmentDetailsDTO.setTreatmentStartDate((Date) data.get(Constants.TREATMENT_START_DATE));
             // Map medication requests
             List<PrescriptionDTO> prescriptions = new ArrayList<>();

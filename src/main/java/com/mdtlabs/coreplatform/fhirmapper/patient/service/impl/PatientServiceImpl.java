@@ -975,6 +975,9 @@ public class PatientServiceImpl implements PatientService {
             referralTicketDTO.getEncounter().setId(referralTicketDTO.getEncounterId());
             fhirAssessmentMapper.createVitalObservation(bundle, referralTicketDTO.getEncounter(), Constants.TB_IMR_STATUS,
                     Boolean.TRUE, referralTicketDTO.getPatientReference());
+            if (referralTicketDTO.isTbIMRCompleted()) {
+                setTbConfirmPatient(bundle, Constants.YES, referralTicketDTO.getPatientReference(), referralTicketDTO.getProvenance());
+            }
         }
         if (!Objects.isNull(referralTicketDTO.getEncounterId())) {
             fhirAssessmentMapper.updateEncounterStatusDetails(
@@ -984,6 +987,29 @@ public class PatientServiceImpl implements PatientService {
         return createReferralTicket(referralTicketDTO, bundle, createRecord, updatePrevious, null);
     }
 
+   @Override
+    public void setTbConfirmPatient(Bundle bundle, String tbValue, String patientReference, ProvenanceDTO provenanceDTO) {
+        Bundle patientBundle = getPatientDetailsByPatientReference(patientReference);
+        if (Constants.ZERO < patientBundle.getTotal()) {
+            Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
+            if (!patient.getIdentifier().stream().anyMatch(
+                    identifier -> identifier.getSystem().equals(FhirIdentifierConstants.TB_CONFIRM_PATIENT))) {
+                patient.getIdentifier().add(new Identifier().setSystem(FhirIdentifierConstants.TB_CONFIRM_PATIENT)
+                        .setValue(tbValue));
+            } else {
+                if (!patient.getIdentifier().isEmpty()) {
+                    for (Identifier identifier : patient.getIdentifier()) {
+                        if (FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem())) {
+                            identifier.setValue(tbValue);
+                        }
+                    }
+                }
+            }
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
+                            patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()), Bundle.HTTPVerb.PUT,
+                    patient, bundle, provenanceDTO);
+        }
+    }
 
     /**
      * Update Previous ServiceRequest status and authored on

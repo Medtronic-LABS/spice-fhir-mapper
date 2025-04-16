@@ -278,6 +278,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             } else if (summaryDTO.getPatientStatus().equals(Constants.RECOVERED) && summaryDTO.isTbIMRCompleted()) {
                 fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.TB_IMR_STATUS, Constants.TB_PRESUMPTIVE_NO), bundle,
                         summaryDTO.getMemberId(), summaryDTO.getProvenance());
+                patientService.setTbConfirmPatient(bundle, Constants.NO, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
+            }
+            if (summaryDTO.getPatientStatus().equalsIgnoreCase(Constants.ON_TREATMENT) && summaryDTO.isTbIMRCompleted()) {
+                patientService.setTbConfirmPatient(bundle, Constants.YES, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
             }
         }
         //set Payment Notice

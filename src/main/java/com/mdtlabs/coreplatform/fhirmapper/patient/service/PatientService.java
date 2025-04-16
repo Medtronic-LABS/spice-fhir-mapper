@@ -400,4 +400,12 @@ public interface PatientService {
      * @return        - Returns List of treatment details.
      */
     List<TreatmentDetailsDTO> getTreatmentDetails(RequestDTO request);
+
+    /**
+     * Update TB Confirm status in patient
+     *
+     * @param bundle
+     * @param tbValue
+     */
+    void setTbConfirmPatient(Bundle bundle, String tbValue, String patientReference, ProvenanceDTO provenanceDTO);
 }

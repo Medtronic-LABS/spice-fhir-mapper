@@ -56,6 +56,8 @@ public class ReferralDetailsDTO {
 
     private Date dateOfOnset;
 
+    private boolean isTbIMRCompleted;
+
     public String getPatientReference() {
         if (Objects.nonNull(this.patientReference) && !this.patientReference.contains(ResourceType.Patient.toString())) {
             this.patientReference = ResourceType.Patient + Constants.FORWARD_SLASH + this.patientReference;

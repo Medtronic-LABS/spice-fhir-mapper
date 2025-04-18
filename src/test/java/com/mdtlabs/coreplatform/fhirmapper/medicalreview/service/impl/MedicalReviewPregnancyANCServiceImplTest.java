@@ -204,7 +204,7 @@ class MedicalReviewPregnancyANCServiceImplTest {
         doNothing().when(patientService).updatePatientStatus(bundle,
                 Boolean.TRUE,
                 medicalReviewPregnancyDTO.getEncounter().getProvenance(),
-                medicalReviewPregnancyDTO.getEncounter().getPatientId(), Boolean.TRUE);
+                medicalReviewPregnancyDTO.getEncounter().getPatientId(), Boolean.TRUE, null);
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, medicalReviewPregnancyDTO.getEncounter().getProvenance());
         when(fhirUtils.getIdFromResourceUrl(medicalReviewPregnancyDTO.getEncounter().getPatientReference())).thenReturn(TestConstants.STRING_VALUE);

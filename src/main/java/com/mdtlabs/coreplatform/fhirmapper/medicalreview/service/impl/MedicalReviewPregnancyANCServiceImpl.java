@@ -273,7 +273,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         patientService.updatePatientStatus(bundle,
                 Boolean.TRUE,
                 medicalReviewDTO.getEncounter().getProvenance(),
-                medicalReviewDTO.getEncounter().getPatientId(), Boolean.TRUE);
+                medicalReviewDTO.getEncounter().getPatientId(), Boolean.TRUE, null);
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, medicalReviewDTO.getEncounter().getProvenance());
         medicalReviewDTO.getEncounter().setPatientReference(

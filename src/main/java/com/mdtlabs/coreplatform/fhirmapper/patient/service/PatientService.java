@@ -227,7 +227,7 @@ public interface PatientService {
      * @param patientId       The ID of the patient whose pregnancy status is to be updated.
      */
     void updatePatientStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
-                               String patientId, Boolean isActive);
+                               String patientId, Boolean isActive, String deceasedReason);
 
     /**
      * Get Patient details by Patient FHIR id

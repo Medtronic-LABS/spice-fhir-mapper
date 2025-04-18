@@ -203,7 +203,7 @@ class LabourServiceImplTest {
         doNothing().when(fhirAssessmentMapper).createObservationComponent(labourDTO.getNoOfNeoNates(),
                 Constants.NO_OF_NEONATES, observation.getComponent());
         doNothing().when(patientService).updatePatientStatus(bundle, Boolean.FALSE, motherDTO.getEncounter().getProvenance(),
-                motherDTO.getEncounter().getPatientId(), null);
+                motherDTO.getEncounter().getPatientId(), null, null);
         when(fhirAssessmentMapper.addObservationToBundle(observation, bundle,
                 motherDTO.getEncounter().getProvenance())).thenReturn(TestConstants.STRING_THREE);
         when(fhirAssessmentMapper.addObservationToBundle(observation, bundle, motherDTO.getEncounter().getProvenance()))

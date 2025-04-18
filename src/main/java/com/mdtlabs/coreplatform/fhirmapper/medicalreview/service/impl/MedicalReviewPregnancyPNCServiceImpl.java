@@ -230,7 +230,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 Boolean.FALSE,
                 pncMedicalReviewDTO.getEncounter().getProvenance(),
                 pncMedicalReviewDTO.getEncounter().getPatientId(),
-                Boolean.FALSE.equals(pncMedicalReviewDTO.getIsMotherAlive()) ? Boolean.FALSE : null);
+                Boolean.FALSE.equals(pncMedicalReviewDTO.getIsMotherAlive()) ? Boolean.FALSE : null, null);
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, pncMedicalReviewDTO.getEncounter().getProvenance());
         pncMedicalReviewDTO.getEncounter().setPatientReference(
@@ -395,7 +395,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     null,
                     pncMedicalReviewDTO.getEncounter().getProvenance(),
                     pncMedicalReviewDTO.getEncounter().getPatientId(),
-                    Boolean.FALSE);
+                    Boolean.FALSE, null);
             patientService.handlePatientDeath(Constants.PNC_CHILD_MEDICAL_REVIEW, bundle, pncMedicalReviewDTO.getEncounter().getMemberId(),
                     encounterId, pncMedicalReviewDTO.getEncounter().getProvenance());
         }

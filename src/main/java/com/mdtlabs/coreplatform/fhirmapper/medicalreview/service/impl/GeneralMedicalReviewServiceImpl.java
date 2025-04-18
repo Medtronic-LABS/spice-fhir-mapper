@@ -312,7 +312,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     null,
                     summaryDTO.getEncounter().getProvenance(),
                     summaryDTO.getPatientId(),
-                    Boolean.FALSE);
+                    Boolean.FALSE, Constants.TB_MEDICAL_REVIEW);
             patientService.handlePatientDeath(Constants.TB_MEDICAL_REVIEW, bundle, summaryDTO.getEncounter().getMemberId(),
                     encounterDetailsDTO.getId(), summaryDTO.getEncounter().getProvenance());
         } else {

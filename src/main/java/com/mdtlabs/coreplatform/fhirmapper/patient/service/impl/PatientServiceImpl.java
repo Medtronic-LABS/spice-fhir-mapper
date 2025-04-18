@@ -1530,7 +1530,7 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public void updatePatientStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
-                                    String patientId, Boolean isActive) {
+                                    String patientId, Boolean isActive, String deceasedReason) {
         Patient patient = null;
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (entry.getResource() instanceof Patient) {
@@ -1566,6 +1566,10 @@ public class PatientServiceImpl implements PatientService {
         }
         if (Objects.nonNull(isActive)) {
             relatedPerson.setActive(isActive);
+        }
+        if (Objects.nonNull(isActive) && isActive.equals(Boolean.FALSE) && Objects.nonNull(deceasedReason)) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DECEASED_REASON_URL)
+                    .setValue(deceasedReason);
         }
         fhirUtils.setBundleUsingId(relatedPerson.getIdPart(),
                 Constants.EMPTY_SPACE,

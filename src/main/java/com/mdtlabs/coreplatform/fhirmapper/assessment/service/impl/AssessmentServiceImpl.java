@@ -1019,7 +1019,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                                 encounterDetails.getMemberId(), encounterDetails.getId(), encounterDetails.getProvenance());
                     } else if (hasBirthDetails) {
                         patientService.updatePatientStatus(bundle, Boolean.FALSE,
-                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), null);
+                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), null, null);
                         closeAncDetails(assessmentDTO, bundle);
                     }
                 }
@@ -1050,7 +1050,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother())) {
                     createPNCMotherObservation(assessmentDTO, bundle);
                     patientService.updatePatientStatus(bundle, Boolean.FALSE,
-                            assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), null);
+                            assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), null, null);
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.PNC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
                             assessmentDTO.getEncounter().getPatientReference());
@@ -1076,7 +1076,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     }
                     if (Boolean.TRUE.equals(pncNeonatalDTO.getDeathOfNewborn())) {
                         patientService.updatePatientStatus(bundle, null,
-                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), Boolean.FALSE);
+                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), Boolean.FALSE, null);
                     }
                     createSummary(assessmentDTO, bundle);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, null);
@@ -1100,7 +1100,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     boolean isChildDead = assessmentDTO.getAssessmentDetails().getPncChild().getDeathOfBaby();
                     if (isChildDead) {
                         patientService.updatePatientStatus(bundle, null,
-                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), Boolean.FALSE);
+                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), Boolean.FALSE, null);
                     }
                     if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild().getCbs())) {
                         createCBS(assessmentDTO.getAssessmentDetails().getPncChild().getCbs(), assessmentDTO, bundle);
@@ -1182,7 +1182,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 !assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage();
         boolean isMotherDead = Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getDeathOfMother());
         patientService.updatePatientStatus(bundle, pregnancyStatus, assessmentDTO.getEncounter().getProvenance(),
-                assessmentDTO.getEncounter().getPatientId(), isMotherDead ? Boolean.FALSE : null);
+                assessmentDTO.getEncounter().getPatientId(), isMotherDead ? Boolean.FALSE : null, null);
         if (Boolean.FALSE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                     Constants.ANC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),

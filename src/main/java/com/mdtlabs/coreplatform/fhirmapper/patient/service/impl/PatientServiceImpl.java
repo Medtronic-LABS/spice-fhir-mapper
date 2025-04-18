@@ -3444,7 +3444,7 @@ public class PatientServiceImpl implements PatientService {
         // Fetch Condition based on patientId
         fetchConditions(resultMap);
         // Fetch Treatment start date from encounter
-        fetchEncounter(resultMap);
+        fetchServiceRequest(resultMap);
         // Map resultMap to DTO list
         return mapToTreatmentDetails(resultMap);
     }
@@ -3498,25 +3498,31 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * <p>
-     * Used to fetch the encounter resource based on patient Ids
+     * Used to fetch the service request resource based on patient Ids
      * <p/>
      *
-     * @param resultMap {@link Map} The Encounter resource value stored against patient id saved in this map
+     * @param resultMap {@link Map} The ServiceRequest resource value stored against patient id saved in this map
      */
-    private void fetchEncounter(Map<String, Map<String, Object>> resultMap) {
+    private void fetchServiceRequest(Map<String, Map<String, Object>> resultMap) {
         // Collect all patient IDs
         String patientIdQuery = resultMap.keySet().stream()
                 .map(id -> Constants.PATIENT_PREFIX + id)
                 .collect(Collectors.joining(Constants.COMMA));
-        String encounterUrl = StringUtil.concatString(String.format(Constants.ENCOUNTER_IDENTIFIER, patientIdQuery,
-                        FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL), Constants.VERTICAL_BAR, Constants.TB_MEDICAL_REVIEW,
-                String.format(Constants.PATIENT_IDENTIFIER, FhirIdentifierConstants.TYPE_IDENTIFIER_URL),
-                Constants.VERTICAL_BAR, Constants.MEDICAL_REVIEW);
-        Bundle conditionBundle = restApiUtil.getBatchRequest(encounterUrl);
-        for (Bundle.BundleEntryComponent entry : conditionBundle.getEntry()) {
+        String serviceRequestUrl = StringUtil.concatString(String.format(Constants.SERVICE_REQUEST_IDENTIFIER, patientIdQuery,
+                        StringUtil.concatString(FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL,
+                                Constants.VERTICAL_BAR, Constants.TB),StringUtil.concatString(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL,Constants.VERTICAL_BAR,Constants.MEDICAL_REVIEW)));
+        Bundle serviceRequestBundle = restApiUtil.getBatchRequest(serviceRequestUrl);
+        Set<String> processedPatientIds = new HashSet<>();
+        for (Bundle.BundleEntryComponent entry : serviceRequestBundle.getEntry()) {
             Resource resource = entry.getResource();
-            if (resource instanceof Encounter encounter) {
-                processEncounter(encounter, resultMap);
+            if (resource instanceof ServiceRequest serviceRequest) {
+                String patientId = serviceRequest.getSubject().getReferenceElement().getIdPart();
+                // Process only the first (latest due to sort) ServiceRequest per patient
+                if (processedPatientIds.contains(patientId)) {
+                    continue;
+                }
+                processedPatientIds.add(patientId);
+                processServiceRequest(serviceRequest, resultMap);
             }
         }
     }
@@ -3578,18 +3584,16 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * <p>
-     * Used to fetch the encounter from encounter resource.
+     * Used to fetch the service request from service request resource.
      * <p/>
      *
-     * @param  encounter - Encounter resource.
-     * @param  resultMap {@link Map} The Encounter resource is stored against patient id saved in this map.
+     * @param  serviceRequest - ServiceRequest resource.
+     * @param  resultMap {@link Map} The ServiceRequest resource is stored against patient id saved in this map.
      */
-    private void processEncounter(Encounter encounter, Map<String, Map<String, Object>> resultMap) {
-        String patientId = encounter.getSubject().getReferenceElement().getIdPart();
+    private void processServiceRequest(ServiceRequest serviceRequest, Map<String, Map<String, Object>> resultMap) {
+        String patientId = serviceRequest.getSubject().getReferenceElement().getIdPart();
         Map<String, Object> data = resultMap.computeIfAbsent(patientId, k -> new HashMap<>());
-        if (encounter.hasPeriod()) {
-            data.put(Constants.TREATMENT_START_DATE, encounter.getPeriod().getStart());
-        }
+        data.put(Constants.TREATMENT_START_DATE, serviceRequest.getAuthoredOn());
     }
 
     /**

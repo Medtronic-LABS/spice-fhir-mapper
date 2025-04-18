@@ -178,6 +178,9 @@ public class PatientServiceImpl implements PatientService {
     @Value("${app.smart-anc}")
     private Boolean isSmartAnc;
 
+    @Value("${app.tb-confirmation-lab-test-id}")
+    private String tbConfirmationLabTestId;
+
     /**
      * Search Patient
      *
@@ -976,7 +979,9 @@ public class PatientServiceImpl implements PatientService {
             fhirAssessmentMapper.createVitalObservation(bundle, referralTicketDTO.getEncounter(), Constants.TB_IMR_STATUS,
                     Boolean.TRUE, referralTicketDTO.getPatientReference());
             if (referralTicketDTO.isTbIMRCompleted()) {
-                setTbConfirmPatient(bundle, Constants.YES, referralTicketDTO.getPatientReference(), referralTicketDTO.getProvenance());
+                Map<String, String> tbResult = checkTbPatient(referralTicketDTO.getPatientReference());
+                referralTicketDTO.setTbConfirmationStatus(tbResult.get(Constants.STATUS));
+                setTbConfirmPatient(bundle, tbResult.get(Constants.STATUS), referralTicketDTO.getPatientReference(), referralTicketDTO.getProvenance());
             }
         }
         if (!Objects.isNull(referralTicketDTO.getEncounterId())) {
@@ -985,6 +990,47 @@ public class PatientServiceImpl implements PatientService {
                     referralTicketDTO.getProvenance(), Constants.REFERRED, bundle);
         }
         return createReferralTicket(referralTicketDTO, bundle, createRecord, updatePrevious, null);
+    }
+
+    @Override
+    public Map<String, String> checkTbPatient(String patientReference) {
+        String investigationUrl = String.format(Constants.INVESTIGATION_LIST,
+                FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, patientReference,
+                String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
+        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Map<String, String> tbStatus = new HashMap<>();
+        if (Objects.isNull(investigatedBundle) || investigatedBundle.getEntry().isEmpty()) {
+            tbStatus.put(Constants.STATUS, Constants.NO);
+            tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NA);
+            return tbStatus;
+        }
+        AtomicReference<Boolean> checkUpdated = new AtomicReference<>(Boolean.FALSE);
+        investigatedBundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof DiagnosticReport diagnosticReport) {
+                if (Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
+                    diagnosticReport.getResult().stream().forEach(id -> {
+                        String observationId = fhirUtils.getIdFromReference(id.getReference());
+                        investigatedBundle.getEntry().forEach(investigationEntry -> {
+                            if (investigationEntry.getResource() instanceof Observation observation && observation.getIdPart().equals(observationId)) {
+                                if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase())) {
+                                    boolean isPositive = observation.getValueStringType().getValue().contains(Constants.POSITIVE);
+                                    tbStatus.put(Constants.STATUS, isPositive ? Constants.YES : Constants.NO);
+                                    tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.YES);
+                                    checkUpdated.set(Boolean.TRUE);
+                                } else if (checkUpdated.get().equals(Boolean.FALSE)) {
+                                    tbStatus.put(Constants.STATUS, Constants.NO);
+                                    tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NO);
+                                }
+                            }
+                        });
+                    });
+                } else {
+                    tbStatus.put(Constants.STATUS, Constants.NO);
+                    tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NO);
+                }
+            }
+        });
+        return tbStatus;
     }
 
    @Override

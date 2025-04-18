@@ -408,4 +408,12 @@ public interface PatientService {
      * @param tbValue
      */
     void setTbConfirmPatient(Bundle bundle, String tbValue, String patientReference, ProvenanceDTO provenanceDTO);
+
+    /**
+     * Check TB patient confirmed or not
+     *
+     * @param patientReference
+     * @return String
+     */
+    Map<String, String> checkTbPatient(String patientReference);
 }

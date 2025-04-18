@@ -41,6 +41,7 @@ public class FhirIdentifierConstants {
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
     public static final String CONDITION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "condition");
     public static final String LAB_TEST_KEY_NAME_URL = StringUtil.concatString(BASE_URL, "lab-test-name");
+    public static final String LAB_TEST_ID_URL = StringUtil.concatString(BASE_URL, "lab-test-id");
     public static final String CONDITION_DISEASE_TYPE_URL = StringUtil.concatString(BASE_URL, "disease-type");
     public static final String ORGANIZATION_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "organization-id");
     public static final String COUNTRY_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "country-id");

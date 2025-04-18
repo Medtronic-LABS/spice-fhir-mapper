@@ -1130,6 +1130,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ENCOUNTER_IDENTIFIER = "Encounter?subject=%s&identifier=%s";
     public static final String CLINICAL_STATUS_CODE = "&clinical-status:code=active";
 
+    public static final String INVESTIGATION_LIST = "DiagnosticReport?identifier=%s|%s&subject=Patient" +
+            "/%s&status=%s&_count=9999&_include=DiagnosticReport:result&_sort=-issued";
+    public static final String TB_INVESTIGATION_LIST = "DiagnosticReport?identifier=%s|%s&subject=%s&status=%s&_count=9999&_sort=-_id";
+
+    public static final String GENE_XPERT_MTB = "MTB";
+    public static final String POSITIVE = "+";
+    public static final String TB_INVESTIGATION_STATUS = "tb-investigation-status";
+
     private Constants() {
 
     }

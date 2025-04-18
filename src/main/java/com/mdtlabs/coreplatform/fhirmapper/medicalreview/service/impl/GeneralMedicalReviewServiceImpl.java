@@ -26,6 +26,7 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Money;
@@ -97,6 +98,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
+
+    @Value("${app.tb-confirmation-lab-test-id}")
+    private String tbConfirmationLabTestId;
 
     public GeneralMedicalReviewServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils,
                                            PatientService patientService, HouseholdService householdService,
@@ -275,13 +279,31 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             if (!summaryDTO.getPatientStatus().equals(Constants.RECOVERED) && !summaryDTO.isTbIMRCompleted()) {
                 fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, Constants.TB_IMR_STATUS,
                         Boolean.TRUE, summaryDTO.getEncounter().getPatientReference());
+                patientService.setTbConfirmPatient(bundle, Constants.NO, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
             } else if (summaryDTO.getPatientStatus().equals(Constants.RECOVERED) && summaryDTO.isTbIMRCompleted()) {
                 fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.TB_IMR_STATUS, Constants.TB_PRESUMPTIVE_NO), bundle,
                         summaryDTO.getMemberId(), summaryDTO.getProvenance());
+                summaryDTO.setTbConfirmationStatus(Constants.NO);
                 patientService.setTbConfirmPatient(bundle, Constants.NO, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
+                String investigationUrl = String.format(Constants.TB_INVESTIGATION_LIST,
+                        FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, summaryDTO.getPatientReference(),
+                        String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
+                Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+                investigatedBundle.getEntry().forEach(resource -> {
+                    if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
+                        diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.CANCELLED);
+                        fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT,
+                                        Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
+                                StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
+                                Bundle.HTTPVerb.PUT, diagnosticReport, bundle, summaryDTO.getProvenance());
+                        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+                    }
+                });
             }
             if (summaryDTO.getPatientStatus().equalsIgnoreCase(Constants.ON_TREATMENT) && summaryDTO.isTbIMRCompleted()) {
-                patientService.setTbConfirmPatient(bundle, Constants.YES, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
+                Map<String, String> tbResult = patientService.checkTbPatient(summaryDTO.getPatientReference());
+                summaryDTO.setTbConfirmationStatus(tbResult.get(Constants.STATUS));
+                patientService.setTbConfirmPatient(bundle, tbResult.get(Constants.STATUS), summaryDTO.getPatientReference(), summaryDTO.getProvenance());
             }
         }
         //set Payment Notice

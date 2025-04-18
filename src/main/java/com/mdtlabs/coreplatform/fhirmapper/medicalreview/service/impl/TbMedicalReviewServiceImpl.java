@@ -195,6 +195,8 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
                 Bundle encounterBundle = fhirAssessmentMapper.getEncounterDetails(encounter.getIdPart(), Boolean.TRUE);
                 getTBMedicalReviewDetails(encounterBundle, tbSummaryDetails, request);
+                Map<String, String> tbResult = patientService.checkTbPatient(request.getPatientReference());
+                tbSummaryDetails.setTbInvestigationStatus(tbResult.get(Constants.TB_INVESTIGATION_STATUS));
                 tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(encounter.getIdPart(), request.getPatientReference()));
                 tbSummaryDetails.setInvestigations(investigationService.getInvestigationsByEncounter(encounter.getIdPart(), request.getPatientReference()));
                 return tbSummaryDetails;
@@ -203,6 +205,8 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
             Bundle bundle = fhirAssessmentMapper.getEncounterDetails(request.getId(), Boolean.TRUE);
             tbSummaryDetails.setId(fhirUtils.getIdFromHistoryUrl(request.getId()));
             getTBMedicalReviewDetails(bundle, tbSummaryDetails, request);
+            Map<String, String> tbResult = patientService.checkTbPatient(request.getPatientReference());
+            tbSummaryDetails.setTbInvestigationStatus(tbResult.get(Constants.TB_INVESTIGATION_STATUS));
             tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getId(), request.getPatientReference()));
             tbSummaryDetails.setInvestigations(investigationService.getInvestigationsByEncounter(request.getId(), request.getPatientReference()));
         }

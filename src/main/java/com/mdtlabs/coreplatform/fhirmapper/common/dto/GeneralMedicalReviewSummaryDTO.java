@@ -43,6 +43,8 @@ public class GeneralMedicalReviewSummaryDTO {
 
     private boolean isTbIMRCompleted;
 
+    private String tbConfirmationStatus;
+
     public EncounterDetailsDTO getEncounter() {
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
         encounterDetailsDTO.setId(this.id);

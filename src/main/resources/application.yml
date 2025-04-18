@@ -42,6 +42,7 @@ app:
   labTestIntensificationList: ${LAB_TEST_INTENSIFICATION_LIST}
   prescriptionPredictionDays: ${PRESCRIPTION_PREDICTION_DAYS}
   auth-token-time-limit-in-minutes: ${AUTH_TOKEN_TIME_LIMIT_IN_MINUTES:240}
+  tb-confirmation-lab-test-id: ${TB_CONFIRMATION_LAB_TEST_ID}
 
 spicelog:
   fileName: './log/SpiceApplicationLog.log'

@@ -402,6 +402,9 @@ public class InvestigationServiceImpl implements InvestigationService {
             diagnosticReport.addIdentifier()
                     .setSystem(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL)
                     .setValue(labTest.getTestName());
+            diagnosticReport.addIdentifier()
+                    .setSystem(FhirIdentifierConstants.LAB_TEST_ID_URL)
+                    .setValue(labTest.getLabTestId());
             diagnosticReport.setIssued(labTest.getRecommendedOn());
             diagnosticReport.setSubject(new Reference(labTest.getPatientId()));
             diagnosticReport.setEncounter(new Reference(encounterId));

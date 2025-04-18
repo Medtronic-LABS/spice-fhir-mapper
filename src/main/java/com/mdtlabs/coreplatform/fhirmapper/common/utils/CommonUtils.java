@@ -123,6 +123,6 @@ public class CommonUtils {
      */
     public static Double calculateBMI(Double height, Double weight) {
         Double heightInMeter = height / 100;
-        return weight / (heightInMeter * heightInMeter);
+        return Math.round((weight / (heightInMeter * heightInMeter)) * 100.0) / 100.0;
     }
 }

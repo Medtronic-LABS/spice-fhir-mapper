@@ -1137,6 +1137,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GENE_XPERT_MTB = "MTB";
     public static final String POSITIVE = "+";
     public static final String TB_INVESTIGATION_STATUS = "tb-investigation-status";
+    public static final String TB_CONFIRMED_DATE = "tbConfirmedDate";
 
     private Constants() {
 

@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import java.io.Serializable;
 import java.util.Date;
 import java.util.List;
 
@@ -75,5 +74,7 @@ public class PatientDTO {
     private boolean isTbIMRCompleted;
 
     private String type;
+
+    private String tbConfirmationStatus;
 
 }

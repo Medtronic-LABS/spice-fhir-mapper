@@ -1,5 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
+import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -19,7 +22,6 @@ import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.BooleanType;
@@ -60,6 +62,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetail
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -1033,28 +1036,76 @@ public class PatientServiceImpl implements PatientService {
         return tbStatus;
     }
 
-   @Override
+    @Override
     public void setTbConfirmPatient(Bundle bundle, String tbValue, String patientReference, ProvenanceDTO provenanceDTO) {
         Bundle patientBundle = getPatientDetailsByPatientReference(patientReference);
-        if (Constants.ZERO < patientBundle.getTotal()) {
-            Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
-            if (!patient.getIdentifier().stream().anyMatch(
-                    identifier -> identifier.getSystem().equals(FhirIdentifierConstants.TB_CONFIRM_PATIENT))) {
-                patient.getIdentifier().add(new Identifier().setSystem(FhirIdentifierConstants.TB_CONFIRM_PATIENT)
-                        .setValue(tbValue));
-            } else {
-                if (!patient.getIdentifier().isEmpty()) {
-                    for (Identifier identifier : patient.getIdentifier()) {
-                        if (FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem())) {
-                            identifier.setValue(tbValue);
-                        }
-                    }
-                }
-            }
-            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
-                            patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()), Bundle.HTTPVerb.PUT,
-                    patient, bundle, provenanceDTO);
+        if (Constants.ZERO >= patientBundle.getTotal()) {
+            return;
         }
+        Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
+        updateTbConfirmStatus(patient, tbValue);
+        updateTbConfirmDate(patient, tbValue, provenanceDTO);
+
+        String patientId = patient.getIdPart();
+        String bundleUrl = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientId);
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, patientId);
+
+        fhirUtils.setBundle(bundleUrl, fullUrl, Bundle.HTTPVerb.PUT, patient, bundle, provenanceDTO);
+    }
+
+    /**
+     * Update TB Confirm Status
+     *
+     * @param patient patient
+     * @param tbValue tb value
+     */
+    private void updateTbConfirmStatus(Patient patient, String tbValue) {
+        if (checkIdentifier(patient, FhirIdentifierConstants.TB_CONFIRM_PATIENT)) {
+            patient.getIdentifier().add(new Identifier()
+                    .setSystem(FhirIdentifierConstants.TB_CONFIRM_PATIENT)
+                    .setValue(tbValue));
+        } else {
+            patient.getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem()))
+                    .findFirst()
+                    .ifPresent(identifier -> identifier.setValue(tbValue));
+        }
+    }
+
+    /**
+     * Update TB Confirm Date
+     *
+     * @param patient patient
+     * @param tbValue tb value
+     * @param provenanceDTO provenanceDTO
+     */
+    private void updateTbConfirmDate(Patient patient, String tbValue, ProvenanceDTO provenanceDTO) {
+        boolean isTbConfirmed = tbValue.equalsIgnoreCase(Constants.YES);
+        boolean hasModifiedDate = Objects.nonNull(provenanceDTO.getModifiedDate());
+
+        SimpleDateFormat dateFormat = new SimpleDateFormat(Constants.DATE_FORMAT_YYYY_MM_DD);
+
+        if (isTbConfirmed && hasModifiedDate && checkIdentifier(patient, FhirIdentifierConstants.TB_CONFIRM_DATE)) {
+            patient.getIdentifier().add(new Identifier()
+                    .setSystem(FhirIdentifierConstants.TB_CONFIRM_DATE)
+                    .setValue(dateFormat.format(provenanceDTO.getModifiedDate())));
+        }
+
+        if (!isTbConfirmed) {
+            patient.getIdentifier().removeIf(identifier ->
+                    identifier.getSystem().equals(FhirIdentifierConstants.TB_CONFIRM_DATE));
+        }
+    }
+
+    /**
+     * Check Identifier
+     *
+     * @param patient patient
+     * @param system system
+     * @return boolean
+     */
+    private boolean checkIdentifier(Patient patient, String system) {
+        return patient.getIdentifier().stream().noneMatch(identifier -> identifier.getSystem().equals(system));
     }
 
     /**
@@ -3542,6 +3593,19 @@ public class PatientServiceImpl implements PatientService {
     private void processPatient(Patient patient, Map<String, Map<String, Object>> resultMap) {
         String patientId = patient.getIdElement().getIdPart();
         Map<String, Object> data = resultMap.computeIfAbsent(patientId, k -> new HashMap<>());
+        // Extract TB confirmed date
+        if (patient.hasIdentifier()) {
+            for (Identifier identifier : patient.getIdentifier()) {
+                if (FhirIdentifierConstants.TB_CONFIRM_DATE.equals(identifier.getSystem()) && identifier.hasValue()) {
+                    data.put(Constants.TB_CONFIRMED_DATE,
+                            Date.from(LocalDate.parse(identifier.getValue())
+                                    .atStartOfDay(ZoneOffset.UTC)
+                                    .toInstant()));
+                    break;
+                }
+            }
+        }
+
         if (patient.hasLink()) {
             for (Patient.PatientLinkComponent link : patient.getLink()) {
                 if (link.hasOther() && link.getOther().getReference().startsWith(Constants.RELATED_PERSON)) {
@@ -3616,6 +3680,7 @@ public class PatientServiceImpl implements PatientService {
             treatmentDetailsDTO.setMemberId((String) data.get(Constants.MEMBER_ID));
             treatmentDetailsDTO.setIsTbConfirmed((Boolean) data.get(Constants.TB));
             treatmentDetailsDTO.setTreatmentStartDate((Date) data.get(Constants.TREATMENT_START_DATE));
+            treatmentDetailsDTO.setTbConfirmationDate((Date) data.get(Constants.TB_CONFIRMED_DATE));
             // Map medication requests
             List<PrescriptionDTO> prescriptions = new ArrayList<>();
             if (data.get(Constants.MEDICATION_REQUEST) instanceof List<?>) {

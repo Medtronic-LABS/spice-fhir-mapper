@@ -592,6 +592,8 @@ public class FhirMapper {
                     patientDTO.setMotherPatientId(identifier.getValue());
                 } else if (identifier.getSystem().contains(Constants.SP_NATIONAL_ID)) {
                     patientDTO.setNationalId(identifier.getValue());
+                } else if (identifier.getSystem().contains(FhirIdentifierConstants.TB_CONFIRM_PATIENT)) {
+                    patientDTO.setTbConfirmationStatus(identifier.getValue());
                 }
             });
         }

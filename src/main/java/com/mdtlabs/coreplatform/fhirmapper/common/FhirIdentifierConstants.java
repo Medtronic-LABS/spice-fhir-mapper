@@ -110,6 +110,7 @@ public class FhirIdentifierConstants {
     public static final String PRESCRIBED_INSTRUCTION = StringUtil.concatString(BASE_URL, "prescribed-instruction");
 
     public static final String TB_CONFIRM_PATIENT = StringUtil.concatString(BASE_URL, "tb-confirmed-patient");
+    public static final String TB_CONFIRM_DATE = StringUtil.concatString(BASE_URL, "tb-confirmed-date");
 
     // Rx Buddy Treatment Details
     public static final String TYPE_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "type");

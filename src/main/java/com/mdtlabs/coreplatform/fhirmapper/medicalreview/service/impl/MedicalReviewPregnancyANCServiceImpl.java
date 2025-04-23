@@ -437,7 +437,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                         Constants.ANC));
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
-                medicalReviewPregnancySummaryDetailsDTO.setSummaryStatus(fhirAssessmentMapper.getSummaryStatus(patient));
+                medicalReviewPregnancySummaryDetailsDTO.setSummaryStatus(patientService.getSummaryStatus(patient, Boolean.TRUE, null));
             }
         });
         medicalReviewPregnancySummaryDetailsDTO.setHeight(getHeight(patientReference));

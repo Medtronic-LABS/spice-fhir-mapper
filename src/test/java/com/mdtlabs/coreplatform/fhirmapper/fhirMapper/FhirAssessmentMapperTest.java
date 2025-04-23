@@ -448,16 +448,6 @@ class FhirAssessmentMapperTest {
     }
 
     @Test
-    void getSummaryStatus() {
-        //given
-        Patient patient = TestDataProvider.getPatient();
-
-        //then
-        List<Map<String, String>> result = fhirAssessmentMapper.getSummaryStatus(patient);
-        Assertions.assertNotNull(result);
-    }
-
-    @Test
     void updateEncounterStatusDetails() {
         //given
         String id = TestConstants.STRING_THREE;

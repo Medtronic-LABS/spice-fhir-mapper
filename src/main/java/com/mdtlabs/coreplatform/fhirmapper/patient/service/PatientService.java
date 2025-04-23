@@ -28,7 +28,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentDetailsDTO;
 
 public interface PatientService {
 
-
     /**
      * To get patient details
      *
@@ -54,12 +53,14 @@ public interface PatientService {
     PatientDetailsDTO getPatientDetails(RequestDTO requestDTO);
 
     /**
-     * Get Patient status by PatientId
+     * Get Summary patient status Details
      *
-     * @param requestDTO patient Id
-     * @return List of Status
+     * @param patient      patient Object
+     * @param showPregnant show pregnant status
+     * @param showDiedStatus show died status
+     * @return patient status list
      */
-    public Map<String, Object> getPatientStatus(RequestDTO requestDTO);
+    List<Map<String, String>> getSummaryStatus(Patient patient, Boolean showPregnant, Boolean showDiedStatus);
 
     /**
      * Update Patient Status by PatientId
@@ -94,9 +95,9 @@ public interface PatientService {
      * @param type             type of the Ticket
      * @return List of Tickets
      */
-    public List<ReferralTicketDTO> getReferralTicketes(String patientId, String memberId, String serviceRequestId, String type,
-                                                       String assessmentType);
-
+    public List<ReferralTicketDTO> getReferralTicketes(String patientId, String memberId, String serviceRequestId,
+            String type,
+            String assessmentType);
 
     /**
      * Create Patient Referral Ticket by PatientId
@@ -105,8 +106,7 @@ public interface PatientService {
      * @return List of Tickets
      */
     public ReferralDetailsDTO createReferralTicket(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
-                                                   boolean createRecord, boolean updatePrevious, Boolean isPregnant);
-
+            boolean createRecord, boolean updatePrevious, Boolean isPregnant);
 
     /**
      * Create Patient Referral Ticket by PatientId
@@ -115,7 +115,7 @@ public interface PatientService {
      * @return List of Tickets
      */
     public ReferralDetailsDTO createReferralTicketForMedicalReview(ReferralDetailsDTO referralTicketDTO, Bundle bundle,
-                                                                   boolean createRecord, boolean updatePrevious);
+            boolean createRecord, boolean updatePrevious);
 
     /**
      * Creates patient diagnosis.
@@ -130,7 +130,8 @@ public interface PatientService {
      * @param request
      * @return
      */
-    List<DiseaseDTO> getPatientDiagnosis(RequestDTO request, Boolean isMedicalReviewSummary, boolean includeAllCategories);
+    List<DiseaseDTO> getPatientDiagnosis(RequestDTO request, Boolean isMedicalReviewSummary,
+            boolean includeAllCategories);
 
     /**
      * Get patient pregnancy information by villages
@@ -143,26 +144,16 @@ public interface PatientService {
     /**
      * Retrieves diagnosis details for a patient.
      * <p>
-     * This method accepts a {@link RequestDTO} identifying the patient and returns detailed information
+     * This method accepts a {@link RequestDTO} identifying the patient and returns
+     * detailed information
      * about the patient's diagnosis.
      * </p>
      *
      * @param request The {@link RequestDTO} identifying the patient.
-     * @return A {@link ConfirmDiagnosisDTO} containing detailed diagnosis information.
+     * @return A {@link ConfirmDiagnosisDTO} containing detailed diagnosis
+     *         information.
      */
     ConfirmDiagnosisDTO getPatientDiagnosisDetails(RequestDTO request, boolean isFromDetails);
-
-
-    /**
-     * Update patient overall status
-     * @param bundle Bundle object
-     * @param patientStatus patientStatus
-     * @param provenanceDTO ProvenanceDTO
-     * @param patientReference patientReference
-     */
-     void updatePatientOverallStatus(Bundle bundle, String patientStatus, ProvenanceDTO provenanceDTO,
-                                           String patientReference);
-
 
     /**
      * Set patient reference in encounter details
@@ -183,7 +174,7 @@ public interface PatientService {
      * @return Encounter reference
      */
     String createOrUpdateMedicalReviewEncounter(String encounterId, EncounterDetailsDTO encounterDetailsDTO,
-                                                String encounterType, String partOfEncounter, Bundle bundle);
+            String encounterType, String partOfEncounter, Bundle bundle);
 
     /**
      * Update referral ticket by member id
@@ -211,23 +202,29 @@ public interface PatientService {
     /**
      * Delete the patient based on patient fhir id.
      *
-     * @param request The RequestDTO object containing the Patient id and provenance data.
+     * @param request The RequestDTO object containing the Patient id and provenance
+     *                data.
      * @return The ID of the created Patient resource.
      */
     void deletePatientByPatientId(RequestDTO request);
 
     /**
      * Updates the patient status of a Patient resource in a FHIR Bundle.
-     * If the Patient resource is not found in the Bundle, it fetches the Patient from the FHIR server using the patient's ID.
-     * It also updates the pregnancy status of a RelatedPerson resource associated with the patient.
+     * If the Patient resource is not found in the Bundle, it fetches the Patient
+     * from the FHIR server using the patient's ID.
+     * It also updates the pregnancy status of a RelatedPerson resource associated
+     * with the patient.
      *
-     * @param bundle          The FHIR Bundle in which the Patient resource's pregnancy status is to be updated.
+     * @param bundle          The FHIR Bundle in which the Patient resource's
+     *                        pregnancy status is to be updated.
      * @param pregnancyStatus The new pregnancy status to be set.
-     * @param provenanceDTO   The Provenance data to be associated with the update operation.
-     * @param patientId       The ID of the patient whose pregnancy status is to be updated.
+     * @param provenanceDTO   The Provenance data to be associated with the update
+     *                        operation.
+     * @param patientId       The ID of the patient whose pregnancy status is to be
+     *                        updated.
      */
     void updatePatientStatus(Bundle bundle, Boolean pregnancyStatus, ProvenanceDTO provenanceDTO,
-                               String patientId, Boolean isActive, String deceasedReason);
+            String patientId, Boolean isActive, String deceasedReason);
 
     /**
      * Get Patient details by Patient FHIR id
@@ -257,7 +254,7 @@ public interface PatientService {
      * Close previous PNC details
      *
      * @param requestDTO Assessment Details
-     * @param bundle        Bundle object
+     * @param bundle     Bundle object
      */
     void closePncDetails(Bundle bundle, RequestDTO requestDTO);
 
@@ -265,7 +262,7 @@ public interface PatientService {
      * Close previous PNC Neonate details
      *
      * @param requestDTO Assessment Details
-     * @param bundle        Bundle object
+     * @param bundle     Bundle object
      */
     void closePncNeonateDetails(Bundle bundle, RequestDTO requestDTO);
 
@@ -273,7 +270,7 @@ public interface PatientService {
      * Close previous ANC details
      *
      * @param requestDTO Assessment Details
-     * @param bundle   Bundle object
+     * @param bundle     Bundle object
      */
     void closeAncDetails(Bundle bundle, RequestDTO requestDTO);
 
@@ -281,21 +278,21 @@ public interface PatientService {
      * Close previous childhood details
      *
      * @param requestDTO Assessment Details
-     * @param bundle   Bundle object
+     * @param bundle     Bundle object
      */
     void closeChildhoodDetails(Bundle bundle, RequestDTO requestDTO);
 
     /**
      * Close All referral tickets
      *
-     * @param bundle          Bundle Object
-     * @param memberId        MemberId
-     * @param encounterId     EncounterId
-     * @param provenance      provenanceDetails
-     * @param assessmentType  assessmentType
+     * @param bundle         Bundle Object
+     * @param memberId       MemberId
+     * @param encounterId    EncounterId
+     * @param provenance     provenanceDetails
+     * @param assessmentType assessmentType
      */
     void handlePatientDeath(String assessmentType, Bundle bundle, String memberId, String encounterId,
-                                    ProvenanceDTO provenance);
+            ProvenanceDTO provenance);
 
     /**
      * Get patient details by national id
@@ -314,7 +311,8 @@ public interface PatientService {
     List<PatientDetailsDTO> getPatientDetailsByVillageIds(RequestDTO requestDTO);
 
     /**
-     * Get patient details using search text and if the type is enrollment returns not-enrolled patients
+     * Get patient details using search text and if the type is enrollment returns
+     * not-enrolled patients
      *
      * @param request - SearchPatientsRequestDTO Entity
      * @return SearchPatientsResponseDTO entity contains searched patients details
@@ -324,7 +322,8 @@ public interface PatientService {
     /**
      * Create pregnancy details to the patient.
      *
-     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} containing pregnancy details.
+     * @param pregnancyDetailsDTO {@link PregnancyDetailsDTO} containing pregnancy
+     *                            details.
      * @return PatientPregnancyDetails Entity.
      */
     PregnancyDetailsDTO createPregnancyDetails(PregnancyDetailsDTO pregnancyDetailsDTO);
@@ -368,8 +367,9 @@ public interface PatientService {
      * This function is to update referred site in patient.
      * </p>
      *
-     * @param requestDTO {@link ScreeningLogRequestDTO} It contains the  necessary information to
-     *                                                   update referred site.
+     * @param requestDTO {@link ScreeningLogRequestDTO} It contains the necessary
+     *                   information to
+     *                   update referred site.
      */
     void updateReferredSite(ScreeningLogRequestDTO requestDTO);
 
@@ -393,11 +393,11 @@ public interface PatientService {
 
     /**
      * <p>
-     *     Method used to get the treatment details of patient.
+     * Method used to get the treatment details of patient.
      * </p>
      *
      * @param request - Request params to fetch data.
-     * @return        - Returns List of treatment details.
+     * @return - Returns List of treatment details.
      */
     List<TreatmentDetailsDTO> getTreatmentDetails(RequestDTO request);
 

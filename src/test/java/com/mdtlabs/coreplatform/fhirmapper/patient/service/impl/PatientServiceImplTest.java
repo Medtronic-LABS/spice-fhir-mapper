@@ -309,39 +309,6 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(response);
     }
 
-   // @Test
-    void getPatientStatus() {
-        //given
-        Bundle bundle = new Bundle();
-        bundle.setTotal(Constants.ONE);
-        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
-        requestDTO.setPatientId(TestConstants.TWO_STR);
-        requestDTO.setCategory(TestConstants.ICCM);
-        requestDTO.setTicketType(TestConstants.ASSESSMENT);
-        requestDTO.setMemberId(TestConstants.PATIENT_ID);
-        requestDTO.setGender(TestConstants.FEMALE);
-
-        Patient patient = new Patient();
-        patient.setId(TestConstants.TWO_STR);
-
-        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
-        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
-        bundleEntryComponent.setResource(patient);
-        entry.add(bundleEntryComponent);
-        bundle.setEntry(entry);
-
-        //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
-                FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, TestConstants.TWO_STR))).thenReturn(bundle);
-        when(fhirAssessmentMapper.extractStatus("", Constants.SKIP_STATUS)).thenReturn(Constants.REFERRED);
-        when(restApiUtil.getBatchRequest("Observation?identifier=nullobservation-type|PatientVitals&performer=RelatedPerson/patientId&status=preliminary&_count=9999"))
-                .thenReturn(bundle);
-
-        //then
-        Map<String, Object> response = patientService.getPatientStatus(requestDTO);
-        Assertions.assertNotNull(response);
-    }
-
     @Test
     void getPatientPregnancyDetails() {
         //given
@@ -1326,34 +1293,6 @@ class PatientServiceImplTest {
         when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
         PregnancyDetailsDTO result = patientService.getPregnancyDetails(requestDTO);
         Assertions.assertNotNull(result);
-    }
-
-    @Test
-    void updatePatientOverallStatus() {
-        Bundle bundle = new Bundle();
-        String patientStatus = TestConstants.PATIENT_ID;
-        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
-        String memberId = TestConstants.UNIQUE_ID;
-        Patient patient = TestDataProvider.getPatient();
-        bundle.addEntry().setResource(patient);
-        patient.setId(TestConstants.PATIENT_ID);
-
-        patientService.updatePatientOverallStatus(bundle,patientStatus,provenanceDTO,memberId);
-
-    }
-
-    @Test
-    void updatePatientOverallStatus_NUll_Patient() {
-        Bundle bundle = new Bundle();
-        String patientStatus = TestConstants.PATIENT_ID;
-        ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
-        String memberId = TestConstants.UNIQUE_ID;
-        Patient patient = null;
-        bundle.addEntry().setResource(patient);
-        patient = TestDataProvider.getPatient();
-
-        patientService.updatePatientOverallStatus(bundle,patientStatus,provenanceDTO,memberId);
-
     }
 
     @Test

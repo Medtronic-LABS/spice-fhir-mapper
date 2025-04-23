@@ -119,15 +119,6 @@ class PatientControllerTest {
     }
 
     @Test
-    void getPatientStatus() {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);
-        requestDTO.setAssessmentType(List.of(TestConstants.ACTIVE_UPPER));
-        Map<String, Object> patientDetailsDTO = patientController.getPatientStatus(requestDTO);
-        assertNotNull(patientDetailsDTO);
-    }
-
-    @Test
     void updatePatientStatus() {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientId(TestConstants.ONE_TWO_THREE_FOUR);

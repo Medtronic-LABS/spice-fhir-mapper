@@ -6,6 +6,7 @@ import java.util.Date;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -43,4 +44,6 @@ public class TBSummaryDetailsDTO {
     private List<LabTestDTO> investigations;
 
     private String tbInvestigationStatus;
+
+    private List<Map<String, String>> summaryStatus;
 }

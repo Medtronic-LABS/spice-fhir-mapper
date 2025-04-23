@@ -149,23 +149,6 @@ public class PatientController {
     }
 
     /**
-     * Retrieves the status of a patient based on their ID.
-     * <p>
-     * This endpoint accepts a {@link RequestDTO} containing the patient's ID and returns
-     * the status of the patient.
-     * </p>
-     *
-     * @param requestDTO The {@link RequestDTO} containing the patient's ID.
-     * @return A {@link Map} containing the status of the patient.
-     */
-    @PostMapping("/patient-status")
-    public Map<String, Object> getPatientStatus(@RequestBody RequestDTO requestDTO) {
-        requestDTO.setCategory(String.join(Constants.COMMA, List.of(Constants.ICCM, Constants.RMNCH, Constants.CHILDHOOD_VISIT, Constants.TB)));
-        requestDTO.setTicketType(requestDTO.getType());
-        return patientService.getPatientStatus(requestDTO);
-    }
-
-    /**
      * Updates the status of a patient based on their ID.
      * <p>
      * This endpoint accepts a {@link RequestDTO} containing the patient's ID and the new status

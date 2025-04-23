@@ -242,38 +242,6 @@ public class FhirAssessmentMapper {
     }
 
     /**
-     * get Summary patient status Details
-     *
-     * @param patient patient Object
-     * @return patient status list
-     */
-    public List<Map<String, String>> getSummaryStatus(Patient patient) {
-        List<Map<String, String>> statusList = new ArrayList<>();
-        Identifier identifier = patient.getIdentifier().stream()
-                .filter(value -> value.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))
-                .findFirst().orElse(null);
-        String pregnancyStatus = null;
-        if (Objects.nonNull(identifier) && Objects.nonNull(identifier.getValue())) {
-            pregnancyStatus = extractStatus(identifier.getValue(),
-                    Constants.PATIENT_STATUS_LIST);
-        }
-        String onTreateMentDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.ON_TREATMENT.toLowerCase());
-        String recoveredDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RECOVERED.toLowerCase());
-        pregnancyStatus = !Objects.isNull(pregnancyStatus) ?
-                Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnancyStatus.toLowerCase()) : pregnancyStatus;
-
-        statusList.add(Map.of(Constants.VALUE, Constants.ON_TREATMENT, Constants.NAME,
-                Objects.isNull(pregnancyStatus) ? onTreateMentDisplayName :
-                        StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
-                                onTreateMentDisplayName)));
-        statusList.add(Map.of(Constants.VALUE, Constants.RECOVERED, Constants.NAME,
-                Objects.isNull(pregnancyStatus) ? recoveredDisplayName :
-                        StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
-                                recoveredDisplayName)));
-        return statusList;
-    }
-
-    /**
      * Maps a given phone number category to a corresponding
      * ContactPointUse enum value.
      *

@@ -314,6 +314,9 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                         }
                     }
                 });
+            } else if (ResourceType.Patient.equals(entry.getResource().getResourceType())) {
+                Patient patient = (Patient) entry.getResource();
+                tbSummaryDetails.setSummaryStatus(patientService.getSummaryStatus(patient, null, Boolean.TRUE));
             }
         });
         requestDTO.setType(Constants.TB);

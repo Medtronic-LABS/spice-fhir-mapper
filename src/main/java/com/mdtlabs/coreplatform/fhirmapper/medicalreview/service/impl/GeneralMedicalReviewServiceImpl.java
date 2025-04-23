@@ -224,7 +224,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW));
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
-                generalMedicalReviewDTO.setSummaryStatus(fhirAssessmentMapper.getSummaryStatus(patient));
+                generalMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, null));
             }
         });
         generalMedicalReviewDTO.setDiagnosis(diseases);

@@ -808,7 +808,6 @@ class PrescriptionRequestServiceImplTest {
         Bundle bundle = new Bundle();
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         relatedPerson.getPatient().setReference(null);
-        System.out.println("bundle--1------"+bundle.getEntry().size());
 
         bundle.addEntry()
                 .setFullUrl(relatedPerson.getId())
@@ -816,7 +815,6 @@ class PrescriptionRequestServiceImplTest {
                 .getRequest()
                 .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
                 .setMethod(Bundle.HTTPVerb.PUT);
-        System.out.println("bundle---2-----"+bundle.getEntry().size());
 
         prescriptionRequestDTO.getEncounter().setProvenance(TestDataProvider.getProvenance());
         FhirContext fhirContext = FhirContext.forR4();
@@ -830,8 +828,6 @@ class PrescriptionRequestServiceImplTest {
         fhirResponseDTO.setEntry(entryList);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
 
-
-        System.out.println("bundle--------"+bundle.getEntry().size());
         //when
         when(restApiUtil.getBatchRequest("RelatedPerson?_id=member001")).thenReturn(bundle);
         ScreeningLogRequestDTO screeningLogRequestDTO = new ScreeningLogRequestDTO();

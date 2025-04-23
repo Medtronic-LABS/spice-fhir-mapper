@@ -57,37 +57,4 @@ public interface SpiceServiceApiInterface {
     public void createHouseholdMemberLink(@RequestHeader("Authorization") String token,
             @RequestHeader("client") String client, @RequestBody HouseholdMemberDTO householdMemberDTO)
             throws FeignException;
-
-    /**
-     * Creates a patient overall status in patient detaols
-     *
-     * @param token auth token
-     * @param client auth client
-     * @param referralDetailsDTO ReferralDetailsDTO DTO
-     */
-    @PostMapping("/patient/overall-status/create")
-    void createPatientStatus(@RequestHeader("Authorization") String token,
-                                    @RequestHeader("client") String client, @RequestBody ReferralDetailsDTO referralDetailsDTO);
-
-    /**
-     * update a patient overall status in patient detaols
-     *
-     * @param token auth token
-     * @param client auth client
-     * @param referralDetailsDTO ReferralDetailsDTO DTO
-     */
-    @PostMapping("/patient/overall-status/update")
-    void updatePatientStatus(@RequestHeader("Authorization") String token,
-                             @RequestHeader("client") String client, @RequestBody ReferralDetailsDTO referralDetailsDTO);
-
-    /**
-     * fetch a patient overall status in patient detaols
-     *
-     * @param token auth token
-     * @param client auth client
-     * @param requestDTO RequestDTO
-     */
-    @PostMapping("/patient/overall-status")
-    Set<String> getPatientOverallStatus(@RequestHeader("Authorization") String token,
-                                        @RequestHeader("client") String client, @RequestBody RequestDTO requestDTO);
 }

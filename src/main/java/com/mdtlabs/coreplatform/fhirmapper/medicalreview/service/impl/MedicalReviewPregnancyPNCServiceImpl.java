@@ -259,7 +259,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         requestDTO.setIsPregnant(Boolean.FALSE);
         requestDTO.setPatientId(pncMedicalReviewDTO.getEncounter().getPatientId());
         requestDTO.setType(pncMedicalReviewDTO.getEncounter().getType());
-        patientService.getPatientStatus(requestDTO);
         return responseMap;
     }
 
@@ -522,7 +521,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         Constants.PNC_MOTHER_MEDICAL_REVIEW));
             } else if (ResourceType.Patient.equals(entry.getResource().getResourceType())) {
                 Patient patient = (Patient) entry.getResource();
-                pncMotherMedicalReviewDTO.setSummaryStatus(fhirAssessmentMapper.getSummaryStatus(patient));
+                pncMotherMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, null));
             }
         });
         pncMotherMedicalReviewDTO.setDiagnosis(diseases);

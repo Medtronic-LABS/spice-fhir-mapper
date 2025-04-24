@@ -94,16 +94,6 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 Constants.FHIR_BASE_URL, id);
         // Create a new bundle for transaction
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        if (Objects.isNull(observationDto.getPatientReference())) {
-            Map<String, String> patientRefDetails = patientService.createPatient(observationDto.getEncounter().getPatientId(),
-                    bundle, observationDto.getEncounter().getProvenance());
-            observationDto.getEncounter().setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            observationDto.getEncounter().setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
-        } else {
-            observationDto.getEncounter().setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
-                    Constants.FORWARD_SLASH,
-                    observationDto.getPatientReference()));
-        }
         fhirAssessmentMapper.createValueObservation(observationDto, bundle);
         fhirAssessmentMapper.createObservationComponent(observation.getEffectiveDateTimeType().getValue(),
                 Constants.DATE, observation.getComponent());
@@ -123,10 +113,6 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         }
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         response.get(String.valueOf(ResourceType.Encounter));
-        observationDto.setPatientReference(!Objects.isNull(response.get(String.valueOf(ResourceType.Patient)))
-                && !response.get(String.valueOf(ResourceType.Patient)).isEmpty()
-                ? response.get(String.valueOf(ResourceType.Patient)).getFirst()
-                : fhirUtils.getIdFromResourceUrl(observationDto.getEncounter().getPatientReference()));
         return observationDto;
     }
 

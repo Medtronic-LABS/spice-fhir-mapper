@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.controller;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -446,8 +447,16 @@ public class MedicalReviewController {
      */
     @PostMapping("/bmi/create")
     public ObservationDTO createBMI(@RequestBody ObservationDTO observationDTO) {
-        observationDTO.setType(Constants.BMI);
-        return tbMedicalReviewService.createBMIObservation(observationDTO);
+        ObservationDTO response = new ObservationDTO();
+        if (Objects.nonNull(observationDTO.getHeight()) && Objects.nonNull(observationDTO.getWeight())) {
+            observationDTO.setType(Constants.HEIGHT);
+            medicalReviewANCService.createValueObservation(observationDTO);
+            observationDTO.setType(Constants.WEIGHT);
+            medicalReviewANCService.createValueObservation(observationDTO);
+            observationDTO.setType(Constants.BMI);
+            response = tbMedicalReviewService.createBMIObservation(observationDTO);
+        }
+        return response;
     }
 
     /**

@@ -221,6 +221,18 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                     medicalReviewDTO.getEncounter().getPatientReference());
         }
 
+        if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getBmi())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, medicalReviewDTO.getEncounter(),
+                    Constants.BMI, medicalReviewDTO.getPregnancyDetails().getBmi(),
+                    medicalReviewDTO.getEncounter().getPatientReference());
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setHeight(medicalReviewDTO.getPregnancyDetails().getHeight());
+            observationDTO.setWeight(medicalReviewDTO.getPregnancyDetails().getWeight());
+            observationDTO.setBmi(medicalReviewDTO.getPregnancyDetails().getBmi());
+            observationDTO.setEncounter(medicalReviewDTO.getEncounter());
+            patientService.createBMIObservation(observationDTO, bundle);
+        }
+
         if (!Objects.isNull(medicalReviewDTO.getPregnancyDetails().getDiastolic()) ||
                 !Objects.isNull(medicalReviewDTO.getPregnancyDetails().getSystolic()) ||
                 !Objects.isNull(medicalReviewDTO.getPregnancyDetails().getPulse())) {

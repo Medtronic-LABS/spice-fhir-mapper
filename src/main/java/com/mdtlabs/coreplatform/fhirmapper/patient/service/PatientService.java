@@ -425,4 +425,12 @@ public interface PatientService {
      * @return Map<String, String>
      */
     Map<String, String> checkTbPatientForSummary(String patientReference);
+
+    /**
+     * Create BMI value for patient
+     *
+     * @param observationDTO
+     * @param bundle
+     */
+    void createBMIObservation(ObservationDTO observationDTO, Bundle bundle);
 }

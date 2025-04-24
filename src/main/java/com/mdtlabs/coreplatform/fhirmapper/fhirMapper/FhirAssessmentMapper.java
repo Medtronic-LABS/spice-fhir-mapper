@@ -1758,6 +1758,7 @@ public class FhirAssessmentMapper {
             observationDTO.setType(type);
             observationDTO.setWeight(value);
             observationDTO.setHeight(value);
+            observationDTO.setBmi(value);
             createValueObservation(observationDTO, bundle);
         }
     }

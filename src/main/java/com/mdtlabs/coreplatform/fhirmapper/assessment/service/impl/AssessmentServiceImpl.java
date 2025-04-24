@@ -65,6 +65,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
@@ -97,6 +98,9 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 
 /**
  * <p>
@@ -122,6 +126,8 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     private final HouseholdService householdService;
 
+    private final MedicalReviewPregnancyANCService medicalReviewANCService;
+
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
@@ -144,6 +150,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final VitalSignsConverter vitalSignsConverter;
     private final PatientTreatmentPlanService patientTreatmentPlanService;
     private final SpiceServiceApiInterface spiceServiceApiInterface;
+    private final TbMedicalReviewService tbMedicalReviewService;
 
     public AssessmentServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, RestApiUtil restApiUtil, MentalHealthService mentalHealthService, PatientService patientService, HouseholdService householdService, BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                  EncounterConverter encounterConverter,
@@ -152,7 +159,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                                  PatientConverter patientConverter, PregnancyConverter pregnancyConverter,
                                  SymptomConverter symptomConverter, ComplianceConverter complianceConverter,
                                  PatientTreatmentPlanService patientTreatmentPlanService,
-                                 SpiceServiceApiInterface spiceServiceApiInterface, SpiceConverter spiceConverter) {
+                                 SpiceServiceApiInterface spiceServiceApiInterface, SpiceConverter spiceConverter,
+                                 MedicalReviewPregnancyANCService medicalReviewANCService, TbMedicalReviewService tbMedicalReviewService) {
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -172,6 +180,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         this.patientTreatmentPlanService = patientTreatmentPlanService;
         this.spiceServiceApiInterface = spiceServiceApiInterface;
         this.spiceConverter = spiceConverter;
+        this.medicalReviewANCService = medicalReviewANCService;
+        this.tbMedicalReviewService = tbMedicalReviewService;
     }
 
 
@@ -1984,6 +1994,53 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                 Constants.WEIGHT, ncddto.getNcdDetails().getWeight(),
                 assessmentDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
+                Constants.BMI, ncddto.getNcdDetails().getBmi(),
+                assessmentDTO.getEncounter().getPatientReference());
+        if (!Objects.isNull(ncddto.getNcdDetails().getBmi())) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setHeight(ncddto.getNcdDetails().getHeight());
+            observationDTO.setWeight(ncddto.getNcdDetails().getWeight());
+            observationDTO.setBmi(ncddto.getNcdDetails().getBmi());
+            observationDTO.setEncounter(assessmentDTO.getEncounter());
+            patientService.createBMIObservation(observationDTO, bundle);
+        } else if (!Objects.isNull(ncddto.getNcdDetails().getHeight())) {
+            RequestDTO requestDTO = new RequestDTO();
+            requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+            requestDTO.setType(Constants.WEIGHT);
+            Map<String, Double> weightResponse = medicalReviewANCService.getPatientWeight(requestDTO);
+            if (!weightResponse.isEmpty()) {
+                Double weight = weightResponse.get(Constants.WEIGHT);
+                Double bmi = CommonUtils.calculateBMI(ncddto.getNcdDetails().getHeight(), weight);
+                fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
+                        Constants.BMI, bmi,
+                        assessmentDTO.getEncounter().getPatientReference());
+                ObservationDTO observationDTO = new ObservationDTO();
+                observationDTO.setHeight(ncddto.getNcdDetails().getHeight());
+                observationDTO.setWeight(weight);
+                observationDTO.setBmi(bmi);
+                observationDTO.setEncounter(assessmentDTO.getEncounter());
+                patientService.createBMIObservation(observationDTO, bundle);
+            }
+        } else if (!Objects.isNull(ncddto.getNcdDetails().getWeight())) {
+            RequestDTO requestDTO = new RequestDTO();
+            requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+            requestDTO.setType(Constants.HEIGHT);
+            Map<String, Double> heightResponse = tbMedicalReviewService.getPatientHeight(requestDTO);
+            if (!heightResponse.isEmpty()) {
+                Double height = heightResponse.get(Constants.HEIGHT);
+                Double bmi = CommonUtils.calculateBMI(height, ncddto.getNcdDetails().getWeight());
+                fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
+                        Constants.BMI, bmi,
+                        assessmentDTO.getEncounter().getPatientReference());
+                ObservationDTO observationDTO = new ObservationDTO();
+                observationDTO.setHeight(height);
+                observationDTO.setWeight(ncddto.getNcdDetails().getWeight());
+                observationDTO.setBmi(bmi);
+                observationDTO.setEncounter(assessmentDTO.getEncounter());
+                patientService.createBMIObservation(observationDTO, bundle);
+            }
+        }
         fhirAssessmentMapper.createObservationComponent(ncddto.getNcdDetails().getIsFamilyDHDiagnosed(),
                 Constants.IS_FAMILY_DH_DIAGNOSED,
                 componentComponents);

@@ -1174,6 +1174,36 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * create BMI value for patient
+     *
+     * @param ObservationDTO
+     * @param Bundle
+     */
+    public void createBMIObservation(ObservationDTO observationDto, Bundle bundle) {
+        fhirUtils.initiateCodesMap();
+        if (!Objects.isNull(observationDto.getEncounter().getPatientReference()) && (!observationDto.getEncounter().getPatientReference().contains(Constants.PATIENT))) {
+            observationDto.getEncounter().setPatientReference(StringUtil.concatString(Constants.PATIENT, Constants.FORWARD_SLASH, observationDto.getEncounter().getPatientReference()));
+        }
+        Observation observation = fhirAssessmentMapper.setObservation(observationDto.getEncounter(),
+                Constants.BMI_DETAILS, Constants.BMI_DETAILS);
+        String id = fhirUtils.getUniqueId();
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL, id);
+
+        fhirAssessmentMapper.createObservationComponent(observation.getEffectiveDateTimeType().getValue(),
+                Constants.DATE, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(observationDto.getHeight(),
+                Constants.HEIGHT, observation.getComponent(), Constants.CM);
+        fhirAssessmentMapper.createObservationComponent(observationDto.getWeight(),
+                Constants.WEIGHT, observation.getComponent(), Constants.KG);
+        fhirAssessmentMapper.createObservationComponent(observationDto.getBmi(),
+                Constants.BMI,
+                observation.getComponent(), Constants.KGM2);
+        fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL, id), Bundle.HTTPVerb.POST,
+                observation, bundle, observationDto.getEncounter().getProvenance());
+    }
+
+    /**
      * Return ServiceRequest Based on patientId and req Id
      *
      * @param category Service request category

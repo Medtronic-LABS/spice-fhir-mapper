@@ -321,7 +321,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
     public Map<String, String> createTBMedicalReview(MedicalReviewTBDTO medicalReviewTBDTO) {
         fhirUtils.initiateCodesMap();
         medicalReviewTBDTO.getEncounter().setType(Constants.MEDICAL_REVIEW);
-        medicalReviewTBDTO.getEncounter().setDiagnosisType(Constants.TB_MEDICAL_REVIEW);
+        medicalReviewTBDTO.getEncounter().setDiagnosisType(Constants.TB);
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(medicalReviewTBDTO.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(medicalReviewTBDTO.getId(),

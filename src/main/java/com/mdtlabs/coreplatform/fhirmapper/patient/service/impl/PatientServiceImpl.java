@@ -1309,7 +1309,7 @@ public class PatientServiceImpl implements PatientService {
         fhirUtils.initiateCodesMap();
         Bundle bundle;
         if (!Objects.isNull(request.getType()) && request.getType().equals(Constants.TB)) {
-            bundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_FOR_TB, request.getPatientReference(), request.getType()));
+            bundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_FOR_TB, request.getPatientReference(), Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, request.getType()));
         } else {
             bundle = restApiUtil.getBatchRequest(!Objects.isNull(request.getType()) ?
                     String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()) :
@@ -1349,7 +1349,7 @@ public class PatientServiceImpl implements PatientService {
      * @return Map<String, Condition>
      */
     private Map<String, Condition> getPatientConditions(String patientId, String type) {
-        Bundle bundle = Constants.TB.equals(type) ? restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_FOR_TB, patientId, type)) :
+        Bundle bundle = Constants.TB.equals(type) ? restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_FOR_TB, patientId, Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, type)) :
                 restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY, patientId, type));
         Map<String, Condition> patientConditions = new HashMap<>();
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {

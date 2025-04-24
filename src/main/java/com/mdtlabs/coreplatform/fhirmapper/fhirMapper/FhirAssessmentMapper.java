@@ -648,8 +648,14 @@ public class FhirAssessmentMapper {
      */
     public void setDiagnosis(Encounter encounter, String patientReference, String type) {
         if (!Objects.isNull(patientReference) && !patientReference.contains(Constants.FHIR_BASE_URL)) {
-            Bundle bundle = restApiUtil.getBatchRequest(
-                    String.format(Constants.CONDITION_QUERY, fhirUtils.getIdFromResourceUrl(patientReference), type));
+            Bundle bundle;
+            if (type.equals(Constants.TB)) {
+                bundle = restApiUtil.getBatchRequest(
+                        String.format(Constants.CONDITION_QUERY_FOR_TB, fhirUtils.getIdFromResourceUrl(patientReference), Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, type));
+            } else {
+                bundle = restApiUtil.getBatchRequest(
+                        String.format(Constants.CONDITION_QUERY, fhirUtils.getIdFromResourceUrl(patientReference), type));
+            }
             List<Encounter.DiagnosisComponent> diagnosisList = new ArrayList<>();
             bundle.getEntry().forEach(condition -> {
                 Encounter.DiagnosisComponent component = new Encounter.DiagnosisComponent();

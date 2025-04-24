@@ -690,7 +690,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
     public static final String PREGNANCY_CONDITION_QUERY = "Condition?identifier=%s&asserter=RelatedPerson/%s";
     public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
-    public static final String CONDITION_QUERY_FOR_TB = "Condition?subject=Patient/%s&identifier=diagnosis,siteOfDisease,organAffected&identifier=%s&clinical-status:code=active&_count=9999";
+    public static final String CONDITION_QUERY_FOR_TB = "Condition?subject=Patient/%s&identifier=%s,%s,%s&identifier=%s&clinical-status:code=active&_count=9999";
     public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
             "&clinical-status:code=active&_count=9999";
 

@@ -390,6 +390,16 @@ public class PatientController {
     }
 
     /**
+     * Get Patient pregnancy status by Patient FHIR id
+     *
+     * @param requestDTO Request DTO
+     * @return String
+     */
+    @PostMapping("/pregnancy-status")
+    public String getPregnancyStatus(@RequestBody RequestDTO requestDTO) {
+        return patientService.getPregnancyStatus(requestDTO);
+    }
+    /**
      * Retrieves a map of patients based on the provided patient fhir ids.
      *
      * @param patientRequestDTO

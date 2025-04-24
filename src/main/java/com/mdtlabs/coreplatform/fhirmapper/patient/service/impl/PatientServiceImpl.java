@@ -571,6 +571,41 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * Get Patient pregnancy status by Patient FHIR id
+     *
+     * @param requestDTO Request DTO
+     * @return String
+     */
+    public String getPregnancyStatus(RequestDTO requestDTO) {
+        PatientDTO patientDTO = new PatientDTO();
+        Bundle bundle = getPatientDetailsByPatientId(requestDTO.getPatientId());
+        Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+        fhirMapper.toPatient(patient, patientDTO);
+        String pregnancyStatus = (Objects.nonNull(requestDTO.getEncounterType()) &&
+                requestDTO.getEncounterType().equals(Constants.PREGNANCY_ANC_MEDICAL_REVIEW)) ? Constants.PREGNANCY : null;
+        if (Constants.FEMALE.equalsIgnoreCase(patientDTO.getGender())) {
+            Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
+                    List.of(patientDTO.getMemberReference()));
+            PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(patientDTO.getMemberReference());
+            Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
+                    pregnancyInfo.getPncCreatedDate();
+            if (Boolean.TRUE.equals(patientDTO.getIsPregnant())) {
+                if (Objects.isNull(pncDeliveryDate)) {
+                    pregnancyStatus = Constants.PREGNANCY;
+                }
+            } else {
+                long weeks = DateUtil.daysSincePastInWeeks(pncDeliveryDate);
+                if (!Objects.isNull(pncDeliveryDate) && weeks < Constants.SEVEN) {
+                    pregnancyStatus = Constants.POSTPARTUM;
+                } else if (!Objects.isNull(pncDeliveryDate) && DateUtil.daysSincePastInMonths(pncDeliveryDate) < Constants.SIXTEEN) {
+                    pregnancyStatus = Constants.LACTATING;
+                }
+            }
+        }
+        return Objects.nonNull(pregnancyStatus) ? Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnancyStatus.toLowerCase()) : pregnancyStatus;
+    }
+
+    /**
      * Get Summary patient status Details
      *
      * @param patient      patient Object

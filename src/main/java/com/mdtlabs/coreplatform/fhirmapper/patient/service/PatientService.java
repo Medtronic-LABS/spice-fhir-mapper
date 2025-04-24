@@ -236,6 +236,14 @@ public interface PatientService {
     public Bundle getPatientDetailsByPatientReference(String id);
 
     /**
+     * Get Patient pregnancy status by Patient FHIR id
+     *
+     * @param requestDTO Request DTO
+     * @return String
+     */
+    String getPregnancyStatus(RequestDTO requestDTO);
+
+    /**
      * Get Patient Pregnancy Details
      *
      * @param memberIds

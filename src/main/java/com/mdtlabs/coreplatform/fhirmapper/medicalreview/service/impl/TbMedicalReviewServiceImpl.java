@@ -194,18 +194,18 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
             if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
                 Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
                 Bundle encounterBundle = fhirAssessmentMapper.getEncounterDetails(encounter.getIdPart(), Boolean.TRUE);
-                getTBMedicalReviewDetails(encounterBundle, tbSummaryDetails, request);
-                Map<String, String> tbResult = patientService.checkTbPatient(request.getPatientReference());
+                getTBMedicalReviewDetails(encounterBundle, tbSummaryDetails, request, Boolean.FALSE);
+                Map<String, String> tbResult = patientService.checkTbPatientForSummary(request.getPatientReference());
                 tbSummaryDetails.setTbInvestigationStatus(tbResult.get(Constants.TB_INVESTIGATION_STATUS));
                 tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(encounter.getIdPart(), request.getPatientReference()));
                 tbSummaryDetails.setInvestigations(investigationService.getInvestigationsByEncounter(encounter.getIdPart(), request.getPatientReference()));
                 return tbSummaryDetails;
             }
-        } else {
+        } else if (!Objects.isNull(request.getId())) {
             Bundle bundle = fhirAssessmentMapper.getEncounterDetails(request.getId(), Boolean.TRUE);
             tbSummaryDetails.setId(fhirUtils.getIdFromHistoryUrl(request.getId()));
-            getTBMedicalReviewDetails(bundle, tbSummaryDetails, request);
-            Map<String, String> tbResult = patientService.checkTbPatient(request.getPatientReference());
+            getTBMedicalReviewDetails(bundle, tbSummaryDetails, request, Boolean.TRUE);
+            Map<String, String> tbResult = patientService.checkTbPatientForSummary(request.getPatientReference());
             tbSummaryDetails.setTbInvestigationStatus(tbResult.get(Constants.TB_INVESTIGATION_STATUS));
             tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(request.getId(), request.getPatientReference()));
             tbSummaryDetails.setInvestigations(investigationService.getInvestigationsByEncounter(request.getId(), request.getPatientReference()));
@@ -279,7 +279,8 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         return systemicExaminationDTOList;
     }
 
-    private void getTBMedicalReviewDetails(Bundle bundle, TBSummaryDetailsDTO tbSummaryDetails, RequestDTO requestDTO) {
+    private void getTBMedicalReviewDetails(Bundle bundle, TBSummaryDetailsDTO tbSummaryDetails, RequestDTO requestDTO, Boolean isEncounterDiagnosis) {
+        List<DiagnosisDTO.DiseaseDTO> diseases = new ArrayList<>();
         bundle.getEntry().forEach(entry -> {
             ResourceType resourceType = entry.getResource().getResourceType();
             if (ResourceType.Encounter.equals(resourceType)) {
@@ -317,10 +318,13 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
             } else if (ResourceType.Patient.equals(entry.getResource().getResourceType())) {
                 Patient patient = (Patient) entry.getResource();
                 tbSummaryDetails.setSummaryStatus(patientService.getSummaryStatus(patient, null, Boolean.TRUE));
+            } else if (ResourceType.Condition.equals(resourceType) && isEncounterDiagnosis.equals(Boolean.TRUE)) {
+                diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
+                        Constants.TB));
             }
         });
         requestDTO.setType(Constants.TB);
-        tbSummaryDetails.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.TRUE));
+        tbSummaryDetails.setDiagnosis(isEncounterDiagnosis.equals(Boolean.TRUE) ? diseases : patientService.getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.TRUE));
     }
 
 

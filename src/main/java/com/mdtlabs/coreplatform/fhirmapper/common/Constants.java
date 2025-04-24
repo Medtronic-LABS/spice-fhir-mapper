@@ -1131,7 +1131,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SERVICE_REQUEST_IDENTIFIER = "ServiceRequest?subject=%s&identifier=%s&requisition=%s&status=active,on-hold&_sort=-_id";
 
     public static final String INVESTIGATION_LIST = "DiagnosticReport?identifier=%s|%s&subject=Patient" +
-            "/%s&status=%s&_count=9999&_include=DiagnosticReport:result&_sort=-issued";
+            "/%s&status=%s&_count=%s&_include=DiagnosticReport:result&_sort=-issued";
     public static final String TB_INVESTIGATION_LIST = "DiagnosticReport?identifier=%s|%s&subject=%s&status=%s&_count=9999&_sort=-_id";
 
     public static final String GENE_XPERT_MTB = "MTB";

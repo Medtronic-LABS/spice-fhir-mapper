@@ -301,9 +301,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 });
             }
             if (summaryDTO.getPatientStatus().equalsIgnoreCase(Constants.ON_TREATMENT) && summaryDTO.isTbIMRCompleted()) {
-                Map<String, String> tbResult = patientService.checkTbPatient(summaryDTO.getPatientReference());
-                summaryDTO.setTbConfirmationStatus(tbResult.get(Constants.STATUS));
-                patientService.setTbConfirmPatient(bundle, tbResult.get(Constants.STATUS), summaryDTO.getPatientReference(), summaryDTO.getProvenance());
+                String tbResult = patientService.checkTbPatient(summaryDTO.getPatientReference());
+                summaryDTO.setTbConfirmationStatus(tbResult);
+                patientService.setTbConfirmPatient(bundle, tbResult, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
             }
         }
         //set Payment Notice

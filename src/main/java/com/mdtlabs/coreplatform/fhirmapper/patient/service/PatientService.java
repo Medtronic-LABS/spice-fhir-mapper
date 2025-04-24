@@ -7,6 +7,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
 import org.springframework.http.ResponseEntity;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
@@ -415,5 +416,13 @@ public interface PatientService {
      * @param patientReference
      * @return String
      */
-    Map<String, String> checkTbPatient(String patientReference);
+    String checkTbPatient(String patientReference);
+
+    /**
+     * Confirm TB investigation link
+     *
+     * @param patientReference
+     * @return Map<String, String>
+     */
+    Map<String, String> checkTbPatientForSummary(String patientReference);
 }

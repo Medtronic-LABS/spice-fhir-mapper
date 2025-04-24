@@ -3544,7 +3544,6 @@ public class PatientServiceImpl implements PatientService {
     private void fetchMedication(Map<String, Map<String, Object>> resultMap) {
         // Collect all patient IDs
         String patientIdQuery = resultMap.keySet().stream()
-                .map(id -> Constants.PATIENT_PREFIX + id)
                 .collect(Collectors.joining(Constants.COMMA));
         String medicationUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, patientIdQuery, Constants.ACTIVE);
         Bundle medicationBundle = restApiUtil.getBatchRequest(medicationUrl);
@@ -3566,12 +3565,11 @@ public class PatientServiceImpl implements PatientService {
     private void fetchConditions(Map<String, Map<String, Object>> resultMap) {
         // Collect all patient IDs
         String patientIdQuery = resultMap.keySet().stream()
-                .map(id -> Constants.PATIENT_PREFIX + id)
                 .collect(Collectors.joining(Constants.COMMA));
         String conditionUrl = StringUtil.concatString(String.format(Constants.CONDITION_IDENTIFIER_QUERY,
                         patientIdQuery, FhirIdentifierConstants.CONDITION_SYSTEM_URL), Constants.VERTICAL_BAR, Constants.DIAGNOSIS,
                 (String.format(Constants.PATIENT_IDENTIFIER, FhirIdentifierConstants.CONDITION_DISEASE_TYPE_URL)),
-                Constants.VERTICAL_BAR, Constants.TB, Constants.CLINICAL_STATUS_CODE);
+                Constants.VERTICAL_BAR, Constants.TB, Constants.CLINICAL_STATUS_CODE, Constants.AND, String.format(Constants.COUNT_PARAM, Constants.MAX_LIMIT));
         Bundle conditionBundle = restApiUtil.getBatchRequest(conditionUrl);
         for (Bundle.BundleEntryComponent entry : conditionBundle.getEntry()) {
             Resource resource = entry.getResource();
@@ -3591,11 +3589,11 @@ public class PatientServiceImpl implements PatientService {
     private void fetchServiceRequest(Map<String, Map<String, Object>> resultMap) {
         // Collect all patient IDs
         String patientIdQuery = resultMap.keySet().stream()
-                .map(id -> Constants.PATIENT_PREFIX + id)
                 .collect(Collectors.joining(Constants.COMMA));
         String serviceRequestUrl = StringUtil.concatString(String.format(Constants.SERVICE_REQUEST_IDENTIFIER, patientIdQuery,
                         StringUtil.concatString(FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL,
-                                Constants.VERTICAL_BAR, Constants.TB),StringUtil.concatString(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL,Constants.VERTICAL_BAR,Constants.MEDICAL_REVIEW)));
+                                Constants.VERTICAL_BAR, Constants.TB),StringUtil.concatString(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR,Constants.MEDICAL_REVIEW, Constants.AND, String.format(Constants.COUNT_PARAM, Constants.MAX_LIMIT))));
         Bundle serviceRequestBundle = restApiUtil.getBatchRequest(serviceRequestUrl);
         Set<String> processedPatientIds = new HashSet<>();
         for (Bundle.BundleEntryComponent entry : serviceRequestBundle.getEntry()) {

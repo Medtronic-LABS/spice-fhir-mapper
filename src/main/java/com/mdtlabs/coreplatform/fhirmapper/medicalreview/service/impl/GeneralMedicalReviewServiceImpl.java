@@ -330,7 +330,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             //update Existing Ticket Status
             RequestDTO requestDTO = getRequestDto(summaryDTO,
                     StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                            Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.TB), Boolean.FALSE);
+                            Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.TB,
+                            Constants.COMMA, Constants.NCD, Constants.COMMA, Constants.FAMILY_PLANNING), Boolean.FALSE);
             patientService.updateReferralTicketByMemberId(requestDTO, bundle);
         }
         if (labourDelivery) {

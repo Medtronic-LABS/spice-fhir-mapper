@@ -694,46 +694,6 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Check Active referral Ticket exists or not for update
-     * Patient status
-     *
-     * @param memberId member Id
-     * @return Exists or not
-     */
-    private boolean checkActiveTicketStatus(String memberId) {
-        Bundle bundle = restApiUtil.getBatchRequest(
-                String.format(Constants.GET_ACTIVE_STATUS_SERVICE_REQUEST, memberId, Constants.ACTIVE, FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL, StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA, Constants.CHILDHOOD_VISIT)));
-        return bundle.getTotal() > Constants.ZERO;
-    }
-
-
-    /**
-     * Update ServiceRequest values
-     *
-     * @param serviceRequest ServiceRequest
-     * @param status         status
-     * @param currentStatus  currentStatus
-     * @param requestDTO     RequestDto values
-     */
-    private void updateServiceRequest(ServiceRequest serviceRequest, String status, String currentStatus,
-                                      ProvenanceDTO requestDTO) {
-        if (!status.equalsIgnoreCase(currentStatus) && !Objects.isNull(serviceRequest) && !currentStatus.toLowerCase().contains(Constants.RECOVERED.toLowerCase())) {
-            Bundle bundleForSave = new Bundle().setType(BundleType.TRANSACTION);
-            for (Identifier identifier : serviceRequest.getIdentifier()) {
-                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
-                    identifier.setValue(status);
-                    break;
-                }
-            }
-            fhirUtils.setBundle(
-                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, serviceRequest.getIdPart()),
-                    StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, serviceRequest.getIdPart()),
-                    Bundle.HTTPVerb.PUT, serviceRequest, bundleForSave, requestDTO);
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundleForSave));
-        }
-    }
-
-    /**
      * Update Patient status Based on PregnancyDetails
      *
      * @param dateValue deliveryDate
@@ -1032,9 +992,11 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setProvenance(referralTicketDTO.getProvenance());
         requestDTO.setCategory(!referralTicketDTO.getCategory().equals(Constants.RMNCH) ?
                 StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                        Constants.CHILDHOOD_VISIT, Constants.TB) :
+                        Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.TB,
+                        Constants.COMMA, Constants.NCD, Constants.COMMA, Constants.FAMILY_PLANNING) :
                 StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                        Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT, Constants.TB));
+                        Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT, Constants.COMMA, Constants.TB,
+                        Constants.COMMA, Constants.NCD, Constants.COMMA, Constants.FAMILY_PLANNING));
         requestDTO.setReason(null);
         requestDTO.setEncounterId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
                 referralTicketDTO.getEncounterId()));

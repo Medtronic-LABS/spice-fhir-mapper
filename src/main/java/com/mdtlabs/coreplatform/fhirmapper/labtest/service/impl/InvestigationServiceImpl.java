@@ -77,6 +77,9 @@ public class InvestigationServiceImpl implements InvestigationService {
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
+    @Value("${app.tb-confirmation-lab-test-id}")
+    private String tbConfirmationLabTestId;
+
     private final RestApiUtil restApiUtil;
 
     private final AdminServiceApiInterface adminServiceApiInterface;
@@ -970,5 +973,20 @@ public class InvestigationServiceImpl implements InvestigationService {
             request.getPatientReference(), FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL + Constants.VERTICAL_BAR + Boolean.FALSE);
         Bundle investigationBundle = restApiUtil.getBatchRequest(investigationCountUrl);
         return investigationBundle.getTotal();
+    }
+
+    @Override
+    public List<LabTestDTO> getTBLatestInvestigation(RequestDTO requestDTO) {
+        List<LabTestDTO> investigations = new ArrayList<>();
+        String investigationUrl = String.format(Constants.INVESTIGATION_LIST,
+                FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, requestDTO.getPatientReference(),
+                String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.ONE));
+        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        investigatedBundle.getEntry().forEach(resource -> {
+            if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
+                investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigatedBundle));
+            }
+        });
+        return investigations;
     }
 }

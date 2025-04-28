@@ -144,4 +144,14 @@ public interface InvestigationService {
      */
     int getLabtestCount(RequestDTO request);
 
+    /**
+     * <p>
+     * Get Latest TB investigation
+     * </p>
+     *
+     * @param request {@link RequestDTO} - request object with patient details
+     * @return List<LabTestDTO>
+     */
+    List<LabTestDTO> getTBLatestInvestigation(RequestDTO requestDTO);
+
 }

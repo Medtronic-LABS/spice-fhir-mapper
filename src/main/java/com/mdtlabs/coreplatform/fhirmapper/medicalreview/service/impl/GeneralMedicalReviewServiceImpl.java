@@ -281,24 +281,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         Boolean.TRUE, summaryDTO.getEncounter().getPatientReference());
                 patientService.setTbConfirmPatient(bundle, Constants.NO, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
             } else if (summaryDTO.getPatientStatus().equals(Constants.RECOVERED) && summaryDTO.isTbIMRCompleted()) {
-                fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.TB_IMR_STATUS, Constants.TB_PRESUMPTIVE_NO), bundle,
-                        summaryDTO.getMemberId(), summaryDTO.getProvenance());
                 summaryDTO.setTbConfirmationStatus(Constants.NO);
-                patientService.setTbConfirmPatient(bundle, Constants.NO, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
-                String investigationUrl = String.format(Constants.TB_INVESTIGATION_LIST,
-                        FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, summaryDTO.getPatientReference(),
-                        String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
-                Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
-                investigatedBundle.getEntry().forEach(resource -> {
-                    if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
-                        diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.CANCELLED);
-                        fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT,
-                                        Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
-                                StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
-                                Bundle.HTTPVerb.PUT, diagnosticReport, bundle, summaryDTO.getProvenance());
-                        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
-                    }
-                });
+                patientService.updatePatientTbVitals(summaryDTO.getMemberId(), summaryDTO.getProvenance(), bundle, summaryDTO.getPatientReference());
             }
             if (summaryDTO.getPatientStatus().equalsIgnoreCase(Constants.ON_TREATMENT) && summaryDTO.isTbIMRCompleted()) {
                 String tbResult = patientService.checkTbPatient(summaryDTO.getPatientReference());

@@ -87,6 +87,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
@@ -459,7 +460,43 @@ public class PatientServiceImpl implements PatientService {
                         default:
                             break;
                     }
+                    if (Objects.nonNull(observation.getSubject())) {
+                        patientDetailsDTO.setPatientReference(fhirUtils.getIdFromReference(observation.getSubject().getReference()));
+                    }
                 });
+    }
+
+    @Override
+    public void updatePatientTbVitals(String memberId, ProvenanceDTO provenanceDTO, Bundle bundle, String patientReference) {
+        fhirAssessmentMapper.updateVitalObservationsStatus(List.of(Constants.TB_IMR_STATUS, Constants.TB_PRESUMPTIVE_NO), bundle,
+                memberId, provenanceDTO);
+        setTbConfirmPatient(bundle, Constants.NO, patientReference, provenanceDTO);
+        String investigationUrl = String.format(Constants.TB_INVESTIGATION_LIST,
+                FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, patientReference,
+                String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
+        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        investigatedBundle.getEntry().forEach(resource -> {
+            if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
+                diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.CANCELLED);
+                fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT,
+                                Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
+                        StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
+                        Bundle.HTTPVerb.PUT, diagnosticReport, bundle, provenanceDTO);
+                restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+            }
+        });
+    }
+
+    @Override
+    public void updatePatientTbStatus(FollowUpDTO followUpDTO) {
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
+        Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
+        patientDetailsDTO.setMemberId(followUpDTO.getMemberId());
+        getTbPatientVitals(patientDetailsDTO);
+        if (patientDetailsDTO.isTbIMRCompleted()) {
+            updatePatientTbVitals(followUpDTO.getMemberId(), followUpDTO.getProvenance(), bundle, patientDetailsDTO.getPatientReference());
+            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        }
     }
 
     /**

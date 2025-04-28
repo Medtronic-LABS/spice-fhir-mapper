@@ -11,6 +11,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
@@ -441,4 +442,21 @@ public interface PatientService {
      * @param bundle
      */
     void createBMIObservation(ObservationDTO observationDTO, Bundle bundle);
+
+    /**
+     * Update TB patient vitals
+     *
+     * @param memberId
+     * @param provenanceDTO
+     * @param bundle
+     * @param patientReference
+     */
+    void updatePatientTbVitals(String memberId, ProvenanceDTO provenanceDTO, Bundle bundle, String patientReference);
+
+    /**
+     * Update Patient Tb status
+     *
+     * @param followUpDTO
+     */
+    void updatePatientTbStatus(FollowUpDTO followUpDTO);
 }

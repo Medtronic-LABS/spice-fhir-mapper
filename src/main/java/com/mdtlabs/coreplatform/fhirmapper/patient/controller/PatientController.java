@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
@@ -431,5 +432,17 @@ public class PatientController {
     @PostMapping("/treatment-details")
     public List<TreatmentDetailsDTO> getTreatmentDetails(@RequestBody RequestDTO request) {
         return patientService.getTreatmentDetails(request);
+    }
+
+    /**
+     * <p>
+     *     Method used to update TB patient status
+     * </p>
+     *
+     * @param followUpDTO
+     */
+    @PostMapping("/update-tb-status")
+    public void updatePatientTbStatus(@RequestBody FollowUpDTO followUpDTO) {
+        patientService.updatePatientTbStatus(followUpDTO);
     }
 }

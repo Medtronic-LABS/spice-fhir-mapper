@@ -92,4 +92,6 @@ public class FollowUpDTO implements Serializable {
 
     private Long callRegisterId;
 
+    private ProvenanceDTO provenance;
+
 }

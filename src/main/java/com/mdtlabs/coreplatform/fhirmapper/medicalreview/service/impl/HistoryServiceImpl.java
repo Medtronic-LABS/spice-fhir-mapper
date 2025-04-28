@@ -733,8 +733,9 @@ public class HistoryServiceImpl implements HistoryService {
         if (Objects.nonNull(requestDTO.getPatientReference())) {
             MedicalReviewRequestDTO medicalReviewRequestDTO = new MedicalReviewRequestDTO();
             medicalReviewRequestDTO.setPatientReference(requestDTO.getPatientReference());
-            Bundle medicalReviewBundle = getMedicalReviewBundle(medicalReviewRequestDTO, false);
-
+            String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                    Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, requestDTO.getPatientReference());
+            Bundle medicalReviewBundle = restApiUtil.getBatchRequest(url);
             if (Objects.nonNull(medicalReviewBundle) && !medicalReviewBundle.getEntry().isEmpty() &&
                     ResourceType.Encounter.equals(medicalReviewBundle.getEntry().getFirst().getResource().getResourceType())) {
 
@@ -744,6 +745,9 @@ public class HistoryServiceImpl implements HistoryService {
                         .withNoParameters(Parameters.class).returnResourceType(Bundle.class).execute();
                 labourService.setNeonateDetails(neonatBundle,neonateDTO);
             }
+            neonateDTO.setPatientStatus(Constants.NEONATE);
+            neonateDTO.getEncounter().setPatientStatus(Constants.NEONATE);
+            neonateDTO.setNeonateOutcome(Constants.LIVE_BIRTH);
         } else {
             neonateDTO.setNeonateOutcome(Constants.LIVE_BIRTH);
         }

@@ -184,7 +184,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 Map<String, String> tbResult = patientService.checkTbPatientForSummary(request.getPatientReference());
                 tbSummaryDetails.setTbInvestigationStatus(tbResult.get(Constants.TB_INVESTIGATION_STATUS));
                 tbSummaryDetails.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(encounter.getIdPart(), request.getPatientReference()));
-                if (tbResult.get(Constants.TB_INVESTIGATION_STATUS).equals(Constants.YES)) {
+                if (!tbResult.get(Constants.TB_INVESTIGATION_STATUS).equals(Constants.NA)) {
                     tbSummaryDetails.setInvestigations(investigationService.getTBLatestInvestigation(request));
                 }
                 return tbSummaryDetails;

@@ -327,12 +327,16 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
                         .map(Identifier::getValue).findFirst().orElse(null);
             }
-            //update Existing Ticket Status
-            RequestDTO requestDTO = getRequestDto(summaryDTO,
-                    StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                            Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.TB,
-                            Constants.COMMA, Constants.NCD, Constants.COMMA, Constants.FAMILY_PLANNING), Boolean.FALSE);
-            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            String category = null;
+            if (Constants.ICCM.equals(summaryDTO.getCategory()) || Constants.RMNCH.equals(summaryDTO.getCategory())) {
+                category = StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA, Constants.CHILDHOOD_VISIT);
+            } else if (Constants.TB.equals(summaryDTO.getCategory())) {
+                category = StringUtil.concatString(Constants.TB);
+            }
+            if (Objects.nonNull(category)) {
+                RequestDTO requestDTO = getRequestDto(summaryDTO, category, Boolean.FALSE);
+                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+            }
         }
         if (labourDelivery) {
             ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT,

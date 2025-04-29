@@ -999,13 +999,15 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setMemberId(referralTicketDTO.getMemberId());
         requestDTO.setTicketType(Constants.MEDICAL_REVIEW);
         requestDTO.setProvenance(referralTicketDTO.getProvenance());
-        requestDTO.setCategory(!referralTicketDTO.getCategory().equals(Constants.RMNCH) ?
-                StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                        Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.TB,
-                        Constants.COMMA, Constants.NCD, Constants.COMMA, Constants.FAMILY_PLANNING) :
-                StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
-                        Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT, Constants.COMMA, Constants.TB,
-                        Constants.COMMA, Constants.NCD, Constants.COMMA, Constants.FAMILY_PLANNING));
+        if (Constants.ICCM.equals(referralTicketDTO.getCategory()) || Constants.RMNCH.equals(referralTicketDTO.getCategory())) {
+            requestDTO.setCategory(!referralTicketDTO.getCategory().equals(Constants.RMNCH) ?
+                    StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
+                            Constants.CHILDHOOD_VISIT) :
+                    StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA,
+                            Constants.CHILDHOOD_VISIT, Constants.COMMA, Constants.RMNCH_VISIT));
+        } else if (Constants.TB.equals(referralTicketDTO.getCategory())) {
+            requestDTO.setCategory(StringUtil.concatString(Constants.TB));
+        }
         requestDTO.setReason(null);
         requestDTO.setEncounterId(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
                 referralTicketDTO.getEncounterId()));
@@ -1013,7 +1015,9 @@ public class PatientServiceImpl implements PatientService {
         requestDTO.setClosedReason(Constants.REFERRED);
         requestDTO.setClosedEncounterType(referralTicketDTO.getAssessmentName());
         referralTicketDTO.setEncounterType(referralTicketDTO.getAssessmentName());
-        updateReferralTicketByMemberId(requestDTO, bundle);
+        if (Objects.nonNull(requestDTO.getCategory())) {
+            updateReferralTicketByMemberId(requestDTO, bundle);
+        }
         if (!Objects.isNull(referralTicketDTO.getCategory()) && referralTicketDTO.getCategory().equals(Constants.TB)) {
             referralTicketDTO.getEncounter().setPatientReference(referralTicketDTO.getPatientReference());
             referralTicketDTO.getEncounter().setId(referralTicketDTO.getEncounterId());

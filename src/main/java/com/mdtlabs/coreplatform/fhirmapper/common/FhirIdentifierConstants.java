@@ -114,4 +114,6 @@ public class FhirIdentifierConstants {
 
     // Rx Buddy Treatment Details
     public static final String TYPE_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "type");
+
+    public static final String TB_RECOVERED_INVESTIGATION_URL = StringUtil.concatString(BASE_URL, "tb-investigation-status");
 }

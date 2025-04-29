@@ -513,6 +513,8 @@ public class ImmunisationServiceImpl implements ImmunisationService {
                 Constants.KEY_NEXT_VACCINATION_DOSE);
         fhirAssessmentMapper.createObservationComponent(request.getNextVaccinationDate(),
                 Constants.KEY_NEXT_VACCINATION_DATE, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(request.getLastScheduledDate(), Constants.KEY_LAST_SCHEDULED_DATE,
+                observation.getComponent());
         fhirUtils.setBundle(Constants.OBSERVATION.concat(Constants.FORWARD_SLASH)
                         .concat(observation.getIdPart()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
                 observation, bundle, provenanceDTO);

@@ -984,7 +984,12 @@ public class InvestigationServiceImpl implements InvestigationService {
         Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
         investigatedBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
-                investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigatedBundle));
+                boolean identifierExists = diagnosticReport.getIdentifier().stream()
+                        .anyMatch(identifier -> FhirIdentifierConstants.TB_RECOVERED_INVESTIGATION_URL
+                                .equals(identifier.getSystem()));
+                if (!identifierExists) {
+                    investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigatedBundle));
+                }
             }
         });
         return investigations;

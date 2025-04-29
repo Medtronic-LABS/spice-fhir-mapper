@@ -477,7 +477,16 @@ public class PatientServiceImpl implements PatientService {
         Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
         investigatedBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
-                diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.CANCELLED);
+                if (DiagnosticReport.DiagnosticReportStatus.REGISTERED.equals(diagnosticReport.getStatus())) {
+                    diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.CANCELLED);
+                }
+                boolean identifierExists = diagnosticReport.getIdentifier().stream()
+                        .anyMatch(identifier -> FhirIdentifierConstants.TB_RECOVERED_INVESTIGATION_URL
+                                .equals(identifier.getSystem()));
+                if (!identifierExists) {
+                    diagnosticReport.addIdentifier().setSystem(FhirIdentifierConstants.TB_RECOVERED_INVESTIGATION_URL)
+                            .setValue(Constants.RECOVERED);
+                }
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT,
                                 Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
@@ -1031,37 +1040,52 @@ public class PatientServiceImpl implements PatientService {
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.MAX_LIMIT));
         Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
         Map<String, String> tbStatus = new HashMap<>();
-        if (Objects.isNull(investigatedBundle) || investigatedBundle.getEntry().isEmpty()) {
-            return Constants.NO;
-        }
         AtomicReference<Boolean> checkUpdated = new AtomicReference<>(Boolean.FALSE);
         investigatedBundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof DiagnosticReport diagnosticReport) {
-                if (Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
-                    diagnosticReport.getResult().stream().forEach(id -> {
-                        String observationId = fhirUtils.getIdFromReference(id.getReference());
-                        investigatedBundle.getEntry().forEach(investigationEntry -> {
-                            if (investigationEntry.getResource() instanceof Observation observation && observation.getIdPart().equals(observationId)) {
-                                if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase()) && checkUpdated.get().equals(Boolean.FALSE)) {
-                                    boolean isPositive = observation.getValueStringType().getValue().contains(Constants.POSITIVE);
-                                    if (Boolean.TRUE.equals(isPositive)) {
-                                        checkUpdated.set(Boolean.TRUE);
-                                        tbStatus.put(Constants.STATUS, Constants.YES);
-                                    } else {
+                boolean identifierExists = checkTBInvestigationRecovered(diagnosticReport);
+                if (!identifierExists) {
+                    if (Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
+                        diagnosticReport.getResult().stream().forEach(id -> {
+                            String observationId = fhirUtils.getIdFromReference(id.getReference());
+                            investigatedBundle.getEntry().forEach(investigationEntry -> {
+                                if (investigationEntry.getResource() instanceof Observation observation && observation.getIdPart().equals(observationId)) {
+                                    if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase()) && checkUpdated.get().equals(Boolean.FALSE)) {
+                                        boolean isPositive = observation.getValueStringType().getValue().contains(Constants.POSITIVE);
+                                        if (Boolean.TRUE.equals(isPositive)) {
+                                            checkUpdated.set(Boolean.TRUE);
+                                            tbStatus.put(Constants.STATUS, Constants.YES);
+                                        } else {
+                                            tbStatus.put(Constants.STATUS, Constants.NO);
+                                        }
+                                    } else if (checkUpdated.get().equals(Boolean.FALSE)) {
                                         tbStatus.put(Constants.STATUS, Constants.NO);
                                     }
-                                } else if (checkUpdated.get().equals(Boolean.FALSE)) {
-                                    tbStatus.put(Constants.STATUS, Constants.NO);
                                 }
-                            }
+                            });
                         });
-                    });
-                } else {
-                    tbStatus.put(Constants.STATUS, Constants.NO);
+                    } else {
+                        tbStatus.put(Constants.STATUS, Constants.NO);
+                    }
                 }
             }
         });
+        if (tbStatus.isEmpty()) {
+            tbStatus.put(Constants.STATUS, Constants.NO);
+        }
         return tbStatus.get(Constants.STATUS);
+    }
+
+    /**
+     * Check tb investigation recovered status
+     *
+     * @param diagnosticReport
+     * @return boolean
+     */
+    private boolean checkTBInvestigationRecovered(DiagnosticReport diagnosticReport) {
+        return diagnosticReport.getIdentifier().stream()
+                .anyMatch(identifier -> FhirIdentifierConstants.TB_RECOVERED_INVESTIGATION_URL
+                        .equals(identifier.getSystem()));
     }
 
     @Override
@@ -3736,32 +3760,34 @@ public class PatientServiceImpl implements PatientService {
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.ONE));
         Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
         Map<String, String> tbStatus = new HashMap<>();
-        if (Objects.isNull(investigatedBundle) || investigatedBundle.getEntry().isEmpty()) {
-            tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NA);
-            return tbStatus;
-        }
         AtomicReference<Boolean> checkUpdated = new AtomicReference<>(Boolean.FALSE);
         investigatedBundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof DiagnosticReport diagnosticReport) {
-                if (Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
-                    diagnosticReport.getResult().stream().forEach(id -> {
-                        String observationId = fhirUtils.getIdFromReference(id.getReference());
-                        investigatedBundle.getEntry().forEach(investigationEntry -> {
-                            if (investigationEntry.getResource() instanceof Observation observation && observation.getIdPart().equals(observationId)) {
-                                if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase())) {
-                                    tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.YES);
-                                    checkUpdated.set(Boolean.TRUE);
-                                } else if (checkUpdated.get().equals(Boolean.FALSE)) {
-                                    tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NO);
+                boolean identifierExists = checkTBInvestigationRecovered(diagnosticReport);
+                if (!identifierExists) {
+                    if (Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
+                        diagnosticReport.getResult().stream().forEach(id -> {
+                            String observationId = fhirUtils.getIdFromReference(id.getReference());
+                            investigatedBundle.getEntry().forEach(investigationEntry -> {
+                                if (investigationEntry.getResource() instanceof Observation observation && observation.getIdPart().equals(observationId)) {
+                                    if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase())) {
+                                        tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.YES);
+                                        checkUpdated.set(Boolean.TRUE);
+                                    } else if (checkUpdated.get().equals(Boolean.FALSE)) {
+                                        tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NO);
+                                    }
                                 }
-                            }
+                            });
                         });
-                    });
-                } else {
-                    tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NO);
+                    } else {
+                        tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NO);
+                    }
                 }
             }
         });
+        if (tbStatus.isEmpty()) {
+            tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NA);
+        }
         return tbStatus;
     }
 }

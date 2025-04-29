@@ -746,10 +746,9 @@ public class HistoryServiceImpl implements HistoryService {
                 labourService.setNeonateDetails(neonatBundle,neonateDTO);
             }
             neonateDTO.setPatientStatus(Constants.NEONATE);
-            neonateDTO.getEncounter().setPatientStatus(Constants.NEONATE);
-            neonateDTO.setNeonateOutcome(Constants.LIVE_BIRTH);
+            neonateDTO.setNeonateOutcome(fhirUtils.getText(Constants.LIVE_BIRTH));
         } else {
-            neonateDTO.setNeonateOutcome(Constants.LIVE_BIRTH);
+            neonateDTO.setNeonateOutcome(fhirUtils.getText(Constants.LIVE_BIRTH));
         }
         return neonateDTO;
     }

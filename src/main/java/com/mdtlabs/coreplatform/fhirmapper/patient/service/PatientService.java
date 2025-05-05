@@ -234,7 +234,7 @@ public interface PatientService {
      * @param id patientId value
      * @return Bundle Object
      */
-    public Bundle getPatientDetailsByPatientReference(String id);
+    public Bundle getPatientDetailsByPatientReference(String id, Boolean showActive);
 
     /**
      * Get Patient pregnancy status by Patient FHIR id

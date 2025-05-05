@@ -138,7 +138,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GESTATIONAL_AGE = "gestationalAge";
     public static final String BIRTH_PLAN_MADE = "birthPlanMade";
     public static final String DEATH_OF_MOTHER = "deathOfMother";
-
+    public static final String STILL_BIRTH = "Still Birth";
 
     //PNC
     public static final String NO_OF_NEONATES = "noOfNeonates";

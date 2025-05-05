@@ -556,8 +556,11 @@ public class PatientServiceImpl implements PatientService {
      * @param id patientId value
      * @return Bundle Object
      */
-    public Bundle getPatientDetailsByPatientReference(String id) {
-        return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id).concat(Constants.PATIENT_ACTIVE_STATUS));
+    public Bundle getPatientDetailsByPatientReference(String id, Boolean showActive) {
+        if (Boolean.TRUE.equals(showActive)) {
+            return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id).concat(Constants.PATIENT_ACTIVE_STATUS));
+        }
+        return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id));
     }
 
     /**
@@ -623,19 +626,16 @@ public class PatientServiceImpl implements PatientService {
      * @return String
      */
     public String getPregnancyStatus(RequestDTO requestDTO) {
-        PatientDTO patientDTO = new PatientDTO();
-        Bundle bundle = getPatientDetailsByPatientId(requestDTO.getPatientId());
-        Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
-        fhirMapper.toPatient(patient, patientDTO);
+        HouseholdMemberDTO householdMember = householdService.getHouseholdMemberById(requestDTO.getMemberId());
         String pregnancyStatus = (Objects.nonNull(requestDTO.getEncounterType()) &&
                 requestDTO.getEncounterType().equals(Constants.PREGNANCY_ANC_MEDICAL_REVIEW)) ? Constants.PREGNANCY : null;
-        if (Constants.FEMALE.equalsIgnoreCase(patientDTO.getGender())) {
+        if (Constants.FEMALE.equalsIgnoreCase(householdMember.getGender())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
-                    List.of(patientDTO.getMemberReference()));
-            PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(patientDTO.getMemberReference());
+                    List.of(requestDTO.getMemberId()));
+            PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
             Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
                     pregnancyInfo.getPncCreatedDate();
-            if (Boolean.TRUE.equals(patientDTO.getIsPregnant())) {
+            if (Boolean.TRUE.equals(householdMember.getIsPregnant())) {
                 if (Objects.isNull(pncDeliveryDate)) {
                     pregnancyStatus = Constants.PREGNANCY;
                 }
@@ -1094,7 +1094,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public void setTbConfirmPatient(Bundle bundle, String tbValue, String patientReference, ProvenanceDTO provenanceDTO) {
-        Bundle patientBundle = getPatientDetailsByPatientReference(patientReference);
+        Bundle patientBundle = getPatientDetailsByPatientReference(patientReference,Boolean.TRUE);
         if (Constants.ZERO >= patientBundle.getTotal()) {
             return;
         }
@@ -3374,7 +3374,7 @@ public class PatientServiceImpl implements PatientService {
                 Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
 
         if (!Objects.isNull(patientFhirId)) {
-            Bundle patientBundle = getPatientDetailsByPatientReference(patientFhirId);
+            Bundle patientBundle = getPatientDetailsByPatientReference(patientFhirId,Boolean.TRUE);
             List<Bundle.BundleEntryComponent> patientBundleEntries = patientBundle.getEntry();
             Patient patient = null;
             if (!patientBundleEntries.isEmpty()) {

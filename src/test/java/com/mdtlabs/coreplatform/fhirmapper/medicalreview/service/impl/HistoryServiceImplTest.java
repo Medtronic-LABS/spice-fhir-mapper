@@ -162,7 +162,7 @@ class HistoryServiceImplTest {
         TestDataProvider.init();
 
         //when
-        when(patientService.getPatientDetailsByPatientReference(TestConstants.PATIENT_REFERENCE)).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(patientService.getPatientDetailsByPatientReference(TestConstants.PATIENT_REFERENCE,Boolean.TRUE)).thenReturn(TestDataProvider.getRelatedPersonBundle());
 
         //then
         MedicalReviewHistoryDTO result = historyService.getPncHistory(medicalReviewRequestDTO);

@@ -60,7 +60,7 @@ class PatientTransferServiceImplTest {
         requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
 
         //then
-        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(new Bundle());
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference(), Boolean.TRUE)).thenReturn(new Bundle());
 
         //then
         assertThrows(DataNotAcceptableException.class, () -> patientTransferService.validatePatientTransfer(requestDTO));
@@ -75,7 +75,7 @@ class PatientTransferServiceImplTest {
         bundle.getEntry().getFirst().setResource(null);
 
         //then
-        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(bundle);
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference(), Boolean.TRUE)).thenReturn(bundle);
 
         //then
         assertThrows(DataNotAcceptableException.class, () -> patientTransferService.validatePatientTransfer(requestDTO));
@@ -88,7 +88,7 @@ class PatientTransferServiceImplTest {
         requestDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
 
         //then
-        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference(), Boolean.TRUE)).thenReturn(TestDataProvider.getRelatedPersonBundle());
 
         //when
         Map<String, String> response = patientTransferService.validatePatientTransfer(requestDTO);
@@ -120,7 +120,7 @@ class PatientTransferServiceImplTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
-        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference(), Boolean.TRUE)).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
 
         //then
@@ -143,7 +143,7 @@ class PatientTransferServiceImplTest {
 
         //when
         Bundle patientBundle = removePatientLinkFromBundle(TestDataProvider.getRelatedPersonBundle());
-        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(patientBundle);
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference(), Boolean.TRUE)).thenReturn(patientBundle);
 
         assertThrows(DataNotAcceptableException.class, () -> patientTransferService.updatePatientRecords(requestDTO));
     }
@@ -161,7 +161,7 @@ class PatientTransferServiceImplTest {
                 .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
                 .setMethod(Bundle.HTTPVerb.PUT);
         Bundle patientBundle = changePatientIdentifierFromBundle(TestDataProvider.getRelatedPersonBundle());
-        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference())).thenReturn(patientBundle);
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference(), Boolean.TRUE)).thenReturn(patientBundle);
         assertThrows(DataNotAcceptableException.class, () -> patientTransferService.validatePatientTransfer(requestDTO));
     }
 

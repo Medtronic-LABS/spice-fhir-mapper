@@ -280,7 +280,7 @@ class PatientServiceImplTest {
         when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, TestConstants.STRING_THREE).concat("&active=true"))).thenReturn(new Bundle());
 
         //then
-        Bundle response = patientService.getPatientDetailsByPatientReference(TestConstants.STRING_THREE);
+        Bundle response = patientService.getPatientDetailsByPatientReference(TestConstants.STRING_THREE, Boolean.TRUE);
         Assertions.assertNotNull(response);
     }
 

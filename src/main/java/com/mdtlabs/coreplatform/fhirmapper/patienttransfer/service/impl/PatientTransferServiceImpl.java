@@ -61,7 +61,7 @@ public class PatientTransferServiceImpl implements PatientTransferService {
         if (Objects.isNull(patientFhirId)) {
             throw new DataNotAcceptableException(1256);
         }
-        Bundle bundle = patientService.getPatientDetailsByPatientReference(patientFhirId);
+        Bundle bundle = patientService.getPatientDetailsByPatientReference(patientFhirId,Boolean.TRUE);
         List<Bundle.BundleEntryComponent> entries = bundle.getEntry();
         Patient patient = null;
         if (entries.isEmpty()) {
@@ -89,7 +89,7 @@ public class PatientTransferServiceImpl implements PatientTransferService {
         if (Objects.isNull(patientFhirId)) {
             throw new DataNotAcceptableException(1256);
         }
-        Bundle patientBundle = patientService.getPatientDetailsByPatientReference(patientFhirId);
+        Bundle patientBundle = patientService.getPatientDetailsByPatientReference(patientFhirId, Boolean.TRUE);
         Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
         patient.setManagingOrganization(new
                 Reference(String.format(FhirConstants.ORGANIZATION_ID,

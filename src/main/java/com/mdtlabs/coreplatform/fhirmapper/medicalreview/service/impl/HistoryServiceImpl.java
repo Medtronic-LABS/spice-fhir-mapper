@@ -161,7 +161,7 @@ public class HistoryServiceImpl implements HistoryService {
             return null;
         }
         if (isPncHistory) {
-            Bundle bundle = patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference());
+            Bundle bundle = patientService.getPatientDetailsByPatientReference(requestDTO.getPatientReference(), Boolean.TRUE);
             Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
             if (Constants.SIXTY <= DateUtil.daysSincePast(patient.getBirthDate())) {
                 return null;

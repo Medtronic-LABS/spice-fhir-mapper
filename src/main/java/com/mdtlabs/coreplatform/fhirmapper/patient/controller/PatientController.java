@@ -385,7 +385,7 @@ public class PatientController {
     public PatientDTO getPatientById(@RequestBody RequestDTO requestData) {
         Logger.logInfo("In Patient controller, getting a patient's pregnancy details");
         PatientDTO patientDTO = new PatientDTO();
-        Bundle bundle = patientService.getPatientDetailsByPatientReference(requestData.getPatientId());
+        Bundle bundle = patientService.getPatientDetailsByPatientReference(requestData.getPatientId(), Boolean.FALSE);
         Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
         return fhirMapper.toPatient(patient, patientDTO);
     }

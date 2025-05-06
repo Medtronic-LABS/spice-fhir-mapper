@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -42,6 +43,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.AnaemiaDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.BreastfeedingProblemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.CoughDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.DiarrhoeaDTO;
@@ -487,6 +489,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 Quantity heightQuantity = new Quantity(null, clinicalSummaryAndSigns.getHeight(), null, null,
                         clinicalSummaryAndSigns.getHeightUnit());
                 heightObservation.setValue(heightQuantity);
+                fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
+                        Constants.HEIGHT, clinicalSummaryAndSigns.getHeight(),
+                        assessment.getEncounter().getPatientReference());
             }
 
             if (!Objects.isNull(clinicalSummaryAndSigns.getWhz())) {
@@ -506,6 +511,9 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 Quantity weightQuantity = new Quantity(null, clinicalSummaryAndSigns.getWeight(), null, null,
                         clinicalSummaryAndSigns.getWeightUnit());
                 weightObservation.setValue(weightQuantity);
+                fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
+                        Constants.WEIGHT, clinicalSummaryAndSigns.getWeight(),
+                        assessment.getEncounter().getPatientReference());
             }
 
             if (!Objects.isNull(clinicalSummaryAndSigns.getWaz())) {
@@ -515,6 +523,19 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                 weightObservation.getComponent().add(weightObservationComponent);
             }
             addObservationToBundle(weightObservation, bundle, assessment);
+        }
+
+        if (!Objects.isNull(clinicalSummaryAndSigns.getWeight()) && !Objects.isNull(clinicalSummaryAndSigns.getHeight())) {
+            Double bmi = CommonUtils.calculateBMI(clinicalSummaryAndSigns.getHeight(), clinicalSummaryAndSigns.getWeight());
+            fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
+                    Constants.BMI, bmi,
+                    assessment.getEncounter().getPatientReference());
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setHeight(clinicalSummaryAndSigns.getHeight());
+            observationDTO.setWeight(clinicalSummaryAndSigns.getWeight());
+            observationDTO.setBmi(bmi);
+            observationDTO.setEncounter(assessment.getEncounter());
+            patientService.createBMIObservation(observationDTO, bundle);
         }
 
         if (!Objects.isNull(clinicalSummaryAndSigns.getTemperature())) {

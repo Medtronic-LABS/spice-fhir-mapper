@@ -1019,14 +1019,18 @@ public class PatientServiceImpl implements PatientService {
             updateReferralTicketByMemberId(requestDTO, bundle);
         }
         if (!Objects.isNull(referralTicketDTO.getCategory()) && referralTicketDTO.getCategory().equals(Constants.TB)) {
-            referralTicketDTO.getEncounter().setPatientReference(referralTicketDTO.getPatientReference());
+            String patientReference = referralTicketDTO.getPatientReference();
+            if (patientReference.contains(Constants.PATIENT)) {
+                patientReference = fhirUtils.getIdFromReference(patientReference);
+            }
+            referralTicketDTO.getEncounter().setPatientReference(patientReference);
             referralTicketDTO.getEncounter().setId(referralTicketDTO.getEncounterId());
             fhirAssessmentMapper.createVitalObservation(bundle, referralTicketDTO.getEncounter(), Constants.TB_IMR_STATUS,
-                    Boolean.TRUE, referralTicketDTO.getPatientReference());
+                    Boolean.TRUE, patientReference);
             if (referralTicketDTO.isTbIMRCompleted()) {
-                String tbResult = checkTbPatient(referralTicketDTO.getPatientReference());
+                String tbResult = checkTbPatient(patientReference);
                 referralTicketDTO.setTbConfirmationStatus(tbResult);
-                setTbConfirmPatient(bundle, tbResult, referralTicketDTO.getPatientReference(), referralTicketDTO.getProvenance());
+                setTbConfirmPatient(bundle, tbResult, patientReference, referralTicketDTO.getProvenance());
             }
         }
         if (!Objects.isNull(referralTicketDTO.getEncounterId())) {

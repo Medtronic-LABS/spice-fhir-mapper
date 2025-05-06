@@ -454,7 +454,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String TEMPERATURE_CODE = "Cel";
     public static final String NOTES = "Notes";
     public static final String HAS_COUGH = "hasCough";
-    public static final String COUGH_LASTED_THAN_2_WEEKS = "cough_lasted_than_2_weeks";
+    public static final String COUGH_LASTED_THAN_2_WEEKS = "coughLastedThanTwoWeeks";
     public static final String WEIGHT_LOSS = "weightLoss";
     public static final String FHIR_HISTORY_ID_REGEX = "/_history";
     public static final String TB = "TB";

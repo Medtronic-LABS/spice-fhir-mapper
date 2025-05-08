@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
 
 /**
@@ -43,5 +45,19 @@ public class HIVController {
     @PostMapping("/screening/create")
     public Map<String, String> createScreening(@RequestBody HIVScreeningDTO hivScreeningDTO) {
         return hivService.createScreening(hivScreeningDTO);
+    }
+
+    /**
+     * Retrieves the details of a specific HIV screening.
+     * <p>
+     * Accepts a {@link RequestDTO} object and returns the details of the specified HIV screening.
+     * </p>
+     *
+     * @param requestDTO The request details as a {@link RequestDTO} object.
+     * @return The details of the specified HIV screening as a {@link HIVScreeningSummaryDTO} object.
+     */
+    @PostMapping("/screening/detail")
+    public HIVScreeningSummaryDTO screeningDetail(@RequestBody RequestDTO requestDTO) {
+        return hivService.screeningDetail(requestDTO);
     }
 }

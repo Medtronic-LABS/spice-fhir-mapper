@@ -15,8 +15,11 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -174,6 +177,88 @@ public class HIVServiceImpl implements HIVService {
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getEntryPoint(),
                 Constants.HIV_ENTRY_POINT, observation.getComponent());
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public HIVScreeningSummaryDTO screeningDetail(RequestDTO requestDTO) {
+        fhirUtils.initiateCodesMap();
+        Bundle bundle = fhirAssessmentMapper.getEncounterDetails(requestDTO.getEncounterId(), Boolean.TRUE);
+        HIVScreeningSummaryDTO hivScreeningSummaryDTO = new HIVScreeningSummaryDTO();
+        hivScreeningSummaryDTO.setEligibilities(new HashMap<>());
+        hivScreeningSummaryDTO.setId(fhirUtils.getIdFromHistoryUrl(requestDTO.getEncounterId()));
+        bundle.getEntry().forEach(entry -> {
+            ResourceType resourceType = entry.getResource().getResourceType();
+            if (ResourceType.Observation.equals(resourceType)) {
+                Observation observation = (Observation) entry.getResource();
+                observation.getIdentifier().forEach(identifier -> {
+                            if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+                                switch (identifier.getValue()) {
+                                    case Constants.HIV_SCREENING_DETAILS:
+                                        setScreeningDetailsFromObservationComponent(observation, hivScreeningSummaryDTO);
+                                        break;
+                                    case Constants.HIV_HISTORY:
+                                        hivScreeningSummaryDTO.getEligibilities().put(Constants.SYMPTOMS, getSignsFromObservation(observation));
+                                        break;
+                                    case Constants.HIV_POPULATION_TYPE:
+                                        hivScreeningSummaryDTO.getEligibilities().put(Constants.HIV_POPULATION_TYPE, getSignsFromObservation(observation));
+                                        break;
+                                    default:
+                                        break;
+                                }
+                            }
+                        }
+                );
+            }
+        });
+        return hivScreeningSummaryDTO;
+    }
+
+    /**
+     * <p>
+     * This method extracts the signs from the given Observation object.
+     * The signs are obtained from the 'code' field of the 'component' of the Observation.
+     * </p>
+     *
+     * @param observation The Observation object containing the signs.
+     * @return A list of signs extracted from the Observation object.
+     */
+    private List<String> getSignsFromObservation(Observation observation) {
+        return observation.getComponent().stream().map(component -> fhirUtils.getText(component.getCode().getText()))
+                .toList();
+    }
+
+    /**
+     *<p>
+     *  This method is used to get the signs from the observation.
+     *</p>
+     *
+     * @param observation - The observation object
+     * @param hivScreeningSummaryDTO - The HIV screening summary DTO
+     */
+    private void setScreeningDetailsFromObservationComponent(Observation observation, HIVScreeningSummaryDTO hivScreeningSummaryDTO) {
+        observation.getComponent().forEach(component -> {
+            switch (component.getCode().getText()) {
+                case Constants.HIV_ENTRY_POINT:
+                    hivScreeningSummaryDTO.setEntryPoint(component.getValueCodeableConcept().getText());
+                    break;
+                case Constants.HIV_A1_TEST_RESULT:
+                    hivScreeningSummaryDTO.setA1TestResult(component.getValueCodeableConcept().getText());
+                    break;
+                case Constants.HIV_A2_TEST_RESULT:
+                    hivScreeningSummaryDTO.setA2TestResult(component.getValueCodeableConcept().getText());
+                    break;
+                case Constants.HIV_A3_TEST_RESULT:
+                    hivScreeningSummaryDTO.setA3TestResult(component.getValueCodeableConcept().getText());
+                    break;
+                default:
+                    break;
+            }
+        });
+
+    }
+
 
 
 }

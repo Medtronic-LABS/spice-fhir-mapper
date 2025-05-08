@@ -87,6 +87,38 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String UNUSUAL_SLEEPY = "unusualSleepy";
     public static final String CONVULSION = "convulsionPastFewDays";
 
+    // HIV
+    public static final String HIV_HISTORY = "hivHistory";
+    public static final String HIV_POPULATION_TYPE = "hivPopulationType";
+    public static final String IS_HIV_TESTED_BEFORE = "isHIVTestedBefore";
+    public static final String HIV_TEST_DURATION = "hivTestDuration";
+    public static final String HIV_A1_TEST_RESULT = "hivA1TestResult";
+    public static final String HIV_A2_TEST_RESULT = "hivA2TestResult";
+    public static final String HIV_A3_TEST_RESULT = "hivA3TestResult";
+    public static final String HIV_ENTRY_POINT = "hivEntryPoint";
+    public static final String HIV_MEDICAL_REVIEW = "HIV_MEDICAL_REVIEW";
+    public static final String WHO_CLINICAL_STAGE = "whoClinicalStage";
+    public static final String CONFIRM_DIAGNOSIS = "confirmDiagnosis";
+    public static final String COMORBIDITIES_COINFECTIONS = "comorbiditiesCoinfections";
+    public static final String PREGANANCY_BREAST_FEED_STATUS = "preganancyBreastfeedStatus";
+    public static final String AHD_STATUS = "ahdStatus";
+    public static final String DSD_STATUS = "dsdStatus";
+    public static final String MODEL = "model";
+    public static final String GESTATIONAL_IN_WEEKS = "gestationalInWeeks";
+    public static final String TB_PREVENTIVE_TREATMENT = "tbPreventive";
+    public static final String COTRIMOXAZOLE = "cotrimoxazole";
+    public static final String TB_TREATMENT = "tbTreatment";
+    public static final String CRYPTOCOCCAL_MENINGITIS = "cryptococcalMeningitis";
+    public static final String CD4_DETAILS = "CD4_DETAILS";
+    public static final String CD4 = "cd4";
+    public static final String CD4_PERCENTAGE = "cd4Percentage";
+    public static final String HIV_SCREENING_DETAILS = "HIV_SCREENING_DETAILS";
+    public static final String IS_HIV_TESTED_POSITIVE = "IS_HIV_TESTED_POSITIVE";
+    public static final String IS_HIV_IMR_FLOW = "IS_HIV_IMR_FLOW";
+    public static final String VIRAL_LOAD_TEST = "viral load Test";
+    public static final String SP_CVD_RISK = "cvd-risk";
+    public static final String EMTCT_VISIT_STATUS = "emtctVisitStatus";
+
     //nutritional Status
     public static final String NUTRITIONAL_STATUS = "nutritionalStatus";
     public static final String OEDEMA_OF_BOTH_FEET = "oedemaOfBothFeet";
@@ -217,6 +249,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MIN = "min";
     public static final String KGM2 = "kg/m2";
     public static final String KG = "kg";
+    public static final String CELL_MM3 = "cells/mm3";
+    public static final String PERCENTAGE = "%";
     public static final String DIASTOLIC = "diastolic";
     public static final String YELLOW_SKIN_OR_FACE_LESS_THAN_24_HRS = "yellowSkinOrFaceLessThan24hrs";
     public static final String YELLOW_PALMS_AND_SOLES = "yellowPalmsAndSoles";
@@ -499,7 +533,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
             , DATE_OF_DELIVERY, PNC_CREATED_DATE);
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS);
-    public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME, PATIENT_TYPE,TB_PRESUMPTIVE_NO);
+    public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
+            PATIENT_TYPE,TB_PRESUMPTIVE_NO,HIV_ENTRY_POINT,SP_CVD_RISK,HIV_TEST_DURATION,IS_HIV_TESTED_BEFORE,WHO_CLINICAL_STAGE,CONFIRM_DIAGNOSIS,
+            AHD_STATUS,DSD_STATUS,MODEL,GESTATIONAL_IN_WEEKS,HIV_A1_TEST_RESULT,HIV_A2_TEST_RESULT,HIV_A3_TEST_RESULT,EMTCT_VISIT_STATUS);
+    public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT,COTRIMOXAZOLE,
+            TB_TREATMENT,CRYPTOCOCCAL_MENINGITIS);
+
     public static final int MAX_LIMIT = 99999;
 
     //Query Params
@@ -685,6 +724,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NAME_AND_TELECOM_PARAM = "name:contains=%s&name:contains=%s&telecom=%s&active=true";
     public static final String ACTIVE_TRUE = "&active=true";
     public static final String GET_ENCOUNTER_BY_MEMBER_ID = "Encounter?identifier=%s|%s&participant=%s";
+    public static final String PATIENT_HIV_CARE_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";
+    public static final String PATIENT_CD4_HISTORY = "Observation?identifier=%s&subject=Patient/%s&_sort=-_lastUpdated";
+
 
     // condition query
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
@@ -809,7 +851,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HYPHEN = "-";
     public static final String RED_RISK = "Red Risk";
     public static final String SP_RISK_LEVEL = "risk-level";
-    public static final String SP_CVD_RISK = "cvd-risk";
     public static final String SP_BLOOD_GLUCOSE = "blood-glucose";
     public static final String SP_AVERAGE_SYSTOLIC = "average-systolic";
     public static final String SP_NEXT_BP_ASSESSMENT_DATE = "next-bp-assessment-date";
@@ -1015,7 +1056,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DATE_FORMAT_YYYY_MM_DD = "yyyy-MM-dd";
     public static final Map<String,Integer> INVESTIGATION_INTENSIFICATION_CRITERIA = Map.of(Constants.HBA1C, 90, Constants.LIPID_PROFILE, 365, Constants.RENAL_FUNCTION_TEST, 365);
     public static final String INVESTIGATION_COUNT_BY_PATIENT = "DiagnosticReport?status=%s&subject=%s&identifier=%s&_summary=count";
-
+    public static final String LATEST_DIAGNOSTIC_REPORT = "DiagnosticReport?identifier=%s|%s&subject=Patient/%s&status=%s&issued=ge%s";
 
 
     public static final String TODAY_START_DATE = "todayStartDate";

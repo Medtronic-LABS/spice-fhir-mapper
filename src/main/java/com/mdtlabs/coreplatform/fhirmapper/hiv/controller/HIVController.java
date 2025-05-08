@@ -1,0 +1,47 @@
+package com.mdtlabs.coreplatform.fhirmapper.hiv.controller;
+
+import java.util.Map;
+
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
+import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
+
+/**
+ * Controller for managing HIV-related operations.
+ * <p>
+ * Provides REST endpoints for creating and retrieving HIV screenings and medical reviews.
+ * It interacts with the {@link HIVService} to perform these operations.
+ * </p>
+ *
+ * @author Jayarathinam P
+ * Created on May 06, 2025.
+ */
+@RestController
+@RequestMapping(value = "/hiv")
+public class HIVController {
+
+    private final HIVService hivService;
+
+    public HIVController(HIVService hivService) {
+        this.hivService = hivService;
+    }
+
+
+    /**
+     * Creates a new HIV screening.
+     * <p>
+     * Accepts a {@link HIVScreeningDTO} object as input and returns the created screening details.
+     * </p>
+     *
+     * @param hivScreeningDTO The HIV screening details.
+     * @return ResponseEntity containing the created {@link HIVScreeningDTO}.
+     */
+    @PostMapping("/screening/create")
+    public Map<String, String> createScreening(@RequestBody HIVScreeningDTO hivScreeningDTO) {
+        return hivService.createScreening(hivScreeningDTO);
+    }
+}

@@ -1,0 +1,179 @@
+package com.mdtlabs.coreplatform.fhirmapper.hiv.service.impl;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+
+import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
+import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
+import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
+
+/**
+ * <p>
+ * This class implements the {@link HIVService} interface and provides methods for handling HIV-related operations.
+ * It includes methods for creating and retrieving HIV screenings, medical reviews, CD4 details, and opportunistic infections.
+ * </p>
+ *
+ * @author Jayarathinam P
+ * Created on May 06, 2025.
+ */
+@Service
+public class HIVServiceImpl implements HIVService {
+
+    private final FhirUtils fhirUtils;
+
+    private final RestApiUtil restApiUtil;
+
+    private final PatientService patientService;
+
+    private final FhirAssessmentMapper fhirAssessmentMapper;
+
+    private final PrescriptionRequestService prescriptionService;
+
+    private final InvestigationService investigationService;
+
+    @Value("${app.fhir-server-url}")
+    private String fhirServerUrl;
+
+    @Value("${app.viral-test-interval}")
+    private int viralTestInterval;
+
+    public HIVServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, PatientService patientService,
+                          FhirAssessmentMapper fhirAssessmentMapper, PrescriptionRequestService prescriptionService, InvestigationService investigationService) {
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+        this.patientService = patientService;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.prescriptionService = prescriptionService;
+        this.investigationService = investigationService;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, String> createScreening(HIVScreeningDTO hivScreeningDTO) {
+        fhirUtils.initiateCodesMap();
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        //Create Patient
+        patientService.setPatientReferenceInEncounterDetails(hivScreeningDTO.getEncounter(), bundle);
+        String encounterId = patientService.createOrUpdateMedicalReviewEncounter(hivScreeningDTO.getId(),
+                hivScreeningDTO.getEncounter(), Constants.HIV_MEDICAL_REVIEW, null, bundle);
+        hivScreeningDTO.setId(encounterId);
+
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL);
+        Observation observation = fhirAssessmentMapper.setObservation(hivScreeningDTO.getEncounter(),
+                Constants.HIV_SCREENING_DETAILS, Constants.HIV_SCREENING_DETAILS);
+
+        hivEligibilityCriteria(hivScreeningDTO, bundle, observation);
+        hivTestCreation(hivScreeningDTO, bundle, observation);
+
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.WEIGHT,
+                hivScreeningDTO.getWeight(), hivScreeningDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.HEIGHT,
+                hivScreeningDTO.getHeight(), hivScreeningDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.BMI,
+                hivScreeningDTO.getBmi(), hivScreeningDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.SP_CVD_RISK,
+                hivScreeningDTO.getCvdRisk(), hivScreeningDTO.getEncounter().getPatientReference());
+
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHeight(),
+                Constants.HEIGHT, observation.getComponent(), Constants.CM);
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getWeight(),
+                Constants.WEIGHT, observation.getComponent(), Constants.KG);
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getBmi(),
+                Constants.BMI, observation.getComponent(), Constants.KGM2);
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getCvdRisk(),
+                Constants.SP_CVD_RISK, observation.getComponent());
+
+        fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
+                observation, bundle, hivScreeningDTO.getEncounter().getProvenance());
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        Map<String, String> responseMap = new HashMap<>();
+        responseMap.put(Constants.KEY_ENCOUNTER_ID, Objects.nonNull(response.get(String.valueOf(ResourceType.Encounter)))
+                && !response.get(String.valueOf(ResourceType.Encounter)).isEmpty()
+                ? response.get(String.valueOf(ResourceType.Encounter)).getFirst()
+                : fhirUtils.getIdFromReference(hivScreeningDTO.getId()));
+        responseMap.put(Constants.KEY_PATIENT_REFERENCE,
+                Objects.nonNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+                        !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+                        response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                        fhirUtils.getIdFromReference(hivScreeningDTO.getEncounter().getPatientReference()));
+        return responseMap;
+
+    }
+
+    /**
+     * This method is used to create HIV eligibility criteria observations.
+     *
+     * @param hivScreeningDTO The HIV screening details.
+     * @param bundle          The FHIR bundle to which the observations will be added.
+     * @param observation     The observation object to which the components will be added.
+     */
+    private void hivEligibilityCriteria(HIVScreeningDTO hivScreeningDTO,Bundle bundle,Observation observation) {
+        Observation hivHistory = fhirAssessmentMapper.createSignsObservation(hivScreeningDTO.getHistoryList(),
+                hivScreeningDTO.getEncounter(), Constants.HIV_HISTORY, null);
+        if (Objects.nonNull(hivHistory)) {
+            fhirAssessmentMapper.addObservationToBundle(hivHistory, bundle, hivScreeningDTO.getEncounter().getProvenance());
+        }
+        Observation hivPopulationType = fhirAssessmentMapper.createSignsObservation(hivScreeningDTO.getPopulationTypeList(),
+                hivScreeningDTO.getEncounter(), Constants.HIV_POPULATION_TYPE, null);
+        if (Objects.nonNull(hivPopulationType)) {
+            fhirAssessmentMapper.addObservationToBundle(hivPopulationType, bundle, hivScreeningDTO.getEncounter().getProvenance());
+        }
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getIsHIVTestedBefore(), Constants.IS_HIV_TESTED_BEFORE,
+                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHivTestDuration(), Constants.HIV_TEST_DURATION,
+                observation.getComponent());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.IS_HIV_TESTED_POSITIVE,
+                hivScreeningDTO.getIsHivTestedPositive(), hivScreeningDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getIsHivTestedPositive(),
+                Constants.IS_HIV_TESTED_POSITIVE, observation.getComponent());
+    }
+
+    /**
+     * This method is used to create HIV test observations.
+     *
+     * @param hivScreeningDTO The HIV screening details.
+     * @param bundle          The FHIR bundle to which the observations will be added.
+     * @param observation     The observation object to which the components will be added.
+     */
+    private void hivTestCreation(HIVScreeningDTO hivScreeningDTO,Bundle bundle,Observation observation) {
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getA1TestResult(), Constants.HIV_A1_TEST_RESULT,
+                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getA2TestResult(), Constants.HIV_A2_TEST_RESULT,
+                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getA3TestResult(), Constants.HIV_A3_TEST_RESULT,
+                observation.getComponent());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.HIV_ENTRY_POINT,
+                hivScreeningDTO.getEntryPoint(), hivScreeningDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getEntryPoint(),
+                Constants.HIV_ENTRY_POINT, observation.getComponent());
+    }
+
+
+}

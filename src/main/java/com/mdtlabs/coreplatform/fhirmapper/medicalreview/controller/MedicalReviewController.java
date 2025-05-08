@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,30 +19,32 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.TBSummaryDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewTBDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.IccmResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewPregnancySummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewTBDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.TBSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
+import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
-import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 
 /**
@@ -75,6 +76,7 @@ public class MedicalReviewController {
 
     private TbMedicalReviewService tbMedicalReviewService;
 
+    private HIVService hivService;
 
     @Autowired
     public MedicalReviewController(GeneralMedicalReviewService generalMedicalReviewService,
@@ -83,7 +85,7 @@ public class MedicalReviewController {
                 IccmMedicalReviewService iccmMedicalReviewService,
                 LabourService labourService,
                 HistoryService historyService,
-                NcdMedicalReviewService ncdMedicalReviewService, TbMedicalReviewService tbMedicalReviewService) {
+                NcdMedicalReviewService ncdMedicalReviewService, TbMedicalReviewService tbMedicalReviewService, HIVService hivService) {
         this.generalMedicalReviewService = generalMedicalReviewService;
         this.medicalPncReviewService = medicalPncReviewService;
         this.medicalReviewANCService = medicalReviewANCService;
@@ -92,6 +94,7 @@ public class MedicalReviewController {
         this.historyService = historyService;
         this.ncdMedicalReviewService = ncdMedicalReviewService;
         this.tbMedicalReviewService = tbMedicalReviewService;
+        this.hivService=hivService;
     }
 
     /**
@@ -739,4 +742,17 @@ public class MedicalReviewController {
     public NeonateDTO getBirthDetails(@RequestBody RequestDTO requestDTO) {
         return historyService.getBirthDetails(requestDTO);
     }
+    /**
+     * <p>
+     *     Method used to get the vital observation of patient.
+     * </p>
+     *
+     * @param requestDTO - Request params to fetch data.
+     * @return           - Returns the vital observation details.
+     */
+    @PostMapping("/vital-details")
+    public Map<String, Object> getVitalObservation(@RequestBody RequestDTO requestDTO) {
+        return generalMedicalReviewService.getVitalObservation(requestDTO);
+    }
+
 }

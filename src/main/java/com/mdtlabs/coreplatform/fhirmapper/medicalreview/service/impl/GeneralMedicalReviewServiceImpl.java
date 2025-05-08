@@ -9,20 +9,6 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthStatus;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
-import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -41,23 +27,37 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthStatus;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
@@ -234,6 +234,38 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, Object> getVitalObservation(RequestDTO requestDTO) {
+        Map<String, Object> responseMap = new HashMap<>();
+        Bundle basicDetails = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(), requestDTO.getTypes());
+        Bundle cd4Details = fhirAssessmentMapper.getCD4Observation(requestDTO.getPatientReference(), requestDTO.getTypes());
+        Bundle finalBundle = fhirAssessmentMapper.mergeBundles(basicDetails, cd4Details);
+        if (Objects.nonNull(finalBundle.getEntry())) {
+            finalBundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(resource -> resource instanceof Observation)
+                    .map(resource -> (Observation) resource)
+                    .forEach(observation -> {
+                        switch (observation.getCode().getText()) {
+                            case Constants.HEIGHT:
+                            case Constants.WEIGHT:
+                            case Constants.CD4:
+                            case Constants.CD4_PERCENTAGE:
+                                responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
+                                break;
+                            case Constants.WHO_CLINICAL_STAGE:
+                            case Constants.EMTCT_VISIT_STATUS:
+                                responseMap.put(observation.getCode().getText(), observation.getValueStringType().getValue());
+                                break;
+                        }
+                    });
+        }
+        return responseMap;
+    }
+
+    /**
      * Get Signs from Observation
      *
      * @param observation Observation Object
@@ -332,6 +364,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 category = StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA, Constants.CHILDHOOD_VISIT);
             } else if (Constants.TB.equals(summaryDTO.getCategory())) {
                 category = StringUtil.concatString(Constants.TB);
+            } else if (Constants.HIV.equals(summaryDTO.getCategory())) {
+                category = StringUtil.concatString(Constants.HIV);
             }
             if (Objects.nonNull(category)) {
                 RequestDTO requestDTO = getRequestDto(summaryDTO, category, Boolean.FALSE);

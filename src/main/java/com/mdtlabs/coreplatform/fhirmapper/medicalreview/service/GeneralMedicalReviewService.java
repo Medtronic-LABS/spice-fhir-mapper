@@ -109,4 +109,13 @@ public interface GeneralMedicalReviewService {
      */
     Boolean updateViewCount(RequestDTO request);
 
+    /**
+     * <p>
+     * Used to get the vital observation details based on the patient id.
+     * </p>
+     *
+     * @param requestDTO - Patient id to get the vital observation.
+     * @return {@link Map} - Vital observation details
+     */
+    Map<String,Object> getVitalObservation(RequestDTO requestDTO);
 }

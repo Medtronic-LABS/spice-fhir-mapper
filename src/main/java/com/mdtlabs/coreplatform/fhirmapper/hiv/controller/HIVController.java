@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.hiv.controller;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.web.bind.annotation.PostMapping;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
 
@@ -59,5 +61,19 @@ public class HIVController {
     @PostMapping("/screening/detail")
     public HIVScreeningSummaryDTO screeningDetail(@RequestBody RequestDTO requestDTO) {
         return hivService.screeningDetail(requestDTO);
+    }
+
+    /**
+     * Retrieves the details of CD4 tests.
+     * <p>
+     * Accepts a {@link RequestDTO} object and returns the details of the specified CD4 tests.
+     * </p>
+     *
+     * @param requestDTO The request details as a {@link RequestDTO} object.
+     * @return The details of the specified CD4 tests as a list of {@link ObservationDTO} objects.
+     */
+    @PostMapping("/cd4-details")
+    public List<ObservationDTO> getCD4Details(@RequestBody RequestDTO requestDTO) {
+        return hivService.getCD4Details(requestDTO);
     }
 }

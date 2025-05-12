@@ -42,6 +42,16 @@ public class ObservationDTO {
 
     private String patientType;
 
+    private Double cd4;
+
+    private Double cd4Percentage;
+
+    private Double doubleValue;
+
+    private Date startDate;
+
+    private Date endDate;
+
     EncounterDetailsDTO encounter;
 
 }

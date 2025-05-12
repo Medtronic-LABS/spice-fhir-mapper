@@ -1,9 +1,12 @@
 package com.mdtlabs.coreplatform.fhirmapper.hiv.service;
 
+import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
@@ -39,5 +42,17 @@ public interface HIVService {
      * @return The details of the specified HIV screening as a {@link HIVScreeningSummaryDTO} object.
      */
     HIVScreeningSummaryDTO screeningDetail(RequestDTO requestDTO);
+
+    /**
+     * Retrieves the details of a specific HIV medical review.
+     * <p>
+     * This method accepts a {@link RequestDTO} object and returns the details of the specified HIV medical review.
+     * </p>
+     *
+     * @param requestDTO The request details as a {@link RequestDTO} object.
+     * @return The details of the specified HIV medical review as a {@link HIVMedicalReviewSummaryDTO} object.
+     */
+    List<ObservationDTO> getCD4Details(RequestDTO requestDTO);
+
 
 }

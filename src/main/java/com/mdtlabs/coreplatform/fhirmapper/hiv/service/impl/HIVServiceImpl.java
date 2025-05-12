@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.hiv.service.impl;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -7,6 +8,7 @@ import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +21,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -214,6 +217,30 @@ public class HIVServiceImpl implements HIVService {
         });
         return hivScreeningSummaryDTO;
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<ObservationDTO> getCD4Details(RequestDTO requestDTO) {
+        String identiferValue = (Objects.nonNull(requestDTO.getIsCD4()) && Boolean.TRUE.equals(requestDTO.getIsCD4())) ?
+                Constants.CD4 : Constants.CD4_PERCENTAGE;
+        String url = String.format(Constants.PATIENT_CD4_HISTORY,
+                StringUtil.concatString(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, Constants.VERTICAL_BAR,identiferValue), requestDTO.getPatientReference());
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        List<ObservationDTO> response = new ArrayList<>();
+        for (Bundle.BundleEntryComponent bundleComponent : bundle.getEntry()) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            Observation observation = (Observation) bundleComponent.getResource();
+
+            observationDTO.setDateValue(observation.getIssued());
+            Quantity valueQuantity = observation.getValueQuantity();
+            observationDTO.setDoubleValue(valueQuantity.getValue().doubleValue());
+            response.add(observationDTO);
+        }
+        return response;
+    }
+
 
     /**
      * <p>

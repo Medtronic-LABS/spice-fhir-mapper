@@ -138,6 +138,12 @@ public class RequestDTO {
 
     private boolean isTbIMRCompleted;
 
+    private Boolean isCD4;
+
+    private Boolean isCD4Percentage;
+
+    private List<String> types;
+
     public RequestDTO() {
     }
 

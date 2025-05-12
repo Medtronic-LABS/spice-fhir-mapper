@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FamilyPlanningContraceptiveDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
@@ -38,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TBSummaryDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.UnderFiveIccmDTO;
 import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.FamilyPlanningMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.GeneralMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.HistoryService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalReviewService;
@@ -78,6 +80,8 @@ public class MedicalReviewController {
 
     private HIVService hivService;
 
+    private FamilyPlanningMedicalReviewService familyPlanningMedicalReviewService;
+
     @Autowired
     public MedicalReviewController(GeneralMedicalReviewService generalMedicalReviewService,
                 MedicalReviewPregnancyPNCService medicalPncReviewService,
@@ -85,7 +89,8 @@ public class MedicalReviewController {
                 IccmMedicalReviewService iccmMedicalReviewService,
                 LabourService labourService,
                 HistoryService historyService,
-                NcdMedicalReviewService ncdMedicalReviewService, TbMedicalReviewService tbMedicalReviewService, HIVService hivService) {
+                NcdMedicalReviewService ncdMedicalReviewService, TbMedicalReviewService tbMedicalReviewService, HIVService hivService,
+                FamilyPlanningMedicalReviewService familyPlanningMedicalReviewService) {
         this.generalMedicalReviewService = generalMedicalReviewService;
         this.medicalPncReviewService = medicalPncReviewService;
         this.medicalReviewANCService = medicalReviewANCService;
@@ -95,6 +100,7 @@ public class MedicalReviewController {
         this.ncdMedicalReviewService = ncdMedicalReviewService;
         this.tbMedicalReviewService = tbMedicalReviewService;
         this.hivService=hivService;
+        this.familyPlanningMedicalReviewService = familyPlanningMedicalReviewService;
     }
 
     /**
@@ -742,6 +748,7 @@ public class MedicalReviewController {
     public NeonateDTO getBirthDetails(@RequestBody RequestDTO requestDTO) {
         return historyService.getBirthDetails(requestDTO);
     }
+
     /**
      * <p>
      *     Method used to get the vital observation of patient.
@@ -769,6 +776,25 @@ public class MedicalReviewController {
         return medicalReviewANCService.createValueObservation(observationDTO);
     }
 
+    /**
+     * Creates family planning medical Review
+     *
+     * @param requestDTO - contains family planning details
+     * @return        - Returns family planning details.
+     */
+    @PostMapping("/family-planning/create")
+    public Map<String, String> createFamilyPlanningMedicalReview(@RequestBody FamilyPlanningContraceptiveDTO requestDTO) {
+        return familyPlanningMedicalReviewService.createFamilyPlanningMedicalReview(requestDTO);
+    }
 
-
+    /**
+     * Retrieve family planning details
+     *
+     * @param requestDTO - Request params to fetch data.
+     * @return        - Returns family planning details.
+     */
+    @PostMapping("/family-planning/details")
+    public FamilyPlanningContraceptiveDTO getFamilyPlanningDetails(@RequestBody FamilyPlanningContraceptiveDTO requestDTO) {
+        return familyPlanningMedicalReviewService.getFamilyPlanningDetails(requestDTO);
+    }
 }

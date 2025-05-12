@@ -1180,6 +1180,22 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String TB_INVESTIGATION_STATUS = "tb-investigation-status";
     public static final String TB_CONFIRMED_DATE = "tbConfirmedDate";
 
+    // Family Planning
+    public static final String OBSERVATION_FAMILY_PLANNING = "familyPlanning";
+    public static final String OCCUPATION = "occupation";
+    public static final String MARITAL_STATUS = "maritalStatus";
+    public static final String CLIENT_TYPE = "clientType";
+    public static final String POST_PARTUM = "postPartum";
+    public static final String COMBINED_ORAL_CONTRACEPTIVE = "combinedOralContraceptive";
+    public static final String PROGESTIN_ONLY_ORALS = "progestinOnlyOrals";
+    public static final String MICROLUT_QUANTITY = "microlutQuantity";
+    public static final String INJECTABLES = "injectables";
+    public static final String IUCD = "iucd";
+    public static final String IMPLANTS = "implants";
+    public static final String CONDOMS = "condoms";
+    public static final String EMERGENCY_CONTRACEPTIVE = "emergencyContraceptive";
+    public static final String PERMANENT_METHOD = "permanentMethod";
+
     private Constants() {
 
     }

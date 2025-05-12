@@ -755,4 +755,20 @@ public class MedicalReviewController {
         return generalMedicalReviewService.getVitalObservation(requestDTO);
     }
 
+    /**
+     * <p>
+     *     Method used to create the clinical stage of patient.
+     * </p>
+     *
+     * @param observationDTO - Request params to create data.
+     * @return ObservationDTO - Returns the created observation.
+     */
+    @PostMapping("/who-clinical-stage/create")
+    public ObservationDTO createClinicalStage(@RequestBody ObservationDTO observationDTO) {
+        observationDTO.setType(Constants.WHO_CLINICAL_STAGE);
+        return medicalReviewANCService.createValueObservation(observationDTO);
+    }
+
+
+
 }

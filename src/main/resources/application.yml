@@ -43,6 +43,7 @@ app:
   prescriptionPredictionDays: ${PRESCRIPTION_PREDICTION_DAYS}
   auth-token-time-limit-in-minutes: ${AUTH_TOKEN_TIME_LIMIT_IN_MINUTES:240}
   tb-confirmation-lab-test-id: ${TB_CONFIRMATION_LAB_TEST_ID}
+  viral-test-interval: ${VIRAL_TEST_INTERVAL:6}
 
 spicelog:
   fileName: './log/SpiceApplicationLog.log'

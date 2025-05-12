@@ -1927,5 +1927,53 @@ public class FhirAssessmentMapper {
             }
         }
     }
+
+    /**
+     * <p>
+     * Merges two FHIR bundles into one.
+     * </p>
+     *
+     * @param bundle1 The first bundle to merge.
+     * @param bundle2 The second bundle to merge.
+     * @return A new bundle containing entries from both input bundles.
+     */
+    public Bundle mergeBundles(Bundle bundle1, Bundle bundle2) {
+        Bundle mergedBundle = new Bundle();
+        if (Objects.nonNull(bundle1) && bundle1.hasEntry()) {
+            mergedBundle.getEntry().addAll(bundle1.getEntry());
+        }
+        if (Objects.nonNull(bundle2) && bundle2.hasEntry()) {
+            mergedBundle.getEntry().addAll(bundle2.getEntry());
+        }
+        return mergedBundle;
+    }
+
+    /**
+     * <p>
+     * Get CD4 Observation for the given patient reference and request types.
+     * </p>
+     *
+     * @param patientReference The reference of the patient.
+     * @param requestTypes     The list of request types to filter observations.
+     * @return A bundle containing the CD4 observations for the specified patient.
+     */
+    public Bundle getCD4Observation(String patientReference,List<String> requestTypes){
+        List<String> types = new ArrayList<>();
+        if (Objects.nonNull(requestTypes)) {
+            if (requestTypes.contains(Constants.CD4)) {
+                types.add(StringUtil.concatString(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, Constants.VERTICAL_BAR, Constants.CD4));
+            }
+            if (requestTypes.contains(Constants.CD4_PERCENTAGE)) {
+                types.add(StringUtil.concatString(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, Constants.VERTICAL_BAR, Constants.CD4_PERCENTAGE));
+            }
+            if (!types.isEmpty()) {
+                String url = StringUtil.concatString(String.format(Constants.PATIENT_CD4_HISTORY,
+                        String.join(Constants.COMMA, types), patientReference), Constants.AND, String.format(Constants.COUNT_PARAM, types.size()));
+                return restApiUtil.getBatchRequest(url);
+            }
+        }
+        return null;
+    }
+
 }
 

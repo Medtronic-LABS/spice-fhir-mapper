@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OpportunisticInfectionsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
 
@@ -76,4 +77,19 @@ public class HIVController {
     public List<ObservationDTO> getCD4Details(@RequestBody RequestDTO requestDTO) {
         return hivService.getCD4Details(requestDTO);
     }
+
+    /**
+     * Retrieves the details of opportunistic infections.
+     * <p>
+     * Accepts a {@link RequestDTO} object and returns the details of the specified opportunistic infections.
+     * </p>
+     *
+     * @param requestDTO The request details as a {@link RequestDTO} object.
+     * @return The details of the specified opportunistic infections as a {@link OpportunisticInfectionsDTO} object.
+     */
+    @PostMapping("/opportunistic-infection-details")
+    public OpportunisticInfectionsDTO getOpportunisticInfections(@RequestBody RequestDTO requestDTO) {
+        return hivService.getOpportunisticInfections(requestDTO);
+    }
+
 }

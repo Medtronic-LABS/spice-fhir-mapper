@@ -22,6 +22,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OpportunisticInfectionsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -241,6 +242,61 @@ public class HIVServiceImpl implements HIVService {
         return response;
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public OpportunisticInfectionsDTO getOpportunisticInfections(RequestDTO requestDTO) {
+        OpportunisticInfectionsDTO opportunisticInfectionsDTO = new OpportunisticInfectionsDTO();
+        Bundle opprtunisticInfectionObservation = fhirAssessmentMapper.getPatientBasicDetails(requestDTO.getMemberId(),
+                Constants.OPPORTUNISTIC_INFECTION_LIST);
+        opprtunisticInfectionObservation.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Observation)
+                .map(resource -> (Observation) resource)
+                .forEach(observation -> {
+                    switch (observation.getCode().getText()) {
+                        case Constants.TB_PREVENTIVE_TREATMENT:
+                            opportunisticInfectionsDTO.setTbPreventiveDateRange
+                                    (getOpportunisticInfectionsDateRange(observation));
+                            break;
+                        case Constants.COTRIMOXAZOLE:
+                            opportunisticInfectionsDTO.setCotrimoxazoleDateRange
+                                    (getOpportunisticInfectionsDateRange(observation));
+                            break;
+                        case Constants.TB_TREATMENT:
+                            opportunisticInfectionsDTO.setTbTreatmentDateRange
+                                    (getOpportunisticInfectionsDateRange(observation));
+                            break;
+                        case Constants.CRYPTOCOCCAL_MENINGITIS:
+                            opportunisticInfectionsDTO.setCryptococcalMeningitisDateRange
+                                    (getOpportunisticInfectionsDateRange(observation));
+                            break;
+                    }
+                });
+        return opportunisticInfectionsDTO;
+    }
+
+    /**
+     * <p>
+     *     This method is used to get the Opportunistic Infections date range.
+     * </p>
+     *
+     * @param observation - The observation object
+     * @return The date range of the opportunistic infections
+     */
+    private OpportunisticInfectionsDTO.DatePeriod getOpportunisticInfectionsDateRange(Observation observation) {
+        OpportunisticInfectionsDTO.DatePeriod datePeriod = new OpportunisticInfectionsDTO.DatePeriod();
+        observation.getComponent().forEach(component -> {
+            if (Constants.START_DATE.equalsIgnoreCase(component.getCode().getText())) {
+                datePeriod.setStartDate(component.getValueDateTimeType().getValue());
+            }
+            if (Constants.END_DATE.equalsIgnoreCase(component.getCode().getText())) {
+                datePeriod.setEndDate(component.getValueDateTimeType().getValue());
+            }
+        });
+        return datePeriod;
+    }
 
     /**
      * <p>

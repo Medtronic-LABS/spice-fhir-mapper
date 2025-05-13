@@ -7,6 +7,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewSummaryDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OpportunisticInfectionsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
@@ -54,5 +55,15 @@ public interface HIVService {
      */
     List<ObservationDTO> getCD4Details(RequestDTO requestDTO);
 
+    /**
+     * Retrieves the details of opportunistic infections.
+     * <p>
+     * This method accepts a {@link RequestDTO} object and returns the details of the specified opportunistic infections.
+     * </p>
+     *
+     * @param requestDTO The request details as a {@link RequestDTO} object.
+     * @return The details of the specified opportunistic infections as a {@link OpportunisticInfectionsDTO} object.
+     */
+    OpportunisticInfectionsDTO getOpportunisticInfections(RequestDTO requestDTO);
 
 }

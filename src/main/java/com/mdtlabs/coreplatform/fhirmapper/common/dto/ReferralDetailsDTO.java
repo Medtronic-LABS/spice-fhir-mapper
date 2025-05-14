@@ -24,6 +24,8 @@ public class ReferralDetailsDTO {
 
     private Date nextVisitDate;
 
+    private String householdId;
+
     private String referredReason;
 
     private String referredSiteId;
@@ -59,6 +61,8 @@ public class ReferralDetailsDTO {
     private boolean isTbIMRCompleted;
 
     private String tbConfirmationStatus;
+
+    private String previousTbStatus;
 
     public String getPatientReference() {
         if (Objects.nonNull(this.patientReference) && !this.patientReference.contains(ResourceType.Patient.toString())) {

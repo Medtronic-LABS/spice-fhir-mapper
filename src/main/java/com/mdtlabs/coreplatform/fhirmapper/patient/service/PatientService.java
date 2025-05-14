@@ -459,4 +459,33 @@ public interface PatientService {
      * @param followUpDTO
      */
     void updatePatientTbStatus(FollowUpDTO followUpDTO);
+
+    /**
+     * Updates the contact tracing status for a specific member in the provided FHIR Bundle.
+     * <p>
+     * This method searches within the given {@code bundle} for resources related to tuberculosis (TB) contact tracing
+     * associated with the specified {@code memberId}. It modifies or adds relevant FHIR resources (such as Observations or
+     * Task statuses) to reflect the new {@code status}.
+     *
+     * @param memberId       the unique identifier of the member whose TB contact tracing status is being updated
+     * @param provenanceDTO  the provenance data capturing who made the change and when
+     * @param bundle         the FHIR Bundle containing the member’s existing data and resources to be updated
+     * @param status         the new contact tracing status to be applied (e.g., "completed", "pending", "not-traced")
+     * @return               the updated FHIR Bundle reflecting the new TB contact tracing status
+     */
+    Bundle updateTBContactTracingStatus(String memberId, ProvenanceDTO provenanceDTO, Bundle bundle, String status);
+
+    /**
+     * Enables contact tracing for a specific household member and updates the FHIR Bundle accordingly.
+     * <p>
+     * This method activates or flags contact tracing for the given {@code memberId} and {@code householdId}
+     * by creating or modifying relevant FHIR resources (e.g., Flag, Observation, Task) in the provided {@code bundle}.
+     *
+     * @param householdId    the ID of the household to which the member belongs
+     * @param memberId       the ID of the member for whom contact tracing is to be enabled
+     * @param bundle         the FHIR Bundle containing existing resources to be updated or extended
+     * @param provenanceDTO  provenance information used to record who enabled tracing and when
+     * @return               the updated FHIR Bundle with resources reflecting that contact tracing is now enabled
+     */
+    Bundle enableContactTracing(String householdId, String memberId, Bundle bundle, ProvenanceDTO provenanceDTO);
 }

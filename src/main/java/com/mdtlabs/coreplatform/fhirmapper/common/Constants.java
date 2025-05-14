@@ -502,8 +502,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HAS_COUGH = "hasCough";
     public static final String COUGH_LASTED_THAN_2_WEEKS = "coughLastedThanTwoWeeks";
     public static final String WEIGHT_LOSS = "weightLoss";
+    public static final String SLEEP_LOCATION = "sleepLocation";
+    public static final String RELATION_TO_IC = "relationToIC";
+    public static final String HAS_PREVIOUSLY_TREATED_TB = "hasPreviouslyTreatedTB";
     public static final String FHIR_HISTORY_ID_REGEX = "/_history";
     public static final String TB = "TB";
+    public static final String CONTACT_TRACING = "CONTACT_TRACING";
     public static final String CBS = "CBS";
     public static final Map<String, List<FhirCodeDTO>> CODES = new HashMap<>();
     public static final String CLINIC = "Clinic";

@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -13,6 +14,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
@@ -37,6 +39,7 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
+import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
@@ -1029,6 +1032,11 @@ public class PatientServiceImpl implements PatientService {
                     Boolean.TRUE, patientReference);
             if (referralTicketDTO.isTbIMRCompleted()) {
                 String tbResult = checkTbPatient(patientReference);
+                if (tbResult.equals(Constants.YES) && (Objects.isNull(referralTicketDTO.getPreviousTbStatus()) || referralTicketDTO.getPreviousTbStatus().equals(Constants.NO))) {
+                    enableContactTracing(referralTicketDTO.getHouseholdId(), referralTicketDTO.getMemberId(), bundle, referralTicketDTO.getProvenance());
+                } else if (tbResult.equals(Constants.NO) && (Objects.isNull(referralTicketDTO.getPreviousTbStatus()) || referralTicketDTO.getPreviousTbStatus().equals(Constants.YES))) {
+                    updateTBContactTracingStatus(referralTicketDTO.getMemberId(), referralTicketDTO.getProvenance(), bundle, Constants.NA);
+                }
                 referralTicketDTO.setTbConfirmationStatus(tbResult);
                 setTbConfirmPatient(bundle, tbResult, patientReference, referralTicketDTO.getProvenance());
             }
@@ -3797,5 +3805,116 @@ public class PatientServiceImpl implements PatientService {
             tbStatus.put(Constants.TB_INVESTIGATION_STATUS, Constants.NA);
         }
         return tbStatus;
+    }
+
+    /**
+     * Updates the contact tracing status for a specific member in the provided FHIR Bundle.
+     * <p>
+     * This method searches within the given {@code bundle} for resources related to tuberculosis (TB) contact tracing
+     * associated with the specified {@code memberId}. It modifies or adds relevant FHIR resources (such as Observations or
+     * Task statuses) to reflect the new {@code status}.
+     *
+     * @param memberId       the unique identifier of the member whose TB contact tracing status is being updated
+     * @param provenanceDTO  the provenance data capturing who made the change and when
+     * @param bundle         the FHIR Bundle containing the member’s existing data and resources to be updated
+     * @param status         the new contact tracing status to be applied (e.g., "completed", "pending", "not-traced")
+     * @return               the updated FHIR Bundle reflecting the new TB contact tracing status
+     */
+    @Override
+    public Bundle updateTBContactTracingStatus(String memberId, ProvenanceDTO provenanceDTO, Bundle bundle, String status) {
+        String searchRelatedPersonQuery = String.format(
+                Constants.SEARCH_RELATED_PERSON,
+                memberId);
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                Constants.FORWARD_SLASH, memberId);
+        relatedPersonBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof RelatedPerson)
+                .map(resource -> (RelatedPerson) resource)
+                .forEach(relatedPerson->{
+                    SimpleDateFormat dateFormat = new SimpleDateFormat(Constants.DATE_FORMAT_YYYY_MM_DD);
+                    Date updatedate = relatedPerson.getIdentifier().stream()
+                            .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_DATE_SYSTEM_URL.equals(identifier.getSystem())).map(identifier -> {
+                                try {
+                                    return dateFormat.parse(identifier.getValue());
+                                } catch (ParseException e) {
+                                    throw new RuntimeException(e);
+                                }
+                            }).findFirst().orElse(null);
+                    long days = DateUtil.daysSincePast(updatedate);
+                    if (!status.equals(Constants.YES) || (days > Constants.SEVEN || Objects.isNull(updatedate))) {
+                        relatedPerson.getIdentifier().stream()
+                                .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL.equals(identifier.getSystem()))
+                                .findFirst().ifPresentOrElse(identifier -> identifier.setValue(status), () -> relatedPerson.addIdentifier()
+                                        .setSystem(FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL)
+                                        .setValue(status));
+                    }
+
+                    relatedPerson.getIdentifier().stream()
+                            .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_DATE_SYSTEM_URL.equals(identifier.getSystem()))
+                            .findFirst().ifPresentOrElse(identifier -> identifier.setValue(dateFormat.format(provenanceDTO.getModifiedDate())), () -> relatedPerson.addIdentifier()
+                                    .setSystem(FhirIdentifierConstants.CONTACT_TRACING_DATE_SYSTEM_URL)
+                                    .setValue(dateFormat.format(provenanceDTO.getModifiedDate())));
+
+                    String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, memberId);
+                    fhirUtils.setBundle(url,
+                            fullUrl,
+                            Bundle.HTTPVerb.PUT,
+                            relatedPerson,
+                            bundle,
+                            provenanceDTO);
+                });
+        return bundle;
+    }
+
+    /**
+     * Enables contact tracing for a specific household member and updates the FHIR Bundle accordingly.
+     * <p>
+     * This method activates or flags contact tracing for the given {@code memberId} and {@code householdId}
+     * by creating or modifying relevant FHIR resources (e.g., Flag, Observation, Task) in the provided {@code bundle}.
+     *
+     * @param householdId    the ID of the household to which the member belongs
+     * @param memberId       the ID of the member for whom contact tracing is to be enabled
+     * @param bundle         the FHIR Bundle containing existing resources to be updated or extended
+     * @param provenanceDTO  provenance information used to record who enabled tracing and when
+     * @return               the updated FHIR Bundle with resources reflecting that contact tracing is now enabled
+     */
+    @Override
+    public Bundle enableContactTracing(String householdId, String memberId, Bundle bundle, ProvenanceDTO provenanceDTO) {
+        Bundle groupBundle = restApiUtil.getBatchRequest(
+                String.format(Constants.GET_HOUSEHOLD_PARAMS, householdId, Constants.ONE));
+        groupBundle.getEntry().forEach(entry -> {
+            Group groupRes = (Group) entry.getResource();
+            groupRes.getCharacteristic().forEach(charV -> {
+                if (charV.getValue() instanceof Reference) {
+                    String[] parts = charV.getValueReference().getReference().split(Constants.FORWARD_SLASH);
+                    String householdMemberId = parts[1];
+                    if (parts[0].startsWith(String.valueOf(ResourceType.RelatedPerson)) && !householdMemberId.equals(memberId)) {
+                        String searchRelatedPersonQuery = String.format(
+                                Constants.SEARCH_RELATED_PERSON,
+                                householdMemberId);
+                        AtomicReference<String> tbPatientStatus = new AtomicReference<>(null);
+                        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
+                        relatedPersonBundle.getEntry().stream()
+                                .map(Bundle.BundleEntryComponent::getResource)
+                                .filter(resource -> resource instanceof Patient)
+                                .map(resource -> (Patient) resource)
+                                .forEach(patient -> {
+                                    Optional<String> matchingIdentifier = patient.getIdentifier().stream()
+                                            .filter(identifier -> FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem()))
+                                            .map(Identifier::getValue)
+                                            .findFirst();
+
+                                    matchingIdentifier.ifPresent(tbPatientStatus::set);
+                                });
+                        if (Objects.isNull(tbPatientStatus.get()) || !tbPatientStatus.get().equals(Constants.YES)) {
+                            updateTBContactTracingStatus(householdMemberId,provenanceDTO,bundle,Constants.YES);
+                        }
+                    }
+                }
+            });
+        });
+        return bundle;
     }
 }

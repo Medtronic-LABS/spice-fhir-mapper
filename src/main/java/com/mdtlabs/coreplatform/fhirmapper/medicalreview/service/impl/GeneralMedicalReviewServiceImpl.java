@@ -314,10 +314,16 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 patientService.setTbConfirmPatient(bundle, Constants.NO, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
             } else if (summaryDTO.getPatientStatus().equals(Constants.RECOVERED) && summaryDTO.isTbIMRCompleted()) {
                 summaryDTO.setTbConfirmationStatus(Constants.NO);
+                patientService.updateTBContactTracingStatus(summaryDTO.getMemberId(), summaryDTO.getProvenance(), bundle, Constants.NA);
                 patientService.updatePatientTbVitals(summaryDTO.getMemberId(), summaryDTO.getProvenance(), bundle, summaryDTO.getPatientReference());
             }
             if (summaryDTO.getPatientStatus().equalsIgnoreCase(Constants.ON_TREATMENT) && summaryDTO.isTbIMRCompleted()) {
                 String tbResult = patientService.checkTbPatient(summaryDTO.getPatientReference());
+                if (tbResult.equals(Constants.YES) && (Objects.isNull(summaryDTO.getPreviousTbStatus()) || summaryDTO.getPreviousTbStatus().equals(Constants.NO))) {
+                    patientService.enableContactTracing(summaryDTO.getHouseholdId(), summaryDTO.getMemberId(), bundle, summaryDTO.getProvenance());
+                } else if (tbResult.equals(Constants.NO) && (Objects.isNull(summaryDTO.getPreviousTbStatus()) || summaryDTO.getPreviousTbStatus().equals(Constants.YES))) {
+                    patientService.updateTBContactTracingStatus(summaryDTO.getMemberId(), summaryDTO.getProvenance(), bundle, Constants.NA);
+                }
                 summaryDTO.setTbConfirmationStatus(tbResult);
                 patientService.setTbConfirmPatient(bundle, tbResult, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
             }

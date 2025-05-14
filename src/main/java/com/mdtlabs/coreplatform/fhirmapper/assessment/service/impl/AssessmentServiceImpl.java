@@ -994,6 +994,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getTb())) {
                     checkAndCloseRmnchDetails(assessmentDTO, bundle);
                     createTB(assessmentDTO, bundle);
+                    if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getTb().getContactTracing())) {
+                        createContactTracing(assessmentDTO, bundle);
+                    }
                     createSummary(assessmentDTO, bundle);
                     assessmentDTO.setReferralTicketType(Constants.TB);
                     createReferralTicketForTB(assessmentDTO, bundle);
@@ -1947,6 +1950,32 @@ public class AssessmentServiceImpl implements AssessmentService {
         tbObservation.setComponent(componentComponents);
         fhirAssessmentMapper.addObservationToBundle(tbObservation, bundle,
                 assessmentDTO.getEncounter().getProvenance());
+    }
+
+    /**
+     * Creates FHIR Observation resources related to contact tracing based on the provided assessment details.
+     * This method extracts relevant information from the given {@code assessmentDTO} and uses it to build one or more
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle Object
+     */
+    private void createContactTracing(AssessmentDTO assessmentDTO, Bundle bundle) {
+        Observation contactTracingObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
+                Constants.CONTACT_TRACING, Constants.CONTACT_TRACING);
+        List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getContactTracing().getSleepLocation(),
+                Constants.SLEEP_LOCATION,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getContactTracing().getRelationshipToIC(),
+                Constants.RELATION_TO_IC,
+                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getContactTracing().getHasPreviouslyTreatedForTB(),
+                Constants.HAS_PREVIOUSLY_TREATED_TB,
+                componentComponents);
+        contactTracingObservation.setComponent(componentComponents);
+        fhirAssessmentMapper.addObservationToBundle(contactTracingObservation, bundle,
+                assessmentDTO.getEncounter().getProvenance());
+        patientService.updateTBContactTracingStatus(assessmentDTO.getEncounter().getMemberId(), assessmentDTO.getEncounter().getProvenance(), bundle, Constants.NO);
     }
 
     /**

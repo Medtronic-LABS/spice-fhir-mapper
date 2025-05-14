@@ -109,7 +109,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String WHO_CLINICAL_STAGE = "whoClinicalStage";
     public static final String CONFIRM_DIAGNOSIS = "confirmDiagnosis";
     public static final String COMORBIDITIES_COINFECTIONS = "comorbiditiesCoinfections";
-    public static final String PREGANANCY_BREAST_FEED_STATUS = "preganancyBreastfeedStatus";
+    public static final String PREGNANCY_BREAST_FEED_STATUS = "pregnancyBreastfeedStatus";
     public static final String AHD_STATUS = "ahdStatus";
     public static final String DSD_STATUS = "dsdStatus";
     public static final String MODEL = "model";
@@ -489,6 +489,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final int NEGATIVE_ONE = -1;
     public static final int FIVE = 5;
     public static final int TEN = 10;
+    public static final int NINE_NINE_NINE_NINE = 9999;
     public static final String NOT_APPLICABLE = "N/A";
     public static final String YES_CODE = "Y";
     public static final String NO_CODE = "N";
@@ -550,8 +551,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             , DATE_OF_DELIVERY, PNC_CREATED_DATE);
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
-            PATIENT_TYPE,TB_PRESUMPTIVE_NO,HIV_ENTRY_POINT,SP_CVD_RISK,HIV_TEST_DURATION,IS_HIV_TESTED_BEFORE,WHO_CLINICAL_STAGE,CONFIRM_DIAGNOSIS,
-            AHD_STATUS,DSD_STATUS,MODEL,GESTATIONAL_IN_WEEKS,HIV_A1_TEST_RESULT,HIV_A2_TEST_RESULT,HIV_A3_TEST_RESULT,EMTCT_VISIT_STATUS);
+            PATIENT_TYPE,TB_PRESUMPTIVE_NO,HIV_ENTRY_POINT,SP_CVD_RISK,WHO_CLINICAL_STAGE,CONFIRM_DIAGNOSIS,GESTATIONAL_IN_WEEKS,EMTCT_VISIT_STATUS,ART_CODE);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT,COTRIMOXAZOLE,
             TB_TREATMENT,CRYPTOCOCCAL_MENINGITIS);
 
@@ -686,6 +686,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?identifier=%s|&subject=%s&status=%s&_count=9999&_sort=-_id";
     public static final String PROJECTION_PARAMS = "_elements=%s";
+    public static final String PRESCRIPTION_LIST_PARAMS_WITH_COUNT = "MedicationRequest?subject=%s&status=%s&_count" +
+            "=%s&_sort=-authoredon";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
     public static final String CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER = "Condition?subject=Patient/%s" +
             "&verification-status:code=confirmed&identifier=%s&_count=9999";

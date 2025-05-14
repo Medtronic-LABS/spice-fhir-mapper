@@ -422,6 +422,7 @@ public class PatientServiceImpl implements PatientService {
             requestDTO.setType(null);
             patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
             getTbPatientVitals(patientDetailsDTO);
+            getHIVPatientVitals(patientDetailsDTO);
         }
         patientDetailsDTO.setVillage(householdMemberDTO.getVillage());
         patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
@@ -461,6 +462,43 @@ public class PatientServiceImpl implements PatientService {
                             patientDetailsDTO.setPresumptiveTbNo(observation.getValueStringType().getValue());
                             break;
                         default:
+                            break;
+                    }
+                    if (Objects.nonNull(observation.getSubject())) {
+                        patientDetailsDTO.setPatientReference(fhirUtils.getIdFromReference(observation.getSubject().getReference()));
+                    }
+                });
+    }
+
+
+    /**
+     * get PatientHIV details
+     *
+     * @param patientDetailsDTO
+     */
+    private void getHIVPatientVitals(PatientDetailsDTO patientDetailsDTO) {
+        Bundle observationBundle = getPatientVitalObservations(List.of(patientDetailsDTO.getMemberId()));
+        observationBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> resource instanceof Observation)
+                .map(resource -> (Observation) resource)
+                .forEach(observation -> {
+                    String observationCode = observation.getCode().getText();
+                    switch (observationCode) {
+                        case Constants.IS_HIV_TESTED_POSITIVE:
+                            patientDetailsDTO.setHivTestedPositive(observation.getValueBooleanType().getValue());
+                            break;
+                        case Constants.HIV_FLOW_TYPE:
+                            patientDetailsDTO.setHivIMRCompleted(Boolean.TRUE);
+                            break;
+                        case Constants.ART_CODE:
+                            patientDetailsDTO.setArtCode(observation.getValueStringType().getValue());
+                            break;
+                        case Constants.HIV_POPULATION_TYPE:
+                            patientDetailsDTO.setPopulationTypes(CommonUtil.getListOfStringValues(observation.getValueStringType().getValue()));
+                            break;
+                        case Constants.HIV_ENTRY_POINT:
+                            patientDetailsDTO.setEntryPoint(observation.getValueStringType().getValue());
                             break;
                     }
                     if (Objects.nonNull(observation.getSubject())) {

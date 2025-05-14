@@ -329,8 +329,15 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      * @return Bundle which is the result of the operation.
      */
     private Bundle getPrescriptionBundle(RequestDTO requestDTO) {
-        String url = String.format(Constants.PRESCRIPTION_LIST_PARAMS, requestDTO.getPatientReference(),
-                Boolean.FALSE.equals(requestDTO.getIsActive()) ? Constants.COMPLETED_SMALLER_CASE : Constants.ACTIVE);
+        String url = String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT, requestDTO.getPatientReference(),
+                Boolean.FALSE.equals(requestDTO.getIsActive()) ? Constants.COMPLETED_SMALLER_CASE : Constants.ACTIVE,
+                Objects.equals(requestDTO.getLimit(), Constants.ZERO) ? Constants.NINE_NINE_NINE_NINE : requestDTO.getLimit());
+        if (Objects.nonNull(requestDTO.getCategory())) {
+            url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
+                    StringUtil.concatString(FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL,
+                            Constants.VERTICAL_BAR,
+                            requestDTO.getCategory())));
+        }
         return restApiUtil.getBatchRequest(url);
     }
 

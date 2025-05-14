@@ -79,4 +79,16 @@ public interface HIVService {
     Map<String,String> createHIVMedicalReview(HIVMedicalReviewDTO hivMedicalReviewDTO);
 
 
+    /**
+     * Retrieves the details of a specific HIV medical review.
+     * <p>
+     * This method accepts a {@link RequestDTO} object and returns the details of the specified HIV medical review.
+     * </p>
+     *
+     * @param encouterId The encounter ID as a String.
+     * @param patientReference The patient reference as a String.
+     * @return The details of the specified HIV medical review as a {@link HIVMedicalReviewSummaryDTO} object.
+     */
+    HIVMedicalReviewSummaryDTO getMedicalReviewDetails(String encouterId, String patientReference);
+
 }

@@ -43,8 +43,6 @@ public class HIVScreeningDTO {
 
     private EncounterDetailsDTO encounter;
 
-    private Boolean isHivTestedPositive;
-
     private String screeningType;
 
     private Date lastMenstrualPeriod;

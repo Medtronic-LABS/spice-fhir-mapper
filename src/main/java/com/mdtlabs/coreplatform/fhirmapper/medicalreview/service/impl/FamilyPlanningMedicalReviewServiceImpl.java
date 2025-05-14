@@ -288,23 +288,23 @@ public class FamilyPlanningMedicalReviewServiceImpl implements FamilyPlanningMed
                     ? component.getValueCodeableConcept().getText()
                     : null;
             switch (codeText) {
-                case Constants.OCCUPATION -> contraceptive.setOccupation(valueText);
-                case Constants.MARITAL_STATUS -> contraceptive.setMaritalStatus(valueText);
-                case Constants.CLIENT_TYPE -> contraceptive.setClientType(valueText);
-                case Constants.POST_PARTUM -> contraceptive.setPostPartum(valueText);
-                case Constants.COMBINED_ORAL_CONTRACEPTIVE -> contraceptive.setCombinedOralContraceptive(valueText);
-                case Constants.PROGESTIN_ONLY_ORALS -> contraceptive.setProgestinOnlyOrals(valueText);
+                case Constants.OCCUPATION -> contraceptive.setOccupation(fhirUtils.getText(valueText));
+                case Constants.MARITAL_STATUS -> contraceptive.setMaritalStatus(fhirUtils.getText(valueText));
+                case Constants.CLIENT_TYPE -> contraceptive.setClientType(fhirUtils.getText(valueText));
+                case Constants.POST_PARTUM -> contraceptive.setPostPartum(fhirUtils.getText(valueText));
+                case Constants.COMBINED_ORAL_CONTRACEPTIVE -> contraceptive.setCombinedOralContraceptive(fhirUtils.getText(valueText));
+                case Constants.PROGESTIN_ONLY_ORALS -> contraceptive.setProgestinOnlyOrals(fhirUtils.getText(valueText));
                 case Constants.MICROLUT_QUANTITY -> {
                     if (!Objects.isNull(valueText)) {
-                        contraceptive.setMicrolutQuantity(Integer.parseInt(valueText));
+                        contraceptive.setMicrolutQuantity(Integer.parseInt(fhirUtils.getText(valueText)));
                     }
                 }
-                case Constants.INJECTABLES -> contraceptive.setInjectables(valueText);
-                case Constants.IUCD -> contraceptive.setIucd(Collections.singletonList(valueText));
-                case Constants.IMPLANTS -> contraceptive.setImplants(valueText);
-                case Constants.CONDOMS -> contraceptive.setCondoms(valueText);
-                case Constants.EMERGENCY_CONTRACEPTIVE -> contraceptive.setEmergencyContraceptive(valueText);
-                case Constants.PERMANENT_METHOD -> contraceptive.setPermanentMethod(valueText);
+                case Constants.INJECTABLES -> contraceptive.setInjectables(fhirUtils.getText(valueText));
+                case Constants.IUCD -> contraceptive.setIucd(Collections.singletonList(fhirUtils.getText(valueText)));
+                case Constants.IMPLANTS -> contraceptive.setImplants(fhirUtils.getText(valueText));
+                case Constants.CONDOMS -> contraceptive.setCondoms(fhirUtils.getText(valueText));
+                case Constants.EMERGENCY_CONTRACEPTIVE -> contraceptive.setEmergencyContraceptive(fhirUtils.getText(valueText));
+                case Constants.PERMANENT_METHOD -> contraceptive.setPermanentMethod(fhirUtils.getText(valueText));
             }
         }
     }

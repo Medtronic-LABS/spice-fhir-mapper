@@ -50,4 +50,12 @@ public class FamilyPlanningContraceptiveDTO {
         private String permanentMethod;
         private String otherPermanentMethod;
     }
+
+    public FamilyPlanningContraceptiveDTO() {
+
+    }
+
+    public FamilyPlanningContraceptiveDTO(String id) {
+        this.id = id;
+    }
 }

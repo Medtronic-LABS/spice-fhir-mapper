@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.ICriterion;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FamilyPlanningContraceptiveDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
@@ -98,12 +99,14 @@ public class HistoryServiceImpl implements HistoryService {
 
     private final HouseholdService householdService;
 
+    private final FamilyPlanningMedicalReviewServiceImpl familyPlanningMedicalReviewService;
+
     public HistoryServiceImpl(ImmunisationService immunisationService, RestApiUtil restApiUtil,
                               NcdMedicalReviewService ncdMedicalReviewService, PatientService patientService,
                               LabourServiceImpl labourService, MedicalReviewPregnancyPNCService medicalReviewPregnancyPNCService,
                               MedicalReviewPregnancyANCService medicalReviewPregnancyANCService, IccmMedicalReviewService iccmMedicalReviewService,
                               GeneralMedicalReviewService generalMedicalReviewService, FhirUtils fhirUtils, TbMedicalReviewService tbMedicalReviewService,
-                              HouseholdService householdService) {
+                              HouseholdService householdService, FamilyPlanningMedicalReviewServiceImpl familyPlanningMedicalReviewService) {
         this.immunisationService = immunisationService;
         this.restApiUtil = restApiUtil;
         this.ncdMedicalReviewService = ncdMedicalReviewService;
@@ -116,6 +119,7 @@ public class HistoryServiceImpl implements HistoryService {
         this.fhirUtils = fhirUtils;
         this.tbMedicalReviewService = tbMedicalReviewService;
         this.householdService = householdService;
+        this.familyPlanningMedicalReviewService = familyPlanningMedicalReviewService;
     }
 
     /**
@@ -235,7 +239,8 @@ public class HistoryServiceImpl implements HistoryService {
                             Constants.PNC_CHILD_MEDICAL_REVIEW,
                             Constants.PNC_MOTHER_MEDICAL_REVIEW,
                             Constants.FHIR_RESOURCE_IMMUNIZATION,
-                            Constants.TB_MEDICAL_REVIEW);
+                            Constants.TB_MEDICAL_REVIEW,
+                            Constants.FAMILY_PLANNING);
             return client.search()
                     .forResource(Encounter.class)
                     .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
@@ -385,6 +390,13 @@ public class HistoryServiceImpl implements HistoryService {
                 request.setTbIMRCompleted(requestDTO.isTbIMRCompleted());
                 TBSummaryDetailsDTO tbSummaryDetailsDTO = tbMedicalReviewService.getTBMedicalReviewSummaryDetails(request);
                 medicalReviewHistory.setReviewDetails(tbSummaryDetailsDTO);
+                medicalReviewHistory.setType(identifier.getValue());
+                break;
+            case Constants.FAMILY_PLANNING:
+                FamilyPlanningContraceptiveDTO familyPlanningContraceptiveDTO = familyPlanningMedicalReviewService
+                        .getFamilyPlanningDetails(new FamilyPlanningContraceptiveDTO(encounter.getId()));
+                familyPlanningContraceptiveDTO.setId(encounter.getIdPart());
+                medicalReviewHistory.setReviewDetails(familyPlanningContraceptiveDTO);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
         }

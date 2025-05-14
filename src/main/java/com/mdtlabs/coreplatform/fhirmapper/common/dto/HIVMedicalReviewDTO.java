@@ -37,9 +37,11 @@ public class HIVMedicalReviewDTO {
 
     private OpportunisticInfectionsDTO opportunisticInfectionsDTO;
 
-    public EncounterDetailsDTO encounter;
-
     private Boolean isHivTestedPositive;
 
-    private Boolean isIMRFlow;
+    private String medicalReviewType;
+
+    private String artCode;
+
+    private EncounterDetailsDTO encounter;
 }

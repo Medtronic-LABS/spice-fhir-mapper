@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
@@ -90,6 +91,20 @@ public class HIVController {
     @PostMapping("/opportunistic-infection-details")
     public OpportunisticInfectionsDTO getOpportunisticInfections(@RequestBody RequestDTO requestDTO) {
         return hivService.getOpportunisticInfections(requestDTO);
+    }
+
+    /**
+     * Creates a new HIV medical review.
+     * <p>
+     * Accepts a {@link HIVMedicalReviewDTO} object as input and returns the created medical review details.
+     * </p>
+     *
+     * @param hivMedicalReviewDTO The HIV medical review details.
+     * @return ResponseEntity containing the created {@link HIVMedicalReviewDTO}.
+     */
+    @PostMapping("/medical-review/create")
+    public Map<String, String> createHIVMedicalReview(@RequestBody HIVMedicalReviewDTO hivMedicalReviewDTO){
+        return hivService.createHIVMedicalReview(hivMedicalReviewDTO);
     }
 
 }

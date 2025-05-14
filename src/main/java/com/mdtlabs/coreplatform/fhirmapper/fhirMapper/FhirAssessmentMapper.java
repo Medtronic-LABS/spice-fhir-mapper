@@ -1811,6 +1811,25 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Create Vital Observation For patient
+     *
+     * @param bundle              Bundle
+     * @param encounterDetailsDTO encounterDetails
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO,String type,
+                                       Date startDate, Date endDate,String patient) {
+        if (!Objects.isNull(startDate) || !Objects.isNull(endDate)) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setStartDate(startDate);
+            observationDTO.setEndDate(endDate);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
+
+    /**
      * Create Observation Component String and add.
      *
      * @param question   Question value
@@ -1927,6 +1946,30 @@ public class FhirAssessmentMapper {
             }
         }
     }
+
+    /**
+     * <p>
+     * Create Observation Component for the given input values.
+     * </p>
+     *
+     * @param startDate - Start date of the observation
+     * @param endDate   - End date of the observation
+     * @param encounterDetailsDTO - Encounter details
+     * @param identifier - Identifier for the observation
+     * @return Observation - Created observation with components
+     */
+    public Observation createOpportunisticInfectionComponent(Date startDate,Date endDate, EncounterDetailsDTO encounterDetailsDTO,
+                                                             String identifier) {
+        Observation observation = setObservation(encounterDetailsDTO, identifier, identifier);
+        if(Objects.nonNull(startDate)){
+            createObservationComponent(startDate, Constants.START_DATE, observation.getComponent());
+        }
+        if(Objects.nonNull(endDate)) {
+            createObservationComponent(endDate, Constants.END_DATE, observation.getComponent());
+        }
+        return observation;
+    }
+
 
     /**
      * <p>

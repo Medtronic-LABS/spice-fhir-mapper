@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -13,6 +14,8 @@ public class HIVScreeningDTO {
     private List<String> historyList;
 
     private List<String> populationTypeList;
+
+    private String otherPopulationType;
 
     private String isHIVTestedBefore;
 
@@ -41,4 +44,13 @@ public class HIVScreeningDTO {
     private EncounterDetailsDTO encounter;
 
     private Boolean isHivTestedPositive;
+
+    private String screeningType;
+
+    private Date lastMenstrualPeriod;
+
+    private Integer gestationalInWeeks;
+
+    private Date expectedDateOfDelivery;
+
 }

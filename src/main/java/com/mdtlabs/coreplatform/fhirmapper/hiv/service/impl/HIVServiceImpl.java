@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
@@ -18,9 +19,12 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OpportunisticInfectionsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -79,10 +83,15 @@ public class HIVServiceImpl implements HIVService {
     public Map<String, String> createScreening(HIVScreeningDTO hivScreeningDTO) {
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+
+        String encounterType = Constants.HIV_MEDICAL_SCREENING;
+        if (hivScreeningDTO.getScreeningType().equalsIgnoreCase(Constants.EMTCT_HIV_MEDICAL_SCREENING)) {
+            encounterType =  Constants.EMTCT_HIV_MEDICAL_SCREENING;
+        }
         //Create Patient
         patientService.setPatientReferenceInEncounterDetails(hivScreeningDTO.getEncounter(), bundle);
         String encounterId = patientService.createOrUpdateMedicalReviewEncounter(hivScreeningDTO.getId(),
-                hivScreeningDTO.getEncounter(), Constants.HIV_MEDICAL_REVIEW, null, bundle);
+                hivScreeningDTO.getEncounter(), encounterType, null, bundle);
         hivScreeningDTO.setId(encounterId);
 
         String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
@@ -152,6 +161,8 @@ public class HIVServiceImpl implements HIVService {
         if (Objects.nonNull(hivPopulationType)) {
             fhirAssessmentMapper.addObservationToBundle(hivPopulationType, bundle, hivScreeningDTO.getEncounter().getProvenance());
         }
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getOtherPopulationType(), Constants.OTHER_POPULATION_TYPE,
+                observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getIsHIVTestedBefore(), Constants.IS_HIV_TESTED_BEFORE,
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHivTestDuration(), Constants.HIV_TEST_DURATION,
@@ -160,6 +171,20 @@ public class HIVServiceImpl implements HIVService {
                 hivScreeningDTO.getIsHivTestedPositive(), hivScreeningDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getIsHivTestedPositive(),
                 Constants.IS_HIV_TESTED_POSITIVE, observation.getComponent());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.EXPECTED_DATE_OF_DELIVERY,
+                hivScreeningDTO.getExpectedDateOfDelivery(), hivScreeningDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getExpectedDateOfDelivery(),
+                Constants.EXPECTED_DATE_OF_DELIVERY, observation.getComponent());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.LAST_MENSTRUAL_PERIOD,
+                hivScreeningDTO.getLastMenstrualPeriod(), hivScreeningDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getLastMenstrualPeriod(),
+                Constants.LAST_MENSTRUAL_PERIOD, observation.getComponent());
+        if (Objects.nonNull(hivScreeningDTO.getGestationalInWeeks())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.GESTATIONAL_IN_WEEKS,
+                    hivScreeningDTO.getGestationalInWeeks(), hivScreeningDTO.getEncounter().getPatientReference());
+            fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getGestationalInWeeks(),
+                    Constants.GESTATIONAL_IN_WEEKS, observation.getComponent());
+        }
     }
 
     /**
@@ -180,6 +205,10 @@ public class HIVServiceImpl implements HIVService {
                 hivScreeningDTO.getEntryPoint(), hivScreeningDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getEntryPoint(),
                 Constants.HIV_ENTRY_POINT, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHivSyphilisDuoTest(),
+                Constants.HIV_SYPHILLIS_DUO_TEST, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getEntryPoint(),
+                Constants.HBSAG_TEST, observation.getComponent());
     }
 
     /**
@@ -278,6 +307,217 @@ public class HIVServiceImpl implements HIVService {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, String> createHIVMedicalReview(HIVMedicalReviewDTO hivMedicalReviewDTO) {
+        fhirUtils.initiateCodesMap();
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        String encounterType = Constants.HIV_MEDICAL_REVIEW;
+        if (hivMedicalReviewDTO.getMedicalReviewType().equalsIgnoreCase(Constants.EMTCT_HIV_MEDICAL_REVIEW)) {
+            encounterType =  Constants.EMTCT_HIV_MEDICAL_REVIEW;
+            hivMedicalReviewDTO.getEncounter().setType(encounterType);
+        }
+        hivMedicalReviewDTO.getEncounter().setDiagnosisType(encounterType);
+        //Create Patient
+        patientService.setPatientReferenceInEncounterDetails(hivMedicalReviewDTO.getEncounter(), bundle);
+        String encounterId = patientService.createOrUpdateMedicalReviewEncounter(hivMedicalReviewDTO.getId(),
+                hivMedicalReviewDTO.getEncounter(), encounterType, null, bundle);
+        hivMedicalReviewDTO.setId(encounterId);
+        String urlSign = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL);
+        Observation observation = fhirAssessmentMapper.setObservation(hivMedicalReviewDTO.getEncounter(), Constants.HIV_MEDICAL_REVIEW, Constants.HIV_MEDICAL_REVIEW);
+        // Core Observations
+        createVitalObservations(bundle, hivMedicalReviewDTO, observation);
+        // Additional Signs and Exams
+        addPresentingComplaints(hivMedicalReviewDTO, bundle);
+        addSystemicExaminations(hivMedicalReviewDTO, bundle);
+        addObstetricExaminations(hivMedicalReviewDTO, bundle);
+        addComorbidities(hivMedicalReviewDTO, bundle);
+        recordHivStatusObservation(hivMedicalReviewDTO, observation);
+        recordOpportunisticInfectionObservation(hivMedicalReviewDTO, bundle);
+
+        fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
+                observation, bundle, hivMedicalReviewDTO.getEncounter().getProvenance());
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+                restApiUtil.constructRequestEntity(bundle));
+        if (Objects.isNull(responseEntity.getBody())) {
+            throw new Validation(1006);
+        }
+        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        Map<String, String> responseMap = new HashMap<>();
+        responseMap.put(Constants.KEY_ENCOUNTER_ID, Objects.nonNull(response.get(String.valueOf(ResourceType.Encounter)))
+                && !response.get(String.valueOf(ResourceType.Encounter)).isEmpty()
+                ? response.get(String.valueOf(ResourceType.Encounter)).getFirst()
+                : fhirUtils.getIdFromReference(hivMedicalReviewDTO.getId()));
+        responseMap.put(Constants.KEY_PATIENT_REFERENCE,
+                Objects.nonNull(response.get(Constants.FHIR_RESOURCE_PATIENT)) &&
+                        !response.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
+                        response.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
+                        fhirUtils.getIdFromReference(hivMedicalReviewDTO.getEncounter().getPatientReference()));
+        return responseMap;
+    }
+
+
+    /**
+     * This method is used to save vital observation of HIV.
+     *
+     * @param bundle The Bundle object containing the observation details
+     * @param hivMedicalReviewDTO The HIVMedicalReviewDTO object containing the medical review details
+     * @param observation The Observation object
+     */
+    private void createVitalObservations(Bundle bundle, HIVMedicalReviewDTO hivMedicalReviewDTO, Observation observation) {
+        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.HIV_FLOW_TYPE,
+                hivMedicalReviewDTO.getEncounter().getType(), hivMedicalReviewDTO.getEncounter().getPatientReference()); // IMR or CMR
+
+        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ART_CODE,
+                hivMedicalReviewDTO.getArtCode(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getArtCode(),
+                Constants.ART_CODE, observation.getComponent());
+
+        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.IS_HIV_TESTED_POSITIVE,
+                hivMedicalReviewDTO.getIsHivTestedPositive(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getIsHivTestedPositive(),
+                Constants.IS_HIV_TESTED_POSITIVE, observation.getComponent());
+
+        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.WEIGHT,
+                hivMedicalReviewDTO.getWeight(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getWeight(),
+                Constants.WEIGHT, observation.getComponent(), Constants.KG);
+
+        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.WHO_CLINICAL_STAGE,
+                hivMedicalReviewDTO.getClinicalStage(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getClinicalStage(),
+                Constants.WHO_CLINICAL_STAGE, observation.getComponent());
+    }
+
+    /**
+     * This method is used to add Presenting Complaints in Observation resource.
+     *
+     * @param dto The HIVMedicalReviewDTO object containing the presenting complaints details
+     * @param bundle The Bundle object to which the observation will be added
+     */
+    private void addPresentingComplaints(HIVMedicalReviewDTO dto, Bundle bundle) {
+        Observation obs = fhirAssessmentMapper.createSignsObservation(dto.getPresentingComplaints(), dto.getEncounter(), Constants.PRESENTING_COMPLAINTS, null);
+        if (Objects.nonNull(obs)) {
+            fhirAssessmentMapper.addObservationToBundle(obs, bundle, dto.getEncounter().getProvenance());
+        }
+    }
+
+    /**
+     * This method is used to add Systemic Examinations in Observation resource.
+     *
+     * @param dto The HIVMedicalReviewDTO object containing the systemic examinations details
+     * @param bundle The Bundle object to which the observation will be added
+     */
+    private void addSystemicExaminations(HIVMedicalReviewDTO dto, Bundle bundle) {
+        if (Objects.isNull(dto.getSystemicExaminations()))
+            return;
+        Observation obs = fhirAssessmentMapper.setObservation(dto.getEncounter(), Constants.SYSTEMIC_EXAMINATIONS, Constants.SYSTEMIC_EXAMINATIONS);
+        dto.getSystemicExaminations().forEach((k, v) -> fhirAssessmentMapper.createObservationComponent(v, k, obs.getComponent()));
+        fhirAssessmentMapper.addObservationToBundle(obs, bundle, dto.getEncounter().getProvenance());
+    }
+
+    /**
+     * This method is used to add Obstetric Examinations in Observation resource.
+     *
+     * @param dto The HIVMedicalReviewDTO object containing the obstetric examinations details
+     * @param bundle The Bundle object to which the observation will be added
+     */
+    private void addObstetricExaminations(HIVMedicalReviewDTO dto, Bundle bundle) {
+        if (Objects.isNull(dto.getObstetricExaminations()))
+            return;
+        Observation obs = fhirAssessmentMapper.setObservation(dto.getEncounter(), Constants.OBSTETRIC_EXAMINATION, Constants.OBSTETRIC_EXAMINATION);
+        dto.getObstetricExaminations().forEach((k, v) -> fhirAssessmentMapper.createObservationComponent(v, k, obs.getComponent()));
+        if (Objects.nonNull(dto.getObstetricExaminationNotes())) {
+            obs.addNote(new Annotation().setText(dto.getObstetricExaminationNotes()));
+        }
+        fhirAssessmentMapper.addObservationToBundle(obs, bundle, dto.getEncounter().getProvenance());
+    }
+
+    /**
+     * This method is used to add Comorbidities in Observation resource.
+     *
+     * @param dto The HIVMedicalReviewDTO object containing the comorbidities details
+     * @param bundle The Bundle object to which the observation will be added
+     */
+    private void addComorbidities(HIVMedicalReviewDTO dto, Bundle bundle) {
+        Observation obs = fhirAssessmentMapper.createSignsObservation(dto.getComorbiditiesCoinfections(), dto.getEncounter(), Constants.COMORBIDITIES_COINFECTIONS, null);
+        if (obs != null) {
+            fhirAssessmentMapper.addObservationToBundle(obs, bundle, dto.getEncounter().getProvenance());
+        }
+    }
+
+
+    /**
+     * <p>
+     *     This method is used to record the HIV Status Observation
+     * </p>
+     * @param observation The Observation object to extract signs from
+     * @param hivMedicalReviewDTO The HIVMedicalReviewDTO object containing the HIV status details
+     * @return A list of signs extracted from the observation
+     */
+    private void recordHivStatusObservation(HIVMedicalReviewDTO hivMedicalReviewDTO, Observation observation) {
+        HIVStatusDTO hivStatusDTO = hivMedicalReviewDTO.getHivStatusDTO();
+        fhirAssessmentMapper.createObservationComponent(hivStatusDTO.getPreganancyBreastfeedStatus(),
+                Constants.PREGANANCY_BREAST_FEED_STATUS, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivStatusDTO.getAhdStatus(), Constants.AHD_STATUS,
+                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivStatusDTO.getDsdStatus(), Constants.DSD_STATUS,
+                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivStatusDTO.getModel(), Constants.MODEL,
+                observation.getComponent());
+    }
+
+    /**
+     * <p>
+     * This method is used to record the Opportunistic Infection Observation
+     * </p>
+     *
+     * @param hivMedicalReviewDTO The HIVMedicalReviewDTO object containing the HIV status details
+     * @param bundle The Bundle object to which the observation will be added
+     */
+    private void recordOpportunisticInfectionObservation(HIVMedicalReviewDTO hivMedicalReviewDTO, Bundle bundle) {
+        EncounterDetailsDTO encounterDetailsDTO = hivMedicalReviewDTO.getEncounter();
+        OpportunisticInfectionsDTO opportunisticInfectionsDTO = hivMedicalReviewDTO.getOpportunisticInfectionsDTO();
+        OpportunisticInfectionsDTO.DatePeriod tbPreventiveDateRange = opportunisticInfectionsDTO.getTbPreventiveDateRange();
+        if (Objects.nonNull(tbPreventiveDateRange)) {
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.TB_PREVENTIVE_TREATMENT,
+                    tbPreventiveDateRange.getStartDate(), tbPreventiveDateRange.getEndDate(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+            Observation tbPreventiveComponent = fhirAssessmentMapper.createOpportunisticInfectionComponent(tbPreventiveDateRange.getStartDate(), tbPreventiveDateRange.getEndDate(), encounterDetailsDTO,
+                    Constants.TB_PREVENTIVE_TREATMENT);
+            fhirAssessmentMapper.addObservationToBundle(tbPreventiveComponent, bundle, hivMedicalReviewDTO.getEncounter().getProvenance());
+        }
+        OpportunisticInfectionsDTO.DatePeriod cotrimoxazoleDateRange = opportunisticInfectionsDTO.getCotrimoxazoleDateRange();
+        if (Objects.nonNull(cotrimoxazoleDateRange)) {
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.COTRIMOXAZOLE,
+                    tbPreventiveDateRange.getStartDate(), tbPreventiveDateRange.getEndDate(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+            Observation cotrimoxazoleComponent = fhirAssessmentMapper.createOpportunisticInfectionComponent(cotrimoxazoleDateRange.getStartDate(),
+                    cotrimoxazoleDateRange.getEndDate(), encounterDetailsDTO, Constants.COTRIMOXAZOLE);
+            fhirAssessmentMapper.addObservationToBundle(cotrimoxazoleComponent, bundle, hivMedicalReviewDTO.getEncounter().getProvenance());
+        }
+        OpportunisticInfectionsDTO.DatePeriod tbTreatmentDateRange = opportunisticInfectionsDTO.getTbTreatmentDateRange();
+        if (Objects.nonNull(tbTreatmentDateRange)) {
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.TB_TREATMENT,
+                    tbPreventiveDateRange.getStartDate(), tbPreventiveDateRange.getEndDate(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+            Observation tbTreatMentComponent = fhirAssessmentMapper.createOpportunisticInfectionComponent(tbTreatmentDateRange.getStartDate(),
+                    tbTreatmentDateRange.getEndDate(), encounterDetailsDTO, Constants.TB_TREATMENT);
+            fhirAssessmentMapper.addObservationToBundle(tbTreatMentComponent, bundle, hivMedicalReviewDTO.getEncounter().getProvenance());
+
+        }
+        OpportunisticInfectionsDTO.DatePeriod cryptococcalMeningitisDateRange = opportunisticInfectionsDTO.getCryptococcalMeningitisDateRange();
+        if (Objects.nonNull(cryptococcalMeningitisDateRange)) {
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.CRYPTOCOCCAL_MENINGITIS,
+                    tbPreventiveDateRange.getStartDate(), tbPreventiveDateRange.getEndDate(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+            Observation cryptococalMeningitisComponent = fhirAssessmentMapper.createOpportunisticInfectionComponent(cryptococcalMeningitisDateRange.getStartDate(),
+                    cryptococcalMeningitisDateRange.getEndDate(), encounterDetailsDTO, Constants.CRYPTOCOCCAL_MENINGITIS);
+            fhirAssessmentMapper.addObservationToBundle(cryptococalMeningitisComponent, bundle, hivMedicalReviewDTO.getEncounter().getProvenance());
+        }
+
+    }
+
+
+    /**
      * <p>
      *     This method is used to get the Opportunistic Infections date range.
      * </p>
@@ -334,6 +574,9 @@ public class HIVServiceImpl implements HIVService {
                     break;
                 case Constants.HIV_A3_TEST_RESULT:
                     hivScreeningSummaryDTO.setA3TestResult(component.getValueCodeableConcept().getText());
+                    break;
+                case Constants.HIV_SYPHILLIS_DUO_TEST:
+                    hivScreeningSummaryDTO.setHivSyphilisDuoTest(component.getValueCodeableConcept().getText());
                     break;
                 default:
                     break;

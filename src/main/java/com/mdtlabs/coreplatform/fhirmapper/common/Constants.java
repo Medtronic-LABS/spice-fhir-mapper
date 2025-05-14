@@ -96,7 +96,16 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HIV_A2_TEST_RESULT = "hivA2TestResult";
     public static final String HIV_A3_TEST_RESULT = "hivA3TestResult";
     public static final String HIV_ENTRY_POINT = "hivEntryPoint";
+    public static final String OTHER_POPULATION_TYPE="otherPopulationType";
+    public static final String HIV_SYPHILLIS_DUO_TEST = "hivSyphilisDuoTest";
+    public static final String HBSAG_TEST = "hbsAGTest";
+    public static final String EXPECTED_DATE_OF_DELIVERY = "expectedDateOfDelivery";
+
+    public static final String HIV_MEDICAL_SCREENING = "HIV_MEDICAL_SCREENING";
+    public static final String EMTCT_HIV_MEDICAL_SCREENING = "EMTCT_HIV_MEDICAL_SCREENING";
     public static final String HIV_MEDICAL_REVIEW = "HIV_MEDICAL_REVIEW";
+    public static final String EMTCT_HIV_MEDICAL_REVIEW = "EMTCT_HIV_MEDICAL_REVIEW";
+
     public static final String WHO_CLINICAL_STAGE = "whoClinicalStage";
     public static final String CONFIRM_DIAGNOSIS = "confirmDiagnosis";
     public static final String COMORBIDITIES_COINFECTIONS = "comorbiditiesCoinfections";
@@ -114,10 +123,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CD4_PERCENTAGE = "cd4Percentage";
     public static final String HIV_SCREENING_DETAILS = "HIV_SCREENING_DETAILS";
     public static final String IS_HIV_TESTED_POSITIVE = "IS_HIV_TESTED_POSITIVE";
-    public static final String IS_HIV_IMR_FLOW = "IS_HIV_IMR_FLOW";
     public static final String VIRAL_LOAD_TEST = "viral load Test";
     public static final String SP_CVD_RISK = "cvd-risk";
     public static final String EMTCT_VISIT_STATUS = "emtctVisitStatus";
+    public static final String HIV_FLOW_TYPE = "hivFlowType";
+    public static final String HIV_IMR = "hivImr";
+    public static final String HIV_CMR = "hivCmr";
+    public static final String ART_CODE = "artCode";
 
     //nutritional Status
     public static final String NUTRITIONAL_STATUS = "nutritionalStatus";

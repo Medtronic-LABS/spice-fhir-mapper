@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.hiv.service;
 import java.util.List;
 import java.util.Map;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
@@ -65,5 +66,17 @@ public interface HIVService {
      * @return The details of the specified opportunistic infections as a {@link OpportunisticInfectionsDTO} object.
      */
     OpportunisticInfectionsDTO getOpportunisticInfections(RequestDTO requestDTO);
+
+    /**
+     * Creates a new HIV medical review.
+     * <p>
+     * This method accepts a {@link HIVMedicalReviewDTO} object and returns a map containing the details of the created medical review.
+     * </p>
+     *
+     * @param hivMedicalReviewDTO The HIV medical review details as a {@link HIVMedicalReviewDTO} object.
+     * @return A map containing the details of the created medical review.
+     */
+    Map<String,String> createHIVMedicalReview(HIVMedicalReviewDTO hivMedicalReviewDTO);
+
 
 }

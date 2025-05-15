@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 
@@ -195,4 +197,14 @@ public class HouseholdController {
         return householdService.getHouseHoldByMemberIds(memberIds);
     }
 
+    /**
+     * This method used to get a members of household .
+     * 
+     * @param requestDTO A RequestDTO object contains household id.
+     * @return List<PatientDTO> A list of PatientDto.
+     */
+    @PostMapping("/household/patient/list")
+    public List<PatientDTO> getMemberIdByHousehold(@RequestBody RequestDTO requestDTO) {
+        return householdService.getMemberIdByHousehold(requestDTO);
+    }
 }

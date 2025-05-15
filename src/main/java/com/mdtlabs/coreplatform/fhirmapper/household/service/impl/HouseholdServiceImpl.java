@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.Identifier;
@@ -35,9 +37,11 @@ import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdReferenceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -967,5 +971,42 @@ public class HouseholdServiceImpl implements HouseholdService {
         member.setSignature(request.getSignature());
         member.setProvenance(request.getProvenance());
         return updateHouseholdMember(member);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<PatientDTO> getMemberIdByHousehold(RequestDTO requestDTO) {
+        Bundle groupBundle = getHouseholdByIds(List.of(requestDTO.getId()));
+
+        if (Objects.isNull(groupBundle) || !groupBundle.hasEntry()) {
+            return null;
+        }
+
+        return groupBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Group.class::isInstance)
+                .map(Group.class::cast)
+                .flatMap(group -> group.getCharacteristic().stream()
+                        .filter(characteristic -> characteristic.hasCode()
+                                && characteristic.getCode().hasText()
+                                && characteristic.getCode().getCoding().stream()
+                                .anyMatch(coding -> coding.getSystem().equals(FhirIdentifierConstants.RELATIONSHIP_SYSTEM_URL)))
+                        .map(characteristic -> {
+                            PatientDTO dto = new PatientDTO();
+                            // Set patientId from code text
+                            dto.setPatientId(characteristic.getCode().getText());
+
+                            // Set memberId from reference
+                            if (characteristic.hasValueReference() && characteristic.getValueReference().hasReference()) {
+                                String[] parts = characteristic.getValueReference().getReference().split(Constants.FORWARD_SLASH);
+                                if (parts.length > 1) {
+                                    dto.setMemberId(parts[1]);
+                                }
+                            }
+                            return dto;
+                        }))
+                .collect(Collectors.toList());
     }
 }

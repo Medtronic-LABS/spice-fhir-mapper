@@ -2,11 +2,13 @@ package com.mdtlabs.coreplatform.fhirmapper.household.service;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import org.hl7.fhir.r4.model.RelatedPerson;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
 /**
@@ -160,4 +162,12 @@ public interface HouseholdService {
      * @return The list of HouseholdMemberDTO object corresponding to the given ID.
      */
     List<HouseholdMemberDTO> getHouseHoldByMemberIds(List<String> memberIds);
+
+    /**
+     * This method used to get the members of household.
+     * 
+     * @param requestDTO A RequestDTO object
+     * @return List<PatientDTO> list of PatientDTO Object is being returned.
+     */
+    List<PatientDTO> getMemberIdByHousehold(RequestDTO requestDTO);
 }

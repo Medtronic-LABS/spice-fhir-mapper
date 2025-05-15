@@ -21,8 +21,6 @@ public class GeneralMedicalReviewSummaryDTO {
 
     private String memberId;
 
-    private String householdId;
-
     private String patientId;
 
     private String encounterType;
@@ -48,6 +46,12 @@ public class GeneralMedicalReviewSummaryDTO {
     private String tbConfirmationStatus;
 
     private String previousTbStatus;
+    
+    private String householdId;
+
+    private String villageId;
+
+    private Boolean isTBPatient;
 
     public EncounterDetailsDTO getEncounter() {
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();

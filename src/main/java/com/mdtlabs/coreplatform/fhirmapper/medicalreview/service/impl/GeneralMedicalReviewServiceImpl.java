@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
-import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Money;
@@ -346,49 +345,145 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     }
 
     /**
-     * Process Referral Tickets for medicalReview
+     * Processes referral tickets during the medical review process.
      *
-     * @param summaryDTO Summary Details
-     * @param bundle     Bundle Object
+     * @param summaryDTO Summary details for the general medical review.
+     * @param bundle     FHIR bundle used to collect related FHIR resources.
      */
     private void processReferralTickets(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle) {
-        boolean labourDelivery = Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW.equals(
-                summaryDTO.getEncounterType());
-        String visitIdentifierValue = null;
+        boolean labourDelivery = Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW.equals(summaryDTO.getEncounterType());
+        String encounterVillageId = null;
+
+        // Step 1: Update encounter status and referral ticket if patient status is present
         if (!Objects.isNull(summaryDTO.getPatientStatus())) {
-            Encounter encounter = fhirAssessmentMapper.updateEncounterStatusDetails(summaryDTO.getId(),
-                    summaryDTO.getProvenance(),
-                    summaryDTO.getPatientStatus(), bundle);
-            summaryDTO.setPatientStatus(labourDelivery ? Constants.RECOVERED : summaryDTO.getPatientStatus());
-            if (!Objects.isNull(encounter)) {
-                visitIdentifierValue = encounter.getIdentifier().stream()
-                        .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
-                        .map(Identifier::getValue).findFirst().orElse(null);
-            }
-            String category = null;
-            if (Constants.ICCM.equals(summaryDTO.getCategory()) || Constants.RMNCH.equals(summaryDTO.getCategory())) {
-                category = StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA, Constants.CHILDHOOD_VISIT);
-            } else if (Constants.TB.equals(summaryDTO.getCategory())) {
-                category = StringUtil.concatString(Constants.TB);
-            } else if (Constants.HIV.equals(summaryDTO.getCategory())) {
-                category = StringUtil.concatString(Constants.HIV);
-            }
-            if (Objects.nonNull(category)) {
-                RequestDTO requestDTO = getRequestDto(summaryDTO, category, Boolean.FALSE);
-                patientService.updateReferralTicketByMemberId(requestDTO, bundle);
-            }
+            encounterVillageId = handlePatientStatusAndUpdateTicket(summaryDTO, bundle, labourDelivery);
         }
+
+        // Step 2: Create referral ticket for labour/delivery recovery
         if (labourDelivery) {
-            ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, Constants.RMNCH_VISIT,
-                    Constants.PNC_VISIT, Constants.MEDICAL_REVIEW);
-            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
-        } else if (summaryDTO.getCategory().equals(Constants.RMNCH)) {
-            processRMNCHTicket(summaryDTO, bundle, visitIdentifierValue);
-        } else if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
-            ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(summaryDTO, summaryDTO.getCategory(),
-                    Constants.MEDICAL_REVIEW, Constants.MEDICAL_REVIEW);
-            patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+            createPNCReferralTicket(summaryDTO, bundle);
         }
+
+        // Step 3: Handle RMNCH-specific logic
+        else if (Constants.RMNCH.equals(summaryDTO.getCategory())) {
+            processRMNCHTicket(summaryDTO, bundle, encounterVillageId);
+        }
+
+        // Step 4: Create general medical review referral if next visit is scheduled
+        else if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
+            createNextVisitReferralTicket(summaryDTO, bundle);
+        }
+    }
+
+    /**
+     * Updates encounter status, adjusts patient status if labour-related,
+     * extracts visit identifier, and closes any open referral tickets.
+     *
+     * @param summaryDTO      Review summary object.
+     * @param bundle          FHIR bundle to append changes.
+     * @param labourDelivery  Indicates if the visit was for labour and delivery.
+     * @return Extracted visit identifier value if found, else null.
+     */
+    private String handlePatientStatusAndUpdateTicket(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle, boolean labourDelivery) {
+        Encounter encounter = fhirAssessmentMapper.updateEncounterStatusDetails(
+                summaryDTO.getId(),
+                summaryDTO.getProvenance(),
+                summaryDTO.getPatientStatus(),
+                bundle
+        );
+
+        // Set patient status to RECOVERED for labour and delivery
+        if (labourDelivery) {
+            summaryDTO.setPatientStatus(Constants.RECOVERED);
+        }
+
+        // Extract village identifier from the encounter if available
+        String encounterVillageId = null;
+        if (!Objects.isNull(encounter)) {
+            encounterVillageId = encounter.getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
+                    .map(Identifier::getValue)
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        // Resolve appropriate category string
+        String category = resolveReferralCategory(summaryDTO.getCategory());
+
+        // Close open referral tickets if category exists
+        if (!Objects.isNull(category)) {
+            RequestDTO requestDTO = getRequestDto(summaryDTO, category, false);
+            patientService.updateReferralTicketByMemberId(requestDTO, bundle);
+        }
+
+        return encounterVillageId;
+    }
+
+    /**
+     * Maps the given summary category to a combined referral ticket category string.
+     *
+     * @param category Raw category string from summaryDTO.
+     * @return Normalized category string for referral ticket, or null if not mapped.
+     */
+    private String resolveReferralCategory(String category) {
+        if (Objects.isNull(category)) {
+            return null;
+        }
+
+        String referralCategory;
+        switch (category) {
+            case Constants.ICCM:
+            case Constants.RMNCH:
+                referralCategory = StringUtil.concatString(
+                        Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA, Constants.CHILDHOOD_VISIT
+                );
+                break;
+            case Constants.TB:
+                referralCategory = StringUtil.concatString(Constants.TB);
+                break;
+            case Constants.HIV:
+                referralCategory = StringUtil.concatString(Constants.HIV);
+                break;
+            case Constants.FAMILY_PLANNING_REVIEW:
+                referralCategory = StringUtil.concatString(Constants.FAMILY_PLANNING);
+                break;
+            default:
+                referralCategory = null;
+        }
+
+        return referralCategory;
+    }
+
+    /**
+     * Creates a referral ticket for Postnatal Care (PNC) following labour and delivery.
+     *
+     * @param summaryDTO Summary of the medical review.
+     * @param bundle     FHIR bundle to append the referral resource.
+     */
+    private void createPNCReferralTicket(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle) {
+        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
+                summaryDTO,
+                Constants.RMNCH_VISIT,
+                Constants.PNC_VISIT,
+                Constants.MEDICAL_REVIEW
+        );
+        patientService.createReferralTicket(referralDetailsDTO, bundle, false, true, null);
+    }
+
+    /**
+     * Creates a referral ticket for the next scheduled visit if provided.
+     *
+     * @param summaryDTO Summary of the medical review.
+     * @param bundle     FHIR bundle to append the referral resource.
+     */
+    private void createNextVisitReferralTicket(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle) {
+        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
+                summaryDTO,
+                summaryDTO.getCategory(),
+                Constants.MEDICAL_REVIEW,
+                Constants.MEDICAL_REVIEW
+        );
+        patientService.createReferralTicket(referralDetailsDTO, bundle, false, true, null);
     }
 
     /**

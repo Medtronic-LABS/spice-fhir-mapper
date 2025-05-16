@@ -1213,6 +1213,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CONDOMS = "condoms";
     public static final String EMERGENCY_CONTRACEPTIVE = "emergencyContraceptive";
     public static final String PERMANENT_METHOD = "permanentMethod";
+    public static final String FAMILY_PLANNING_REVIEW = "FAMILY_PLANNING_REVIEW";
 
     private Constants() {
 

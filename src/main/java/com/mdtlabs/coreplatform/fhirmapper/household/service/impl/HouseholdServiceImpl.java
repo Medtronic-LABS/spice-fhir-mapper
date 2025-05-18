@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Device;
@@ -983,8 +984,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         if (Objects.isNull(groupBundle) || !groupBundle.hasEntry()) {
             return null;
         }
-
-        return groupBundle.getEntry().stream()
+        List<PatientDTO> patientDTOS =  groupBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Group.class::isInstance)
                 .map(Group.class::cast)
@@ -995,6 +995,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                                 .anyMatch(coding -> coding.getSystem().equals(FhirIdentifierConstants.RELATIONSHIP_SYSTEM_URL)))
                         .map(characteristic -> {
                             PatientDTO dto = new PatientDTO();
+
                             // Set patientId from code text
                             dto.setPatientId(characteristic.getCode().getText());
 
@@ -1008,5 +1009,29 @@ public class HouseholdServiceImpl implements HouseholdService {
                             return dto;
                         }))
                 .collect(Collectors.toList());
+
+        Bundle patientBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_MEMBER_ID, String.join(Constants.COMMA, patientDTOS.stream().map(PatientDTO::getMemberId).toList())));
+        Map<String, Patient> patientResourceMap = new HashMap<>();
+        patientBundle.getEntry().forEach(bundleEntryComponent -> {
+            Patient patient = (Patient) bundleEntryComponent.getResource();
+            patient.getLink().forEach(link -> {
+                if (Objects.nonNull(link.getOther()) && StringUtils.isNotBlank(link.getOther().getReference())) {
+                    if (link.getOther().getReference().contains(ResourceType.RelatedPerson.name())) {
+                        patientResourceMap.put(link.getOther().getReference().split("/")[1], patient);
+                    }
+                }
+            });
+        });
+
+        patientDTOS.forEach(patientDTO -> {
+            if (!Objects.isNull(patientResourceMap.get(patientDTO.getMemberId()))) {
+                patientResourceMap.get(patientDTO.getMemberId()).getIdentifier().forEach(identifier -> {
+                    if (identifier.getSystem().contains(FhirIdentifierConstants.TB_CONFIRM_PATIENT)) {
+                        patientDTO.setTbConfirmationStatus(identifier.getValue());
+                    }
+                });
+            }
+        });
+        return patientDTOS;
     }
 }

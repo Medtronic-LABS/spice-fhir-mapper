@@ -29,4 +29,8 @@ public class HIVScreeningSummaryDTO {
 
     private String hivSyphilisDuoTest;
 
+    private String hbsAGTest;
+
+    private List<DiagnosisDTO.DiseaseDTO> diagnoses;
+
 }

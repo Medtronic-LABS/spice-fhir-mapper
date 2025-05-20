@@ -797,4 +797,18 @@ public class MedicalReviewController {
     public FamilyPlanningContraceptiveDTO getFamilyPlanningDetails(@RequestBody FamilyPlanningContraceptiveDTO requestDTO) {
         return familyPlanningMedicalReviewService.getFamilyPlanningDetails(requestDTO);
     }
+
+    /**
+     * <p>
+     *     Method used to create the emtct visit status of patient.
+     * </p>
+     *
+     * @param observationDTO - Request params to create data.
+     * @return ObservationDTO - Returns the created observation.
+     */
+    @PostMapping("/emtct-visit/create")
+    public ObservationDTO createEmtctVisitStatus(@RequestBody ObservationDTO observationDTO) {
+        observationDTO.setType(Constants.EMTCT_VISIT_STATUS);
+        return medicalReviewANCService.createValueObservation(observationDTO);
+    }
 }

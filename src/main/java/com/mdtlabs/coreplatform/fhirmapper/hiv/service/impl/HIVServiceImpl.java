@@ -660,6 +660,9 @@ public class HIVServiceImpl implements HIVService {
                 case Constants.HIV_SYPHILLIS_DUO_TEST:
                     hivScreeningSummaryDTO.setHivSyphilisDuoTest(component.getValueCodeableConcept().getText());
                     break;
+                case Constants.HBSAG_TEST:
+                    hivScreeningSummaryDTO.setHbsAGTest(component.getValueCodeableConcept().getText());
+                    break;
                 default:
                     break;
             }

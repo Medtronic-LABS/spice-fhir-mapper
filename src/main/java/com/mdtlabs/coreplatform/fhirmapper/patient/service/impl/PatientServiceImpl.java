@@ -484,9 +484,6 @@ public class PatientServiceImpl implements PatientService {
                 .forEach(observation -> {
                     String observationCode = observation.getCode().getText();
                     switch (observationCode) {
-                        case Constants.IS_HIV_TESTED_POSITIVE:
-                            patientDetailsDTO.setHivTestedPositive(observation.getValueBooleanType().getValue());
-                            break;
                         case Constants.HIV_FLOW_TYPE:
                             patientDetailsDTO.setHivIMRCompleted(Boolean.TRUE);
                             break;
@@ -496,8 +493,16 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.HIV_POPULATION_TYPE:
                             patientDetailsDTO.setPopulationTypes(CommonUtil.getListOfStringValues(observation.getValueStringType().getValue()));
                             break;
-                        case Constants.HIV_ENTRY_POINT:
+                        case Constants.EMTCT_HIV_ENTRY_POINT:
                             patientDetailsDTO.setEntryPoint(observation.getValueStringType().getValue());
+                            break;
+                        case Constants.ANC_REG_NUMBER:
+                            patientDetailsDTO.setAncRegNumber(observation.getValueIntegerType().getValue());
+                            break;
+                        case Constants.EMTCT_ENROLL_DATE:
+                            patientDetailsDTO.setEmtctEnrollDate(observation.getValueDateTimeType().getValue());
+                            break;
+                        default:
                             break;
                     }
                     if (Objects.nonNull(observation.getSubject())) {
@@ -699,7 +704,7 @@ public class PatientServiceImpl implements PatientService {
      * @param showDiedStatus show died status
      * @return patient status list
      */
-    public List<Map<String, String>> getSummaryStatus(Patient patient, Boolean showPregnant, Boolean showDiedStatus) {
+    public List<Map<String, String>> getSummaryStatus(Patient patient, Boolean showPregnant, Boolean showDiedStatus,Boolean showRecovered) {
         List<Map<String, String>> statusList = new ArrayList<>();
         String onTreatmentDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.ON_TREATMENT.toLowerCase());
         String recoveredDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RECOVERED.toLowerCase());
@@ -732,10 +737,12 @@ public class PatientServiceImpl implements PatientService {
                 Objects.isNull(pregnancyStatus) ? onTreatmentDisplayName :
                         StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
                                 onTreatmentDisplayName)));
-        statusList.add(Map.of(Constants.VALUE, Constants.RECOVERED, Constants.NAME,
-                Objects.isNull(pregnancyStatus) ? recoveredDisplayName :
-                        StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
-                                recoveredDisplayName)));
+        if (Boolean.TRUE.equals(showRecovered)) {
+            statusList.add(Map.of(Constants.VALUE, Constants.RECOVERED, Constants.NAME,
+                    Objects.isNull(pregnancyStatus) ? recoveredDisplayName :
+                            StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
+                                    recoveredDisplayName)));
+        }
         if (Boolean.TRUE.equals(showDiedStatus)) {
             statusList.add(Map.of(Constants.VALUE, Constants.DIED, Constants.NAME, Constants.DIED));
         }

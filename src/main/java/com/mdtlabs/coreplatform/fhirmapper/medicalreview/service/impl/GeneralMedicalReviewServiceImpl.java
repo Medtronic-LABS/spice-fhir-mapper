@@ -223,7 +223,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW));
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
-                generalMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, null));
+                generalMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, null, Boolean.TRUE));
             }
         });
         generalMedicalReviewDTO.setDiagnosis(diseases);
@@ -252,7 +252,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                             case Constants.WEIGHT:
                             case Constants.CD4:
                             case Constants.CD4_PERCENTAGE:
-                                responseMap.put(observation.getCode().getText(), observation.getValueQuantity().getValue().doubleValue());
+                                responseMap.put(observation.getCode().getText(),
+                                        StringUtil.concatString(String.valueOf(observation.getValueQuantity().getValue().doubleValue()),
+                                                Constants.EMPTY_SPACE,
+                                        observation.getValueQuantity().getUnit()));
                                 break;
                             case Constants.WHO_CLINICAL_STAGE:
                             case Constants.EMTCT_VISIT_STATUS:

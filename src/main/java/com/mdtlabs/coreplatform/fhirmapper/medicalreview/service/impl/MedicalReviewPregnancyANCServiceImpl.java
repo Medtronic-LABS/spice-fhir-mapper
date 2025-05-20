@@ -449,7 +449,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                         Constants.ANC));
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
-                medicalReviewPregnancySummaryDetailsDTO.setSummaryStatus(patientService.getSummaryStatus(patient, Boolean.TRUE, null));
+                medicalReviewPregnancySummaryDetailsDTO.setSummaryStatus(patientService.getSummaryStatus(patient, Boolean.TRUE, null,Boolean.TRUE));
             }
         });
         medicalReviewPregnancySummaryDetailsDTO.setHeight(getHeight(patientReference));

@@ -521,7 +521,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         Constants.PNC_MOTHER_MEDICAL_REVIEW));
             } else if (ResourceType.Patient.equals(entry.getResource().getResourceType())) {
                 Patient patient = (Patient) entry.getResource();
-                pncMotherMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, null));
+                pncMotherMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, null,Boolean.TRUE));
             }
         });
         pncMotherMedicalReviewDTO.setDiagnosis(diseases);

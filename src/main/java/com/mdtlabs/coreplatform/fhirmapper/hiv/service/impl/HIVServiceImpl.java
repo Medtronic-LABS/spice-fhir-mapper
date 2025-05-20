@@ -398,7 +398,7 @@ public class HIVServiceImpl implements HIVService {
                         Constants.HIV_MEDICAL_REVIEW));
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
-                hivMedicalReviewSummaryDTO.setSummaryStatus(patientService.getSummaryStatus(patient,null, Boolean.TRUE));
+                hivMedicalReviewSummaryDTO.setSummaryStatus(patientService.getSummaryStatus(patient,null, Boolean.TRUE,Boolean.TRUE));
             }
         });
         hivMedicalReviewSummaryDTO.setDiagnosis(diseases);
@@ -450,6 +450,11 @@ public class HIVServiceImpl implements HIVService {
                 hivMedicalReviewDTO.getArtCode(), hivMedicalReviewDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getArtCode(),
                 Constants.ART_CODE, observation.getComponent());
+
+        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ANC_REG_NUMBER,
+                hivMedicalReviewDTO.getAncRegNumber(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getAncRegNumber(),
+                Constants.ANC_REG_NUMBER, observation.getComponent());
 
         fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.IS_HIV_TESTED_POSITIVE,
                 Boolean.TRUE, hivMedicalReviewDTO.getEncounter().getPatientReference());

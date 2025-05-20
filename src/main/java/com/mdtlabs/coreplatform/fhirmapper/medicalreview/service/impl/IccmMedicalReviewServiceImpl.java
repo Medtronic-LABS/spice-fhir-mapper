@@ -655,7 +655,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
                         });
                     } else if (ResourceType.Patient.equals(resource.getResource().getResourceType())) {
                         Patient patient = (Patient) resource.getResource();
-                        response.setSummaryStatus(patientService.getSummaryStatus(patient, null, null));
+                        response.setSummaryStatus(patientService.getSummaryStatus(patient, null, null, Boolean.TRUE));
                     }
                 });
             }

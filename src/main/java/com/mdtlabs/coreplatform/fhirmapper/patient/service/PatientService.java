@@ -62,7 +62,7 @@ public interface PatientService {
      * @param showDiedStatus show died status
      * @return patient status list
      */
-    List<Map<String, String>> getSummaryStatus(Patient patient, Boolean showPregnant, Boolean showDiedStatus);
+    List<Map<String, String>> getSummaryStatus(Patient patient, Boolean showPregnant, Boolean showDiedStatus,Boolean showRecovered);
 
     /**
      * Update Patient Status by PatientId

@@ -96,6 +96,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HIV_A2_TEST_RESULT = "hivA2TestResult";
     public static final String HIV_A3_TEST_RESULT = "hivA3TestResult";
     public static final String HIV_ENTRY_POINT = "hivEntryPoint";
+    public static final String EMTCT_HIV_ENTRY_POINT = "emtctHIVEntryPoint";
     public static final String OTHER_POPULATION_TYPE="otherPopulationType";
     public static final String HIV_SYPHILLIS_DUO_TEST = "hivSyphilisDuoTest";
     public static final String HBSAG_TEST = "hbsAGTest";
@@ -105,6 +106,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String EMTCT_HIV_MEDICAL_SCREENING = "EMTCT_HIV_MEDICAL_SCREENING";
     public static final String HIV_MEDICAL_REVIEW = "HIV_MEDICAL_REVIEW";
     public static final String EMTCT_HIV_MEDICAL_REVIEW = "EMTCT_HIV_MEDICAL_REVIEW";
+    public static final String HIV_REVIEW = "HIV_REVIEW";
 
     public static final String WHO_CLINICAL_STAGE = "whoClinicalStage";
     public static final String CONFIRM_DIAGNOSIS = "confirmDiagnosis";
@@ -119,17 +121,22 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String TB_TREATMENT = "tbTreatment";
     public static final String CRYPTOCOCCAL_MENINGITIS = "cryptococcalMeningitis";
     public static final String CD4_DETAILS = "CD4_DETAILS";
-    public static final String CD4 = "cd4";
-    public static final String CD4_PERCENTAGE = "cd4Percentage";
+    public static final String CD4 = "CD4";
+    public static final String CD4_PERCENTAGE = "CD4 Percentage";
     public static final String HIV_SCREENING_DETAILS = "HIV_SCREENING_DETAILS";
     public static final String IS_HIV_TESTED_POSITIVE = "IS_HIV_TESTED_POSITIVE";
-    public static final String VIRAL_LOAD_TEST = "viral load Test";
     public static final String SP_CVD_RISK = "cvd-risk";
     public static final String EMTCT_VISIT_STATUS = "emtctVisitStatus";
     public static final String HIV_FLOW_TYPE = "hivFlowType";
     public static final String HIV_IMR = "hivImr";
     public static final String HIV_CMR = "hivCmr";
     public static final String ART_CODE = "artCode";
+    public static final String ANC_REG_NUMBER = "ancRegNumber";
+    public static final String EMTCT_ENROLL_DATE = "emtctEnrollDate";
+    public static final String VIRAL_LOAD = "Viral Load";
+    public static final String WEEK = "Week";
+    public static final String WEEKS = "Weeks";
+
 
     //nutritional Status
     public static final String NUTRITIONAL_STATUS = "nutritionalStatus";
@@ -545,17 +552,20 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CHILDHOOD_VISIT_NUMBER = "childhoodVisitNumber";
     public static final String NEONATE_DEATH_RECORDED_BY_PHU = "isNeonateDeathRecordedByPHU";
     public static final List<String> OBSERVATION_INTEGER_FIELDS = List.of(ANC_VISIT_NUMBER, PNC_VISIT_NUMBER,
-            CHILDHOOD_VISIT_NUMBER
-            , NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE);
+            CHILDHOOD_VISIT_NUMBER, NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW,
+            PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE, ANC_REG_NUMBER);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
-            , DATE_OF_DELIVERY, PNC_CREATED_DATE);
-    public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS);
+            , DATE_OF_DELIVERY, PNC_CREATED_DATE, EMTCT_ENROLL_DATE);
+    public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS,IS_HIV_TESTED_POSITIVE);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
-            PATIENT_TYPE,TB_PRESUMPTIVE_NO,HIV_ENTRY_POINT,SP_CVD_RISK,WHO_CLINICAL_STAGE,CONFIRM_DIAGNOSIS,GESTATIONAL_IN_WEEKS,EMTCT_VISIT_STATUS,ART_CODE);
-    public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT,COTRIMOXAZOLE,
-            TB_TREATMENT,CRYPTOCOCCAL_MENINGITIS);
+            PATIENT_TYPE,TB_PRESUMPTIVE_NO,HIV_ENTRY_POINT, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
+            EMTCT_VISIT_STATUS, ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_HIV_ENTRY_POINT);
+    public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
+            TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
 
     public static final int MAX_LIMIT = 99999;
+    public static final int MILLISECOND_TO_WEEKS=604800000;
+
 
     //Query Params
     public static final String OBSERVATION = "Observation";

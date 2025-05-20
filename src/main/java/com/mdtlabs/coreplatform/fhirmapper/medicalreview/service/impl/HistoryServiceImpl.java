@@ -14,8 +14,11 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.gclient.ICriterion;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FamilyPlanningContraceptiveDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
+import com.mdtlabs.coreplatform.fhirmapper.hiv.service.impl.HIVServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -101,12 +104,15 @@ public class HistoryServiceImpl implements HistoryService {
 
     private final FamilyPlanningMedicalReviewServiceImpl familyPlanningMedicalReviewService;
 
+    private final HIVServiceImpl hivService;
+
     public HistoryServiceImpl(ImmunisationService immunisationService, RestApiUtil restApiUtil,
                               NcdMedicalReviewService ncdMedicalReviewService, PatientService patientService,
                               LabourServiceImpl labourService, MedicalReviewPregnancyPNCService medicalReviewPregnancyPNCService,
                               MedicalReviewPregnancyANCService medicalReviewPregnancyANCService, IccmMedicalReviewService iccmMedicalReviewService,
                               GeneralMedicalReviewService generalMedicalReviewService, FhirUtils fhirUtils, TbMedicalReviewService tbMedicalReviewService,
-                              HouseholdService householdService, FamilyPlanningMedicalReviewServiceImpl familyPlanningMedicalReviewService) {
+                              HouseholdService householdService, FamilyPlanningMedicalReviewServiceImpl familyPlanningMedicalReviewService,
+                              HIVServiceImpl hivService) {
         this.immunisationService = immunisationService;
         this.restApiUtil = restApiUtil;
         this.ncdMedicalReviewService = ncdMedicalReviewService;
@@ -120,6 +126,7 @@ public class HistoryServiceImpl implements HistoryService {
         this.tbMedicalReviewService = tbMedicalReviewService;
         this.householdService = householdService;
         this.familyPlanningMedicalReviewService = familyPlanningMedicalReviewService;
+        this.hivService = hivService;
     }
 
     /**
@@ -240,7 +247,11 @@ public class HistoryServiceImpl implements HistoryService {
                             Constants.PNC_MOTHER_MEDICAL_REVIEW,
                             Constants.FHIR_RESOURCE_IMMUNIZATION,
                             Constants.TB_MEDICAL_REVIEW,
-                            Constants.FAMILY_PLANNING);
+                            Constants.FAMILY_PLANNING,
+                            Constants.EMTCT_HIV_MEDICAL_REVIEW,
+                            Constants.HIV_MEDICAL_REVIEW,
+                            Constants.HIV_MEDICAL_SCREENING,
+                            Constants.EMTCT_HIV_MEDICAL_SCREENING);
             return client.search()
                     .forResource(Encounter.class)
                     .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
@@ -399,6 +410,24 @@ public class HistoryServiceImpl implements HistoryService {
                 medicalReviewHistory.setReviewDetails(familyPlanningContraceptiveDTO);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
+            case Constants.HIV_MEDICAL_REVIEW:
+            case Constants.EMTCT_HIV_MEDICAL_REVIEW:
+                requestDTO.setPatientReference(requestDTO.getPatientReference());
+                requestDTO.setEncounterId(encounter.getIdPart());
+                HIVMedicalReviewSummaryDTO medicalReviewDetails = hivService.getMedicalReviewDetails(encounter.getIdPart(), requestDTO.getPatientReference());
+                medicalReviewHistory.setReviewDetails(medicalReviewDetails);
+                medicalReviewHistory.setType(identifier.getValue());
+                break;
+            case Constants.HIV_MEDICAL_SCREENING:
+            case Constants.EMTCT_HIV_MEDICAL_SCREENING:
+                RequestDTO hivRequestDto = new RequestDTO();
+                hivRequestDto.setPatientReference(requestDTO.getPatientReference());
+                hivRequestDto.setEncounterId(encounter.getIdPart());
+                HIVScreeningSummaryDTO hivScreeningSummaryDTO = hivService.screeningDetail(hivRequestDto);
+                medicalReviewHistory.setReviewDetails(hivScreeningSummaryDTO);
+                medicalReviewHistory.setType(identifier.getValue());
+                break;
+
         }
     }
 

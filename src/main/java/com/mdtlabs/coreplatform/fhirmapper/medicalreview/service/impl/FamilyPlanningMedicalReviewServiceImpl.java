@@ -167,55 +167,37 @@ public class FamilyPlanningMedicalReviewServiceImpl implements FamilyPlanningMed
      */
     private void addContraceptiveMethods(FamilyPlanningContraceptiveDTO.Contraceptive contraceptive,
                                          List<Observation.ObservationComponentComponent> components) {
-        addFamilyPlanningComponentIfPresent(
-                Objects.toString(contraceptive.getCombinedOralContraceptive(), contraceptive.getOtherCombinedOralContraceptive()),
-                Constants.COMBINED_ORAL_CONTRACEPTIVE,
-                components
-        );
-        addFamilyPlanningComponentIfPresent(
-                Objects.toString(contraceptive.getProgestinOnlyOrals(), contraceptive.getOtherProgestinOnlyOrals()),
-                Constants.PROGESTIN_ONLY_ORALS,
-                components
-        );
-        fhirAssessmentMapper.createObservationComponent(
-                contraceptive.getMicrolutQuantity() != null ? String.valueOf(contraceptive.getMicrolutQuantity()) : null,
-                Constants.MICROLUT_QUANTITY,
-                components
-        );
-        addFamilyPlanningComponentIfPresent(
-                Objects.toString(contraceptive.getInjectables(), contraceptive.getOtherInjectables()),
-                Constants.INJECTABLES,
-                components
-        );
-        fhirAssessmentMapper.createObservationComponent(
-                contraceptive.getIucd() != null ? String.join(",", contraceptive.getIucd()) : null,
-                Constants.IUCD,
-                components
-        );
-        addFamilyPlanningComponentIfPresent(
-                Objects.toString(contraceptive.getImplants(), contraceptive.getOtherImplants()),
-                Constants.IMPLANTS,
-                components
-        );
-        fhirAssessmentMapper.createObservationComponent(contraceptive.getCondoms(), Constants.CONDOMS, components);
-        fhirAssessmentMapper.createObservationComponent(contraceptive.getEmergencyContraceptive(), Constants.EMERGENCY_CONTRACEPTIVE, components);
-        addFamilyPlanningComponentIfPresent(
-                Objects.toString(contraceptive.getPermanentMethod(), contraceptive.getOtherPermanentMethod()),
-                Constants.PERMANENT_METHOD,
-                components
-        );
+        addFamilyPlanningComponentIfPresent(contraceptive.getCombinedOralContraceptive(), Constants.COMBINED_ORAL_CONTRACEPTIVE, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getOtherCombinedOralContraceptive(), Constants.OTHER_COMBINED_ORAL_CONTRACEPTIVE, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getProgestinOnlyOrals(), Constants.PROGESTIN_ONLY_ORALS, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getOtherProgestinOnlyOrals(), Constants.OTHER_PROGESTIN_ONLY_ORALS, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getMicrolutQuantity(), Constants.MICROLUT_QUANTITY, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getInjectables(), Constants.INJECTABLES, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getOtherInjectables(), Constants.OTHER_INJECTABLES, components);
+        if (!Objects.isNull(contraceptive.getIucd())) {
+            addFamilyPlanningComponentIfPresent(String.join(",", contraceptive.getIucd()), Constants.IUCD, components);
+        }
+        addFamilyPlanningComponentIfPresent(contraceptive.getImplants(), Constants.IMPLANTS, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getOtherImplants(), Constants.OTHER_IMPLANTS, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getCondoms(), Constants.CONDOMS, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getEmergencyContraceptive(), Constants.EMERGENCY_CONTRACEPTIVE, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getPermanentMethod(), Constants.PERMANENT_METHOD, components);
+        addFamilyPlanningComponentIfPresent(contraceptive.getOtherPermanentMethod(), Constants.OTHER_PERMANENT_METHOD, components);
     }
 
     /**
-     * Adds a contraceptive method component to the observation if the value is present.
+     * Adds an ObservationComponentComponent to the list if the given value is not null.
+     * Converts the value to a string before passing it to the FHIR mapper.
      *
-     * @param value     the string value of the method
-     * @param code      the constant code identifying the method
-     * @param components the list to which the component is added
+     * @param value      The value to be added as a component; can be any object.
+     *                   If null, no component is added.
+     * @param code       The code representing the type of observation component.
+     * @param components The list of ObservationComponentComponent to which the new component is added.
      */
-    private void addFamilyPlanningComponentIfPresent(String value, String code, List<Observation.ObservationComponentComponent> components) {
+    private void addFamilyPlanningComponentIfPresent(Object value, String code, List<Observation.ObservationComponentComponent> components) {
         if (!Objects.isNull(value)) {
-            fhirAssessmentMapper.createObservationComponent(value, code, components);
+            String stringValue = (value instanceof String) ? (String) value : String.valueOf(value);
+            fhirAssessmentMapper.createObservationComponent(stringValue, code, components);
         }
     }
 
@@ -294,6 +276,7 @@ public class FamilyPlanningMedicalReviewServiceImpl implements FamilyPlanningMed
                 case Constants.POST_PARTUM -> contraceptive.setPostPartum(fhirUtils.getText(valueText));
                 case Constants.COMBINED_ORAL_CONTRACEPTIVE -> contraceptive.setCombinedOralContraceptive(fhirUtils.getText(valueText));
                 case Constants.PROGESTIN_ONLY_ORALS -> contraceptive.setProgestinOnlyOrals(fhirUtils.getText(valueText));
+                case Constants.OTHER_PROGESTIN_ONLY_ORALS -> contraceptive.setOtherProgestinOnlyOrals(fhirUtils.getText(valueText));
                 case Constants.MICROLUT_QUANTITY -> {
                     if (!Objects.isNull(valueText)) {
                         contraceptive.setMicrolutQuantity(Integer.parseInt(fhirUtils.getText(valueText)));

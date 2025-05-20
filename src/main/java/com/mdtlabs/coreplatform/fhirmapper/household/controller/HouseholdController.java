@@ -203,7 +203,7 @@ public class HouseholdController {
      * @param requestDTO A RequestDTO object contains household id.
      * @return List<PatientDTO> A list of PatientDto.
      */
-    @PostMapping("/household/patient/list")
+    @PostMapping("/patient/list")
     public List<PatientDTO> getMemberIdByHousehold(@RequestBody RequestDTO requestDTO) {
         return householdService.getMemberIdByHousehold(requestDTO);
     }

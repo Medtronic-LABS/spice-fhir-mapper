@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
-import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -3870,31 +3869,12 @@ public class PatientServiceImpl implements PatientService {
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof RelatedPerson)
                 .map(resource -> (RelatedPerson) resource)
-                .forEach(relatedPerson->{
-                    SimpleDateFormat dateFormat = new SimpleDateFormat(Constants.DATE_FORMAT_YYYY_MM_DD);
-                    Date updatedate = relatedPerson.getIdentifier().stream()
-                            .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_DATE_SYSTEM_URL.equals(identifier.getSystem())).map(identifier -> {
-                                try {
-                                    return dateFormat.parse(identifier.getValue());
-                                } catch (ParseException e) {
-                                    throw new RuntimeException(e);
-                                }
-                            }).findFirst().orElse(null);
-                    long days = DateUtil.daysSincePast(updatedate);
-                    if (!status.equals(Constants.YES) || (days > Constants.SEVEN || Objects.isNull(updatedate))) {
-                        relatedPerson.getIdentifier().stream()
-                                .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL.equals(identifier.getSystem()))
-                                .findFirst().ifPresentOrElse(identifier -> identifier.setValue(status), () -> relatedPerson.addIdentifier()
-                                        .setSystem(FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL)
-                                        .setValue(status));
-                    }
-
+                .forEach(relatedPerson -> {
                     relatedPerson.getIdentifier().stream()
-                            .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_DATE_SYSTEM_URL.equals(identifier.getSystem()))
-                            .findFirst().ifPresentOrElse(identifier -> identifier.setValue(dateFormat.format(provenanceDTO.getModifiedDate())), () -> relatedPerson.addIdentifier()
-                                    .setSystem(FhirIdentifierConstants.CONTACT_TRACING_DATE_SYSTEM_URL)
-                                    .setValue(dateFormat.format(provenanceDTO.getModifiedDate())));
-
+                            .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL.equals(identifier.getSystem()))
+                            .findFirst().ifPresentOrElse(identifier -> identifier.setValue(status), () -> relatedPerson.addIdentifier()
+                                    .setSystem(FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL)
+                                    .setValue(status));
                     String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, memberId);
                     fhirUtils.setBundle(url,
                             fullUrl,
@@ -3928,26 +3908,30 @@ public class PatientServiceImpl implements PatientService {
                 if (charV.getValue() instanceof Reference) {
                     String[] parts = charV.getValueReference().getReference().split(Constants.FORWARD_SLASH);
                     String householdMemberId = parts[1];
-                    if (parts[0].startsWith(String.valueOf(ResourceType.RelatedPerson)) && !householdMemberId.equals(memberId)) {
-                        String searchRelatedPersonQuery = String.format(
-                                Constants.SEARCH_RELATED_PERSON,
-                                householdMemberId);
-                        AtomicReference<String> tbPatientStatus = new AtomicReference<>(null);
-                        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
-                        relatedPersonBundle.getEntry().stream()
-                                .map(Bundle.BundleEntryComponent::getResource)
-                                .filter(resource -> resource instanceof Patient)
-                                .map(resource -> (Patient) resource)
-                                .forEach(patient -> {
-                                    Optional<String> matchingIdentifier = patient.getIdentifier().stream()
-                                            .filter(identifier -> FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem()))
-                                            .map(Identifier::getValue)
-                                            .findFirst();
+                    if (parts[0].startsWith(String.valueOf(ResourceType.RelatedPerson))) {
+                        if (!householdMemberId.equals(memberId)) {
+                            String searchRelatedPersonQuery = String.format(
+                                    Constants.SEARCH_RELATED_PERSON,
+                                    householdMemberId);
+                            AtomicReference<String> tbPatientStatus = new AtomicReference<>(null);
+                            Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
+                            relatedPersonBundle.getEntry().stream()
+                                    .map(Bundle.BundleEntryComponent::getResource)
+                                    .filter(resource -> resource instanceof Patient)
+                                    .map(resource -> (Patient) resource)
+                                    .forEach(patient -> {
+                                        Optional<String> matchingIdentifier = patient.getIdentifier().stream()
+                                                .filter(identifier -> FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem()))
+                                                .map(Identifier::getValue)
+                                                .findFirst();
 
-                                    matchingIdentifier.ifPresent(tbPatientStatus::set);
-                                });
-                        if (Objects.isNull(tbPatientStatus.get()) || !tbPatientStatus.get().equals(Constants.YES)) {
-                            updateTBContactTracingStatus(householdMemberId,provenanceDTO,bundle,Constants.YES);
+                                        matchingIdentifier.ifPresent(tbPatientStatus::set);
+                                    });
+                            if (Objects.isNull(tbPatientStatus.get()) || !tbPatientStatus.get().equals(Constants.YES)) {
+                                updateTBContactTracingStatus(householdMemberId, provenanceDTO, bundle, Constants.YES);
+                            }
+                        } else {
+                            updateTBContactTracingStatus(householdMemberId, provenanceDTO, bundle, Constants.NA);
                         }
                     }
                 }

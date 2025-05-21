@@ -53,6 +53,10 @@ public class GeneralMedicalReviewSummaryDTO {
 
     private Boolean isTBPatient;
 
+    private String maternalOutcome;
+
+    private String emtctVisitStatus;
+
     public EncounterDetailsDTO getEncounter() {
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
         encounterDetailsDTO.setId(this.id);

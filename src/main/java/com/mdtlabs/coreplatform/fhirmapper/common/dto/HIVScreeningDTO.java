@@ -51,4 +51,6 @@ public class HIVScreeningDTO {
 
     private Date expectedDateOfDelivery;
 
+    private String clinicalNotes;
+
 }

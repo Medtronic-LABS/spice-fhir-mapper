@@ -45,7 +45,11 @@ public class HIVMedicalReviewDTO {
 
     private String artCode;
 
-    private Integer ancRegNumber;
+    private int ancRegNumber;
+
+    private String emtctVisitStatus;
+
+    private String clinicalNotes;
 
     private EncounterDetailsDTO encounter;
 

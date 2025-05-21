@@ -31,6 +31,10 @@ public class HIVScreeningSummaryDTO {
 
     private String hbsAGTest;
 
-    private List<DiagnosisDTO.DiseaseDTO> diagnoses;
+    private List<DiagnosisDTO.DiseaseDTO> diagnosis;
+
+    private List<Map<String, String>> summaryStatus;
+
+    private String clinicalNotes;
 
 }

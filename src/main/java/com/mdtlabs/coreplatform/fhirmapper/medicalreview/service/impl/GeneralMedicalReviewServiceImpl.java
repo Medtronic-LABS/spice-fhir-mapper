@@ -49,6 +49,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
@@ -252,10 +253,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                             case Constants.WEIGHT:
                             case Constants.CD4:
                             case Constants.CD4_PERCENTAGE:
-                                responseMap.put(observation.getCode().getText(),
+                                responseMap.put(observation.getCode().getText(), Objects.nonNull(observation.getValueQuantity().getUnit())?
                                         StringUtil.concatString(String.valueOf(observation.getValueQuantity().getValue().doubleValue()),
-                                                Constants.EMPTY_SPACE,
-                                        observation.getValueQuantity().getUnit()));
+                                                Constants.EMPTY_SPACE, observation.getValueQuantity().getUnit())
+                                        : observation.getValueQuantity().getValue().doubleValue());
                                 break;
                             case Constants.WHO_CLINICAL_STAGE:
                             case Constants.EMTCT_VISIT_STATUS:
@@ -303,11 +304,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
         }
         if (!Objects.isNull(summaryDTO.getTreatmentOutcome()) && !summaryDTO.getTreatmentOutcome().isEmpty()) {
-            Observation observation = fhirAssessmentMapper.setObservation(encounterDetailsDTO,
-                    Constants.TB_TREATMENT_OUTCOME, Constants.TB_TREATMENT_OUTCOME);
-            fhirAssessmentMapper.createObservationComponent(summaryDTO.getTreatmentOutcome(), Constants.TREATMENT_OUTCOME,
-                    observation.getComponent());
-            fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
+            createObservation(bundle, summaryDTO, Constants.TB_TREATMENT_OUTCOME,
+                    summaryDTO.getTreatmentOutcome());
         }
         if (summaryDTO.getCategory().equals(Constants.TB)) {
             if (!summaryDTO.getPatientStatus().equals(Constants.RECOVERED) && !summaryDTO.isTbIMRCompleted()) {
@@ -330,6 +328,15 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 patientService.setTbConfirmPatient(bundle, tbResult, summaryDTO.getPatientReference(), summaryDTO.getProvenance());
             }
         }
+        if (Objects.nonNull(summaryDTO.getMaternalOutcome())) {
+            createObservation(bundle,summaryDTO, Constants.MATERNAL_OUTCOME, summaryDTO.getMaternalOutcome());
+        }
+        if (Objects.nonNull(summaryDTO.getEmtctVisitStatus())) {
+            createObservation(bundle,summaryDTO, Constants.EMTCT_VISIT_STATUS, summaryDTO.getEmtctVisitStatus());
+            fhirAssessmentMapper.createVitalObservation(bundle, summaryDTO.getEncounter(), Constants.EMTCT_VISIT_STATUS,
+                   summaryDTO.getEmtctVisitStatus() , summaryDTO.getEncounter().getPatientReference());
+        }
+
         //set Payment Notice
         if (summaryDTO.getCategory().equals(Constants.TB) && summaryDTO.getPatientStatus().equals(Constants.DIED)) {
             patientService.updatePatientStatus(bundle,
@@ -345,6 +352,20 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         }
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         return summaryDTO;
+    }
+
+    /**
+     * create Observation for given Type and Value
+     *
+     * @param bundle - Bundle
+     * @param summaryDTO -  GeneralMedicalReviewSummaryDTO
+     * @param type - Type of Observation
+     * @param value - Value of Observation
+     */
+    private void createObservation(Bundle bundle,GeneralMedicalReviewSummaryDTO summaryDTO, String type, String value) {
+        Observation observation = fhirAssessmentMapper.setObservation(summaryDTO.getEncounter(), type, type);
+        fhirAssessmentMapper.createObservationComponent(value,type, observation.getComponent());
+        fhirAssessmentMapper.addObservationToBundle(observation, bundle, summaryDTO.getProvenance());
     }
 
     /**

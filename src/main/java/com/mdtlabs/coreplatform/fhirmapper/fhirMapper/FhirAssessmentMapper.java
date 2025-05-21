@@ -1588,16 +1588,32 @@ public class FhirAssessmentMapper {
             observation.getValueStringType().setValue(observationDto.getStringValue());
         } else if (Constants.OBSERVATION_BOOLEAN_FIELDS.contains(observationDto.getType())) {
             observation.getValueBooleanType().setValue(observationDto.getBooleanValue());
-        }
-        if (Constants.HEIGHT.equals(observationDto.getType())) {
+        } else if (Constants.HEIGHT.equals(observationDto.getType())) {
             observation.setValue(new Quantity(observationDto.getHeight()));
-        }
-        if (Constants.BIRTH_HISTORY.equals(observationDto.getType())) {
+        } else if (Constants.BIRTH_HISTORY.equals(observationDto.getType())) {
             setBirthHistory(observationDto, observation);
-        }
-        if (Constants.BMI.equals(observationDto.getType())) {
+        } else if (Constants.BMI.equals(observationDto.getType())) {
             observation.setValue(new Quantity(observationDto.getBmi()));
+        } else if (Constants.OPPORTUNISTIC_INFECTION_LIST.contains(observationDto.getType())) {
+            setOpportunisticInfectionValues(observationDto,observation);
         }
+    }
+
+    /**
+     * Set Opportunistic Infection values in Observation
+     *
+     * @param observationDTO ObservationDetails DTO
+     * @param observation    observation
+     */
+    private void setOpportunisticInfectionValues(ObservationDTO observationDTO, Observation observation) {
+        List<ObservationComponentComponent> components = new ArrayList<>();
+        if(Objects.nonNull(observationDTO.getStartDate())) {
+            createObservationComponent(observationDTO.getStartDate(), Constants.START_DATE, components);
+        }
+        if(Objects.nonNull(observationDTO.getEndDate())) {
+            createObservationComponent(observationDTO.getEndDate(), Constants.END_DATE, components);
+        }
+        observation.setComponent(components);
     }
 
     /**

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
@@ -15,6 +16,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OpportunisticInfectionsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ViralLoadDTO;
 import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
 
 /**
@@ -121,4 +123,19 @@ public class HIVController {
     public HIVMedicalReviewSummaryDTO getMedicalReviewDetails(@RequestBody RequestDTO requestDTO) {
         return hivService.getMedicalReviewDetails(requestDTO.getId(), requestDTO.getPatientReference());
     }
+
+    /**
+     * Retrieves the details of viral load tests.
+     * <p>
+     * Accepts a {@link RequestDTO} object and returns the details of the specified viral load tests.
+     * </p>
+     *
+     * @param requestDTO The request details as a {@link RequestDTO} object.
+     * @return The details of the specified viral load tests as a list of {@link ViralLoadDTO} objects.
+     */
+    @PostMapping("/viral-load/list")
+    public List<ViralLoadDTO> getViralLoads(@RequestBody RequestDTO requestDTO) {
+        return hivService.getViralLoads(requestDTO);
+    }
+
 }

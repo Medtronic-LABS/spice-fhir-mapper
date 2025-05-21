@@ -1,6 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhirMapper;
 
-import java.text.SimpleDateFormat;
+
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -283,17 +283,11 @@ public class FhirMapper {
 
         if (Objects.nonNull(member.getHasTbContactTracing())) {
             String contactTracingValue = member.getHasTbContactTracing().equals(Boolean.TRUE) ? Constants.YES : Constants.NO;
-            SimpleDateFormat dateFormat = new SimpleDateFormat(Constants.DATE_FORMAT_YYYY_MM_DD);
             relatedPerson.getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL.equals(identifier.getSystem()))
                     .findFirst().ifPresentOrElse(identifier -> identifier.setValue(contactTracingValue), () -> relatedPerson.addIdentifier()
                             .setSystem(FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL)
                             .setValue(contactTracingValue));
-            relatedPerson.getIdentifier().stream()
-                    .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_DATE_SYSTEM_URL.equals(identifier.getSystem()))
-                    .findFirst().ifPresentOrElse(identifier -> identifier.setValue(dateFormat.format(member.getProvenance().getModifiedDate())), () -> relatedPerson.addIdentifier()
-                            .setSystem(FhirIdentifierConstants.CONTACT_TRACING_DATE_SYSTEM_URL)
-                            .setValue(dateFormat.format(member.getProvenance().getModifiedDate())));
         }
 
         if (!Objects.isNull(member.getDeceasedReason())) {

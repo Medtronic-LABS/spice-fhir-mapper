@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +71,8 @@ public class PregnancyDetailsDTO {
 
     private String neonatalOutcomes;
 
+    private Integer ancVisitNumber;
+
     private String maternalOutcomes;
 
     private List<Map<String, String>> diagnosis;
@@ -112,4 +115,13 @@ public class PregnancyDetailsDTO {
 
     private String patientVisitId;
 
+    private List<String> pregnancyHistory;
+
+    public List<String> getPregnancyHistory() {
+        if (this.pregnancyHistory == null) {
+            this.pregnancyHistory = new ArrayList();
+        }
+
+        return this.pregnancyHistory;
+    }
 }

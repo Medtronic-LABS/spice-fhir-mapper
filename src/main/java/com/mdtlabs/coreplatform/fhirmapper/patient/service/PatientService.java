@@ -144,6 +144,14 @@ public interface PatientService {
     List<PregnancyInfo> getPregnancyInfoByVillages(RequestDTO request);
 
     /**
+     * Retrieves the latest pregnancy details based on the provided request data.
+     *
+     * @param request an object containing the request data needed to fetch pregnancy details
+     * @return a DTO containing the latest pregnancy details, or null if no details are found
+     */
+    PregnancyDetailsDTO getLatestPregnancyDetails(RequestDTO request);
+
+    /**
      * Retrieves diagnosis details for a patient.
      * <p>
      * This method accepts a {@link RequestDTO} identifying the patient and returns

@@ -581,6 +581,7 @@ public class PatientServiceImpl implements PatientService {
         pregnancyDetailsDTO.setNoOfNeonates(pregnancyInfo.get(memberId).getNoOfNeonates());
         pregnancyDetailsDTO.setNeonatePatientId(pregnancyInfo.get(memberId).getNeonatePatientId());
         pregnancyDetailsDTO.setNeonatalOutcomes(pregnancyInfo.get(memberId).getNeonateOutcome());
+        pregnancyDetailsDTO.setAncVisitNumber(pregnancyInfo.get(memberId).getAncVisitNo());
         return pregnancyDetailsDTO;
     }
 
@@ -1549,6 +1550,57 @@ public class PatientServiceImpl implements PatientService {
             });
         }
         return pregnancyInfoList;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public PregnancyDetailsDTO getLatestPregnancyDetails(RequestDTO request) {
+        PregnancyDetailsDTO pregnancyDetails = new PregnancyDetailsDTO();
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_ANC_MEDICAL_REVIEW_DETAILS,
+                request.getPatientReference()));
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (ResourceType.Observation.equals(entry.getResource().getResourceType())) {
+                Observation observation = (Observation) entry.getResource();
+                if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(observation.getCode().getText())) {
+                    observation.getComponent().forEach(component -> {
+                        String componentText = component.getCode().getText();
+                        switch (componentText) {
+                            case Constants.BMI:
+                                pregnancyDetails.setBmi(component.getValueQuantity().getValue().doubleValue());
+                                break;
+                            case Constants.LAST_MENSTRUAL_PERIOD:
+                                pregnancyDetails.setLastMenstrualPeriod(component.getValueDateTimeType().getValue());
+                                break;
+                            case Constants.ESTIMATED_DELIVERY_DATE:
+                                pregnancyDetails.setEstimatedDeliveryDate(component.getValueDateTimeType().getValue());
+                                break;
+                            case Constants.GESTATIONAL_AGE:
+                                pregnancyDetails.setGestationalAge(String.valueOf(component.getValueQuantity()
+                                        .getValue()));
+                                break;
+                            case Constants.NO_OF_FETUS:
+                                pregnancyDetails.setNoOfFetus(String.valueOf(component.getValueQuantity().getValue()));
+                                break;
+                            case Constants.GRAVIDA:
+                                pregnancyDetails.setGravida(String.valueOf(component.getValueQuantity().getValue()));
+                                break;
+                            case Constants.PARITY:
+                                pregnancyDetails.setParity(String.valueOf(component.getValueQuantity().getValue()));
+                                break;
+                            case Constants.PATIENT_BLOOD_GROUP:
+                                pregnancyDetails.setPatientBloodGroup(component.getValueCodeableConcept().getText());
+                                break;
+                        }
+                    });
+                } else if (Constants.PREGNANCY_HISTORY.equals(observation.getCode().getText())) {
+                    observation.getComponent().forEach(component -> {
+                        pregnancyDetails.getPregnancyHistory().add(fhirUtils.getText(component.getCode().getText()));
+                    });
+                }
+            }
+        }
+        return pregnancyDetails;
     }
 
     /**

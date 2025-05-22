@@ -422,6 +422,10 @@ public class HIVServiceImpl implements HIVService {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
                         fetchVitalObservations(identifier, observation, hivMedicalReviewSummaryDTO);
                     }
+                    if (FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            identifier.getValue().equals(Constants.ANC_VISIT_NUMBER)) {
+                        hivMedicalReviewSummaryDTO.setAncVisitNumber(observation.getValueIntegerType().getValue());
+                    }
                 });
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();

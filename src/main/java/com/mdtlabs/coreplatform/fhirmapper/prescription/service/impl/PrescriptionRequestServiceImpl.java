@@ -172,6 +172,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             if (entry.getResource() instanceof MedicationRequest medicationRequest) {
                 PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
                 prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+                prescriptionDTO.setRegimenLine(entry.getResource().getMeta().getVersionId());
                 prescriptionDTOList.add(prescriptionDTO);
             }
         });

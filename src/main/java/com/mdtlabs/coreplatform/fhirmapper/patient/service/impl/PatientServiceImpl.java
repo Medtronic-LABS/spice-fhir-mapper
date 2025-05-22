@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -437,7 +438,46 @@ public class PatientServiceImpl implements PatientService {
         }
         patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
                 patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
+        patientDetailsDTO.setIsEmtctFlow(shallShowEMTCT(patientDetailsDTO.getPregnancyDetails().getLastMenstrualPeriod(), patientDetailsDTO.getId()));
         return patientDetailsDTO;
+    }
+
+    /**
+     * Determines whether the EMTCT (Elimination of Mother-To-Child Transmission) workflow
+     * should be triggered based on the patient's last menstrual period and other criteria.
+     *
+     * @param lastMenstrualPeriod The date of the patient's last menstrual period. Must not be null to evaluate.
+     * @param patientReference A unique reference identifier for the patient. Must not be null to evaluate.
+     * @return A Boolean value indicating whether the EMTCT workflow should be shown. Returns Boolean.TRUE
+     *         if the workflow should be triggered based on criteria; otherwise, returns Boolean.FALSE.
+     */
+    private Boolean shallShowEMTCT(Date lastMenstrualPeriod, String patientReference) {
+        Boolean result = Boolean.FALSE;
+        if (Objects.nonNull(lastMenstrualPeriod) && Objects.nonNull(patientReference)) {
+            String lastMenstrualPeriodFhirFormat =
+                    new SimpleDateFormat(Constants.FHIR_SEARCH_DATE_FORMAT).format(lastMenstrualPeriod);
+            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_EMTCT_ENCOUNTER,
+                    patientReference,
+                    lastMenstrualPeriodFhirFormat));
+            AtomicReference<Date> lastEmtctAssessedDate = new AtomicReference<>();
+            if (!bundle.getEntry().isEmpty()) {
+                bundle.getEntry().forEach(entry -> {
+                    if (ResourceType.Encounter.equals(entry.getResource().getResourceType())) {
+                        Encounter encounter = (Encounter) entry.getResource();
+                        lastEmtctAssessedDate.set(encounter.getPeriod().getStart());
+                    }
+                });
+            }
+            int diffLmpCurr = DateUtil.getCalendarDiff(lastMenstrualPeriod, new Date());
+            int diffLmpLea = Objects.nonNull(lastEmtctAssessedDate.get())
+                    ? DateUtil.getCalendarDiff(lastMenstrualPeriod, lastEmtctAssessedDate.get()) : Constants.MINUS_ONE;
+            if ((diffLmpCurr <= Constants.FIRST_TRIMESTER_END_DAYS && Objects.isNull(lastEmtctAssessedDate.get())) // Condition to show eMTCT in First Trimester Days
+                    || (diffLmpCurr > Constants.FIRST_TRIMESTER_END_DAYS && diffLmpCurr <= Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.FIRST_TRIMESTER_END_DAYS) // Condition to show eMTCT in Second Trimester Days
+                    || (diffLmpCurr > Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.SECOND_TRIMESTER_END_DAYS)) { // Condition to show eMTCT in Third Trimester Days
+                result = Boolean.TRUE;
+            }
+        }
+        return result;
     }
 
     /**

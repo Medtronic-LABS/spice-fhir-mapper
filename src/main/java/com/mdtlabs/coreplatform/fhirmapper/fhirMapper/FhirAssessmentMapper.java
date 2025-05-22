@@ -1441,6 +1441,10 @@ public class FhirAssessmentMapper {
         if (StringUtil.isNotBlank(prescriptionRequest.getInstruction())) {
             updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.PRESCRIBED_INSTRUCTION, prescriptionRequest.getInstruction());
         }
+        if (StringUtil.isNotBlank(prescriptionRequest.getReasonsForChange())) {
+            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_REASON_FOR_CHANGE,
+                    prescriptionRequest.getReasonsForChange());
+        }
     }
 
     /**

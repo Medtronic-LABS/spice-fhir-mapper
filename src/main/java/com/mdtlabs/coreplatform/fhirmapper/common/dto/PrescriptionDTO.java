@@ -85,6 +85,10 @@ public class PrescriptionDTO {
 
     private Date lastReFillDate;
 
+    private String reasonsForChange;
+
+    private String regimenLine;
+
     private String reason;
 
     private Boolean isDeleted;

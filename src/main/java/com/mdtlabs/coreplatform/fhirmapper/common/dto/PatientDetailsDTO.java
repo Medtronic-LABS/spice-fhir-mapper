@@ -230,6 +230,8 @@ public class PatientDetailsDTO {
 
     private Date emtctEnrollDate;
 
+    private Boolean isEmtctFlow;
+
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && Objects.equals(Constants.HIGH, this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);

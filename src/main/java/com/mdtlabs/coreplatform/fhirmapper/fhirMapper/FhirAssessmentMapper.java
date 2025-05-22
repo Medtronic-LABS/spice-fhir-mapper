@@ -789,11 +789,14 @@ public class FhirAssessmentMapper {
 
         observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
         if (!Objects.isNull(encounterDetailsDTO.getId())) {
-            observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
+            observation.setEncounter(new Reference(encounterDetailsDTO.getId().contains(Constants.FORWARD_SLASH)?
+                    encounterDetailsDTO.getId(): String.format(FhirConstants.ENCOUNTER_ID, encounterDetailsDTO.getId())));
         }
         observation.getEffectiveDateTimeType().setValue(encounterDetailsDTO.getProvenance().getModifiedDate());
         if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
-            observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference()));
+            observation.setSubject(new Reference(encounterDetailsDTO.getPatientReference().contains(Constants.FORWARD_SLASH)?
+                    encounterDetailsDTO.getPatientReference():
+                    String.format(FhirConstants.PATIENT_ID, encounterDetailsDTO.getPatientReference())));
         }
         observation.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                 Constants.FORWARD_SLASH, encounterDetailsDTO.getMemberId())));

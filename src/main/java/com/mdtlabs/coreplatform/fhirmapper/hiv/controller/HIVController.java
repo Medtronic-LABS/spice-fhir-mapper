@@ -138,4 +138,17 @@ public class HIVController {
         return hivService.getViralLoads(requestDTO);
     }
 
+    /**
+     * Checks if a viral load test is recommended.
+     * <p>
+     * Accepts a {@link RequestDTO} object and returns a boolean indicating if a viral load test is recommended.
+     * </p>
+     *
+     * @param requestDTO The request details as a {@link RequestDTO} object.
+     * @return A boolean indicating if a viral load test is recommended.
+     */
+    @PostMapping("/viral-load/recommendation")
+    public Map<String,Boolean> isViralLoadTestRecommended(@RequestBody RequestDTO requestDTO) {
+        return hivService.isViralLoadTestRecommended(requestDTO);
+    }
 }

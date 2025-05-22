@@ -140,6 +140,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String WEEK = "Week";
     public static final String WEEKS = "Weeks";
     public static final String MATERNAL_OUTCOME="maternalOutcome";
+    public static final String IS_VIRAL_LOAD_TEST_RECOMMENDED="isViralLoadTestRecommended";
 
 
     //nutritional Status
@@ -563,7 +564,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS,IS_HIV_TESTED_POSITIVE);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
             PATIENT_TYPE,TB_PRESUMPTIVE_NO,HIV_ENTRY_POINT, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
-            EMTCT_VISIT_STATUS, ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_HIV_ENTRY_POINT, EMTCT_VISIT_STATUS);
+            ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_HIV_ENTRY_POINT, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
 

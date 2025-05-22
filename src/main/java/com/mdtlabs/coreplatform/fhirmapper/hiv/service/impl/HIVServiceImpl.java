@@ -278,6 +278,8 @@ public class HIVServiceImpl implements HIVService {
         });
         requestDTO.setType(Constants.HIV_REVIEW);
         hivScreeningSummaryDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, Boolean.FALSE, Boolean.TRUE));
+        hivScreeningSummaryDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(requestDTO.getEncounterId(), requestDTO.getPatientReference()));
+        hivScreeningSummaryDTO.setInvestigations(investigationService.getInvestigationsByEncounter(requestDTO.getEncounterId(), requestDTO.getPatientReference()));
         return hivScreeningSummaryDTO;
     }
 
@@ -498,7 +500,7 @@ public class HIVServiceImpl implements HIVService {
      * {@inheritDoc}
      */
     @Override
-    public Boolean isViralLoadTestRecommended(RequestDTO requestDTO) {
+    public Map<String, Boolean> isViralLoadTestRecommended(RequestDTO requestDTO) {
         Calendar calendar = Calendar.getInstance();
         calendar.add(Calendar.MONTH, -viralTestInterval);
         Date sixMonthsAgo = calendar.getTime();
@@ -507,11 +509,16 @@ public class HIVServiceImpl implements HIVService {
                 Constants.VIRAL_LOAD, requestDTO.getPatientReference(), String.join(Constants.COMMA,
                         List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), fromDateString);
         Bundle investigationBundle = restApiUtil.getBatchRequest(encounterUrl);
+        Map<String, Boolean> response = new HashMap<>();
+        boolean isViralLoadTestRecommended;
         if (Objects.isNull(investigationBundle) || investigationBundle.getEntry().isEmpty()) {
-            return true;
+            isViralLoadTestRecommended = true;
+        } else {
+            isViralLoadTestRecommended = investigationBundle.getEntry().stream()
+                    .noneMatch(resource -> resource.getResource() instanceof DiagnosticReport);
         }
-        return investigationBundle.getEntry().stream()
-                .noneMatch(resource -> resource.getResource() instanceof DiagnosticReport);
+        response.put(Constants.IS_VIRAL_LOAD_TEST_RECOMMENDED, isViralLoadTestRecommended);
+        return response;
     }
 
     /**
@@ -569,16 +576,21 @@ public class HIVServiceImpl implements HIVService {
         fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getArtCode(),
                 Constants.ART_CODE, observation.getComponent());
 
-        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ANC_REG_NUMBER,
-                hivMedicalReviewDTO.getAncRegNumber(), hivMedicalReviewDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getAncRegNumber(),
-                Constants.ANC_REG_NUMBER, observation.getComponent());
+        if (hivMedicalReviewDTO.getAncRegNumber() > Constants.ZERO) {
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ANC_REG_NUMBER,
+                    hivMedicalReviewDTO.getAncRegNumber(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+            fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getAncRegNumber(),
+                    Constants.ANC_REG_NUMBER, observation.getComponent());
+        }
 
-        if (hivMedicalReviewDTO.getEncounter().getType().equalsIgnoreCase(Constants.EMTCT_HIV_MEDICAL_REVIEW) &&
-                !checkObservationByVitalType(Constants.EMTCT_ENROLL_DATE, hivMedicalReviewDTO.getEncounter().getMemberId())) {
-            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.EMTCT_ENROLL_DATE,
-                    new Date(), hivMedicalReviewDTO.getEncounter().getPatientReference());
-            fhirAssessmentMapper.createObservationComponent(new Date(), Constants.EMTCT_ENROLL_DATE, observation.getComponent());
+        if (hivMedicalReviewDTO.getEncounter().getType().equalsIgnoreCase(Constants.EMTCT_HIV_MEDICAL_REVIEW)) {
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ANC_VISIT_NUMBER,
+                    hivMedicalReviewDTO.getEncounter().getVisitNumber(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+            if (!checkObservationByVitalType(Constants.EMTCT_ENROLL_DATE, hivMedicalReviewDTO.getEncounter().getMemberId())) {
+                fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.EMTCT_ENROLL_DATE,
+                        new Date(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+                fhirAssessmentMapper.createObservationComponent(new Date(), Constants.EMTCT_ENROLL_DATE, observation.getComponent());
+            }
         }
 
         fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.IS_HIV_TESTED_POSITIVE,

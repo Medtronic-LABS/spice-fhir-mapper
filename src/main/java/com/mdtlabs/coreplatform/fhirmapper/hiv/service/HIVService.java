@@ -112,5 +112,5 @@ public interface HIVService {
      * @param requestDTO The request details as a {@link RequestDTO} object.
      * @return A boolean indicating whether a viral load test is recommended.
      */
-    Boolean isViralLoadTestRecommended(RequestDTO requestDTO);
+    Map<String, Boolean> isViralLoadTestRecommended(RequestDTO requestDTO);
 }

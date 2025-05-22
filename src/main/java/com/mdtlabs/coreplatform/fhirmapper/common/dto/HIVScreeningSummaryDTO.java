@@ -37,4 +37,8 @@ public class HIVScreeningSummaryDTO {
 
     private String clinicalNotes;
 
+    private List<PrescriptionDTO> prescriptions;
+
+    private List<LabTestDTO> investigations;
+
 }

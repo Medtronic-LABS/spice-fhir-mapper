@@ -247,7 +247,7 @@ public class HistoryServiceImpl implements HistoryService {
                             Constants.PNC_MOTHER_MEDICAL_REVIEW,
                             Constants.FHIR_RESOURCE_IMMUNIZATION,
                             Constants.TB_MEDICAL_REVIEW,
-                            Constants.FAMILY_PLANNING,
+                            Constants.FAMILY_PLANNING_REVIEW,
                             Constants.EMTCT_HIV_MEDICAL_REVIEW,
                             Constants.HIV_MEDICAL_REVIEW,
                             Constants.HIV_MEDICAL_SCREENING,

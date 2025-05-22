@@ -27,6 +27,8 @@ public class FamilyPlanningContraceptiveDTO {
 
     private Contraceptive contraceptive;
 
+    private String patientStatus;
+
     private List<Map<String, String>> summaryStatus;
 
     @Data

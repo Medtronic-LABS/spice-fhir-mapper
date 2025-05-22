@@ -10,6 +10,7 @@ import java.util.Objects;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -232,6 +233,13 @@ public class FamilyPlanningMedicalReviewServiceImpl implements FamilyPlanningMed
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (Objects.equals(entry.getResource().getResourceType(), ResourceType.Observation)) {
                 processObservation((Observation) entry.getResource(), dto);
+            } else if (ResourceType.Encounter.equals(entry.getResource().getResourceType())) {
+                Encounter encounter = (Encounter) entry.getResource();
+                encounter.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && !Objects.isNull(identifier.getValue())) {
+                        dto.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
+                    }
+                });
             }
         }
         return dto;

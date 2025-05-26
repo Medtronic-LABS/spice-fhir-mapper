@@ -98,6 +98,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HIV_A1_TEST_RESULT = "hivA1TestResult";
     public static final String HIV_A2_TEST_RESULT = "hivA2TestResult";
     public static final String HIV_A3_TEST_RESULT = "hivA3TestResult";
+    public static final String REACTIVE = "Reactive";
     public static final String HIV_ENTRY_POINT = "hivEntryPoint";
     public static final String EMTCT_HIV_ENTRY_POINT = "emtctHIVEntryPoint";
     public static final String OTHER_POPULATION_TYPE="otherPopulationType";
@@ -144,7 +145,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String WEEKS = "Weeks";
     public static final String MATERNAL_OUTCOME="maternalOutcome";
     public static final String IS_VIRAL_LOAD_TEST_RECOMMENDED="isViralLoadTestRecommended";
-
 
     //nutritional Status
     public static final String NUTRITIONAL_STATUS = "nutritionalStatus";

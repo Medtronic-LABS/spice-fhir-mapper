@@ -542,6 +542,9 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.EMTCT_ENROLL_DATE:
                             patientDetailsDTO.setEmtctEnrollDate(observation.getValueDateTimeType().getValue());
                             break;
+                        case Constants.IS_HIV_TESTED_POSITIVE:
+                            patientDetailsDTO.setHivTestedPositive(Boolean.TRUE.equals(observation.getValueBooleanType().getValue()));
+                            break;
                         default:
                             break;
                     }

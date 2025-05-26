@@ -118,6 +118,23 @@ public class HIVServiceImpl implements HIVService {
         hivEligibilityCriteria(hivScreeningDTO, bundle, observation);
         hivTestCreation(hivScreeningDTO, bundle, observation, entryPoint);
 
+        boolean isHivPositive = (Constants.REACTIVE.equalsIgnoreCase(hivScreeningDTO.getHbsAGTest()) &&
+                Constants.REACTIVE.equalsIgnoreCase(hivScreeningDTO.getA1TestResult()) &&
+                Constants.REACTIVE.equalsIgnoreCase(hivScreeningDTO.getA2TestResult())) ||
+                (Constants.REACTIVE.equalsIgnoreCase(hivScreeningDTO.getA1TestResult()) &&
+                        Constants.REACTIVE.equalsIgnoreCase(hivScreeningDTO.getA2TestResult()) &&
+                        Constants.REACTIVE.equalsIgnoreCase(hivScreeningDTO.getA3TestResult()));
+
+        fhirAssessmentMapper.createVitalObservation(bundle,
+                hivScreeningDTO.getEncounter(),
+                Constants.IS_HIV_TESTED_POSITIVE,
+                isHivPositive,
+                hivScreeningDTO.getEncounter().getPatientReference());
+
+        fhirAssessmentMapper.createObservationComponent(isHivPositive,
+                Constants.IS_HIV_TESTED_POSITIVE,
+                observation.getComponent());
+        
         fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.WEIGHT,
                 hivScreeningDTO.getWeight(), hivScreeningDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.HEIGHT,
@@ -193,9 +210,6 @@ public class HIVServiceImpl implements HIVService {
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHivTestDuration(), Constants.HIV_TEST_DURATION,
                 observation.getComponent());
-        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.IS_HIV_TESTED_POSITIVE,
-                Boolean.FALSE, hivScreeningDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createObservationComponent(Boolean.FALSE, Constants.IS_HIV_TESTED_POSITIVE, observation.getComponent());
         fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.EXPECTED_DATE_OF_DELIVERY,
                 hivScreeningDTO.getExpectedDateOfDelivery(), hivScreeningDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getExpectedDateOfDelivery(),

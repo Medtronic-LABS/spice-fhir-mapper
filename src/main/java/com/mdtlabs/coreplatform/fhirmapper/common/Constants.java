@@ -145,6 +145,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String WEEKS = "Weeks";
     public static final String MATERNAL_OUTCOME="maternalOutcome";
     public static final String IS_VIRAL_LOAD_TEST_RECOMMENDED="isViralLoadTestRecommended";
+    public static final String CD4_VALUE = "cd4";
+    public static final String CD4_PERCENTAGE_VALUE = "cd4Percentage";
+    public static final String HIV_CONFIRMED_DATE = "hivConfirmedDate";
+    public static final String ENTRY_POINT = "entryPoint";
+    public static final String OTHER_ENTRY_POINT = "otherEntryPoint";
+    public static final String POPULATION_TYPE = "Population type";
 
     //nutritional Status
     public static final String NUTRITIONAL_STATUS = "nutritionalStatus";
@@ -443,6 +449,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     //Patient Status
     public static final String ON_TREATMENT = "OnTreatment";
     public static final String ON_TREATMENT_DISPLAY = "On Treatment";
+    public static final String RETEST = "ReTest";
+    public static final String RETEST_HTS = "Retest (HTS)";
     public static final String RECOVERED = "Recovered";
     public static final String DIED = "Died";
     public static final String REFERRED = "Referred";
@@ -453,6 +461,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String POST_NATAL = "Post Natal";
     public static final String NEONATE = "Neonate";
     public static final String LACTATING = "Lactating";
+
+    public static final String SHOW_ON_TREATMENT = "showOnTreatment";
+    public static final String SHOW_REFERRED = "showReferred";
+    public static final String SHOW_DIED = "showDied";
+    public static final String SHOW_RECOVERED = "showRecovered";
+    public static final String SHOW_PREGNANCY = "showPregnancy";
+    public static final String SHOW_RETEST = "showRetest";
+
     public static final List<String> PREGNANCY_STATUS = List.of(Constants.PREGNANCY, Constants.POSTPARTUM,
             Constants.LACTATING, Constants.POSTPARTUM_DISPLAYNAME);
     public static final List<String> PATIENT_STATUS_LIST = List.of(Constants.ON_TREATMENT, Constants.RECOVERED,
@@ -461,7 +477,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             Constants.ON_TREATMENT_DISPLAY, Constants.RECOVERED.toLowerCase(), Constants.RECOVERED,
             Constants.REFERRED.toLowerCase(), Constants.REFERRED, Constants.PREGNANCY.toLowerCase(),
             Constants.PREGNANCY, Constants.POSTPARTUM.toLowerCase(), Constants.POSTPARTUM_DISPLAYNAME,
-            Constants.LACTATING.toLowerCase(), Constants.LACTATING);
+            Constants.LACTATING.toLowerCase(), Constants.LACTATING,Constants.RETEST.toLowerCase(), Constants.RETEST_HTS);
 
     public static final String DATE = "date";
     public static final String ACTIVE = "active";
@@ -551,6 +567,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NATIONAL_ID = "nationalId";
     public static final String PATIENT_UPDATION_TYPE = "FROM_UPDATE_PATIENT";
     public static final String PATIENT_CREATION_TYPE = "FROM_CREATE_PATIENT";
+    public static final String MARITAL_STATUS = "maritalStatus";
 
     //VITAL OBSERVATION
     public static final String ANC_VISIT_NUMBER = "ancVisitNumber";
@@ -563,13 +580,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             CHILDHOOD_VISIT_NUMBER, NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW,
             PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE, ANC_REG_NUMBER);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
-            , DATE_OF_DELIVERY, PNC_CREATED_DATE, EMTCT_ENROLL_DATE);
+            , DATE_OF_DELIVERY, PNC_CREATED_DATE, EMTCT_ENROLL_DATE, HIV_CONFIRMED_DATE);
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS,IS_HIV_TESTED_POSITIVE);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
-            PATIENT_TYPE,TB_PRESUMPTIVE_NO,HIV_ENTRY_POINT, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
-            ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_HIV_ENTRY_POINT, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME);
+            PATIENT_TYPE,TB_PRESUMPTIVE_NO, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
+            ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
+    public static final List<String> ENTRY_POINT_LIST = List.of(HIV_ENTRY_POINT, EMTCT_HIV_ENTRY_POINT);
 
     public static final int MAX_LIMIT = 99999;
     public static final int MILLISECOND_TO_WEEKS=604800000;
@@ -781,6 +799,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
             "&clinical-status:code=active&_count=9999";
 
+    public static final String LATEST_VITAL_OBSERVATION = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String PRESCRIBED = "Prescribed";
     public static final String PRESCRIPTION_DISPENSED = "Dispensed";
     public static final String PRESCRIPTION = "Prescription";
@@ -849,6 +868,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SERVICE_REQUEST_COUNT = "ServiceRequest?_has:Provenance:target:agent=%s&patient.identifier=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
     public static final String SERVICE_REQUEST_BY_PATIENT_ID_QUERY = "ServiceRequest?subject=%s&status=active&_sort=-_lastUpdated";
     public static final String SERVICE_REQUEST_COUNT_WORSENED = "ServiceRequest?_has:Provenance:target:agent=%s&patient.identifier=%s&identifier=%s&identifier=%s&_has:Provenance:target:recorded=ge%s&_has:Provenance:target:recorded=le%s&_count=0&_sort=_id";
+    public static final String GET_RECOVERED_SERVICE_SERQUEST="ServiceRequest?subject=%s&identifier=%s|%s&identifier=%s|%s&_sort=-_lastUpdated&_count=1";
+
     public static final String HOUSEHOLD = "Household";
     public static final String HOUSEHOLD_MEMBER = "HouseholdMember";
     public static final String PATIENT = "Patient";
@@ -1101,7 +1122,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DATE_FORMAT_YYYY_MM_DD = "yyyy-MM-dd";
     public static final Map<String,Integer> INVESTIGATION_INTENSIFICATION_CRITERIA = Map.of(Constants.HBA1C, 90, Constants.LIPID_PROFILE, 365, Constants.RENAL_FUNCTION_TEST, 365);
     public static final String INVESTIGATION_COUNT_BY_PATIENT = "DiagnosticReport?status=%s&subject=%s&identifier=%s&_summary=count";
-    public static final String LATEST_DIAGNOSTIC_REPORT = "DiagnosticReport?identifier=%s|%s&subject=Patient/%s&status=%s&issued=ge%s";
+    public static final String LATEST_DIAGNOSTIC_REPORT = "DiagnosticReport?identifier=%s|%s&subject=Patient/%s&status=%s&_sort=-issued&_count=1";
 
 
     public static final String TODAY_START_DATE = "todayStartDate";
@@ -1228,7 +1249,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     // Family Planning
     public static final String OBSERVATION_FAMILY_PLANNING = "familyPlanning";
     public static final String OCCUPATION = "occupation";
-    public static final String MARITAL_STATUS = "maritalStatus";
     public static final String CLIENT_TYPE = "clientType";
     public static final String POST_PARTUM = "postPartum";
     public static final String COMBINED_ORAL_CONTRACEPTIVE = "combinedOralContraceptive";

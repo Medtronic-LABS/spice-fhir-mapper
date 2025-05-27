@@ -226,11 +226,15 @@ public class PatientDetailsDTO {
 
     private String entryPoint;
 
+    private String otherEntryPoint;
+
     private int ancRegNumber;
 
     private Date emtctEnrollDate;
 
     private Boolean isEmtctFlow;
+
+    private String maritalStatus;
 
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && Objects.equals(Constants.HIGH, this.riskLevel)) {

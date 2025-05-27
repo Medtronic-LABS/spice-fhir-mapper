@@ -1603,7 +1603,26 @@ public class FhirAssessmentMapper {
             observation.setValue(new Quantity(observationDto.getBmi()));
         } else if (Constants.OPPORTUNISTIC_INFECTION_LIST.contains(observationDto.getType())) {
             setOpportunisticInfectionValues(observationDto,observation);
+        } else if(Constants.ENTRY_POINT_LIST.contains(observationDto.getType())) {
+            setEntryPointValues(observationDto, observation);
         }
+    }
+
+    /**
+     * Set Entry Point values in Observation
+     *
+     * @param observationDTO ObservationDetails DTO
+     * @param observation    observation
+     */
+    private void setEntryPointValues(ObservationDTO observationDTO, Observation observation) {
+        List<ObservationComponentComponent> components = new ArrayList<>();
+        if (StringUtil.isNotBlank(observationDTO.getEntryPoint())) {
+            createObservationComponent(observationDTO.getEntryPoint(), Constants.ENTRY_POINT, components);
+        }
+        if (StringUtil.isNotBlank(observationDTO.getOtherEntryPoint())) {
+            createObservationComponent(observationDTO.getOtherEntryPoint(), Constants.OTHER_ENTRY_POINT, components);
+        }
+        observation.setComponent(components);
     }
 
     /**
@@ -1769,6 +1788,27 @@ public class FhirAssessmentMapper {
         }
     }
 
+    /**
+     * Create Vital Observation For patient
+     *
+     * @param bundle              Bundle
+     * @param encounterDetailsDTO encounterDetails
+     * @param type                vital type
+     * @param entryPoint               vital value
+     * @param patient             patientId
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       String entryPoint, String otherEntryPoint,String patient) {
+        if (!Objects.isNull(entryPoint)) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setEntryPoint(entryPoint);
+            observationDTO.setOtherEntryPoint(otherEntryPoint);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
     /**
      * Create Vital Observation For patient
      *
@@ -2026,10 +2066,10 @@ public class FhirAssessmentMapper {
     public Bundle getCD4Observation(String patientReference,List<String> requestTypes){
         List<String> types = new ArrayList<>();
         if (Objects.nonNull(requestTypes)) {
-            if (requestTypes.contains(Constants.CD4)) {
+            if (requestTypes.contains(Constants.CD4_VALUE)) {
                 types.add(StringUtil.concatString(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, Constants.VERTICAL_BAR, Constants.CD4));
             }
-            if (requestTypes.contains(Constants.CD4_PERCENTAGE)) {
+            if (requestTypes.contains(Constants.CD4_PERCENTAGE_VALUE)) {
                 types.add(StringUtil.concatString(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, Constants.VERTICAL_BAR, Constants.CD4_PERCENTAGE));
             }
             if (!types.isEmpty()) {

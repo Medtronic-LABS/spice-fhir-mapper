@@ -521,7 +521,9 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                         Constants.PNC_MOTHER_MEDICAL_REVIEW));
             } else if (ResourceType.Patient.equals(entry.getResource().getResourceType())) {
                 Patient patient = (Patient) entry.getResource();
-                pncMotherMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, null,Boolean.TRUE));
+                Map<String, Boolean> summaryStatus = Map.of(Constants.SHOW_PREGNANCY, Boolean.FALSE, Constants.SHOW_DIED, Boolean.FALSE,
+                        Constants.SHOW_RECOVERED, Boolean.TRUE, Constants.SHOW_ON_TREATMENT, Boolean.TRUE);
+                pncMotherMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, summaryStatus));
             }
         });
         pncMotherMedicalReviewDTO.setDiagnosis(diseases);

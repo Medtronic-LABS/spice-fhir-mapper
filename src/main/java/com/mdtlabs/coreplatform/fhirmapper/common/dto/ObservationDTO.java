@@ -52,6 +52,10 @@ public class ObservationDTO {
 
     private Date endDate;
 
+    private String entryPoint;
+
+    private String otherEntryPoint;
+
     EncounterDetailsDTO encounter;
 
 }

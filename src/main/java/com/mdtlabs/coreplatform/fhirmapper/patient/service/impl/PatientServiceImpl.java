@@ -534,7 +534,8 @@ public class PatientServiceImpl implements PatientService {
                             patientDetailsDTO.setPopulationTypes(CommonUtil.getListOfStringValues(observation.getValueStringType().getValue()));
                             break;
                         case Constants.EMTCT_HIV_ENTRY_POINT:
-                            patientDetailsDTO.setEntryPoint(observation.getValueStringType().getValue());
+                            patientDetailsDTO.setEntryPoint(getObservationComponent(observation, Constants.ENTRY_POINT));
+                            patientDetailsDTO.setOtherEntryPoint(getObservationComponent(observation, Constants.OTHER_ENTRY_POINT));
                             break;
                         case Constants.ANC_REG_NUMBER:
                             patientDetailsDTO.setAncRegNumber(observation.getValueIntegerType().getValue());
@@ -544,6 +545,9 @@ public class PatientServiceImpl implements PatientService {
                             break;
                         case Constants.IS_HIV_TESTED_POSITIVE:
                             patientDetailsDTO.setHivTestedPositive(Boolean.TRUE.equals(observation.getValueBooleanType().getValue()));
+                            break;
+                        case Constants.MARITAL_STATUS:
+                            patientDetailsDTO.setMaritalStatus(observation.getValueStringType().getValue());
                             break;
                         default:
                             break;
@@ -744,15 +748,14 @@ public class PatientServiceImpl implements PatientService {
      * Get Summary patient status Details
      *
      * @param patient      patient Object
-     * @param showPregnant show pregnant status
-     * @param showDiedStatus show died status
+     * @param showStatus   Map of status to show
      * @return patient status list
      */
-    public List<Map<String, String>> getSummaryStatus(Patient patient, Boolean showPregnant, Boolean showDiedStatus,Boolean showRecovered) {
+    public List<Map<String, String>> getSummaryStatus(Patient patient, Map<String, Boolean> showStatus) {
         List<Map<String, String>> statusList = new ArrayList<>();
         String onTreatmentDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.ON_TREATMENT.toLowerCase());
         String recoveredDisplayName = Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RECOVERED.toLowerCase());
-        String pregnancyStatus = Boolean.TRUE.equals(showPregnant) ? Constants.PREGNANCY : null;
+        String pregnancyStatus = Boolean.TRUE.equals(showStatus.get(Constants.SHOW_PREGNANCY)) ? Constants.PREGNANCY : null;
         PatientDTO patientDTO = new PatientDTO();
         fhirMapper.toPatient(patient, patientDTO);
         if (Constants.FEMALE.equalsIgnoreCase(patientDTO.getGender())) {
@@ -777,18 +780,29 @@ public class PatientServiceImpl implements PatientService {
         pregnancyStatus = !Objects.isNull(pregnancyStatus) ?
                 Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnancyStatus.toLowerCase()) : pregnancyStatus;
 
-        statusList.add(Map.of(Constants.VALUE, Constants.ON_TREATMENT, Constants.NAME,
-                Objects.isNull(pregnancyStatus) ? onTreatmentDisplayName :
-                        StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
-                                onTreatmentDisplayName)));
-        if (Boolean.TRUE.equals(showRecovered)) {
+        if (Boolean.TRUE.equals(showStatus.get(Constants.SHOW_ON_TREATMENT))) {
+            statusList.add(Map.of(Constants.VALUE, Constants.ON_TREATMENT, Constants.NAME,
+                    Objects.isNull(pregnancyStatus) ? onTreatmentDisplayName :
+                            StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
+                                    onTreatmentDisplayName)));
+        }
+        if (Boolean.TRUE.equals(showStatus.get(Constants.SHOW_RECOVERED))) {
             statusList.add(Map.of(Constants.VALUE, Constants.RECOVERED, Constants.NAME,
                     Objects.isNull(pregnancyStatus) ? recoveredDisplayName :
                             StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
                                     recoveredDisplayName)));
         }
-        if (Boolean.TRUE.equals(showDiedStatus)) {
+        if (Boolean.TRUE.equals(showStatus.get(Constants.SHOW_DIED))) {
             statusList.add(Map.of(Constants.VALUE, Constants.DIED, Constants.NAME, Constants.DIED));
+        }
+
+        if (Boolean.TRUE.equals(showStatus.get(Constants.SHOW_REFERRED))) {
+            statusList.add(Map.of(Constants.VALUE, Constants.REFERRED, Constants.NAME,Constants.REFERRED));
+        }
+
+        if (Boolean.TRUE.equals(showStatus.get(Constants.SHOW_RETEST))) {
+            statusList.add(Map.of(Constants.VALUE, Constants.RETEST, Constants.NAME,
+                    Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RETEST.toLowerCase())));
         }
         return statusList;
     }
@@ -1336,10 +1350,10 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * create BMI value for patient
+     * Create BMI Observation
      *
-     * @param ObservationDTO
-     * @param Bundle
+     * @param observationDto Observation Details
+     * @param bundle         Bundle Object
      */
     public void createBMIObservation(ObservationDTO observationDto, Bundle bundle) {
         fhirUtils.initiateCodesMap();
@@ -4041,4 +4055,18 @@ public class PatientServiceImpl implements PatientService {
         });
         return bundle;
     }
+
+    /**
+     * Retrieves the value of a specific observation component based on its type.
+     *
+     * @param observation the Observation resource containing components
+     * @param type        the type of the component to retrieve
+     * @return the value of the component as a String, or null if not found
+     */
+    private String getObservationComponent(Observation observation,String type) {
+        Optional<String> value = observation.getComponent().stream().filter(component -> component.getCode().getText().equals(type))
+                .map(component -> fhirUtils.getText(component.getValueCodeableConcept().getText())).findFirst();
+        return value.orElse(null);
+    }
+
 }

@@ -71,6 +71,10 @@ public class FamilyPlanningMedicalReviewServiceImpl implements FamilyPlanningMed
                 request.getEncounter(), request.getAssessmentName(), null, bundle);
         request.setId(encounterId);
         createContraceptive(request, bundle);
+        if (Objects.nonNull(request.getContraceptive())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, request.getEncounter(),
+                    Constants.MARITAL_STATUS, request.getContraceptive().getMaritalStatus(), request.getEncounter().getPatientReference());
+        }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
                 restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {

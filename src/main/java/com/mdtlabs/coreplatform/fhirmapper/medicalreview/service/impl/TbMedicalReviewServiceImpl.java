@@ -305,7 +305,9 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 });
             } else if (ResourceType.Patient.equals(entry.getResource().getResourceType())) {
                 Patient patient = (Patient) entry.getResource();
-                tbSummaryDetails.setSummaryStatus(patientService.getSummaryStatus(patient, null, Boolean.TRUE,Boolean.TRUE));
+                Map<String, Boolean> summaryStatus = Map.of(Constants.SHOW_PREGNANCY, Boolean.FALSE, Constants.SHOW_DIED, Boolean.TRUE,
+                        Constants.SHOW_RECOVERED, Boolean.TRUE, Constants.SHOW_ON_TREATMENT, Boolean.TRUE);
+                tbSummaryDetails.setSummaryStatus(patientService.getSummaryStatus(patient, summaryStatus));
             } else if (ResourceType.Condition.equals(resourceType) && isEncounterDiagnosis.equals(Boolean.TRUE)) {
                 diseases.add(fhirAssessmentMapper.mapToDiagnosis((Condition) entry.getResource(), Boolean.TRUE,
                         Constants.TB));

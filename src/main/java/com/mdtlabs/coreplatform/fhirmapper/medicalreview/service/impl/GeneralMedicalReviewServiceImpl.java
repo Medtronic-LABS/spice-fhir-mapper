@@ -224,7 +224,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW));
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
-                generalMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, null, Boolean.TRUE));
+                Map<String, Boolean> summaryStatus = Map.of(Constants.SHOW_PREGNANCY, Boolean.FALSE, Constants.SHOW_DIED, Boolean.FALSE,
+                        Constants.SHOW_RECOVERED, Boolean.TRUE, Constants.SHOW_ON_TREATMENT, Boolean.TRUE);
+                generalMedicalReviewDTO.setSummaryStatus(patientService.getSummaryStatus(patient,summaryStatus));
             }
         });
         generalMedicalReviewDTO.setDiagnosis(diseases);
@@ -251,9 +253,16 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         switch (observation.getCode().getText()) {
                             case Constants.HEIGHT:
                             case Constants.WEIGHT:
+                                responseMap.put(observation.getCode().getText(),observation.getValueQuantity().getValue().doubleValue());
+                                break;
                             case Constants.CD4:
+                                responseMap.put(Constants.CD4_VALUE, Objects.nonNull(observation.getValueQuantity().getUnit())?
+                                        StringUtil.concatString(String.valueOf(observation.getValueQuantity().getValue().doubleValue()),
+                                                Constants.EMPTY_SPACE, observation.getValueQuantity().getUnit())
+                                        : observation.getValueQuantity().getValue().doubleValue());
+                                break;
                             case Constants.CD4_PERCENTAGE:
-                                responseMap.put(observation.getCode().getText(), Objects.nonNull(observation.getValueQuantity().getUnit())?
+                                responseMap.put(Constants.CD4_PERCENTAGE_VALUE, Objects.nonNull(observation.getValueQuantity().getUnit())?
                                         StringUtil.concatString(String.valueOf(observation.getValueQuantity().getValue().doubleValue()),
                                                 Constants.EMPTY_SPACE, observation.getValueQuantity().getUnit())
                                         : observation.getValueQuantity().getValue().doubleValue());
@@ -393,6 +402,10 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             processRMNCHTicket(summaryDTO, bundle, encounterVillageId);
         }
 
+        else if (!Objects.isNull(summaryDTO.getPatientStatus()) && summaryDTO.getPatientStatus().equals(Constants.REFERRED))  {
+            createReferralTicketForHIV(summaryDTO, bundle);
+        }
+
         // Step 4: Create general medical review referral if next visit is scheduled
         else if (!Objects.isNull(summaryDTO.getNextVisitDate())) {
             createNextVisitReferralTicket(summaryDTO, bundle);
@@ -489,6 +502,22 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 summaryDTO,
                 Constants.RMNCH_VISIT,
                 Constants.PNC_VISIT,
+                Constants.MEDICAL_REVIEW
+        );
+        patientService.createReferralTicket(referralDetailsDTO, bundle, false, true, null);
+    }
+
+    /**
+     * Creates a referral ticket for the next scheduled visit if provided.
+     *
+     * @param summaryDTO Summary of the medical review.
+     * @param bundle     FHIR bundle to append the referral resource.
+     */
+    private void createReferralTicketForHIV(GeneralMedicalReviewSummaryDTO summaryDTO, Bundle bundle) {
+        ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
+                summaryDTO,
+                summaryDTO.getCategory(),
+                Constants.HIV_MEDICAL_REVIEW,
                 Constants.MEDICAL_REVIEW
         );
         patientService.createReferralTicket(referralDetailsDTO, bundle, false, true, null);

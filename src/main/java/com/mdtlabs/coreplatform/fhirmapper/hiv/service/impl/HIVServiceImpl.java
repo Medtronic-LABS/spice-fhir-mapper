@@ -1,19 +1,16 @@
 package com.mdtlabs.coreplatform.fhirmapper.hiv.service.impl;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
-import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
@@ -21,11 +18,14 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -77,8 +77,8 @@ public class HIVServiceImpl implements HIVService {
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    @Value("${app.viral-test-interval}")
-    private int viralTestInterval;
+    @Value("${app.tb-confirmation-lab-test-id}")
+    private String tbConfirmationLabTestId;
 
     public HIVServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, PatientService patientService,
                           FhirAssessmentMapper fhirAssessmentMapper, PrescriptionRequestService prescriptionService, InvestigationService investigationService) {
@@ -125,15 +125,18 @@ public class HIVServiceImpl implements HIVService {
                         Constants.REACTIVE.equalsIgnoreCase(hivScreeningDTO.getA2TestResult()) &&
                         Constants.REACTIVE.equalsIgnoreCase(hivScreeningDTO.getA3TestResult()));
 
-        fhirAssessmentMapper.createVitalObservation(bundle,
-                hivScreeningDTO.getEncounter(),
-                Constants.IS_HIV_TESTED_POSITIVE,
-                isHivPositive,
-                hivScreeningDTO.getEncounter().getPatientReference());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(),
+                Constants.IS_HIV_TESTED_POSITIVE, isHivPositive, hivScreeningDTO.getEncounter().getPatientReference());
 
-        fhirAssessmentMapper.createObservationComponent(isHivPositive,
-                Constants.IS_HIV_TESTED_POSITIVE,
-                observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(isHivPositive, Constants.IS_HIV_TESTED_POSITIVE, observation.getComponent());
+
+        if (isHivPositive) {
+            Date now = new Date();
+            fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(),
+                    Constants.HIV_CONFIRMED_DATE, now, hivScreeningDTO.getEncounter().getPatientReference());
+            fhirAssessmentMapper.createObservationComponent(now, Constants.HIV_CONFIRMED_DATE,
+                    observation.getComponent());
+        }
         
         fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.WEIGHT,
                 hivScreeningDTO.getWeight(), hivScreeningDTO.getEncounter().getPatientReference());
@@ -241,9 +244,12 @@ public class HIVServiceImpl implements HIVService {
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getA3TestResult(), Constants.HIV_A3_TEST_RESULT,
                 observation.getComponent());
         fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), entryPoint,
-                hivScreeningDTO.getEntryPoint(), hivScreeningDTO.getEncounter().getPatientReference());
+                hivScreeningDTO.getEntryPoint(), hivScreeningDTO.getOtherEntryPoint(),
+                hivScreeningDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getEntryPoint(),
                 entryPoint, observation.getComponent());
+        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getOtherEntryPoint(),
+                Constants.OTHER_ENTRY_POINT, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHivSyphilisDuoTest(),
                 Constants.HIV_SYPHILLIS_DUO_TEST, observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHbsAGTest(),
@@ -274,7 +280,7 @@ public class HIVServiceImpl implements HIVService {
                                         hivScreeningSummaryDTO.getEligibilities().put(Constants.SYMPTOMS, getSignsFromObservation(observation));
                                         break;
                                     case Constants.HIV_POPULATION_TYPE:
-                                        hivScreeningSummaryDTO.getEligibilities().put(Constants.HIV_POPULATION_TYPE, getSignsFromObservation(observation));
+                                        hivScreeningSummaryDTO.getEligibilities().put(Constants.POPULATION_TYPE, getSignsFromObservation(observation));
                                         break;
                                     case Constants.CLINICAL_NOTES:
                                         hivScreeningSummaryDTO.setClinicalNotes(observation.getValueCodeableConcept().getText());
@@ -287,7 +293,10 @@ public class HIVServiceImpl implements HIVService {
                 );
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
-                hivScreeningSummaryDTO.setSummaryStatus(patientService.getSummaryStatus(patient, null, Boolean.TRUE, Boolean.FALSE));
+                Map<String, Boolean> summaryStatus = Map.of(Constants.SHOW_PREGNANCY, Boolean.FALSE, Constants.SHOW_DIED, Boolean.FALSE,
+                  Constants.SHOW_RECOVERED, Boolean.FALSE, Constants.SHOW_ON_TREATMENT, Boolean.FALSE, Constants.SHOW_REFERRED, Boolean.TRUE,
+                        Constants.SHOW_RETEST, Boolean.TRUE);
+                hivScreeningSummaryDTO.setSummaryStatus(patientService.getSummaryStatus(patient, summaryStatus));
             }
         });
         requestDTO.setType(Constants.HIV_REVIEW);
@@ -306,6 +315,8 @@ public class HIVServiceImpl implements HIVService {
                 Constants.CD4 : Constants.CD4_PERCENTAGE;
         String url = String.format(Constants.PATIENT_CD4_HISTORY,
                 StringUtil.concatString(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, Constants.VERTICAL_BAR,identiferValue), requestDTO.getPatientReference());
+        url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
+                requestDTO.getLimit(), requestDTO.getSkip()));
         Bundle bundle = restApiUtil.getBatchRequest(url);
         List<ObservationDTO> response = new ArrayList<>();
         for (Bundle.BundleEntryComponent bundleComponent : bundle.getEntry()) {
@@ -355,7 +366,84 @@ public class HIVServiceImpl implements HIVService {
                             break;
                     }
                 });
+        OpportunisticInfectionsDTO.DatePeriod tbPreventiveDateRange = Objects.nonNull(opportunisticInfectionsDTO.getTbPreventiveDateRange())?
+                opportunisticInfectionsDTO.getTbPreventiveDateRange(): new OpportunisticInfectionsDTO.DatePeriod();
+        OpportunisticInfectionsDTO.DatePeriod tbTreatmentDateRange = Objects.nonNull(opportunisticInfectionsDTO.getTbTreatmentDateRange())?
+                opportunisticInfectionsDTO.getTbTreatmentDateRange(): new OpportunisticInfectionsDTO.DatePeriod();
+        Date tbConfirmedDate = getTBConfirmedDate(requestDTO.getPatientReference());
+        Date tbRecoveredDate = getLatestTBRecoveredTicket(requestDTO.getPatientReference());
+        if (Objects.nonNull(tbConfirmedDate)) {
+            tbPreventiveDateRange.setStartDate(tbConfirmedDate);
+            tbTreatmentDateRange.setStartDate(tbConfirmedDate);
+            if (Objects.nonNull(tbRecoveredDate) && tbRecoveredDate.after(tbConfirmedDate)) {
+                tbPreventiveDateRange.setEndDate(tbRecoveredDate);
+                tbTreatmentDateRange.setEndDate(tbRecoveredDate);
+            }
+            opportunisticInfectionsDTO.setTbPreventiveDateRange(tbPreventiveDateRange);
+            opportunisticInfectionsDTO.setTbTreatmentDateRange(tbTreatmentDateRange);
+        }
         return opportunisticInfectionsDTO;
+    }
+
+    /**
+     * <p>
+     *    This Method used to get Recovered date from Latest TB Recovered Ticket
+     * </p>
+     *
+     * @param patientRereference patient reference
+     * @return latest TB recovered ticket date
+     */
+    private Date getLatestTBRecoveredTicket(String patientRereference) {
+        String url = String.format(Constants.GET_RECOVERED_SERVICE_SERQUEST, patientRereference,
+                FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL,
+                Constants.TB,
+                FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL,
+                Constants.RECOVERED);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            return null;
+        }
+        ServiceRequest recoveredRequest = (ServiceRequest)bundle.getEntry().getFirst().getResource();
+        return recoveredRequest.getMeta().getLastUpdated();
+    }
+
+    /**
+     * <p>
+     *     This method used to retrive Confirmed or Start Date of TB Patient
+     * </p>
+     * @param patientReference patient reference
+     * @return TB confirmed date
+     */
+    private Date getTBConfirmedDate(String patientReference) {
+        AtomicReference<Date> tbConfirmedDate = new AtomicReference<>();
+        String investigationUrl = String.format(Constants.INVESTIGATION_LIST,
+                FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, patientReference,
+                String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.MAX_LIMIT));
+        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        AtomicReference<Boolean> checkUpdated = new AtomicReference<>(Boolean.FALSE);
+        investigatedBundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof DiagnosticReport diagnosticReport) {
+                if (Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
+                        diagnosticReport.getResult().forEach(id -> {
+                            String observationId = fhirUtils.getIdFromReference(id.getReference());
+                            investigatedBundle.getEntry().forEach(investigationEntry -> {
+                                if (investigationEntry.getResource() instanceof Observation observation
+                                        && observation.getIdPart().equals(observationId)) {
+                                    if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase())
+                                            && checkUpdated.get().equals(Boolean.FALSE)) {
+                                        boolean isPositive = observation.getValueStringType().getValue().contains(Constants.POSITIVE);
+                                        if (Boolean.TRUE.equals(isPositive)) {
+                                            checkUpdated.set(Boolean.TRUE);
+                                            tbConfirmedDate.set(diagnosticReport.getIssued());
+                                        }
+                                    }
+                                }
+                            });
+                        });
+                }
+            }
+        });
+        return tbConfirmedDate.get();
     }
 
     /**
@@ -443,7 +531,9 @@ public class HIVServiceImpl implements HIVService {
                 });
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
-                hivMedicalReviewSummaryDTO.setSummaryStatus(patientService.getSummaryStatus(patient,null, Boolean.TRUE, Boolean.FALSE));
+                Map<String, Boolean> summaryStatus = Map.of(Constants.SHOW_PREGNANCY, Boolean.FALSE, Constants.SHOW_DIED, Boolean.TRUE,
+                        Constants.SHOW_RECOVERED, Boolean.FALSE, Constants.SHOW_ON_TREATMENT, Boolean.TRUE);
+                hivMedicalReviewSummaryDTO.setSummaryStatus(patientService.getSummaryStatus(patient,summaryStatus));
             }
         });
 
@@ -519,24 +609,86 @@ public class HIVServiceImpl implements HIVService {
      */
     @Override
     public Map<String, Boolean> isViralLoadTestRecommended(RequestDTO requestDTO) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.add(Calendar.MONTH, -viralTestInterval);
-        Date sixMonthsAgo = calendar.getTime();
-        String fromDateString = new SimpleDateFormat(Constants.FHIR_SEARCH_DATE_FORMAT).format(sixMonthsAgo);
-        String encounterUrl = String.format(Constants.LATEST_DIAGNOSTIC_REPORT, FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
-                Constants.VIRAL_LOAD, requestDTO.getPatientReference(), String.join(Constants.COMMA,
-                        List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), fromDateString);
-        Bundle investigationBundle = restApiUtil.getBatchRequest(encounterUrl);
+        Date viralLoadTestDate = getLatestViralLoadTest(requestDTO.getPatientReference());
+        Date hivConfirrmedDate = getLatestHIVObservation(requestDTO.getMemberId());
         Map<String, Boolean> response = new HashMap<>();
+
+        if (Objects.isNull(viralLoadTestDate)) {
+            response.put(Constants.IS_VIRAL_LOAD_TEST_RECOMMENDED, Boolean.TRUE);
+            return response;
+        }
+
         boolean isViralLoadTestRecommended;
-        if (Objects.isNull(investigationBundle) || investigationBundle.getEntry().isEmpty()) {
-            isViralLoadTestRecommended = true;
+        Date now = new Date();
+        int monthsSinceConfirmed = DateUtil.getMonthDifference(hivConfirrmedDate, now);
+
+        Calendar firstSixMonth = Calendar.getInstance();
+        firstSixMonth.setTime(hivConfirrmedDate);
+        firstSixMonth.add(Calendar.MONTH, 6);
+
+        Calendar SecondSixMonth = Calendar.getInstance();
+        SecondSixMonth.setTime(firstSixMonth.getTime());
+        SecondSixMonth.add(Calendar.MONTH, 6);
+
+        if (monthsSinceConfirmed <= 6) {
+                isViralLoadTestRecommended = !DateUtil.isBetween(viralLoadTestDate, hivConfirrmedDate,
+                        firstSixMonth.getTime());
+        } else if (monthsSinceConfirmed <= 12) {
+                isViralLoadTestRecommended = !DateUtil.isBetween(viralLoadTestDate, firstSixMonth.getTime(),
+                        SecondSixMonth.getTime());
         } else {
-            isViralLoadTestRecommended = investigationBundle.getEntry().stream()
-                    .noneMatch(resource -> resource.getResource() instanceof DiagnosticReport);
+            monthsSinceConfirmed = DateUtil.getMonthDifference(SecondSixMonth.getTime(), now);
+            if (monthsSinceConfirmed <= 12) {
+                    isViralLoadTestRecommended = !DateUtil.isBetween(viralLoadTestDate,
+                            SecondSixMonth.getTime(), now);
+            } else {
+                Calendar beforeOneyear = Calendar.getInstance();
+                beforeOneyear.setTime(now);
+                beforeOneyear.add(Calendar.YEAR, -1);
+                isViralLoadTestRecommended = !DateUtil.isBetween(viralLoadTestDate, beforeOneyear.getTime(), now);
+            }
         }
         response.put(Constants.IS_VIRAL_LOAD_TEST_RECOMMENDED, isViralLoadTestRecommended);
         return response;
+    }
+
+    /**
+     * <p>
+     *     This method retrieves the latest viral load test date for a given patient.
+     * </p>
+     *
+     * @param patientReference - patient reference
+     * @return Latest viral load test date or null if not found
+     */
+    private Date getLatestViralLoadTest(String patientReference) {
+        String encounterUrl = String.format(Constants.LATEST_DIAGNOSTIC_REPORT, FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
+                Constants.VIRAL_LOAD, patientReference, String.join(Constants.COMMA,
+                        List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
+        Bundle investigationBundle = restApiUtil.getBatchRequest(encounterUrl);
+        if (Objects.isNull(investigationBundle) || investigationBundle.getEntry().isEmpty()) {
+            return null;
+        }
+        DiagnosticReport diagnosticReport = (DiagnosticReport) investigationBundle.getEntry().getFirst().getResource();
+        return diagnosticReport.getIssued();
+    }
+
+    /**
+     * <p>
+     *     This method retrieves the latest HIV observation date for a given member ID.
+     * </p>
+     *
+     * @param memberId - The member ID to search for
+     * @return The latest HIV observation date or null if not found
+     */
+    private Date getLatestHIVObservation(String memberId) {
+        String hivConfirmedurl = String.format(Constants.LATEST_VITAL_OBSERVATION, FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
+                Constants.HIV_CONFIRMED_DATE, memberId);
+        Bundle hivConfirmedBundle = restApiUtil.getBatchRequest(hivConfirmedurl);
+        if (Objects.isNull(hivConfirmedBundle) || hivConfirmedBundle.getEntry().isEmpty()) {
+            throw new DataNotFoundException(20201);
+        }
+        Observation hivConfirmObservation =  (Observation)hivConfirmedBundle.getEntry().getFirst().getResource();
+        return hivConfirmObservation.getValueDateTimeType().getValue();
     }
 
     /**
@@ -560,7 +712,7 @@ public class HIVServiceImpl implements HIVService {
                 hivMedicalReviewSummaryDTO.setSystemicExaminations(getSystemicExaminationsFromObservation(observation));
                 break;
             case Constants.OBSTETRIC_EXAMINATION:
-                hivMedicalReviewSummaryDTO.setObstetricExaminations(getSystemicExaminationsFromObservation(observation));
+                hivMedicalReviewSummaryDTO.setObstetricExaminations(getSignsFromObservation(observation));
                 hivMedicalReviewSummaryDTO.setObstetricExaminationNotes(
                         !(observation.getNote().isEmpty()) ? observation.getNote().getFirst().getText() :
                                 null);
@@ -611,9 +763,17 @@ public class HIVServiceImpl implements HIVService {
             }
         }
 
-        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.IS_HIV_TESTED_POSITIVE,
-                Boolean.TRUE, hivMedicalReviewDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createObservationComponent(Boolean.TRUE,Constants.IS_HIV_TESTED_POSITIVE, observation.getComponent());
+        if (!checkObservationByVitalType(Constants.IS_HIV_TESTED_POSITIVE, hivMedicalReviewDTO.getEncounter().getMemberId())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.IS_HIV_TESTED_POSITIVE,
+                    Boolean.TRUE, hivMedicalReviewDTO.getEncounter().getPatientReference());
+            fhirAssessmentMapper.createObservationComponent(Boolean.TRUE, Constants.IS_HIV_TESTED_POSITIVE, observation.getComponent());
+
+            Date now = new Date();
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(),
+                    Constants.HIV_CONFIRMED_DATE, now, hivMedicalReviewDTO.getEncounter().getPatientReference());
+            fhirAssessmentMapper.createObservationComponent(now, Constants.HIV_CONFIRMED_DATE,
+                    observation.getComponent());
+        }
 
         fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.WEIGHT,
                 hivMedicalReviewDTO.getWeight(), hivMedicalReviewDTO.getEncounter().getPatientReference());
@@ -675,11 +835,12 @@ public class HIVServiceImpl implements HIVService {
     private void addObstetricExaminations(HIVMedicalReviewDTO dto, Bundle bundle) {
         if (Objects.isNull(dto.getObstetricExaminations()))
             return;
-        Observation obs = fhirAssessmentMapper.setObservation(dto.getEncounter(), Constants.OBSTETRIC_EXAMINATION, Constants.OBSTETRIC_EXAMINATION);
-        dto.getObstetricExaminations().forEach((k, v) -> fhirAssessmentMapper.createObservationComponent(v, k, obs.getComponent()));
-        if (Objects.nonNull(dto.getObstetricExaminationNotes())) {
-            obs.addNote(new Annotation().setText(dto.getObstetricExaminationNotes()));
-        }
+        Observation obs = fhirAssessmentMapper.createSignsObservation(dto.getObstetricExaminations(),
+                dto.getEncounter(), Constants.OBSTETRIC_EXAMINATION, dto.getObstetricExaminationNotes());
+        fhirAssessmentMapper.createObservationComponent(dto.getFundalHeight(), Constants.FUNDAL_HEIGHT,
+                obs.getComponent(), Constants.CMS);
+        fhirAssessmentMapper.createObservationComponent(dto.getFetalHeartRate(),
+                Constants.FETAL_HEART_RATE, obs.getComponent(), Constants.BPM);
         fhirAssessmentMapper.addObservationToBundle(obs, bundle, dto.getEncounter().getProvenance());
     }
 
@@ -822,25 +983,28 @@ public class HIVServiceImpl implements HIVService {
         observation.getComponent().forEach(component -> {
             switch (component.getCode().getText()) {
                 case Constants.HIV_ENTRY_POINT:
-                    hivScreeningSummaryDTO.setEntryPoint(component.getValueCodeableConcept().getText());
+                    hivScreeningSummaryDTO.setEntryPoint(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     break;
                 case Constants.EMTCT_HIV_ENTRY_POINT:
-                    hivScreeningSummaryDTO.setEntryPoint(component.getValueCodeableConcept().getText());
+                    hivScreeningSummaryDTO.setEntryPoint(fhirUtils.getText(component.getValueCodeableConcept().getText()));
+                    break;
+                case Constants.OTHER_ENTRY_POINT:
+                    hivScreeningSummaryDTO.setOtherEntryPoint(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     break;
                 case Constants.HIV_A1_TEST_RESULT:
-                    hivScreeningSummaryDTO.setA1TestResult(component.getValueCodeableConcept().getText());
+                    hivScreeningSummaryDTO.setA1TestResult(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     break;
                 case Constants.HIV_A2_TEST_RESULT:
-                    hivScreeningSummaryDTO.setA2TestResult(component.getValueCodeableConcept().getText());
+                    hivScreeningSummaryDTO.setA2TestResult(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     break;
                 case Constants.HIV_A3_TEST_RESULT:
-                    hivScreeningSummaryDTO.setA3TestResult(component.getValueCodeableConcept().getText());
+                    hivScreeningSummaryDTO.setA3TestResult(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     break;
                 case Constants.HIV_SYPHILLIS_DUO_TEST:
-                    hivScreeningSummaryDTO.setHivSyphilisDuoTest(component.getValueCodeableConcept().getText());
+                    hivScreeningSummaryDTO.setHivSyphilisDuoTest(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     break;
                 case Constants.HBSAG_TEST:
-                    hivScreeningSummaryDTO.setHbsAGTest(component.getValueCodeableConcept().getText());
+                    hivScreeningSummaryDTO.setHbsAGTest(fhirUtils.getText(component.getValueCodeableConcept().getText()));
                     break;
                 default:
                     break;

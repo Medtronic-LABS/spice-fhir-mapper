@@ -58,11 +58,10 @@ public interface PatientService {
      * Get Summary patient status Details
      *
      * @param patient      patient Object
-     * @param showPregnant show pregnant status
-     * @param showDiedStatus show died status
+     * @param patientStatus patient status map
      * @return patient status list
      */
-    List<Map<String, String>> getSummaryStatus(Patient patient, Boolean showPregnant, Boolean showDiedStatus,Boolean showRecovered);
+    List<Map<String, String>> getSummaryStatus(Patient patient, Map<String, Boolean> patientStatus);
 
     /**
      * Update Patient Status by PatientId

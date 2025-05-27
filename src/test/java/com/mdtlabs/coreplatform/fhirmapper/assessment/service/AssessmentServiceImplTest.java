@@ -70,6 +70,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.impl.PatientServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
@@ -128,6 +129,9 @@ public class AssessmentServiceImplTest {
 
     @Mock
     private CqlApiInterface cqlApiInterface;
+
+    @Mock
+    private MedicalReviewPregnancyANCService medicalReviewANCService;
 
     @Test
     void createNcdAssessmentException() {
@@ -605,6 +609,7 @@ public class AssessmentServiceImplTest {
 
         Observation observation = new Observation();
         List<Observation.ObservationComponentComponent> componentComponents = new ArrayList<>();
+        Map<String, Double> weightResponse = Map.of(Constants.WEIGHT, TestConstants.ONE_DOUBLE);
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
@@ -617,6 +622,7 @@ public class AssessmentServiceImplTest {
                 signsAndSymptomsDTO.getSymptoms(),
                 assessmentDTO.getEncounter(), Constants.SIGNS,
                 signsAndSymptomsDTO.getOtherConcerningSymptoms())).thenReturn(observation);
+        when(medicalReviewANCService.getPatientWeight(TestDataProvider.getRequestDTO())).thenReturn(weightResponse);
         //then
         AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(result);

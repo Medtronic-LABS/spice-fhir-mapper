@@ -13,6 +13,8 @@ import ca.uhn.fhir.context.FhirContext;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.mdtlabs.coreplatform.commonservice.common.contexts.SelectedAppTypeContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.*;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
@@ -166,6 +168,7 @@ public class TestDataProvider {
     private static MockedStatic<UserSelectedTenantContextHolder> userSelectedTenantContextHolder;
     private static MockedStatic<UserTenantsContextHolder> userTenantsContextHolder;
     private static MockedStatic<DateUtil> dateUtil;
+    private static MockedStatic<SelectedAppTypeContextHolder> selectedAppTypeContextHolderMockedStatic;
 
     /**
      * Static Mock data initiate
@@ -175,6 +178,7 @@ public class TestDataProvider {
         userSelectedTenantContextHolder = mockStatic(UserSelectedTenantContextHolder.class);
         userContextHolder = mockStatic(UserContextHolder.class);
         userTenantsContextHolder = mockStatic(UserTenantsContextHolder.class);
+        selectedAppTypeContextHolderMockedStatic = mockStatic(SelectedAppTypeContextHolder.class);
     }
 
     public static void dateUtilInit() {
@@ -186,6 +190,7 @@ public class TestDataProvider {
         userSelectedTenantContextHolder.close();
         userTenantsContextHolder.close();
         userContextHolder.close();
+        selectedAppTypeContextHolderMockedStatic.close();
     }
 
     public static UserDTO getUserDTO() {
@@ -285,6 +290,7 @@ public class TestDataProvider {
         commonUtil.when(CommonUtil::getClient).thenReturn(TestConstants.ADMIN);
         userSelectedTenantContextHolder.when(UserSelectedTenantContextHolder::get).thenReturn(1L);
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        selectedAppTypeContextHolderMockedStatic.when(SelectedAppTypeContextHolder::get).thenReturn("COMMUNITY");
     }
 
     public static void getDateUtilStaticMock() {

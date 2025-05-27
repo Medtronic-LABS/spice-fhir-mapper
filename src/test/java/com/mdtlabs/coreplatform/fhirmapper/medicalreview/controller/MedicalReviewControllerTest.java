@@ -22,6 +22,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
@@ -50,6 +51,7 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.IccmMedicalRevi
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.LabourService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyPNCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl.GeneralMedicalReviewServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 
@@ -80,6 +82,9 @@ class MedicalReviewControllerTest {
 
     @Mock
     private NcdMedicalReviewService ncdMedicalReviewService;
+
+    @Mock
+    private TbMedicalReviewService tbMedicalReviewService;
 
     @Test
     void createGeneralMedicalReview() {
@@ -316,9 +321,13 @@ class MedicalReviewControllerTest {
     void createWeight() {
         //given
         ObservationDTO observationDTO = TestDataProvider.getObservationDTO();
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        Map<String, Double> height = new HashMap<>();
+        height.put(Constants.HEIGHT, 175.0);
 
         //when
         when(medicalReviewANCService.createValueObservation(observationDTO)).thenReturn(observationDTO);
+        when(tbMedicalReviewService.getPatientHeight(requestDTO)).thenReturn(height);
 
         //then
         ObservationDTO response = medicalReviewController.createWeight(observationDTO);

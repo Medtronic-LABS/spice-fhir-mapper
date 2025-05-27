@@ -97,8 +97,10 @@ class InvestigationControllerTest {
     @Test
     void getInvestigatedDetails() {
         //given
+        TestDataProvider.init();
         LabTestHistoryDTO labTestHistoryDTO = new LabTestHistoryDTO();
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        TestDataProvider.getStaticMock();
 
         //when
         when(investigationService.getInvestigatedDetails(requestDTO)).thenReturn(labTestHistoryDTO);
@@ -106,19 +108,23 @@ class InvestigationControllerTest {
 
         //then
         LabTestHistoryDTO response = investigationController.getInvestigatedDetails(requestDTO);
+        TestDataProvider.cleanUp();
         Assertions.assertNotNull(response);
     }
 
     @Test
     void getInvestigatedDetailsNull() {
         //given
+        TestDataProvider.init();
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        TestDataProvider.getStaticMock();
 
         //when
         when(investigationService.getNcdInvestigatedDetails(requestDTO)).thenReturn(new LabTestHistoryDTO());
 
         //then
         LabTestHistoryDTO response = investigationController.getInvestigatedDetails(requestDTO);
+        TestDataProvider.cleanUp();
         Assertions.assertNull(response);
     }
 

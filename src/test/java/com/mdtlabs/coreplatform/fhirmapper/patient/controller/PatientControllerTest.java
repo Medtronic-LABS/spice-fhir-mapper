@@ -340,7 +340,7 @@ class PatientControllerTest {
         bundle.setEntry(TestDataProvider.getRelatedPersonBundle().getEntry());
 
         //when
-        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientId(), Boolean.TRUE)).thenReturn(bundle);
+        when(patientService.getPatientDetailsByPatientReference(requestDTO.getPatientId(), Boolean.FALSE)).thenReturn(bundle);
         when(fhirMapper.toPatient(patient, new PatientDTO())).thenReturn(new PatientDTO());
 
         //then

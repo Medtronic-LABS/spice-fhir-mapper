@@ -73,6 +73,9 @@ class FhirMapperTest {
         CodeableConcept bedNetCount = new CodeableConcept();
         bedNetCount.setText(TestConstants.BED_NET_COUNT);
         when(fhirUtils.setCodes(TestConstants.BED_NET_COUNT)).thenReturn(bedNetCount);
+        CodeableConcept improvedWaterSource = new CodeableConcept();
+        improvedWaterSource.setText(TestConstants.HAS_IMPROVED_WATER_RESOURCE);
+        when(fhirUtils.setCodes(TestConstants.HAS_IMPROVED_WATER_RESOURCE)).thenReturn(improvedWaterSource);
         Group group = underTest.setGroup(householdDTO, new Group());
         Assertions.assertEquals(householdDTO.getName(), group.getName());
         Assertions.assertEquals(householdDTO.getNoOfPeople(), group.getQuantity());

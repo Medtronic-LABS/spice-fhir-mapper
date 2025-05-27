@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
@@ -147,8 +148,13 @@ class PrescriptionRequestServiceImplTest {
         PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS, requestDTO.getPatientReference(),
-                Boolean.FALSE.equals(requestDTO.getIsActive()) ? Constants.COMPLETED_SMALLER_CASE : Constants.ACTIVE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT, requestDTO.getPatientReference(),
+                Boolean.FALSE.equals(requestDTO.getIsActive())
+                    ? Constants.COMPLETED_SMALLER_CASE
+                    : Constants.ACTIVE,
+                Objects.equals(requestDTO.getLimit(), Constants.ZERO)
+                    ? Constants.NINE_NINE_NINE_NINE
+                    : requestDTO.getLimit()))).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(medicationRequest)).thenReturn(prescriptionDTO);
 
         //then

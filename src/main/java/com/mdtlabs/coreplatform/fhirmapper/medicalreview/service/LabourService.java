@@ -39,4 +39,12 @@ public interface LabourService {
      * @return BirthHistoryDTO Details
      */
     BirthHistoryDTO getBirthHistory(String memberId);
+
+    /**
+     * Check contact tracing for a child based on mother tb condition.
+     * 
+     * @param motherMemberReference
+     * @return true or false
+     */
+    boolean checkChildContactTracing(String motherMemberReference);
 }

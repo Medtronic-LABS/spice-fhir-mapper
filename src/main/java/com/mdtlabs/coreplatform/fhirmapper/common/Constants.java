@@ -1266,6 +1266,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OTHER_INJECTABLES = "otherInjectables";
     public static final String OTHER_PERMANENT_METHOD = "otherPermanentMethod";
     public static final String OTHER_PROGESTIN_ONLY_ORALS = "otherProgestinOnlyOrals";
+    public static final String KEY_CHILD_HAS_CONTACT_TRACING = "CHILD_HAS_CONTACT_TRACING";
+    public static final String KEY_CHILD_PATIENT_ID = "CHILD_PATIENT_ID";
+    public static final String KEY_CHILD_MEMBER_ID = "CHILD_MEMBER_ID";
 
     private Constants() {
 

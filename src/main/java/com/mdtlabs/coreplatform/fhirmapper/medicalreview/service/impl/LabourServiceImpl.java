@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
@@ -14,6 +15,7 @@ import org.hl7.fhir.r4.model.IdType;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Parameters;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
@@ -335,10 +337,15 @@ public class LabourServiceImpl implements LabourService {
         fhirUtils.initiateCodesMap();
         Map<String, String> responseMap = new HashMap<>();
         if (!Objects.isNull(motherNeonateDTO.getChild())) {
+            motherNeonateDTO.getChild().setMotherMemberId(motherNeonateDTO.getMotherDTO().getEncounter().getMemberId());
             HouseholdMemberDTO householdMemberDTO = createChild(motherNeonateDTO.getMotherDTO().getEncounter().getHouseholdId(), motherNeonateDTO.getChild());
             motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
             motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
             motherNeonateDTO.getMotherDTO().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
+
+            responseMap.put(Constants.KEY_CHILD_HAS_CONTACT_TRACING, householdMemberDTO.getHasTbContactTracing().toString());
+            responseMap.put(Constants.KEY_CHILD_PATIENT_ID, householdMemberDTO.getPatientId());
+            responseMap.put(Constants.KEY_CHILD_MEMBER_ID, householdMemberDTO.getId());
             if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
                 spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
             }
@@ -371,6 +378,7 @@ public class LabourServiceImpl implements LabourService {
                 householdService.updateHousehold(householdDTO);
             }
         }
+        householdMemberDTO.setHasTbContactTracing(checkChildContactTracing(householdMemberDTO.getMotherMemberId()));
         householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
         return householdMemberDTO;
     }
@@ -824,6 +832,30 @@ public class LabourServiceImpl implements LabourService {
         referralDetailsDTO.setMemberId(encounterDetails.getMemberId());
         referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
         patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public boolean checkChildContactTracing(String motherMemberReference) {
+        Bundle bundle = restApiUtil.getBatchRequest(StringUtil.concatString(fhirServerUrl, String.format(Constants.SEARCH_RELATED_PERSON, motherMemberReference)));
+        AtomicBoolean isContactTraceUpdate = new AtomicBoolean(false);
+        bundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof  Patient patient) {
+                patient.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem()) && Constants.YES.equals(identifier.getValue())) {
+                        isContactTraceUpdate.set(true);
+                    }
+                });
+            } else if (entry.getResource() instanceof RelatedPerson relatedPerson) {
+                relatedPerson.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL.equals(identifier.getSystem()) && Constants.YES.equals(identifier.getValue())) {
+                        isContactTraceUpdate.set(true);
+                    }
+                });
+            }
+        });
+        return isContactTraceUpdate.get();
     }
 
 }

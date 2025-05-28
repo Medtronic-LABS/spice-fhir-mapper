@@ -72,4 +72,7 @@ public class HouseholdMemberDTO {
     private Double longitude;
 
     private Boolean hasTbContactTracing;
+
+    private String motherMemberId;
+
 }

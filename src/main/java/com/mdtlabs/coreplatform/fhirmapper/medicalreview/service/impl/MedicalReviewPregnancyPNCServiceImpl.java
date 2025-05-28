@@ -133,8 +133,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 householdService.updateHousehold(householdDTO);
             }
         }
+        householdMemberDTO.setHasTbContactTracing(labourService.checkChildContactTracing(householdMemberDTO.getMotherMemberId()));
         householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
-
         if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
             spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
         }

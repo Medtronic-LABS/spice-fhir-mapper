@@ -347,6 +347,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         }
 
         //set Payment Notice
+        createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
         if (summaryDTO.getCategory().equals(Constants.TB) && summaryDTO.getPatientStatus().equals(Constants.DIED)) {
             patientService.updatePatientStatus(bundle,
                     null,
@@ -355,8 +356,16 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     Boolean.FALSE, Constants.TB_MEDICAL_REVIEW);
             patientService.handlePatientDeath(Constants.TB_MEDICAL_REVIEW, bundle, summaryDTO.getEncounter().getMemberId(),
                     encounterDetailsDTO.getId(), summaryDTO.getEncounter().getProvenance());
+        } else if ((summaryDTO.getCategory().equals(Constants.HIV) || summaryDTO.getCategory().equals(Constants.RMNCH))
+                && summaryDTO.getPatientStatus().equals(Constants.DIED)) {
+            patientService.updatePatientStatus(bundle,
+                    null,
+                    summaryDTO.getEncounter().getProvenance(),
+                    summaryDTO.getPatientId(),
+                    Boolean.FALSE, Constants.HIV);
+            patientService.handlePatientDeath(Constants.HIV, bundle, summaryDTO.getEncounter().getMemberId(),
+                    encounterDetailsDTO.getId(), summaryDTO.getEncounter().getProvenance());
         } else {
-            createPaymentNotice(summaryDTO, summaryDTO.getId(), bundle);
             processReferralTickets(summaryDTO, bundle);
         }
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));

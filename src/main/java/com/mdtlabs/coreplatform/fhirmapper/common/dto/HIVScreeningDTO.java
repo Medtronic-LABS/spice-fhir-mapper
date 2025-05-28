@@ -55,4 +55,6 @@ public class HIVScreeningDTO {
 
     private String otherEntryPoint;
 
+    private Boolean isConsentGiven;
+
 }

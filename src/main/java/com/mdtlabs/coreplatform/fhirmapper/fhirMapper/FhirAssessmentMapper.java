@@ -15,6 +15,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
+import org.hl7.fhir.r4.model.Consent;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
@@ -62,6 +63,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -2079,6 +2081,44 @@ public class FhirAssessmentMapper {
             }
         }
         return null;
+    }
+
+    /**
+     * Sets the fields of a Consent resource based on the provided HIV screening data.
+     *
+     * @param consent         The Consent object to be populated.
+     * @param hivScreeningDTO The DTO containing data related to HIV screening and patient information.
+     * @return The populated Consent object.
+     */
+    public Consent setConsent(Consent consent, HIVScreeningDTO hivScreeningDTO) {
+        consent.setStatus(hivScreeningDTO.getIsConsentGiven() ? Consent.ConsentState.ACTIVE : Consent.ConsentState.REJECTED);
+        consent.setPatient(new Reference(hivScreeningDTO.getEncounter().getPatientReference()));
+        CodeableConcept category = new CodeableConcept();
+        category.setText(Constants.SCREENING_CONSENT);
+        consent.addCategory(category);
+        CodeableConcept scope = new CodeableConcept();
+        scope.setText(Constants.HIV_MEDICAL_SCREENING);
+        consent.setScope(scope);
+        consent.setDateTime(hivScreeningDTO.getEncounter().getProvenance().getModifiedDate());
+        return consent;
+    }
+
+    /**
+     * Creates a new Consent resource and adds it to the provided FHIR Bundle.
+     * The resource is configured for a POST operation with a unique ID and full URL.
+     *
+     * @param hivScreeningDTO The DTO containing data related to HIV screening and patient information.
+     * @param bundle          The FHIR Bundle to which the new Consent resource will be added.
+     */
+    public void createConsent(HIVScreeningDTO hivScreeningDTO, Bundle bundle) {
+        String uuid = fhirUtils.getUniqueId();
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Consent),
+                Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL,
+                uuid);
+        Consent consent = setConsent(new Consent(), hivScreeningDTO);
+        fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, consent, bundle, hivScreeningDTO.getEncounter().getProvenance());
     }
 
 }

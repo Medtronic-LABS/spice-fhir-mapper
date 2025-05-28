@@ -113,6 +113,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HIV_MEDICAL_REVIEW = "HIV_MEDICAL_REVIEW";
     public static final String EMTCT_HIV_MEDICAL_REVIEW = "EMTCT_HIV_MEDICAL_REVIEW";
     public static final String HIV_REVIEW = "HIV_REVIEW";
+    public static final String SCREENING_CONSENT = "Screening Consent";
 
     public static final String WHO_CLINICAL_STAGE = "whoClinicalStage";
     public static final String CONFIRM_DIAGNOSIS = "confirmDiagnosis";

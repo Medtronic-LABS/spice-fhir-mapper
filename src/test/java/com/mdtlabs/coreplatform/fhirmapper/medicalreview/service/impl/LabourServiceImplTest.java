@@ -148,6 +148,18 @@ class LabourServiceImplTest {
         when(householdService.updateHousehold(householdDTO)).thenReturn(householdDTO);
         when(householdService.createHouseholdMember(householdMemberDTO)).thenReturn(householdMemberDTO);
 
+        // Mock for checkChildContactTracing
+        Bundle contactTracingBundle = new Bundle();
+        Bundle.BundleEntryComponent entryComponent = new Bundle.BundleEntryComponent();
+        org.hl7.fhir.r4.model.Patient patient = new org.hl7.fhir.r4.model.Patient();
+        Identifier tbIdentifier = new Identifier();
+        tbIdentifier.setSystem(FhirIdentifierConstants.TB_CONFIRM_PATIENT);
+        tbIdentifier.setValue(Constants.NO);
+        patient.addIdentifier(tbIdentifier);
+        entryComponent.setResource(patient);
+        contactTracingBundle.addEntry(entryComponent);
+        when(restApiUtil.getBatchRequest(any())).thenReturn(contactTracingBundle);
+
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(motherDTO.getEncounter(), bundle);
         when(patientService.createOrUpdateMedicalReviewEncounter(motherDTO.getId(), motherDTO.getEncounter(),
                 Constants.PREGNANCY_ANC_MOTHER_MEDICAL_REVIEW, null, bundle)).thenReturn(TestConstants.STRING_THREE);

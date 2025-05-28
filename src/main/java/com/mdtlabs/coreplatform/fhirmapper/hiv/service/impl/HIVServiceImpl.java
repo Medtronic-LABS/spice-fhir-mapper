@@ -163,6 +163,10 @@ public class HIVServiceImpl implements HIVService {
                     hivScreeningDTO.getEncounter().getProvenance());
         }
 
+        if (!Objects.isNull(hivScreeningDTO.getIsConsentGiven())) {
+            fhirAssessmentMapper.createConsent(hivScreeningDTO, bundle);
+        }
+
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, hivScreeningDTO.getEncounter().getProvenance());
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
@@ -756,14 +760,15 @@ public class HIVServiceImpl implements HIVService {
         if (hivMedicalReviewDTO.getEncounter().getType().equalsIgnoreCase(Constants.EMTCT_HIV_MEDICAL_REVIEW)) {
             fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ANC_VISIT_NUMBER,
                     hivMedicalReviewDTO.getEncounter().getVisitNumber(), hivMedicalReviewDTO.getEncounter().getPatientReference());
-            if (!checkObservationByVitalType(Constants.EMTCT_ENROLL_DATE, hivMedicalReviewDTO.getEncounter().getMemberId())) {
+            if (Objects.isNull(observationByVitalType(Constants.EMTCT_ENROLL_DATE, hivMedicalReviewDTO.getEncounter().getMemberId()))) {
                 fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.EMTCT_ENROLL_DATE,
                         new Date(), hivMedicalReviewDTO.getEncounter().getPatientReference());
                 fhirAssessmentMapper.createObservationComponent(new Date(), Constants.EMTCT_ENROLL_DATE, observation.getComponent());
             }
         }
 
-        if (!checkObservationByVitalType(Constants.IS_HIV_TESTED_POSITIVE, hivMedicalReviewDTO.getEncounter().getMemberId())) {
+        Observation hivResultObservation = observationByVitalType(Constants.IS_HIV_TESTED_POSITIVE, hivMedicalReviewDTO.getEncounter().getMemberId());
+        if (Objects.isNull(hivResultObservation) || Boolean.FALSE.equals(hivResultObservation.getValueBooleanType().getValue())) {
             fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.IS_HIV_TESTED_POSITIVE,
                     Boolean.TRUE, hivMedicalReviewDTO.getEncounter().getPatientReference());
             fhirAssessmentMapper.createObservationComponent(Boolean.TRUE, Constants.IS_HIV_TESTED_POSITIVE, observation.getComponent());
@@ -1041,13 +1046,13 @@ public class HIVServiceImpl implements HIVService {
      * @param memberId The member ID to check
      * @return true if the observation is present, false otherwise
      */
-    private Boolean checkObservationByVitalType(String identifierValue, String memberId) {
+    private Observation observationByVitalType(String identifierValue, String memberId) {
         String searchVitalSigns = String.format(Constants.SEARCH_RELATED_PERSON_VITAL_SIGNS,
                 FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL, identifierValue, memberId);
         Bundle vitalResponseBundle = restApiUtil.getBatchRequest(searchVitalSigns);
         if (Objects.isNull(vitalResponseBundle) || vitalResponseBundle.getEntry().isEmpty()) {
-            return Boolean.FALSE;
+            return null;
         }
-        return Boolean.TRUE;
+        return (Observation)vitalResponseBundle.getEntry().getFirst().getResource();
     }
 }

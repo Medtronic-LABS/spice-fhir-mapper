@@ -151,7 +151,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HIV_CONFIRMED_DATE = "hivConfirmedDate";
     public static final String ENTRY_POINT = "entryPoint";
     public static final String OTHER_ENTRY_POINT = "otherEntryPoint";
-    public static final String POPULATION_TYPE = "Population type";
+    public static final String POPULATION_TYPE = "hivPopulationType";
 
     //nutritional Status
     public static final String NUTRITIONAL_STATUS = "nutritionalStatus";

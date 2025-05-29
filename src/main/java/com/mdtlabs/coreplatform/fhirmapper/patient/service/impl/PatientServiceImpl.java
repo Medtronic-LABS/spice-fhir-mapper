@@ -547,7 +547,10 @@ public class PatientServiceImpl implements PatientService {
                             patientDetailsDTO.setHivTestedPositive(Boolean.TRUE.equals(observation.getValueBooleanType().getValue()));
                             break;
                         case Constants.MARITAL_STATUS:
-                            patientDetailsDTO.setMaritalStatus(observation.getValueStringType().getValue());
+                            patientDetailsDTO.setMaritalStatus(fhirUtils.getText(observation.getValueStringType().getValue()));
+                            break;
+                        case Constants.PREGNANCY_BREAST_FEED_STATUS:
+                            patientDetailsDTO.setPregnancyBreastFeedStatus(fhirUtils.getText(observation.getValueStringType().getValue()));
                             break;
                         default:
                             break;

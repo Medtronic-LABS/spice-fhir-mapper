@@ -269,7 +269,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                                 break;
                             case Constants.WHO_CLINICAL_STAGE:
                             case Constants.EMTCT_VISIT_STATUS:
-                                responseMap.put(observation.getCode().getText(), observation.getValueStringType().getValue());
+                                responseMap.put(observation.getCode().getText(), fhirUtils.getText(observation.getValueStringType().getValue()));
                                 break;
                         }
                     });

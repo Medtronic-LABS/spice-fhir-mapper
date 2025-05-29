@@ -110,6 +110,7 @@ public class FhirIdentifierConstants {
     public static final String IMMUNIZATION_REASON = StringUtil.concatString(BASE_URL, "immunization-reason");
     public static final String PRESCRIBED_INSTRUCTION = StringUtil.concatString(BASE_URL, "prescribed-instruction");
     public static final String MEDICATION_REASON_FOR_CHANGE = StringUtil.concatString(BASE_URL, "reason-for-change");
+    public static final String MEDICATION_REGIMEN_LINE = StringUtil.concatString(BASE_URL, "regimen-line");
 
     public static final String TB_CONFIRM_PATIENT = StringUtil.concatString(BASE_URL, "tb-confirmed-patient");
     public static final String TB_CONFIRM_DATE = StringUtil.concatString(BASE_URL, "tb-confirmed-date");

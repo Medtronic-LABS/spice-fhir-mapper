@@ -236,6 +236,8 @@ public class PatientDetailsDTO {
 
     private String maritalStatus;
 
+    private String pregnancyBreastFeedStatus;
+
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && Objects.equals(Constants.HIGH, this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);

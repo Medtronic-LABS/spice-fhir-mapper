@@ -526,7 +526,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
                 summaryDTO,
                 summaryDTO.getCategory(),
-                Constants.HIV_MEDICAL_REVIEW,
+                Constants.HIV_UPPERCASE,
                 Constants.MEDICAL_REVIEW
         );
         patientService.createReferralTicket(referralDetailsDTO, bundle, false, true, null);

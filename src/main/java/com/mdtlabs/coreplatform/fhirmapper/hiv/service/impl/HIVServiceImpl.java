@@ -549,7 +549,7 @@ public class HIVServiceImpl implements HIVService {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(patientReference);
         requestDTO.setType(Constants.HIV_REVIEW);
-        hivMedicalReviewSummaryDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, Boolean.FALSE, Boolean.TRUE));
+        hivMedicalReviewSummaryDTO.setDiagnosis(patientService.getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.TRUE));
         hivMedicalReviewSummaryDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id, patientReference));
         hivMedicalReviewSummaryDTO.setInvestigations(investigationService.getInvestigationsByEncounter(id, patientReference));
         return hivMedicalReviewSummaryDTO;

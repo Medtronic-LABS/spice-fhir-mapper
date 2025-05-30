@@ -403,7 +403,7 @@ public class HistoryServiceImpl implements HistoryService {
                 medicalReviewHistory.setReviewDetails(tbSummaryDetailsDTO);
                 medicalReviewHistory.setType(identifier.getValue());
                 break;
-            case Constants.FAMILY_PLANNING:
+            case Constants.FAMILY_PLANNING_REVIEW:
                 FamilyPlanningContraceptiveDTO familyPlanningContraceptiveDTO = familyPlanningMedicalReviewService
                         .getFamilyPlanningDetails(new FamilyPlanningContraceptiveDTO(encounter.getId()));
                 familyPlanningContraceptiveDTO.setId(encounter.getIdPart());

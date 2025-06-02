@@ -455,6 +455,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String RECOVERED = "Recovered";
     public static final String DIED = "Died";
     public static final String REFERRED = "Referred";
+    public static final String HTS = "HTS";
     public static final String PREGNANCY = "Pregnant";
     public static final String POSTPARTUM = "Postpartum";
     public static final String POSTPARTUM_DISPLAYNAME = "Post Partum";

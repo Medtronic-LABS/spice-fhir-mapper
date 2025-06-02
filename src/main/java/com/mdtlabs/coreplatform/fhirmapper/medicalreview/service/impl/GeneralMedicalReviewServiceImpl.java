@@ -356,7 +356,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     Boolean.FALSE, Constants.TB_MEDICAL_REVIEW);
             patientService.handlePatientDeath(Constants.TB_MEDICAL_REVIEW, bundle, summaryDTO.getEncounter().getMemberId(),
                     encounterDetailsDTO.getId(), summaryDTO.getEncounter().getProvenance());
-        } else if ((summaryDTO.getCategory().equals(Constants.HIV) || summaryDTO.getCategory().equals(Constants.RMNCH))
+        } else if ((summaryDTO.getCategory().equalsIgnoreCase(Constants.HIV) || summaryDTO.getCategory().equalsIgnoreCase(Constants.RMNCH))
                 && summaryDTO.getPatientStatus().equals(Constants.DIED)) {
             patientService.updatePatientStatus(bundle,
                     null,
@@ -487,8 +487,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             case Constants.TB:
                 referralCategory = StringUtil.concatString(Constants.TB);
                 break;
-            case Constants.HIV:
-                referralCategory = StringUtil.concatString(Constants.HIV);
+            case Constants.HIV_UPPERCASE:
+                referralCategory = StringUtil.concatString(Constants.HIV_UPPERCASE);
                 break;
             case Constants.FAMILY_PLANNING_REVIEW:
                 referralCategory = StringUtil.concatString(Constants.FAMILY_PLANNING);
@@ -526,7 +526,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         ReferralDetailsDTO referralDetailsDTO = getReferralDetailsDTO(
                 summaryDTO,
                 summaryDTO.getCategory(),
-                Constants.HIV_UPPERCASE,
+                Constants.HTS,
                 Constants.MEDICAL_REVIEW
         );
         patientService.createReferralTicket(referralDetailsDTO, bundle, false, true, null);

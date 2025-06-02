@@ -280,6 +280,14 @@ public class HIVServiceImpl implements HIVService {
             ResourceType resourceType = entry.getResource().getResourceType();
             if (ResourceType.Observation.equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
+                if (ResourceType.Encounter.equals(resourceType)) {
+                    Encounter encounter = (Encounter) entry.getResource();
+                    encounter.getIdentifier().forEach(identifier -> {
+                        if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && !Objects.isNull(identifier.getValue())) {
+                            hivScreeningSummaryDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
+                        }
+                    });
+                }
                 observation.getIdentifier().forEach(identifier -> {
                             if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
                                 switch (identifier.getValue()) {
@@ -533,10 +541,6 @@ public class HIVServiceImpl implements HIVService {
                     if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
                         fetchVitalObservations(identifier, observation, hivMedicalReviewSummaryDTO);
                     }
-                    if (FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            identifier.getValue().equals(Constants.ANC_VISIT_NUMBER)) {
-                        hivMedicalReviewSummaryDTO.setAncVisitNumber(observation.getValueIntegerType().getValue());
-                    }
                 });
             } else if (ResourceType.Patient.equals(resourceType)) {
                 Patient patient = (Patient) entry.getResource();
@@ -545,6 +549,13 @@ public class HIVServiceImpl implements HIVService {
                 hivMedicalReviewSummaryDTO.setSummaryStatus(patientService.getSummaryStatus(patient,summaryStatus));
             }
         });
+
+        bundle = restApiUtil.getBatchRequest(String.format(Constants.PATIENT_ANC_VISIT_NUMBER_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION, Constants.PREGNANCY_ANC_MEDICAL_REVIEW, patientReference));
+
+        if (!bundle.getEntry().isEmpty() && bundle.getEntry().getFirst().getResource() instanceof Observation observation) {
+            hivMedicalReviewSummaryDTO.setAncVisitNumber(observation.getValueIntegerType().getValue());
+        }
 
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(patientReference);
@@ -765,7 +776,7 @@ public class HIVServiceImpl implements HIVService {
         }
 
         if (hivMedicalReviewDTO.getEncounter().getType().equalsIgnoreCase(Constants.EMTCT_HIV_MEDICAL_REVIEW)) {
-            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ANC_VISIT_NUMBER,
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.PREGNANCY_ANC_MEDICAL_REVIEW,
                     hivMedicalReviewDTO.getEncounter().getVisitNumber(), hivMedicalReviewDTO.getEncounter().getPatientReference());
             if (Objects.isNull(observationByVitalType(Constants.EMTCT_ENROLL_DATE, hivMedicalReviewDTO.getEncounter().getMemberId()))) {
                 fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.EMTCT_ENROLL_DATE,

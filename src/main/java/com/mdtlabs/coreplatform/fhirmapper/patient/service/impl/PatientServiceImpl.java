@@ -1657,6 +1657,9 @@ public class PatientServiceImpl implements PatientService {
                     observation.getComponent().forEach(component -> {
                         pregnancyDetails.getPregnancyHistory().add(fhirUtils.getText(component.getCode().getText()));
                     });
+                    if (!observation.getNote().isEmpty()) {
+                        pregnancyDetails.setPregnancyHistoryNotes(observation.getNote().getFirst().getText());
+                    }
                 }
             }
         }

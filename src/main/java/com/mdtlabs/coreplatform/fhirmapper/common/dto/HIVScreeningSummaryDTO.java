@@ -45,4 +45,5 @@ public class HIVScreeningSummaryDTO {
 
     private List<LabTestDTO> investigations;
 
+    private String patientStatus;
 }

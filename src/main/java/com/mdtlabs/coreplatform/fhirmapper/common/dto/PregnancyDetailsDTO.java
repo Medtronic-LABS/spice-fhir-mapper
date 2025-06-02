@@ -117,6 +117,8 @@ public class PregnancyDetailsDTO {
 
     private List<String> pregnancyHistory;
 
+    private String pregnancyHistoryNotes;
+
     public List<String> getPregnancyHistory() {
         if (this.pregnancyHistory == null) {
             this.pregnancyHistory = new ArrayList();

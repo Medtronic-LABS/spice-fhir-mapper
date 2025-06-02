@@ -537,6 +537,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String WEIGHT_LOSS = "weightLoss";
     public static final String SLEEP_LOCATION = "sleepLocation";
     public static final String RELATION_TO_IC = "relationToIC";
+    public static final String OTHER_RELATION_TO_IC = "otherRelationToIC";
     public static final String HAS_PREVIOUSLY_TREATED_TB = "hasPreviouslyTreatedTB";
     public static final String FHIR_HISTORY_ID_REGEX = "/_history";
     public static final String TB = "TB";

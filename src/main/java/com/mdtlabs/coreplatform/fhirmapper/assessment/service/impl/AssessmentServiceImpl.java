@@ -1969,6 +1969,11 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getContactTracing().getRelationshipToIC(),
                 Constants.RELATION_TO_IC,
                 componentComponents);
+        if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getTb().getContactTracing().getOtherRelationshipIC())) {
+            fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getContactTracing().getOtherRelationshipIC(),
+                    Constants.OTHER_RELATION_TO_IC,
+                    componentComponents);
+        }
         fhirAssessmentMapper.createObservationComponent(assessmentDTO.getAssessmentDetails().getTb().getContactTracing().getHasPreviouslyTreatedForTB(),
                 Constants.HAS_PREVIOUSLY_TREATED_TB,
                 componentComponents);

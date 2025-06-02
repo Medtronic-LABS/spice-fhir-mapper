@@ -588,7 +588,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS,IS_HIV_TESTED_POSITIVE);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
             PATIENT_TYPE,TB_PRESUMPTIVE_NO, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
-            ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS);
+            ART_CODE, HIV_FLOW_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
     public static final List<String> ENTRY_POINT_LIST = List.of(HIV_ENTRY_POINT, EMTCT_HIV_ENTRY_POINT);
@@ -693,11 +693,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PATIENT_APPOINTMENT = "Appointment?actor=RelatedPerson/%s&identifier=%s|%s&_sort=-_lastUpdated";
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
-    public static final String GET_LATEST_ANC_MEDICAL_REVIEW_DETAILS = StringUtil.concatString("Encounter?identifier=",
-            FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, VERTICAL_BAR, PREGNANCY_ANC_MEDICAL_REVIEW,
-            "&identifier=",
-            FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL, "|1&subject=Patient/%s&_sort=-date&_count=1&_revinclude",
-            "=Observation:encounter");
+    public static final String GET_LATEST_ANC_MEDICAL_REVIEW_DETAILS = "Encounter?identifier=%s|%s&identifier=%s|%s" +
+            "&subject=Patient/%s&_sort=-date&_count=1&_revinclude=Observation:encounter";
     public static final String GET_MEDICAL_DISPENSE_ENCOUNTER_BY_PATIENT = "MedicationDispense?subject=%s" +
             "&_sort=-whenhandedover&_include=MedicationDispense:context&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
@@ -706,7 +703,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_LATEST_EMTCT_ENCOUNTER = StringUtil.concatString("Encounter?identifier=",
             FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, VERTICAL_BAR, EMTCT_HIV_MEDICAL_SCREENING, COMMA,
             FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, VERTICAL_BAR, EMTCT_HIV_MEDICAL_REVIEW,
-            "&subject=Patient/%s&_sort=-date&_count=1&date=ge%s");
+            "&participant=Participant/%s&_sort=-date&_count=1&date=ge%s");
     public static final String GET_PATIENT_BY_MEMBER_ID = "Patient?link=%s";
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
     public static final String ID_WHERE = "&_id=%s";

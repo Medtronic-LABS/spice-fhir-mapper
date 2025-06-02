@@ -438,7 +438,7 @@ public class PatientServiceImpl implements PatientService {
         }
         patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
                 patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
-        patientDetailsDTO.setIsEmtctFlow(shallShowEMTCT(patientDetailsDTO.getPregnancyDetails().getLastMenstrualPeriod(), patientDetailsDTO.getId()));
+        patientDetailsDTO.setIsEmtctFlow(shallShowEMTCT(patientDetailsDTO.getPregnancyDetails().getLastMenstrualPeriod(), patientDetailsDTO.getMemberId()));
         return patientDetailsDTO;
     }
 
@@ -447,17 +447,17 @@ public class PatientServiceImpl implements PatientService {
      * should be triggered based on the patient's last menstrual period and other criteria.
      *
      * @param lastMenstrualPeriod The date of the patient's last menstrual period. Must not be null to evaluate.
-     * @param patientReference A unique reference identifier for the patient. Must not be null to evaluate.
+     * @param memberReference A unique reference identifier for the patient. Must not be null to evaluate.
      * @return A Boolean value indicating whether the EMTCT workflow should be shown. Returns Boolean.TRUE
      *         if the workflow should be triggered based on criteria; otherwise, returns Boolean.FALSE.
      */
-    private Boolean shallShowEMTCT(Date lastMenstrualPeriod, String patientReference) {
+    private Boolean shallShowEMTCT(Date lastMenstrualPeriod, String memberReference) {
         Boolean result = Boolean.FALSE;
-        if (Objects.nonNull(lastMenstrualPeriod) && Objects.nonNull(patientReference)) {
+        if (Objects.nonNull(lastMenstrualPeriod) && Objects.nonNull(memberReference)) {
             String lastMenstrualPeriodFhirFormat =
                     new SimpleDateFormat(Constants.FHIR_SEARCH_DATE_FORMAT).format(lastMenstrualPeriod);
             Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_EMTCT_ENCOUNTER,
-                    patientReference,
+                    memberReference,
                     lastMenstrualPeriodFhirFormat));
             AtomicReference<Date> lastEmtctAssessedDate = new AtomicReference<>();
             if (!bundle.getEntry().isEmpty()) {
@@ -1617,8 +1617,7 @@ public class PatientServiceImpl implements PatientService {
      */
     public PregnancyDetailsDTO getLatestPregnancyDetails(RequestDTO request) {
         PregnancyDetailsDTO pregnancyDetails = new PregnancyDetailsDTO();
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_ANC_MEDICAL_REVIEW_DETAILS,
-                request.getPatientReference()));
+        Bundle bundle = getLatestANCMedicalReview(restApiUtil, request.getPatientReference());
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (ResourceType.Observation.equals(entry.getResource().getResourceType())) {
                 Observation observation = (Observation) entry.getResource();
@@ -1664,6 +1663,34 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         return pregnancyDetails;
+    }
+
+    /**
+     * Get latest ANC medical review details
+     *
+     * @param restApiUtil       RestApiUtil instance
+     * @param patientReference  Patient reference
+     * @return Bundle containing the latest ANC medical review details
+     */
+    private Bundle getLatestANCMedicalReview(RestApiUtil restApiUtil, String patientReference) {
+        String[] encounterTypes = {Constants.EMTCT_HIV_MEDICAL_REVIEW,
+                Constants.PREGNANCY_ANC_MEDICAL_REVIEW
+        };
+        for (String encounterType : encounterTypes) {
+            String url = String.format(Constants.GET_LATEST_ANC_MEDICAL_REVIEW_DETAILS,
+                    FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                    encounterType,
+                    FhirIdentifierConstants.VISIT_NUMBER_SYSTEM_URL,
+                    Constants.ONE,
+                    patientReference);
+
+            Bundle bundle = restApiUtil.getBatchRequest(url);
+
+            if (!bundle.getEntry().isEmpty()) {
+                return bundle;
+            }
+        }
+        return new Bundle();
     }
 
     /**

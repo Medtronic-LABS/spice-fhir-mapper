@@ -460,18 +460,35 @@ public class PatientServiceImpl implements PatientService {
                     memberReference,
                     lastMenstrualPeriodFhirFormat));
             AtomicReference<Date> lastEmtctAssessedDate = new AtomicReference<>();
+            AtomicReference<Date> nextEmtctVisitDate = new AtomicReference<>();
+            AtomicReference<Boolean> isInconclusive = new AtomicReference<>();
             if (!bundle.getEntry().isEmpty()) {
                 bundle.getEntry().forEach(entry -> {
                     if (ResourceType.Encounter.equals(entry.getResource().getResourceType())) {
                         Encounter encounter = (Encounter) entry.getResource();
                         lastEmtctAssessedDate.set(encounter.getPeriod().getStart());
+                    } else if (ResourceType.ServiceRequest.equals(entry.getResource().getResourceType())) {
+                        ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
+                        nextEmtctVisitDate.set(serviceRequest.getOccurrenceDateTimeType().getValue());
+                    } else if (ResourceType.Observation.equals(entry.getResource().getResourceType())) {
+                        Observation observation = (Observation) entry.getResource();
+                        if (Constants.HIV_SCREENING_DETAILS.equals(observation.getCode().getText())) {
+                            observation.getComponent().forEach(component -> {
+                                if (Constants.INCONCLUSIVE.equalsIgnoreCase(component.getValueCodeableConcept().getText())) {
+                                    isInconclusive.set(Boolean.TRUE);
+                                }
+                            });
+
+                        }
                     }
                 });
             }
+            int diffCurrNev = Objects.nonNull(nextEmtctVisitDate.get()) ?
+                    DateUtil.getCalendarDiff(nextEmtctVisitDate.get(), new Date()) : Constants.MINUS_ONE;
             int diffLmpCurr = DateUtil.getCalendarDiff(lastMenstrualPeriod, new Date());
-            int diffLmpLea = Objects.nonNull(lastEmtctAssessedDate.get())
-                    ? DateUtil.getCalendarDiff(lastMenstrualPeriod, lastEmtctAssessedDate.get()) : Constants.MINUS_ONE;
-            if ((diffLmpCurr <= Constants.FIRST_TRIMESTER_END_DAYS && Objects.isNull(lastEmtctAssessedDate.get())) // Condition to show eMTCT in First Trimester Days
+            int diffLmpLea = Objects.nonNull(lastEmtctAssessedDate.get()) ?
+                    DateUtil.getCalendarDiff(lastMenstrualPeriod, lastEmtctAssessedDate.get()) : Constants.MINUS_ONE;
+            if (diffCurrNev >= 0 || (diffLmpCurr <= Constants.FIRST_TRIMESTER_END_DAYS && Objects.isNull(lastEmtctAssessedDate.get())) // Condition to show eMTCT in First Trimester Days
                     || (diffLmpCurr > Constants.FIRST_TRIMESTER_END_DAYS && diffLmpCurr <= Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.FIRST_TRIMESTER_END_DAYS) // Condition to show eMTCT in Second Trimester Days
                     || (diffLmpCurr > Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.SECOND_TRIMESTER_END_DAYS)) { // Condition to show eMTCT in Third Trimester Days
                 result = Boolean.TRUE;

@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.web.multipart.MultipartFile;
@@ -27,5 +28,17 @@ public class PrescriptionRequestDTO {
     private String discontinuedReason;
 
     private ProvenanceDTO provenance;
+
+    private String reasonsForChange;
+
+    private Integer regimenLine;
+
+    public List<PrescriptionDTO> getPrescriptions() {
+        if (this.prescriptions == null) {
+            this.prescriptions = new ArrayList<>();
+        }
+
+        return this.prescriptions;
+    }
 
 }

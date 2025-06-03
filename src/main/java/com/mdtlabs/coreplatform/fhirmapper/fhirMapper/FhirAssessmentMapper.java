@@ -1447,9 +1447,9 @@ public class FhirAssessmentMapper {
             updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_REASON_FOR_CHANGE,
                     prescriptionRequest.getReasonsForChange());
         }
-        if (StringUtil.isNotBlank(prescriptionRequest.getRegimenLine())) {
+        if (Objects.nonNull(prescriptionRequest.getRegimenLine())) {
             updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_REGIMEN_LINE,
-                    prescriptionRequest.getRegimenLine());
+                    String.valueOf(prescriptionRequest.getRegimenLine()));
         }
     }
 

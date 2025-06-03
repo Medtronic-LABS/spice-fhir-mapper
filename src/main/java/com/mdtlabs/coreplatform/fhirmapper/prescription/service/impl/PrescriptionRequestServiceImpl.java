@@ -1,13 +1,17 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.service.impl;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -179,6 +183,74 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     }
 
     /**
+     * {@inheritDoc}
+     */
+    public List<PrescriptionDTO> getPrescriptionsGroupedByRegimenLine(RequestDTO requestDTO) {
+        Bundle prescriptionBundle = getPrescriptionBundle(requestDTO);
+        List<PrescriptionDTO> prescriptionDTOList = new ArrayList<>();
+        prescriptionBundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof MedicationRequest medicationRequest) {
+                PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
+                prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+                prescriptionDTOList.addAll(getPrescriptionHistoryById(prescriptionDTO.getPrescriptionId()));
+            }
+        });
+        Map<Integer, List<PrescriptionDTO>> groupedMap = prescriptionDTOList.stream()
+                .filter(prescription -> Objects.nonNull(prescription.getRegimenLine()))
+                .collect(Collectors.groupingBy(PrescriptionDTO::getRegimenLine,
+                        () -> new TreeMap<>(Collections.reverseOrder()), Collectors.toList()));
+        List<PrescriptionDTO> regimenList = new ArrayList<>();
+        int limit = requestDTO.getLimit();
+        for (Integer key : groupedMap.keySet()) {
+            limit--;
+            if (limit <= Constants.ZERO) {
+                break;
+            }
+            List<PrescriptionDTO> valueList = groupedMap.get(key);
+            PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
+            String medicationName = Constants.EMPTY_STRING;
+            Date startDate = null;
+            Date endDate = null;
+            for (PrescriptionDTO item : valueList) {
+                prescriptionDTO.setRegimenLine(item.getRegimenLine());
+                prescriptionDTO.setReasonsForChange(item.getReasonsForChange());
+                medicationName = StringUtil.concatString(medicationName, item.getMedicationName(), Constants.COMMA,
+                        Constants.EMPTY_SPACE);
+                startDate = Objects.nonNull(startDate) ? startDate.before(item.getPrescribedSince()) ? startDate :
+                        item.getPrescribedSince() : item.getPrescribedSince();
+                endDate = Objects.nonNull(endDate) ? endDate.after(item.getEndDate()) ? endDate :
+                        item.getEndDate() : item.getEndDate();
+            }
+            prescriptionDTO.setMedicationName(medicationName.substring(Constants.ZERO,
+                    medicationName.length() - Constants.TWO));
+            prescriptionDTO.setPrescribedSince(startDate);
+            prescriptionDTO.setEndDate(endDate);
+            regimenList.add(prescriptionDTO);
+        }
+
+        return regimenList;
+    }
+
+    /**
+     * Retrieves the prescription history for a given patient ID.
+     *
+     * @param id the unique identifier of the patient whose prescription history is to be retrieved
+     * @return a list of PrescriptionDTO objects representing the prescription history of the patient
+     */
+    private List<PrescriptionDTO> getPrescriptionHistoryById(String id) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.MEDICATION_REQUEST_HISTORY, id));
+        List<PrescriptionDTO> prescriptionDTOList = new ArrayList<>();
+        bundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof MedicationRequest medicationRequest) {
+                PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
+                prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+                prescriptionDTOList.add(prescriptionDTO);
+            }
+        });
+        return prescriptionDTOList;
+    }
+    
+    /**
      * Create or Updates a medicationRequest resource
      * This method constructs resource based on prescription
      *
@@ -189,6 +261,12 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     public Map<String, String> createOrUpdateMedicationRequest(PrescriptionRequestDTO prescriptionRequestDTO) {
         List<PrescriptionDTO> prescriptionToSave = new ArrayList<>();
         Map<String, PrescriptionDTO> prescriptionToUpdate = new HashMap<>();
+        if (Objects.nonNull(prescriptionRequestDTO.getReasonsForChange())
+                && Objects.nonNull(prescriptionRequestDTO.getRegimenLine())) {
+            addReasonsForChangeInAllHIVMedicines(prescriptionRequestDTO,
+                    prescriptionRequestDTO.getEncounter().getPatientReference(),
+                    prescriptionRequestDTO.getEncounter().getMemberId());
+        }
         List<PrescriptionDTO> prescriptions = Objects.nonNull(prescriptionRequestDTO.getPrescriptions()) ?
                 prescriptionRequestDTO.getPrescriptions() : new ArrayList<>();
         if (prescriptions.isEmpty()) {
@@ -228,6 +306,50 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         return response;
     }
 
+    /**
+     * Updates all HIV-related prescriptions in the provided PrescriptionRequestDTO by adding
+     * reasons for change and regimen line information. It modifies existing prescriptions
+     * marked with the HIV category and adds additional prescriptions if they are not part
+     * of the provided prescription request.
+     *
+     * @param prescriptionRequestDTO The DTO containing prescriptions to be updated.
+     * @param patientReference The unique identifier for the patient.
+     * @param memberReference The unique identifier for the member.
+     * @return The updated PrescriptionRequestDTO with reasons for change and regimen line
+     *         added to HIV-related prescriptions.
+     */
+    private PrescriptionRequestDTO addReasonsForChangeInAllHIVMedicines(PrescriptionRequestDTO prescriptionRequestDTO,
+                                                                       String patientReference,
+                                                                       String memberReference) {
+        Integer regimenLine = prescriptionRequestDTO.getRegimenLine();
+        String reasonsForChange = prescriptionRequestDTO.getReasonsForChange();
+        Set<String> prescriptionIds = new HashSet<>();
+        List<PrescriptionDTO> prescriptionDTOS = new ArrayList<>();
+        prescriptionRequestDTO.getPrescriptions().forEach(prescriptionDTO -> {
+            if (Constants.HIV.equalsIgnoreCase(prescriptionDTO.getCategoryName())
+                    && Objects.nonNull(prescriptionDTO.getPrescriptionId())) {
+                prescriptionIds.add(prescriptionDTO.getPrescriptionId());
+                prescriptionDTO.setReasonsForChange(reasonsForChange);
+                prescriptionDTO.setRegimenLine(regimenLine);
+                prescriptionDTOS.add(prescriptionDTO);
+            }
+        });
+        prescriptionRequestDTO.setPrescriptions(prescriptionDTOS);
+
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setIsActive(Boolean.TRUE);
+        requestDTO.setCategory(Constants.HIV.toUpperCase());
+        requestDTO.setPatientReference(patientReference);
+        requestDTO.setMemberReference(memberReference);
+        for (PrescriptionDTO prescriptionDTO: getPrescriptions(requestDTO)) {
+            if (!prescriptionIds.contains(prescriptionDTO.getPrescriptionId())) {
+                prescriptionDTO.setReasonsForChange(reasonsForChange);
+                prescriptionDTO.setRegimenLine(regimenLine);
+                prescriptionRequestDTO.getPrescriptions().add(prescriptionDTO);
+            }
+        }
+        return prescriptionRequestDTO;
+    }
 
     /**
      * Creates an Encounter.
@@ -683,8 +805,47 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                         Bundle.HTTPVerb.PUT, medicationRequest, bundle, Objects.nonNull(prescriptionIdMap.get(medicationRequest.getId()))? prescriptionIdMap.get(medicationRequest.getId()).getProvenance():null);
             }
         });
+        updateRegimenLineForNonRemovedMedicines(prescriptionRequestList, prescriptionIdMap, bundle);
         if(Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        }
+    }
+
+    /**
+     * Updates the regimen line for non-removed medicines based on the provided prescription request list
+     * and prescription ID map. Updates the medication request and manages prescription details in the bundle.
+     *
+     * @param prescriptionRequestList List of {@link PrescriptionRequestDTO} containing prescription details.
+     *                                This list is used to derive regimen line and reasons for change.
+     * @param prescriptionIdMap       Map containing prescription IDs as keys and their corresponding
+     *                                {@link PrescriptionRequestDTO} as values to be processed.
+     * @param bundle                  The {@link Bundle} object used to group and manage resources related
+     *                                to the patient's medication and prescription details.
+     */
+    private void updateRegimenLineForNonRemovedMedicines(List<PrescriptionRequestDTO> prescriptionRequestList,
+                                                         Map<String, PrescriptionRequestDTO> prescriptionIdMap,
+                                                         Bundle bundle) {
+        if (!prescriptionRequestList.isEmpty()
+                && Objects.nonNull(prescriptionRequestList.getFirst().getReasonsForChange())
+                && Objects.nonNull(prescriptionRequestList.getFirst().getRegimenLine())) {
+            prescriptionIdMap.keySet().forEach(id -> {
+                PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
+                prescriptionDTO.setPrescriptionId(id);
+                prescriptionRequestList.getFirst().getPrescriptions().add(prescriptionDTO);
+
+            });
+            PrescriptionRequestDTO prescriptionRequestDTO =
+                    addReasonsForChangeInAllHIVMedicines(prescriptionRequestList.getFirst(),
+                            prescriptionRequestList.getFirst().getEncounter().getPatientReference(),
+                            prescriptionRequestList.getFirst().getEncounter().getMemberId());
+            Map<String, PrescriptionDTO> toUpdateRegimenLine = new HashMap<>();
+            for (PrescriptionDTO prescriptionDTO: prescriptionRequestDTO.getPrescriptions()) {
+                toUpdateRegimenLine.put(prescriptionDTO.getPrescriptionId(), prescriptionDTO);
+            }
+            updateMedicationRequest(toUpdateRegimenLine,
+                    prescriptionRequestList.getFirst().getEncounter().getPatientReference(),
+                    prescriptionRequestList.getFirst().getEncounter(), bundle);
+
         }
     }
 

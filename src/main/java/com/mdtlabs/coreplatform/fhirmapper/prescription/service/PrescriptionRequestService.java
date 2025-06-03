@@ -28,6 +28,18 @@ public interface PrescriptionRequestService {
     List<PrescriptionDTO> getPrescriptions(RequestDTO requestDTO);
 
     /**
+     * Retrieves a list of prescriptions grouped by regimen line, based on the provided request details.
+     * The method processes prescription data into groups by regimen line, consolidates information for each group,
+     * and limits the result to the specified number of regimen lines.
+     *
+     * @param requestDTO The request details containing parameters for fetching and processing the prescriptions,
+     *                   including the limit on the number of regimen lines to return.
+     * @return A list of PrescriptionDTO objects representing consolidated prescription data grouped by regimen line,
+     *         sorted in descending order of regimen line, and constrained by the specified limit.
+     */
+    List<PrescriptionDTO> getPrescriptionsGroupedByRegimenLine(RequestDTO requestDTO);
+
+    /**
      * returns list of prescriptionDTO in medicationRequest resource
      * This method constructs an resource based on prescription
      *

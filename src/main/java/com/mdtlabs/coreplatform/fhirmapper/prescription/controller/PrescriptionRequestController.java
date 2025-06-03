@@ -57,6 +57,11 @@ public class PrescriptionRequestController {
         return prescriptionRequestService.getPrescriptions(requestDTO);
     }
 
+    @PostMapping("/regimen-list")
+    public List<PrescriptionDTO> getPrescriptionsGroupedByRegimenLine(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.getPrescriptionsGroupedByRegimenLine(requestDTO);
+    }
+
     /**
      * Retrieves a list of prescriptions based on the provided criteria.
      * <p>

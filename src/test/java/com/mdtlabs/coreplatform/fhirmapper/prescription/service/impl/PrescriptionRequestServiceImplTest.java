@@ -1,7 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.service.impl;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -9,10 +8,6 @@ import java.util.Objects;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
@@ -21,7 +16,6 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -60,9 +54,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
@@ -889,5 +887,41 @@ class PrescriptionRequestServiceImplTest {
         PrescriptionHistoryDTO response = prescriptionRequestService.getNcdPrescribedDetails(request);
         Assertions.assertNotNull(response);
         commonUtil.close();
+    }
+
+    @Test
+    void testGetPrescriptionsGroupedByRegimenLine_withValidRequest() {
+        // given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setLimit(2); // Setting a limit for regimen lines
+        Bundle bundle = TestDataProvider.getMedicationBundle(); // Mock medication bundle
+        List<PrescriptionDTO> prescriptionHistory = TestDataProvider.getPrescriptionDTOList();
+
+        // when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirMapper.mapPrescriptionDTO(any(MedicationRequest.class))).thenReturn(new PrescriptionDTO());
+        when(restApiUtil.getBatchRequest(String.format(Constants.MEDICATION_REQUEST_HISTORY, anyString()))).thenReturn(
+                bundle);
+
+        // then
+        List<PrescriptionDTO> result = prescriptionRequestService.getPrescriptionsGroupedByRegimenLine(requestDTO);
+
+        Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void testGetPrescriptionsGroupedByRegimenLine_withEmptyRequest() {
+        // given
+        RequestDTO requestDTO = new RequestDTO();
+        Bundle emptyBundle = new Bundle(); // Empty medication bundle
+
+        // when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+
+        // then
+        List<PrescriptionDTO> result = prescriptionRequestService.getPrescriptionsGroupedByRegimenLine(requestDTO);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty()); // Expecting no grouped regimen line results
     }
 }

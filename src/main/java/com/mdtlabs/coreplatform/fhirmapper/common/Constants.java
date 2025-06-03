@@ -99,6 +99,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HIV_A2_TEST_RESULT = "hivA2TestResult";
     public static final String HIV_A3_TEST_RESULT = "hivA3TestResult";
     public static final String REACTIVE = "Reactive";
+    public static final String INCONCLUSIVE = "inconclusive";
     public static final String HIV_ENTRY_POINT = "hivEntryPoint";
     public static final String EMTCT_HIV_ENTRY_POINT = "emtctHIVEntryPoint";
     public static final String OTHER_POPULATION_TYPE="otherPopulationType";
@@ -588,7 +589,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS,IS_HIV_TESTED_POSITIVE);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
             PATIENT_TYPE,TB_PRESUMPTIVE_NO, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
-            ART_CODE, HIV_FLOW_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS);
+            ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
     public static final List<String> ENTRY_POINT_LIST = List.of(HIV_ENTRY_POINT, EMTCT_HIV_ENTRY_POINT);
@@ -703,7 +704,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_LATEST_EMTCT_ENCOUNTER = StringUtil.concatString("Encounter?identifier=",
             FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, VERTICAL_BAR, EMTCT_HIV_MEDICAL_SCREENING, COMMA,
             FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, VERTICAL_BAR, EMTCT_HIV_MEDICAL_REVIEW,
-            "&participant=Participant/%s&_sort=-date&_count=1&date=ge%s");
+            "&participant=RelatedPerson/%s&_sort=-date&_revinclude=ServiceRequest:encounter&_revinclude=Observation" +
+                    ":encounter" +
+                    "&_count=1&date=ge%s");
     public static final String GET_PATIENT_BY_MEMBER_ID = "Patient?link=%s";
     public static final String INCLUDE_SUB_RESOURCES = "&_include=ServiceRequest:requester&_include=ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=Provenance:target";
     public static final String ID_WHERE = "&_id=%s";

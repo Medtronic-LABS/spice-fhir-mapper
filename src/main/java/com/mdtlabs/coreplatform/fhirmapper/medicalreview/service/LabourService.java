@@ -46,5 +46,5 @@ public interface LabourService {
      * @param motherMemberReference
      * @return true or false
      */
-    boolean checkChildContactTracing(String motherMemberReference);
+    Boolean checkChildContactTracing(String motherMemberReference);
 }

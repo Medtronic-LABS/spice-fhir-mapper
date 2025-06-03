@@ -822,12 +822,17 @@ public class PatientServiceImpl implements PatientService {
         }
 
         if (Boolean.TRUE.equals(showStatus.get(Constants.SHOW_REFERRED))) {
-            statusList.add(Map.of(Constants.VALUE, Constants.REFERRED, Constants.NAME,Constants.REFERRED));
+            statusList.add(Map.of(Constants.VALUE, Constants.REFERRED, Constants.NAME,
+                    Objects.isNull(pregnancyStatus) ? Constants.REFERRED :
+                            StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
+                                    Constants.REFERRED)));
         }
 
         if (Boolean.TRUE.equals(showStatus.get(Constants.SHOW_RETEST))) {
             statusList.add(Map.of(Constants.VALUE, Constants.RETEST, Constants.NAME,
-                    Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RETEST.toLowerCase())));
+                    Objects.isNull(pregnancyStatus) ? Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RETEST.toLowerCase()) :
+                            StringUtil.concatString(pregnancyStatus, Constants.COMMA, Constants.EMPTY_SPACE,
+                                    Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.RETEST.toLowerCase()))));
         }
         return statusList;
     }

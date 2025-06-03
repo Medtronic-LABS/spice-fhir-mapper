@@ -836,7 +836,7 @@ public class LabourServiceImpl implements LabourService {
     /**
      * {@inheritDoc}
      */
-    public boolean checkChildContactTracing(String motherMemberReference) {
+    public Boolean checkChildContactTracing(String motherMemberReference) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.SEARCH_RELATED_PERSON, motherMemberReference));
         AtomicReference<Boolean> isContactTraceUpdate = new AtomicReference<>();
         bundle.getEntry().forEach(entry -> {

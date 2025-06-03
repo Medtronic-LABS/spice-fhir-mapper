@@ -1214,7 +1214,7 @@ public class HIVServiceImpl implements HIVService {
                             Bundle.HTTPVerb.PUT, patient, bundle, provenanceDTO);
                 } else if (entry.getResource() instanceof RelatedPerson relatedPerson && !isRelatedPerson) {
                     updatePregnancyExtension(relatedPerson, pregnancyExtension);
-                    fhirUtils.setBundle(String.format(FhirConstants.PATIENT_ID, relatedPerson.getIdPart()),
+                    fhirUtils.setBundle(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()),
                             StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
                             Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
                 }

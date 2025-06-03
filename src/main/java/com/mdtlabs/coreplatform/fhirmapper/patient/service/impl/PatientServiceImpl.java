@@ -461,7 +461,7 @@ public class PatientServiceImpl implements PatientService {
                     lastMenstrualPeriodFhirFormat));
             AtomicReference<Date> lastEmtctAssessedDate = new AtomicReference<>();
             AtomicReference<Date> nextEmtctVisitDate = new AtomicReference<>();
-            AtomicReference<Boolean> isInconclusive = new AtomicReference<>();
+            AtomicReference<Boolean> isInconclusive = new AtomicReference<>(Boolean.FALSE);
             if (!bundle.getEntry().isEmpty()) {
                 bundle.getEntry().forEach(entry -> {
                     if (ResourceType.Encounter.equals(entry.getResource().getResourceType())) {
@@ -474,11 +474,12 @@ public class PatientServiceImpl implements PatientService {
                         Observation observation = (Observation) entry.getResource();
                         if (Constants.HIV_SCREENING_DETAILS.equals(observation.getCode().getText())) {
                             observation.getComponent().forEach(component -> {
-                                if (Constants.INCONCLUSIVE.equalsIgnoreCase(component.getValueCodeableConcept().getText())) {
-                                    isInconclusive.set(Boolean.TRUE);
+                                if (component.hasValue() && component.getValue() instanceof CodeableConcept value) {
+                                    if (Constants.INCONCLUSIVE.equalsIgnoreCase(value.getText())) {
+                                        isInconclusive.set(Boolean.TRUE);
+                                    }
                                 }
                             });
-
                         }
                     }
                 });
@@ -488,8 +489,8 @@ public class PatientServiceImpl implements PatientService {
             int diffLmpCurr = DateUtil.getCalendarDiff(lastMenstrualPeriod, new Date());
             int diffLmpLea = Objects.nonNull(lastEmtctAssessedDate.get()) ?
                     DateUtil.getCalendarDiff(lastMenstrualPeriod, lastEmtctAssessedDate.get()) : Constants.MINUS_ONE;
-            if (diffCurrNev >= 0 || (diffLmpCurr <= Constants.FIRST_TRIMESTER_END_DAYS && Objects.isNull(lastEmtctAssessedDate.get())) // Condition to show eMTCT in First Trimester Days
-                    || (diffLmpCurr > Constants.FIRST_TRIMESTER_END_DAYS && diffLmpCurr <= Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.FIRST_TRIMESTER_END_DAYS) // Condition to show eMTCT in Second Trimester Days
+            if ((isInconclusive.get() && diffCurrNev >= 0) || (diffLmpCurr < Constants.FIRST_TRIMESTER_END_DAYS && Objects.isNull(lastEmtctAssessedDate.get())) // Condition to show eMTCT in First Trimester Days
+                    || (diffLmpCurr > Constants.FIRST_TRIMESTER_END_DAYS && diffLmpCurr < Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.FIRST_TRIMESTER_END_DAYS) // Condition to show eMTCT in Second Trimester Days
                     || (diffLmpCurr > Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.SECOND_TRIMESTER_END_DAYS)) { // Condition to show eMTCT in Third Trimester Days
                 result = Boolean.TRUE;
             }
@@ -569,6 +570,9 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.PREGNANCY_BREAST_FEED_STATUS:
                             patientDetailsDTO.setPregnancyBreastFeedStatus(fhirUtils.getText(observation.getValueStringType().getValue()));
                             break;
+                        case Constants.BMI:
+                            patientDetailsDTO.setBmi(observation.getValueQuantity().getValue().doubleValue());
+                            break;
                         default:
                             break;
                     }
@@ -641,6 +645,7 @@ public class PatientServiceImpl implements PatientService {
         Map<String, PregnancyInfo> pregnancyInfo = getPregnancyInfoFromPatientVitals(List.of(memberId));
         pregnancyDetailsDTO.setLastMenstrualPeriod(pregnancyInfo.get(memberId).getLastMenstrualPeriod());
         pregnancyDetailsDTO.setEstimatedDeliveryDate(pregnancyInfo.get(memberId).getEstimatedDeliveryDate());
+        pregnancyDetailsDTO.setGestationalAge(String.valueOf(pregnancyInfo.get(memberId).getGestationalAge()));
         pregnancyDetailsDTO.setAncVisitMedicalReview(pregnancyInfo.get(memberId).getAncMedicalReviewVisitNo());
         pregnancyDetailsDTO.setPncVisitMedicalReview(pregnancyInfo.get(memberId).getPncMotherMedicalReviewVisitNo());
         pregnancyDetailsDTO.setDateOfDelivery(pregnancyInfo.get(memberId).getDateOfDelivery());
@@ -1785,6 +1790,9 @@ public class PatientServiceImpl implements PatientService {
                             break;
                         case Constants.NEONATE_DEATH_RECORDED_BY_PHU:
                             pregnancyInfo.setIsNeonateDeathRecordedByPHU(observation.getValueBooleanType().getValue());
+                            break;
+                        case Constants.GESTATIONAL_AGE:
+                            pregnancyInfo.setGestationalAge(observation.getValueIntegerType().getValue());
                             break;
                         default:
                             break;

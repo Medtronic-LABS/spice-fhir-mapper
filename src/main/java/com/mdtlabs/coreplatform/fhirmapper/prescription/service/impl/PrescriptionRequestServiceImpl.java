@@ -324,17 +324,14 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         Integer regimenLine = prescriptionRequestDTO.getRegimenLine();
         String reasonsForChange = prescriptionRequestDTO.getReasonsForChange();
         Set<String> prescriptionIds = new HashSet<>();
-        List<PrescriptionDTO> prescriptionDTOS = new ArrayList<>();
         prescriptionRequestDTO.getPrescriptions().forEach(prescriptionDTO -> {
             if (Constants.HIV.equalsIgnoreCase(prescriptionDTO.getCategoryName())
                     && Objects.nonNull(prescriptionDTO.getPrescriptionId())) {
                 prescriptionIds.add(prescriptionDTO.getPrescriptionId());
                 prescriptionDTO.setReasonsForChange(reasonsForChange);
                 prescriptionDTO.setRegimenLine(regimenLine);
-                prescriptionDTOS.add(prescriptionDTO);
             }
         });
-        prescriptionRequestDTO.setPrescriptions(prescriptionDTOS);
 
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setIsActive(Boolean.TRUE);
@@ -840,10 +837,13 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                             prescriptionRequestList.getFirst().getEncounter().getMemberId());
             Map<String, PrescriptionDTO> toUpdateRegimenLine = new HashMap<>();
             for (PrescriptionDTO prescriptionDTO: prescriptionRequestDTO.getPrescriptions()) {
-                toUpdateRegimenLine.put(prescriptionDTO.getPrescriptionId(), prescriptionDTO);
+                if (!prescriptionIdMap.containsKey(prescriptionDTO.getPrescriptionId())) {
+                    toUpdateRegimenLine.put(prescriptionDTO.getPrescriptionId(), prescriptionDTO);
+                }
             }
             updateMedicationRequest(toUpdateRegimenLine,
-                    prescriptionRequestList.getFirst().getEncounter().getPatientReference(),
+                    StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
+                            prescriptionRequestList.getFirst().getEncounter().getPatientReference()),
                     prescriptionRequestList.getFirst().getEncounter(), bundle);
 
         }

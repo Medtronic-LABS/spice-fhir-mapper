@@ -241,19 +241,19 @@ public class HIVServiceImpl implements HIVService {
                 observation.getComponent());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHivTestDuration(), Constants.HIV_TEST_DURATION,
                 observation.getComponent());
-        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.EXPECTED_DATE_OF_DELIVERY,
+        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.ESTIMATED_DELIVERY_DATE,
                 hivScreeningDTO.getExpectedDateOfDelivery(), hivScreeningDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getExpectedDateOfDelivery(),
-                Constants.EXPECTED_DATE_OF_DELIVERY, observation.getComponent());
+                Constants.ESTIMATED_DELIVERY_DATE, observation.getComponent());
         fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.LAST_MENSTRUAL_PERIOD,
                 hivScreeningDTO.getLastMenstrualPeriod(), hivScreeningDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getLastMenstrualPeriod(),
                 Constants.LAST_MENSTRUAL_PERIOD, observation.getComponent());
         if (Objects.nonNull(hivScreeningDTO.getGestationalInWeeks())) {
-            fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.GESTATIONAL_IN_WEEKS,
+            fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.GESTATIONAL_AGE,
                     hivScreeningDTO.getGestationalInWeeks(), hivScreeningDTO.getEncounter().getPatientReference());
             fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getGestationalInWeeks(),
-                    Constants.GESTATIONAL_IN_WEEKS, observation.getComponent());
+                    Constants.GESTATIONAL_AGE, observation.getComponent());
         }
     }
 
@@ -296,16 +296,16 @@ public class HIVServiceImpl implements HIVService {
         hivScreeningSummaryDTO.setId(fhirUtils.getIdFromHistoryUrl(requestDTO.getEncounterId()));
         bundle.getEntry().forEach(entry -> {
             ResourceType resourceType = entry.getResource().getResourceType();
+            if (ResourceType.Encounter.equals(resourceType)) {
+                Encounter encounter = (Encounter) entry.getResource();
+                encounter.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && !Objects.isNull(identifier.getValue())) {
+                        hivScreeningSummaryDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
+                    }
+                });
+            }
             if (ResourceType.Observation.equals(resourceType)) {
                 Observation observation = (Observation) entry.getResource();
-                if (ResourceType.Encounter.equals(resourceType)) {
-                    Encounter encounter = (Encounter) entry.getResource();
-                    encounter.getIdentifier().forEach(identifier -> {
-                        if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()) && !Objects.isNull(identifier.getValue())) {
-                            hivScreeningSummaryDTO.setPatientStatus(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(identifier.getValue().toLowerCase()));
-                        }
-                    });
-                }
                 observation.getIdentifier().forEach(identifier -> {
                             if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
                                 switch (identifier.getValue()) {
@@ -607,6 +607,8 @@ public class HIVServiceImpl implements HIVService {
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getEstimatedDeliveryDate(),
                     Constants.ESTIMATED_DELIVERY_DATE,
                     observation.getComponent());
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ESTIMATED_DELIVERY_DATE,
+                    pregnancyDetails.getEstimatedDeliveryDate(), hivMedicalReviewDTO.getEncounter().getPatientReference());
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getNoOfFetus(),
                     Constants.NO_OF_FETUS,
                     observation.getComponent());
@@ -622,6 +624,8 @@ public class HIVServiceImpl implements HIVService {
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getGestationalAge(),
                     Constants.GESTATIONAL_AGE,
                     observation.getComponent());
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.GESTATIONAL_AGE,
+                    pregnancyDetails.getGestationalAge(), hivMedicalReviewDTO.getEncounter().getPatientReference());
             fhirAssessmentMapper.createObservationComponent(pregnancyDetails.getHeight(),
                     Constants.HEIGHT,
                     observation.getComponent(), Constants.CM);
@@ -995,10 +999,16 @@ public class HIVServiceImpl implements HIVService {
                 observation.getComponent());
         fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.LAST_MENSTRUAL_PERIOD,
                 hivStatusDTO.getLastMenstrualPeriod(), hivMedicalReviewDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createObservationComponent(hivStatusDTO.getGestationalInWeeks(), Constants.GESTATIONAL_IN_WEEKS,
+        if (Objects.nonNull(hivStatusDTO.getGestationalInWeeks())) {
+            fhirAssessmentMapper.createObservationComponent(hivStatusDTO.getGestationalInWeeks(), Constants.GESTATIONAL_AGE,
+                    observation.getComponent());
+            fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.GESTATIONAL_AGE,
+                    hivStatusDTO.getGestationalInWeeks(), hivMedicalReviewDTO.getEncounter().getPatientReference());
+        }
+        fhirAssessmentMapper.createObservationComponent(hivStatusDTO.getExpectedDateOfDelivery(), Constants.ESTIMATED_DELIVERY_DATE,
                 observation.getComponent());
-        fhirAssessmentMapper.createObservationComponent(hivStatusDTO.getExpectedDateOfDelivery(), Constants.EXPECTED_DATE_OF_DELIVERY,
-                observation.getComponent());
+        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.ESTIMATED_DELIVERY_DATE,
+                hivStatusDTO.getExpectedDateOfDelivery(), hivMedicalReviewDTO.getEncounter().getPatientReference());
     }
 
     /**

@@ -8,8 +8,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -21,6 +23,10 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.Extension;
+import org.hl7.fhir.r4.model.DomainResource;
+import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -45,6 +51,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.OpportunisticInfectionsDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyAncDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ViralLoadDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -217,6 +224,9 @@ public class HIVServiceImpl implements HIVService {
             }
             fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.HIV_POPULATION_TYPE,
                     hivPopulationType, hivScreeningDTO.getEncounter().getPatientReference());
+            if (hivScreeningDTO.getPopulationTypeList().stream().anyMatch(Constants.META_VALUE_PREGNANT::equals)) {
+                updatePregnancyDetails(hivScreeningDTO.getEncounter().getMemberId(), bundle, hivScreeningDTO.getEncounter().getProvenance());
+            }
         }
 
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getOtherPopulationType(), Constants.OTHER_POPULATION_TYPE,
@@ -1152,5 +1162,67 @@ public class HIVServiceImpl implements HIVService {
             return null;
         }
         return (Observation)vitalResponseBundle.getEntry().getFirst().getResource();
+    }
+
+    /**
+     * Updates Pregnancy  details for patient and related person
+     *
+     * @param memberReference
+     * @param bundle
+     * @param provenanceDTO
+     */
+    private void updatePregnancyDetails(String memberReference, Bundle bundle, ProvenanceDTO provenanceDTO) {
+        Extension pregnancyExtension = new Extension();
+        pregnancyExtension.setUrl(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
+        pregnancyExtension.setValue(new StringType(Constants.YES));
+
+        boolean isRelatedPerson = false;
+        boolean isPatient = false;
+        for(Bundle.BundleEntryComponent bundleEntryComponent : bundle.getEntry()) {
+            if (bundleEntryComponent.getResource() instanceof Patient patient) {
+                updatePregnancyExtension(patient, pregnancyExtension);
+                isPatient = true;
+            } else if (bundleEntryComponent.getResource() instanceof RelatedPerson relatedPerson) {
+                updatePregnancyExtension(relatedPerson, pregnancyExtension);
+                isRelatedPerson = true;
+            }
+        }
+
+        if (!(isPatient && isRelatedPerson)) {
+            Bundle resultBundle = restApiUtil.getBatchRequest(String.format(Constants.SEARCH_RELATED_PERSON, memberReference));
+            for (Bundle.BundleEntryComponent entry : resultBundle.getEntry()) {
+                if (entry.getResource() instanceof  Patient patient && !isPatient) {
+                    updatePregnancyExtension(patient, pregnancyExtension);
+                    fhirUtils.setBundle(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()),
+                            StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
+                            Bundle.HTTPVerb.PUT, patient, bundle, provenanceDTO);
+                } else if (entry.getResource() instanceof RelatedPerson relatedPerson && !isRelatedPerson) {
+                    updatePregnancyExtension(relatedPerson, pregnancyExtension);
+                    fhirUtils.setBundle(String.format(FhirConstants.PATIENT_ID, relatedPerson.getIdPart()),
+                            StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
+                            Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
+                }
+            }
+        }
+
+    }
+
+    /**
+     * Updates the pregnancy extension in resource.
+     *
+     * @param resource DomainResource
+     * @param pregnancyExtension Extension
+     */
+    private void updatePregnancyExtension(DomainResource resource, Extension pregnancyExtension) {
+        AtomicBoolean isPresent = new AtomicBoolean(false);
+        resource.getExtension().forEach(extension -> {
+            if (extension.getUrl().equals(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL)) {
+                extension.setValue(new StringType(Constants.YES));
+                isPresent.set(true);
+            }
+        });
+        if (!isPresent.get()) {
+            resource.addExtension(pregnancyExtension);
+        }
     }
 }

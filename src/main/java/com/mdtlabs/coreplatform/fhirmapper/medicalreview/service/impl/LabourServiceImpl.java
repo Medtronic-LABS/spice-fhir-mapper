@@ -5,7 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
@@ -42,7 +42,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MotherNeonateDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NeonateDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -838,8 +837,8 @@ public class LabourServiceImpl implements LabourService {
      * {@inheritDoc}
      */
     public boolean checkChildContactTracing(String motherMemberReference) {
-        Bundle bundle = restApiUtil.getBatchRequest(StringUtil.concatString(fhirServerUrl, String.format(Constants.SEARCH_RELATED_PERSON, motherMemberReference)));
-        AtomicBoolean isContactTraceUpdate = new AtomicBoolean(false);
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.SEARCH_RELATED_PERSON, motherMemberReference));
+        AtomicReference<Boolean> isContactTraceUpdate = new AtomicReference<>();
         bundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof  Patient patient) {
                 patient.getIdentifier().forEach(identifier -> {

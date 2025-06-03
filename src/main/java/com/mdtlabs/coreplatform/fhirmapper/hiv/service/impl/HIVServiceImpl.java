@@ -225,6 +225,12 @@ public class HIVServiceImpl implements HIVService {
             fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.HIV_POPULATION_TYPE,
                     hivPopulationType, hivScreeningDTO.getEncounter().getPatientReference());
             if (hivScreeningDTO.getPopulationTypeList().stream().anyMatch(Constants.META_VALUE_PREGNANT::equals)) {
+                RequestDTO requestDTO = new RequestDTO();
+                requestDTO.setProvenance(hivScreeningDTO.getEncounter().getProvenance());
+                requestDTO.setMemberId(hivScreeningDTO.getEncounter().getMemberId());
+                requestDTO.setClosedEncounterType(Constants.HIV);
+                requestDTO.setClosedReason(Constants.PREGNANCY);
+                patientService.closePncDetails(bundle, requestDTO);
                 updatePregnancyDetails(hivScreeningDTO.getEncounter().getMemberId(), bundle, hivScreeningDTO.getEncounter().getProvenance());
             }
         }

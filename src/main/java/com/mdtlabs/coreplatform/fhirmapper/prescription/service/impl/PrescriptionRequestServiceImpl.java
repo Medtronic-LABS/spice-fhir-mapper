@@ -202,7 +202,6 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         List<PrescriptionDTO> regimenList = new ArrayList<>();
         int limit = requestDTO.getLimit();
         for (Integer key : groupedMap.keySet()) {
-            limit--;
             if (limit <= Constants.ZERO) {
                 break;
             }
@@ -226,6 +225,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             prescriptionDTO.setPrescribedSince(startDate);
             prescriptionDTO.setEndDate(endDate);
             regimenList.add(prescriptionDTO);
+            limit--;
         }
 
         return regimenList;

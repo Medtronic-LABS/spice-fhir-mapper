@@ -230,6 +230,7 @@ public class HIVServiceImpl implements HIVService {
                 requestDTO.setMemberId(hivScreeningDTO.getEncounter().getMemberId());
                 requestDTO.setClosedEncounterType(Constants.HIV);
                 requestDTO.setClosedReason(Constants.PREGNANCY);
+                requestDTO.setAncStarted(Boolean.TRUE);
                 patientService.closePncDetails(bundle, requestDTO);
                 updatePregnancyDetails(hivScreeningDTO.getEncounter().getMemberId(), bundle, hivScreeningDTO.getEncounter().getProvenance());
             }
@@ -491,8 +492,16 @@ public class HIVServiceImpl implements HIVService {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String encounterType = Constants.HIV_MEDICAL_REVIEW;
         if (hivMedicalReviewDTO.getMedicalReviewType().equalsIgnoreCase(Constants.EMTCT_HIV_MEDICAL_REVIEW)) {
-            encounterType =  Constants.EMTCT_HIV_MEDICAL_REVIEW;
+            encounterType = Constants.EMTCT_HIV_MEDICAL_REVIEW;
             hivMedicalReviewDTO.getEncounter().setType(encounterType);
+            RequestDTO requestDTO = new RequestDTO();
+            requestDTO.setProvenance(hivMedicalReviewDTO.getEncounter().getProvenance());
+            requestDTO.setMemberId(hivMedicalReviewDTO.getEncounter().getMemberId());
+            requestDTO.setClosedEncounterType(Constants.HIV);
+            requestDTO.setClosedReason(Constants.PREGNANCY);
+            requestDTO.setAncStarted(Boolean.TRUE);
+            patientService.closePncDetails(bundle, requestDTO);
+            updatePregnancyDetails(hivMedicalReviewDTO.getEncounter().getMemberId(), bundle, hivMedicalReviewDTO.getEncounter().getProvenance());
         }
         hivMedicalReviewDTO.getEncounter().setDiagnosisType(encounterType);
         //Create Patient

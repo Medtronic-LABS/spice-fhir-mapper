@@ -345,7 +345,7 @@ public class InvestigationServiceImpl implements InvestigationService {
             labTestDTO.getLabTestResults().forEach(labTestResultDTO -> {
                 String observationId = createObservation(labTestResultDTO, encounterId, provenance,
                         labTestDTO.getPatientId(), bundle);
-                DateTimeType effectiveTime = new DateTimeType(labTestDTO.getTestedOn());
+                DateTimeType effectiveTime = new DateTimeType(labTestResultDTO.getTestedOn());
                 diagnosticReport.setEffective(effectiveTime);
                 diagnosticReport.addResult(new Reference(observationId));
             });

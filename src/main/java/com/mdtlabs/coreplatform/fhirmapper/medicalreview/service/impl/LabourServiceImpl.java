@@ -341,8 +341,8 @@ public class LabourServiceImpl implements LabourService {
             motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
             motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
             motherNeonateDTO.getMotherDTO().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
-
-            responseMap.put(Constants.KEY_CHILD_HAS_CONTACT_TRACING, householdMemberDTO.getHasTbContactTracing().toString());
+            responseMap.put(Constants.KEY_CHILD_HAS_CONTACT_TRACING, Objects.isNull(householdMemberDTO.getHasTbContactTracing())
+                    ? null : householdMemberDTO.getHasTbContactTracing().toString());
             responseMap.put(Constants.KEY_CHILD_PATIENT_ID, householdMemberDTO.getPatientId());
             responseMap.put(Constants.KEY_CHILD_MEMBER_ID, householdMemberDTO.getId());
             if (Objects.isNull(householdMemberDTO.getHouseholdId())) {

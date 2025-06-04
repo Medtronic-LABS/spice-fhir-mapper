@@ -1648,7 +1648,8 @@ public class PatientServiceImpl implements PatientService {
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (ResourceType.Observation.equals(entry.getResource().getResourceType())) {
                 Observation observation = (Observation) entry.getResource();
-                if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(observation.getCode().getText())) {
+                if (Constants.PREGNANCY_ANC_MEDICAL_REVIEW.equals(observation.getCode().getText())
+                                   || Constants.HIV_MEDICAL_REVIEW.equals(observation.getCode().getText())) {
                     observation.getComponent().forEach(component -> {
                         String componentText = component.getCode().getText();
                         switch (componentText) {

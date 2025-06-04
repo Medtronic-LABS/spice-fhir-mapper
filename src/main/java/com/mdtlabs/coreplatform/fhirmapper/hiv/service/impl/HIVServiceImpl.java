@@ -147,24 +147,11 @@ public class HIVServiceImpl implements HIVService {
             fhirAssessmentMapper.createObservationComponent(now, Constants.HIV_CONFIRMED_DATE,
                     observation.getComponent());
         }
-        
-        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.WEIGHT,
-                hivScreeningDTO.getWeight(), hivScreeningDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.HEIGHT,
-                hivScreeningDTO.getHeight(), hivScreeningDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.BMI,
-                hivScreeningDTO.getBmi(), hivScreeningDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createVitalObservation(bundle, hivScreeningDTO.getEncounter(), Constants.SP_CVD_RISK,
-                hivScreeningDTO.getCvdRisk(), hivScreeningDTO.getEncounter().getPatientReference());
 
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getHeight(),
                 Constants.HEIGHT, observation.getComponent(), Constants.CM);
         fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getWeight(),
                 Constants.WEIGHT, observation.getComponent(), Constants.KG);
-        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getBmi(),
-                Constants.BMI, observation.getComponent(), Constants.KGM2);
-        fhirAssessmentMapper.createObservationComponent(hivScreeningDTO.getCvdRisk(),
-                Constants.SP_CVD_RISK, observation.getComponent());
 
         if (!Objects.isNull(hivScreeningDTO.getClinicalNotes())) {
             Observation observationNotes = fhirAssessmentMapper.createNotes(Constants.CLINICAL_NOTES,
@@ -892,14 +879,8 @@ public class HIVServiceImpl implements HIVService {
                 Constants.WEIGHT, observation.getComponent(), Constants.KG);
         fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getHeight(), Constants.HEIGHT,
                 observation.getComponent(), Constants.CM);
-
-        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.WHO_CLINICAL_STAGE,
-                hivMedicalReviewDTO.getClinicalStage(), hivMedicalReviewDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getClinicalStage(),
                 Constants.WHO_CLINICAL_STAGE, observation.getComponent());
-
-        fhirAssessmentMapper.createVitalObservation(bundle, hivMedicalReviewDTO.getEncounter(), Constants.EMTCT_VISIT_STATUS,
-                hivMedicalReviewDTO.getEmtctVisitStatus(), hivMedicalReviewDTO.getEncounter().getPatientReference());
         fhirAssessmentMapper.createObservationComponent(hivMedicalReviewDTO.getEmtctVisitStatus(),
                 Constants.EMTCT_VISIT_STATUS, observation.getComponent());
 

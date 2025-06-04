@@ -549,7 +549,19 @@ public class PatientServiceImpl implements PatientService {
                             patientDetailsDTO.setArtCode(observation.getValueStringType().getValue());
                             break;
                         case Constants.HIV_POPULATION_TYPE:
-                            patientDetailsDTO.setPopulationTypes(CommonUtil.getListOfStringValues(observation.getValueStringType().getValue()));
+                            List<String> populationTypes = CommonUtil.getListOfStringValues(observation.getValueStringType().getValue());
+                            List<String> texts = new ArrayList<>();
+                            for (String populationType: populationTypes){
+                                if (populationType.contains(Constants.UNDER_SCORE)) {
+                                    String[] others = populationType.split(Constants.UNDER_SCORE);
+                                    if (Constants.OTHER_LOWER_CASE.equals(others[0].strip()) &&  1 < others.length) {
+                                        texts.add(StringUtil.concatString(Constants.OTHER, Constants.HIGHFIN, others[1].strip()));
+                                    }
+                                } else {
+                                    texts.add(fhirUtils.getText(populationType));
+                                }
+                            }
+                            patientDetailsDTO.setPopulationTypes(texts);
                             break;
                         case Constants.EMTCT_HIV_ENTRY_POINT:
                             patientDetailsDTO.setEntryPoint(getObservationComponent(observation, Constants.ENTRY_POINT));

@@ -651,7 +651,8 @@ public class HIVServiceImpl implements HIVService {
         List<ViralLoadDTO> viralLoads = new ArrayList<>();
         int count = Constants.ZERO;
         for (LabTestDTO labTestDTO: labTestDTOList) {
-            if (lastMenstrualPeriod.before(labTestDTO.getTestedOn()) && (count < Constants.FIVE)) {
+            if (!Objects.isNull(labTestDTO.getLabTestResults()) && !Objects.isNull(labTestDTO.getTestedOn()) &&
+                    lastMenstrualPeriod.before(labTestDTO.getTestedOn()) && (count < Constants.FIVE)) {
                 ViralLoadDTO viralLoad = new ViralLoadDTO();
                 viralLoad.setResult(labTestDTO.getLabTestResults().getFirst().getValue());
                 viralLoad.setCollectionDate(labTestDTO.getTestedOn());

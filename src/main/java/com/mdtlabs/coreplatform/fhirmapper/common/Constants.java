@@ -1275,7 +1275,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String KEY_CHILD_PATIENT_ID = "CHILD_PATIENT_ID";
     public static final String KEY_CHILD_MEMBER_ID = "CHILD_MEMBER_ID";
     public static final String PATIENT_ANC_VISIT_NUMBER_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&code:text=%s&subject=%s" +
-            "&status=preliminary&_count=1";
+            "&status=preliminary";
     public static final String META_VALUE_PREGNANT = "pregnant";
 
     private Constants() {

@@ -563,14 +563,7 @@ public class HIVServiceImpl implements HIVService {
                 hivMedicalReviewSummaryDTO.setSummaryStatus(patientService.getSummaryStatus(patient,summaryStatus));
             }
         });
-
-        bundle = restApiUtil.getBatchRequest(String.format(Constants.PATIENT_ANC_VISIT_NUMBER_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
-                Constants.PATIENT_VITAL_INFORMATION, Constants.PREGNANCY_ANC_MEDICAL_REVIEW, patientReference));
-
-        if (!bundle.getEntry().isEmpty() && bundle.getEntry().getFirst().getResource() instanceof Observation observation) {
-            hivMedicalReviewSummaryDTO.setAncVisitNumber(observation.getValueIntegerType().getValue());
-        }
-
+        fetchVitalObservations(patientReference, hivMedicalReviewSummaryDTO);
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(patientReference);
         requestDTO.setType(Constants.HIV_REVIEW);
@@ -578,6 +571,35 @@ public class HIVServiceImpl implements HIVService {
         hivMedicalReviewSummaryDTO.setPrescriptions(prescriptionService.getPrescriptionsByEncounter(id, patientReference));
         hivMedicalReviewSummaryDTO.setInvestigations(investigationService.getInvestigationsByEncounter(id, patientReference));
         return hivMedicalReviewSummaryDTO;
+    }
+
+
+    /**
+     * Fetches vital observations from the observation identifier and updates the HIVMedicalReviewSummaryDTO.
+     *
+     * @param patientReference patient fhir id.
+     * @param hivMedicalReviewSummaryDTO The DTO to update with vital observations.
+     */
+    private void fetchVitalObservations(String patientReference, HIVMedicalReviewSummaryDTO hivMedicalReviewSummaryDTO) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PATIENT_ANC_VISIT_NUMBER_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION, StringUtil.concatString(Constants.PREGNANCY_ANC_MEDICAL_REVIEW,
+                        Constants.COMMA, Constants.EMTCT_VISIT_STATUS), patientReference));
+        if (!bundle.getEntry().isEmpty()) {
+            bundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(resource -> resource instanceof Observation)
+                    .map(resource -> (Observation) resource)
+                    .forEach(observation -> {
+                        switch (observation.getCode().getText()) {
+                            case Constants.EMTCT_VISIT_STATUS:
+                                hivMedicalReviewSummaryDTO.setEmtctVisitStatus(observation.getValueStringType().getValue());
+                                break;
+                            case Constants.PREGNANCY_ANC_MEDICAL_REVIEW:
+                                hivMedicalReviewSummaryDTO.setAncVisitNumber(observation.getValueIntegerType().getValue());
+                                break;
+                        }
+                    });
+        }
     }
 
     /**

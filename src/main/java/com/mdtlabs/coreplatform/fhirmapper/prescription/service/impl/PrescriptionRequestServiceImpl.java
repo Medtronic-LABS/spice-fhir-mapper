@@ -170,12 +170,28 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      */
     @Override
     public List<PrescriptionDTO> getPrescriptions(RequestDTO requestDTO) {
+               Bundle prescriptionBundleWithOutStatus = getPrescriptionBundleWithoutStatus(requestDTO);
+        Integer regimeNumber = 0;
+        for (Bundle.BundleEntryComponent entry : prescriptionBundleWithOutStatus.getEntry()) {
+            if (entry.getResource() instanceof MedicationRequest medicationRequest) {
+                PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
+                prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+                if (!Objects.isNull(prescriptionDTO.getRegimenLine())) {
+                    if (regimeNumber < prescriptionDTO.getRegimenLine()) {
+                        regimeNumber = prescriptionDTO.getRegimenLine();
+                    }
+                }
+            }
+        };
+        Integer finalRegimeNumber = regimeNumber;
         Bundle prescriptionBundle = getPrescriptionBundle(requestDTO);
         List<PrescriptionDTO> prescriptionDTOList = new ArrayList<>();
         prescriptionBundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof MedicationRequest medicationRequest) {
                 PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(medicationRequest);
                 prescriptionDTO.setPrescriptionId(medicationRequest.getIdPart());
+                prescriptionDTO.setRegimenLine(finalRegimeNumber);
+
                 prescriptionDTOList.add(prescriptionDTO);
             }
         });
@@ -186,7 +202,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      * {@inheritDoc}
      */
     public List<PrescriptionDTO> getPrescriptionsGroupedByRegimenLine(RequestDTO requestDTO) {
-        Bundle prescriptionBundle = getPrescriptionBundle(requestDTO);
+        Bundle prescriptionBundle = getPrescriptionBundleWithoutStatus(requestDTO);
         List<PrescriptionDTO> prescriptionDTOList = new ArrayList<>();
         prescriptionBundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof MedicationRequest medicationRequest) {
@@ -200,37 +216,62 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                 .collect(Collectors.groupingBy(PrescriptionDTO::getRegimenLine,
                         () -> new TreeMap<>(Collections.reverseOrder()), Collectors.toList()));
         List<PrescriptionDTO> regimenList = new ArrayList<>();
+        regimenList.add(convertToPrescription(getPrescriptions(requestDTO)));
+    	if (!regimenList.isEmpty()) {
+            regimenList.getFirst().setRegimenLine(null);
+            regimenList.getFirst().setReasonsForChange(null);
+        }
         int limit = requestDTO.getLimit();
         for (Integer key : groupedMap.keySet()) {
+            limit--;
             if (limit <= Constants.ZERO) {
                 break;
             }
-            List<PrescriptionDTO> valueList = groupedMap.get(key);
-            PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
-            String medicationName = Constants.EMPTY_STRING;
-            Date startDate = null;
-            Date endDate = null;
-            for (PrescriptionDTO item : valueList) {
-                prescriptionDTO.setRegimenLine(item.getRegimenLine());
-                prescriptionDTO.setReasonsForChange(item.getReasonsForChange());
-                medicationName = StringUtil.concatString(medicationName, item.getMedicationName(), Constants.COMMA,
-                        Constants.EMPTY_SPACE);
-                startDate = Objects.nonNull(startDate) ? startDate.before(item.getPrescribedSince()) ? startDate :
-                        item.getPrescribedSince() : item.getPrescribedSince();
-                endDate = Objects.nonNull(endDate) ? endDate.after(item.getEndDate()) ? endDate :
-                        item.getEndDate() : item.getEndDate();
-            }
-            prescriptionDTO.setMedicationName(medicationName.substring(Constants.ZERO,
-                    medicationName.length() - Constants.TWO));
-            prescriptionDTO.setPrescribedSince(startDate);
-            prescriptionDTO.setEndDate(endDate);
-            regimenList.add(prescriptionDTO);
-            limit--;
+            regimenList.add(convertToPrescription(groupedMap.get(key)));
         }
-
         return regimenList;
     }
 
+    /**
+     * Returns a list of prescriptions for the given request without status.
+     * This method constructs a resource based on the request DTO.
+     *
+     * @param requestDTO The request DTO containing the data for adding medication-request reference.
+     * @return Bundle which is the result of the operation.
+     */
+    private Bundle getPrescriptionBundleWithoutStatus(RequestDTO requestDTO) {
+        String url = String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS, requestDTO.getPatientReference(),
+                Objects.equals(requestDTO.getLimit(), Constants.ZERO) ? Constants.NINE_NINE_NINE_NINE : requestDTO.getLimit());
+        if (Objects.nonNull(requestDTO.getCategory())) {
+            url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
+                    StringUtil.concatString(FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL,
+                            Constants.VERTICAL_BAR,
+                            requestDTO.getCategory())));
+        }
+        return restApiUtil.getBatchRequest(url);
+    }
+
+    private PrescriptionDTO convertToPrescription(List<PrescriptionDTO> prescriptions) {
+        PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
+        String medicationName = Constants.EMPTY_STRING;
+        Date startDate = null;
+        Date endDate = null;
+        for (PrescriptionDTO item : prescriptions) {
+            prescriptionDTO.setRegimenLine(item.getRegimenLine());
+            prescriptionDTO.setReasonsForChange(item.getReasonsForChange());
+            medicationName = StringUtil.concatString(medicationName, item.getMedicationName(), Constants.COMMA,
+                    Constants.EMPTY_SPACE);
+            startDate = Objects.nonNull(startDate) ? startDate.before(item.getPrescribedSince()) ? startDate :
+                    item.getPrescribedSince() : item.getPrescribedSince();
+            endDate = Objects.nonNull(endDate) ? endDate.after(item.getEndDate()) ? endDate :
+                    item.getEndDate() : item.getEndDate();
+        }
+        prescriptionDTO.setMedicationName(medicationName.length() > Constants.TWO ? medicationName.substring(Constants.ZERO,
+                medicationName.length() - Constants.TWO) : Constants.HIGHFIN);
+        prescriptionDTO.setPrescribedSince(startDate);
+        prescriptionDTO.setEndDate(endDate);
+        return prescriptionDTO;
+    }
     /**
      * Retrieves the prescription history for a given patient ID.
      *
@@ -261,12 +302,6 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     public Map<String, String> createOrUpdateMedicationRequest(PrescriptionRequestDTO prescriptionRequestDTO) {
         List<PrescriptionDTO> prescriptionToSave = new ArrayList<>();
         Map<String, PrescriptionDTO> prescriptionToUpdate = new HashMap<>();
-        if (Objects.nonNull(prescriptionRequestDTO.getReasonsForChange())
-                && Objects.nonNull(prescriptionRequestDTO.getRegimenLine())) {
-            addReasonsForChangeInAllHIVMedicines(prescriptionRequestDTO,
-                    prescriptionRequestDTO.getEncounter().getPatientReference(),
-                    prescriptionRequestDTO.getEncounter().getMemberId());
-        }
         List<PrescriptionDTO> prescriptions = Objects.nonNull(prescriptionRequestDTO.getPrescriptions()) ?
                 prescriptionRequestDTO.getPrescriptions() : new ArrayList<>();
         if (prescriptions.isEmpty()) {
@@ -277,6 +312,10 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         prescriptionRequestDTO.getEncounter().setSignature(prescriptionRequestDTO.getSignature());
         prescriptions.forEach(prescriptionDTO -> {
             if (Objects.isNull(prescriptionDTO.getPrescriptionId())) {
+                if (Constants.HIV.equalsIgnoreCase(prescriptionDTO.getCategoryName())) {
+                    prescriptionDTO.setReasonsForChange(prescriptionRequestDTO.getReasonsForChange());
+                    prescriptionDTO.setRegimenLine(prescriptionRequestDTO.getRegimenLine());
+                }
                 prescriptionToSave.add(prescriptionDTO);
             } else {
                 prescriptionToUpdate.put(prescriptionDTO.getPrescriptionId(), prescriptionDTO);
@@ -792,18 +831,26 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         Bundle medicationBundle = getMedicationRequestById(prescriptionIdMap.keySet());
         medicationBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof MedicationRequest medicationRequest) {
+                fhirAssessmentMapper.updateMedicationIdentifier(medicationRequest,
+                        FhirIdentifierConstants.MEDICATION_REASON_FOR_CHANGE, prescriptionRequestList.getFirst().getReasonsForChange());
+
+                if (!Objects.isNull(prescriptionRequestList.getFirst().getRegimenLine())) {
+                    fhirAssessmentMapper.updateMedicationIdentifier(medicationRequest,
+                            FhirIdentifierConstants.MEDICATION_REGIMEN_LINE,
+                            String.valueOf(prescriptionRequestList.getFirst().getRegimenLine()));
+                }
+
                 medicationRequest.setStatus(status);
                 Annotation annotation = new Annotation();
-                annotation.setText(Objects.nonNull(prescriptionIdMap.get(medicationRequest.getId()))? prescriptionIdMap.get(medicationRequest.getId()).getDiscontinuedReason():null);
+                annotation.setText(Objects.nonNull(prescriptionIdMap.get(medicationRequest.getId())) ? prescriptionIdMap.get(medicationRequest.getId()).getDiscontinuedReason() : null);
                 annotation.setTime(new Date());
                 medicationRequest.addNote(annotation);
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, medicationRequest.getIdPart()),
-                        Bundle.HTTPVerb.PUT, medicationRequest, bundle, Objects.nonNull(prescriptionIdMap.get(medicationRequest.getId()))? prescriptionIdMap.get(medicationRequest.getId()).getProvenance():null);
+                        Bundle.HTTPVerb.PUT, medicationRequest, bundle, Objects.nonNull(prescriptionIdMap.get(medicationRequest.getId())) ? prescriptionIdMap.get(medicationRequest.getId()).getProvenance() : null);
             }
         });
-        updateRegimenLineForNonRemovedMedicines(prescriptionRequestList, prescriptionIdMap, bundle);
-        if(Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
+        if (Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         }
     }

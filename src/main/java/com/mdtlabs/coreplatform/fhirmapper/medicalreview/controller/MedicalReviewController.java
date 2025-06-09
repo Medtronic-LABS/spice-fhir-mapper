@@ -392,14 +392,6 @@ public class MedicalReviewController {
      */
     @PostMapping("/weight/create")
     public ObservationDTO createWeight(@RequestBody ObservationDTO observationDTO) {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId(observationDTO.getEncounter().getMemberId());
-        Map<String, Double> heightResponse = getHeight(requestDTO);
-        if (!heightResponse.isEmpty()) {
-            observationDTO.setHeight(heightResponse.get(Constants.HEIGHT));
-            observationDTO.setType(Constants.BMI);
-            tbMedicalReviewService.createBMIObservation(observationDTO);
-        }
         observationDTO.setType(Constants.WEIGHT);
         return medicalReviewANCService.createValueObservation(observationDTO);
     }
@@ -416,14 +408,6 @@ public class MedicalReviewController {
      */
     @PostMapping("/height/create")
     public ObservationDTO createHeight(@RequestBody ObservationDTO observationDTO) {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId(observationDTO.getEncounter().getMemberId());
-        Map<String, Double> weightResponse = getWeight(requestDTO);
-        if (!weightResponse.isEmpty()) {
-            observationDTO.setWeight(weightResponse.get(Constants.WEIGHT));
-            observationDTO.setType(Constants.BMI);
-            tbMedicalReviewService.createBMIObservation(observationDTO);
-        }
         observationDTO.setType(Constants.HEIGHT);
         return medicalReviewANCService.createValueObservation(observationDTO);
     }

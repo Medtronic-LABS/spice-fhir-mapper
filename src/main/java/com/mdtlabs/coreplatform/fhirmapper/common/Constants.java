@@ -737,6 +737,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String PRESCRIPTION_LIST_PARAMS_WITH_COUNT = "MedicationRequest?subject=%s&status=%s&_count" +
             "=%s&_sort=-authoredon";
+    public static final String PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS = "MedicationRequest?subject=%s&_count=%s&_sort=-authoredon";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
     public static final String CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER = "Condition?subject=Patient/%s" +
             "&verification-status:code=confirmed&identifier=%s&_count=9999";

@@ -886,7 +886,7 @@ public class FhirMapper {
             if (identifier.getSystem().equals(FhirIdentifierConstants.MEDICATION_REASON_FOR_CHANGE)) {
                 prescriptionDTO.setReasonsForChange(identifier.getValue());
             }
-            if (identifier.getSystem().equals(FhirIdentifierConstants.MEDICATION_REGIMEN_LINE)) {
+            if (identifier.getSystem().equals(FhirIdentifierConstants.MEDICATION_REGIMEN_LINE) && !Objects.isNull(identifier.getValue())) {
                 prescriptionDTO.setRegimenLine(Integer.valueOf(identifier.getValue()));
             }
         });

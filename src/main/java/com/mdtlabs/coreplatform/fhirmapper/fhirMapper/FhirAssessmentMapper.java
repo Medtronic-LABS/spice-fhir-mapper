@@ -1460,7 +1460,7 @@ public class FhirAssessmentMapper {
      * @param fhirIdentifer - Unique Id for Identifier
      * @param value - identifier value
      */
-    private void updateMedicationIdentifier(MedicationRequest medicationRequest,String fhirIdentifer,String value){
+    public void updateMedicationIdentifier(MedicationRequest medicationRequest,String fhirIdentifer,String value){
         Optional<Identifier> identifierOpt = medicationRequest.getIdentifier().stream().
                  filter(identifier -> fhirIdentifer.equals(identifier.getSystem()))
                 .findFirst();

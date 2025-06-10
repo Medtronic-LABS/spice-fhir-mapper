@@ -107,8 +107,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HBSAG_TEST = "hbsAGTest";
     public static final String EXPECTED_DATE_OF_DELIVERY = "expectedDateOfDelivery";
 
-    public static final int FIRST_TRIMESTER_END_DAYS = 91;
-    public static final int SECOND_TRIMESTER_END_DAYS = 189;
+    public static final int FIRST_TRIMESTER_END_DAYS = 90;
+    public static final int SECOND_TRIMESTER_END_DAYS = 188;
     public static final String HIV_MEDICAL_SCREENING = "HIV_MEDICAL_SCREENING";
     public static final String EMTCT_HIV_MEDICAL_SCREENING = "EMTCT_HIV_MEDICAL_SCREENING";
     public static final String HIV_MEDICAL_REVIEW = "HIV_MEDICAL_REVIEW";

@@ -489,8 +489,8 @@ public class PatientServiceImpl implements PatientService {
             int diffLmpCurr = DateUtil.getCalendarDiff(lastMenstrualPeriod, new Date());
             int diffLmpLea = Objects.nonNull(lastEmtctAssessedDate.get()) ?
                     DateUtil.getCalendarDiff(lastMenstrualPeriod, lastEmtctAssessedDate.get()) : Constants.MINUS_ONE;
-            if ((isInconclusive.get() && diffCurrNev >= 0) || (diffLmpCurr < Constants.FIRST_TRIMESTER_END_DAYS && Objects.isNull(lastEmtctAssessedDate.get())) // Condition to show eMTCT in First Trimester Days
-                    || (diffLmpCurr > Constants.FIRST_TRIMESTER_END_DAYS && diffLmpCurr < Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.FIRST_TRIMESTER_END_DAYS) // Condition to show eMTCT in Second Trimester Days
+            if ((isInconclusive.get() && diffCurrNev >= 0) || (diffLmpCurr <= Constants.FIRST_TRIMESTER_END_DAYS && Objects.isNull(lastEmtctAssessedDate.get())) // Condition to show eMTCT in First Trimester Days
+                    || (diffLmpCurr > Constants.FIRST_TRIMESTER_END_DAYS && diffLmpCurr <= Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.FIRST_TRIMESTER_END_DAYS) // Condition to show eMTCT in Second Trimester Days
                     || (diffLmpCurr > Constants.SECOND_TRIMESTER_END_DAYS && diffLmpLea <= Constants.SECOND_TRIMESTER_END_DAYS)) { // Condition to show eMTCT in Third Trimester Days
                 result = Boolean.TRUE;
             }

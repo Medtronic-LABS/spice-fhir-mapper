@@ -222,6 +222,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             regimenList.getFirst().setReasonsForChange(null);
         }
         int limit = requestDTO.getLimit();
+        groupedMap = removeDuplicates(groupedMap);
         for (Integer key : groupedMap.keySet()) {
             limit--;
             if (limit <= Constants.ZERO) {
@@ -233,6 +234,41 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     }
 
     /**
+     * Remove Duplicate PrescriptionDTO in Regime List
+     *
+     * @param value Regime Group
+     * @return Result Regime group
+     */
+    private Map<Integer, List<PrescriptionDTO>> removeDuplicates(Map<Integer, List<PrescriptionDTO>> value) {
+        if (value == null) {
+            return Collections.emptyMap();
+        }
+        Map<Integer, List<PrescriptionDTO>> result = new HashMap<>();
+        for (Map.Entry<Integer, List<PrescriptionDTO>> entry : value.entrySet()) {
+            Integer key = entry.getKey();
+            List<PrescriptionDTO> prescriptionList = entry.getValue();
+            if (prescriptionList == null || prescriptionList.isEmpty()) {
+                result.put(key, Collections.emptyList());
+                continue;
+            }
+            List<PrescriptionDTO> uniqueItems = new ArrayList<>(
+                    prescriptionList.stream()
+                            .filter(Objects::nonNull)
+                            .filter(dto -> dto.getPrescriptionId() != null)
+                            .collect(Collectors.toMap(
+                                    PrescriptionDTO::getPrescriptionId,
+                                    item -> item,
+                                    (existing, replacement) -> existing
+                            ))
+                            .values()
+            );
+
+            result.put(key, uniqueItems);
+        }
+        return result;
+    }
+
+    /**
      * Returns a list of prescriptions for the given request without status.
      * This method constructs a resource based on the request DTO.
      *
@@ -240,8 +276,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      * @return Bundle which is the result of the operation.
      */
     private Bundle getPrescriptionBundleWithoutStatus(RequestDTO requestDTO) {
-        String url = String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS, requestDTO.getPatientReference(),
-                Objects.equals(requestDTO.getLimit(), Constants.ZERO) ? Constants.NINE_NINE_NINE_NINE : requestDTO.getLimit());
+        String url = String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS, requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE);
         if (Objects.nonNull(requestDTO.getCategory())) {
             url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
                     StringUtil.concatString(FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL,

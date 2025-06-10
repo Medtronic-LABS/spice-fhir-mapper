@@ -2121,6 +2121,11 @@ public class AssessmentServiceImpl implements AssessmentService {
                 observationCbs.addHasMember(new Reference(cbsSignReference));
             }
         }
+        if (!Objects.isNull(cbsdto.getDateOfDelivery())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
+                    Constants.DATE_OF_DELIVERY, cbsdto.getDateOfDelivery(),
+                    assessmentDTO.getEncounter().getPatientReference());
+        }
         fhirUtils.setBundle(urlCbs, fullUrlCbs, Bundle.HTTPVerb.POST, observationCbs, bundle,
                 assessmentDTO.getEncounter().getProvenance());
     }

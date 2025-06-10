@@ -57,6 +57,8 @@ public class GeneralMedicalReviewSummaryDTO {
 
     private String emtctVisitStatus;
 
+    private String contactTracingStatus;
+
     public EncounterDetailsDTO getEncounter() {
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
         encounterDetailsDTO.setId(this.id);

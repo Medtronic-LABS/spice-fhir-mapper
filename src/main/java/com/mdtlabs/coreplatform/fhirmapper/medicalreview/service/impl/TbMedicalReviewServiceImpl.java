@@ -135,6 +135,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.BMI_DETAILS, requestDTO.getMemberId());
         Bundle bundle = restApiUtil.getBatchRequest(url);
         List<ObservationDTO> response = new ArrayList<>();
+
         for (Bundle.BundleEntryComponent bundleComponent : bundle.getEntry()) {
             ObservationDTO observationDTO = new ObservationDTO();
             Observation observation = (Observation) bundleComponent.getResource();

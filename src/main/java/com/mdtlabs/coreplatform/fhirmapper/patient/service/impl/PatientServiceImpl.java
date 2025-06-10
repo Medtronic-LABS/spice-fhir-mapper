@@ -1180,6 +1180,9 @@ public class PatientServiceImpl implements PatientService {
                     enableContactTracing(referralTicketDTO.getHouseholdId(), referralTicketDTO.getMemberId(), bundle, referralTicketDTO.getProvenance());
                 } else if (tbResult.equals(Constants.NO) && (Objects.isNull(referralTicketDTO.getPreviousTbStatus()) || referralTicketDTO.getPreviousTbStatus().equals(Constants.YES))) {
                     updateTBContactTracingStatus(referralTicketDTO.getMemberId(), referralTicketDTO.getProvenance(), bundle, Constants.NA);
+                } else if (tbResult.equals(Constants.NO)) {
+                    referralTicketDTO.setContactTracingStatus(Constants.NA);
+                    updateTBContactTracingStatus(referralTicketDTO.getMemberId(), referralTicketDTO.getProvenance(), bundle, Constants.NA);
                 }
                 referralTicketDTO.setTbConfirmationStatus(tbResult);
                 setTbConfirmPatient(bundle, tbResult, patientReference, referralTicketDTO.getProvenance());

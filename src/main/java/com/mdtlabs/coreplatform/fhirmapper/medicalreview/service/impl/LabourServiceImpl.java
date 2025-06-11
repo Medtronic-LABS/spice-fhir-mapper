@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Date;
 import java.util.concurrent.atomic.AtomicReference;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
@@ -208,7 +209,7 @@ public class LabourServiceImpl implements LabourService {
         if (Objects.nonNull(motherDTO.getLabourDTO())
                 && (Objects.nonNull(motherDTO.getLabourDTO().getDateAndTimeOfDelivery()))) {
             motherDTO.getEncounter().setId(encounterId);
-            createFamilyPlanningFollowup(motherDTO.getEncounter(), bundle);
+            createFamilyPlanningFollowup(motherDTO.getEncounter(), bundle, motherDTO.getLabourDTO().getDateAndTimeOfDelivery());
         }
         fhirAssessmentMapper.createObservationComponent(motherDTO.getTear(), Constants.TEAR,
                 observation.getComponent());
@@ -816,7 +817,7 @@ public class LabourServiceImpl implements LabourService {
      * @param encounterDetails Encounter detail of the member
      * @param bundle           FHIR bundle
      */
-    private void createFamilyPlanningFollowup(EncounterDetailsDTO encounterDetails, Bundle bundle) {
+    private void createFamilyPlanningFollowup(EncounterDetailsDTO encounterDetails, Bundle bundle, Date dateOfDelivery) {
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
         referralDetailsDTO.setPatientStatus(Constants.REFERRED);
         referralDetailsDTO.setProvenance(encounterDetails.getProvenance());
@@ -830,7 +831,8 @@ public class LabourServiceImpl implements LabourService {
         referralDetailsDTO.setCategory(Constants.FAMILY_PLANNING);
         referralDetailsDTO.setMemberId(encounterDetails.getMemberId());
         referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
-        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+        referralDetailsDTO.setDateOfDelivery(dateOfDelivery);
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, Boolean.FALSE);
     }
 
     /**

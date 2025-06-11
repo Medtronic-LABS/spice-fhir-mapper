@@ -1037,7 +1037,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                         closeAncDetails(assessmentDTO, bundle);
                     }
                     if (Objects.nonNull(birthDetails) && !Constants.STILL_BIRTH.equals(birthDetails) && !isMotherDead) {
-                        createFamilyPlanningTicket(assessmentDTO, bundle);
+                        createFamilyPlanningTicket(assessmentDTO, bundle, assessmentDTO.getAssessmentDetails().getCbs().getDateOfDelivery());
                     }
                 }
                 break;
@@ -1078,7 +1078,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother()) &&
                             Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncMother().getDateOfDelivery())
                             && assessmentDTO.getEncounter().getVisitNumber() == Constants.ONE) {
-                        createFamilyPlanningTicket(assessmentDTO, bundle);
+                        createFamilyPlanningTicket(assessmentDTO, bundle, assessmentDTO.getAssessmentDetails().getPncMother().getDateOfDelivery());
                     }
                 }
                 break;
@@ -1453,7 +1453,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param assessmentDTO Assessment Details
      * @param bundle        Bundle Object
      */
-    private void createFamilyPlanningTicket(AssessmentDTO assessmentDTO, Bundle bundle) {
+    private void createFamilyPlanningTicket(AssessmentDTO assessmentDTO, Bundle bundle, Date dateOfdelivery) {
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
         referralDetailsDTO.setPatientStatus(Constants.REFERRED);
         referralDetailsDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
@@ -1467,7 +1467,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         referralDetailsDTO.setCategory(Constants.FAMILY_PLANNING);
         referralDetailsDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
         referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
-        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+        referralDetailsDTO.setDateOfDelivery(dateOfdelivery);
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, Boolean.FALSE);
     }
 
     /**

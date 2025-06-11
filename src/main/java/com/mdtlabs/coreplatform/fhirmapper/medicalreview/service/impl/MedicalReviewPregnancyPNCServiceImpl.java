@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -224,7 +225,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 && Objects.nonNull(pncMedicalReviewDTO.getLabourDTO().getDateAndTimeOfDelivery())
                 && pncMedicalReviewDTO.getEncounter().getVisitNumber() == Constants.ONE) {
             pncMedicalReviewDTO.getEncounter().setId(encounterId);
-            createFamilyPlanningFollowup(pncMedicalReviewDTO.getEncounter(), bundle);
+            createFamilyPlanningFollowup(pncMedicalReviewDTO.getEncounter(), bundle, pncMedicalReviewDTO.getLabourDTO().getDateAndTimeOfDelivery());
         }
         patientService.updatePatientStatus(bundle,
                 Boolean.FALSE,
@@ -679,7 +680,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * @param encounterDetails Encounter detail of the member
      * @param bundle           FHIR bundle
      */
-    private void createFamilyPlanningFollowup(EncounterDetailsDTO encounterDetails, Bundle bundle) {
+    private void createFamilyPlanningFollowup(EncounterDetailsDTO encounterDetails, Bundle bundle, Date dateOfDelivery) {
         ReferralDetailsDTO referralDetailsDTO = new ReferralDetailsDTO();
         referralDetailsDTO.setPatientStatus(Constants.REFERRED);
         referralDetailsDTO.setProvenance(encounterDetails.getProvenance());
@@ -693,6 +694,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         referralDetailsDTO.setCategory(Constants.FAMILY_PLANNING);
         referralDetailsDTO.setMemberId(encounterDetails.getMemberId());
         referralDetailsDTO.setType(Constants.MEDICAL_REVIEW);
-        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, null);
+        referralDetailsDTO.setDateOfDelivery(dateOfDelivery);
+        patientService.createReferralTicket(referralDetailsDTO, bundle, Boolean.FALSE, Boolean.TRUE, Boolean.FALSE);
     }
 }

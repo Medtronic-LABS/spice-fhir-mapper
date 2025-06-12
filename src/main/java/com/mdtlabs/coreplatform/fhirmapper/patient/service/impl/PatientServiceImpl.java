@@ -1167,7 +1167,7 @@ public class PatientServiceImpl implements PatientService {
         }
         if (!Objects.isNull(referralTicketDTO.getCategory()) && referralTicketDTO.getCategory().equals(Constants.TB)) {
             String patientReference = referralTicketDTO.getPatientReference();
-            if (patientReference.contains(Constants.PATIENT)) {
+            if (!Objects.isNull(patientReference) && patientReference.contains(Constants.PATIENT)) {
                 patientReference = fhirUtils.getIdFromReference(patientReference);
             }
             referralTicketDTO.getEncounter().setPatientReference(patientReference);

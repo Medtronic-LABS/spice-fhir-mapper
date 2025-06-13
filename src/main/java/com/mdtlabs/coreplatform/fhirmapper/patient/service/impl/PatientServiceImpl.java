@@ -1947,6 +1947,12 @@ public class PatientServiceImpl implements PatientService {
         }
         if (Objects.nonNull(isActive)) {
             relatedPerson.setActive(isActive);
+            if (!isActive) {
+                relatedPerson.getIdentifier().stream()
+                        .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL.equals(identifier.getSystem()))
+                        .findFirst().ifPresent(identifier -> identifier.setValue(Constants.NA));
+            }
+
         }
         if (Objects.nonNull(isActive) && isActive.equals(Boolean.FALSE) && Objects.nonNull(deceasedReason)) {
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DECEASED_REASON_URL)

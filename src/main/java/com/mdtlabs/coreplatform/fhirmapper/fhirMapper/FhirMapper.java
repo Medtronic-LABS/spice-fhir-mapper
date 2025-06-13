@@ -282,7 +282,7 @@ public class FhirMapper {
         }
 
         if (Objects.nonNull(member.getHasTbContactTracing())) {
-            String contactTracingValue = member.getHasTbContactTracing().equals(Boolean.TRUE) ? Constants.YES : Constants.NO;
+            String contactTracingValue = !relatedPerson.getActive()? Constants.NA : member.getHasTbContactTracing().equals(Boolean.TRUE) ? Constants.YES : Constants.NO;
             relatedPerson.getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL.equals(identifier.getSystem()))
                     .findFirst().ifPresentOrElse(identifier -> identifier.setValue(contactTracingValue), () -> relatedPerson.addIdentifier()

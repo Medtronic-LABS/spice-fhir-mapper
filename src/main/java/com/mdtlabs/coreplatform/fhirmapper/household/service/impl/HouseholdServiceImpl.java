@@ -984,43 +984,50 @@ public class HouseholdServiceImpl implements HouseholdService {
         if (Objects.isNull(groupBundle) || !groupBundle.hasEntry()) {
             return null;
         }
-        List<PatientDTO> patientDTOS =  groupBundle.getEntry().stream()
+        List<String> memberIds =  groupBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Group.class::isInstance)
                 .map(Group.class::cast)
-                .flatMap(group -> group.getCharacteristic().stream()
-                        .filter(characteristic -> characteristic.hasCode()
-                                && characteristic.getCode().hasText()
-                                && characteristic.getCode().getCoding().stream()
-                                .anyMatch(coding -> coding.getSystem().equals(FhirIdentifierConstants.RELATIONSHIP_SYSTEM_URL)))
-                        .map(characteristic -> {
-                            PatientDTO dto = new PatientDTO();
-
-                            // Set patientId from code text
-                            dto.setPatientId(characteristic.getCode().getText());
-
-                            // Set memberId from reference
-                            if (characteristic.hasValueReference() && characteristic.getValueReference().hasReference()) {
-                                String[] parts = characteristic.getValueReference().getReference().split(Constants.FORWARD_SLASH);
-                                if (parts.length > 1) {
-                                    dto.setMemberId(parts[1]);
-                                }
-                            }
-                            return dto;
-                        }))
+                .flatMap(group -> group.getCharacteristic().stream())
+                .filter(characteristic ->
+                        characteristic.hasCode() &&
+                                characteristic.getCode().hasText() &&
+                                characteristic.getCode().getCoding().stream()
+                                        .anyMatch(coding -> FhirIdentifierConstants.RELATIONSHIP_SYSTEM_URL.equals(coding.getSystem())) &&
+                                characteristic.hasValueReference() &&
+                                characteristic.getValueReference().hasReference()
+                )
+                .map(characteristic -> {
+                    String reference = characteristic.getValueReference().getReference();
+                    String[] parts = reference.split(Constants.FORWARD_SLASH);
+                    return parts.length > 1 ? parts[1] : null;
+                })
+                .filter(Objects::nonNull)
                 .collect(Collectors.toList());
 
-        Bundle patientBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_MEMBER_ID, String.join(Constants.COMMA, patientDTOS.stream().map(PatientDTO::getMemberId).toList())));
+        Bundle patientBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_RELATED_PERSONS, String.join(Constants.COMMA, memberIds), Integer.MAX_VALUE));
+        List<PatientDTO> patientDTOS = new ArrayList<>();
         Map<String, Patient> patientResourceMap = new HashMap<>();
+
         patientBundle.getEntry().forEach(bundleEntryComponent -> {
-            Patient patient = (Patient) bundleEntryComponent.getResource();
-            patient.getLink().forEach(link -> {
-                if (Objects.nonNull(link.getOther()) && StringUtils.isNotBlank(link.getOther().getReference())) {
-                    if (link.getOther().getReference().contains(ResourceType.RelatedPerson.name())) {
-                        patientResourceMap.put(link.getOther().getReference().split("/")[1], patient);
+            if (bundleEntryComponent.getResource() instanceof RelatedPerson relatedPerson) {
+                PatientDTO patientDTO = new PatientDTO();
+                patientDTO.setMemberId(relatedPerson.getIdPart());
+                relatedPerson.getIdentifier().forEach(identifier -> {
+                    if (FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                        patientDTO.setPatientId(identifier.getValue());
                     }
-                }
-            });
+                });
+                patientDTOS.add(patientDTO);
+            } else if (bundleEntryComponent.getResource() instanceof Patient patient) {
+                patient.getLink().forEach(link -> {
+                    if (Objects.nonNull(link.getOther()) && StringUtils.isNotBlank(link.getOther().getReference())) {
+                        if (link.getOther().getReference().contains(ResourceType.RelatedPerson.name())) {
+                            patientResourceMap.put(link.getOther().getReference().split("/")[1], patient);
+                        }
+                    }
+                });
+            }
         });
 
         patientDTOS.forEach(patientDTO -> {

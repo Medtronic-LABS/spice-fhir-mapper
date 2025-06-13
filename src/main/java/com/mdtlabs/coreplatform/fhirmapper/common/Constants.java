@@ -1278,6 +1278,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_ANC_VISIT_NUMBER_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&code:text=%s&subject=%s" +
             "&status=preliminary";
     public static final String META_VALUE_PREGNANT = "pregnant";
+    public static final String GET_RELATED_PERSONS = "RelatedPerson?active=true&_id=%s&_sort=-_lastUpdated&_count=%s&_revinclude=Patient:link";
+
 
     private Constants() {
 

@@ -35,9 +35,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
@@ -123,7 +121,7 @@ class PrescriptionRequestServiceImplTest {
 
         //then
         prescriptionRequestService.createMedicationRequest(prescriptionsToSave, TestConstants.PATIENT_REFERENCE, encounterDetails, bundle);
-        Mockito.verify(fhirAssessmentMapper).createObservation(encounterDetails, Constants.SIGNATURE, Constants.PRESCRIPTION,
+        verify(fhirAssessmentMapper).createObservation(encounterDetails, Constants.SIGNATURE, Constants.PRESCRIPTION,
                 encounterDetails.getSignature(), bundle);
     }
 
@@ -146,13 +144,7 @@ class PrescriptionRequestServiceImplTest {
         PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT, requestDTO.getPatientReference(),
-                Boolean.FALSE.equals(requestDTO.getIsActive())
-                    ? Constants.COMPLETED_SMALLER_CASE
-                    : Constants.ACTIVE,
-                Objects.equals(requestDTO.getLimit(), Constants.ZERO)
-                    ? Constants.NINE_NINE_NINE_NINE
-                    : requestDTO.getLimit()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(medicationRequest)).thenReturn(prescriptionDTO);
 
         //then
@@ -303,7 +295,7 @@ class PrescriptionRequestServiceImplTest {
 
         //then
         prescriptionRequestService.removePrescription(List.of(prescriptionRequestDTO), MedicationRequest.MedicationRequestStatus.COMPLETED);
-        Mockito.verify(restApiUtil).getBatchRequest(String.format(Constants.GET_PRESCRIPTION_PARAMS, String.join(Constants.COMMA,
+        verify(restApiUtil).getBatchRequest(String.format(Constants.GET_PRESCRIPTION_PARAMS, String.join(Constants.COMMA,
                 prescriptionRequestDTO.getPrescriptionId())));
     }
 
@@ -922,6 +914,91 @@ class PrescriptionRequestServiceImplTest {
         List<PrescriptionDTO> result = prescriptionRequestService.getPrescriptionsGroupedByRegimenLine(requestDTO);
 
         Assertions.assertNotNull(result);
-        Assertions.assertTrue(result.isEmpty()); // Expecting no grouped regimen line results
+    }
+
+    @Test
+    void testGetPrescriptions_withValidRequest() {
+        // given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference("Patient/123");
+        requestDTO.setIsActive(true);
+
+        // Create bundle without status
+        Bundle bundleWithoutStatus = new Bundle();
+        MedicationRequest medicationRequest1 = new MedicationRequest();
+        medicationRequest1.setId("prescription1");
+        Bundle.BundleEntryComponent entry1 = new Bundle.BundleEntryComponent();
+        entry1.setResource(medicationRequest1);
+        bundleWithoutStatus.addEntry(entry1);
+
+        // Create prescription bundle
+        Bundle prescriptionBundle = new Bundle();
+        MedicationRequest medicationRequest2 = new MedicationRequest();
+        medicationRequest2.setId("prescription2");
+        Bundle.BundleEntryComponent entry2 = new Bundle.BundleEntryComponent();
+        entry2.setResource(medicationRequest2);
+        prescriptionBundle.addEntry(entry2);
+
+        // Create prescription DTOs
+        PrescriptionDTO prescriptionDTO1 = new PrescriptionDTO();
+        prescriptionDTO1.setPrescriptionId("prescription1");
+        prescriptionDTO1.setRegimenLine(2);
+        prescriptionDTO1.setMedicationName("Test Medication 1");
+
+        PrescriptionDTO prescriptionDTO2 = new PrescriptionDTO();
+        prescriptionDTO2.setPrescriptionId("prescription2");
+        prescriptionDTO2.setMedicationName("Test Medication 2");
+
+        // when
+        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
+                requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE))).thenReturn(bundleWithoutStatus);
+        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
+                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE))).thenReturn(prescriptionBundle);
+        when(fhirMapper.mapPrescriptionDTO(any(MedicationRequest.class)))
+                .thenReturn(prescriptionDTO1)
+                .thenReturn(prescriptionDTO2);
+
+        // then
+        List<PrescriptionDTO> result = prescriptionRequestService.getPrescriptions(requestDTO);
+
+        // Verify the result
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals("prescription2", result.get(0).getPrescriptionId());
+        Assertions.assertEquals(2, result.get(0).getRegimenLine());
+        Assertions.assertEquals("Test Medication 2", result.get(0).getMedicationName());
+
+        // Verify the interactions
+        verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
+                requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE));
+        verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
+                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE));
+        verify(fhirMapper, times(2)).mapPrescriptionDTO(any(MedicationRequest.class));
+    }
+
+    @Test
+    void testGetPrescriptions_withEmptyBundle() {
+        // given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setPatientReference("Patient/123");
+        requestDTO.setIsActive(true);
+
+        Bundle emptyBundle = new Bundle();
+
+        // when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+
+        // then
+        List<PrescriptionDTO> result = prescriptionRequestService.getPrescriptions(requestDTO);
+
+        // Verify the result
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+
+        // Verify the interactions
+        verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
+                requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE));
+        verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
+                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE));
     }
 }

@@ -1,45 +1,182 @@
-**Edit a file, create a new file, and clone from Bitbucket in under 2 minutes**
+# FHIR Mapper Service
 
-When you're done, you can delete the content in this README and update the file with details for others getting started with your repository.
+## Overview
+The FHIR Mapper Service is a critical component of the MDT Labs Core Platform that handles the transformation and mapping of healthcare data between the platform's internal data model and the FHIR (Fast Healthcare Interoperability Resources) standard. This service ensures seamless integration with other healthcare systems and compliance with healthcare interoperability standards.
 
-*We recommend that you open this README in another tab as you perform the tasks below. You can [watch our video](https://youtu.be/0ocf7u76WSo) for a full demo of all the steps in this tutorial. Open the video in a new tab to avoid leaving Bitbucket.*
+## Technologies Used
+- Java 21
+- Spring Boot 3.2.1
+- HAPI FHIR 6.2.2
+- PostgreSQL Database
+- Spring Data JPA
+- Spring Cloud
+- SpringDoc OpenAPI (Swagger)
+- JUnit 5 & Mockito for Testing
+- JaCoCo for Code Coverage
+- Lombok
+- ModelMapper
+- Docker
+
+## Prerequisites
+- Java 21 or higher
+- Maven 3.6 or higher
+- PostgreSQL 12 or higher
+- Docker and Docker Compose (for containerized deployment)
+
+## Project Structure
+```
+fhir-mapper/
+├── src/
+│   ├── main/
+│   │   ├── java/
+│   │   │   └── com/mdtlabs/coreplatform/fhirmapper/
+│   │   │       ├── assessment/         # Assessment data mapping
+│   │   │       ├── bplog/             # Blood pressure log mapping
+│   │   │       ├── glucoselog/        # Glucose log mapping
+│   │   │       ├── hiv/               # HIV-related mapping
+│   │   │       ├── immunisation/      # Immunization data mapping
+│   │   │       ├── labtest/           # Lab test results mapping
+│   │   │       ├── medicalreview/     # Medical review mapping
+│   │   │       ├── patient/           # Patient data mapping
+│   │   │       ├── prescription/      # Prescription mapping
+│   │   │       ├── screening/         # Screening data mapping
+│   │   │       └── common/            # Shared utilities
+│   │   └── resources/
+│   └── test/
+├── pom.xml
+└── Dockerfile
+```
+
+## Setup & Build Instructions
+
+1. Clone the repository
+2. Configure the environment variables (see Configuration section)
+3. Build the project:
+   ```bash
+   mvn clean install
+   ```
+
+## Running the Application
+
+### Local Development
+1. Ensure PostgreSQL is running
+2. Configure environment variables
+3. Run the application:
+   ```bash
+   mvn spring-boot:run
+   ```
+
+### Docker Deployment
+1. Build and run using Docker:
+   ```bash
+   docker build -t fhir-mapper .
+   docker run -p 8080:8080 fhir-mapper
+   ```
+
+## Configuration
+
+### Environment Variables
+Key environment variables include:
+- Database configuration (URL, username, password)
+- FHIR server configuration
+- Service endpoints
+- Security settings
+
+## API Documentation
+The service exposes REST APIs for FHIR resource mapping. API documentation is available through Swagger UI when the application is running:
+
+```
+http://localhost:8080/swagger-ui.html
+```
+
+## Key Features
+- Patient data mapping to FHIR resources
+- Medical review data transformation
+- Lab test results mapping
+- Prescription data conversion
+- Assessment data mapping
+- Blood pressure and glucose log mapping
+- HIV and immunization data mapping
+- Screening data transformation
+
+## Integration Points
+- Common Service (shared utilities)
+- FHIR Server
+- User Service
+- Patient Service
+- Lab Service
+- Medical Review Service
+
+## Testing
+
+### Running Tests
+```bash
+# Run all tests
+mvn test
+
+# Run tests with coverage report
+mvn verify
+```
+
+### Test Coverage
+JaCoCo is configured to generate code coverage reports. Reports can be found in:
+```
+target/site/jacoco/
+```
+
+## Security
+- JWT-based authentication
+- Role-based access control
+- Secure data handling
+- Environment-specific security configurations
+
+## Monitoring and Management
+- Spring Boot Actuator endpoints for monitoring
+- Health check endpoints
+- Metrics collection
+
+## License
+[Specify License]
+
+## Contributing
+1. Follow the existing code style
+2. Write unit tests for new features
+3. Update documentation as needed
+4. Submit pull requests with clear descriptions
+
+## Support
+For support, contact [Support Email]
+
+```markdown
+# FHIR Mapper Microservice
+
+The `fhirmapper` microservice handles all transformations between the application's internal domain objects and HL7 FHIR-compliant structures. It acts as a translator for requests and responses to/from the FHIR server.
 
 ---
 
-## Edit a file
+## 🔧 Tech Stack
 
-You’ll start by editing this README file to learn how to edit a file in Bitbucket.
-
-1. Click **Source** on the left side.
-2. Click the README.md link from the list of files.
-3. Click the **Edit** button.
-4. Delete the following text: *Delete this line to make a change to the README from Bitbucket.*
-5. After making your change, click **Commit** and then **Commit** again in the dialog. The commit page will open and you’ll see the change you just made.
-6. Go back to the **Source** page.
+- Java 21
+- Spring Boot 3.2.0
+- Maven
+- Docker
+- HAPI FHIR structures (non-JPA)
+- Swagger + Actuator
 
 ---
 
-## Create a file
+## 📦 Features
 
-Next, you’ll add a new file to this repository.
-
-1. Click the **New file** button at the top of the **Source** page.
-2. Give the file a filename of **contributors.txt**.
-3. Enter your name in the empty file space.
-4. Click **Commit** and then **Commit** again in the dialog.
-5. Go back to the **Source** page.
-
-Before you move on, go ahead and explore the repository. You've already seen the **Source** page, but check out the **Commits**, **Branches**, and **Settings** pages.
+- Converts internal DTOs to FHIR-compliant JSON/XML
+- Translates mobile data into FHIR structure
+- Sends requests to FHIR server (via REST or Feign)
+- Handles patient, related person, and other FHIR resource mappings
 
 ---
 
-## Clone a repository
+## 🚀 Running the Service
 
-Use these steps to clone from SourceTree, our client for using the repository command-line free. Cloning allows you to work on your files locally. If you don't yet have SourceTree, [download and install first](https://www.sourcetreeapp.com/). If you prefer to clone from the command line, see [Clone a repository](https://confluence.atlassian.com/x/4whODQ).
+### Build
 
-1. You’ll see the clone button under the **Source** heading. Click that button.
-2. Now click **Check out in SourceTree**. You may need to create a SourceTree account or log in.
-3. When you see the **Clone New** dialog in SourceTree, update the destination path and name if you’d like to and then click **Clone**.
-4. Open the directory you just created to see your repository’s files.
-
-Now that you're more familiar with your Bitbucket repository, go ahead and add a new file locally. You can [push your change back to Bitbucket with SourceTree](https://confluence.atlassian.com/x/iqyBMg), or you can [add, commit,](https://confluence.atlassian.com/x/8QhODQ) and [push from the command line](https://confluence.atlassian.com/x/NQ0zDQ).
+```bash
+mvn clean package

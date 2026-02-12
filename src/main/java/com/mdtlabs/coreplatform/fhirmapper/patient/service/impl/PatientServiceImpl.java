@@ -387,10 +387,8 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setName(householdMemberDTO.getName());
             patientDetailsDTO.setBirthDate(householdMemberDTO.getDateOfBirth());
             patientDetailsDTO.setPhoneNumber(householdMemberDTO.getPhoneNumber());
-            patientDetailsDTO.setPhoneNumberCategory(householdMemberDTO.getPhoneNumberCategory());
             patientDetailsDTO.setGender(householdMemberDTO.getGender().toLowerCase());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
-            patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
             patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
         } else {
@@ -411,11 +409,11 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setName(patientDTO.getName());
             patientDetailsDTO.setBirthDate(patientDTO.getBirthDate());
             patientDetailsDTO.setPhoneNumber(patientDTO.getPhoneNumber());
-            patientDetailsDTO.setPhoneNumberCategory(householdMemberDTO.getPhoneNumberCategory());
+            patientDetailsDTO.setPhoneNumberCategory(patientDTO.getPhoneNumberCategory());
             patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
             patientDetailsDTO.setId(patientDTO.getId());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
-            patientDetailsDTO.setIsPregnant(householdMemberDTO.getIsPregnant());
+            patientDetailsDTO.setIsPregnant(patientDTO.getIsPregnant());
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
             patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
             requestDTO.setPatientReference(patientDTO.getId());
@@ -424,8 +422,8 @@ public class PatientServiceImpl implements PatientService {
             getTbPatientVitals(patientDetailsDTO);
             getHIVPatientVitals(patientDetailsDTO);
         }
-        patientDetailsDTO.setVillage(householdMemberDTO.getVillage());
-        patientDetailsDTO.setRelationship(householdMemberDTO.getHouseholdHeadRelationship());
+        patientDetailsDTO.setVillage(householdMemberDTO.getSubVillage());
+        patientDetailsDTO.setRelationship(householdMemberDTO.getRelationship());
         patientDetailsDTO.setMotherPatientId(householdMemberDTO.getMotherPatientId());
         if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
             RequestDTO householdRequestDTO = new RequestDTO();
@@ -434,7 +432,6 @@ public class PatientServiceImpl implements PatientService {
                     householdService.getHouseholdList(householdRequestDTO).stream().findFirst().orElse(null);
             patientDetailsDTO.setHouseHoldId(householdMemberDTO.getHouseholdId());
             patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
-            patientDetailsDTO.setLandmark(householdDTO.getLandmark());
         }
         patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
                 patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
@@ -765,17 +762,11 @@ public class PatientServiceImpl implements PatientService {
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
             Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
                     pregnancyInfo.getPncCreatedDate();
-            if (Boolean.TRUE.equals(householdMember.getIsPregnant())) {
-                if (Objects.isNull(pncDeliveryDate)) {
-                    pregnancyStatus = Constants.PREGNANCY;
-                }
-            } else {
-                long weeks = DateUtil.daysSincePastInWeeks(pncDeliveryDate);
-                if (!Objects.isNull(pncDeliveryDate) && weeks < Constants.SEVEN) {
-                    pregnancyStatus = Constants.POSTPARTUM;
-                } else if (!Objects.isNull(pncDeliveryDate) && DateUtil.daysSincePastInMonths(pncDeliveryDate) < Constants.SIXTEEN) {
-                    pregnancyStatus = Constants.LACTATING;
-                }
+            long weeks = DateUtil.daysSincePastInWeeks(pncDeliveryDate);
+            if (!Objects.isNull(pncDeliveryDate) && weeks < Constants.SEVEN) {
+                pregnancyStatus = Constants.POSTPARTUM;
+            } else if (!Objects.isNull(pncDeliveryDate) && DateUtil.daysSincePastInMonths(pncDeliveryDate) < Constants.SIXTEEN) {
+                pregnancyStatus = Constants.LACTATING;
             }
         }
         return Objects.nonNull(pregnancyStatus) ? Constants.PATIENT_STATUS_DISPLAY_NAMES.get(pregnancyStatus.toLowerCase()) : pregnancyStatus;
@@ -1105,8 +1096,7 @@ public class PatientServiceImpl implements PatientService {
                 PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());
                 Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
                         pregnancyInfo.getPncCreatedDate();
-                String status = getPregnancyDetails(pncDeliveryDate, referralTicketDTO.getPatientStatus(),
-                        householdMemberDTO.getIsPregnant());
+                String status = getPregnancyDetails(pncDeliveryDate, referralTicketDTO.getPatientStatus(), null);
                 referralTicketDTO.setPatientStatus(status);
             }
         } else if (Boolean.TRUE.equals(isPregnant)) {

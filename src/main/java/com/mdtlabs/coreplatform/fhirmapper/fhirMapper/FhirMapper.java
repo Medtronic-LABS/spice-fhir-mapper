@@ -7,13 +7,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Annotation;
-import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
@@ -65,6 +63,56 @@ public class FhirMapper {
     private FhirUtils fhirUtils;
 
     /**
+     * Adds a Group identifier with the given system and value only if value is not null and not blank.
+     */
+    private void addGroupIdentifier(Group group, String system, String value) {
+        if (StringUtils.isNotBlank(value)) {
+            group.addIdentifier().setSystem(system).setValue(value);
+        }
+    }
+
+    /**
+     * Updates an existing Group identifier for the given system, or adds one if missing and value is present.
+     */
+    private void setOrAddGroupIdentifier(Group group, String system, String value) {
+        String valueToSet = value != null ? value : "";
+        group.getIdentifier().stream()
+                .filter(identifier -> system.equals(identifier.getSystem()))
+                .findFirst()
+                .ifPresentOrElse(identifier -> identifier.setValue(valueToSet),
+                        () -> addGroupIdentifier(group, system, value));
+    }
+
+    /**
+     * Returns the value of the first Group identifier with the given system, or null if none.
+     */
+    private String getGroupIdentifierValue(Group group, String system) {
+        return group.getIdentifier().stream()
+                .filter(identifier -> system.equals(identifier.getSystem()))
+                .findFirst()
+                .map(identifier -> identifier.getValue())
+                .orElse(null);
+    }
+
+    /**
+     * Updates an existing RelatedPerson identifier for the given system, or adds one if missing and value is present.
+     */
+    private void setOrAddRelatedPersonIdentifier(RelatedPerson relatedPerson, String system, String value) {
+        if (value == null) {
+            return;
+        }
+        relatedPerson.getIdentifier().stream()
+                .filter(identifier -> system.equals(identifier.getSystem()))
+                .findFirst()
+                .ifPresentOrElse(identifier -> identifier.setValue(value),
+                        () -> {
+                            if (StringUtils.isNotBlank(value)) {
+                                relatedPerson.addIdentifier().setSystem(system).setValue(value);
+                            }
+                        });
+    }
+
+    /**
      * This method map householdRequestDTO to FHIR group.
      *
      * @param householdDTO households Details
@@ -78,116 +126,33 @@ public class FhirMapper {
         group.setActual(Boolean.TRUE);
         group.setQuantity(householdDTO.getNoOfPeople());
         if (group.getIdentifier().isEmpty()) {
-            group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
-                    .setValue(householdDTO.getHouseholdNo().toString());
-            group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                    .setValue(householdDTO.getVillageId());
-            group.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)
-                    .setValue(String.valueOf(new Date().getTime()));
-            setGroupCharacteristicComponent(householdDTO, group);
+            addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL,
+                    householdDTO.getHouseholdNo() != null ? householdDTO.getHouseholdNo().toString() : null);
+            addGroupIdentifier(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL, householdDTO.getSubVillageId());
+            addGroupIdentifier(group, FhirIdentifierConstants.UNION_SYSTEM_URL , householdDTO.getVillageId());
+            addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL,
+                    String.valueOf(new Date().getTime()));
+            addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL, householdDTO.getHouseholdType());
+            addGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL,
+                    householdDTO.getMonthlyIncome() != null ? String.valueOf(householdDTO.getMonthlyIncome()) : null);
+            addGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
+                    householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
         } else {
-            if (!group.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL))) {
-                group.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL).setValue(String.valueOf(new Date().getTime()));
+            if (group.getIdentifier().stream().noneMatch(i -> FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL.equals(i.getSystem()))) {
+                addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
             }
-            group.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)) {
-                    identifier.setValue(householdDTO.getHouseholdNo().toString());
-                }
-                if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                    identifier.setValue(householdDTO.getVillageId());
-                }
-                if (identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)) {
-                    identifier.setValue(String.valueOf(new Date().getTime()));
-                }
-            });
-            group.getCharacteristic().forEach(characteristicComponent -> {
-                if (characteristicComponent.getValue() instanceof CodeableConcept || characteristicComponent.getValue() instanceof Quantity) {
-                    if (characteristicComponent.getCode().getText()
-                            .equals(Constants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
-                        characteristicComponent.getValueCodeableConcept()
-                                .setCoding(List.of(getCoding(householdDTO.isOwnedHandWashingFacilityWithSoap())));
-                        characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedHandWashingFacilityWithSoap() ? Constants.YES : Constants.NO);
-                    } else if (characteristicComponent.getCode().getText()
-                            .equals(Constants.OWNED_AN_IMPROVED_LATRINE)) {
-                        characteristicComponent.getValueCodeableConcept()
-                                .setCoding(List.of(getCoding(householdDTO.isOwnedAnImprovedLatrine())));
-                        characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedAnImprovedLatrine() ? Constants.YES : Constants.NO);
-                    } else if (characteristicComponent.getCode().getText()
-                            .equals(Constants.HAS_IMPROVED_WATER_RESOURCE)) {
-                        characteristicComponent.getValueCodeableConcept()
-                                .setCoding(List.of(getCoding(householdDTO.isHasImprovedWaterSource())));
-                        characteristicComponent.getValueCodeableConcept().setText(householdDTO.isHasImprovedWaterSource() ? Constants.YES : Constants.NO);
-                    } else if (characteristicComponent.getCode().getText()
-                            .equals(Constants.OWNED_TREATED_BED_NET)) {
-                        characteristicComponent.getValueCodeableConcept()
-                                .setCoding(List.of(getCoding(householdDTO.isOwnedTreatedBedNet())));
-                        characteristicComponent.getValueCodeableConcept().setText(householdDTO.isOwnedTreatedBedNet() ? Constants.YES : Constants.NO);
-                    }
-                }
-            });
-            Optional<GroupCharacteristicComponent> bedNetComponentOpt = group.getCharacteristic().stream()
-                    .filter(characteristicComponent -> characteristicComponent.getValue() instanceof Quantity &&
-                            characteristicComponent.getCode().getText().equals(Constants.BED_NET_COUNT))
-                    .findFirst();
-            if (Objects.nonNull(householdDTO.getBedNetCount())) {
-                bedNetComponentOpt.orElseGet(() -> {
-                    GroupCharacteristicComponent groupComponent = getGroupCharacteristicComponent(Constants.BED_NET_COUNT, householdDTO.getBedNetCount());
-                    group.getCharacteristic().add(groupComponent);
-                    return groupComponent;
-                }).getValueQuantity().setValue(householdDTO.getBedNetCount());
-            } else {
-                bedNetComponentOpt.ifPresent(group.getCharacteristic()::remove);
-            }
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL,
+                    householdDTO.getHouseholdNo() != null ? householdDTO.getHouseholdNo().toString() : null);
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL, householdDTO.getSubVillageId());
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.UNION_SYSTEM_URL , householdDTO.getVillageId());
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL, householdDTO.getHouseholdType());
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL,
+                    householdDTO.getMonthlyIncome() != null ? String.valueOf(householdDTO.getMonthlyIncome()) : null);
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
+                    householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
         }
         return group;
-    }
-
-    /**
-     * Returns a new instance of the Coding class with the system URL set to
-     * `EXAMPLE_SYSTEM_URL`, the code and display values set based on the `value` parameter
-     * (either `YES_CODE` and `YES` if `value` is true, or `NO_CODE` and
-     * `NO` if `value` is false).
-     *
-     * @param value The `value` parameter is a boolean value that determines which code and display value
-     *              to use when creating a new `Coding` object. If `value` is `true`, the code and display value will be
-     *              set to YES_CODE and YES respectively. If `value` is `false`,
-     * @return `Coding` Object
-     */
-    private Coding getCoding(boolean value) {
-        return new Coding(FhirIdentifierConstants.FHIR_YES_NO_CODE,
-                value ? Constants.YES_CODE : Constants.NO_CODE,
-                value ? Constants.YES : Constants.NO);
-    }
-
-    /**
-     * Sets group characteristics based on householdDTO values.
-     *
-     * @param householdDTO The `householdDTO` parameter is an object of type `HouseholdDTO`, which contains
-     *                     information about a household. It has properties such as `ownedHandWashingFacilityWithSoap`,
-     *                     `ownedAnImprovedLatrine`, `ownedTreatedBedNet`, and `bedNetCount`.
-     * @param group        The `group` parameter is an object of type `Group`, which likely represents a group of
-     *                     entities or objects with certain characteristics. In the `setGroupCharacteristicComponent` method,
-     *                     we are adding characteristic components to this group based on the values retrieved from the
-     *                     `householdDTO` object.
-     */
-    private void setGroupCharacteristicComponent(HouseholdDTO householdDTO, Group group) {
-        group.getCharacteristic()
-                .add(getGroupCharacteristicComponent(Constants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP,
-                        householdDTO.isOwnedHandWashingFacilityWithSoap()));
-        group.getCharacteristic()
-                .add(getGroupCharacteristicComponent(Constants.OWNED_AN_IMPROVED_LATRINE,
-                        householdDTO.isOwnedAnImprovedLatrine()));
-        group.getCharacteristic()
-                .add(getGroupCharacteristicComponent(Constants.OWNED_TREATED_BED_NET,
-                        householdDTO.isOwnedTreatedBedNet()));
-        group.getCharacteristic()
-                .add(getGroupCharacteristicComponent(Constants.HAS_IMPROVED_WATER_RESOURCE,
-                        householdDTO.isHasImprovedWaterSource()));
-        if (Objects.nonNull(householdDTO.getBedNetCount())) {
-            group.getCharacteristic()
-                    .add(getGroupCharacteristicComponent(Constants.BED_NET_COUNT,
-                            householdDTO.getBedNetCount()));
-        }
     }
 
     /**
@@ -200,8 +165,7 @@ public class FhirMapper {
     public Location setLocation(Location location, HouseholdDTO householdDTO) {
         location.setName(householdDTO.getName());
         Address address = new Address();
-        address.setCity(householdDTO.getVillage());
-        address.setText(householdDTO.getLandmark());
+        address.setCity(householdDTO.getSubVillage());
         location.getPosition().setLatitude(householdDTO.getLatitude());
         location.getPosition().setLongitude(householdDTO.getLongitude());
         location.setAddress(address);
@@ -217,17 +181,10 @@ public class FhirMapper {
      */
     public RelatedPerson setRelatedPerson(HouseholdMemberDTO member, RelatedPerson relatedPerson) {
 
-        if (Objects.nonNull(member.getName()) || Objects.nonNull(member.getInitial())) {
+        if (Objects.nonNull(member.getName())) {
             HumanName name = new HumanName();
             name.setText(member.getName());
-            name.setPrefix(List.of(new StringType(member.getInitial())));
             relatedPerson.setName(List.of(name));
-        }
-
-        if (Objects.nonNull(member.getSignature())) {
-            Attachment attachment = new Attachment();
-            attachment.setUrl(member.getSignature());
-            relatedPerson.setPhoto(List.of(attachment));
         }
 
         if (!Objects.isNull(member.getPatientReference())) {
@@ -243,24 +200,22 @@ public class FhirMapper {
                 ? member.getDateOfBirth() : relatedPerson.getBirthDate());
 
         if (relatedPerson.getTelecom().isEmpty()) {
-            //Add mobileNumber
             ContactPoint contactPoint = new ContactPoint();
             contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
             contactPoint.setValue(member.getPhoneNumber());
-            //Add Phone number Category
-            contactPoint.setUse(getContactPointUse(member.getPhoneNumberCategory().toLowerCase()));
+            contactPoint.setUse(ContactPoint.ContactPointUse.MOBILE);
             relatedPerson.addTelecom(contactPoint);
         } else {
             relatedPerson.getTelecom().getFirst().setValue(member.getPhoneNumber());
-            relatedPerson.getTelecom()
-                    .getFirst()
-                    .setUse(getContactPointUse(member.getPhoneNumberCategory().toLowerCase()));
+            relatedPerson.getTelecom().getFirst().setUse(ContactPoint.ContactPointUse.MOBILE);
         }
 
         if (relatedPerson.getIdentifier().isEmpty()) {
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
                     .setValue(member.getPatientId());
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                    .setValue(member.getSubVillageId());
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
                     .setValue(member.getVillageId());
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)
                     .setValue(String.valueOf(new Date().getTime()));
@@ -268,6 +223,18 @@ public class FhirMapper {
                     && Objects.nonNull(member.getMotherPatientId())) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)
                         .setValue(member.getMotherPatientId());
+            }
+            if (StringUtils.isNotBlank(member.getIdType())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
+                        .setValue(member.getIdType());
+            }
+            if (StringUtils.isNotBlank(member.getNationalId())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
+                        .setValue(member.getNationalId());
+            }
+            if (member.getIsHouseholdHead() != null) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)
+                        .setValue(String.valueOf(member.getIsHouseholdHead()));
             }
         } else {
             if (!relatedPerson.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL))) {
@@ -279,15 +246,11 @@ public class FhirMapper {
                     identifier.setValue(String.valueOf(new Date().getTime()));
                 }
             });
-        }
-
-        if (Objects.nonNull(member.getHasTbContactTracing())) {
-            String contactTracingValue = !relatedPerson.getActive()? Constants.NA : member.getHasTbContactTracing().equals(Boolean.TRUE) ? Constants.YES : Constants.NO;
-            relatedPerson.getIdentifier().stream()
-                    .filter(identifier -> FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL.equals(identifier.getSystem()))
-                    .findFirst().ifPresentOrElse(identifier -> identifier.setValue(contactTracingValue), () -> relatedPerson.addIdentifier()
-                            .setSystem(FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL)
-                            .setValue(contactTracingValue));
+            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, member.getIdType());
+            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, member.getNationalId());
+            if (member.getIsHouseholdHead() != null) {
+                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL, String.valueOf(member.getIsHouseholdHead()));
+            }
         }
 
         if (!Objects.isNull(member.getDeceasedReason())) {
@@ -300,14 +263,13 @@ public class FhirMapper {
                     .setValue(member.getHouseholdId());
         }
 
-        if (!Objects.isNull(member.getHouseholdHeadRelationship())) {
-            // Set Codable Concept For Relationship
+        if (StringUtils.isNotBlank(member.getRelationship())) {
             CodeableConcept codeableConceptRelation = new CodeableConcept();
             Coding codingRelation = new Coding();
             codingRelation.setSystem(Constants.FHIR_CODE_SYSTEM_V3_ROLE_CODE);
-            codingRelation.setCode(member.getHouseholdHeadRelationship());
+            codingRelation.setCode(member.getRelationship());
             codeableConceptRelation.addCoding(codingRelation);
-            codeableConceptRelation.setText(member.getHouseholdHeadRelationship());
+            codeableConceptRelation.setText(member.getRelationship());
             if (relatedPerson.getRelationship().isEmpty()) {
                 relatedPerson.addRelationship(codeableConceptRelation);
             } else {
@@ -315,11 +277,10 @@ public class FhirMapper {
             }
         }
 
-        if (!Objects.isNull(member.getVillage())) {
-            relatedPerson.setAddress(List.of(new Address().setCity(member.getVillage())));
+        if (!Objects.isNull(member.getSubVillage())) {
+            relatedPerson.setAddress(List.of(new Address().setCity(member.getSubVillage())));
         }
 
-        setPregnancyStatus(member.getIsPregnant(), relatedPerson);
         setGeoLocation(member, relatedPerson);
         return relatedPerson;
     }
@@ -487,62 +448,12 @@ public class FhirMapper {
     }
 
     /**
-     * Creates and returns a GroupCharacteristicComponent object with a specified key and boolean value.
-     *
-     * @param key   Passed as a String and is used to retrieve the corresponding code using the `fhirUtils.setCodes`
-     *              method.
-     * @param value Boolean value that determines whether to set the coding to `YES_CODE` and `YES` if
-     *              `value` is `true`, or to `NO_CODE` and `NO` if `value` is false
-     * @return An instance of the GroupCharacteristicComponent class is being returned.
-     */
-    private GroupCharacteristicComponent getGroupCharacteristicComponent(String key, Boolean value) {
-        GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
-        groupCharacteristicComponent.setCode(fhirUtils.setCodes(key));
-        groupCharacteristicComponent.getValueCodeableConcept()
-                .addCoding(new Coding(FhirIdentifierConstants.FHIR_YES_NO_CODE,
-                        value ? Constants.YES_CODE : Constants.NO_CODE,
-                        value ? Constants.YES : Constants.NO));
-        groupCharacteristicComponent.getValueCodeableConcept().setText(value ? Constants.YES : Constants.NO);
-        return groupCharacteristicComponent;
-    }
-
-    /**
-     * Creates and returns a `GroupCharacteristicComponent` object with a code set using a key and a value set as a Quantity.
-     *
-     * @param key   A string value that is passed to the `fhirUtils.setCodes` method to retrieve the appropriate code
-     *              for the component.
-     * @param value An Integer value that represents the value to be set in the `GroupCharacteristicComponent` object.
-     * @return An instance of the GroupCharacteristicComponent class is being returned.
-     */
-    private GroupCharacteristicComponent getGroupCharacteristicComponent(String key, Integer value) {
-        GroupCharacteristicComponent groupCharacteristicComponent = new GroupCharacteristicComponent();
-        groupCharacteristicComponent.setCode(fhirUtils.setCodes(key));
-        groupCharacteristicComponent.setValue(new Quantity(value));
-        return groupCharacteristicComponent;
-    }
-
-    /**
      * This method creates a Device.
      *
      * @param householdRequestDTO List of household
      * @param device              bundle to add entry values
      */
     public Device setDeviceEntity(HouseholdDTO householdRequestDTO, Device device) {
-        if (device.getIdentifier().isEmpty()) {
-            device.addIdentifier().setSystem(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)
-                    .setValue(householdRequestDTO.getHeadPhoneNumber());
-            device.addIdentifier().setSystem(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)
-                    .setValue(getContactPointUse(householdRequestDTO.getHeadPhoneNumberCategory().toLowerCase()).toString().toLowerCase());
-        } else {
-            device.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)) {
-                    identifier.setValue(householdRequestDTO.getHeadPhoneNumber());
-                }
-                if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)) {
-                    identifier.setValue(getContactPointUse(householdRequestDTO.getHeadPhoneNumberCategory().toLowerCase()).toString().toLowerCase());
-                }
-            });
-        }
         return device;
     }
 
@@ -633,15 +544,11 @@ public class FhirMapper {
      * @param object   The object (PatientDTO or HouseholdMemberDTO) to which to set the isPregnant property.
      */
     private void setPregnancyExtension(DomainResource resource, Object object) {
-        if (resource instanceof Patient || resource instanceof RelatedPerson) {
+        if (resource instanceof Patient && object instanceof PatientDTO) {
             if (Objects.nonNull(resource.getExtension()) && !resource.getExtension().isEmpty()) {
                 resource.getExtension().forEach(extension -> {
                     if (extension.getUrl().equals(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL)) {
-                        if (object instanceof PatientDTO) {
-                            ((PatientDTO) object).setIsPregnant(convertPregnancyType(((StringType) extension.getValue()).getValue()));
-                        } else {
-                            ((HouseholdMemberDTO) object).setIsPregnant(convertPregnancyType(((StringType) extension.getValue()).getValue()));
-                        }
+                        ((PatientDTO) object).setIsPregnant(convertPregnancyType(((StringType) extension.getValue()).getValue()));
                     }
                 });
             }
@@ -710,30 +617,26 @@ public class FhirMapper {
         householdMemberDTO.setIsActive(relatedPerson.getActive());
         HumanName name = relatedPerson.getName().getFirst();
         householdMemberDTO.setName(Objects.nonNull(name) ? name.getText() : null);
-        householdMemberDTO.setInitial(Objects.nonNull(name) && Objects.nonNull(name.getPrefix()) &&
-                !name.getPrefix().isEmpty() ? name.getPrefix().getFirst().getValue() : null);
-        householdMemberDTO.setSignature(Objects.nonNull(relatedPerson.getPhoto()) && !relatedPerson.getPhoto().isEmpty() ?
-                relatedPerson.getPhoto().getFirst().getUrl() : null);
         householdMemberDTO.setVersion(relatedPerson.getMeta().getVersionId());
         householdMemberDTO.setLastUpdated(relatedPerson.getMeta().getLastUpdated());
         householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
         householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
-        householdMemberDTO.setPhoneNumberCategory((!Objects.isNull(relatedPerson.getTelecom())
-                && !relatedPerson.getTelecom().isEmpty()) ? getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()) : null);
-        householdMemberDTO.setHouseholdHeadRelationship((!Objects.isNull(relatedPerson.getRelationship())
+        householdMemberDTO.setRelationship((!Objects.isNull(relatedPerson.getRelationship())
                 && !relatedPerson.getRelationship().isEmpty()) ? relatedPerson.getRelationship()
                 .getFirst()
                 .getText() : null);
         householdMemberDTO.setPhoneNumber((!Objects.isNull(relatedPerson.getTelecom())
                 && !relatedPerson.getTelecom().isEmpty()) ? relatedPerson.getTelecom().getFirst().getValue() : null);
         householdMemberDTO.setId(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
-        householdMemberDTO.setVillage((!Objects.isNull(relatedPerson.getAddress())
+        householdMemberDTO.setSubVillage((!Objects.isNull(relatedPerson.getAddress())
                 && !relatedPerson.getAddress().isEmpty()) ? relatedPerson.getAddress().getFirst().getCity() : null);
         if (!Objects.isNull(relatedPerson.getIdentifier()) && !relatedPerson.getIdentifier().isEmpty()) {
             relatedPerson.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
                     householdMemberDTO.setPatientId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    householdMemberDTO.setSubVillageId(identifier.getValue());
+                }  else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
                     householdMemberDTO.setVillageId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
                     householdMemberDTO.setHouseholdId(identifier.getValue());
@@ -741,8 +644,12 @@ public class FhirMapper {
                     householdMemberDTO.setMotherPatientId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.DECEASED_REASON_URL)) {
                     householdMemberDTO.setDeceasedReason(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.CONTACT_TRACING_SYSTEM_URL)) {
-                    householdMemberDTO.setHasTbContactTracing(identifier.getValue().equals(Constants.YES) ? Boolean.TRUE : (identifier.getValue().equals(Constants.NO) ? Boolean.FALSE : null));
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
+                    householdMemberDTO.setIdType(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+                    householdMemberDTO.setNationalId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)) {
+                    householdMemberDTO.setIsHouseholdHead(Boolean.parseBoolean(identifier.getValue()));
                 }
             });
         }
@@ -788,15 +695,7 @@ public class FhirMapper {
      * @param device       - Device FHIR Resource
      */
     public void mapHousehold(HouseholdDTO householdDTO, Device device) {
-        device.getIdentifier().forEach(identifier -> {
-            if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)) {
-                householdDTO.setHeadPhoneNumber(identifier.getValue());
-            }
-            if (identifier.getSystem().equals(FhirIdentifierConstants.PHONE_CATEGORY_SYSTEM_URL)) {
-                ContactPoint.ContactPointUse contactPointUse = ContactPoint.ContactPointUse.valueOf(identifier.getValue().toUpperCase());
-                householdDTO.setHeadPhoneNumberCategory(getPhoneNumberCategory(contactPointUse));
-            }
-        });
+        // Head phone fields removed from HouseholdDTO - no-op
     }
 
     /**
@@ -806,8 +705,10 @@ public class FhirMapper {
      * @param location     - Location FHIR Resource
      */
     public void mapHousehold(HouseholdDTO householdDTO, Location location) {
-        householdDTO.setVillage(location.getAddress().getCity());
-        householdDTO.setLandmark(location.getAddress().getText());
+        householdDTO.setSubVillage(location.getAddress().getCity());
+
+        //get to fetch the village name from the village id
+        householdDTO.setSubVillage(location.getAddress().getCity());
         householdDTO.setLatitude(location.getPosition().getLatitude().doubleValue());
         householdDTO.setLongitude(location.getPosition().getLongitude().doubleValue());
     }
@@ -826,37 +727,32 @@ public class FhirMapper {
         householdDTO.setVersion(group.getMeta().getVersionId());
         householdDTO.setLastUpdated(group.getMeta().getLastUpdated());
         householdDTO.setNoOfPeople(group.getQuantity());
-        group.getIdentifier().forEach(identifier -> {
-            if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)) {
-                householdDTO.setHouseholdNo(Long.valueOf(identifier.getValue()));
+        String householdNoValue = getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL);
+        if (StringUtils.isNotBlank(householdNoValue)) {
+            householdDTO.setHouseholdNo(Long.valueOf(householdNoValue));
+        }
+        householdDTO.setSubVillageId(getGroupIdentifierValue(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL));
+        householdDTO.setVillageId(getGroupIdentifierValue(group, FhirIdentifierConstants.UNION_SYSTEM_URL));
+        String householdTypeValue = getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL);
+        if (StringUtils.isNotBlank(householdTypeValue)) {
+            householdDTO.setHouseholdType(householdTypeValue);
+        }
+        String monthlyIncomeValue = getGroupIdentifierValue(group, FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL);
+        if (StringUtils.isNotBlank(monthlyIncomeValue)) {
+            try {
+                householdDTO.setMonthlyIncome(Double.parseDouble(monthlyIncomeValue));
+            } catch (NumberFormatException ignored) {
+                // leave monthlyIncome null
             }
-            if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                householdDTO.setVillageId(identifier.getValue());
+        }
+        String shasthyaShebikaIdValue = getGroupIdentifierValue(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL);
+        if (StringUtils.isNotBlank(shasthyaShebikaIdValue)) {
+            try {
+                householdDTO.setShasthyaShebikaId(Long.parseLong(shasthyaShebikaIdValue));
+            } catch (NumberFormatException ignored) {
+                // leave shasthyaShebikaId null
             }
-        });
-        group.getCharacteristic().forEach(characteristicComponent -> {
-            if (characteristicComponent.getValue() instanceof CodeableConcept || characteristicComponent.getValue() instanceof Quantity) {
-                if (characteristicComponent.getCode().getText()
-                        .equals(Constants.OWNED_HAND_WASHING_FACILITY_WITH_SOAP)) {
-                    householdDTO.setOwnedHandWashingFacilityWithSoap(characteristicComponent.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                } else if (characteristicComponent.getCode().getText()
-                        .equals(Constants.OWNED_AN_IMPROVED_LATRINE)) {
-                    householdDTO.setOwnedAnImprovedLatrine(characteristicComponent.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                } else if (characteristicComponent.getCode().getText()
-                        .equals(Constants.OWNED_TREATED_BED_NET)) {
-                    householdDTO.setOwnedTreatedBedNet(characteristicComponent.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                } else if (characteristicComponent.getCode().getText().equals(Constants.BED_NET_COUNT)) {
-                    householdDTO.setBedNetCount(characteristicComponent.getValueQuantity().getValue().intValue());
-                } else if (characteristicComponent.getCode().getText()
-                        .equals(Constants.HAS_IMPROVED_WATER_RESOURCE)) {
-                    householdDTO.setHasImprovedWaterSource(characteristicComponent.getValueCodeableConcept()
-                            .getCoding().getFirst().getCode().equals(Constants.YES_CODE));
-                }
-            }
-        });
+        }
     }
 
     /**

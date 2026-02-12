@@ -142,7 +142,8 @@ class LabourServiceImplTest {
 
         //when
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
-        when(relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship())).thenReturn(RelationshipConstants.SON_DAUGHTER);
+        householdMemberDTO.setRelationship(TestConstants.NAME);
+        when(relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getRelationship())).thenReturn(RelationshipConstants.SON_DAUGHTER);
         when(householdService.getHouseholdById(householdMemberDTO.getHouseholdId())).thenReturn(householdDTO);
         when(householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId())).thenReturn(TestConstants.INT_THREE);
         when(householdService.updateHousehold(householdDTO)).thenReturn(householdDTO);

@@ -123,8 +123,8 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     @Override
     public HouseholdMemberDTO createChild(HouseholdMemberDTO householdMemberDTO) {
         householdMemberDTO.setPatientId(null);
-        householdMemberDTO.setHouseholdHeadRelationship(
-                relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
+        householdMemberDTO.setRelationship(
+                relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getRelationship()));
         if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
             HouseholdDTO householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
             householdDTO.setProvenance(householdMemberDTO.getProvenance());
@@ -134,7 +134,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 householdService.updateHousehold(householdDTO);
             }
         }
-        householdMemberDTO.setHasTbContactTracing(labourService.checkChildContactTracing(householdMemberDTO.getMotherMemberId()));
         householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
         if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
             spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);

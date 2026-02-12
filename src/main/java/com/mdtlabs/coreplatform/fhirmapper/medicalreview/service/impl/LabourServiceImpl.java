@@ -342,8 +342,7 @@ public class LabourServiceImpl implements LabourService {
             motherNeonateDTO.getNeonateDTO().getEncounter().setPatientId(householdMemberDTO.getPatientId());
             motherNeonateDTO.getNeonateDTO().getEncounter().setMemberId(householdMemberDTO.getId());
             motherNeonateDTO.getMotherDTO().getLabourDTO().setNeonatePatientId(householdMemberDTO.getPatientId());
-            responseMap.put(Constants.KEY_CHILD_HAS_CONTACT_TRACING, Objects.isNull(householdMemberDTO.getHasTbContactTracing())
-                    ? null : householdMemberDTO.getHasTbContactTracing().toString());
+            responseMap.put(Constants.KEY_CHILD_HAS_CONTACT_TRACING, null);
             responseMap.put(Constants.KEY_CHILD_PATIENT_ID, householdMemberDTO.getPatientId());
             responseMap.put(Constants.KEY_CHILD_MEMBER_ID, householdMemberDTO.getId());
             if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
@@ -366,8 +365,8 @@ public class LabourServiceImpl implements LabourService {
      */
     public HouseholdMemberDTO createChild(String householdId, HouseholdMemberDTO householdMemberDTO) {
         householdMemberDTO.setPatientId(null);
-        householdMemberDTO.setHouseholdHeadRelationship(
-                relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getHouseholdHeadRelationship()));
+        householdMemberDTO.setRelationship(
+                relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getRelationship()));
         if (Objects.nonNull(householdId)) {
             householdMemberDTO.setHouseholdId(householdId);
             HouseholdDTO householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
@@ -378,7 +377,6 @@ public class LabourServiceImpl implements LabourService {
                 householdService.updateHousehold(householdDTO);
             }
         }
-        householdMemberDTO.setHasTbContactTracing(checkChildContactTracing(householdMemberDTO.getMotherMemberId()));
         householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
         return householdMemberDTO;
     }

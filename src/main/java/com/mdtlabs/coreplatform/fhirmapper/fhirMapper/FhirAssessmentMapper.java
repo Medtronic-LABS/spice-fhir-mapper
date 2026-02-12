@@ -111,12 +111,12 @@ public class FhirAssessmentMapper {
      */
     public Patient setPatient(Patient patient, HouseholdMemberDTO householdMemberDTO, String userId) {
         Address address = new Address();
-        address.setCity(householdMemberDTO.getVillage());
+        address.setCity(householdMemberDTO.getSubVillage());
         patient.setActive(Objects.isNull(householdMemberDTO.getIsActive()) || householdMemberDTO.getIsActive());
         patient.setBirthDate(householdMemberDTO.getDateOfBirth());
         ContactPoint contactPoint = new ContactPoint();
         contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
-        contactPoint.setUse(getContactPointUse(householdMemberDTO.getPhoneNumberCategory()));
+        contactPoint.setUse(ContactPoint.ContactPointUse.MOBILE);
         contactPoint.setValue(householdMemberDTO.getPhoneNumber());
         patient.setTelecom(List.of(contactPoint));
         patient.setAddress(List.of(address));
@@ -146,21 +146,22 @@ public class FhirAssessmentMapper {
             patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
                     .setValue(householdMemberDTO.getPatientId());
             patient.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                    .setValue(householdMemberDTO.getSubVillageId());
+            patient.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
                     .setValue(householdMemberDTO.getVillageId());
         } else {
             patient.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
                     identifier.setValue(householdMemberDTO.getPatientId());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    identifier.setValue(householdMemberDTO.getSubVillageId());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
                     identifier.setValue(householdMemberDTO.getVillageId());
                 }
             });
         }
 
-        setPregnancyStatus(householdMemberDTO.getIsPregnant(), patient);
-        if (Boolean.TRUE.equals(householdMemberDTO.getIsPregnant())) {
-            setPatientOverallStatus(patient.getIdentifier(), Constants.PREGNANCY);
-        }
+        setPregnancyStatus(null, patient);
         return patient;
     }
 

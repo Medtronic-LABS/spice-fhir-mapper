@@ -40,6 +40,7 @@ import static org.mockito.Mockito.when;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
@@ -79,6 +80,15 @@ class FhirMapperTest {
         Group group = underTest.setGroup(householdDTO, new Group());
         Assertions.assertEquals(householdDTO.getName(), group.getName());
         Assertions.assertEquals(householdDTO.getNoOfPeople(), group.getQuantity());
+        Assertions.assertEquals(householdDTO.getHouseholdType(), group.getIdentifier().stream()
+                .filter(i -> FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL.equals(i.getSystem()))
+                .findFirst().map(Identifier::getValue).orElse(null));
+        Assertions.assertEquals(String.valueOf(householdDTO.getMonthlyIncome()), group.getIdentifier().stream()
+                .filter(i -> FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL.equals(i.getSystem()))
+                .findFirst().map(Identifier::getValue).orElse(null));
+        Assertions.assertEquals(String.valueOf(householdDTO.getShasthyaShebikaId()), group.getIdentifier().stream()
+                .filter(i -> FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(i.getSystem()))
+                .findFirst().map(Identifier::getValue).orElse(null));
         householdDTO.setHouseholdNo(TestConstants.ONE);
         Group updatedGroup = underTest.setGroup(householdDTO, group);
         Assertions.assertEquals(householdDTO.getHouseholdNo().toString(), updatedGroup.getIdentifier().getFirst().getValue());
@@ -123,7 +133,6 @@ class FhirMapperTest {
     void setDeviceEntity() {
         HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
         Device device = underTest.setDeviceEntity(householdDTO, new Device());
-        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
         Device trueDevice = underTest.setDeviceEntity(householdDTO, device);
         Assertions.assertNotNull(device);
         Assertions.assertNotNull(trueDevice);
@@ -175,11 +184,14 @@ class FhirMapperTest {
     void toHouseholdMember() {
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         HouseholdMemberDTO householdMemberDTO = underTest.toHouseholdMember(relatedPerson);
+        Assertions.assertNotNull(householdMemberDTO);
+        Assertions.assertEquals(FhirConstants.NATIONAL_ID, householdMemberDTO.getIdType());
+        Assertions.assertEquals(TestConstants.NATIONAL_ID, householdMemberDTO.getNationalId());
+        Assertions.assertEquals(TestConstants.BOOLEAN_TRUE, householdMemberDTO.getIsHouseholdHead());
         relatedPerson.setRelationship(null);
         relatedPerson.setIdentifier(null);
         relatedPerson.setAddress(null);
         HouseholdMemberDTO nullHouseholdMemberDTO = underTest.toHouseholdMember(relatedPerson);
-        Assertions.assertNotNull(householdMemberDTO);
         Assertions.assertNotNull(nullHouseholdMemberDTO);
     }
 
@@ -197,7 +209,6 @@ class FhirMapperTest {
         Device device = TestDataProvider.getDevice();
         underTest.mapHousehold(householdDTO, device);
         Assertions.assertNotNull(device);
-        Assertions.assertEquals(householdDTO.getHeadPhoneNumber(), device.getIdentifier().getFirst().getValue());
     }
 
     @Test
@@ -206,16 +217,19 @@ class FhirMapperTest {
         Location location = TestDataProvider.getLocation();
         underTest.mapHousehold(householdDTO, location);
         Assertions.assertNotNull(location);
-        Assertions.assertEquals(householdDTO.getVillage(), location.getAddress().getCity());
+        Assertions.assertEquals(location.getAddress().getCity(), householdDTO.getSubVillage());
     }
 
     @Test
     void mapHouseholdGroup() {
-        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        HouseholdDTO householdDTO = new HouseholdDTO();
         Group group = TestDataProvider.getGroup();
         underTest.mapHousehold(householdDTO, group);
         Assertions.assertNotNull(group);
-        Assertions.assertEquals(householdDTO.getName(), group.getName());
+        Assertions.assertEquals(TestDataProvider.getHouseholdData().getName(), householdDTO.getName());
+        Assertions.assertEquals("Rural", householdDTO.getHouseholdType());
+        Assertions.assertEquals(1500.0, householdDTO.getMonthlyIncome());
+        Assertions.assertEquals(10L, householdDTO.getShasthyaShebikaId());
     }
 
     @Test

@@ -19,6 +19,7 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -110,6 +111,28 @@ class ScreeningServiceTest {
 
     @InjectMocks
     ScreeningServiceImpl screeningServiceImpl;
+
+    @AfterEach
+    void closeStaticMocks() {
+        try {
+            if (userContextHolder != null) {
+                userContextHolder.close();
+            }
+        } catch (Exception ignored) {
+            // already closed by test
+        } finally {
+            userContextHolder = null;
+        }
+        try {
+            if (dateUtil != null) {
+                dateUtil.close();
+            }
+        } catch (Exception ignored) {
+            // already closed by test
+        } finally {
+            dateUtil = null;
+        }
+    }
 
     @Test
     void processScreeningLogTest() {

@@ -34,6 +34,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
@@ -103,29 +105,23 @@ public class HouseholdServiceImplTest {
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
         householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
         householdDTO.setVillage(TestConstants.NAME);
-        householdDTO.setLandmark(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
         householdDTO.setVillageId(TestConstants.STRING_THREE);
-        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
-        householdDTO.setOwnedAnImprovedLatrine(true);
-        householdDTO.setOwnedTreatedBedNet(true);
         householdDTO.setProvenance(TestDataProvider.getProvenance());
-        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
         HouseholdMemberDTO householdMember = new HouseholdMemberDTO();
-        householdMember.setAssignHousehold(Boolean.TRUE);
+        householdMember.setId(TestConstants.STRING_THREE);
         householdMember.setProvenance(TestDataProvider.getProvenance());
         householdMember.setVillageId(TestConstants.TWO_STR);
         householdMember.setId(TestConstants.TWO_STR);
 
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setName(TestConstants.NAME);
-        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setRelationship(TestConstants.NAME);
         householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         householdMemberDTO.setGender(TestConstants.MALE);
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
-        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
         householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
@@ -169,7 +165,7 @@ public class HouseholdServiceImplTest {
 
         Address address = new Address();
         address.setCity(householdDTO.getVillage());
-        address.setText(householdDTO.getLandmark());
+        address.setText(TestConstants.NAME);
 
         Location location = new Location();
         location.setName(householdDTO.getName());
@@ -179,11 +175,10 @@ public class HouseholdServiceImplTest {
 
         Device device = new Device();
         device.addIdentifier().setSystem(FhirIdentifierConstants.PHONE_TYPE_SYSTEM_URL)
-                .setValue(householdDTO.getHeadPhoneNumber());
+                .setValue(TestConstants.PHONE_NUMBER);
 
         HumanName name = new HumanName();
         name.setText(householdMemberDTO.getName());
-        name.setPrefix(List.of(new StringType(householdMemberDTO.getInitial())));
 
         RelatedPerson relatedPerson = new RelatedPerson();
         relatedPerson.setName(List.of(name));
@@ -241,6 +236,8 @@ public class HouseholdServiceImplTest {
         when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(healthFacilityRequestDTO);
         when(adminServiceApiInterface.getVillageDetailsByVillageId(any(), any(), any())).thenReturn(TestDataProvider.getVillageDTO());
         when(restApiUtil.getBatchRequest("RelatedPerson?_id=2&_count=1")).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequest("RelatedPerson?_id=3&_count=1")).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequest("RelatedPerson?_id=3,2&_count=2")).thenReturn(relaterPersonBundle);
         when(restApiUtil.getBatchRequest("RelatedPerson?_id=null,null&_count=2")).thenReturn(relaterPersonBundle);
         when(restApiUtil.getBatchRequest("Group?_id=1&_count=1")).thenReturn(groupBundle);
         when(restApiUtil.getBatchRequest("RelatedPerson?_id=null,urn:uuid:Locationabcd-efgh-ijkl-mnop&_count=2")).thenReturn(relaterPersonBundle);
@@ -311,24 +308,18 @@ public class HouseholdServiceImplTest {
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
         householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
         householdDTO.setVillage(TestConstants.NAME);
-        householdDTO.setLandmark(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
         householdDTO.setVillageId(TestConstants.STRING_THREE);
-        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
-        householdDTO.setOwnedAnImprovedLatrine(true);
-        householdDTO.setOwnedTreatedBedNet(true);
         householdDTO.setProvenance(TestDataProvider.getProvenance());
-        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
 
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setName(TestConstants.NAME);
-        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setRelationship(TestConstants.NAME);
         householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         householdMemberDTO.setGender(TestConstants.MALE);
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
-        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
         householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
@@ -385,12 +376,20 @@ public class HouseholdServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
 
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId(householdMemberDTO.getId());
+        relatedPerson.setName(List.of(new HumanName().setText(householdMemberDTO.getName())));
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(relatedPerson);
+
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, householdMemberDTO.getId(), 1))).thenReturn(memberBundle);
         when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
         when(restApiUtil.getBatchRequest("Group?_id=3&_count=1")).thenReturn(groupBundle);
+        when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
         when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(healthFacilityRequestDTO);
         when(adminServiceApiInterface.getHouseholdSequenceByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class))).thenReturn(1l);
         when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(healthFacilityRequestDTO);
@@ -412,24 +411,18 @@ public class HouseholdServiceImplTest {
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
         householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
         householdDTO.setVillage(TestConstants.NAME);
-        householdDTO.setLandmark(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
         householdDTO.setVillageId(TestConstants.STRING_THREE);
-        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
-        householdDTO.setOwnedAnImprovedLatrine(true);
-        householdDTO.setOwnedTreatedBedNet(true);
         householdDTO.setProvenance(TestDataProvider.getProvenance());
-        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
 
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setName(TestConstants.NAME);
-        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setRelationship(TestConstants.NAME);
         householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         householdMemberDTO.setGender(TestConstants.MALE);
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
-        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
         householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
@@ -465,8 +458,9 @@ public class HouseholdServiceImplTest {
                 .setValue(householdDTO.getVillageId());
         group.getCharacteristic().add(characteristicComponent);
 
+        householdDTO.setId(TestConstants.STRING_THREE);
         List<String> ids = new ArrayList<>();
-        ids.add(householdMemberDTO.getId());
+        ids.add(householdDTO.getId());
 
         List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
         Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
@@ -510,7 +504,14 @@ public class HouseholdServiceImplTest {
                 responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
 
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        Bundle memberBundleForUpdate = new Bundle();
+        RelatedPerson rp = new RelatedPerson();
+        rp.setId(householdMemberDTO.getId());
+        rp.setName(List.of(new HumanName().setText(householdMemberDTO.getName())));
+        memberBundleForUpdate.addEntry().setResource(rp);
+
+        when(restApiUtil.getBatchRequest(argThat(s -> s != null && s.contains("Group?_id")))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(argThat(s -> s != null && s.contains("RelatedPerson?_id")))).thenReturn(memberBundleForUpdate);
 
         //then
         HouseholdDTO response = householdService.updateHousehold(householdDTO);
@@ -526,12 +527,11 @@ public class HouseholdServiceImplTest {
 
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setName(TestConstants.NAME);
-        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setRelationship(TestConstants.NAME);
         householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         householdMemberDTO.setGender(TestConstants.MALE);
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
-        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
         householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
@@ -540,7 +540,6 @@ public class HouseholdServiceImplTest {
 
         HumanName name = new HumanName();
         name.setText(householdMemberDTO.getName());
-        name.setPrefix(List.of(new StringType(householdMemberDTO.getInitial())));
 
         RelatedPerson relatedPerson = new RelatedPerson();
         relatedPerson.setName(List.of(name));
@@ -558,6 +557,12 @@ public class HouseholdServiceImplTest {
         entry.add(bundleEntryComponent);
         bundle.setEntry(entry);
 
+        Bundle groupBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Group group = new Group();
+        group.setId(householdMemberDTO.getHouseholdId());
+        group.setCharacteristic(new ArrayList<>());
+        groupBundle.addEntry().setResource(group);
+
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
@@ -570,6 +575,8 @@ public class HouseholdServiceImplTest {
 
 
         //when
+        List<String> householdIds = List.of(householdMemberDTO.getHouseholdId());
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, householdIds), householdIds.size()))).thenReturn(groupBundle);
         when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
         when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
 
@@ -601,24 +608,18 @@ public class HouseholdServiceImplTest {
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
         householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
         householdDTO.setVillage(TestConstants.NAME);
-        householdDTO.setLandmark(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
         householdDTO.setVillageId(TestConstants.STRING_THREE);
-        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
-        householdDTO.setOwnedAnImprovedLatrine(true);
-        householdDTO.setOwnedTreatedBedNet(true);
         householdDTO.setProvenance(TestDataProvider.getProvenance());
-        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
 
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setName(TestConstants.NAME);
-        householdMemberDTO.setInitial(TestConstants.NAME);
+        householdMemberDTO.setRelationship(TestConstants.NAME);
         householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         householdMemberDTO.setGender(TestConstants.MALE);
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
-        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
         householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
@@ -823,7 +824,10 @@ public class HouseholdServiceImplTest {
     void updateSignature() {
         //given
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setMemberId(TestConstants.STRING_THREE);
+        requestDTO.setSignature("http://signature.url");
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        relatedPerson.setId(TestConstants.STRING_THREE);
         Bundle bundle = new Bundle();
         bundle.addEntry()
                 .setFullUrl(relatedPerson.getId())
@@ -832,7 +836,6 @@ public class HouseholdServiceImplTest {
                 .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
                 .setMethod(Bundle.HTTPVerb.PUT);
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
-        householdMemberDTO.setAssignHousehold(Boolean.TRUE);
         householdMemberDTO.setHouseholdId(TestConstants.BLANK_STRING);
         householdMemberDTO.setId(TestConstants.STRING_THREE);
         Bundle groupBundle = new Bundle();
@@ -850,10 +853,9 @@ public class HouseholdServiceImplTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=null")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
         when(fhirMapper.toHouseholdMember(any())).thenReturn(householdMemberDTO);
         when(restApiUtil.getBatchRequest("Group?_id=&_count=1")).thenReturn(groupBundle);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=3&_count=1")).thenReturn(bundle);
         when(restApiUtil.getBatchRequest("Patient?identifier=nullpatient-id|patientId")).thenReturn(patientBundle);
 
         //then

@@ -25,23 +25,18 @@ public class HouseholdMemberDTO {
 
     private String phoneNumber;
 
-    private String phoneNumberCategory;
-
     private String patientId;
 
     private String patientReference;
 
     private String gender;
 
-    private String initial;
-
-    private String signature;
-
     private String village;
 
     private String villageId;
 
-    private String householdHeadRelationship;
+    /** Relationship to household head (e.g. head, son, daughter). Used for FHIR RelatedPerson.relationship. */
+    private String relationship;
 
     private Date dateOfBirth;
 
@@ -55,13 +50,9 @@ public class HouseholdMemberDTO {
 
     private String motherPatientId;
 
-    private Boolean isPregnant;
-
     private Boolean isActive;
 
     private String memberId;
-
-    private Boolean assignHousehold;
 
     private List<HouseholdMemberDTO> children;
 
@@ -71,8 +62,22 @@ public class HouseholdMemberDTO {
 
     private Double longitude;
 
-    private Boolean hasTbContactTracing;
-
     private String motherMemberId;
+
+    /** Identity document type (e.g. national-id). Stored in FHIR RelatedPerson identifier. */
+    private String idType;
+
+    /** National/identity document number. Stored in FHIR RelatedPerson identifier. */
+    private String nationalId;
+
+    /** Whether this member is the household head. Stored in FHIR RelatedPerson identifier. */
+    private Boolean isHouseholdHead;
+
+    //to add
+     private String subVillageId;
+
+     //to add
+    private String subVillage;
+ 
 
 }

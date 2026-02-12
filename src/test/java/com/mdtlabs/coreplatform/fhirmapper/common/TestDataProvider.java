@@ -174,6 +174,7 @@ public class TestDataProvider {
      * Static Mock data initiate
      */
     public static void init() {
+        closeStaticMocksIfOpen();
         commonUtil = mockStatic(CommonUtil.class);
         userSelectedTenantContextHolder = mockStatic(UserSelectedTenantContextHolder.class);
         userContextHolder = mockStatic(UserContextHolder.class);
@@ -181,16 +182,40 @@ public class TestDataProvider {
         selectedAppTypeContextHolderMockedStatic = mockStatic(SelectedAppTypeContextHolder.class);
     }
 
+    private static void closeStaticMocksIfOpen() {
+        try {
+            if (commonUtil != null) {
+                commonUtil.close();
+            }
+            if (userSelectedTenantContextHolder != null) {
+                userSelectedTenantContextHolder.close();
+            }
+            if (userContextHolder != null) {
+                userContextHolder.close();
+            }
+            if (userTenantsContextHolder != null) {
+                userTenantsContextHolder.close();
+            }
+            if (selectedAppTypeContextHolderMockedStatic != null) {
+                selectedAppTypeContextHolderMockedStatic.close();
+            }
+        } catch (Exception ignored) {
+            // already closed or never used
+        } finally {
+            commonUtil = null;
+            userSelectedTenantContextHolder = null;
+            userContextHolder = null;
+            userTenantsContextHolder = null;
+            selectedAppTypeContextHolderMockedStatic = null;
+        }
+    }
+
     public static void dateUtilInit() {
         dateUtil = mockStatic(DateUtil.class);
     }
 
     public static void cleanUp() {
-        commonUtil.close();
-        userSelectedTenantContextHolder.close();
-        userTenantsContextHolder.close();
-        userContextHolder.close();
-        selectedAppTypeContextHolderMockedStatic.close();
+        closeStaticMocksIfOpen();
     }
 
     public static UserDTO getUserDTO() {
@@ -329,18 +354,17 @@ public class TestDataProvider {
         HouseholdDTO householdDTO = new HouseholdDTO();
         householdDTO.setHouseholdNo(TestConstants.FIVE);
         householdDTO.setName(TestConstants.NAME);
-        householdDTO.setHeadPhoneNumber(TestConstants.PHONE_NUMBER);
         householdDTO.setVillage(TestConstants.VILLAGE);
-        householdDTO.setLandmark(TestConstants.LANDMARK);
+        householdDTO.setVillageId(TestConstants.VILLAGE_ID);
+        householdDTO.setSubVillageId(TestConstants.VILLAGE_ID);
+        householdDTO.setSubVillage(TestConstants.VILLAGE);
         householdDTO.setNoOfPeople(TestConstants.TEN);
-        householdDTO.setOwnedHandWashingFacilityWithSoap(true);
-        householdDTO.setOwnedTreatedBedNet(true);
-        householdDTO.setOwnedAnImprovedLatrine(false);
-        householdDTO.setBedNetCount(TestConstants.TEN);
         householdDTO.setLatitude(13.347876786892543);
         householdDTO.setLongitude(17.803379331688296);
+        householdDTO.setHouseholdType("Rural");
+        householdDTO.setMonthlyIncome(1500.0);
+        householdDTO.setShasthyaShebikaId(10L);
         householdDTO.setHouseholdMembers(List.of(getHouseHoldMember()));
-        householdDTO.setHeadPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
         return householdDTO;
     }
 
@@ -643,14 +667,16 @@ public class TestDataProvider {
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
         householdMemberDTO.setGender(TestConstants.MALE);
         householdMemberDTO.setName(TestConstants.NAME);
-        householdMemberDTO.setHouseholdHeadRelationship(TestConstants.NAME);
+        householdMemberDTO.setRelationship(TestConstants.NAME);
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
         householdMemberDTO.setPatientId(TestConstants.PATIENT_ID);
-        householdMemberDTO.setPhoneNumberCategory(TestConstants.PHONE_NUMBER_CATEGORY);
         householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         householdMemberDTO.setVillage(TestConstants.VILLAGE);
         householdMemberDTO.setVillageId(TestConstants.VILLAGE_ID);
         householdMemberDTO.setHouseholdId(TestConstants.PATIENT_ID);
+        householdMemberDTO.setIdType(FhirConstants.NATIONAL_ID);
+        householdMemberDTO.setNationalId(TestConstants.NATIONAL_ID);
+        householdMemberDTO.setIsHouseholdHead(TestConstants.BOOLEAN_TRUE);
         return householdMemberDTO;
     }
 
@@ -693,16 +719,29 @@ public class TestDataProvider {
     }
 
     public static Group getGroup() {
+        HouseholdDTO householdData = getHouseholdData();
         Group group = new Group();
         group.setActive(Boolean.TRUE);
-        group.setName(getHouseholdData().getName());
+        group.setName(householdData.getName());
         group.setType(Group.GroupType.PERSON);
         group.setActual(Boolean.TRUE);
-        group.setQuantity(getHouseholdData().getNoOfPeople());
+        group.setQuantity(householdData.getNoOfPeople());
         group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
-                .setValue(getHouseholdData().getHouseholdNo().toString());
+                .setValue(householdData.getHouseholdNo().toString());
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                .setValue(getHouseholdData().getVillageId());
+                .setValue(householdData.getSubVillageId());
+        if (householdData.getHouseholdType() != null) {
+            group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL)
+                    .setValue(householdData.getHouseholdType());
+        }
+        if (householdData.getMonthlyIncome() != null) {
+            group.addIdentifier().setSystem(FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL)
+                    .setValue(String.valueOf(householdData.getMonthlyIncome()));
+        }
+        if (householdData.getShasthyaShebikaId() != null) {
+            group.addIdentifier().setSystem(FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL)
+                    .setValue(String.valueOf(householdData.getShasthyaShebikaId()));
+        }
         group.setMember(List.of(new Group.GroupMemberComponent().setEntity(new Reference().setReference("Device"))));
 
         Coding coding = new Coding(TestConstants.URL, TestConstants.YES_CODE, TestConstants.YES);
@@ -803,7 +842,7 @@ public class TestDataProvider {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
                 .setValue(TestConstants.PATIENT_ID);
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                .setValue(TestConstants.VILLAGE_ID);
+                .setValue("1");
         CodeableConcept codeableConceptRelation = new CodeableConcept();
         Coding codingRelation = new Coding();
         codingRelation.setSystem(FhirIdentifierConstants.RELATIONSHIP_SYSTEM_URL);
@@ -812,6 +851,12 @@ public class TestDataProvider {
         codeableConceptRelation.setText(TestConstants.HOUSEHOLD_HEAD_RELATIONSHIP);
         relatedPerson.setRelationship(List.of(codeableConceptRelation));
         relatedPerson.setAddress(List.of(new Address().setCity(TestConstants.VILLAGE)));
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
+                .setValue(FhirConstants.NATIONAL_ID);
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
+                .setValue(TestConstants.NATIONAL_ID);
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)
+                .setValue(String.valueOf(TestConstants.BOOLEAN_TRUE));
         return relatedPerson;
     }
 

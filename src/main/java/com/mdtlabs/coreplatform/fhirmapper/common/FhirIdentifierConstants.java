@@ -18,6 +18,7 @@ public class FhirIdentifierConstants {
     public static final String PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-id");
     public static final String MOTHER_PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mother-patient-id");
     public static final String VILLAGE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "village-id");
+    public static final String UNION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "union-id");
     public static final String DECEASED_REASON_URL = StringUtil.concatString(BASE_URL, "deceased-reason");
     public static final String OTHER_VILLAGE_NAME_URL = StringUtil.concatString(BASE_URL, "other-village-name");
     public static final String OBSERVATION_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "observation-type");
@@ -37,6 +38,10 @@ public class FhirIdentifierConstants {
     public static final String PATIENT_CURRENT_STATUS_CLOSED_REASON = StringUtil.concatString(BASE_URL, "closed-reason");
     public static final String HOUSEHOLD_NO_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-number");
     public static final String HOUSEHOLD_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-id");
+    public static final String HOUSEHOLD_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-type");
+    public static final String MONTHLY_INCOME_SYSTEM_URL = StringUtil.concatString(BASE_URL, "monthly-income");
+    public static final String SHASTHYA_SHEBIKA_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "shasthya-shebika-id");
+    public static final String IS_HOUSEHOLD_HEAD_SYSTEM_URL = StringUtil.concatString(BASE_URL, "is-household-head");
     public static final String TICKET_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "ticket-type");
     public static final String TICKET_CATEGORY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "category");
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";

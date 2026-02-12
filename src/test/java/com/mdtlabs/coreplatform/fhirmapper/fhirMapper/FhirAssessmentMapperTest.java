@@ -104,7 +104,6 @@ class FhirAssessmentMapperTest {
         //given
         Patient patient = new Patient();
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
-        householdMemberDTO.setIsPregnant(Boolean.TRUE);
 
         //then
         Patient result = fhirAssessmentMapper.setPatient(patient, householdMemberDTO, TestConstants.ADMIN);

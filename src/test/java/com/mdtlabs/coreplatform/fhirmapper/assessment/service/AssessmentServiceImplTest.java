@@ -629,15 +629,19 @@ public class AssessmentServiceImplTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void createAssessmentWithFamilyPlanning() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
         assessmentDTO.setAssessmentType("FAMILY_PLANNING");
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         assessmentDetailsDTO.setFamilyPlanning(new FamilyPlanningDTO());
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
-        FamilyPlanningDTO familyPlanningDTO =  assessmentDTO.getAssessmentDetails().getFamilyPlanning();
+        FamilyPlanningDTO familyPlanningDTO = assessmentDTO.getAssessmentDetails().getFamilyPlanning();
+        familyPlanningDTO.setReferral("referred");
         familyPlanningDTO.setFamilyPlanningMethods(List.of(TestConstants.STRING_VALUE));
-        familyPlanningDTO.setOtherFamilyPlanningMethod(TestConstants.STRING_VALUE);
+        familyPlanningDTO.setAgeOfLastChild("2024-02-19T00:00:00+00:00");
+        familyPlanningDTO.setNumberOfLivingChildren("2");
+        familyPlanningDTO.setDesireForChildrenInFuture("yesWithin2Yrs");
         PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
         pregnancyInfo.setDateOfDelivery(new Date());
         pregnancyInfo.setPncCreatedDate(new Date());
@@ -645,11 +649,10 @@ public class AssessmentServiceImplTest {
         FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
         Map<String, List<String>> response = new HashMap<>();
-        response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
 
         Observation observation = new Observation();
-        List<Observation.ObservationComponentComponent> componentComponents = new ArrayList<>();
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
@@ -657,10 +660,8 @@ public class AssessmentServiceImplTest {
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
         when(fhirAssessmentMapper.createSignsObservation(familyPlanningDTO.getFamilyPlanningMethods(),
                 assessmentDTO.getEncounter(), Constants.FAMILY_PLANNING_METHODS,
-                familyPlanningDTO.getOtherFamilyPlanningMethod())).thenReturn(observation);
-        doNothing().when(fhirAssessmentMapper).createObservationComponent(assessmentDTO.getAssessmentDetails().getFamilyPlanning().getHasSideEffects(),
-                Constants.HAS_SIDE_EFFECTS,
-                componentComponents);
+                null)).thenReturn(observation);
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(anyString(), anyString(), any(List.class));
         when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
 
         //then

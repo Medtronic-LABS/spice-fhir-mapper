@@ -69,6 +69,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PNC_MOTHER = "PNC_MOTHER";
     public static final String PNC_NEONATE = "PNC_NEONATE";
     public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
+    public static final String PWPROFILE = "PWPROFILE";
     public static final String ICCM_UNDER_2M = "UNDER_TWO_MONTHS";
     public static final String ICCM_ABOVE_2M_5Y = "UNDER_FIVE_YEARS";
     //Medical Review
@@ -212,6 +213,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NEONATE_PATIENT_ID = "neonatePatientId";
     public static final String DATE_OF_DELIVERY = "dateOfDelivery";
     public static final String PNC_CREATED_DATE = "pncCreatedDate";
+    public static final String AGE_OF_LAST_CHILD = "ageOfLastChild";
     public static final String CHLORHEXIDINE = "chlorhexidine";
     public static final String FATHER_PRESENT = "fatherPresent";
     public static final String EXCLUSIVELY_BREASTFEEDING = "exclusivelyBreastfeeding";
@@ -585,11 +587,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             CHILDHOOD_VISIT_NUMBER, NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW,
             PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE, ANC_REG_NUMBER);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
-            , DATE_OF_DELIVERY, PNC_CREATED_DATE, EMTCT_ENROLL_DATE, HIV_CONFIRMED_DATE);
+            , DATE_OF_DELIVERY, PNC_CREATED_DATE, EMTCT_ENROLL_DATE, HIV_CONFIRMED_DATE, AGE_OF_LAST_CHILD);
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS,IS_HIV_TESTED_POSITIVE);
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
             PATIENT_TYPE,TB_PRESUMPTIVE_NO, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
-            ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS);
+            ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS,
+            GRAVIDA, PARITY);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
     public static final List<String> ENTRY_POINT_LIST = List.of(HIV_ENTRY_POINT, EMTCT_HIV_ENTRY_POINT);
@@ -990,7 +993,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FAMILY_PLANNING = "FAMILY_PLANNING";
     public static final String FAMILY_PLANNING_METHODS = "familyPlanningMethods";
     public static final String REFERRAL = "referral";
-    public static final String AGE_OF_LAST_CHILD = "ageOfLastChild";
     public static final String NUMBER_OF_LIVING_CHILDREN = "numberOfLivingChildren";
     public static final String DESIRE_FOR_CHILDREN_IN_FUTURE = "desireForChildrenInFuture";
     public static final String REFERRAL_FACILITY_TYPE = "referralFacilityType";

@@ -755,7 +755,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                         }
                     });
                     location.put(householdDTO.getId(), memberLocationIds.getFirst());
-                    device.put(householdDTO.getId(), deviceIds.getFirst());
+                    device.put(householdDTO.getId(), deviceIds.isEmpty() ? "NA" : deviceIds.getFirst());
                     householdList.add(householdDTO);
                 });
         householdReference.setLocation(location);

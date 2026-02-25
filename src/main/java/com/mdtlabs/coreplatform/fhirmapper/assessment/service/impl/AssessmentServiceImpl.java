@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -71,6 +72,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsAndHistoryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PwProfileDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
@@ -1103,6 +1106,11 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createReferralTicketForRMNCH(assessmentDTO, bundle, null);
                 }
                 break;
+            case Constants.PWPROFILE:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPwProfile())) {
+                    createPWProfileAssessment(assessmentDTO, bundle);
+                }
+                break;
             case Constants.CHILDHOOD_VISIT:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild())) {
                     HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
@@ -1213,6 +1221,45 @@ public class AssessmentServiceImpl implements AssessmentService {
                         assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate(),
                         assessmentDTO.getEncounter().getPatientReference());
             }
+        }
+    }
+
+    /**
+     * Create FHIR Observations for PWPROFILE (pregnant women profiling) assessment.
+     * Stores LMP, EDD (from LMP), gravida, parity, ageOfLastChild as patient vitals.
+     *
+     * @param assessmentDTO Assessment Details with pwProfile
+     * @param bundle        FHIR Bundle
+     */
+    private void createPWProfileAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
+        PwProfileDTO pwProfile = assessmentDTO.getAssessmentDetails().getPwProfile();
+        PregnancyDetailsAndHistoryDTO details = pwProfile.getPregnancyDetailsAndHistory();
+        if (details == null) {
+            return;
+        }
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        String patientReference = encounter.getPatientReference();
+        if (Objects.nonNull(details.getLmp())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter,
+                    Constants.LAST_MENSTRUAL_PERIOD, details.getLmp(), patientReference);
+            Calendar cal = Calendar.getInstance();
+            cal.setTime(details.getLmp());
+            cal.add(Calendar.DAY_OF_YEAR, 280);
+            Date edd = cal.getTime();
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter,
+                    Constants.ESTIMATED_DELIVERY_DATE, edd, patientReference);
+        }
+        if (Objects.nonNull(details.getGravida())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter,
+                    Constants.GRAVIDA, String.valueOf(details.getGravida().intValue()), patientReference);
+        }
+        if (Objects.nonNull(details.getParity())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter,
+                    Constants.PARITY, String.valueOf(details.getParity().intValue()), patientReference);
+        }
+        if (Objects.nonNull(details.getAgeOfLastChild())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter,
+                    Constants.AGE_OF_LAST_CHILD, details.getAgeOfLastChild(), patientReference);
         }
     }
 

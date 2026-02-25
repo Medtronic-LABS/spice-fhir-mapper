@@ -1805,6 +1805,33 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.GESTATIONAL_AGE:
                             pregnancyInfo.setGestationalAge(observation.getValueIntegerType().getValue());
                             break;
+                        case Constants.GRAVIDA:
+                            if (observation.hasValueIntegerType()) {
+                                pregnancyInfo.setGravida(observation.getValueIntegerType().getValue());
+                            } else if (observation.hasValueStringType()) {
+                                try {
+                                    pregnancyInfo.setGravida(Integer.parseInt(observation.getValueStringType().getValue()));
+                                } catch (NumberFormatException ignored) {
+                                    // ignore
+                                }
+                            }
+                            break;
+                        case Constants.PARITY:
+                            if (observation.hasValueIntegerType()) {
+                                pregnancyInfo.setParity(observation.getValueIntegerType().getValue());
+                            } else if (observation.hasValueStringType()) {
+                                try {
+                                    pregnancyInfo.setParity(Integer.parseInt(observation.getValueStringType().getValue()));
+                                } catch (NumberFormatException ignored) {
+                                    // ignore
+                                }
+                            }
+                            break;
+                        case Constants.AGE_OF_LAST_CHILD:
+                            if (observation.hasValueDateTimeType()) {
+                                pregnancyInfo.setAgeOfLastChild(observation.getValueDateTimeType().getValue());
+                            }
+                            break;
                         default:
                             break;
                     }

@@ -52,4 +52,10 @@ public class PregnancyInfo {
 
     private Boolean isNeonateDeathRecordedByPHU;
 
+    private Integer gravida;
+
+    private Integer parity;
+
+    private Date ageOfLastChild;
+
 }

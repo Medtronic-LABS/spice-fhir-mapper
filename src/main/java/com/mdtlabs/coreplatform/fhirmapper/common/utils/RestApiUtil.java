@@ -28,6 +28,8 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Utility class for interacting with external REST APIs, specifically for FHIR server communications.
@@ -50,6 +52,8 @@ public class RestApiUtil {
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
+
+    private static final Logger log = LoggerFactory.getLogger(RestApiUtil.class);
 
     /**
      * Sends a POST request to the specified URL with the given request entity and returns the response.
@@ -121,6 +125,7 @@ public class RestApiUtil {
         FhirContext fhirContext = FhirContext.forR4();
         IParser parser = fhirContext.newJsonParser();
         String bundleDto = parser.encodeResourceToString(bundle);
+        log.debug("FHIR bundle: {}", bundleDto);
         HttpHeaders headers = new HttpHeaders();
         headers.set(Constants.CLIENT, CommonUtil.getClient());
         headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());

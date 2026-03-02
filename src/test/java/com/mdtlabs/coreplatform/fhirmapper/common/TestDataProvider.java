@@ -28,6 +28,7 @@ import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
@@ -352,7 +353,7 @@ public class TestDataProvider {
      */
     public static HouseholdDTO getHouseholdData() {
         HouseholdDTO householdDTO = new HouseholdDTO();
-        householdDTO.setHouseholdNo(TestConstants.FIVE);
+        householdDTO.setHouseholdNo("5");
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setVillage(TestConstants.VILLAGE);
         householdDTO.setVillageId(TestConstants.VILLAGE_ID);
@@ -677,6 +678,8 @@ public class TestDataProvider {
         householdMemberDTO.setIdType(FhirConstants.NATIONAL_ID);
         householdMemberDTO.setNationalId(TestConstants.NATIONAL_ID);
         householdMemberDTO.setIsHouseholdHead(TestConstants.BOOLEAN_TRUE);
+        householdMemberDTO.setDisability("absent");
+        householdMemberDTO.setMaritalStatus("married");
         return householdMemberDTO;
     }
 
@@ -727,7 +730,7 @@ public class TestDataProvider {
         group.setActual(Boolean.TRUE);
         group.setQuantity(householdData.getNoOfPeople());
         group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
-                .setValue(householdData.getHouseholdNo().toString());
+                .setValue(householdData.getHouseholdNo());
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(householdData.getSubVillageId());
         if (householdData.getHouseholdType() != null) {
@@ -857,6 +860,8 @@ public class TestDataProvider {
                 .setValue(TestConstants.NATIONAL_ID);
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)
                 .setValue(String.valueOf(TestConstants.BOOLEAN_TRUE));
+        relatedPerson.addExtension().setUrl(FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL).setValue(new StringType("married"));
+        relatedPerson.addExtension().setUrl(FhirIdentifierConstants.DISABILITY_EXTENSION_URL).setValue(new StringType("absent"));
         return relatedPerson;
     }
 

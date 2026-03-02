@@ -51,7 +51,7 @@ public class PatientDetailsDTO {
 
     private String houseHoldId;
 
-    private Long houseHoldNumber;
+    private String houseHoldNumber;
 
     private String motherPatientId;
 

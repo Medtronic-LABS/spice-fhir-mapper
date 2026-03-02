@@ -89,9 +89,9 @@ class FhirMapperTest {
         Assertions.assertEquals(String.valueOf(householdDTO.getShasthyaShebikaId()), group.getIdentifier().stream()
                 .filter(i -> FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(i.getSystem()))
                 .findFirst().map(Identifier::getValue).orElse(null));
-        householdDTO.setHouseholdNo(TestConstants.ONE);
+        householdDTO.setHouseholdNo(TestConstants.ONE_STR);
         Group updatedGroup = underTest.setGroup(householdDTO, group);
-        Assertions.assertEquals(householdDTO.getHouseholdNo().toString(), updatedGroup.getIdentifier().getFirst().getValue());
+        Assertions.assertEquals(householdDTO.getHouseholdNo(), updatedGroup.getIdentifier().getFirst().getValue());
     }
 
 

@@ -83,14 +83,51 @@ public class HouseholdServiceImpl implements HouseholdService {
     public HouseholdDTO createHousehold(HouseholdDTO householdDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String uuid = fhirUtils.getUniqueId();
-        householdDTO.setHouseholdNo(adminServiceApiInterface.getHouseholdSequenceByVillageId(CommonUtil.getAuthToken(),
-                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(householdDTO.getVillageId()))));
+        householdDTO.setHouseholdNo(String.valueOf(adminServiceApiInterface.getHouseholdSequenceByVillageId(CommonUtil.getAuthToken(),
+                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(householdDTO.getVillageId())))));
         Group group = fhirMapper.setGroup(householdDTO, new Group());
         String locationUrl = postBundleLocation(uuid, householdDTO, bundle);
         group.getCharacteristic().add(new Group.GroupCharacteristicComponent().setValue(new Reference(locationUrl)));
         if (Objects.nonNull(householdDTO.getHouseholdMembers())) {
-            for (HouseholdMemberDTO member : householdDTO.getHouseholdMembers()) {
-                String url = StringUtils.isNotBlank(member.getId()) ? mapMemberToHousehold(member, bundle) : postBundleHouseholdMember(member, bundle);
+            List<HouseholdMemberDTO> members = householdDTO.getHouseholdMembers();
+            List<String> fullUrls = new ArrayList<>(members.size());
+            Map<String, String> guardianRefMap = new HashMap<>();
+            for (int i = 0; i < members.size(); i++) {
+                HouseholdMemberDTO m = members.get(i);
+                String fullUrl;
+                if (StringUtils.isNotBlank(m.getId())) {
+                    fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, m.getId());
+                } else {
+                    String memberUuid = fhirUtils.getUniqueId();
+                    String pathSegment = StringUtils.isNotBlank(m.getRelationship()) ? m.getRelationship() : RELATED_PERSON_PATH_SEGMENT;
+                    fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, pathSegment, memberUuid);
+                }
+                fullUrls.add(fullUrl);
+                if (StringUtils.isNotBlank(m.getId())) {
+                    guardianRefMap.put(m.getId(), fullUrl);
+                }
+                if (StringUtils.isNotBlank(m.getReferenceId())) {
+                    guardianRefMap.put(m.getReferenceId(), fullUrl);
+                }
+                guardianRefMap.put(String.valueOf(i + 1), fullUrl);
+            }
+            for (int i = 0; i < members.size(); i++) {
+                HouseholdMemberDTO member = members.get(i);
+                if (StringUtils.isBlank(member.getGuardianFhirId()) && member.getGuardianId() != null) {
+                    String resolved = guardianRefMap.get(String.valueOf(member.getGuardianId()));
+                    if (resolved == null && StringUtils.isNotBlank(member.getReferenceId())) {
+                        resolved = guardianRefMap.get(member.getReferenceId());
+                    }
+                    if (resolved != null) {
+                        member.setGuardianFhirId(resolved);
+                    }
+                }
+                String url;
+                if (StringUtils.isNotBlank(member.getId())) {
+                    url = mapMemberToHousehold(member, bundle);
+                } else {
+                    url = postBundleHouseholdMember(member, bundle, fullUrls.get(i));
+                }
                 fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), url, member);
             }
         }
@@ -263,11 +300,22 @@ public class HouseholdServiceImpl implements HouseholdService {
     private static final String RELATED_PERSON_PATH_SEGMENT = "member";
 
     private String postBundleHouseholdMember(HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
-        String uuid = fhirUtils.getUniqueId();
-        String pathSegment = StringUtils.isNotBlank(householdMemberDTO.getRelationship()) ? householdMemberDTO.getRelationship() : RELATED_PERSON_PATH_SEGMENT;
-        String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
-                Constants.FHIR_BASE_URL, pathSegment, uuid);
-        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, pathSegment, uuid);
+        return postBundleHouseholdMember(householdMemberDTO, bundle, null);
+    }
+
+    /**
+     * Adds a new household member to the bundle. When assignedFullUrl is non-null (batch sync), uses it so guardian references in the same bundle resolve.
+     */
+    private String postBundleHouseholdMember(HouseholdMemberDTO householdMemberDTO, Bundle bundle, String assignedFullUrl) {
+        String fullUrl;
+        if (StringUtils.isNotBlank(assignedFullUrl)) {
+            fullUrl = assignedFullUrl;
+        } else {
+            String uuid = fhirUtils.getUniqueId();
+            String pathSegment = StringUtils.isNotBlank(householdMemberDTO.getRelationship()) ? householdMemberDTO.getRelationship() : RELATED_PERSON_PATH_SEGMENT;
+            fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, pathSegment, uuid);
+        }
+        String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, fullUrl);
         setPatientId(householdMemberDTO);
         RelatedPerson relatedPerson = fhirMapper.setRelatedPerson(householdMemberDTO, new RelatedPerson());
         fhirUtils.setBundle(url,
@@ -383,17 +431,50 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param group        - Group Object
      */
     private void updateMembersInGroup(HouseholdDTO householdDTO, Bundle bundle, Group group) {
-        if (Objects.nonNull(householdDTO.getHouseholdMembers())) {
-            for (HouseholdMemberDTO member : householdDTO.getHouseholdMembers()) {
-                String url;
-                if (StringUtils.isNotBlank(member.getId())) {
-                    member.setHouseholdId(householdDTO.getId());
-                    url = mapMemberToHousehold(member, bundle);
-                } else {
-                    url = postBundleHouseholdMember(member, bundle);
-                }
-                fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), url, member);
+        if (Objects.isNull(householdDTO.getHouseholdMembers())) {
+            return;
+        }
+        List<HouseholdMemberDTO> members = householdDTO.getHouseholdMembers();
+        List<String> fullUrls = new ArrayList<>(members.size());
+        Map<String, String> guardianRefMap = new HashMap<>();
+        for (int i = 0; i < members.size(); i++) {
+            HouseholdMemberDTO m = members.get(i);
+            String fullUrl;
+            if (StringUtils.isNotBlank(m.getId())) {
+                fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, m.getId());
+            } else {
+                String uuid = fhirUtils.getUniqueId();
+                String pathSegment = StringUtils.isNotBlank(m.getRelationship()) ? m.getRelationship() : RELATED_PERSON_PATH_SEGMENT;
+                fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, pathSegment, uuid);
             }
+            fullUrls.add(fullUrl);
+            if (StringUtils.isNotBlank(m.getId())) {
+                guardianRefMap.put(m.getId(), fullUrl);
+            }
+            if (StringUtils.isNotBlank(m.getReferenceId())) {
+                guardianRefMap.put(m.getReferenceId(), fullUrl);
+            }
+            guardianRefMap.put(String.valueOf(i + 1), fullUrl);
+        }
+        for (int i = 0; i < members.size(); i++) {
+            HouseholdMemberDTO member = members.get(i);
+            if (StringUtils.isBlank(member.getGuardianFhirId()) && member.getGuardianId() != null) {
+                String resolved = guardianRefMap.get(String.valueOf(member.getGuardianId()));
+                if (resolved == null && StringUtils.isNotBlank(member.getReferenceId())) {
+                    resolved = guardianRefMap.get(member.getReferenceId());
+                }
+                if (resolved != null) {
+                    member.setGuardianFhirId(resolved);
+                }
+            }
+            String url;
+            if (StringUtils.isNotBlank(member.getId())) {
+                member.setHouseholdId(householdDTO.getId());
+                url = mapMemberToHousehold(member, bundle);
+            } else {
+                url = postBundleHouseholdMember(member, bundle, fullUrls.get(i));
+            }
+            fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), url, member);
         }
     }
 

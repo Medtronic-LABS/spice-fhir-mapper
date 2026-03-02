@@ -103,7 +103,7 @@ public class HouseholdServiceImplTest {
 //        householdDTO.setId(TestConstants.STRING_THREE);
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
-        householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
+        householdDTO.setHouseholdNo(TestConstants.STRING_THREE);
         householdDTO.setVillage(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
@@ -152,7 +152,7 @@ public class HouseholdServiceImplTest {
         group.setActual(Boolean.TRUE);
         group.setQuantity(householdDTO.getNoOfPeople());
         group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
-                .setValue(householdDTO.getHouseholdNo().toString());
+                .setValue(householdDTO.getHouseholdNo());
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(householdDTO.getVillageId());
         group.getCharacteristic().add(characteristicComponent);
@@ -306,7 +306,7 @@ public class HouseholdServiceImplTest {
         householdDTO.setId(TestConstants.STRING_THREE);
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
-        householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
+        householdDTO.setHouseholdNo(TestConstants.STRING_THREE);
         householdDTO.setVillage(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
@@ -349,7 +349,7 @@ public class HouseholdServiceImplTest {
         group.setActual(Boolean.TRUE);
         group.setQuantity(householdDTO.getNoOfPeople());
         group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
-                .setValue(householdDTO.getHouseholdNo().toString());
+                .setValue(householdDTO.getHouseholdNo());
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(householdDTO.getVillageId());
         group.getCharacteristic().add(characteristicComponent);
@@ -409,7 +409,7 @@ public class HouseholdServiceImplTest {
         householdDTO.setId(TestConstants.STRING_THREE);
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
-        householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
+        householdDTO.setHouseholdNo(TestConstants.STRING_THREE);
         householdDTO.setVillage(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
@@ -453,7 +453,7 @@ public class HouseholdServiceImplTest {
         group.setActual(Boolean.TRUE);
         group.setQuantity(householdDTO.getNoOfPeople());
         group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
-                .setValue(householdDTO.getHouseholdNo().toString());
+                .setValue(householdDTO.getHouseholdNo());
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(householdDTO.getVillageId());
         group.getCharacteristic().add(characteristicComponent);
@@ -606,7 +606,7 @@ public class HouseholdServiceImplTest {
         householdDTO.setId(TestConstants.STRING_THREE);
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
-        householdDTO.setHouseholdNo(TestConstants.LONG_THREE);
+        householdDTO.setHouseholdNo(TestConstants.STRING_THREE);
         householdDTO.setVillage(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
@@ -647,7 +647,7 @@ public class HouseholdServiceImplTest {
         group.setActual(Boolean.TRUE);
         group.setQuantity(householdDTO.getNoOfPeople());
         group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
-                .setValue(householdDTO.getHouseholdNo().toString());
+                .setValue(householdDTO.getHouseholdNo());
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(householdDTO.getVillageId());
         group.getCharacteristic().add(characteristicComponent);

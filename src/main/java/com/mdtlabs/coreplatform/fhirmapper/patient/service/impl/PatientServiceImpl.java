@@ -47,6 +47,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.codesystems.SearchComparator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -922,6 +923,14 @@ public class PatientServiceImpl implements PatientService {
                     householdMemberDTO,
                     provenance.getUserId());
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, bundle, provenance);
+            if ("present".equalsIgnoreCase(householdMemberDTO.getDisability())) {
+                Condition disabilityCondition = createDisabilityCondition(fullUrl);
+                String conditionUuid = fhirUtils.getUniqueId();
+                String conditionFullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, conditionUuid);
+                String conditionUrl = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
+                        Constants.FHIR_BASE_URL, conditionUuid);
+                fhirUtils.setBundle(conditionUrl, conditionFullUrl, Bundle.HTTPVerb.POST, disabilityCondition, bundle, provenance);
+            }
         }
         patientDetail.put(String.valueOf(ResourceType.Patient), url);
         return patientDetail;
@@ -3317,6 +3326,30 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * Creates a FHIR Condition resource for disability when a Patient is created from a member with disability present.
+     *
+     * @param subjectReference FullUrl or reference to the Patient (e.g. urn:uuid:xxx or Patient/id).
+     * @return Condition with code "Disability", active clinical status, subject set to the given reference.
+     */
+    private Condition createDisabilityCondition(String subjectReference) {
+        Condition condition = new Condition();
+        condition.addIdentifier()
+                .setSystem(FhirIdentifierConstants.CONDITION_TYPE_SYSTEM_URL)
+                .setValue("disability");
+        CodeableConcept code = new CodeableConcept();
+        code.addCoding(new Coding(FhirIdentifierConstants.DISABILITY_CONDITION_SYSTEM_URL, "disability", "Disability"));
+        code.setText("Disability");
+        condition.setCode(code);
+        CodeableConcept clinicalStatus = new CodeableConcept();
+        clinicalStatus.addCoding(new Coding(Constants.CONDITION_CLINCAL_STATUS_SYSTEM, Constants.CLINCAL_STATUS_CODE_ACTIVE, Constants.CLINCAL_STATUS_DISPLAY_ACTIVE));
+        condition.setClinicalStatus(clinicalStatus);
+        condition.setVerificationStatus(fhirUtils.setCodes(Constants.UNCONFIRMED));
+        condition.setRecordedDate(new Date());
+        condition.setSubject(new Reference(subjectReference));
+        return condition;
+    }
+
+    /**
      * Process and create FHIR weight observation based on given
      * pregnancy details
      *
@@ -3722,8 +3755,31 @@ public class PatientServiceImpl implements PatientService {
                             .concat(uuid);
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transactionBundle, provenanceDTO);
             patient.setId(fullUrl);
+            if (isDisabilityPresent(relatedPerson)) {
+                Condition disabilityCondition = createDisabilityCondition(fullUrl);
+                String conditionUuid = fhirUtils.getUniqueId();
+                String conditionFullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, conditionUuid);
+                String conditionUrl = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
+                        Constants.FHIR_BASE_URL, conditionUuid);
+                fhirUtils.setBundle(conditionUrl, conditionFullUrl, Bundle.HTTPVerb.POST, disabilityCondition, transactionBundle, provenanceDTO);
+            }
         }
         return patient;
+    }
+
+    /**
+     * Returns true if the RelatedPerson has a disability extension with value "present".
+     */
+    private boolean isDisabilityPresent(RelatedPerson relatedPerson) {
+        if (relatedPerson == null || relatedPerson.getExtension() == null) {
+            return false;
+        }
+        return relatedPerson.getExtension().stream()
+                .filter(e -> FhirIdentifierConstants.DISABILITY_EXTENSION_URL.equals(e.getUrl()))
+                .map(e -> e.getValue())
+                .filter(v -> v instanceof StringType)
+                .map(v -> ((StringType) v).getValue())
+                .anyMatch("present"::equalsIgnoreCase);
     }
 
     @Override

@@ -37,6 +37,7 @@ public class FhirIdentifierConstants {
     public static final String PATIENT_CURRENT_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-current-status");
     public static final String PATIENT_CURRENT_STATUS_CLOSED_REASON = StringUtil.concatString(BASE_URL, "closed-reason");
     public static final String HOUSEHOLD_NO_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-number");
+    public static final String DISABILITY_PERSONS_COUNT_SYSTEM_URL = StringUtil.concatString(BASE_URL, "disability-persons-count");
     public static final String HOUSEHOLD_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-id");
     public static final String HOUSEHOLD_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-type");
     public static final String MONTHLY_INCOME_SYSTEM_URL = StringUtil.concatString(BASE_URL, "monthly-income");
@@ -61,6 +62,9 @@ public class FhirIdentifierConstants {
 
     //Extension URL
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");
+    public static final String MARITAL_STATUS_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/marital-status");
+    public static final String DISABILITY_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/disability");
+    public static final String GUARDIAN_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/guardian");
     public static final String GEOLOCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/geolocation";
 
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");
@@ -72,6 +76,8 @@ public class FhirIdentifierConstants {
     public static final String CARE_PLAN_SYSTEM_URL = StringUtil.concatString(BASE_URL, "careplan-type");
     public static final String APPOINTMENT_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "appointment-type");
     public static final String CONDITION_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "condition-type");
+    /** Code system for disability Condition when creating Patient from member with disability present. */
+    public static final String DISABILITY_CONDITION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "disability-condition");
     public static final String MEDICATION_STATEMENT_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL,
             "medicationstatement-type");
     public static final String NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "ncd",

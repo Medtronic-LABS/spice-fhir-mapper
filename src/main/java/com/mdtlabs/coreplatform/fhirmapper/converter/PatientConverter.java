@@ -13,6 +13,7 @@ import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
@@ -137,7 +138,58 @@ public class PatientConverter {
         patient.setBirthDate(member.getBirthDate());
         patient.setGender(member.getGender());
         patient.setAddress(member.getAddress());
+        CodeableConcept maritalStatus = getMaritalStatusFromRelatedPerson(member);
+        if (maritalStatus != null) {
+            patient.setMaritalStatus(maritalStatus);
+        }
         return patient;
+    }
+
+    /**
+     * Reads marital status from RelatedPerson extension and maps to FHIR CodeableConcept (v3-MaritalStatus).
+     */
+    private CodeableConcept getMaritalStatusFromRelatedPerson(RelatedPerson member) {
+        if (member == null || member.getExtension() == null) {
+            return null;
+        }
+        String value = member.getExtension().stream()
+                .filter(e -> FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL.equals(e.getUrl()))
+                .map(Extension::getValue)
+                .filter(v -> v instanceof StringType)
+                .map(v -> ((StringType) v).getValue())
+                .findFirst()
+                .orElse(null);
+        return mapMaritalStatusToCodeableConcept(value);
+    }
+
+    private CodeableConcept mapMaritalStatusToCodeableConcept(String maritalStatus) {
+        if (StringUtils.isBlank(maritalStatus)) {
+            return null;
+        }
+        String code;
+        String display;
+        switch (maritalStatus.toLowerCase()) {
+            case "married" -> {
+                code = "M";
+                display = "Married";
+            }
+            case "single" -> {
+                code = "S";
+                display = "Single";
+            }
+            case "unmarried" -> {
+                code = "U";
+                display = "Unmarried";
+            }
+            default -> {
+                code = maritalStatus;
+                display = maritalStatus;
+            }
+        }
+        CodeableConcept concept = new CodeableConcept();
+        concept.addCoding(new Coding("http://terminology.hl7.org/CodeSystem/v3-MaritalStatus", code, display));
+        concept.setText(display);
+        return concept;
     }
 
 

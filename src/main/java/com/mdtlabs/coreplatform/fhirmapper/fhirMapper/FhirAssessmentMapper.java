@@ -161,8 +161,47 @@ public class FhirAssessmentMapper {
             });
         }
 
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(householdMemberDTO.getMaritalStatus())) {
+            patient.setMaritalStatus(mapMaritalStatusToCodeableConcept(householdMemberDTO.getMaritalStatus()));
+        }
+
         setPregnancyStatus(null, patient);
         return patient;
+    }
+
+    /**
+     * Maps marital status string (married, single, unmarried) to FHIR CodeableConcept using v3-MaritalStatus.
+     */
+    private CodeableConcept mapMaritalStatusToCodeableConcept(String maritalStatus) {
+        String code = null;
+        String display = null;
+        if (maritalStatus != null) {
+            switch (maritalStatus.toLowerCase()) {
+                case "married" -> {
+                    code = "M";
+                    display = "Married";
+                }
+                case "single" -> {
+                    code = "S";
+                    display = "Single";
+                }
+                case "unmarried" -> {
+                    code = "U";
+                    display = "Unmarried";
+                }
+                default -> {
+                    code = maritalStatus;
+                    display = maritalStatus;
+                }
+            }
+        }
+        if (code == null) {
+            return null;
+        }
+        CodeableConcept concept = new CodeableConcept();
+        concept.addCoding(new Coding("http://terminology.hl7.org/CodeSystem/v3-MaritalStatus", code, display));
+        concept.setText(display);
+        return concept;
     }
 
     /**

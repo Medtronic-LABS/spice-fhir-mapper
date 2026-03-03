@@ -12,7 +12,6 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.Identifier;
@@ -32,13 +31,11 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundExcep
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdReferenceDTO;
@@ -412,6 +409,20 @@ public class HouseholdServiceImpl implements HouseholdService {
         List<HouseholdMemberDTO> members = householdDTO.getHouseholdMembers();
         List<String> fullUrls = new ArrayList<>(members.size());
         Map<String, String> guardianRefMap = new HashMap<>();
+        buildFullUrlsAndGuardianRefMap(members, fullUrls, guardianRefMap);
+        for (int i = 0; i < members.size(); i++) {
+            HouseholdMemberDTO member = members.get(i);
+            resolveGuardianFhirId(member, guardianRefMap);
+            String url = getOrCreateMemberUrl(member, bundle, fullUrls, i, householdIdForMembers);
+            fhirMapper.setGroupCharacteristicComponent(groupCharacteristic, url, member);
+        }
+    }
+
+    /**
+     * Fills fullUrls and guardianRefMap for each member (by id, referenceId, and 1-based index).
+     */
+    private void buildFullUrlsAndGuardianRefMap(List<HouseholdMemberDTO> members, List<String> fullUrls,
+                                                Map<String, String> guardianRefMap) {
         for (int i = 0; i < members.size(); i++) {
             HouseholdMemberDTO m = members.get(i);
             String fullUrl;
@@ -431,28 +442,35 @@ public class HouseholdServiceImpl implements HouseholdService {
             }
             guardianRefMap.put(String.valueOf(i + 1), fullUrl);
         }
-        for (int i = 0; i < members.size(); i++) {
-            HouseholdMemberDTO member = members.get(i);
-            if (StringUtils.isBlank(member.getGuardianFhirId()) && member.getGuardianId() != null) {
-                String resolved = guardianRefMap.get(String.valueOf(member.getGuardianId()));
-                if (resolved == null && StringUtils.isNotBlank(member.getReferenceId())) {
-                    resolved = guardianRefMap.get(member.getReferenceId());
-                }
-                if (resolved != null) {
-                    member.setGuardianFhirId(resolved);
-                }
+    }
+
+    /**
+     * Resolves guardianId to guardianFhirId using guardianRefMap when member has no guardianFhirId.
+     */
+    private void resolveGuardianFhirId(HouseholdMemberDTO member, Map<String, String> guardianRefMap) {
+        if (StringUtils.isBlank(member.getGuardianFhirId()) && member.getGuardianId() != null) {
+            String resolved = guardianRefMap.get(String.valueOf(member.getGuardianId()));
+            if (resolved == null && StringUtils.isNotBlank(member.getReferenceId())) {
+                resolved = guardianRefMap.get(member.getReferenceId());
             }
-            String url;
-            if (StringUtils.isNotBlank(member.getId())) {
-                if (householdIdForMembers != null) {
-                    member.setHouseholdId(householdIdForMembers);
-                }
-                url = mapMemberToHousehold(member, bundle);
-            } else {
-                url = postBundleHouseholdMember(member, bundle, fullUrls.get(i));
+            if (resolved != null) {
+                member.setGuardianFhirId(resolved);
             }
-            fhirMapper.setGroupCharacteristicComponent(groupCharacteristic, url, member);
         }
+    }
+
+    /**
+     * Returns the member URL: either from mapping existing member to household or from posting new member to bundle.
+     */
+    private String getOrCreateMemberUrl(HouseholdMemberDTO member, Bundle bundle, List<String> fullUrls,
+                                         int index, String householdIdForMembers) {
+        if (StringUtils.isNotBlank(member.getId())) {
+            if (householdIdForMembers != null) {
+                member.setHouseholdId(householdIdForMembers);
+            }
+            return mapMemberToHousehold(member, bundle);
+        }
+        return postBundleHouseholdMember(member, bundle, fullUrls.get(index));
     }
 
     /**

@@ -73,6 +73,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.MaritalStatusMapper;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 import io.micrometer.common.util.StringUtils;
@@ -162,70 +163,11 @@ public class FhirAssessmentMapper {
         }
 
         if (org.apache.commons.lang3.StringUtils.isNotBlank(householdMemberDTO.getMaritalStatus())) {
-            patient.setMaritalStatus(mapMaritalStatusToCodeableConcept(householdMemberDTO.getMaritalStatus()));
+            patient.setMaritalStatus(MaritalStatusMapper.toCodeableConcept(householdMemberDTO.getMaritalStatus()));
         }
 
         setPregnancyStatus(null, patient);
         return patient;
-    }
-
-    /**
-     * Maps marital status string (married, single, unmarried) to FHIR CodeableConcept using v3-MaritalStatus.
-     */
-    private CodeableConcept mapMaritalStatusToCodeableConcept(String maritalStatus) {
-        String code = null;
-        String display = null;
-        if (maritalStatus != null) {
-            switch (maritalStatus.toLowerCase()) {
-                case "married" -> {
-                    code = "M";
-                    display = "Married";
-                }
-                case "single" -> {
-                    code = "S";
-                    display = "Single";
-                }
-                case "unmarried" -> {
-                    code = "U";
-                    display = "Unmarried";
-                }
-                default -> {
-                    code = maritalStatus;
-                    display = maritalStatus;
-                }
-            }
-        }
-        if (code == null) {
-            return null;
-        }
-        CodeableConcept concept = new CodeableConcept();
-        concept.addCoding(new Coding("http://terminology.hl7.org/CodeSystem/v3-MaritalStatus", code, display));
-        concept.setText(display);
-        return concept;
-    }
-
-    /**
-     * Get patient details by patient reference
-     *
-     * @param identifiers identifiers
-     * @param patientStatus patient status
-     */
-    private void setPatientOverallStatus(List<Identifier> identifiers, String patientStatus) {
-        if (!identifiers.stream().anyMatch(
-                identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))) {
-            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                    .setValue(patientStatus));
-        } else {
-            if (identifiers != null && patientStatus != null) {
-                for (Identifier identifier : identifiers) {
-                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                        String iccmStatus = !Objects.isNull(identifier.getValue()) ?
-                                extractStatus(identifier.getValue(), Constants.PREGNANCY_STATUS) : null;
-                        identifier.setValue(setIccmStatus(iccmStatus, Constants.PREGNANCY));
-                    }
-                }
-            }
-        }
     }
 
     /**
@@ -281,22 +223,6 @@ public class FhirAssessmentMapper {
             }
         }
         return extractedStatus.replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING);
-    }
-
-    /**
-     * Maps a given phone number category to a corresponding
-     * ContactPointUse enum value.
-     *
-     * @param phoneNumberCategory The `phoneNumberCategory` parameter is a string that represents the
-     *                            category of a phone number. It can have values like "PERSONAL", "FAMILY_MEMBER", or "FRIEND".
-     * @return Returns the ContactPointUse enum value associated with the given phoneNumberCategory.
-     */
-    private ContactPoint.ContactPointUse getContactPointUse(String phoneNumberCategory) {
-        Map<String, ContactPoint.ContactPointUse> map = new HashMap<>();
-        map.put(Constants.PERSONAL, ContactPoint.ContactPointUse.MOBILE);
-        map.put(Constants.FAMILY_MEMBER, ContactPoint.ContactPointUse.HOME);
-        map.put(Constants.FRIEND, ContactPoint.ContactPointUse.TEMP);
-        return map.get(phoneNumberCategory);
     }
 
     /**

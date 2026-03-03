@@ -17,7 +17,6 @@ import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -66,7 +65,6 @@ import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetail
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -3793,7 +3791,7 @@ public class PatientServiceImpl implements PatientService {
         return relatedPerson.getExtension().stream()
                 .filter(e -> FhirIdentifierConstants.DISABILITY_EXTENSION_URL.equals(e.getUrl()))
                 .map(e -> e.getValue())
-                .filter(v -> v instanceof StringType)
+                .filter(StringType.class::isInstance)
                 .map(v -> ((StringType) v).getValue())
                 .anyMatch("present"::equalsIgnoreCase);
     }

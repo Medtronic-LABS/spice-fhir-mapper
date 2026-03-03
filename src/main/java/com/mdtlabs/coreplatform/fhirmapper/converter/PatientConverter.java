@@ -155,7 +155,7 @@ public class PatientConverter {
         String value = member.getExtension().stream()
                 .filter(e -> FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL.equals(e.getUrl()))
                 .map(Extension::getValue)
-                .filter(v -> v instanceof StringType)
+                .filter(StringType.class::isInstance)
                 .map(v -> ((StringType) v).getValue())
                 .findFirst()
                 .orElse(null);

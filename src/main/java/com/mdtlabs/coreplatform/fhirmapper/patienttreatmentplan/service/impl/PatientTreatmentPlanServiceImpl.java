@@ -6,7 +6,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import org.hl7.fhir.r4.model.Appointment;
@@ -32,18 +31,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
-import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -75,9 +71,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     }
 
     private final String GET_CAREPLAN_PLAN_MEMBER = "CarePlan?contributor=RelatedPerson/%s&_sort=-_lastUpdated";
-    private final String GET_CAREPLAN_BY_PATIENT = "CarePlan?subject=%s&_sort=-_lastUpdated";
     private final String GET_CAREPLAN_BY_ID = "CarePlan?_id=%s";
-    private final String GET_APPOINTMENT_BY_IDS = "Appointment?_id=%s";
     private final String GET_APPOINTMENT_BY_RELATED_PERSON_ID =
             "Appointment?identifier=" + FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER + "&related-person=%s";
     private final String GET_PREGNANCY_DETAILS = "Observation?performer=RelatedPerson/%s&code:text=%s&_sort=-_lastUpdated&_count=1";
@@ -90,7 +84,6 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         if (Objects.isNull(transactioBundle)) { 
             transactioBundle = new Bundle().setType(BundleType.TRANSACTION);
         }
-        TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
         List<FrequencyDTO> frequenciesByRisk = getFrequencies(treatmentplan);
         CarePlan carePlan;
         if (Objects.isNull(existingCarePlan)) {
@@ -98,7 +91,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         } else {
             carePlan = updateCarePlan(frequenciesByRisk, transactioBundle, treatmentplan,details, existingCarePlan);
         }
-        response = constructTreatmentPlanRespose(carePlan);
+        TreatmentPlanResponseDTO response = constructTreatmentPlanRespose(carePlan);
         if (carePlan.hasActivity()) {
             restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactioBundle));
         }
@@ -146,7 +139,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     private CarePlanActivityComponent createCarePlanActivity(FrequencyDTO frequency, TreatmentPlanDTO treatmentplan, Bundle transactionBundle, boolean isProvisonal) {
         CarePlanActivityComponent activityComponent = new CarePlanActivityComponent().setDetail(mapActivityDetailComponent(new CarePlanActivityDetailComponent(), frequency));
 
-        if (isProvisonal) {
+        if (isProvisonal && frequency != null) {
             if (Constants.FREQUENCY_MEDICAL_REVIEW.equals(frequency.getType())) {
                 Date date = DateUtil.getTreatmentPlanFollowupDate(frequency.getPeriod(), frequency.getDuration(), null);
                 treatmentplan.setNextMedicalReviewDate(createOrUpdateAppointment(frequency.getType(), date, treatmentplan.getMemberReference(),
@@ -160,8 +153,8 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
                 if (Constants.FREQUENCY_BG_CHECK.equals(frequency.getType())) {
                     treatmentplan.setNextBgAssessmentDate(date);
                 }
-                String appointmentUrl = createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(frequency.getType()), date,
-                        treatmentplan.getMemberReference(), treatmentplan.getPatientReference(), 
+                createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(frequency.getType()), date,
+                        treatmentplan.getMemberReference(), treatmentplan.getPatientReference(),
                         transactionBundle, treatmentplan.getProvenance());
             }
         }
@@ -256,34 +249,6 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     }
 
     /**
-     * Updates Appointment resource for patient in careplan resource.
-     * 
-     * @param carePlan
-     * @param memberRef
-     * @param patientRef
-     * @param provenance
-     * @param transactioBundle
-     */
-    private void updateCarePlanAppointments(CarePlan carePlan, String memberRef, String patientRef, ProvenanceDTO provenance, Bundle transactioBundle) {
-        List<String> appointments = new ArrayList<>();
-        fhirUtils.setBundle(StringUtil.concatString(ResourceType.CarePlan.toString(), Constants.FORWARD_SLASH, carePlan.getIdPart()),
-                        StringUtil.concatString(Constants.FHIR_BASE_URL, carePlan.getIdPart()),
-                        HTTPVerb.PUT, carePlan, transactioBundle, provenance);
-        if (appointments.isEmpty()) {
-            Bundle appointmentBundle = restApiUtil.getBatchRequest(String.format(GET_APPOINTMENT_BY_IDS, String.join(Constants.COMMA, appointments)));
-            if (!appointmentBundle.getEntry().isEmpty()) {
-                appointmentBundle.getEntry().stream().forEach(resource -> {
-                    Appointment appointment = (Appointment) resource.getResource();
-                    appointment.setStatus(AppointmentStatus.NULL);
-                    fhirUtils.setBundle(StringUtil.concatString(ResourceType.Appointment.toString(), Constants.FORWARD_SLASH, appointment.getIdPart()),
-                        Constants.EMPTY_SPACE,
-                        HTTPVerb.PUT, appointment, transactioBundle, provenance);
-                });
-            }
-        }
-    }
-
-    /**
      * Gets frequency for patient based on cvd risk level.
      * 
      * @param treatmentPlan
@@ -299,8 +264,10 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             });
         }
         if (treatmentPlan.isHba1c()) {
-            FrequencyDTO hba1cFrequency = treatmentPlan.getFrequencies().stream().filter(frequency -> Constants.HBA1C_DEFAULT_FREQUENCY.equals(frequency.getName()) && Constants.FREQUENCY_HBA1C_CHECK.equals(frequency.getType())).findAny().get();
-            frequencyByRiskLevel.add(hba1cFrequency);
+            treatmentPlan.getFrequencies().stream()
+                    .filter(frequency -> Constants.HBA1C_DEFAULT_FREQUENCY.equals(frequency.getName()) && Constants.FREQUENCY_HBA1C_CHECK.equals(frequency.getType()))
+                    .findAny()
+                    .ifPresent(frequencyByRiskLevel::add);
         } else if (!treatmentPlan.isPregnancyAnc() && Objects.nonNull(treatmentPlan.getCvdRiskLevel())){
             FrequencyDTO frequency = new FrequencyDTO();
             frequency.setType(Constants.FREQUENCY_HBA1C_CHECK);
@@ -468,7 +435,6 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         if (Objects.isNull(request.getMemberReference())) {
             throw new DataNotFoundException(2004);
         }
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_PLAN_MEMBER, request.getMemberReference()));
         TreatmentPlanResponseDTO response = new TreatmentPlanResponseDTO();
         CarePlan carePlan = getCarePlanForPatient(request.getMemberReference());
         if (!Objects.isNull(carePlan)) {

@@ -924,12 +924,7 @@ public class PatientServiceImpl implements PatientService {
                     provenance.getUserId());
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, bundle, provenance);
             if ("present".equalsIgnoreCase(householdMemberDTO.getDisability())) {
-                Condition disabilityCondition = createDisabilityCondition(fullUrl);
-                String conditionUuid = fhirUtils.getUniqueId();
-                String conditionFullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, conditionUuid);
-                String conditionUrl = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
-                        Constants.FHIR_BASE_URL, conditionUuid);
-                fhirUtils.setBundle(conditionUrl, conditionFullUrl, Bundle.HTTPVerb.POST, disabilityCondition, bundle, provenance);
+                addDisabilityConditionToBundle(fullUrl, bundle, provenance);
             }
         }
         patientDetail.put(String.valueOf(ResourceType.Patient), url);
@@ -1815,25 +1810,15 @@ public class PatientServiceImpl implements PatientService {
                             pregnancyInfo.setGestationalAge(observation.getValueIntegerType().getValue());
                             break;
                         case Constants.GRAVIDA:
-                            if (observation.hasValueIntegerType()) {
-                                pregnancyInfo.setGravida(observation.getValueIntegerType().getValue());
-                            } else if (observation.hasValueStringType()) {
-                                try {
-                                    pregnancyInfo.setGravida(Integer.parseInt(observation.getValueStringType().getValue()));
-                                } catch (NumberFormatException ignored) {
-                                    // ignore
-                                }
+                            Integer gravida = getIntegerFromObservation(observation);
+                            if (gravida != null) {
+                                pregnancyInfo.setGravida(gravida);
                             }
                             break;
                         case Constants.PARITY:
-                            if (observation.hasValueIntegerType()) {
-                                pregnancyInfo.setParity(observation.getValueIntegerType().getValue());
-                            } else if (observation.hasValueStringType()) {
-                                try {
-                                    pregnancyInfo.setParity(Integer.parseInt(observation.getValueStringType().getValue()));
-                                } catch (NumberFormatException ignored) {
-                                    // ignore
-                                }
+                            Integer parity = getIntegerFromObservation(observation);
+                            if (parity != null) {
+                                pregnancyInfo.setParity(parity);
                             }
                             break;
                         case Constants.AGE_OF_LAST_CHILD:
@@ -1846,6 +1831,26 @@ public class PatientServiceImpl implements PatientService {
                     }
                 });
         return pregnancyInfoMap;
+    }
+
+    /**
+     * Extracts an integer from an Observation that may have valueIntegerType or valueStringType.
+     *
+     * @param observation the FHIR Observation
+     * @return the integer value, or null if not present or not parseable
+     */
+    private Integer getIntegerFromObservation(Observation observation) {
+        if (observation.hasValueIntegerType()) {
+            return observation.getValueIntegerType().getValue();
+        }
+        if (observation.hasValueStringType()) {
+            try {
+                return Integer.parseInt(observation.getValueStringType().getValue());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /**
@@ -3350,6 +3355,22 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * Creates a disability Condition and adds it to the given bundle. Used when creating a patient with disability present.
+     *
+     * @param subjectFullUrl fullUrl or reference of the Patient
+     * @param bundle         FHIR transaction bundle
+     * @param provenance     provenance for the bundle entry
+     */
+    private void addDisabilityConditionToBundle(String subjectFullUrl, Bundle bundle, ProvenanceDTO provenance) {
+        Condition disabilityCondition = createDisabilityCondition(subjectFullUrl);
+        String conditionUuid = fhirUtils.getUniqueId();
+        String conditionFullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, conditionUuid);
+        String conditionUrl = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL, conditionUuid);
+        fhirUtils.setBundle(conditionUrl, conditionFullUrl, Bundle.HTTPVerb.POST, disabilityCondition, bundle, provenance);
+    }
+
+    /**
      * Process and create FHIR weight observation based on given
      * pregnancy details
      *
@@ -3756,12 +3777,7 @@ public class PatientServiceImpl implements PatientService {
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, patient, transactionBundle, provenanceDTO);
             patient.setId(fullUrl);
             if (isDisabilityPresent(relatedPerson)) {
-                Condition disabilityCondition = createDisabilityCondition(fullUrl);
-                String conditionUuid = fhirUtils.getUniqueId();
-                String conditionFullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, conditionUuid);
-                String conditionUrl = StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
-                        Constants.FHIR_BASE_URL, conditionUuid);
-                fhirUtils.setBundle(conditionUrl, conditionFullUrl, Bundle.HTTPVerb.POST, disabilityCondition, transactionBundle, provenanceDTO);
+                addDisabilityConditionToBundle(fullUrl, transactionBundle, provenanceDTO);
             }
         }
         return patient;

@@ -368,23 +368,8 @@ public class TestDataProvider {
 
     public static AncDTO getAncData() {
         AncDTO ancDTO = new AncDTO();
-        ancDTO.setLastMenstrualPeriod(new Date());
-        ancDTO.setEstimatedDeliveryDate(new Date());
-        ancDTO.setIsMalePartnerPresent(true);
-        ancDTO.setSleepsUnderBedNet(true);
-        ancDTO.setEatsMoreThanBefore(true);
-        ancDTO.setTakesIronFloatTablets(true);
-        ancDTO.setTakesFancidarTablets(true);
-        ancDTO.setPriorityPregnancy(true);
-        ancDTO.setMiscarriage(false);
-        ancDTO.setBirthPlanMade(true);
-        ancDTO.setPlaceOfDelivery(TestConstants.NAME);
-        ancDTO.setAncSigns(Arrays.asList(TestConstants.NAME, TestConstants.NAME));
-        ancDTO.setOtherSigns(TestConstants.STRING_VALUE);
-        ancDTO.setGestationalAge(TestConstants.ONE_DOUBLE.intValue());
-        ancDTO.setEats4GroupIronVitARichFoods(true);
-        ancDTO.setNextVisitDate(new Date());
         ancDTO.setVisitNo(1);
+        ancDTO.setBmiCategory("Normal");
         return ancDTO;
     }
 

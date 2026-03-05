@@ -355,9 +355,8 @@ public class AssessmentServiceImplTest {
         assessmentDTO.setAssessmentType("ANC");
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         AncDTO ancDTO = new AncDTO();
-        ancDTO.setAncSigns(List.of(TestConstants.BLANK_STRING));
-        ancDTO.setTakesFancidarTablets(Boolean.TRUE);
-        ancDTO.setTakesIronFloatTablets(Boolean.TRUE);
+        ancDTO.setVisitNo(1);
+        ancDTO.setBmiCategory("Normal");
         assessmentDetailsDTO.setAnc(ancDTO);
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
         FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();

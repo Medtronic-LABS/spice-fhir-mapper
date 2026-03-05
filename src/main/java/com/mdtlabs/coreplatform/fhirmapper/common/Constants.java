@@ -208,6 +208,47 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DEATH_OF_MOTHER = "deathOfMother";
     public static final String STILL_BIRTH = "Still Birth";
 
+    // ANC pregnancyInfos vitals (for fetch-synced-data)
+    public static final String PREVIOUS_PREGNANCY_COMPLICATIONS = "previousPregnancyComplications";
+    public static final String PREGNANT_WOMAN_EXISTING_ILLNESS = "pregnantWomanExistingIllness";
+    public static final String PREGNANT_WOMAN_ON_TREATMENT = "pregnantWomanOnTreatment";
+    public static final String HIGH_RISK_PREGNANT_WOMAN = "highRiskPregnantWoman";
+    public static final String GAPS_IN_ANC = "gapsInAnc";
+
+    /** Pregnancy info vitals stored as valueCodeableConcept (multiple codings) instead of valueString. */
+    public static final List<String> PREGNANCY_INFO_LIST_VITAL_TYPES = List.of(PREVIOUS_PREGNANCY_COMPLICATIONS,
+            PREGNANT_WOMAN_EXISTING_ILLNESS, PREGNANT_WOMAN_ON_TREATMENT, HIGH_RISK_PREGNANT_WOMAN, GAPS_IN_ANC);
+
+    // ANC section Observations (new assessment)
+    public static final String ANC_VACCINATION_SUPPLEMENTS = "ancVaccinationAndSupplements";
+    public static final String ANC_DANGER_SIGNS = "ancDangerSignsRiskIdentification";
+    public static final String ANC_MEDICAL_HISTORY_PHYSICAL_EXAM = "ancMedicalHistoryPhysicalExamination";
+    public static final String ANC_POINT_OF_CARE_INVESTIGATIONS = "ancPointOfCareInvestigations";
+    public static final String ANC_SERVICES_BIRTH_PREPAREDNESS = "ancServicesBirthPreparedness";
+    public static final String ANC_BMI_CATEGORY = "ancBmiCategory";
+    public static final String TT_TD_COMPLETED = "ttTdCompleted";
+    public static final String FOLIC_ACID_TOTAL_CONSUMED = "folicAcidTotalConsumed";
+    public static final String FOLIC_ACID_PROVIDED = "folicAcidProvided";
+    public static final String IFA_TOTAL_CONSUMED = "ifaTotalConsumed";
+    public static final String IFA_PROVIDED = "ifaProvided";
+    public static final String CALCIUM_TOTAL_CONSUMED = "calciumTotalConsumed";
+    public static final String CALCIUM_PROVIDED = "calciumProvided";
+    public static final String DANGER_SIGNS_13_27 = "dangerSignsExperienced13_27";
+    public static final String DANGER_SIGNS_12 = "dangerSignsExperienced12";
+    public static final String DANGER_SIGNS_28_40 = "dangerSignsExperienced28_40";
+    public static final String EDEMA = "edema";
+    public static final String URINARY_ALBUMIN = "urinaryAlbumin";
+    public static final String URINARY_BILIRUBIN = "urinaryBilirubin";
+    public static final String URINARY_SUGAR = "urinarySugar";
+    public static final String BLOOD_SUGAR = "bloodSugar";
+    public static final String BLOOD_SUGAR_FASTING = "bloodSugarFasting";
+    public static final String BLOOD_SUGAR_RANDOM = "bloodSugarRandom";
+    public static final String HEMOGLOBIN = "hemoglobin";
+    public static final String FACILITY_IDENTIFIED_FOR_DELIVERY = "facilityIdentifiedForDelivery";
+    public static final String ANC_VISITS_OTHER_PROVIDERS = "ancVisitsOtherProviders";
+    public static final String ANC_FROM_MEDICAL_DOCTOR = "ancFromMedicalDoctor";
+    public static final String ULTRASOUND = "ultrasound";
+
     //PNC
     public static final String NO_OF_NEONATES = "noOfNeonates";
     public static final String NEONATE_PATIENT_ID = "neonatePatientId";
@@ -592,7 +633,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
             PATIENT_TYPE,TB_PRESUMPTIVE_NO, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
             ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS,
-            GRAVIDA, PARITY);
+            GRAVIDA, PARITY, PREVIOUS_PREGNANCY_COMPLICATIONS, PREGNANT_WOMAN_EXISTING_ILLNESS, PREGNANT_WOMAN_ON_TREATMENT,
+            HIGH_RISK_PREGNANT_WOMAN, GAPS_IN_ANC);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
     public static final List<String> ENTRY_POINT_LIST = List.of(HIV_ENTRY_POINT, EMTCT_HIV_ENTRY_POINT);

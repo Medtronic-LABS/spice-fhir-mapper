@@ -62,8 +62,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BirthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncServicesBirthPreparednessDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DangerSignsRiskIdentificationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalHistoryPhysicalExaminationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PointOfCareInvestigationsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.VaccinationAndSupplementsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -425,6 +430,147 @@ public class FhirAssessmentMapper {
         return url;
     }
 
+    /**
+     * Adds an observation component with valueCodeableConcept: one Coding per list item (code and display set to item).
+     */
+    public void createObservationComponentWithValueCodeableConceptList(List<String> list, String componentCode,
+                                                                        List<ObservationComponentComponent> components) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        ObservationComponentComponent comp = createObservationComponent(componentCode);
+        comp.setValue(codeableConceptFromStringList(list));
+        components.add(comp);
+    }
+
+    /**
+     * Builds a CodeableConcept with one Coding per non-null string (code and display both set to the string).
+     */
+    private static CodeableConcept codeableConceptFromStringList(List<String> list) {
+        CodeableConcept concept = new CodeableConcept();
+        for (String item : list) {
+            if (item != null) {
+                concept.addCoding().setCode(item).setDisplay(item);
+            }
+        }
+        return concept;
+    }
+
+    /**
+     * Creates and adds to bundle an ANC vaccination and supplements Observation.
+     */
+    public void createAncVaccinationObservation(EncounterDetailsDTO encounter, VaccinationAndSupplementsDTO dto,
+                                                Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.ANC_VACCINATION_SUPPLEMENTS, Constants.ANC_VACCINATION_SUPPLEMENTS);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getTtTdCompleted(), Constants.TT_TD_COMPLETED, comps);
+        createObservationComponent(dto.getFolicAcidTotalConsumed(), Constants.FOLIC_ACID_TOTAL_CONSUMED, comps);
+        createObservationComponent(dto.getFolicAcidProvided(), Constants.FOLIC_ACID_PROVIDED, comps);
+        createObservationComponent(dto.getIfaTotalConsumed(), Constants.IFA_TOTAL_CONSUMED, comps);
+        createObservationComponent(dto.getIfaProvided(), Constants.IFA_PROVIDED, comps);
+        createObservationComponent(dto.getCalciumTotalConsumed(), Constants.CALCIUM_TOTAL_CONSUMED, comps);
+        createObservationComponent(dto.getCalciumProvided(), Constants.CALCIUM_PROVIDED, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle an ANC danger signs Observation (three components with valueCodeableConcept each).
+     */
+    public void createAncDangerSignsObservation(EncounterDetailsDTO encounter, DangerSignsRiskIdentificationDTO dto,
+                                                Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.ANC_DANGER_SIGNS, Constants.ANC_DANGER_SIGNS);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponentWithValueCodeableConceptList(dto.getDangerSignsExperienced13_27(),
+                Constants.DANGER_SIGNS_13_27, comps);
+        createObservationComponentWithValueCodeableConceptList(dto.getDangerSignsExperienced12(),
+                Constants.DANGER_SIGNS_12, comps);
+        createObservationComponentWithValueCodeableConceptList(dto.getDangerSignsExperienced28_40(),
+                Constants.DANGER_SIGNS_28_40, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle an ANC medical history / physical examination Observation (vitals and edema; list fields are in pregnancyInfos).
+     */
+    public void createAncMedicalHistoryObservation(EncounterDetailsDTO encounter, MedicalHistoryPhysicalExaminationDTO dto,
+                                                    Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getEdema(), Constants.EDEMA, comps);
+        createObservationComponent(dto.getWeight(), Constants.WEIGHT, comps, dto.getWeightUnit() != null ? dto.getWeightUnit() : Constants.KG);
+        createObservationComponent(dto.getHeight(), Constants.HEIGHT, comps, dto.getHeightUnit() != null ? dto.getHeightUnit() : Constants.CM);
+        createObservationComponent(dto.getBmi(), Constants.BMI, comps, Constants.KGM2);
+        createObservationComponent(dto.getSystolic(), Constants.SYSTOLIC, comps);
+        createObservationComponent(dto.getDiastolic(), Constants.DIASTOLIC, comps);
+        createObservationComponent(dto.getPulse(), Constants.PULSE, comps);
+        createObservationComponent(dto.getTemperature(), Constants.TEMPERATURE, comps, dto.getTemperatureUnit() != null ? dto.getTemperatureUnit() : "");
+        createObservationComponent(dto.getFundalHeight(), Constants.FUNDAL_HEIGHT, comps, dto.getFundalHeightUnit() != null ? dto.getFundalHeightUnit() : Constants.CM);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle an ANC point of care investigations Observation.
+     */
+    public void createAncPointOfCareObservation(EncounterDetailsDTO encounter, PointOfCareInvestigationsDTO dto,
+                                                Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.ANC_POINT_OF_CARE_INVESTIGATIONS, Constants.ANC_POINT_OF_CARE_INVESTIGATIONS);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getUrinaryAlbumin(), Constants.URINARY_ALBUMIN, comps);
+        createObservationComponent(dto.getUrinaryBilirubin(), Constants.URINARY_BILIRUBIN, comps);
+        createObservationComponent(dto.getUrinarySugar(), Constants.URINARY_SUGAR, comps);
+        createObservationComponent(dto.getBloodSugar(), Constants.BLOOD_SUGAR, comps);
+        createObservationComponent(dto.getBloodSugarFasting(), Constants.BLOOD_SUGAR_FASTING, comps, dto.getBloodSugarFastingUnit() != null ? dto.getBloodSugarFastingUnit() : "");
+        createObservationComponent(dto.getBloodSugarRandom(), Constants.BLOOD_SUGAR_RANDOM, comps, dto.getBloodSugarRandomUnit() != null ? dto.getBloodSugarRandomUnit() : "");
+        createObservationComponent(dto.getHemoglobin(), Constants.HEMOGLOBIN, comps, dto.getHemoglobinUnit() != null ? dto.getHemoglobinUnit() : "");
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle an ANC services and birth preparedness Observation.
+     */
+    public void createAncBirthPreparednessObservation(EncounterDetailsDTO encounter, AncServicesBirthPreparednessDTO dto,
+                                                       Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.ANC_SERVICES_BIRTH_PREPAREDNESS, Constants.ANC_SERVICES_BIRTH_PREPAREDNESS);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getFacilityIdentifiedForDelivery(), Constants.FACILITY_IDENTIFIED_FOR_DELIVERY, comps);
+        createObservationComponent(dto.getAncVisitsOtherProviders(), Constants.ANC_VISITS_OTHER_PROVIDERS, comps);
+        createObservationComponent(dto.getAncFromMedicalDoctor(), Constants.ANC_FROM_MEDICAL_DOCTOR, comps);
+        createObservationComponent(dto.getUltrasound(), Constants.ULTRASOUND, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle an ANC BMI category Observation.
+     */
+    public void createAncBmiCategoryObservation(EncounterDetailsDTO encounter, String bmiCategory,
+                                                 Bundle bundle, ProvenanceDTO provenance) {
+        if (StringUtils.isBlank(bmiCategory)) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.ANC_BMI_CATEGORY, Constants.ANC_BMI_CATEGORY);
+        obs.setValue(new StringType(bmiCategory));
+        addObservationToBundle(obs, bundle, provenance);
+    }
 
     /**
      * Create Birth History for child
@@ -1563,6 +1709,9 @@ public class FhirAssessmentMapper {
             observation.getValueDateTimeType().setValue(observationDto.getDateValue());
         } else if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationDto.getType())) {
             observation.getValueIntegerType().setValue(observationDto.getNumberValue());
+        } else if (Constants.PREGNANCY_INFO_LIST_VITAL_TYPES.contains(observationDto.getType())
+                && observationDto.getStringListValue() != null && !observationDto.getStringListValue().isEmpty()) {
+            setValueCodeableConceptFromStringList(observation, observationDto.getStringListValue());
         } else if (Constants.OBSERVATION_STRING_FIELDS.contains(observationDto.getType())) {
             observation.getValueStringType().setValue(observationDto.getStringValue());
         } else if (Constants.OBSERVATION_BOOLEAN_FIELDS.contains(observationDto.getType())) {
@@ -1578,6 +1727,13 @@ public class FhirAssessmentMapper {
         } else if(Constants.ENTRY_POINT_LIST.contains(observationDto.getType())) {
             setEntryPointValues(observationDto, observation);
         }
+    }
+
+    /**
+     * Sets observation value to a CodeableConcept with one Coding per string (code and display both set to the string).
+     */
+    private void setValueCodeableConceptFromStringList(Observation observation, List<String> list) {
+        observation.setValue(codeableConceptFromStringList(list));
     }
 
     /**
@@ -1735,6 +1891,28 @@ public class FhirAssessmentMapper {
             observationDTO.setEncounter(encounterDetailsDTO);
             observationDTO.setType(type);
             observationDTO.setStringValue(value);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
+
+    /**
+     * Create Vital Observation for pregnancy info list fields (e.g. highRiskPregnantWoman, gapsInAnc).
+     * Stores list as valueCodeableConcept with one Coding per item (code and display set to item for now).
+     *
+     * @param bundle              Bundle
+     * @param encounterDetailsDTO encounterDetails
+     * @param type                vital type (one of PREGNANCY_INFO_LIST_VITAL_TYPES)
+     * @param listValues           list of strings to store as codings
+     * @param patient             patient reference
+     */
+    public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       List<String> listValues, String patient) {
+        if (listValues != null && !listValues.isEmpty()) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setStringListValue(listValues);
             createValueObservation(observationDTO, bundle);
         }
     }

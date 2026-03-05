@@ -1824,6 +1824,21 @@ public class PatientServiceImpl implements PatientService {
                                 pregnancyInfo.setAgeOfLastChild(observation.getValueDateTimeType().getValue());
                             }
                             break;
+                        case Constants.PREVIOUS_PREGNANCY_COMPLICATIONS:
+                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPreviousPregnancyComplications);
+                            break;
+                        case Constants.PREGNANT_WOMAN_EXISTING_ILLNESS:
+                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPregnantWomanExistingIllness);
+                            break;
+                        case Constants.PREGNANT_WOMAN_ON_TREATMENT:
+                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPregnantWomanOnTreatment);
+                            break;
+                        case Constants.HIGH_RISK_PREGNANT_WOMAN:
+                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setHighRiskPregnantWoman);
+                            break;
+                        case Constants.GAPS_IN_ANC:
+                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setGapsInAnc);
+                            break;
                         default:
                             break;
                     }
@@ -1849,6 +1864,23 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         return null;
+    }
+
+    private void setPregnancyInfoStringFromObservation(Observation observation,
+                                                       java.util.function.Consumer<String> setter) {
+        if (observation.hasValueCodeableConcept() && observation.getValueCodeableConcept().hasCoding()) {
+            List<String> list = observation.getValueCodeableConcept().getCoding().stream()
+                    .map(c -> StringUtils.isNotBlank(c.getDisplay()) ? c.getDisplay() : c.getCode())
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            try {
+                setter.accept(new ObjectMapper().writeValueAsString(list));
+            } catch (JsonProcessingException e) {
+                throw new RuntimeException("Failed to serialize pregnancy info codings to JSON", e);
+            }
+        } else if (observation.hasValueStringType()) {
+            setter.accept(observation.getValueStringType().getValue());
+        }
     }
 
     /**

@@ -52,7 +52,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalHistoryPhysicalExaminationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentTreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CBSDTO;
@@ -217,9 +219,8 @@ public class AssessmentServiceImpl implements AssessmentService {
             assessmentDTO.setId(response.get(String.valueOf(ResourceType.Encounter)).get(Constants.ZERO));
             if (Boolean.TRUE.equals(isSmartAnc) && Constants.ANC.equals(assessmentDTO.getAssessmentType())
                     && Objects.nonNull(assessmentDTO.getAssessmentDetails()) && Objects.nonNull(
-                    assessmentDTO.getAssessmentDetails().getAnc()) && Objects.nonNull(
-                    assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod()) && Objects.nonNull(
-                    assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate())
+                    assessmentDTO.getAssessmentDetails().getAnc())
+                    && assessmentDTO.getAssessmentDetails().getAnc().getVisitNo() != null
                     && assessmentDTO.getAssessmentDetails().getAnc().getVisitNo() == Constants.ONE) {
                 try {
                     assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(
@@ -1057,11 +1058,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc())) {
                     assessmentDTO.setReferralTicketType(Constants.RMNCH);
                     assessmentDTO.setReferralTicketVisitType(Constants.RMNCH_VISIT);
-                    updatePregnancyDetails(assessmentDTO, bundle);
-                    createANCObservation(assessmentDTO, bundle);
-                    if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getAnc().getCbs())) {
-                        createCBS(assessmentDTO.getAssessmentDetails().getAnc().getCbs(), assessmentDTO, bundle);
-                    }
+                    createAncVisitNumberVital(assessmentDTO, bundle);
+                    createNewAncSectionObservations(assessmentDTO, bundle);
+                    createPregnancyInfosVitalsFromAnc(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.TRUE);
                 }
@@ -1194,34 +1193,14 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
 
     /**
-     * update Patient pregnancy details
-     *
-     * @param assessmentDTO Assessment Details
-     * @param bundle        Bundle Object
+     * Creates ANC visit number vital (current payload only; no LMP/EDD/miscarriage).
      */
-    private void updatePregnancyDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
-        boolean pregnancyStatus = Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage()) ||
-                !assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage();
-        boolean isMotherDead = Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getDeathOfMother());
-        patientService.updatePatientStatus(bundle, pregnancyStatus, assessmentDTO.getEncounter().getProvenance(),
-                assessmentDTO.getEncounter().getPatientId(), isMotherDead ? Boolean.FALSE : null, null);
-        if (Boolean.FALSE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage())) {
-            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                    Constants.ANC_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
-                    assessmentDTO.getEncounter().getPatientReference());
-            if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod())) {
-                fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                        Constants.LAST_MENSTRUAL_PERIOD,
-                        assessmentDTO.getAssessmentDetails().getAnc().getLastMenstrualPeriod(),
-                        assessmentDTO.getEncounter().getPatientReference());
-            }
-            if (!Objects.isNull(assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate())) {
-                fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                        Constants.ESTIMATED_DELIVERY_DATE,
-                        assessmentDTO.getAssessmentDetails().getAnc().getEstimatedDeliveryDate(),
-                        assessmentDTO.getEncounter().getPatientReference());
-            }
-        }
+    private void createAncVisitNumberVital(AssessmentDTO assessmentDTO, Bundle bundle) {
+        AncDTO anc = assessmentDTO.getAssessmentDetails().getAnc();
+        int visitNumber = (anc.getVisitNo() != null) ? anc.getVisitNo() : assessmentDTO.getEncounter().getVisitNumber();
+        fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
+                Constants.ANC_VISIT_NUMBER, visitNumber,
+                assessmentDTO.getEncounter().getPatientReference());
     }
 
     /**
@@ -1377,14 +1356,12 @@ public class AssessmentServiceImpl implements AssessmentService {
         ProvenanceDTO provenance = encounter.getProvenance();
         String assessmentType = assessmentDTO.getAssessmentType();
         int visitNumber = encounter.getVisitNumber();
-        boolean isMotherDead = (Constants.ANC.equals(assessmentType) &&
-                Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getDeathOfMother()));
+        boolean isMotherDead = false;
         boolean isPncChildDead = (Constants.CHILDHOOD_VISIT.equals(assessmentType) &&
                 Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getPncChild().getDeathOfBaby()));
         boolean isPncNeonateChildDead = (Constants.PNC_NEONATE.equals(assessmentType) &&
                 assessmentDTO.getAssessmentDetails().getPncNeonatal().getDeathOfNewborn());
-        boolean miscarriage = (Constants.ANC.equals(assessmentType) &&
-                Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getAnc().getMiscarriage()));
+        boolean miscarriage = false;
         if (isMotherDead || isPncChildDead || isPncNeonateChildDead) {
             patientService.handlePatientDeath(assessmentDTO.getAssessmentType(), bundle, memberId, encounterId, provenance);
         } else if (miscarriage) {
@@ -2174,93 +2151,58 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Creates ANC observation.
+     * Creates patient-vitals Observations for the five pregnancyInfos fields (previousPregnancyComplications,
+     * pregnantWomanExistingIllness, pregnantWomanOnTreatment, highRiskPregnantWoman, gapsInAnc) so they are
+     * returned in fetch-synced-data pregnancyInfos. Each list is stored as valueCodeableConcept (one Coding per item).
      *
-     * @param assessment assessment Details
-     * @param bundle     Bundle Object
+     * @param assessmentDTO Assessment Details with anc
+     * @param bundle        FHIR Bundle
      */
-    private void createANCObservation(AssessmentDTO assessment, Bundle bundle) {
-        AncDTO anc = assessment.getAssessmentDetails().getAnc();
-        Observation ancObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
-                Constants.ANC, Constants.ANC);
-        ancObservation.setComponent(createComponentsForAnc(anc));
-        String refUrl = fhirAssessmentMapper.addObservationToBundle(ancObservation, bundle,
-                assessment.getEncounter().getProvenance());
-        String fancidarTabletStatus = Objects.nonNull(anc.getTakesFancidarTablets()) ? Constants.COMPLETED : Constants.UNKNOWN;
-        ancObservation.addPartOf(new Reference(createMedicationDispense(bundle,
-                Constants.TAKES_FANCIDAR_TABLETS,
-                assessment,
-                fancidarTabletStatus)));
-        String ironFloatTabletStatus = Objects.nonNull(anc.getTakesIronFloatTablets()) ? Constants.COMPLETED : Constants.UNKNOWN;
-        ancObservation.addPartOf(new Reference(createMedicationDispense(bundle,
-                Constants.TAKES_IRON_FLOAT_TABLETS,
-                assessment,
-                ironFloatTabletStatus)));
-        if (!Objects.isNull(anc.getAncSigns()) && !anc.getAncSigns().isEmpty()) {
-            Observation observation =
-                    fhirAssessmentMapper.createSignsObservation(anc.getAncSigns(),
-                            assessment.getEncounter(), Constants.SIGNS,
-                            anc.getOtherSigns());
-            if (!Objects.isNull(observation)) {
-                String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
-                        assessment.getEncounter().getProvenance());
-                ancObservation.addHasMember(new Reference(signReference));
-            }
+    private void createPregnancyInfosVitalsFromAnc(AssessmentDTO assessmentDTO, Bundle bundle) {
+        AncDTO anc = assessmentDTO.getAssessmentDetails().getAnc();
+        if (anc == null) {
+            return;
+        }
+        MedicalHistoryPhysicalExaminationDTO medical = anc.getMedicalHistoryPhysicalExamination();
+        AncSummaryDTO summary = anc.getSummary();
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        String patientRef = encounter.getPatientReference();
+        if (medical != null) {
+            addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef,
+                    medical.getPreviousPregnancyComplications(), Constants.PREVIOUS_PREGNANCY_COMPLICATIONS);
+            addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef,
+                    medical.getPregnantWomanExistingIllness(), Constants.PREGNANT_WOMAN_EXISTING_ILLNESS);
+            addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef,
+                    medical.getPregnantWomanOnTreatment(), Constants.PREGNANT_WOMAN_ON_TREATMENT);
+        }
+        List<String> highRisk = (summary != null && summary.getHighRiskPregnantWoman() != null)
+                ? summary.getHighRiskPregnantWoman() : (medical != null ? medical.getHighRiskPregnantWoman() : null);
+        List<String> gapsInAnc = (summary != null && summary.getGapsInAnc() != null)
+                ? summary.getGapsInAnc() : (medical != null ? medical.getGapsInAnc() : null);
+        addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef, highRisk, Constants.HIGH_RISK_PREGNANT_WOMAN);
+        addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef, gapsInAnc, Constants.GAPS_IN_ANC);
+    }
+
+    private void addPregnancyInfoVitalIfNonEmpty(Bundle bundle, EncounterDetailsDTO encounter, String patientRef,
+                                                 List<String> list, String observationType) {
+        if (list != null && !list.isEmpty()) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, observationType, list, patientRef);
         }
     }
 
     /**
-     * Creates a list of components to observation for ANC.
-     *
-     * @param anc Anc Details
-     * @return List<ObservationComponentComponent>
+     * Creates FHIR Observations for all ANC sections (vaccination, danger signs, medical history, point of care, birth preparedness, bmiCategory).
      */
-    private List<ObservationComponentComponent> createComponentsForAnc(AncDTO anc) {
-        List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-
-        fhirAssessmentMapper.createObservationComponent(anc.getLastMenstrualPeriod(),
-                Constants.LAST_MENSTRUAL_PERIOD,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getEstimatedDeliveryDate(),
-                Constants.ESTIMATED_DELIVERY_DATE,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getIsMalePartnerPresent(),
-                Constants.IS_MALE_PARTNER_PRESENT,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getSleepsUnderBedNet(),
-                Constants.SLEEPS_UNDER_BED_NET,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getEatsMoreThanBefore(),
-                Constants.EATS_MORE_THAN_BEFORE,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getTakesIronFloatTablets(),
-                Constants.TAKES_IRON_FLOAT_TABLETS,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getPriorityPregnancy(),
-                Constants.PRIORITY_PREGNANCY,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getMiscarriage(),
-                Constants.MISCARRIAGE,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getDeathOfMother(),
-                Constants.DEATH_OF_MOTHER,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getPlaceOfDelivery(),
-                Constants.PLACE_OF_DELIVERY,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getOtherPlaceOfDelivery(),
-                Constants.OTHER_PLACE_OF_DELIVERY,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getEats4GroupIronVitARichFoods(),
-                Constants.EATS_4GROUP_IRON_VITA_RICH_FOODS,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getGestationalAge(),
-                Constants.GESTATIONAL_AGE,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(anc.getBirthPlanMade(),
-                Constants.BIRTH_PLAN_MADE,
-                componentComponents);
-        return componentComponents;
+    private void createNewAncSectionObservations(AssessmentDTO assessmentDTO, Bundle bundle) {
+        AncDTO anc = assessmentDTO.getAssessmentDetails().getAnc();
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        ProvenanceDTO provenance = encounter.getProvenance();
+        fhirAssessmentMapper.createAncVaccinationObservation(encounter, anc.getVaccinationAndSupplements(), bundle, provenance);
+        fhirAssessmentMapper.createAncDangerSignsObservation(encounter, anc.getDangerSignsRiskIdentification(), bundle, provenance);
+        fhirAssessmentMapper.createAncMedicalHistoryObservation(encounter, anc.getMedicalHistoryPhysicalExamination(), bundle, provenance);
+        fhirAssessmentMapper.createAncPointOfCareObservation(encounter, anc.getPointOfCareInvestigations(), bundle, provenance);
+        fhirAssessmentMapper.createAncBirthPreparednessObservation(encounter, anc.getAncServicesBirthPreparedness(), bundle, provenance);
+        fhirAssessmentMapper.createAncBmiCategoryObservation(encounter, anc.getBmiCategory(), bundle, provenance);
     }
 
     /**

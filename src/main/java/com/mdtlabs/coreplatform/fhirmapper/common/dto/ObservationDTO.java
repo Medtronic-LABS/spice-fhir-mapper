@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
+import java.util.List;
 
 import lombok.Data;
 
@@ -31,6 +32,9 @@ public class ObservationDTO {
     private Date dateValue;
 
     private String stringValue;
+
+    /** List of strings stored as valueCodeableConcept (one Coding per item, code+display) for pregnancy info vitals. */
+    private List<String> stringListValue;
 
     private Double pulse;
 

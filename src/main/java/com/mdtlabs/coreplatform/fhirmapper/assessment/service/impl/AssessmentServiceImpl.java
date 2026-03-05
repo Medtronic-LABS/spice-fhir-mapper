@@ -1356,22 +1356,24 @@ public class AssessmentServiceImpl implements AssessmentService {
         ProvenanceDTO provenance = encounter.getProvenance();
         String assessmentType = assessmentDTO.getAssessmentType();
         int visitNumber = encounter.getVisitNumber();
-        boolean isMotherDead = false;
+        //boolean isMotherDead = false;
         boolean isPncChildDead = (Constants.CHILDHOOD_VISIT.equals(assessmentType) &&
                 Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getPncChild().getDeathOfBaby()));
         boolean isPncNeonateChildDead = (Constants.PNC_NEONATE.equals(assessmentType) &&
                 assessmentDTO.getAssessmentDetails().getPncNeonatal().getDeathOfNewborn());
-        boolean miscarriage = false;
-        if (isMotherDead || isPncChildDead || isPncNeonateChildDead) {
+       // boolean miscarriage = false;
+        if (isPncChildDead || isPncNeonateChildDead) {
             patientService.handlePatientDeath(assessmentDTO.getAssessmentType(), bundle, memberId, encounterId, provenance);
-        } else if (miscarriage) {
-            handleMiscarriage(assessmentDTO, bundle, memberId, encounterId, provenance);
-        } else if (visitNumber == Constants.ONE) {
+        } 
+        // else if (miscarriage) {
+        //     handleMiscarriage(assessmentDTO, bundle, memberId, encounterId, provenance);
+        // }
+         else if (visitNumber == Constants.ONE) {
             handleFirstVisit(bundle, memberId, encounterId, isPregnant, assessmentDTO);
         } else {
             handleSubsequentVisit(assessmentDTO, bundle, isPregnant, visitNumber, assessmentType);
         }
-        if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus()) && !miscarriage) {
+        if (Constants.REFERRED.equalsIgnoreCase(assessmentDTO.getPatientStatus())) {
             createReferralTicketForAssessment(assessmentDTO, bundle, isPregnant);
         }
     }
@@ -1385,19 +1387,19 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param encounterId   EncounterId
      * @param provenance    provenanceDetails
      */
-    private void handleMiscarriage(AssessmentDTO assessmentDTO, Bundle bundle, String memberId, String encounterId,
-                                   ProvenanceDTO provenance) {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId(memberId);
-        requestDTO.setEncounterId(encounterId);
-        requestDTO.setProvenance(provenance);
-        requestDTO.setClosedEncounterType(assessmentDTO.getAssessmentType());
-        requestDTO.setClosedReason(Constants.MISCARRIAGE);
-        patientService.closeAncDetails(bundle, requestDTO);
-        assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
-        assessmentDTO.setReferralTicketType(Constants.ICCM);
-        createReferralTicketForICCM(assessmentDTO, bundle);
-    }
+//     private void handleMiscarriage(AssessmentDTO assessmentDTO, Bundle bundle, String memberId, String encounterId,
+//                                    ProvenanceDTO provenance) {
+//         RequestDTO requestDTO = new RequestDTO();
+//         requestDTO.setMemberId(memberId);
+//         requestDTO.setEncounterId(encounterId);
+//         requestDTO.setProvenance(provenance);
+//         requestDTO.setClosedEncounterType(assessmentDTO.getAssessmentType());
+//         requestDTO.setClosedReason(Constants.MISCARRIAGE);
+//         patientService.closeAncDetails(bundle, requestDTO);
+//         assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
+//         assessmentDTO.setReferralTicketType(Constants.ICCM);
+//         createReferralTicketForICCM(assessmentDTO, bundle);
+//     }
 
     /**
      * Close Pnc visits in ANC first Visit and Close
@@ -2175,10 +2177,22 @@ public class AssessmentServiceImpl implements AssessmentService {
             addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef,
                     medical.getPregnantWomanOnTreatment(), Constants.PREGNANT_WOMAN_ON_TREATMENT);
         }
-        List<String> highRisk = (summary != null && summary.getHighRiskPregnantWoman() != null)
-                ? summary.getHighRiskPregnantWoman() : (medical != null ? medical.getHighRiskPregnantWoman() : null);
-        List<String> gapsInAnc = (summary != null && summary.getGapsInAnc() != null)
-                ? summary.getGapsInAnc() : (medical != null ? medical.getGapsInAnc() : null);
+        List<String> highRisk;
+        if (summary != null && summary.getHighRiskPregnantWoman() != null) {
+            highRisk = summary.getHighRiskPregnantWoman();
+        } else if (medical != null) {
+            highRisk = medical.getHighRiskPregnantWoman();
+        } else {
+            highRisk = null;
+        }
+        List<String> gapsInAnc;
+        if (summary != null && summary.getGapsInAnc() != null) {
+            gapsInAnc = summary.getGapsInAnc();
+        } else if (medical != null) {
+            gapsInAnc = medical.getGapsInAnc();
+        } else {
+            gapsInAnc = null;
+        }
         addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef, highRisk, Constants.HIGH_RISK_PREGNANT_WOMAN);
         addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef, gapsInAnc, Constants.GAPS_IN_ANC);
     }

@@ -233,9 +233,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String IFA_PROVIDED = "ifaProvided";
     public static final String CALCIUM_TOTAL_CONSUMED = "calciumTotalConsumed";
     public static final String CALCIUM_PROVIDED = "calciumProvided";
-    public static final String DANGER_SIGNS_13_27 = "dangerSignsExperienced13_27";
+    public static final String DANGER_SIGNS_13_27 = "dangerSignsExperienced13To27";
     public static final String DANGER_SIGNS_12 = "dangerSignsExperienced12";
-    public static final String DANGER_SIGNS_28_40 = "dangerSignsExperienced28_40";
+    public static final String DANGER_SIGNS_28_40 = "dangerSignsExperienced28To40";
     public static final String EDEMA = "edema";
     public static final String URINARY_ALBUMIN = "urinaryAlbumin";
     public static final String URINARY_BILIRUBIN = "urinaryBilirubin";

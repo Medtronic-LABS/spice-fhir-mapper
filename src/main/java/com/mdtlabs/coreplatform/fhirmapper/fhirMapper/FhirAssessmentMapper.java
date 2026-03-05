@@ -487,11 +487,11 @@ public class FhirAssessmentMapper {
         }
         Observation obs = setObservation(encounter, Constants.ANC_DANGER_SIGNS, Constants.ANC_DANGER_SIGNS);
         List<ObservationComponentComponent> comps = new ArrayList<>();
-        createObservationComponentWithValueCodeableConceptList(dto.getDangerSignsExperienced13_27(),
+        createObservationComponentWithValueCodeableConceptList(dto.getDangerSignsExperienced13To27(),
                 Constants.DANGER_SIGNS_13_27, comps);
         createObservationComponentWithValueCodeableConceptList(dto.getDangerSignsExperienced12(),
                 Constants.DANGER_SIGNS_12, comps);
-        createObservationComponentWithValueCodeableConceptList(dto.getDangerSignsExperienced28_40(),
+        createObservationComponentWithValueCodeableConceptList(dto.getDangerSignsExperienced28To40(),
                 Constants.DANGER_SIGNS_28_40, comps);
         obs.setComponent(comps);
         addObservationToBundle(obs, bundle, provenance);

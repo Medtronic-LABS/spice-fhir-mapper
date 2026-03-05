@@ -1872,7 +1872,7 @@ public class PatientServiceImpl implements PatientService {
             List<String> list = observation.getValueCodeableConcept().getCoding().stream()
                     .map(c -> StringUtils.isNotBlank(c.getDisplay()) ? c.getDisplay() : c.getCode())
                     .filter(Objects::nonNull)
-                    .collect(Collectors.toList());
+                    .toList();
             try {
                 setter.accept(new ObjectMapper().writeValueAsString(list));
             } catch (JsonProcessingException e) {

@@ -542,6 +542,31 @@ public class FhirUtils {
     }
 
     /**
+     * Creates a single CodeableConcept with multiple codings from a list of code values.
+     * Each value is added as a Coding (with system/display when available from MetaCodeDetails).
+     * Used for Observation components where one code has multiple selected values (e.g. childFeedLast24Hrs).
+     *
+     * @param values List of code values (e.g. mothersBreastMilk, formulaMilk)
+     * @return A CodeableConcept with coding array containing all values
+     */
+    public CodeableConcept createCodeableConceptWithMultipleCodings(List<String> values) {
+        CodeableConcept codeableConcept = new CodeableConcept();
+        if (Objects.nonNull(values) && !values.isEmpty()) {
+            for (String value : values) {
+                if (Objects.nonNull(value) && !value.trim().isEmpty()) {
+                    CodeableConcept single = setCodes(value);
+                    if (Objects.nonNull(single.getCoding()) && !single.getCoding().isEmpty()) {
+                        single.getCoding().forEach(codeableConcept::addCoding);
+                    } else {
+                        codeableConcept.addCoding(new Coding().setCode(value));
+                    }
+                }
+            }
+        }
+        return codeableConcept;
+    }
+
+    /**
      * Converts a Boolean pregnancy status into a String representation.
      * <p>
      * This method maps a Boolean value representing pregnancy status to a predefined String value.

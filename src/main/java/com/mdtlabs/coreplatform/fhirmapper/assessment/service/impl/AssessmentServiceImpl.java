@@ -1111,7 +1111,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                 }
                 break;
             case Constants.CHILDHOOD_VISIT:
-                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild())) {
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild())
+                        && Objects.nonNull(assessmentDTO.getEncounter())) {
+                    PncChildDTO pncChild = assessmentDTO.getAssessmentDetails().getPncChild();
+                    if (Objects.nonNull(pncChild.getVisitNo()) && assessmentDTO.getEncounter().getVisitNumber() == 0) {
+                        assessmentDTO.getEncounter().setVisitNumber(pncChild.getVisitNo());
+                    }
                     HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
                             assessmentDTO.getEncounter().getMemberId());
                     if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) && Constants.PNC_VISIT_CLOSE_DAYS <
@@ -1125,14 +1130,6 @@ public class AssessmentServiceImpl implements AssessmentService {
                         patientService.closePncNeonateDetails(bundle, requestDTO);
                     }
                     createPNCChildObservation(assessmentDTO, bundle);
-                    boolean isChildDead = assessmentDTO.getAssessmentDetails().getPncChild().getDeathOfBaby();
-                    if (isChildDead) {
-                        patientService.updatePatientStatus(bundle, null,
-                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), Boolean.FALSE, null);
-                    }
-                    if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPncChild().getCbs())) {
-                        createCBS(assessmentDTO.getAssessmentDetails().getPncChild().getCbs(), assessmentDTO, bundle);
-                    }
                     createSummary(assessmentDTO, bundle);
                     fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                             Constants.CHILDHOOD_VISIT_NUMBER, assessmentDTO.getEncounter().getVisitNumber(),
@@ -1356,18 +1353,12 @@ public class AssessmentServiceImpl implements AssessmentService {
         ProvenanceDTO provenance = encounter.getProvenance();
         String assessmentType = assessmentDTO.getAssessmentType();
         int visitNumber = encounter.getVisitNumber();
-        //boolean isMotherDead = false;
-        boolean isPncChildDead = (Constants.CHILDHOOD_VISIT.equals(assessmentType) &&
-                Boolean.TRUE.equals(assessmentDTO.getAssessmentDetails().getPncChild().getDeathOfBaby()));
         boolean isPncNeonateChildDead = (Constants.PNC_NEONATE.equals(assessmentType) &&
                 assessmentDTO.getAssessmentDetails().getPncNeonatal().getDeathOfNewborn());
-       // boolean miscarriage = false;
-        if (isPncChildDead || isPncNeonateChildDead) {
+        if (isPncNeonateChildDead) {
             patientService.handlePatientDeath(assessmentDTO.getAssessmentType(), bundle, memberId, encounterId, provenance);
         } 
-        // else if (miscarriage) {
-        //     handleMiscarriage(assessmentDTO, bundle, memberId, encounterId, provenance);
-        // }
+
          else if (visitNumber == Constants.ONE) {
             handleFirstVisit(bundle, memberId, encounterId, isPregnant, assessmentDTO);
         } else {
@@ -1377,29 +1368,6 @@ public class AssessmentServiceImpl implements AssessmentService {
             createReferralTicketForAssessment(assessmentDTO, bundle, isPregnant);
         }
     }
-
-    /**
-     * Close ANC details and create referral Ticket for referral
-     *
-     * @param assessmentDTO Assessment Details
-     * @param bundle        Bundle Object
-     * @param memberId      MemberId
-     * @param encounterId   EncounterId
-     * @param provenance    provenanceDetails
-     */
-//     private void handleMiscarriage(AssessmentDTO assessmentDTO, Bundle bundle, String memberId, String encounterId,
-//                                    ProvenanceDTO provenance) {
-//         RequestDTO requestDTO = new RequestDTO();
-//         requestDTO.setMemberId(memberId);
-//         requestDTO.setEncounterId(encounterId);
-//         requestDTO.setProvenance(provenance);
-//         requestDTO.setClosedEncounterType(assessmentDTO.getAssessmentType());
-//         requestDTO.setClosedReason(Constants.MISCARRIAGE);
-//         patientService.closeAncDetails(bundle, requestDTO);
-//         assessmentDTO.setAssessmentType(Constants.OTHER_SYMPTOMS);
-//         assessmentDTO.setReferralTicketType(Constants.ICCM);
-//         createReferralTicketForICCM(assessmentDTO, bundle);
-//     }
 
     /**
      * Close Pnc visits in ANC first Visit and Close
@@ -2324,19 +2292,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.CHILDHOOD, Constants.CHILDHOOD);
         pncObservation.setComponent(createComponentsForPncChild(pnc));
-        String refUrl = fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle,
+        fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle,
                 assessment.getEncounter().getProvenance());
-        if (!Objects.isNull(pnc.getPncChildSigns()) && !pnc.getPncChildSigns().isEmpty()) {
-            Observation observation =
-                    fhirAssessmentMapper.createSignsObservation(pnc.getPncChildSigns(),
-                            assessment.getEncounter(), Constants.SIGNS,
-                            pnc.getOtherSigns());
-            if (!Objects.isNull(observation)) {
-                String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
-                        assessment.getEncounter().getProvenance());
-                pncObservation.addHasMember(new Reference(signReference));
-            }
-        }
     }
 
     /**
@@ -2399,49 +2356,24 @@ public class AssessmentServiceImpl implements AssessmentService {
     private List<ObservationComponentComponent> createComponentsForPncChild(PncChildDTO pnc) {
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
 
-        fhirAssessmentMapper.createObservationComponent(pnc.getExclusivelyBreastfeeding(),
-                Constants.EXCLUSIVELY_BREASTFEEDING,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getFatherPresent(),
-                Constants.FATHER_PRESENT,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getMuac(), Constants.MUAC, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getDeathOfBaby(),
-                Constants.DEATH_OF_BABY,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getFedFrom4FoodGroups(),
-                Constants.FED_FROM_4FOOD_GROUPS,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getMotherOrPartnerUsingFamilyPlanning(),
-                Constants.MOTHER_OR_PARTNER_USING_FAMILY_PLANNING,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getTakingMinimumMealsPerDay(),
-                Constants.TAKING_MINIMUM_MEALS_PER_DAY,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getSleepsUnderBedNet(),
-                Constants.SLEEPS_UNDER_BED_NET,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getPlannedVisitDate(),
-                Constants.PLANNED_VISIT_DATE,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getActualVisitDate(),
-                Constants.ACTUAL_VISIT_DATE,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getPentaOpvGiven(),
-                Constants.PENTA_OPV_GIVEN,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getMeasles1Given(),
-                Constants.MEASLES_ONE_GIVEN,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getYellowFeverVacineGiven(),
-                Constants.YELLOW_FEVER_VACCINE_GIVEN,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getMeasles2Given(),
-                Constants.MEASLES_TWO_GIVEN,
-                componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getPostReferralFollowUpDone(),
-                Constants.POST_REFERRAL_FOLLOWUP_DONE,
-                componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getChildReferralFacilityType(),
+                Constants.CHILD_REFERRAL_FACILITY_TYPE, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getChildFeedLast24Hrs(),
+                Constants.CHILD_FEED_LAST_24_HRS, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getAnyIllness(),
+                Constants.ANY_ILLNESS, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getWeight(),
+                Constants.WEIGHT, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getChildReferral(),
+                Constants.CHILD_REFERRAL, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getCongenitalDefect(),
+                Constants.CONGENITAL_DEFECT, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getHrsBreastFed(),
+                Constants.HRS_BREAST_FED, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getVisitNo(),
+                Constants.VISIT_NO, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getChildIllnessType(),
+                Constants.CHILD_ILLNESS_TYPE, componentComponents);
         return componentComponents;
     }
 

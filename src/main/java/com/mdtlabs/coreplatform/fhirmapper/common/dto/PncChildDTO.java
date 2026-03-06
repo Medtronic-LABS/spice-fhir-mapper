@@ -1,52 +1,33 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import java.util.Date;
 import java.util.List;
 
 import lombok.Data;
 
 /**
  * This DTO class for PNC child observation.
+ * Shape aligned to assessment create API JSON (assessmentDetails.pncChild).
  *
  * @author Karthick M created on Mar 11, 2024
  */
 @Data
 public class PncChildDTO {
 
-    private Boolean exclusivelyBreastfeeding;
+    private String childReferralFacilityType;
 
-    private Boolean fatherPresent;
+    private List<String> childFeedLast24Hrs;
 
-    private String muac;
+    private Boolean anyIllness;
 
-    private Boolean sleepsUnderBedNet;
+    private Integer weight;
 
-    private Boolean takingMinimumMealsPerDay;
+    private Boolean childReferral;
 
-    private Boolean fedFrom4FoodGroups;
+    private Boolean congenitalDefect;
 
-    private Boolean motherOrPartnerUsingFamilyPlanning;
+    private Integer hrsBreastFed;
 
-    private Boolean deathOfBaby;
+    private Integer visitNo;
 
-    private List<String> pncChildSigns;
-
-    private String otherSigns;
-
-    private Date plannedVisitDate;
-
-    private Date actualVisitDate;
-
-    private Boolean pentaOpvGiven;
-
-    private Boolean measles1Given;
-
-    private Boolean yellowFeverVacineGiven;
-
-    private Boolean measles2Given;
-
-    private Boolean postReferralFollowUpDone;
-
-    private CBSDTO cbs;
-
+    private List<String> childIllnessType;
 }

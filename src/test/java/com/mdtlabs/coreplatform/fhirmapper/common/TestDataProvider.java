@@ -555,16 +555,15 @@ public class TestDataProvider {
 
     public static PncChildDTO getPncChildData() {
         PncChildDTO pncChildDTO = new PncChildDTO();
-        pncChildDTO.setExclusivelyBreastfeeding(true);
-        pncChildDTO.setFatherPresent(true);
-        pncChildDTO.setMuac(TestConstants.STRING_VALUE);
-        pncChildDTO.setSleepsUnderBedNet(true);
-        pncChildDTO.setTakingMinimumMealsPerDay(true);
-        pncChildDTO.setFedFrom4FoodGroups(true);
-        pncChildDTO.setMotherOrPartnerUsingFamilyPlanning(true);
-        pncChildDTO.setDeathOfBaby(false);
-        pncChildDTO.setPncChildSigns(Arrays.asList(TestConstants.STRING_VALUE, TestConstants.STRING_VALUE));
-        pncChildDTO.setOtherSigns(TestConstants.STRING_VALUE);
+        pncChildDTO.setChildReferralFacilityType(TestConstants.STRING_VALUE);
+        pncChildDTO.setChildFeedLast24Hrs(Arrays.asList(TestConstants.STRING_VALUE));
+        pncChildDTO.setAnyIllness(false);
+        pncChildDTO.setWeight(TestConstants.ONE.intValue());
+        pncChildDTO.setChildReferral(false);
+        pncChildDTO.setCongenitalDefect(false);
+        pncChildDTO.setHrsBreastFed(TestConstants.ONE.intValue());
+        pncChildDTO.setVisitNo(TestConstants.ONE.intValue());
+        pncChildDTO.setChildIllnessType(Arrays.asList(TestConstants.STRING_VALUE));
         return pncChildDTO;
     }
 

@@ -1155,6 +1155,23 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Adds one observation component with the same code and valueCodeableConcept.coding array for all values.
+     * Use when multiple values share the same question/code (e.g. childFeedLast24Hrs: mothersBreastMilk, formulaMilk).
+     *
+     * @param values     List of values (each becomes a coding in valueCodeableConcept.coding)
+     * @param question   Question/code for the component
+     * @param components List to add the single component to
+     */
+    public void createObservationComponent(List<String> values, String question,
+                                           List<ObservationComponentComponent> components) {
+        if (Objects.nonNull(values) && !values.isEmpty()) {
+            ObservationComponentComponent component = createObservationComponent(question);
+            component.setValue(fhirUtils.createCodeableConceptWithMultipleCodings(values));
+            components.add(component);
+        }
+    }
+
+    /**
      * Map Assessment to DiagnosticReport
      *
      * @param name          Report Name
@@ -2139,24 +2156,20 @@ public class FhirAssessmentMapper {
 
     /**
      * <p>
-     *     Method used to create the observation component for the given input values.
+     *     Creates one observation component with the same code and valueCodeableConcept.coding array for all values.
+     *     Use when multiple values share the same question/code (e.g. vaccinatedDose, missedDose).
      * </p>
      *
-     * @param observation - Observation Component
-     * @param values      - List of input vales
-     * @param question    - Question for the component
+     * @param observation - Observation to add the component to
+     * @param values      - List of input values (each becomes a coding in valueCodeableConcept.coding)
+     * @param question    - Question/code for the component
      */
     public void createObservationComponent(Observation observation, List<String> values, String question) {
         if (Objects.nonNull(values) && !values.isEmpty()) {
-
-            for (String value : values) {
-                if (Objects.nonNull(value) && !value.trim().isEmpty()) {
-                    Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
-                    component.setCode(new CodeableConcept().setText(question));
-                    component.setValue(new CodeableConcept().setText(value));
-                    observation.addComponent(component);
-                }
-            }
+            Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+            component.setCode(fhirUtils.setCodes(question));
+            component.setValue(fhirUtils.createCodeableConceptWithMultipleCodings(values));
+            observation.addComponent(component);
         }
     }
 

@@ -548,7 +548,7 @@ public class AssessmentServiceImplTest {
 
         PncChildDTO pncChildDTO = new PncChildDTO();
         EncounterDetailsDTO encounter = TestDataProvider.getEncounterDTO();
-        pncChildDTO.setDeathOfBaby(Boolean.TRUE);
+        pncChildDTO.setVisitNo(TestConstants.INT_ONE);
         encounter.setVisitNumber(TestConstants.INT_ONE);
         encounter.setProvenance(TestDataProvider.getProvenance());
         assessmentDTO.setEncounter(encounter);
@@ -579,6 +579,50 @@ public class AssessmentServiceImplTest {
         //then
         AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createAssessmentWithChildHoodVisitFallbackVisitNumberFromPncChild() {
+        //given: encounter.visitNumber is 0 but pncChild.visitNo is set – service should backfill encounter.visitNumber
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType("CHILDHOOD_VISIT");
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+
+        PncChildDTO pncChildDTO = new PncChildDTO();
+        pncChildDTO.setVisitNo(2);
+        EncounterDetailsDTO encounter = TestDataProvider.getEncounterDTO();
+        encounter.setVisitNumber(0);
+        encounter.setProvenance(TestDataProvider.getProvenance());
+        assessmentDTO.setEncounter(encounter);
+
+        assessmentDetailsDTO.setPncChild(pncChildDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+        pregnancyInfo.setPncCreatedDate(new Date());
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+        when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(TestDataProvider.getHeightObservation());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getEncounter());
+        Assertions.assertEquals(2, result.getEncounter().getVisitNumber(),
+                "Encounter visit number should be backfilled from pncChild.visitNo when initially 0");
     }
 
     @Test

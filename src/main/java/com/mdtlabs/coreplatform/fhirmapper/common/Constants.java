@@ -285,6 +285,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ADDITIONAL_FOOD_24_HRS = "additionalFood24Hrs";
     public static final String RECEIVED_VACCINE = "receivedVaccine";
     public static final String DERWORMING_MEDICINE = "dewormingMedicine";
+    public static final String MUAC = "MUAC";
+    public static final String MUAC_CM = "muacInCentimeter";
 
     //Summary
     public static final String NO_OF_DAYS = "noOfDays";

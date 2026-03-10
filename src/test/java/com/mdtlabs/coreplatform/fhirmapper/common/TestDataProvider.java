@@ -559,9 +559,9 @@ public class TestDataProvider {
         PncChildDTO pncChildDTO = new PncChildDTO();
         pncChildDTO.setChildReferralFacilityType(TestConstants.STRING_VALUE);
         pncChildDTO.setChildFeedLast24Hrs(Arrays.asList(TestConstants.STRING_VALUE));
-        pncChildDTO.setAnyIllness(false);
+        pncChildDTO.setAnyIllness("false");
         pncChildDTO.setWeight(TestConstants.ONE.intValue());
-        pncChildDTO.setChildReferral(false);
+        pncChildDTO.setChildReferral("false");
         pncChildDTO.setCongenitalDefect(false);
         pncChildDTO.setHrsBreastFed(TestConstants.ONE.intValue());
         pncChildDTO.setVisitNo(TestConstants.ONE.intValue());

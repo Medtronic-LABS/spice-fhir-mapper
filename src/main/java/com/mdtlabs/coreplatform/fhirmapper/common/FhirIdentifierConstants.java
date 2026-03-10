@@ -38,6 +38,8 @@ public class FhirIdentifierConstants {
     public static final String PATIENT_CURRENT_STATUS_CLOSED_REASON = StringUtil.concatString(BASE_URL, "closed-reason");
     public static final String HOUSEHOLD_NO_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-number");
     public static final String DISABILITY_PERSONS_COUNT_SYSTEM_URL = StringUtil.concatString(BASE_URL, "disability-persons-count");
+    public static final String HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-head-occupation");
+    public static final String OTHER_OCCUPATION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "other-occupation");
     public static final String HOUSEHOLD_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-id");
     public static final String HOUSEHOLD_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-type");
     public static final String MONTHLY_INCOME_SYSTEM_URL = StringUtil.concatString(BASE_URL, "monthly-income");

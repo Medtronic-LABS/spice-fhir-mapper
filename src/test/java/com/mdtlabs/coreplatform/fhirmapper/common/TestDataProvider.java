@@ -351,6 +351,8 @@ public class TestDataProvider {
     public static HouseholdDTO getHouseholdData() {
         HouseholdDTO householdDTO = new HouseholdDTO();
         householdDTO.setHouseholdNo("5");
+        householdDTO.setHouseholdHeadOccupation("Other");
+        householdDTO.setOtherOccupation("test");
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setVillage(TestConstants.VILLAGE);
         householdDTO.setVillageId(TestConstants.VILLAGE_ID);
@@ -712,6 +714,14 @@ public class TestDataProvider {
         group.setQuantity(householdData.getNoOfPeople());
         group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL)
                 .setValue(householdData.getHouseholdNo());
+        if (householdData.getHouseholdHeadOccupation() != null) {
+            group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL)
+                    .setValue(householdData.getHouseholdHeadOccupation());
+        }
+        if (householdData.getOtherOccupation() != null) {
+            group.addIdentifier().setSystem(FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL)
+                    .setValue(householdData.getOtherOccupation());
+        }
         group.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                 .setValue(householdData.getSubVillageId());
         if (householdData.getHouseholdType() != null) {

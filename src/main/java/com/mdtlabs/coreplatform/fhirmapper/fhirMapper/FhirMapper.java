@@ -130,6 +130,8 @@ public class FhirMapper {
             addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
             addGroupIdentifier(group, FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL,
                     householdDTO.getDisabilityPersonsCount() != null ? String.valueOf(householdDTO.getDisabilityPersonsCount()) : null);
+            addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL, householdDTO.getHouseholdHeadOccupation());
+            addGroupIdentifier(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL, householdDTO.getOtherOccupation());
             addGroupIdentifier(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL, householdDTO.getSubVillageId());
             addGroupIdentifier(group, FhirIdentifierConstants.UNION_SYSTEM_URL , householdDTO.getVillageId());
             addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL,
@@ -146,6 +148,8 @@ public class FhirMapper {
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL,
                     householdDTO.getDisabilityPersonsCount() != null ? String.valueOf(householdDTO.getDisabilityPersonsCount()) : null);
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL, householdDTO.getHouseholdHeadOccupation());
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL, householdDTO.getOtherOccupation());
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL, householdDTO.getSubVillageId());
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.UNION_SYSTEM_URL , householdDTO.getVillageId());
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
@@ -531,6 +535,10 @@ public class FhirMapper {
                 } catch (NumberFormatException ignored) {
                     // leave disabilityPersonsCount null
                 }
+            } else if (FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL.equals(identifier.getSystem())) {
+                householdDTO.setHouseholdHeadOccupation(identifier.getValue());
+            } else if (FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL.equals(identifier.getSystem())) {
+                householdDTO.setOtherOccupation(identifier.getValue());
             }
         });
         householdDTO.setNoOfPeople(group.getQuantity());
@@ -814,6 +822,8 @@ public class FhirMapper {
                 // leave disabilityPersonsCount null
             }
         }
+        householdDTO.setHouseholdHeadOccupation(getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL));
+        householdDTO.setOtherOccupation(getGroupIdentifierValue(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL));
         householdDTO.setSubVillageId(getGroupIdentifierValue(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL));
         householdDTO.setVillageId(getGroupIdentifierValue(group, FhirIdentifierConstants.UNION_SYSTEM_URL));
         String householdTypeValue = getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL);

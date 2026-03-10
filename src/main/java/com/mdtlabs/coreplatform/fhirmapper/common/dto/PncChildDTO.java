@@ -13,21 +13,35 @@ import lombok.Data;
 @Data
 public class PncChildDTO {
 
+    private Integer visitNo;
+
+    private Boolean congenitalDefect;
+
+    private Integer weight;
+
+    private String childReferral;
+
     private String childReferralFacilityType;
 
     private List<String> childFeedLast24Hrs;
 
-    private Boolean anyIllness;
-
-    private Integer weight;
-
-    private Boolean childReferral;
-
-    private Boolean congenitalDefect;
+    private String otherChildFeed;
 
     private Integer hrsBreastFed;
 
-    private Integer visitNo;
+    private String anyIllness;
 
     private List<String> childIllnessType;
+
+    private Integer monthAdditionalFeedGiven;
+
+    private Boolean childBreastFeeding;
+
+    private Boolean additionalFood24Hrs;
+
+    private Boolean receivedVaccine;
+
+    private Boolean dewormingMedicine;
+
+
 }

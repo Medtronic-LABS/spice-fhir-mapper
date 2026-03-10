@@ -270,21 +270,21 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String POST_REFERRAL_FOLLOWUP_DONE = "postReferralFollowUpDone";
 
     //childHood (assessmentDetails.pncChild - JSON shape)
+    public static final String VISIT_NO = "visitNo";
+    public static final String CONGENITAL_DEFECT = "congenitalDefect";
+    public static final String CHILDHOOD_WEIGHT = "weight";
+    public static final String CHILD_REFERRAL = "childReferral";
     public static final String CHILD_REFERRAL_FACILITY_TYPE = "childReferralFacilityType";
     public static final String CHILD_FEED_LAST_24_HRS = "childFeedLast24Hrs";
-    public static final String ANY_ILLNESS = "anyIllness";
-    public static final String CHILD_REFERRAL = "childReferral";
-    public static final String CONGENITAL_DEFECT = "congenitalDefect";
+    public static final String OTHER_CHILD_FEED = "otherChildFeed";
     public static final String HRS_BREAST_FED = "hrsBreastFed";
-    public static final String VISIT_NO = "visitNo";
+    public static final String ANY_ILLNESS = "anyIllness";
     public static final String CHILD_ILLNESS_TYPE = "childIllnessType";
-    public static final String MUAC = "MUAC";
-    public static final String MUAC_CM = "muacInCentimeter";
-    /** Retained for backward compatibility / API reference; not used in PNC child (new JSON shape). */
-    public static final String DEATH_OF_BABY = "deathOfBaby";
-    public static final String FED_FROM_4FOOD_GROUPS = "fedFrom4FoodGroups";
-    public static final String MOTHER_OR_PARTNER_USING_FAMILY_PLANNING = "motherOrPartnerUsingFamilyPlanning";
-    public static final String TAKING_MINIMUM_MEALS_PER_DAY = "takingMinimumMealsPerDay";
+    public static final String MONTH_ADDITIONAL_FEED_GIVEN = "monthAdditionalFeedGiven";
+    public static final String CHILD_BREAST_FEEDING = "childBreastFeeding";
+    public static final String ADDITIONAL_FOOD_24_HRS = "additionalFood24Hrs";
+    public static final String RECEIVED_VACCINE = "receivedVaccine";
+    public static final String DERWORMING_MEDICINE = "dewormingMedicine";
 
     //Summary
     public static final String NO_OF_DAYS = "noOfDays";

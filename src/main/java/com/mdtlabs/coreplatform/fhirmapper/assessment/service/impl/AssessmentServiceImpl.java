@@ -2356,24 +2356,36 @@ public class AssessmentServiceImpl implements AssessmentService {
     private List<ObservationComponentComponent> createComponentsForPncChild(PncChildDTO pnc) {
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
 
+        fhirAssessmentMapper.createObservationComponent(pnc.getVisitNo(),
+                Constants.VISIT_NO, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getCongenitalDefect(),
+                Constants.CONGENITAL_DEFECT, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getWeight(),
+                Constants.CHILDHOOD_WEIGHT, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getChildReferral(),
+                Constants.CHILD_REFERRAL, componentComponents);
         fhirAssessmentMapper.createObservationComponent(pnc.getChildReferralFacilityType(),
                 Constants.CHILD_REFERRAL_FACILITY_TYPE, componentComponents);
         fhirAssessmentMapper.createObservationComponent(pnc.getChildFeedLast24Hrs(),
                 Constants.CHILD_FEED_LAST_24_HRS, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getAnyIllness(),
-                Constants.ANY_ILLNESS, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getWeight(),
-                Constants.WEIGHT, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getChildReferral(),
-                Constants.CHILD_REFERRAL, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getCongenitalDefect(),
-                Constants.CONGENITAL_DEFECT, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getOtherChildFeed(),
+                Constants.OTHER_CHILD_FEED, componentComponents);
         fhirAssessmentMapper.createObservationComponent(pnc.getHrsBreastFed(),
                 Constants.HRS_BREAST_FED, componentComponents);
-        fhirAssessmentMapper.createObservationComponent(pnc.getVisitNo(),
-                Constants.VISIT_NO, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getAnyIllness(),
+                Constants.ANY_ILLNESS, componentComponents);
         fhirAssessmentMapper.createObservationComponent(pnc.getChildIllnessType(),
                 Constants.CHILD_ILLNESS_TYPE, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getMonthAdditionalFeedGiven(),
+                Constants.MONTH_ADDITIONAL_FEED_GIVEN, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getChildBreastFeeding(),
+                Constants.CHILD_BREAST_FEEDING, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getAdditionalFood24Hrs(),
+                Constants.ADDITIONAL_FOOD_24_HRS, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getReceivedVaccine(),
+                Constants.RECEIVED_VACCINE, componentComponents);
+        fhirAssessmentMapper.createObservationComponent(pnc.getDewormingMedicine(),
+                Constants.DERWORMING_MEDICINE, componentComponents);
         return componentComponents;
     }
 

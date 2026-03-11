@@ -73,6 +73,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsAndHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PwProfileDTO;
@@ -1108,6 +1109,30 @@ public class AssessmentServiceImpl implements AssessmentService {
             case Constants.PWPROFILE:
                 if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getPwProfile())) {
                     createPWProfileAssessment(assessmentDTO, bundle);
+                }
+                break;
+            case Constants.PREGNANCYOUTCOME:
+                PregnancyOutcomeDTO po = assessmentDTO.getAssessmentDetails().getPregnancyOutcome();
+                if (Objects.nonNull(po)) {
+                    if (Objects.nonNull(po.getMaternalDeath())) {
+                        patientService.handlePatientDeath(Constants.PREGNANCYOUTCOME, bundle,
+                                assessmentDTO.getEncounter().getMemberId(), assessmentDTO.getEncounter().getId(),
+                                assessmentDTO.getEncounter().getProvenance());
+                    } else if (Objects.nonNull(po.getDeliveryOutcomes())) {
+                        patientService.updatePatientStatus(bundle, Boolean.FALSE,
+                                assessmentDTO.getEncounter().getProvenance(), assessmentDTO.getEncounter().getPatientId(), null, null);
+                        closeAncDetails(assessmentDTO, bundle);
+                        Integer liveBirths = po.getDeliveryOutcomes().getLiveBirthNumbers();
+                        if (liveBirths != null && liveBirths > 0 && Objects.nonNull(po.getDeliveryOutcomes().getDateOfDelivery())) {
+                            createFamilyPlanningTicket(assessmentDTO, bundle, po.getDeliveryOutcomes().getDateOfDelivery());
+                        }
+                    }
+                    createPregnancyOutcomeObservations(assessmentDTO, bundle);
+                    createPregnancyInfosVitalsFromPregnancyOutcome(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.RMNCH);
+                    assessmentDTO.setReferralTicketVisitType(Constants.RMNCH_VISIT);
+                    createReferralTicketForRMNCH(assessmentDTO, bundle, Boolean.FALSE);
                 }
                 break;
             case Constants.CHILDHOOD_VISIT:
@@ -2169,6 +2194,54 @@ public class AssessmentServiceImpl implements AssessmentService {
                                                  List<String> list, String observationType) {
         if (list != null && !list.isEmpty()) {
             fhirAssessmentMapper.createVitalObservation(bundle, encounter, observationType, list, patientRef);
+        }
+    }
+
+    /**
+     * Creates FHIR Observations for Pregnancy Outcome sections (abortion, delivery, maternal death, newborn details).
+     */
+    private void createPregnancyOutcomeObservations(AssessmentDTO assessmentDTO, Bundle bundle) {
+        PregnancyOutcomeDTO po = assessmentDTO.getAssessmentDetails().getPregnancyOutcome();
+        if (po == null) {
+            return;
+        }
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        ProvenanceDTO provenance = encounter.getProvenance();
+        fhirAssessmentMapper.createPregnancyOutcomeAbortionObservation(encounter, po.getAbortion(), bundle, provenance);
+        fhirAssessmentMapper.createPregnancyOutcomeDeliveryObservation(encounter, po.getDeliveryOutcomes(), bundle, provenance);
+        fhirAssessmentMapper.createPregnancyOutcomeMaternalDeathObservation(encounter, po.getMaternalDeath(), bundle, provenance);
+        fhirAssessmentMapper.createPregnancyOutcomeNewbornObservations(encounter, po.getNewbornDetails(), bundle, provenance);
+    }
+
+    /**
+     * Creates patient-vitals Observations for PregnancyInfo fields from Pregnancy Outcome so they are returned in fetch-synced-data.
+     */
+    private void createPregnancyInfosVitalsFromPregnancyOutcome(AssessmentDTO assessmentDTO, Bundle bundle) {
+        PregnancyOutcomeDTO po = assessmentDTO.getAssessmentDetails().getPregnancyOutcome();
+        if (po == null) {
+            return;
+        }
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        String patientRef = encounter.getPatientReference();
+        if (po.getDeliveryOutcomes() != null) {
+            var deliveryOutcomes = po.getDeliveryOutcomes();
+            if (deliveryOutcomes.getDateOfDelivery() != null) {
+                fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.DATE_OF_DELIVERY,
+                        deliveryOutcomes.getDateOfDelivery(), patientRef);
+            }
+            Boolean isDeliveryAtHome = "home".equalsIgnoreCase(deliveryOutcomes.getPlaceOfDelivery());
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.IS_DELIVERY_AT_HOME,
+                    isDeliveryAtHome, patientRef);
+            int stillbirths = Objects.requireNonNullElse(deliveryOutcomes.getStillbirthNumbers(), 0);
+            int liveBirths = Objects.requireNonNullElse(deliveryOutcomes.getLiveBirthNumbers(), 0);
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.NO_OF_NEONATES,
+                    stillbirths + liveBirths, patientRef);
+            addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef,
+                    deliveryOutcomes.getComplicationsDuringDelivery(), Constants.COMPLICATIONS_DURING_DELIVERY);
+        }
+        if (po.getAbortion() != null && po.getAbortion().getTypeOfAbortion() != null) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.TYPE_OF_ABORTION,
+                    po.getAbortion().getTypeOfAbortion(), patientRef);
         }
     }
 

@@ -68,6 +68,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalHistoryPhysicalExaminationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PointOfCareInvestigationsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeAbortionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDeliveryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeMaternalDeathDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeNewbornDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VaccinationAndSupplementsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
@@ -570,6 +574,85 @@ public class FhirAssessmentMapper {
         Observation obs = setObservation(encounter, Constants.ANC_BMI_CATEGORY, Constants.ANC_BMI_CATEGORY);
         obs.setValue(new StringType(bmiCategory));
         addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle a Pregnancy Outcome abortion Observation.
+     */
+    public void createPregnancyOutcomeAbortionObservation(EncounterDetailsDTO encounter, PregnancyOutcomeAbortionDTO dto,
+                                                          Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.PREGNANCY_OUTCOME_ABORTION, Constants.PREGNANCY_OUTCOME_ABORTION);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getGestationMonthAtAbortion(), Constants.GESTATION_MONTH_AT_ABORTION, comps);
+        createObservationComponent(dto.getTypeOfAbortion(), Constants.TYPE_OF_ABORTION, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle a Pregnancy Outcome delivery Observation.
+     */
+    public void createPregnancyOutcomeDeliveryObservation(EncounterDetailsDTO encounter, PregnancyOutcomeDeliveryDTO dto,
+                                                          Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.PREGNANCY_OUTCOME_DELIVERY, Constants.PREGNANCY_OUTCOME_DELIVERY);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getPlaceOfDelivery(), Constants.PLACE_OF_DELIVERY, comps);
+        createObservationComponent(dto.getModeOfDelivery(), Constants.MODE_OF_DELIVERY, comps);
+        createObservationComponent(dto.getDateOfDelivery(), Constants.DATE_OF_DELIVERY, comps);
+        createObservationComponent(dto.getBirthAttendant(), Constants.BIRTH_ATTENDANT, comps);
+        createObservationComponent(dto.getAnyComplicationsDuringDelivery(), Constants.ANY_COMPLICATIONS_DURING_DELIVERY, comps);
+        createObservationComponentWithValueCodeableConceptList(dto.getComplicationsDuringDelivery(),
+                Constants.COMPLICATIONS_DURING_DELIVERY, comps);
+        createObservationComponent(dto.getStillbirthNumbers(), Constants.STILL_BIRTH_NUMBERS, comps);
+        createObservationComponent(dto.getLiveBirthNumbers(), Constants.LIVE_BIRTH_NUMBERS, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle a Pregnancy Outcome maternal death Observation.
+     */
+    public void createPregnancyOutcomeMaternalDeathObservation(EncounterDetailsDTO encounter,
+                                                               PregnancyOutcomeMaternalDeathDTO dto,
+                                                               Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.PREGNANCY_OUTCOME_MATERNAL_DEATH, Constants.PREGNANCY_OUTCOME_MATERNAL_DEATH);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getTimeOfDeath(), Constants.TIME_OF_DEATH, comps);
+        createObservationComponent(dto.getGestationMonthAtDeath(), Constants.GESTATION_MONTH_AT_DEATH, comps);
+        createObservationComponentWithValueCodeableConceptList(dto.getCauseOfDeath(), Constants.CAUSE_OF_DEATH, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle Pregnancy Outcome newborn Observations (one per newborn).
+     */
+    public void createPregnancyOutcomeNewbornObservations(EncounterDetailsDTO encounter,
+                                                          List<PregnancyOutcomeNewbornDTO> newbornDetails,
+                                                          Bundle bundle, ProvenanceDTO provenance) {
+        if (newbornDetails == null || newbornDetails.isEmpty()) {
+            return;
+        }
+        for (PregnancyOutcomeNewbornDTO dto : newbornDetails) {
+            Observation obs = setObservation(encounter, Constants.PREGNANCY_OUTCOME_NEWBORN, Constants.PREGNANCY_OUTCOME_NEWBORN);
+            List<ObservationComponentComponent> comps = new ArrayList<>();
+            createObservationComponent(dto.getIsBabyAlive(), Constants.IS_BABY_ALIVE, comps);
+            createObservationComponent(dto.getBirthWeight(), Constants.BIRTH_WEIGHT, comps, Constants.KG);
+            createObservationComponent(dto.getSex(), Constants.SEX, comps);
+            createObservationComponentWithValueCodeableConceptList(dto.getCauseOfNeonatalDeath(),
+                    Constants.CAUSE_OF_NEONATAL_DEATH, comps);
+            obs.setComponent(comps);
+            addObservationToBundle(obs, bundle, provenance);
+        }
     }
 
     /**

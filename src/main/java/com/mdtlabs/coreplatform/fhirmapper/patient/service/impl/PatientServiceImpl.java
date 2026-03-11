@@ -1839,6 +1839,31 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.GAPS_IN_ANC:
                             setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setGapsInAnc);
                             break;
+                        case Constants.COMPLICATIONS_DURING_DELIVERY:
+                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setComplicationsDuringDelivery);
+                            break;
+                        case Constants.TYPE_OF_ABORTION:
+                            if (observation.hasValueStringType()) {
+                                pregnancyInfo.setTypeOfAbortion(observation.getValueStringType().getValue());
+                            }
+                            break;
+                        case Constants.IS_DELIVERY_AT_HOME:
+                            if (observation.hasValueBooleanType()) {
+                                pregnancyInfo.setIsDeliveryAtHome(observation.getValueBooleanType().getValue());
+                            }
+                            break;
+                        case Constants.NEONATE_HOUSEHOLD_MEMBER_LOCAL_ID:
+                            if (observation.hasValueIntegerType()) {
+                                pregnancyInfo.setNeonateHouseholdMemberLocalId(observation.getValueIntegerType().getValue().longValue());
+                            } else if (observation.hasValueStringType()) {
+                                try {
+                                    pregnancyInfo.setNeonateHouseholdMemberLocalId(
+                                            Long.parseLong(observation.getValueStringType().getValue()));
+                                } catch (NumberFormatException ignored) {
+                                    // ignore
+                                }
+                            }
+                            break;
                         default:
                             break;
                     }

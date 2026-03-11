@@ -252,12 +252,20 @@ public interface PatientService {
     String getPregnancyStatus(RequestDTO requestDTO);
 
     /**
-     * Get Patient Pregnancy Details
+     * Get Patient Pregnancy Details grouped by pregnancy episode.
      *
-     * @param memberIds
-     * @return Map of PregnancyInfo
+     * @param memberIds list of member IDs
+     * @return Map of memberId to list of PregnancyInfo (one per pregnancy episode)
      */
-    Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds);
+    Map<String, List<PregnancyInfo>> getPregnancyInfoFromPatientVitals(List<String> memberIds);
+
+    /**
+     * Get primary (most recent) pregnancy info per member for backward compatibility.
+     *
+     * @param memberIds list of member IDs
+     * @return Map of memberId to single PregnancyInfo
+     */
+    Map<String, PregnancyInfo> getPrimaryPregnancyInfoFromPatientVitals(List<String> memberIds);
 
     /**
      * Get patient vitals information from member

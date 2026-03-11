@@ -794,6 +794,14 @@ public class FhirAssessmentMapper {
             }
         }
 
+        if (StringUtils.isNotBlank(encounterDetails.getPregnancyEpisodeId())) {
+            if (!encounter.getIdentifier().stream().anyMatch(
+                    identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                        .setValue(encounterDetails.getPregnancyEpisodeId());
+            }
+        }
+
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
@@ -1743,8 +1751,9 @@ public class FhirAssessmentMapper {
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
         List<String> types = new ArrayList<>();
         types.add(observationDto.getType());
+        String pregnancyEpisodeId = observationDto.getEncounter().getPregnancyEpisodeId();
         Bundle basicDetails = getPatientBasicDetails(observationDto.getEncounter().getMemberId(),
-                types);
+                types, pregnancyEpisodeId);
         if (basicDetails.getTotal() > Constants.ZERO) {
             observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             id = fhirUtils.getIdFromHistoryUrl(observation.getId());
@@ -1761,12 +1770,35 @@ public class FhirAssessmentMapper {
                     }
                 }
             }
+            if (StringUtils.isNotBlank(observationDto.getEncounter().getId())) {
+                observation.setEncounter(new Reference(observationDto.getEncounter().getId().contains(Constants.FORWARD_SLASH)
+                        ? observationDto.getEncounter().getId()
+                        : String.format(FhirConstants.ENCOUNTER_ID, observationDto.getEncounter().getId())));
+            }
+            if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
+                boolean found = false;
+                for (Identifier identifier : observation.getIdentifier()) {
+                    if (FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                        identifier.setValue(pregnancyEpisodeId);
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                            .setValue(pregnancyEpisodeId);
+                }
+            }
         } else {
             verb = Bundle.HTTPVerb.POST;
             observation = setObservation(observationDto.getEncounter(), observationDto.getType(),
                     Constants.PATIENT_VITAL_INFORMATION);
             observation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(observationDto.getType());
             observation.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(observationDto.getEncounter().getType());
+            if (StringUtils.isNotBlank(observationDto.getEncounter().getPregnancyEpisodeId())) {
+                observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                        .setValue(observationDto.getEncounter().getPregnancyEpisodeId());
+            }
         }
         setValuesToObservation(observationDto, observation);
         fhirUtils.setBundle(url, fullUrl, verb, observation, bundle, observationDto.getEncounter().getProvenance());
@@ -1878,9 +1910,26 @@ public class FhirAssessmentMapper {
      * @return Observation
      */
     public Bundle getPatientBasicDetails(String memberId, List<String> types) {
+        return getPatientBasicDetails(memberId, types, null);
+    }
+
+    /**
+     * Get Patient Basic Details, optionally filtered by pregnancy episode.
+     * When pregnancyEpisodeId is provided, only observations for that episode are returned.
+     *
+     * @param memberId           member ID
+     * @param types              observation types (e.g. lastMenstrualPeriod, gravida)
+     * @param pregnancyEpisodeId optional; when set, filters by this episode (for multi-pregnancy support)
+     * @return Bundle of matching Observations
+     */
+    public Bundle getPatientBasicDetails(String memberId, List<String> types, String pregnancyEpisodeId) {
         String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, types),
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
+        if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
+            url = url + String.format(Constants.PATIENT_BASIC_DETAILS_EPISODE_PARAM,
+                    FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL, pregnancyEpisodeId);
+        }
         return restApiUtil.getBatchRequest(url);
     }
 

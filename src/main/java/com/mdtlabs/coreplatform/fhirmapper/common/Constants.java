@@ -755,6 +755,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
     public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
             "&status=preliminary";
+    public static final String PATIENT_BASIC_DETAILS_EPISODE_PARAM = "&identifier=%s|%s";
     public static final String PATIENT_BASIC_DETAILS_PARAMS_USE_PATIENT = "Observation?identifier=%s|%s&code:text=%s&subject=%s" +
             "&status=preliminary";
     public static final String PATIENT_BMI_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";

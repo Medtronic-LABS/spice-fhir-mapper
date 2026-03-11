@@ -1852,7 +1852,7 @@ public class PatientServiceImpl implements PatientService {
             case Constants.IS_DELIVERY_AT_HOME -> applyIsDeliveryAtHomeObservation(observation, pregnancyInfo);
             case Constants.NEONATE_HOUSEHOLD_MEMBER_LOCAL_ID ->
                     applyNeonateHouseholdMemberLocalIdObservation(observation, pregnancyInfo);
-            default -> { }
+            default -> { /* Ignore unknown observation types not mapped to PregnancyInfo */ }
         }
     }
 

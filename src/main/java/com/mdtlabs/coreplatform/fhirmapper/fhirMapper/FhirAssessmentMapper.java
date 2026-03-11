@@ -68,6 +68,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalHistoryPhysicalExaminationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PointOfCareInvestigationsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeAbortionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDeliveryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeMaternalDeathDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeNewbornDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VaccinationAndSupplementsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
@@ -573,6 +577,85 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Creates and adds to bundle a Pregnancy Outcome abortion Observation.
+     */
+    public void createPregnancyOutcomeAbortionObservation(EncounterDetailsDTO encounter, PregnancyOutcomeAbortionDTO dto,
+                                                          Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.PREGNANCY_OUTCOME_ABORTION, Constants.PREGNANCY_OUTCOME_ABORTION);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getGestationMonthAtAbortion(), Constants.GESTATION_MONTH_AT_ABORTION, comps);
+        createObservationComponent(dto.getTypeOfAbortion(), Constants.TYPE_OF_ABORTION, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle a Pregnancy Outcome delivery Observation.
+     */
+    public void createPregnancyOutcomeDeliveryObservation(EncounterDetailsDTO encounter, PregnancyOutcomeDeliveryDTO dto,
+                                                          Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.PREGNANCY_OUTCOME_DELIVERY, Constants.PREGNANCY_OUTCOME_DELIVERY);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getPlaceOfDelivery(), Constants.PLACE_OF_DELIVERY, comps);
+        createObservationComponent(dto.getModeOfDelivery(), Constants.MODE_OF_DELIVERY, comps);
+        createObservationComponent(dto.getDateOfDelivery(), Constants.DATE_OF_DELIVERY, comps);
+        createObservationComponent(dto.getBirthAttendant(), Constants.BIRTH_ATTENDANT, comps);
+        createObservationComponent(dto.getAnyComplicationsDuringDelivery(), Constants.ANY_COMPLICATIONS_DURING_DELIVERY, comps);
+        createObservationComponentWithValueCodeableConceptList(dto.getComplicationsDuringDelivery(),
+                Constants.COMPLICATIONS_DURING_DELIVERY, comps);
+        createObservationComponent(dto.getStillbirthNumbers(), Constants.STILL_BIRTH_NUMBERS, comps);
+        createObservationComponent(dto.getLiveBirthNumbers(), Constants.LIVE_BIRTH_NUMBERS, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle a Pregnancy Outcome maternal death Observation.
+     */
+    public void createPregnancyOutcomeMaternalDeathObservation(EncounterDetailsDTO encounter,
+                                                               PregnancyOutcomeMaternalDeathDTO dto,
+                                                               Bundle bundle, ProvenanceDTO provenance) {
+        if (dto == null) {
+            return;
+        }
+        Observation obs = setObservation(encounter, Constants.PREGNANCY_OUTCOME_MATERNAL_DEATH, Constants.PREGNANCY_OUTCOME_MATERNAL_DEATH);
+        List<ObservationComponentComponent> comps = new ArrayList<>();
+        createObservationComponent(dto.getTimeOfDeath(), Constants.TIME_OF_DEATH, comps);
+        createObservationComponent(dto.getGestationMonthAtDeath(), Constants.GESTATION_MONTH_AT_DEATH, comps);
+        createObservationComponentWithValueCodeableConceptList(dto.getCauseOfDeath(), Constants.CAUSE_OF_DEATH, comps);
+        obs.setComponent(comps);
+        addObservationToBundle(obs, bundle, provenance);
+    }
+
+    /**
+     * Creates and adds to bundle Pregnancy Outcome newborn Observations (one per newborn).
+     */
+    public void createPregnancyOutcomeNewbornObservations(EncounterDetailsDTO encounter,
+                                                          List<PregnancyOutcomeNewbornDTO> newbornDetails,
+                                                          Bundle bundle, ProvenanceDTO provenance) {
+        if (newbornDetails == null || newbornDetails.isEmpty()) {
+            return;
+        }
+        for (PregnancyOutcomeNewbornDTO dto : newbornDetails) {
+            Observation obs = setObservation(encounter, Constants.PREGNANCY_OUTCOME_NEWBORN, Constants.PREGNANCY_OUTCOME_NEWBORN);
+            List<ObservationComponentComponent> comps = new ArrayList<>();
+            createObservationComponent(dto.getIsBabyAlive(), Constants.IS_BABY_ALIVE, comps);
+            createObservationComponent(dto.getBirthWeight(), Constants.BIRTH_WEIGHT, comps, Constants.KG);
+            createObservationComponent(dto.getSex(), Constants.SEX, comps);
+            createObservationComponentWithValueCodeableConceptList(dto.getCauseOfNeonatalDeath(),
+                    Constants.CAUSE_OF_NEONATAL_DEATH, comps);
+            obs.setComponent(comps);
+            addObservationToBundle(obs, bundle, provenance);
+        }
+    }
+
+    /**
      * Create Birth History for child
      *
      * @param signs               List of signs
@@ -708,6 +791,14 @@ public class FhirAssessmentMapper {
                     identifier -> identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL))) {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
                         .setValue(encounterDetails.getVillageId());
+            }
+        }
+
+        if (StringUtils.isNotBlank(encounterDetails.getPregnancyEpisodeId())) {
+            if (!encounter.getIdentifier().stream().anyMatch(
+                    identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                        .setValue(encounterDetails.getPregnancyEpisodeId());
             }
         }
 
@@ -1660,8 +1751,9 @@ public class FhirAssessmentMapper {
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
         List<String> types = new ArrayList<>();
         types.add(observationDto.getType());
+        String pregnancyEpisodeId = observationDto.getEncounter().getPregnancyEpisodeId();
         Bundle basicDetails = getPatientBasicDetails(observationDto.getEncounter().getMemberId(),
-                types);
+                types, pregnancyEpisodeId);
         if (basicDetails.getTotal() > Constants.ZERO) {
             observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             id = fhirUtils.getIdFromHistoryUrl(observation.getId());
@@ -1678,12 +1770,35 @@ public class FhirAssessmentMapper {
                     }
                 }
             }
+            if (StringUtils.isNotBlank(observationDto.getEncounter().getId())) {
+                observation.setEncounter(new Reference(observationDto.getEncounter().getId().contains(Constants.FORWARD_SLASH)
+                        ? observationDto.getEncounter().getId()
+                        : String.format(FhirConstants.ENCOUNTER_ID, observationDto.getEncounter().getId())));
+            }
+            if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
+                boolean found = false;
+                for (Identifier identifier : observation.getIdentifier()) {
+                    if (FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                        identifier.setValue(pregnancyEpisodeId);
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                            .setValue(pregnancyEpisodeId);
+                }
+            }
         } else {
             verb = Bundle.HTTPVerb.POST;
             observation = setObservation(observationDto.getEncounter(), observationDto.getType(),
                     Constants.PATIENT_VITAL_INFORMATION);
             observation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(observationDto.getType());
             observation.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(observationDto.getEncounter().getType());
+            if (StringUtils.isNotBlank(observationDto.getEncounter().getPregnancyEpisodeId())) {
+                observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                        .setValue(observationDto.getEncounter().getPregnancyEpisodeId());
+            }
         }
         setValuesToObservation(observationDto, observation);
         fhirUtils.setBundle(url, fullUrl, verb, observation, bundle, observationDto.getEncounter().getProvenance());
@@ -1795,9 +1910,26 @@ public class FhirAssessmentMapper {
      * @return Observation
      */
     public Bundle getPatientBasicDetails(String memberId, List<String> types) {
+        return getPatientBasicDetails(memberId, types, null);
+    }
+
+    /**
+     * Get Patient Basic Details, optionally filtered by pregnancy episode.
+     * When pregnancyEpisodeId is provided, only observations for that episode are returned.
+     *
+     * @param memberId           member ID
+     * @param types              observation types (e.g. lastMenstrualPeriod, gravida)
+     * @param pregnancyEpisodeId optional; when set, filters by this episode (for multi-pregnancy support)
+     * @return Bundle of matching Observations
+     */
+    public Bundle getPatientBasicDetails(String memberId, List<String> types, String pregnancyEpisodeId) {
         String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, types),
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
+        if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
+            url = url + String.format(Constants.PATIENT_BASIC_DETAILS_EPISODE_PARAM,
+                    FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL, pregnancyEpisodeId);
+        }
         return restApiUtil.getBatchRequest(url);
     }
 

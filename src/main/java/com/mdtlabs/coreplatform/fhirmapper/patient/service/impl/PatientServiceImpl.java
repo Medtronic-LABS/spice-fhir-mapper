@@ -650,18 +650,21 @@ public class PatientServiceImpl implements PatientService {
                 throw new ServicesException(1005);
             }
         }
-        Map<String, PregnancyInfo> pregnancyInfo = getPregnancyInfoFromPatientVitals(List.of(memberId));
-        pregnancyDetailsDTO.setLastMenstrualPeriod(pregnancyInfo.get(memberId).getLastMenstrualPeriod());
-        pregnancyDetailsDTO.setEstimatedDeliveryDate(pregnancyInfo.get(memberId).getEstimatedDeliveryDate());
-        pregnancyDetailsDTO.setGestationalAge(String.valueOf(pregnancyInfo.get(memberId).getGestationalAge()));
-        pregnancyDetailsDTO.setAncVisitMedicalReview(pregnancyInfo.get(memberId).getAncMedicalReviewVisitNo());
-        pregnancyDetailsDTO.setPncVisitMedicalReview(pregnancyInfo.get(memberId).getPncMotherMedicalReviewVisitNo());
-        pregnancyDetailsDTO.setDateOfDelivery(pregnancyInfo.get(memberId).getDateOfDelivery());
-        pregnancyDetailsDTO.setPncCreatedDate(pregnancyInfo.get(memberId).getPncCreatedDate());
-        pregnancyDetailsDTO.setNoOfNeonates(pregnancyInfo.get(memberId).getNoOfNeonates());
-        pregnancyDetailsDTO.setNeonatePatientId(pregnancyInfo.get(memberId).getNeonatePatientId());
-        pregnancyDetailsDTO.setNeonatalOutcomes(pregnancyInfo.get(memberId).getNeonateOutcome());
-        pregnancyDetailsDTO.setAncVisitNumber(pregnancyInfo.get(memberId).getAncVisitNo());
+        Map<String, PregnancyInfo> pregnancyInfo = getPrimaryPregnancyInfoFromPatientVitals(List.of(memberId));
+        PregnancyInfo primary = pregnancyInfo.get(memberId);
+        if (primary != null) {
+            pregnancyDetailsDTO.setLastMenstrualPeriod(primary.getLastMenstrualPeriod());
+            pregnancyDetailsDTO.setEstimatedDeliveryDate(primary.getEstimatedDeliveryDate());
+            pregnancyDetailsDTO.setGestationalAge(String.valueOf(primary.getGestationalAge()));
+            pregnancyDetailsDTO.setAncVisitMedicalReview(primary.getAncMedicalReviewVisitNo());
+            pregnancyDetailsDTO.setPncVisitMedicalReview(primary.getPncMotherMedicalReviewVisitNo());
+            pregnancyDetailsDTO.setDateOfDelivery(primary.getDateOfDelivery());
+            pregnancyDetailsDTO.setPncCreatedDate(primary.getPncCreatedDate());
+            pregnancyDetailsDTO.setNoOfNeonates(primary.getNoOfNeonates());
+            pregnancyDetailsDTO.setNeonatePatientId(primary.getNeonatePatientId());
+            pregnancyDetailsDTO.setNeonatalOutcomes(primary.getNeonateOutcome());
+            pregnancyDetailsDTO.setAncVisitNumber(primary.getAncVisitNo());
+        }
         return pregnancyDetailsDTO;
     }
 
@@ -756,7 +759,7 @@ public class PatientServiceImpl implements PatientService {
         String pregnancyStatus = (Objects.nonNull(requestDTO.getEncounterType()) &&
                 requestDTO.getEncounterType().equals(Constants.PREGNANCY_ANC_MEDICAL_REVIEW)) ? Constants.PREGNANCY : null;
         if (Constants.FEMALE.equalsIgnoreCase(householdMember.getGender())) {
-            Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
+            Map<String, PregnancyInfo> pregnancyInfoMap = getPrimaryPregnancyInfoFromPatientVitals(
                     List.of(requestDTO.getMemberId()));
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
             Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
@@ -786,7 +789,7 @@ public class PatientServiceImpl implements PatientService {
         PatientDTO patientDTO = new PatientDTO();
         fhirMapper.toPatient(patient, patientDTO);
         if (Constants.FEMALE.equalsIgnoreCase(patientDTO.getGender())) {
-            Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(
+            Map<String, PregnancyInfo> pregnancyInfoMap = getPrimaryPregnancyInfoFromPatientVitals(
                     List.of(patientDTO.getMemberReference()));
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(patientDTO.getMemberReference());
             Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
@@ -1094,7 +1097,7 @@ public class PatientServiceImpl implements PatientService {
             HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
                     referralTicketDTO.getMemberId());
             if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender())) {
-                Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(List.of(householdMemberDTO.getId()));
+                Map<String, PregnancyInfo> pregnancyInfoMap = getPrimaryPregnancyInfoFromPatientVitals(List.of(householdMemberDTO.getId()));
                 PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());
                 Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
                         pregnancyInfo.getPncCreatedDate();
@@ -1636,11 +1639,12 @@ public class PatientServiceImpl implements PatientService {
         List<String> memberIds = householdService.getHouseholdMemberByVillagesWithPatientVitals(request.getVillageIds(),
                 request.getLastSyncTime(), request.getCurrentSyncTime(), List.of(Constants.ID), request.getSkip(), request.getLimit());
         if (!memberIds.isEmpty()) {
-            Map<String, PregnancyInfo> pregnancyInfoMap = getPregnancyInfoFromPatientVitals(memberIds);
-            pregnancyInfoMap.entrySet().forEach(pregnancyInfoEntry -> {
-                PregnancyInfo pregnancyInfo = pregnancyInfoEntry.getValue();
-                pregnancyInfo.setHouseholdMemberId(pregnancyInfoEntry.getKey());
-                pregnancyInfoList.add(pregnancyInfo);
+            Map<String, List<PregnancyInfo>> pregnancyInfoByMember = getPregnancyInfoFromPatientVitals(memberIds);
+            pregnancyInfoByMember.forEach((memberId, list) -> {
+                for (PregnancyInfo pregnancyInfo : list) {
+                    pregnancyInfo.setHouseholdMemberId(memberId);
+                    pregnancyInfoList.add(pregnancyInfo);
+                }
             });
         }
         return pregnancyInfoList;
@@ -1735,19 +1739,22 @@ public class PatientServiceImpl implements PatientService {
      * @return Pregnancy Info map
      */
     public PregnancyInfo getPatientVitals(RequestDTO request) {
-        Map<String, PregnancyInfo> pregnancyInfo = getPregnancyInfoFromPatientVitals(List.of(request.getMemberId()));
+        Map<String, PregnancyInfo> pregnancyInfo = getPrimaryPregnancyInfoFromPatientVitals(List.of(request.getMemberId()));
         return pregnancyInfo.get(request.getMemberId());
     }
 
     /**
-     * Get pregnancy information from patient vital observations
+     * Get pregnancy information from patient vital observations, grouped by pregnancy episode.
+     * Returns one PregnancyInfo per (memberId, pregnancyEpisodeId). Legacy observations without
+     * pregnancyEpisodeId are grouped under empty string.
      *
      * @param memberIds List of member Ids
-     * @return Pregnancy Info map
+     * @return Map of memberId to list of PregnancyInfo (one per pregnancy episode)
      */
-    public Map<String, PregnancyInfo> getPregnancyInfoFromPatientVitals(List<String> memberIds) {
-        Map<String, PregnancyInfo> pregnancyInfoMap = new HashMap<>();
-        memberIds.forEach(memberId -> pregnancyInfoMap.put(memberId, new PregnancyInfo()));
+    @Override
+    public Map<String, List<PregnancyInfo>> getPregnancyInfoFromPatientVitals(List<String> memberIds) {
+        Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new HashMap<>();
+        memberIds.forEach(memberId -> memberEpisodeMap.put(memberId, new HashMap<>()));
         Bundle observationBundle = getPatientVitalObservations(memberIds);
         observationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
@@ -1756,7 +1763,31 @@ public class PatientServiceImpl implements PatientService {
                 .forEach(observation -> {
                     String observationCode = observation.getCode().getText();
                     String memberId = fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference());
-                    PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(memberId);
+                    String episodeId = observation.getIdentifier().stream()
+                            .filter(id -> FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(id.getSystem()))
+                            .map(Identifier::getValue)
+                            .findFirst()
+                            .orElse("");
+                    Map<String, PregnancyInfo> episodeMap = memberEpisodeMap.get(memberId);
+                    if (episodeMap == null) {
+                        episodeMap = new HashMap<>();
+                        memberEpisodeMap.put(memberId, episodeMap);
+                    }
+                    PregnancyInfo pregnancyInfo = episodeMap.computeIfAbsent(episodeId, k -> {
+                        PregnancyInfo pi = new PregnancyInfo();
+                        pi.setPregnancyEpisodeId(k.isEmpty() ? null : k);
+                        return pi;
+                    });
+                    Date effectiveDate = observation.hasEffectiveDateTimeType()
+                            ? observation.getEffectiveDateTimeType().getValue() : null;
+                    if (effectiveDate != null) {
+                        if (pregnancyInfo.getStartAt() == null || effectiveDate.before(pregnancyInfo.getStartAt())) {
+                            pregnancyInfo.setStartAt(effectiveDate);
+                        }
+                        if (pregnancyInfo.getEndAt() == null || effectiveDate.after(pregnancyInfo.getEndAt())) {
+                            pregnancyInfo.setEndAt(effectiveDate);
+                        }
+                    }
                     switch (observationCode) {
                         case Constants.ANC_VISIT_NUMBER:
                             pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
@@ -1839,11 +1870,69 @@ public class PatientServiceImpl implements PatientService {
                         case Constants.GAPS_IN_ANC:
                             setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setGapsInAnc);
                             break;
+                        case Constants.COMPLICATIONS_DURING_DELIVERY:
+                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setComplicationsDuringDelivery);
+                            break;
+                        case Constants.TYPE_OF_ABORTION:
+                            if (observation.hasValueStringType()) {
+                                pregnancyInfo.setTypeOfAbortion(observation.getValueStringType().getValue());
+                            }
+                            break;
+                        case Constants.IS_DELIVERY_AT_HOME:
+                            if (observation.hasValueBooleanType()) {
+                                pregnancyInfo.setIsDeliveryAtHome(observation.getValueBooleanType().getValue());
+                            }
+                            break;
+                        case Constants.NEONATE_HOUSEHOLD_MEMBER_LOCAL_ID:
+                            if (observation.hasValueIntegerType()) {
+                                pregnancyInfo.setNeonateHouseholdMemberLocalId(observation.getValueIntegerType().getValue().longValue());
+                            } else if (observation.hasValueStringType()) {
+                                try {
+                                    pregnancyInfo.setNeonateHouseholdMemberLocalId(
+                                            Long.parseLong(observation.getValueStringType().getValue()));
+                                } catch (NumberFormatException ignored) {
+                                    // ignore
+                                }
+                            }
+                            break;
                         default:
                             break;
                     }
                 });
-        return pregnancyInfoMap;
+        Map<String, List<PregnancyInfo>> result = new HashMap<>();
+        memberEpisodeMap.forEach((memberId, episodeMap) ->
+                result.put(memberId, new ArrayList<>(episodeMap.values())));
+        return result;
+    }
+
+    /**
+     * Gets primary (merged) pregnancy info per member for backward compatibility.
+     * Picks the pregnancy with the most recent activity using startAt/endAt (encounter dates).
+     * Uses endAt (last encounter) first, then startAt (first encounter) as fallback.
+     * Works for all cases including abortion where dateOfDelivery is not available.
+     */
+    @Override
+    public Map<String, PregnancyInfo> getPrimaryPregnancyInfoFromPatientVitals(List<String> memberIds) {
+        Map<String, List<PregnancyInfo>> byMember = getPregnancyInfoFromPatientVitals(memberIds);
+        Map<String, PregnancyInfo> result = new HashMap<>();
+        byMember.forEach((memberId, list) -> {
+            if (list.isEmpty()) {
+                result.put(memberId, new PregnancyInfo());
+            } else {
+                PregnancyInfo primary = list.stream()
+                        .max((a, b) -> {
+                            Date da = Objects.requireNonNullElse(a.getEndAt(), a.getStartAt());
+                            Date db = Objects.requireNonNullElse(b.getEndAt(), b.getStartAt());
+                            if (da == null && db == null) return 0;
+                            if (da == null) return -1;
+                            if (db == null) return 1;
+                            return da.compareTo(db);
+                        })
+                        .orElse(list.get(0));
+                result.put(memberId, primary);
+            }
+        });
+        return result;
     }
 
     /**

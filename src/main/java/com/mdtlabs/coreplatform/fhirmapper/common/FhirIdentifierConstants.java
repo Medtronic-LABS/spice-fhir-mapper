@@ -29,6 +29,7 @@ public class FhirIdentifierConstants {
     public static final String PRESCRIPTION_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "prescription-status");
     public static final String INVESTIGATION_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "investigation-status");
     public static final String FOLLOW_UP_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "follow-up-id");
+    public static final String PREGNANCY_EPISODE_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "pregnancy-episode-id");
     public static final String MEDICATION_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "medication-id");
     public static final String RELATIONSHIP_SYSTEM_URL = StringUtil.concatString(BASE_URL, "relationship-system");
     public static final String PATIENT_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-status");

@@ -794,12 +794,11 @@ public class FhirAssessmentMapper {
             }
         }
 
-        if (StringUtils.isNotBlank(encounterDetails.getPregnancyEpisodeId())) {
-            if (!encounter.getIdentifier().stream().anyMatch(
-                    identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL))) {
-                encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
-                        .setValue(encounterDetails.getPregnancyEpisodeId());
-            }
+        if (StringUtils.isNotBlank(encounterDetails.getPregnancyEpisodeId())
+                && encounter.getIdentifier().stream().noneMatch(
+                        identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL))) {
+            encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                    .setValue(encounterDetails.getPregnancyEpisodeId());
         }
 
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),

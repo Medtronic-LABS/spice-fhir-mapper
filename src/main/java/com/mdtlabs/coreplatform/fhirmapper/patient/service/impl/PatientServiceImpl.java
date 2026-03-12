@@ -1760,149 +1760,154 @@ public class PatientServiceImpl implements PatientService {
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Observation)
                 .map(resource -> (Observation) resource)
-                .forEach(observation -> {
-                    String observationCode = observation.getCode().getText();
-                    String memberId = fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference());
-                    String episodeId = observation.getIdentifier().stream()
-                            .filter(id -> FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(id.getSystem()))
-                            .map(Identifier::getValue)
-                            .findFirst()
-                            .orElse("");
-                    Map<String, PregnancyInfo> episodeMap = memberEpisodeMap.get(memberId);
-                    if (episodeMap == null) {
-                        episodeMap = new HashMap<>();
-                        memberEpisodeMap.put(memberId, episodeMap);
-                    }
-                    PregnancyInfo pregnancyInfo = episodeMap.computeIfAbsent(episodeId, k -> {
-                        PregnancyInfo pi = new PregnancyInfo();
-                        pi.setPregnancyEpisodeId(k.isEmpty() ? null : k);
-                        return pi;
-                    });
-                    Date effectiveDate = observation.hasEffectiveDateTimeType()
-                            ? observation.getEffectiveDateTimeType().getValue() : null;
-                    if (effectiveDate != null) {
-                        if (pregnancyInfo.getStartAt() == null || effectiveDate.before(pregnancyInfo.getStartAt())) {
-                            pregnancyInfo.setStartAt(effectiveDate);
-                        }
-                        if (pregnancyInfo.getEndAt() == null || effectiveDate.after(pregnancyInfo.getEndAt())) {
-                            pregnancyInfo.setEndAt(effectiveDate);
-                        }
-                    }
-                    switch (observationCode) {
-                        case Constants.ANC_VISIT_NUMBER:
-                            pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
-                            break;
-                        case Constants.WEIGHT:
-                            pregnancyInfo.setWeight(observation.getValueQuantity().getValue().doubleValue());
-                            break;
-                        case Constants.LAST_MENSTRUAL_PERIOD:
-                            pregnancyInfo.setLastMenstrualPeriod(observation.getValueDateTimeType().getValue());
-                            break;
-                        case Constants.ESTIMATED_DELIVERY_DATE:
-                            pregnancyInfo.setEstimatedDeliveryDate(observation.getValueDateTimeType().getValue());
-                            break;
-                        case Constants.PNC_VISIT_NUMBER:
-                            pregnancyInfo.setPncVisitNo(observation.getValueIntegerType().getValue());
-                            break;
-                        case Constants.DATE_OF_DELIVERY:
-                            String type = observation.getIdentifier().stream()
-                                    .filter(identifier -> FhirIdentifierConstants.TYPE_SYSTEM_URL.equals(identifier.getSystem()))
-                                    .map(Identifier::getValue).findFirst().orElse(Constants.EMPTY_SPACE);
-                            pregnancyInfo.setIsDeliveryAtHome(Constants.ASSESSMENT.equals(type));
-                            pregnancyInfo.setDateOfDelivery(observation.getValueDateTimeType().getValue());
-                            break;
-                        case Constants.PNC_CREATED_DATE:
-                            pregnancyInfo.setPncCreatedDate(observation.getValueDateTimeType().getValue());
-                            break;
-                        case Constants.NO_OF_NEONATES:
-                            pregnancyInfo.setNoOfNeonates(observation.getValueIntegerType().getValue());
-                            break;
-                        case Constants.NEONATE_OUTCOME:
-                            pregnancyInfo.setNeonateOutcome(observation.getValueStringType().getValue());
-                            break;
-                        case Constants.NEONATE_PATIENT_ID:
-                            pregnancyInfo.setNeonatePatientId(observation.getValueStringType().getValue());
-                            break;
-                        case Constants.CHILDHOOD_VISIT_NUMBER:
-                            pregnancyInfo.setChildVisitNo(observation.getValueIntegerType().getValue());
-                            break;
-                        case Constants.PREGNANCY_ANC_MEDICAL_REVIEW:
-                            pregnancyInfo.setAncMedicalReviewVisitNo(observation.getValueIntegerType().getValue());
-                            break;
-                        case Constants.PNC_MOTHER_MEDICAL_REVIEW:
-                            pregnancyInfo.setPncMotherMedicalReviewVisitNo(observation.getValueIntegerType().getValue());
-                            break;
-                        case Constants.NEONATE_DEATH_RECORDED_BY_PHU:
-                            pregnancyInfo.setIsNeonateDeathRecordedByPHU(observation.getValueBooleanType().getValue());
-                            break;
-                        case Constants.GESTATIONAL_AGE:
-                            pregnancyInfo.setGestationalAge(observation.getValueIntegerType().getValue());
-                            break;
-                        case Constants.GRAVIDA:
-                            Integer gravida = getIntegerFromObservation(observation);
-                            if (gravida != null) {
-                                pregnancyInfo.setGravida(gravida);
-                            }
-                            break;
-                        case Constants.PARITY:
-                            Integer parity = getIntegerFromObservation(observation);
-                            if (parity != null) {
-                                pregnancyInfo.setParity(parity);
-                            }
-                            break;
-                        case Constants.AGE_OF_LAST_CHILD:
-                            if (observation.hasValueDateTimeType()) {
-                                pregnancyInfo.setAgeOfLastChild(observation.getValueDateTimeType().getValue());
-                            }
-                            break;
-                        case Constants.PREVIOUS_PREGNANCY_COMPLICATIONS:
-                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPreviousPregnancyComplications);
-                            break;
-                        case Constants.PREGNANT_WOMAN_EXISTING_ILLNESS:
-                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPregnantWomanExistingIllness);
-                            break;
-                        case Constants.PREGNANT_WOMAN_ON_TREATMENT:
-                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPregnantWomanOnTreatment);
-                            break;
-                        case Constants.HIGH_RISK_PREGNANT_WOMAN:
-                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setHighRiskPregnantWoman);
-                            break;
-                        case Constants.GAPS_IN_ANC:
-                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setGapsInAnc);
-                            break;
-                        case Constants.COMPLICATIONS_DURING_DELIVERY:
-                            setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setComplicationsDuringDelivery);
-                            break;
-                        case Constants.TYPE_OF_ABORTION:
-                            if (observation.hasValueStringType()) {
-                                pregnancyInfo.setTypeOfAbortion(observation.getValueStringType().getValue());
-                            }
-                            break;
-                        case Constants.IS_DELIVERY_AT_HOME:
-                            if (observation.hasValueBooleanType()) {
-                                pregnancyInfo.setIsDeliveryAtHome(observation.getValueBooleanType().getValue());
-                            }
-                            break;
-                        case Constants.NEONATE_HOUSEHOLD_MEMBER_LOCAL_ID:
-                            if (observation.hasValueIntegerType()) {
-                                pregnancyInfo.setNeonateHouseholdMemberLocalId(observation.getValueIntegerType().getValue().longValue());
-                            } else if (observation.hasValueStringType()) {
-                                try {
-                                    pregnancyInfo.setNeonateHouseholdMemberLocalId(
-                                            Long.parseLong(observation.getValueStringType().getValue()));
-                                } catch (NumberFormatException ignored) {
-                                    // ignore
-                                }
-                            }
-                            break;
-                        default:
-                            break;
-                    }
-                });
+                .forEach(observation -> processPatientVitalObservation(observation, memberEpisodeMap));
         Map<String, List<PregnancyInfo>> result = new HashMap<>();
         memberEpisodeMap.forEach((memberId, episodeMap) ->
                 result.put(memberId, new ArrayList<>(episodeMap.values())));
         return result;
+    }
+
+    private void processPatientVitalObservation(Observation observation,
+                                               Map<String, Map<String, PregnancyInfo>> memberEpisodeMap) {
+        String memberId = fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference());
+        String episodeId = observation.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse("");
+        PregnancyInfo pregnancyInfo = getOrCreatePregnancyInfo(memberEpisodeMap, memberId, episodeId);
+        updatePregnancyInfoStartEndDates(pregnancyInfo, observation);
+        applyObservationToPregnancyInfo(observation, pregnancyInfo);
+    }
+
+    private PregnancyInfo getOrCreatePregnancyInfo(Map<String, Map<String, PregnancyInfo>> memberEpisodeMap,
+                                                   String memberId, String episodeId) {
+        Map<String, PregnancyInfo> episodeMap = memberEpisodeMap.computeIfAbsent(memberId, k -> new HashMap<>());
+        return episodeMap.computeIfAbsent(episodeId, k -> {
+            PregnancyInfo pi = new PregnancyInfo();
+            pi.setPregnancyEpisodeId(k.isEmpty() ? null : k);
+            return pi;
+        });
+    }
+
+    private void updatePregnancyInfoStartEndDates(PregnancyInfo pregnancyInfo, Observation observation) {
+        if (!observation.hasEffectiveDateTimeType()) {
+            return;
+        }
+        Date effectiveDate = observation.getEffectiveDateTimeType().getValue();
+        if (pregnancyInfo.getStartAt() == null || effectiveDate.before(pregnancyInfo.getStartAt())) {
+            pregnancyInfo.setStartAt(effectiveDate);
+        }
+        if (pregnancyInfo.getEndAt() == null || effectiveDate.after(pregnancyInfo.getEndAt())) {
+            pregnancyInfo.setEndAt(effectiveDate);
+        }
+    }
+
+    private void applyObservationToPregnancyInfo(Observation observation, PregnancyInfo pregnancyInfo) {
+        String observationCode = observation.getCode().getText();
+        switch (observationCode) {
+            case Constants.ANC_VISIT_NUMBER -> pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
+            case Constants.WEIGHT -> pregnancyInfo.setWeight(observation.getValueQuantity().getValue().doubleValue());
+            case Constants.LAST_MENSTRUAL_PERIOD ->
+                    pregnancyInfo.setLastMenstrualPeriod(observation.getValueDateTimeType().getValue());
+            case Constants.ESTIMATED_DELIVERY_DATE ->
+                    pregnancyInfo.setEstimatedDeliveryDate(observation.getValueDateTimeType().getValue());
+            case Constants.PNC_VISIT_NUMBER ->
+                    pregnancyInfo.setPncVisitNo(observation.getValueIntegerType().getValue());
+            case Constants.DATE_OF_DELIVERY -> applyDateOfDeliveryObservation(observation, pregnancyInfo);
+            case Constants.PNC_CREATED_DATE ->
+                    pregnancyInfo.setPncCreatedDate(observation.getValueDateTimeType().getValue());
+            case Constants.NO_OF_NEONATES ->
+                    pregnancyInfo.setNoOfNeonates(observation.getValueIntegerType().getValue());
+            case Constants.NEONATE_OUTCOME ->
+                    pregnancyInfo.setNeonateOutcome(observation.getValueStringType().getValue());
+            case Constants.NEONATE_PATIENT_ID ->
+                    pregnancyInfo.setNeonatePatientId(observation.getValueStringType().getValue());
+            case Constants.CHILDHOOD_VISIT_NUMBER ->
+                    pregnancyInfo.setChildVisitNo(observation.getValueIntegerType().getValue());
+            case Constants.PREGNANCY_ANC_MEDICAL_REVIEW ->
+                    pregnancyInfo.setAncMedicalReviewVisitNo(observation.getValueIntegerType().getValue());
+            case Constants.PNC_MOTHER_MEDICAL_REVIEW ->
+                    pregnancyInfo.setPncMotherMedicalReviewVisitNo(observation.getValueIntegerType().getValue());
+            case Constants.NEONATE_DEATH_RECORDED_BY_PHU ->
+                    pregnancyInfo.setIsNeonateDeathRecordedByPHU(observation.getValueBooleanType().getValue());
+            case Constants.GESTATIONAL_AGE ->
+                    pregnancyInfo.setGestationalAge(observation.getValueIntegerType().getValue());
+            case Constants.GRAVIDA -> applyGravidaObservation(observation, pregnancyInfo);
+            case Constants.PARITY -> applyParityObservation(observation, pregnancyInfo);
+            case Constants.AGE_OF_LAST_CHILD -> applyAgeOfLastChildObservation(observation, pregnancyInfo);
+            case Constants.PREVIOUS_PREGNANCY_COMPLICATIONS ->
+                    setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPreviousPregnancyComplications);
+            case Constants.PREGNANT_WOMAN_EXISTING_ILLNESS ->
+                    setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPregnantWomanExistingIllness);
+            case Constants.PREGNANT_WOMAN_ON_TREATMENT ->
+                    setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPregnantWomanOnTreatment);
+            case Constants.HIGH_RISK_PREGNANT_WOMAN ->
+                    setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setHighRiskPregnantWoman);
+            case Constants.GAPS_IN_ANC ->
+                    setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setGapsInAnc);
+            case Constants.COMPLICATIONS_DURING_DELIVERY ->
+                    setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setComplicationsDuringDelivery);
+            case Constants.TYPE_OF_ABORTION -> applyTypeOfAbortionObservation(observation, pregnancyInfo);
+            case Constants.IS_DELIVERY_AT_HOME -> applyIsDeliveryAtHomeObservation(observation, pregnancyInfo);
+            case Constants.NEONATE_HOUSEHOLD_MEMBER_LOCAL_ID ->
+                    applyNeonateHouseholdMemberLocalIdObservation(observation, pregnancyInfo);
+            default -> { /* Ignore unknown observation types not mapped to PregnancyInfo */ }
+        }
+    }
+
+    private void applyDateOfDeliveryObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        String type = observation.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.TYPE_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue).findFirst().orElse(Constants.EMPTY_SPACE);
+        pregnancyInfo.setIsDeliveryAtHome(Constants.ASSESSMENT.equals(type));
+        pregnancyInfo.setDateOfDelivery(observation.getValueDateTimeType().getValue());
+    }
+
+    private void applyGravidaObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        Integer gravida = getIntegerFromObservation(observation);
+        if (gravida != null) {
+            pregnancyInfo.setGravida(gravida);
+        }
+    }
+
+    private void applyParityObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        Integer parity = getIntegerFromObservation(observation);
+        if (parity != null) {
+            pregnancyInfo.setParity(parity);
+        }
+    }
+
+    private void applyAgeOfLastChildObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        if (observation.hasValueDateTimeType()) {
+            pregnancyInfo.setAgeOfLastChild(observation.getValueDateTimeType().getValue());
+        }
+    }
+
+    private void applyTypeOfAbortionObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        if (observation.hasValueStringType()) {
+            pregnancyInfo.setTypeOfAbortion(observation.getValueStringType().getValue());
+        }
+    }
+
+    private void applyIsDeliveryAtHomeObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        if (observation.hasValueBooleanType()) {
+            pregnancyInfo.setIsDeliveryAtHome(observation.getValueBooleanType().getValue());
+        }
+    }
+
+    private void applyNeonateHouseholdMemberLocalIdObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        if (observation.hasValueIntegerType()) {
+            pregnancyInfo.setNeonateHouseholdMemberLocalId(
+                    observation.getValueIntegerType().getValue().longValue());
+        } else if (observation.hasValueStringType()) {
+            try {
+                pregnancyInfo.setNeonateHouseholdMemberLocalId(
+                        Long.parseLong(observation.getValueStringType().getValue()));
+            } catch (NumberFormatException ignored) {
+                // ignore
+            }
+        }
     }
 
     /**
@@ -1915,24 +1920,24 @@ public class PatientServiceImpl implements PatientService {
     public Map<String, PregnancyInfo> getPrimaryPregnancyInfoFromPatientVitals(List<String> memberIds) {
         Map<String, List<PregnancyInfo>> byMember = getPregnancyInfoFromPatientVitals(memberIds);
         Map<String, PregnancyInfo> result = new HashMap<>();
-        byMember.forEach((memberId, list) -> {
-            if (list.isEmpty()) {
-                result.put(memberId, new PregnancyInfo());
-            } else {
-                PregnancyInfo primary = list.stream()
-                        .max((a, b) -> {
-                            Date da = Objects.requireNonNullElse(a.getEndAt(), a.getStartAt());
-                            Date db = Objects.requireNonNullElse(b.getEndAt(), b.getStartAt());
-                            if (da == null && db == null) return 0;
-                            if (da == null) return -1;
-                            if (db == null) return 1;
-                            return da.compareTo(db);
-                        })
-                        .orElse(list.get(0));
-                result.put(memberId, primary);
-            }
-        });
+        byMember.forEach((memberId, list) ->
+                result.put(memberId, list.isEmpty() ? new PregnancyInfo() : selectPrimaryPregnancy(list)));
         return result;
+    }
+
+    private PregnancyInfo selectPrimaryPregnancy(List<PregnancyInfo> list) {
+        return list.stream()
+                .max(this::comparePregnancyByRecency)
+                .orElse(list.get(0));
+    }
+
+    private int comparePregnancyByRecency(PregnancyInfo a, PregnancyInfo b) {
+        Date da = Objects.requireNonNullElse(a.getEndAt(), a.getStartAt());
+        Date db = Objects.requireNonNullElse(b.getEndAt(), b.getStartAt());
+        if (da == null && db == null) return 0;
+        if (da == null) return -1;
+        if (db == null) return 1;
+        return da.compareTo(db);
     }
 
     /**
@@ -1965,7 +1970,7 @@ public class PatientServiceImpl implements PatientService {
             try {
                 setter.accept(new ObjectMapper().writeValueAsString(list));
             } catch (JsonProcessingException e) {
-                throw new RuntimeException("Failed to serialize pregnancy info codings to JSON", e);
+                throw new ServicesException(1005);
             }
         } else if (observation.hasValueStringType()) {
             setter.accept(observation.getValueStringType().getValue());

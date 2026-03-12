@@ -2310,7 +2310,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.PNC, Constants.PNC);
-        createMedicationDispense(bundle, Constants.CHLORHEXIDINE, assessment, pnc.getChlorhexidine() ? Constants.COMPLETED : Constants.UNKNOWN);
+        createMedicationDispense(bundle, Constants.CHLORHEXIDINE, assessment, Boolean.TRUE.equals(pnc.getChlorhexidine()) ? Constants.COMPLETED : Constants.UNKNOWN);
         pncObservation.setComponent(createComponentsForPncMother(pnc));
         String refUrl = fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle,
                 assessment.getEncounter().getProvenance());

@@ -133,6 +133,9 @@ public class AssessmentServiceImplTest {
     @Mock
     private MedicalReviewPregnancyANCService medicalReviewANCService;
 
+    @Mock
+    private Bundle mockBundle;
+
     @Test
     void createNcdAssessmentException() {
         //given
@@ -496,6 +499,81 @@ public class AssessmentServiceImplTest {
         //then
         AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createAssessmentWithPNCMother_PregnancyHistoryAndNestedBlocks() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.PNC_MOTHER);
+
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PncMotherDTO pncMotherDTO = new PncMotherDTO();
+
+        // pregnancy history
+        PncMotherDTO.PregnancyHistory history = new PncMotherDTO.PregnancyHistory();
+        history.setGravida(4);
+        history.setParity(2);
+        history.setLivingChildren(2);
+        pncMotherDTO.setPregnancyHistory(history);
+
+        // nested maternal health + postpartum contraception
+        PncMotherDTO.MaternalHealthAssessment mh = new PncMotherDTO.MaternalHealthAssessment();
+        mh.setGdmPatient("no");
+        mh.setBloodSugar("random");
+        mh.setPostpartumDangerSigns(List.of("heavyBleeding"));
+        pncMotherDTO.setMaternalHealthAssessment(mh);
+
+        PncMotherDTO.PostpartumContraception contraception = new PncMotherDTO.PostpartumContraception();
+        contraception.setFamilyPlanningMethods("pills");
+        pncMotherDTO.setPostpartumContraception(contraception);
+
+        assessmentDetailsDTO.setPncMother(pncMotherDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        EncounterDetailsDTO encounter = TestDataProvider.getEncounterDTO();
+        encounter.setVisitNumber(TestConstants.INT_ONE);
+        encounter.setProvenance(TestDataProvider.getProvenance());
+        assessmentDTO.setEncounter(encounter);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put(String.valueOf(org.hl7.fhir.r4.model.ResourceType.Encounter), List.of(TestConstants.BLANK_STRING));
+
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        LocalDate currentDate = LocalDate.now();
+        LocalDate dateBefore500Days = currentDate.minusDays(500);
+        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        householdMemberDTO.setDateOfBirth(dateOfBirth);
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        pregnancyInfo.setDateOfDelivery(new Date());
+        pregnancyInfo.setPncCreatedDate(new Date());
+
+        //when
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+
+        //then
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+        Assertions.assertNotNull(result);
+
+        // pregnancy history vitals created
+        org.mockito.Mockito.verify(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class),
+                org.mockito.Mockito.eq(com.mdtlabs.coreplatform.fhirmapper.common.Constants.GRAVIDA),
+                org.mockito.Mockito.eq(String.valueOf(history.getGravida())),
+                anyString());
+        org.mockito.Mockito.verify(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class),
+                org.mockito.Mockito.eq(com.mdtlabs.coreplatform.fhirmapper.common.Constants.PARITY),
+                org.mockito.Mockito.eq(String.valueOf(history.getParity())),
+                anyString());
+        org.mockito.Mockito.verify(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class),
+                org.mockito.Mockito.eq(com.mdtlabs.coreplatform.fhirmapper.common.Constants.NUMBER_OF_LIVING_CHILDREN),
+                org.mockito.Mockito.eq(String.valueOf(history.getLivingChildren())),
+                anyString());
     }
 
     @Test

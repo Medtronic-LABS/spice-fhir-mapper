@@ -69,6 +69,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.exception.PregnancyInfoSerializationException;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
@@ -1758,17 +1759,17 @@ public class PatientServiceImpl implements PatientService {
         Bundle observationBundle = getPatientVitalObservations(memberIds);
         observationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource instanceof Observation)
-                .map(resource -> (Observation) resource)
-                .forEach(observation -> processPatientVitalObservation(observation, memberEpisodeMap));
+                .filter(Observation.class::isInstance)
+                .map(Observation.class::cast)
+                .forEach(observation -> processObservationForPregnancyInfo(observation, memberEpisodeMap));
         Map<String, List<PregnancyInfo>> result = new HashMap<>();
         memberEpisodeMap.forEach((memberId, episodeMap) ->
                 result.put(memberId, new ArrayList<>(episodeMap.values())));
         return result;
     }
 
-    private void processPatientVitalObservation(Observation observation,
-                                               Map<String, Map<String, PregnancyInfo>> memberEpisodeMap) {
+    private void processObservationForPregnancyInfo(Observation observation,
+                                                     Map<String, Map<String, PregnancyInfo>> memberEpisodeMap) {
         String memberId = fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference());
         String episodeId = observation.getIdentifier().stream()
                 .filter(id -> FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(id.getSystem()))

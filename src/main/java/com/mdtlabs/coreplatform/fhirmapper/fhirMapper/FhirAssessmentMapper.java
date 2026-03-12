@@ -1198,6 +1198,32 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Creates one observation component with code.text = question (param name) and valueCodeableConcept
+     * containing multiple codings (one per value in the list). Used for array responses like postpartumDangerSigns.
+     *
+     * @param codeValues List of code values (e.g. ["heavyBleeding", "breastPainSwellingFever"])
+     * @param question  Param name for code.text
+     * @param components List to add the component to
+     */
+    public void createObservationComponentWithCodeList(List<String> codeValues, String question,
+                                                       List<ObservationComponentComponent> components) {
+        if (Objects.isNull(codeValues) || codeValues.isEmpty()) {
+            return;
+        }
+        ObservationComponentComponent component = createObservationComponent(question);
+        CodeableConcept valueConcept = new CodeableConcept();
+        for (String code : codeValues) {
+            if (code != null && !code.trim().isEmpty()) {
+                valueConcept.addCoding(new Coding().setCode(code));
+            }
+        }
+        if (!valueConcept.getCoding().isEmpty()) {
+            component.setValue(valueConcept);
+            components.add(component);
+        }
+    }
+
+    /**
      * Create Observation Component String and add.
      *
      * @param value      String value

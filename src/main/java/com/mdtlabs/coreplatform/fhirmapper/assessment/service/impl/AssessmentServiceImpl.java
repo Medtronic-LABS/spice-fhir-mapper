@@ -40,6 +40,7 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
@@ -218,21 +219,31 @@ public class AssessmentServiceImpl implements AssessmentService {
             }
             Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
             assessmentDTO.setId(response.get(String.valueOf(ResourceType.Encounter)).get(Constants.ZERO));
-            if (Boolean.TRUE.equals(isSmartAnc) && Constants.ANC.equals(assessmentDTO.getAssessmentType())
-                    && Objects.nonNull(assessmentDTO.getAssessmentDetails()) && Objects.nonNull(
-                    assessmentDTO.getAssessmentDetails().getAnc())
-                    && assessmentDTO.getAssessmentDetails().getAnc().getVisitNo() != null
-                    && assessmentDTO.getAssessmentDetails().getAnc().getVisitNo() == Constants.ONE) {
-                try {
-                    assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(
-                            cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(), CommonUtil.getAuthToken(),
-                                    CommonUtil.getClient()).getBody()));
-                } catch (JsonProcessingException e) {
-                    throw new ServicesException(1005);
-                }
+            List<String> observationIds = response.get(String.valueOf(ResourceType.Observation));
+            if (Objects.nonNull(observationIds) && !observationIds.isEmpty()) {
+                Logger.logInfo(String.format("Assessment create: type=%s, encounterId=%s, observation FHIR IDs=%s",
+                        assessmentDTO.getAssessmentType(), assessmentDTO.getId(), observationIds));
             }
+            applySmartAncContactDetailsIfNeeded(assessmentDTO);
         }
         return assessmentDTO;
+    }
+
+    private void applySmartAncContactDetailsIfNeeded(AssessmentDTO assessmentDTO) {
+        if (!Boolean.TRUE.equals(isSmartAnc) || !Constants.ANC.equals(assessmentDTO.getAssessmentType())) {
+            return;
+        }
+        AncDTO anc = assessmentDTO.getAssessmentDetails() != null ? assessmentDTO.getAssessmentDetails().getAnc() : null;
+        if (anc == null || anc.getVisitNo() == null || anc.getVisitNo() != Constants.ONE) {
+            return;
+        }
+        try {
+            assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(
+                    cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(), CommonUtil.getAuthToken(),
+                            CommonUtil.getClient()).getBody()));
+        } catch (JsonProcessingException e) {
+            throw new ServicesException(1005);
+        }
     }
 
     /**
@@ -2229,7 +2240,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.DATE_OF_DELIVERY,
                         deliveryOutcomes.getDateOfDelivery(), patientRef);
             }
-            Boolean isDeliveryAtHome = "home".equalsIgnoreCase(deliveryOutcomes.getPlaceOfDelivery());
+            Boolean isDeliveryAtHome = Constants.HOME.equalsIgnoreCase(deliveryOutcomes.getPlaceOfDelivery());
             fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.IS_DELIVERY_AT_HOME,
                     isDeliveryAtHome, patientRef);
             int stillbirths = Objects.requireNonNullElse(deliveryOutcomes.getStillbirthNumbers(), 0);
@@ -2286,46 +2297,157 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createPNCMotherObservation(AssessmentDTO assessment, Bundle bundle) {
         PncMotherDTO pnc = assessment.getAssessmentDetails().getPncMother();
-        if (assessment.getEncounter().getVisitNumber() == Constants.ONE) {
-            fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
-                    Constants.NO_OF_NEONATES, Objects.isNull(pnc.getNoOfNeonates()) ? Constants.ZERO : pnc.getNoOfNeonates(),
-                    assessment.getEncounter().getPatientReference());
-
-            fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
-                    Constants.NEONATE_PATIENT_ID, pnc.getNeonatePatientId(),
-                    assessment.getEncounter().getPatientReference());
-
-            fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
-                    Constants.DATE_OF_DELIVERY, pnc.getDateOfDelivery(),
-                    assessment.getEncounter().getPatientReference());
-
-            fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(),
-                    Constants.PNC_CREATED_DATE, assessment.getEncounter().getProvenance().getModifiedDate(),
-                    assessment.getEncounter().getPatientReference());
-
-            if (!Objects.isNull(pnc.getNeonateOutcome())) {
-                fhirAssessmentMapper.createVitalObservation(bundle, assessment.getEncounter(), Constants.NEONATE_OUTCOME,
-                        pnc.getNeonateOutcome(), assessment.getEncounter().getPatientReference());
-            }
+        if (pnc == null) {
+            return;
         }
+        addPregnancyHistoryVitals(assessment, bundle, pnc);
+        addVisitOnePncVitals(assessment, bundle, pnc);
         Observation pncObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
                 Constants.PNC, Constants.PNC);
-        createMedicationDispense(bundle, Constants.CHLORHEXIDINE, assessment, Boolean.TRUE.equals(pnc.getChlorhexidine()) ? Constants.COMPLETED : Constants.UNKNOWN);
-        pncObservation.setComponent(createComponentsForPncMother(pnc));
-        String refUrl = fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle,
-                assessment.getEncounter().getProvenance());
-        if (!Objects.isNull(pnc.getPncMotherSigns()) && !pnc.getPncMotherSigns().isEmpty()) {
-            Observation observation =
-                    fhirAssessmentMapper.createSignsObservation(pnc.getPncMotherSigns(),
-                            assessment.getEncounter(), Constants.SIGNS,
-                            pnc.getOtherSigns());
-            if (!Objects.isNull(observation)) {
-                String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
-                        assessment.getEncounter().getProvenance());
-                pncObservation.addHasMember(new Reference(signReference));
-            }
+        if (Boolean.TRUE.equals(pnc.getChlorhexidine())) {
+            createMedicationDispense(bundle, Constants.CHLORHEXIDINE, assessment, Constants.COMPLETED);
         }
+        pncObservation.setComponent(createComponentsForPncMother(pnc));
+        fhirAssessmentMapper.addObservationToBundle(pncObservation, bundle,
+                assessment.getEncounter().getProvenance());
+        addMaternalHealthObservation(assessment, bundle, pnc, pncObservation);
+        addPostpartumContraceptionObservation(assessment, bundle, pnc, pncObservation);
+        addPncMotherSignsObservation(assessment, bundle, pnc, pncObservation);
+    }
 
+    private void addPregnancyHistoryVitals(AssessmentDTO assessment, Bundle bundle, PncMotherDTO pnc) {
+        PncMotherDTO.PregnancyHistory history = pnc.getPregnancyHistory();
+        if (history == null) {
+            return;
+        }
+        String patientRef = assessment.getEncounter().getPatientReference();
+        EncounterDetailsDTO encounter = assessment.getEncounter();
+        if (history.getGravida() != null) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.GRAVIDA,
+                    String.valueOf(history.getGravida()), patientRef);
+        }
+        if (history.getParity() != null) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.PARITY,
+                    String.valueOf(history.getParity()), patientRef);
+        }
+        if (history.getLivingChildren() != null) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.NUMBER_OF_LIVING_CHILDREN,
+                    String.valueOf(history.getLivingChildren()), patientRef);
+        }
+    }
+
+    private void addVisitOnePncVitals(AssessmentDTO assessment, Bundle bundle, PncMotherDTO pnc) {
+        if (assessment.getEncounter().getVisitNumber() != Constants.ONE) {
+            return;
+        }
+        String patientRef = assessment.getEncounter().getPatientReference();
+        EncounterDetailsDTO encounter = assessment.getEncounter();
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.NO_OF_NEONATES,
+                Objects.isNull(pnc.getNoOfNeonates()) ? Constants.ZERO : pnc.getNoOfNeonates(), patientRef);
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.NEONATE_PATIENT_ID,
+                pnc.getNeonatePatientId(), patientRef);
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.DATE_OF_DELIVERY,
+                pnc.getDateOfDelivery(), patientRef);
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.PNC_CREATED_DATE,
+                encounter.getProvenance().getModifiedDate(), patientRef);
+        if (pnc.getNeonateOutcome() != null) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.NEONATE_OUTCOME,
+                    pnc.getNeonateOutcome(), patientRef);
+        }
+    }
+
+    private void addMaternalHealthObservation(AssessmentDTO assessment, Bundle bundle, PncMotherDTO pnc,
+                                               Observation pncObservation) {
+        PncMotherDTO.MaternalHealthAssessment mh = pnc.getMaternalHealthAssessment();
+        if (mh == null) {
+            return;
+        }
+        Observation maternalObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                Constants.MATERNAL_HEALTH_ASSESSMENT, Constants.MATERNAL_HEALTH_ASSESSMENT);
+        List<ObservationComponentComponent> mhComponents = maternalObservation.getComponent();
+        addMaternalHealthComponents(mh, mhComponents);
+        if (mhComponents.isEmpty()) {
+            return;
+        }
+        String maternalRef = fhirAssessmentMapper.addObservationToBundle(maternalObservation, bundle,
+                assessment.getEncounter().getProvenance());
+        pncObservation.addHasMember(new Reference(maternalRef));
+    }
+
+    private void addMaternalHealthComponents(PncMotherDTO.MaternalHealthAssessment mh,
+                                             List<ObservationComponentComponent> mhComponents) {
+        fhirAssessmentMapper.createObservationComponent(mh.getGdmPatient(), Constants.GDM_PATIENT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getDmPatient(), Constants.DM_PATIENT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getHtnPatient(), Constants.HTN_PATIENT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getOnTreatmentHtnEclampsia(), Constants.ON_TREATMENT_HTN_ECLAMPSIA, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getOnTreatmentDmGdm(), Constants.ON_TREATMENT_DM_GDM, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getEclampsia(), Constants.ECLAMPSIA, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getBloodSugar(), Constants.BLOOD_SUGAR, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getRandomBloodSugarUnit(), Constants.RANDOM_BLOOD_SUGAR_UNIT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getFastingBloodSugarUnit(), Constants.FASTING_BLOOD_SUGAR_UNIT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getHemoglobinUnit(), Constants.HEMOGLOBIN_UNIT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getWeightUnit(), Constants.WEIGHT_UNIT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getSystolic(), Constants.SYSTOLIC, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getDiastolic(), Constants.DIASTOLIC, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getSystolicUnit(), Constants.SYSTOLIC_UNIT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getDiastolicUnit(), Constants.DIASTOLIC_UNIT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getPulse(), Constants.PULSE, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getPulseUnit(), Constants.PULSE_UNIT, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getTemperatureUnit(), Constants.TEMPERATURE_UNIT_KEY, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getEdema(), Constants.EDEMA, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getVitaminAConsumed(), Constants.VITAMIN_A_CONSUMED, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getUrinaryBilirubin(), Constants.URINARY_BILIRUBIN, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getUrinaryAlbumin(), Constants.URINARY_ALBUMIN, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getIfaTabletsProvided(), Constants.IFA_TABLETS_PROVIDED, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getIfaTabletsConsumed(), Constants.IFA_TABLETS_CONSUMED, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getCalciumTabletsProvided(), Constants.CALCIUM_TABLETS_PROVIDED, mhComponents);
+        fhirAssessmentMapper.createObservationComponent(mh.getCalciumTabletsConsumed(), Constants.CALCIUM_TABLETS_CONSUMED, mhComponents);
+        if (mh.getRandomBloodSugar() != null) {
+            fhirAssessmentMapper.createObservationComponent(String.valueOf(mh.getRandomBloodSugar()), Constants.RANDOM_BLOOD_SUGAR, mhComponents);
+        }
+        if (mh.getHemoglobin() != null) {
+            fhirAssessmentMapper.createObservationComponent(String.valueOf(mh.getHemoglobin()), Constants.HEMOGLOBIN, mhComponents);
+        }
+        if (mh.getWeight() != null) {
+            fhirAssessmentMapper.createObservationComponent(String.valueOf(mh.getWeight()), Constants.WEIGHT, mhComponents);
+        }
+        if (mh.getTemperature() != null) {
+            fhirAssessmentMapper.createObservationComponent(String.valueOf(mh.getTemperature()), Constants.TEMPERATURE, mhComponents);
+        }
+        if (mh.getDaysSinceDelivery() != null) {
+            fhirAssessmentMapper.createObservationComponent(String.valueOf(mh.getDaysSinceDelivery()), Constants.DAYS_SINCE_DELIVERY, mhComponents);
+        }
+        fhirAssessmentMapper.createObservationComponentWithCodeList(mh.getPostpartumDangerSigns(), Constants.POSTPARTUM_DANGER_SIGNS, mhComponents);
+    }
+
+    private void addPostpartumContraceptionObservation(AssessmentDTO assessment, Bundle bundle, PncMotherDTO pnc,
+                                                        Observation pncObservation) {
+        PncMotherDTO.PostpartumContraception fp = pnc.getPostpartumContraception();
+        if (fp == null || fp.getFamilyPlanningMethods() == null || fp.getFamilyPlanningMethods().isBlank()) {
+            return;
+        }
+        Observation fpObservation = fhirAssessmentMapper.setObservation(assessment.getEncounter(),
+                Constants.FAMILY_PLANNING_METHODS, Constants.FAMILY_PLANNING_METHODS);
+        fhirAssessmentMapper.createObservationComponent(fp.getFamilyPlanningMethods(), Constants.FAMILY_PLANNING_METHODS,
+                fpObservation.getComponent());
+        String fpRef = fhirAssessmentMapper.addObservationToBundle(fpObservation, bundle,
+                assessment.getEncounter().getProvenance());
+        pncObservation.addHasMember(new Reference(fpRef));
+    }
+
+    private void addPncMotherSignsObservation(AssessmentDTO assessment, Bundle bundle, PncMotherDTO pnc,
+                                              Observation pncObservation) {
+        if (pnc.getPncMotherSigns() == null || pnc.getPncMotherSigns().isEmpty()) {
+            return;
+        }
+        Observation observation = fhirAssessmentMapper.createSignsObservation(pnc.getPncMotherSigns(),
+                assessment.getEncounter(), Constants.SIGNS, pnc.getOtherSigns());
+        if (observation == null) {
+            return;
+        }
+        String signReference = fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                assessment.getEncounter().getProvenance());
+        pncObservation.addHasMember(new Reference(signReference));
     }
 
     /**

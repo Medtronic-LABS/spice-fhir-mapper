@@ -516,6 +516,29 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String MOTHER_ALIVE = "motherAlive";
     public static final String CHILD_ALIVE = "childAlive";
+    public static final String MATERNAL_HEALTH_ASSESSMENT = "maternalHealthAssessment";
+    // Maternal health assessment component codes (PNC mother)
+    public static final String GDM_PATIENT = "gdmPatient";
+    public static final String DM_PATIENT = "dmPatient";
+    public static final String HTN_PATIENT = "htnPatient";
+    public static final String ON_TREATMENT_HTN_ECLAMPSIA = "onTreatmentHtnEclampsia";
+    public static final String ON_TREATMENT_DM_GDM = "onTreatmentDmGdm";
+    public static final String RANDOM_BLOOD_SUGAR_UNIT = "randomBloodSugarUnit";
+    public static final String FASTING_BLOOD_SUGAR_UNIT = "fastingBloodSugarUnit";
+    public static final String HEMOGLOBIN_UNIT = "hemoglobinUnit";
+    public static final String WEIGHT_UNIT = "weightUnit";
+    public static final String SYSTOLIC_UNIT = "systolicUnit";
+    public static final String DIASTOLIC_UNIT = "diastolicUnit";
+    public static final String PULSE_UNIT = "pulseUnit";
+    public static final String TEMPERATURE_UNIT_KEY = "temperatureUnit";
+    public static final String VITAMIN_A_CONSUMED = "vitaminAConsumed";
+    public static final String IFA_TABLETS_PROVIDED = "ifaTabletsProvided";
+    public static final String IFA_TABLETS_CONSUMED = "ifaTabletsConsumed";
+    public static final String CALCIUM_TABLETS_PROVIDED = "calciumTabletsProvided";
+    public static final String CALCIUM_TABLETS_CONSUMED = "calciumTabletsConsumed";
+    public static final String RANDOM_BLOOD_SUGAR = "randomBloodSugar";
+    public static final String DAYS_SINCE_DELIVERY = "daysSinceDelivery";
+    public static final String POSTPARTUM_DANGER_SIGNS = "postpartumDangerSigns";
     public static final String PNC_MOTHER_SYSTEMIC_EXAMINATION = "pncMotherSystemicExamination";
     public static final String PNC_CHILD_PHYSICAL_EXAMINATIONS = "pncMotherPhysicalExaminations";
     public static final String BREAST_CONDITION = "breastCondition";

@@ -47,6 +47,7 @@ public class FhirIdentifierConstants {
     public static final String SHASTHYA_SHEBIKA_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "shasthya-shebika-id");
     public static final String IS_HOUSEHOLD_HEAD_SYSTEM_URL = StringUtil.concatString(BASE_URL, "is-household-head");
     public static final String TICKET_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "ticket-type");
+    public static final String REFERRAL_FACILITY_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "referral-facility-type");
     public static final String TICKET_CATEGORY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "category");
     public static final String FHIR_YES_NO_CODE = "https://fhir.loinc.org/ValueSet/LL3044-6,observation";
     public static final String CONDITION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "condition");

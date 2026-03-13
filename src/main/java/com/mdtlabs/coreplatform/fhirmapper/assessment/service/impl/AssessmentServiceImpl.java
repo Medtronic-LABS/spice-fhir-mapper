@@ -1569,6 +1569,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         referralDetailsDTO.setReferred(assessmentDTO.getEncounter().isReferred());
         if (!Objects.isNull(assessmentDTO.getSummary())) {
             referralDetailsDTO.setReferredSiteId(assessmentDTO.getSummary().getReferredSiteId());
+            referralDetailsDTO.setReferralFacilityType(assessmentDTO.getSummary().getReferralFacilityType());
             referralDetailsDTO.setNextVisitDate(assessmentDTO.getSummary().getNextVisitDate());
         }
         referralDetailsDTO.setCurrentPatientStatus(assessmentDTO.getPatientStatus());

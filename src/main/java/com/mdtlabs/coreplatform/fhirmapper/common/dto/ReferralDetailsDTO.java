@@ -30,6 +30,8 @@ public class ReferralDetailsDTO {
 
     private String referredSiteId;
 
+    private String referralFacilityType;
+
     private String referredClinicianId;
 
     private String patientReference;

@@ -26,6 +26,8 @@ public class ReferralTicketDTO {
 
     private String referredTo;
 
+    private String referralFacilityType;
+
     private String referredReason;
 
     private Date dateOfOnset;

@@ -1328,8 +1328,10 @@ public class FhirAssessmentMapper {
         referralTicketDTO.setReferredReason(serviceRequest.getPatientInstruction());
         referralTicketDTO.setReferredDate(serviceRequest.getAuthoredOn());
         serviceRequest.getIdentifier().forEach(identifier -> {
-            if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+            if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
                 referralTicketDTO.setPatientStatus(changePatientStatusToDisplayFormat(identifier.getValue()));
+            } else if (FhirIdentifierConstants.REFERRAL_FACILITY_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+                referralTicketDTO.setReferralFacilityType(identifier.getValue());
             }
         });
         Practitioner practitioner = userService.getUserById(
@@ -1453,25 +1455,7 @@ public class FhirAssessmentMapper {
                 , Constants.FORWARD_SLASH, referralDetailsDTO.getMemberId())));
         serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
         serviceRequest.setPriority(ServiceRequest.ServiceRequestPriority.URGENT);
-        if (referralDetailsDTO.isReferred()) {
-            serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
-            // Add referred organization
-            serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                    Constants.FORWARD_SLASH, referralDetailsDTO.getReferredSiteId())));
-            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW));
-        } else if (isRecoveredPatient || referralDetailsDTO.getPatientStatus().toLowerCase().contains(Constants.ON_TREATMENT.toLowerCase())) {
-            serviceRequest.setStatus(
-                    isRecoveredPatient ?
-                            ServiceRequest.ServiceRequestStatus.COMPLETED : ServiceRequest.ServiceRequestStatus.ONHOLD);
-            serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                    Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
-            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(referralDetailsDTO.getType()));
-        } else {
-            serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.UNKNOWN);
-            serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                    Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
-            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(referralDetailsDTO.getType()));
-        }
+        applyReferralStatusAndRequisition(serviceRequest, referralDetailsDTO, isRecoveredPatient);
         if (!Objects.isNull(referralDetailsDTO.getPatientReference())) {
             serviceRequest.setSubject(new Reference(referralDetailsDTO.getPatientReference()));
         }
@@ -1481,6 +1465,36 @@ public class FhirAssessmentMapper {
                     .setTime(referralDetailsDTO.getProvenance().getModifiedDate()));
         }
         return serviceRequest;
+    }
+
+    private void applyReferralStatusAndRequisition(ServiceRequest serviceRequest,
+                                                   ReferralDetailsDTO referralDetailsDTO,
+                                                   boolean isRecoveredPatient) {
+        if (referralDetailsDTO.isReferred()) {
+            serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
+            serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                    Constants.FORWARD_SLASH, referralDetailsDTO.getReferredSiteId())));
+            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW));
+            addReferralFacilityTypeIdentifierIfPresent(serviceRequest, referralDetailsDTO.getReferralFacilityType());
+        } else if (isRecoveredPatient || referralDetailsDTO.getPatientStatus().toLowerCase().contains(Constants.ON_TREATMENT.toLowerCase())) {
+            serviceRequest.setStatus(isRecoveredPatient ? ServiceRequest.ServiceRequestStatus.COMPLETED : ServiceRequest.ServiceRequestStatus.ONHOLD);
+            serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                    Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
+            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(referralDetailsDTO.getType()));
+        } else {
+            serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.UNKNOWN);
+            serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                    Constants.FORWARD_SLASH, referralDetailsDTO.getProvenance().getOrganizationId())));
+            serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(referralDetailsDTO.getType()));
+        }
+    }
+
+    private void addReferralFacilityTypeIdentifierIfPresent(ServiceRequest serviceRequest, String referralFacilityType) {
+        if (Objects.nonNull(referralFacilityType) && !referralFacilityType.isBlank()) {
+            serviceRequest.addIdentifier()
+                    .setSystem(FhirIdentifierConstants.REFERRAL_FACILITY_TYPE_SYSTEM_URL)
+                    .setValue(referralFacilityType);
+        }
     }
 
     /**

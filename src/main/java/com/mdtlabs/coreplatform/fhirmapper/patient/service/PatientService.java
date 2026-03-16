@@ -21,6 +21,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
@@ -503,4 +504,12 @@ public interface PatientService {
      * @return               the updated FHIR Bundle with resources reflecting that contact tracing is now enabled
      */
     Bundle enableContactTracing(String householdId, String memberId, Bundle bundle, ProvenanceDTO provenanceDTO);
+
+    /**
+     * Gets member assessment history for all members in the given villages.
+     *
+     * @param request request containing villageIds, optional lastSyncTime, currentSyncTime, skip, limit
+     * @return flat list of assessment history items tagged with householdMemberId
+     */
+    List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request);
 }

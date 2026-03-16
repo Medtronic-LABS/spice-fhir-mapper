@@ -89,6 +89,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -4365,6 +4366,100 @@ public class PatientServiceImpl implements PatientService {
         Optional<String> value = observation.getComponent().stream().filter(component -> component.getCode().getText().equals(type))
                 .map(component -> fhirUtils.getText(component.getValueCodeableConcept().getText())).findFirst();
         return value.orElse(null);
+    }
+
+    @Override
+    public List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request) {
+        List<String> memberIds = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                request.getVillageIds(), request.getLastSyncTime(), request.getCurrentSyncTime(),
+                List.of(Constants.ID), request.getSkip(), request.getLimit());
+        if (memberIds.isEmpty()) {
+            return List.of();
+        }
+        List<String> participantRefs = memberIds.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, id))
+                .toList();
+        String url = String.format(Constants.MEMBER_ASSESSMENT_HISTORY_ENCOUNTER_QUERY,
+                String.join(Constants.COMMA, participantRefs), Constants.NINE_NINE_NINE_NINE, Constants.ZERO);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {
+            return List.of();
+        }
+        Map<String, List<ServiceRequest>> encounterIdToServiceRequests = new HashMap<>();
+        List<Encounter> encounters = new ArrayList<>();
+        classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
+        return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
+    }
+
+    private void classifyBundleEntries(Bundle bundle, List<Encounter> encounters,
+                                        Map<String, List<ServiceRequest>> encounterIdToServiceRequests) {
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            Resource resource = entry.getResource();
+            if (resource instanceof Encounter encounter) {
+                encounters.add(encounter);
+            } else if (resource instanceof ServiceRequest serviceRequest && serviceRequest.hasEncounter()) {
+                String encId = fhirUtils.getIdFromReference(serviceRequest.getEncounter().getReference());
+                encounterIdToServiceRequests.computeIfAbsent(encId, k -> new ArrayList<>()).add(serviceRequest);
+            }
+        }
+    }
+
+    private List<AssessmentHistoryItemDTO> buildAssessmentHistoryItems(
+            List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests) {
+        List<AssessmentHistoryItemDTO> history = new ArrayList<>();
+        Set<String> seenMembers = new HashSet<>();
+        for (Encounter encounter : encounters) {
+            String encounterId = encounter.getIdPart();
+            String memberId = extractRelatedPersonId(encounter);
+            List<ServiceRequest> serviceRequests = encounterIdToServiceRequests.getOrDefault(encounterId, List.of());
+            AssessmentHistoryItemDTO item = new AssessmentHistoryItemDTO();
+            item.setHouseholdMemberId(memberId);
+            item.setVisitDate(encounter.hasPeriod() && encounter.getPeriod().hasStart()
+                    ? encounter.getPeriod().getStart() : null);
+            item.setServiceProvided(extractEncounterType(encounter));
+            item.setEncounterId(encounterId);
+            applyReferralAndFollowUp(item, serviceRequests);
+            boolean isLatest = Objects.nonNull(memberId) && seenMembers.add(memberId);
+            item.setLatestVisit(isLatest);
+            if (isLatest) {
+                item.setCurrentStatus(new HashMap<>());
+            }
+            history.add(item);
+        }
+        return history;
+    }
+
+    private String extractRelatedPersonId(Encounter encounter) {
+        if (!encounter.hasParticipant()) {
+            return null;
+        }
+        return encounter.getParticipant().stream()
+                .filter(p -> Objects.nonNull(p.getIndividual()) && Objects.nonNull(p.getIndividual().getReference())
+                        && p.getIndividual().getReference().contains(String.valueOf(ResourceType.RelatedPerson)))
+                .map(p -> fhirUtils.getIdFromReference(p.getIndividual().getReference()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String extractEncounterType(Encounter encounter) {
+        return encounter.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void applyReferralAndFollowUp(AssessmentHistoryItemDTO item, List<ServiceRequest> serviceRequests) {
+        for (ServiceRequest sr : serviceRequests) {
+            if (sr.hasStatus() && ServiceRequest.ServiceRequestStatus.ACTIVE.equals(sr.getStatus())) {
+                item.setReferralStatus(Constants.REFERRED);
+                item.setReferralReason(sr.hasPatientInstruction() ? sr.getPatientInstruction() : null);
+            }
+            if (sr.hasOccurrence() && Objects.nonNull(sr.getOccurrenceDateTimeType())
+                    && Objects.nonNull(sr.getOccurrenceDateTimeType().getValue())) {
+                item.setNextFollowUpDate(sr.getOccurrenceDateTimeType().getValue());
+            }
+        }
     }
 
 }

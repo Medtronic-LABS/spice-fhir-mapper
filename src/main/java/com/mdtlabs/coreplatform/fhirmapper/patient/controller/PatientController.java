@@ -31,6 +31,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
@@ -240,6 +241,16 @@ public class PatientController {
         return patientService.getPregnancyInfoByVillages(request);
     }
 
+    /**
+     * Gets member assessment history for all members in the given villages.
+     *
+     * @param request request containing villageIds, optional skip, limit, lastSyncTime, currentSyncTime
+     * @return flat list of assessment history items tagged with householdMemberId
+     */
+    @PostMapping("/member-assessment-history")
+    public List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(@RequestBody RequestDTO request) {
+        return patientService.getMemberAssessmentHistory(request);
+    }
 
     /**
      * Retrieves the latest pregnancy details for a patient based on the provided request.

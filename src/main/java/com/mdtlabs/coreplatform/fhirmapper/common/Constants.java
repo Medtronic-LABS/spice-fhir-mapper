@@ -897,6 +897,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NAME_AND_TELECOM_PARAM = "name:contains=%s&name:contains=%s&telecom=%s&active=true";
     public static final String ACTIVE_TRUE = "&active=true";
     public static final String GET_ENCOUNTER_BY_MEMBER_ID = "Encounter?identifier=%s|%s&participant=%s";
+    public static final String MEMBER_ASSESSMENT_HISTORY_ENCOUNTER_QUERY =
+            "Encounter?participant=%s&_sort=-date&_count=%s&_getpagesoffset=%s&_revinclude=ServiceRequest:encounter";
     public static final String PATIENT_HIV_CARE_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";
     public static final String PATIENT_CD4_HISTORY = "Observation?identifier=%s&subject=Patient/%s&_sort=-_lastUpdated";
 

@@ -828,6 +828,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COVERAGE_BY_PATIENT_PARAMS = "Coverage?patient=%s";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
             "&status=preliminary&_count=9999";
+    public static final String ANC_ENCOUNTER_QUERY = "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=9999";
+    public static final String OBSERVATION_BY_ENCOUNTER_AND_TYPE = "Observation?identifier=%s|%s&encounter=%s";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
             "&requisition=%s|%s&performer=%s";
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s&_sort=-_lastUpdated";

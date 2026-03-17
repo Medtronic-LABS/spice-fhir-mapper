@@ -1762,6 +1762,7 @@ public class PatientServiceImpl implements PatientService {
                 .filter(Observation.class::isInstance)
                 .map(Observation.class::cast)
                 .forEach(observation -> processObservationForPregnancyInfo(observation, memberEpisodeMap));
+        applyAncWeightFromEncounters(toPerformerReferences(memberIds), memberEpisodeMap);
         Map<String, List<PregnancyInfo>> result = new HashMap<>();
         memberEpisodeMap.forEach((memberId, episodeMap) ->
                 result.put(memberId, new ArrayList<>(episodeMap.values())));
@@ -1791,11 +1792,15 @@ public class PatientServiceImpl implements PatientService {
         });
     }
 
+    /**
+     * Updates pregnancy episode start/end from observation effective date.
+     * Uses effectiveDateTime when present; otherwise effectivePeriod.start. Existing behavior unchanged.
+     */
     private void updatePregnancyInfoStartEndDates(PregnancyInfo pregnancyInfo, Observation observation) {
-        if (!observation.hasEffectiveDateTimeType()) {
+        Date effectiveDate = getObservationEffectiveDate(observation);
+        if (effectiveDate == null) {
             return;
         }
-        Date effectiveDate = observation.getEffectiveDateTimeType().getValue();
         if (pregnancyInfo.getStartAt() == null || effectiveDate.before(pregnancyInfo.getStartAt())) {
             pregnancyInfo.setStartAt(effectiveDate);
         }
@@ -1804,11 +1809,34 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
+    /**
+     * Returns the effective date of an observation from effectiveDateTime or effectivePeriod.start.
+     * Preserves same result as prior use of getEffectiveDateTimeType() when effectiveDateTime is present.
+     */
+    private Date getObservationEffectiveDate(Observation observation) {
+        if (observation == null) {
+            return null;
+        }
+        if (observation.hasEffectiveDateTimeType()) {
+            return observation.getEffectiveDateTimeType().getValue();
+        }
+        if (observation.hasEffectivePeriod() && observation.getEffectivePeriod().hasStart()) {
+            return observation.getEffectivePeriod().getStart();
+        }
+        return null;
+    }
+
     private void applyObservationToPregnancyInfo(Observation observation, PregnancyInfo pregnancyInfo) {
         String observationCode = observation.getCode().getText();
         switch (observationCode) {
-            case Constants.ANC_VISIT_NUMBER -> pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
-            case Constants.WEIGHT -> pregnancyInfo.setWeight(observation.getValueQuantity().getValue().doubleValue());
+            case Constants.ANC_VISIT_NUMBER -> applyAncVisitNumberObservation(observation, pregnancyInfo);
+            case Constants.WEIGHT -> {
+                if (observation.hasValueQuantity() && observation.getValueQuantity().hasValue()) {
+                    double value = observation.getValueQuantity().getValue().doubleValue();
+                    pregnancyInfo.setWeight(value);
+                    pregnancyInfo.setAncWeight(value);
+                }
+            }
             case Constants.LAST_MENSTRUAL_PERIOD ->
                     pregnancyInfo.setLastMenstrualPeriod(observation.getValueDateTimeType().getValue());
             case Constants.ESTIMATED_DELIVERY_DATE ->
@@ -1854,6 +1882,19 @@ public class PatientServiceImpl implements PatientService {
             case Constants.NEONATE_HOUSEHOLD_MEMBER_LOCAL_ID ->
                     applyNeonateHouseholdMemberLocalIdObservation(observation, pregnancyInfo);
             default -> { /* Ignore unknown observation types not mapped to PregnancyInfo */ }
+        }
+    }
+
+    private void applyAncVisitNumberObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        if (observation.hasValueIntegerType()) {
+            pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
+        }
+        Date effectiveDate = getObservationEffectiveDate(observation);
+        if (effectiveDate == null) {
+            effectiveDate = pregnancyInfo.getEndAt() != null ? pregnancyInfo.getEndAt() : pregnancyInfo.getStartAt();
+        }
+        if (effectiveDate != null && (pregnancyInfo.getAncVisitDate() == null || effectiveDate.after(pregnancyInfo.getAncVisitDate()))) {
+            pregnancyInfo.setAncVisitDate(effectiveDate);
         }
     }
 
@@ -1978,6 +2019,143 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
+    private List<String> toPerformerReferences(List<String> memberIds) {
+        return memberIds.stream().map(id ->
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, id)).toList();
+    }
+
+    /**
+     * Fetches ANC encounters grouped by (memberId, episodeId), finds the latest encounter per episode,
+     * then fetches ancMedicalHistoryPhysicalExamination observations for those encounters only
+     * and extracts the weight component value. This ensures ancWeight is accurately tied to the
+     * correct pregnancy episode.
+     */
+    private void applyAncWeightFromEncounters(List<String> performers,
+                                              Map<String, Map<String, PregnancyInfo>> memberEpisodeMap) {
+        Bundle encounterBundle = fetchAncEncounters(performers);
+        if (encounterBundle == null || !encounterBundle.hasEntry()) {
+            return;
+        }
+        Map<String, String> latestEncIdByMemberEpisode = findLatestEncounterPerEpisode(encounterBundle);
+        if (latestEncIdByMemberEpisode.isEmpty()) {
+            return;
+        }
+        Set<String> latestEncounterIds = new HashSet<>(latestEncIdByMemberEpisode.values());
+        Map<String, Double> weightByEncounterId = fetchAncWeightsByEncounterIds(latestEncounterIds);
+        applyEncounterWeightsToPregnancyInfos(latestEncIdByMemberEpisode, weightByEncounterId, memberEpisodeMap);
+    }
+
+    private Bundle fetchAncEncounters(List<String> performers) {
+        String url = String.format(Constants.ANC_ENCOUNTER_QUERY,
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                Constants.ANC,
+                String.join(Constants.COMMA, performers));
+        return restApiUtil.getBatchRequest(url);
+    }
+
+    /**
+     * Groups encounters by (memberId, episodeId) and keeps the latest encounter per group.
+     * Key format in the returned map: "memberId::episodeId" -> encounterId.
+     */
+    private Map<String, String> findLatestEncounterPerEpisode(Bundle encounterBundle) {
+        Map<String, String> latestEncIdByKey = new HashMap<>();
+        Map<String, Date> latestDateByKey = new HashMap<>();
+        encounterBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Encounter.class::isInstance)
+                .map(Encounter.class::cast)
+                .forEach(enc -> trackLatestEncounter(enc, latestEncIdByKey, latestDateByKey));
+        return latestEncIdByKey;
+    }
+
+    private void trackLatestEncounter(Encounter enc,
+                                      Map<String, String> latestEncIdByKey,
+                                      Map<String, Date> latestDateByKey) {
+        String memberId = extractRelatedPersonId(enc);
+        String episodeId = extractEpisodeId(enc);
+        if (memberId == null || episodeId == null) {
+            return;
+        }
+        String key = memberId + "::" + episodeId;
+        Date date = (enc.hasPeriod() && enc.getPeriod().hasStart()) ? enc.getPeriod().getStart() : null;
+        Date existing = latestDateByKey.get(key);
+        if (existing == null || (date != null && date.after(existing))) {
+            latestEncIdByKey.put(key, enc.getIdElement().getIdPart());
+            latestDateByKey.put(key, date);
+        }
+    }
+
+    private String extractEpisodeId(Encounter encounter) {
+        return encounter.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private Map<String, Double> fetchAncWeightsByEncounterIds(Set<String> encounterIds) {
+        String encounterRefs = encounterIds.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
+        String url = String.format(Constants.OBSERVATION_BY_ENCOUNTER_AND_TYPE,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
+                encounterRefs);
+        Bundle obsBundle = restApiUtil.getBatchRequest(url);
+        Map<String, Double> weightByEncounterId = new HashMap<>();
+        if (obsBundle != null && obsBundle.hasEntry()) {
+            obsBundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(Observation.class::isInstance)
+                    .map(Observation.class::cast)
+                    .forEach(obs -> {
+                        Double weight = extractWeightFromComponents(obs);
+                        if (weight != null && obs.hasEncounter()) {
+                            String encId = obs.getEncounter().getReferenceElement().getIdPart();
+                            weightByEncounterId.put(encId, weight);
+                        }
+                    });
+        }
+        return weightByEncounterId;
+    }
+
+    private Double extractWeightFromComponents(Observation observation) {
+        if (!observation.hasComponent()) {
+            return null;
+        }
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            if (component.hasCode() && Constants.WEIGHT.equals(component.getCode().getText())
+                    && component.hasValueQuantity() && component.getValueQuantity().hasValue()) {
+                return component.getValueQuantity().getValue().doubleValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Maps weights from encounter IDs back to the correct PregnancyInfo via (memberId, episodeId).
+     */
+    private void applyEncounterWeightsToPregnancyInfos(Map<String, String> latestEncIdByMemberEpisode,
+                                                       Map<String, Double> weightByEncounterId,
+                                                       Map<String, Map<String, PregnancyInfo>> memberEpisodeMap) {
+        latestEncIdByMemberEpisode.forEach((key, encounterId) -> {
+            Double weight = weightByEncounterId.get(encounterId);
+            if (weight == null) {
+                return;
+            }
+            String[] parts = key.split("::", 2);
+            String memberId = parts[0];
+            String episodeId = parts.length > 1 ? parts[1] : "";
+            Map<String, PregnancyInfo> episodeMap = memberEpisodeMap.get(memberId);
+            if (episodeMap != null) {
+                PregnancyInfo pi = episodeMap.get(episodeId);
+                if (pi != null) {
+                    pi.setAncWeight(weight);
+                }
+            }
+        });
+    }
+
     /**
      * Get patient vital observations by member Ids
      *
@@ -1985,10 +2163,10 @@ public class PatientServiceImpl implements PatientService {
      * @return - Bundle Object
      */
     private Bundle getPatientVitalObservations(List<String> memberIds) {
-        memberIds = memberIds.stream().map(memberId ->
-                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId)).toList();
-        String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
-                Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, memberIds));
+        String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION,
+                String.join(Constants.COMMA, toPerformerReferences(memberIds)));
         return restApiUtil.getBatchRequest(url);
     }
 

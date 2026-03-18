@@ -4548,17 +4548,12 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request) {
-        List<String> memberIds = householdService.getHouseholdMemberByVillagesWithPatientVitals(
-                request.getVillageIds(), request.getLastSyncTime(), request.getCurrentSyncTime(),
-                List.of(Constants.ID), request.getSkip(), request.getLimit());
-        if (memberIds.isEmpty()) {
-            return List.of();
-        }
-        List<String> participantRefs = memberIds.stream()
-                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, id))
-                .toList();
-        String url = String.format(Constants.MEMBER_ASSESSMENT_HISTORY_ENCOUNTER_QUERY,
-                String.join(Constants.COMMA, participantRefs), Constants.NINE_NINE_NINE_NINE, Constants.ZERO);
+        String villageIdentifiers = request.getVillageIds().stream()
+                .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(v)))
+                .collect(Collectors.joining(Constants.COMMA));
+        String url = String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
+                villageIdentifiers, request.getLimit(), request.getSkip());
+        url = appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {
             return List.of();
@@ -4567,6 +4562,18 @@ public class PatientServiceImpl implements PatientService {
         List<Encounter> encounters = new ArrayList<>();
         classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
         return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
+    }
+
+    private String appendSyncTimeFilters(String url, Date lastSyncTime, Date currentSyncTime) {
+        if (Objects.nonNull(lastSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND,
+                    String.format(Constants.LAST_SYNC_QUERY_PARAMS, lastSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(currentSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND,
+                    String.format(Constants.CURRENT_SYNC_QUERY_PARAMS, currentSyncTime.toInstant().toString()));
+        }
+        return url;
     }
 
     private void classifyBundleEntries(Bundle bundle, List<Encounter> encounters,

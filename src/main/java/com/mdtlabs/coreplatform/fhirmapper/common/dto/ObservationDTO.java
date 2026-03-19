@@ -62,6 +62,12 @@ public class ObservationDTO {
 
     EncounterDetailsDTO encounter;
 
+    private List<BpLogDetailsDTO> bpLogDetailsDTO;
+
+    private BpLogDTO bpLog;
+
+    private GlucoseLogDTO glucoseLog;
+
 }
 
 

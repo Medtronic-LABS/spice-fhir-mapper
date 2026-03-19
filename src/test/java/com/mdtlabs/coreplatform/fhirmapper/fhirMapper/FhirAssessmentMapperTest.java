@@ -51,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
@@ -376,6 +377,11 @@ class FhirAssessmentMapperTest {
         fhirAssessmentMapper.createValueObservation(observationDTO, new Bundle());
 
         observationDTO.setType(Constants.BP);
+        com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO bpLogDTO = new com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO();
+        bpLogDTO.setAvgSystolic(120d);
+        bpLogDTO.setAvgDiastolic(80d);
+        bpLogDTO.setAvgPulse(70);
+        observationDTO.setBpLog(bpLogDTO);
         fhirAssessmentMapper.createValueObservation(observationDTO, new Bundle());
         TestDataProvider.cleanUp();
     }
@@ -828,7 +834,9 @@ class FhirAssessmentMapperTest {
         when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
-        fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, sys, dis, pulse);
+        FhirAssessmentMapper spyMapper = org.mockito.Mockito.spy(fhirAssessmentMapper);
+        doReturn(Boolean.TRUE).when(spyMapper).createValueObservation(any(), any());
+        spyMapper.createVitalObservation(bundle, encounterDetailsDTO, sys, dis, pulse);
     }
 
     @Test

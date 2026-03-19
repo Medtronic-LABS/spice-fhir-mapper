@@ -245,6 +245,14 @@ public interface PatientService {
     public Bundle getPatientDetailsByPatientReference(String id, Boolean showActive);
 
     /**
+     * Get Patient details by business patient-id identifier value.
+     *
+     * @param id patient-id identifier value
+     * @return Bundle Object
+     */
+    Bundle getPatientDetailsByPatientId(String id);
+
+    /**
      * Get Patient pregnancy status by Patient FHIR id
      *
      * @param requestDTO Request DTO

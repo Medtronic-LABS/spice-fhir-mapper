@@ -1583,10 +1583,16 @@ public class PatientServiceImpl implements PatientService {
      */
     public void setPatientReferenceInEncounterDetails(EncounterDetailsDTO encounterDetails, Bundle bundle) {
         if (Objects.isNull(encounterDetails.getPatientReference()) || Objects.isNull(encounterDetails.getMemberId())) {
-            Map<String, String> patientRefDetails = createPatient(encounterDetails.getPatientId(),
+            if (Boolean.TRUE.equals(encounterDetails.getIsPatientCreationNeeded())) {
+                Map<String, String> patientRefDetails = createPatient(encounterDetails.getPatientId(),
                     bundle, encounterDetails.getProvenance());
-            encounterDetails.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
-            encounterDetails.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
+                encounterDetails.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
+                encounterDetails.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
+            } else {
+                HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(encounterDetails.getPatientId());
+                encounterDetails.setMemberId(householdMemberDTO.getId());
+            }
+            
         } else {
             encounterDetails.setPatientReference(StringUtil.concatString(String.valueOf(ResourceType.Patient),
                     Constants.FORWARD_SLASH,
@@ -4648,3 +4654,4 @@ public class PatientServiceImpl implements PatientService {
     }
 
 }
+

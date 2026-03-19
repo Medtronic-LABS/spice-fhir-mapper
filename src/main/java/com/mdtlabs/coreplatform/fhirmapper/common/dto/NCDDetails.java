@@ -20,4 +20,6 @@ public class NCDDetails {
     private Boolean isFamilyDHDiagnosed;
     private Boolean isSmoker;
     private Boolean isAlcoholic;
+    private BpLogDetailsDTO bpLogDetailsDTO;
+    private GlucoseLogDTO glucoseLogDTO;
 }

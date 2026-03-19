@@ -12,6 +12,7 @@ import java.util.List;
  */
 @Data
 public class GlucoseLogDTO implements Cloneable {
+    
     private String createdBy;
 
     private String updatedBy;
@@ -59,6 +60,8 @@ public class GlucoseLogDTO implements Cloneable {
     private BioMetricsDTO bioMetricsDTO;
 
     private BioDataDTO bioDataDTO;
+
+    private Double glucose;
 
     @Override
     public GlucoseLogDTO clone() {

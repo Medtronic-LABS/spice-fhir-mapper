@@ -64,6 +64,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ICCM = "ICCM";
     public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
     public static final String RMNCH = "RMNCH";
+    public static final String EYE_CARE = "EYE_CARE";
     public static final String ANC = "ANC";
     public static final String PNC = "PNC";
     public static final String PNC_MOTHER = "PNC_MOTHER";
@@ -386,6 +387,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String RESTLESS_OR_IRRITABLE = "restlessOrIrritable";
     public static final String SUNKEN_EYES = "sunkenEyes";
     public static final String SKIN_PINCH = "skinPinch";
+    public static final String EYE_TEST_OUTCOME = "eyeTestOutcome";
     public static final String POSITIVE_VIROLOGICAL_TEST_INFANT = "hasPositiveVirologicalTestForInfant";
     public static final String IS_MOTHER_POSITIVE_AND_CHILD_NEGATIVE = "isMotherPositiveAndChildNegative";
     public static final String POSITIVE_ANTIBODY_FOR_INFANT = "hasPositiveAntibodyTestForInfant";
@@ -486,6 +488,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OBSTETRIC_EXAMINATION = "obstetricExaminations";
     public static final String PREGNANCY_HISTORY = "pregnancyHistory";
     public static final String BP = "bp";
+    public static final String BG = "bg";
     public static final String FETAL_HEART_RATE = "fetalHeartRate";
     public static final String DOES_MOTHER_HAVE_A_DELIVERY_KIT = "doesMotherHaveADeliveryKit";
 
@@ -683,9 +686,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PNC_VISIT_NUMBER = "pncVisitNumber";
     public static final String CHILDHOOD_VISIT_NUMBER = "childhoodVisitNumber";
     public static final String NEONATE_DEATH_RECORDED_BY_PHU = "isNeonateDeathRecordedByPHU";
+    public static final String COMPLIANCE = "compliance";
+    public static final String CVD_RISK_LEVEL = "cvdRiskLevel";
+    public static final String CVD_RISK_SCORE = "cvdRiskScore";
     public static final List<String> OBSERVATION_INTEGER_FIELDS = List.of(ANC_VISIT_NUMBER, PNC_VISIT_NUMBER,
             CHILDHOOD_VISIT_NUMBER, NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW,
-            PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE, ANC_REG_NUMBER);
+            PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE, ANC_REG_NUMBER, CVD_RISK_SCORE);
     public static final List<String> OBSERVATION_DATE_FIELDS = List.of(LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE
             , DATE_OF_DELIVERY, PNC_CREATED_DATE, EMTCT_ENROLL_DATE, HIV_CONFIRMED_DATE, AGE_OF_LAST_CHILD);
     public static final List<String> OBSERVATION_BOOLEAN_FIELDS = List.of(NEONATE_DEATH_RECORDED_BY_PHU,TB_IMR_STATUS,IS_HIV_TESTED_POSITIVE);
@@ -693,7 +699,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             PATIENT_TYPE,TB_PRESUMPTIVE_NO, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
             ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS,
             GRAVIDA, PARITY, PREVIOUS_PREGNANCY_COMPLICATIONS, PREGNANT_WOMAN_EXISTING_ILLNESS, PREGNANT_WOMAN_ON_TREATMENT,
-            HIGH_RISK_PREGNANT_WOMAN, GAPS_IN_ANC, TYPE_OF_ABORTION);
+            HIGH_RISK_PREGNANT_WOMAN, GAPS_IN_ANC, TYPE_OF_ABORTION, COMPLIANCE, CVD_RISK_LEVEL);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
     public static final List<String> ENTRY_POINT_LIST = List.of(HIV_ENTRY_POINT, EMTCT_HIV_ENTRY_POINT);

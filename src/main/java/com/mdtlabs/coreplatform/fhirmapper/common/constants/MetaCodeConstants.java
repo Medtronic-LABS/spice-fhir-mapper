@@ -19,8 +19,10 @@ public class MetaCodeConstants {
     public static final String SYSTOLIC_BLOOD_PRESSURE = "Systolic Blood Pressure";
     public static final String DIASTOLIC_BLOOD_PRESSURE_KEY = "diastolicBloodPressure";
     public static final String SYSTOLIC_BLOOD_PRESSURE_KEY = "systolicBloodPressure";
+    public static final String PULSE_BLOOD_PRESSURE_KEY = "pulseBloodPressure";
     public static final String AVERAGE_DIASTOLIC_BLOOD_PRESSURE = "averageDiastolicBloodPressure";
     public static final String AVERAGE_SYSTOLIC_BLOOD_PRESSURE = "averageSystolicBloodPressure";
+    public static final String AVERAGE_PULSE_BLOOD_PRESSURE = "averagePulseBloodPressure";
     public static final String SUICIDAL_SCREENER = "Suicide Screener";
     public static final String SUBSTANCE_ABUSE = "Substance Abuse";
     public static final String MENTAL_HEALTH_DETAILS = "Mental Health Details";

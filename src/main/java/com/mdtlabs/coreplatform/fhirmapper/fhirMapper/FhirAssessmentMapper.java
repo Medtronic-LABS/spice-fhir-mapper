@@ -85,6 +85,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.MaritalStatusMapper;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+
 import io.micrometer.common.util.StringUtils;
 
 /**
@@ -1876,6 +1882,8 @@ public class FhirAssessmentMapper {
             observation.setValue(new Quantity(observationDto.getWeight()));
         } else if (Constants.BP.equals(observationDto.getType())) {
             setBpValues(observationDto, observation);
+        } else if (Constants.BG.equals(observationDto.getType())) {
+            setBgValues(observationDto, observation);
         } else if (Constants.OBSERVATION_DATE_FIELDS.contains(observationDto.getType())) {
             observation.getValueDateTimeType().setValue(observationDto.getDateValue());
         } else if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationDto.getType())) {
@@ -1905,6 +1913,85 @@ public class FhirAssessmentMapper {
      */
     private void setValueCodeableConceptFromStringList(Observation observation, List<String> list) {
         observation.setValue(codeableConceptFromStringList(list));
+    }
+
+    /**
+     * Set Blood Glucose values to the observation
+     *
+     * @param observationDTO Observation Details
+     * @param observation    observation
+     */
+    private void setBgValues(ObservationDTO observationDTO, Observation observation) {
+        GlucoseLogDTO glucoseLogDTO = observationDTO.getGlucoseLog();
+        observation.setStatus(Observation.ObservationStatus.FINAL);
+        DateTimeType effectiveDateTime;
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(
+                Constants.OBSERVATION_BLOOD_GLUCOSE);
+                observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE_KEY));
+        Quantity glucoseQuantity = new Quantity();
+        if (Objects.nonNull(glucoseLogDTO.getGlucoseValue())) {
+            glucoseQuantity.setValue(glucoseLogDTO.getGlucoseValue());
+            glucoseQuantity.setUnit(glucoseLogDTO.getGlucoseUnit());
+        }
+        observation.setValue(glucoseQuantity);
+        setHba1cComponent(glucoseLogDTO, observation);
+        setGlucoseTypeObservation(glucoseLogDTO, observation);
+        if (Objects.nonNull(glucoseLogDTO.getGlucoseDateTime())) {
+            effectiveDateTime = new DateTimeType(glucoseLogDTO.getGlucoseDateTime());
+        } else {
+            effectiveDateTime = new DateTimeType(new Date());
+        }
+        observation.setEffective(effectiveDateTime);
+
+        if (Objects.nonNull(glucoseLogDTO.getLastMealTime())) {
+            Observation.ObservationComponentComponent lastMealTimeObservation =
+                    new Observation.ObservationComponentComponent();
+            DateTimeType lastMealTime = new DateTimeType(glucoseLogDTO.getLastMealTime());
+
+            lastMealTimeObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.LAST_MEAL_TIME_KEY));
+            lastMealTimeObservation.setValue(lastMealTime);
+            observation.addComponent(lastMealTimeObservation);
+        }
+
+    }
+
+     /**
+     * <p>
+     *     Used to set the glucose type component to glucose observation
+     * <p/>
+     *
+     * @param glucoseLogDTO - Patient glucose log details
+     * @param observation - Patient glucose log observation
+     */
+     private void setGlucoseTypeObservation(GlucoseLogDTO glucoseLogDTO, Observation observation) {
+        if (Objects.nonNull(glucoseLogDTO.getGlucoseType())) {
+            Observation.ObservationComponentComponent glucoseTypeComponent
+                    = new Observation.ObservationComponentComponent();
+            glucoseTypeComponent.setCode(fhirUtils.setCodes(glucoseLogDTO.getGlucoseType()));
+            glucoseTypeComponent.getCode().setText(glucoseLogDTO.getGlucoseType());
+            observation.addComponent(glucoseTypeComponent);
+        }
+    }
+
+    /**
+     * <p>
+     *     Used to set the hba1c component to glucose observation
+     * <p/>
+     *
+     * @param glucoseLogDTO - Patient glucose log details
+     * @param observation - Patient glucose log observation
+     */
+    private void setHba1cComponent(GlucoseLogDTO glucoseLogDTO, Observation observation) {
+        if (Objects.nonNull(glucoseLogDTO.getHba1c())) {
+            Observation.ObservationComponentComponent hba1cObservation
+                    = new Observation.ObservationComponentComponent();
+            hba1cObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.HBA1c));
+            Quantity hba1cValue = new Quantity();
+            hba1cValue.setValue(glucoseLogDTO.getHba1c());
+            hba1cValue.setUnit(glucoseLogDTO.getHba1cUnit());
+            hba1cObservation.setValue(hba1cValue);
+            observation.addComponent(hba1cObservation);
+        }
     }
 
     /**
@@ -1993,11 +2080,69 @@ public class FhirAssessmentMapper {
      * @param observation    observation
      */
     private void setBpValues(ObservationDTO observationDTO, Observation observation) {
-        List<Observation.ObservationComponentComponent> components = new ArrayList<>();
-        createObservationComponent(observationDTO.getSystolic(), Constants.SYSTOLIC, components, Constants.MMHG);
-        createObservationComponent(observationDTO.getDiastolic(), Constants.DIASTOLIC, components, Constants.MMHG);
-        createObservationComponent(observationDTO.getPulse(), Constants.PULSE, components, Constants.BPM);
-        observation.setComponent(components);
+        BpLogDTO bpLogDTO = observationDTO.getBpLog();
+        observation.setStatus(Observation.ObservationStatus.FINAL);
+        observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_PRESSURE_KEY));
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_BLOOD_PRESSURE);
+        
+        if (Objects.nonNull(bpLogDTO.getAvgSystolic())) {
+            Observation.ObservationComponentComponent systolicComponent = new Observation.ObservationComponentComponent();
+            systolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE_KEY));
+            systolicComponent.getCode().setText(MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE);
+            systolicComponent.setValue(new Quantity().setValue(bpLogDTO.getAvgSystolic()).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                    .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
+            observation.addComponent(systolicComponent);
+        }
+        if (Objects.nonNull(bpLogDTO.getAvgDiastolic())) {
+            Observation.ObservationComponentComponent diastolicComponent = new Observation.ObservationComponentComponent();
+            diastolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE_KEY));
+            diastolicComponent.getCode().setText(MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE);
+            diastolicComponent.setValue(new Quantity().setValue(bpLogDTO.getAvgDiastolic()).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                    .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
+            observation.addComponent(diastolicComponent);
+        }
+        if (Objects.nonNull(bpLogDTO.getBpLogDetails())
+                && !bpLogDTO.getBpLogDetails().isEmpty()) {
+            setBpLogDetails(observation, bpLogDTO.getBpLogDetails());
+        }
+    }
+
+    /**
+     * Set blood pressure details to FHIR observation entity using bp log details.
+     *
+     * @param observation   The FHIR Observation entity.
+     * @param bpLogDTO      The blood pressure log details.
+     *
+     */
+    private void setBpLogDetails(Observation observation, List<BpLogDetailsDTO> bpLogDetails) {
+        int index = 1;
+
+        for (BpLogDetailsDTO bpLogDetailsDTO: bpLogDetails) {
+            Observation.ObservationComponentComponent systolicComponent = new Observation.ObservationComponentComponent();
+            systolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE_KEY));
+            systolicComponent.getCode().setText(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + " " + index);
+            systolicComponent.setValue(new Quantity().setValue(Double.parseDouble(bpLogDetailsDTO.getSystolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                    .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
+            observation.addComponent(systolicComponent);
+
+            Observation.ObservationComponentComponent diastolicComponent = new Observation.ObservationComponentComponent();
+            diastolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE_KEY));
+            diastolicComponent.getCode().setText(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + " " + index);
+            diastolicComponent.setValue(new Quantity().setValue(Double.parseDouble(bpLogDetailsDTO.getDiastolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                    .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
+            observation.addComponent(diastolicComponent);
+            
+            if (!Objects.isNull(bpLogDetailsDTO.getPulse())) {
+                Observation.ObservationComponentComponent pulseComponent = new Observation.ObservationComponentComponent();
+                pulseComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.PULSE_KEY));
+                pulseComponent.getCode().setText(MetaCodeConstants.PULSE + " " + index);
+                pulseComponent.setValue(new Quantity().setValue(Double.parseDouble(bpLogDetailsDTO.getPulse())).setUnit(FhirConstants.PULSE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                        .setCode(FhirConstants.PULSE_UNIT));
+                observation.addComponent(pulseComponent);
+            }
+            index ++;
+        }
     }
 
     /**
@@ -2136,7 +2281,7 @@ public class FhirAssessmentMapper {
      * @param patient             patientId
      */
     public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
-                                       String entryPoint, String otherEntryPoint,String patient) {
+                                       String entryPoint, String otherEntryPoint, String patient) {
         if (!Objects.isNull(entryPoint)) {
             ObservationDTO observationDTO = new ObservationDTO();
             observationDTO.setPatientReference(patient);
@@ -2147,6 +2292,7 @@ public class FhirAssessmentMapper {
             createValueObservation(observationDTO, bundle);
         }
     }
+
     /**
      * Create Vital Observation For patient
      *
@@ -2166,6 +2312,39 @@ public class FhirAssessmentMapper {
             observationDTO.setWeight(value);
             observationDTO.setHeight(value);
             observationDTO.setBmi(value);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
+
+    /**
+     * Create Vital Observation For patient
+     *
+     * @param bundle              Bundle
+     * @param encounterDetailsDTO encounterDetails
+     * @param type                vital type
+     * @param value               vital value
+     * @param patient             patientId
+     */
+    public void createBPVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       BpLogDTO value, String patient) {
+        if (!Objects.isNull(value)) {   
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setBpLog(value);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
+
+    public void createBGVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       GlucoseLogDTO value, String patient) {
+        if (!Objects.isNull(value)) {   
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setGlucoseLog(value);
             createValueObservation(observationDTO, bundle);
         }
     }

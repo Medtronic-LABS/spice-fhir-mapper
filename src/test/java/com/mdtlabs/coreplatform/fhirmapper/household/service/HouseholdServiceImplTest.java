@@ -112,7 +112,7 @@ public class HouseholdServiceImplTest {
         HouseholdMemberDTO householdMember = new HouseholdMemberDTO();
         householdMember.setId(TestConstants.STRING_THREE);
         householdMember.setProvenance(TestDataProvider.getProvenance());
-        householdMember.setVillageId(TestConstants.TWO_STR);
+        householdMember.setVillageId(TestConstants.TWO);
         householdMember.setId(TestConstants.TWO_STR);
 
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
@@ -123,7 +123,7 @@ public class HouseholdServiceImplTest {
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
-        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.LONG_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
         householdMemberDTO.setId(TestConstants.STRING_THREE);
         householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
@@ -321,7 +321,7 @@ public class HouseholdServiceImplTest {
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
-        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.LONG_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
         householdMemberDTO.setId(TestConstants.STRING_THREE);
         householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
@@ -424,7 +424,7 @@ public class HouseholdServiceImplTest {
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
-        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.LONG_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
         householdMemberDTO.setId(TestConstants.STRING_THREE);
         householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
@@ -533,7 +533,7 @@ public class HouseholdServiceImplTest {
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
-        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.LONG_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
         householdMemberDTO.setId(TestConstants.STRING_THREE);
         householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
@@ -621,7 +621,7 @@ public class HouseholdServiceImplTest {
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setPhoneNumber(TestConstants.PHONE_NUMBER);
         householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
-        householdMemberDTO.setVillageId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(TestConstants.LONG_THREE);
         householdMemberDTO.setHouseholdId(TestConstants.STRING_THREE);
         householdMemberDTO.setId(TestConstants.STRING_THREE);
 

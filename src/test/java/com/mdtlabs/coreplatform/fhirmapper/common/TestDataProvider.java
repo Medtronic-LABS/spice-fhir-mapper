@@ -656,7 +656,7 @@ public class TestDataProvider {
         householdMemberDTO.setPatientId(TestConstants.PATIENT_ID);
         householdMemberDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
         householdMemberDTO.setVillage(TestConstants.VILLAGE);
-        householdMemberDTO.setVillageId(TestConstants.VILLAGE_ID);
+        householdMemberDTO.setVillageId(TestConstants.ONE);
         householdMemberDTO.setHouseholdId(TestConstants.PATIENT_ID);
         householdMemberDTO.setIdType(FhirConstants.NATIONAL_ID);
         householdMemberDTO.setNationalId(TestConstants.NATIONAL_ID);

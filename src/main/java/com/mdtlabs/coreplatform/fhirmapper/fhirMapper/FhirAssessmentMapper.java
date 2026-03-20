@@ -89,8 +89,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-
 import io.micrometer.common.util.StringUtils;
 
 /**
@@ -162,17 +160,17 @@ public class FhirAssessmentMapper {
             patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
                     .setValue(householdMemberDTO.getPatientId());
             patient.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                    .setValue(householdMemberDTO.getSubVillageId());
+                    .setValue(householdMemberDTO.getSubVillageId() != null ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
             patient.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
-                    .setValue(householdMemberDTO.getVillageId());
+                    .setValue(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
         } else {
             patient.getIdentifier().forEach(identifier -> {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
                     identifier.setValue(householdMemberDTO.getPatientId());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                    identifier.setValue(householdMemberDTO.getSubVillageId());
+                    identifier.setValue(householdMemberDTO.getSubVillageId() != null ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
-                    identifier.setValue(householdMemberDTO.getVillageId());
+                    identifier.setValue(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
                 }
             });
         }

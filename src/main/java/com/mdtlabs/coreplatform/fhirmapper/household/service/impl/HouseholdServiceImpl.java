@@ -21,7 +21,6 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -33,6 +32,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityReq
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -61,20 +61,26 @@ public class HouseholdServiceImpl implements HouseholdService {
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    @Autowired
-    private AdminServiceApiInterface adminServiceApiInterface;
+    private final AdminServiceApiInterface adminServiceApiInterface;
+    private final SpiceServiceApiInterface spiceServiceApiInterface;
+    private final FhirMapper fhirMapper;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
+    private final FhirUtils fhirUtils;
+    private final RestApiUtil restApiUtil;
 
-    @Autowired
-    private FhirMapper fhirMapper;
-
-    @Autowired
-    private FhirAssessmentMapper fhirAssessmentMapper;
-
-    @Autowired
-    private FhirUtils fhirUtils;
-
-    @Autowired
-    private RestApiUtil restApiUtil;
+    public HouseholdServiceImpl(AdminServiceApiInterface adminServiceApiInterface,
+            SpiceServiceApiInterface spiceServiceApiInterface,
+            FhirMapper fhirMapper,
+            FhirAssessmentMapper fhirAssessmentMapper,
+            FhirUtils fhirUtils,
+            RestApiUtil restApiUtil) {
+        this.adminServiceApiInterface = adminServiceApiInterface;
+        this.spiceServiceApiInterface = spiceServiceApiInterface;
+        this.fhirMapper = fhirMapper;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+    }
 
     @Override
     public HouseholdDTO createHousehold(HouseholdDTO householdDTO) {
@@ -207,6 +213,10 @@ public class HouseholdServiceImpl implements HouseholdService {
         }
         householdMemberDTO.setId(getIdFromFhirResponse(responseEntity.getBody(),
                 String.valueOf(ResourceType.RelatedPerson)));
+        if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
+            spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(),
+                    CommonUtil.getClient(), householdMemberDTO);
+        }
         return householdMemberDTO;
     }
 
@@ -219,12 +229,12 @@ public class HouseholdServiceImpl implements HouseholdService {
         RequestDTO healthFacilityRequest = new RequestDTO();
         healthFacilityRequest.setFhirId(householdMemberDTO.getProvenance().getOrganizationId());
         RequestDTO sequenceRequest = new RequestDTO();
-        sequenceRequest.setVillageId(householdMemberDTO.getVillageId());
+        sequenceRequest.setVillageId(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
         HealthFacilityRequestDTO healthFacilityDTO =
                 adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
                         CommonUtil.getClient(), healthFacilityRequest);
         householdMemberDTO.setPatientId(generatePatientId(Integer.parseInt(healthFacilityDTO.getChiefdom().getCode()),
-                Integer.parseInt(householdMemberDTO.getVillageId()),
+                householdMemberDTO.getVillageId().intValue(),
                 householdMemberDTO.getProvenance().getSpiceUserId()));
     }
 

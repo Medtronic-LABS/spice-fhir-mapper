@@ -33,7 +33,7 @@ public class HouseholdMemberDTO {
 
     private String village;
 
-    private String villageId;
+    private Long villageId;
 
     /** Relationship to household head (e.g. head, son, daughter). Used for FHIR RelatedPerson.relationship. */
     private String relationship;
@@ -73,6 +73,7 @@ public class HouseholdMemberDTO {
     /** Whether this member is the household head. Stored in FHIR RelatedPerson identifier. */
     private Boolean isHouseholdHead;
 
+    private Long subVillageId;
     /** Disability status: "present" or "absent". Stored in FHIR RelatedPerson extension. */
     private String disability;
 
@@ -84,10 +85,24 @@ public class HouseholdMemberDTO {
     /** Local/offline guardian id when household not yet synced; resolved to guardianFhirId in batch sync. */
     private Long guardianId;
 
-    //to add
-     private String subVillageId;
 
-     //to add
     private String subVillage;
+
+
+    /** Shasthya Shebika worker ID linked to this member. Stored in FHIR RelatedPerson identifier. */
+    private Long shasthyaShebikaId;
+
+    /** Original creation timestamp (epoch ms) from the mobile client. Stored in FHIR RelatedPerson identifier. */
+    private Long createdAt;
+
+    /** Last update timestamp (epoch ms) from the mobile client. Stored in FHIR RelatedPerson identifier. */
+    private Long updatedAt;
+
+    /**
+     * External household reference ID (from the originating system).
+     * Null for external members who are not yet linked to any household.
+     */
+    private String householdReferenceId;
+
 }
 

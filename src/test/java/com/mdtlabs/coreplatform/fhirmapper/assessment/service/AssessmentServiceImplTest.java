@@ -744,7 +744,6 @@ public class AssessmentServiceImplTest {
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
 
         Observation observation = new Observation();
-        List<Observation.ObservationComponentComponent> componentComponents = new ArrayList<>();
         Map<String, Double> weightResponse = Map.of(Constants.WEIGHT, TestConstants.ONE_DOUBLE);
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);

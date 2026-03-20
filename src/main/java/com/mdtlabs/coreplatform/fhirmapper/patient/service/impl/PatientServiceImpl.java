@@ -389,7 +389,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setPhoneNumber(householdMemberDTO.getPhoneNumber());
             patientDetailsDTO.setGender(householdMemberDTO.getGender().toLowerCase());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
-            patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
+            patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
             patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
         } else {
             PatientDTO patientDTO = new PatientDTO();
@@ -414,7 +414,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setId(patientDTO.getId());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(patientDTO.getIsPregnant());
-            patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId());
+            patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
             patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
             requestDTO.setPatientReference(patientDTO.getId());
             requestDTO.setType(null);
@@ -1836,13 +1836,7 @@ public class PatientServiceImpl implements PatientService {
         String observationCode = observation.getCode().getText();
         switch (observationCode) {
             case Constants.ANC_VISIT_NUMBER -> applyAncVisitNumberObservation(observation, pregnancyInfo);
-            case Constants.WEIGHT -> {
-                if (observation.hasValueQuantity() && observation.getValueQuantity().hasValue()) {
-                    double value = observation.getValueQuantity().getValue().doubleValue();
-                    pregnancyInfo.setWeight(value);
-                    pregnancyInfo.setAncWeight(value);
-                }
-            }
+            case Constants.WEIGHT -> applyWeightObservation(observation, pregnancyInfo);
             case Constants.LAST_MENSTRUAL_PERIOD ->
                     pregnancyInfo.setLastMenstrualPeriod(observation.getValueDateTimeType().getValue());
             case Constants.ESTIMATED_DELIVERY_DATE ->
@@ -1888,6 +1882,14 @@ public class PatientServiceImpl implements PatientService {
             case Constants.NEONATE_HOUSEHOLD_MEMBER_LOCAL_ID ->
                     applyNeonateHouseholdMemberLocalIdObservation(observation, pregnancyInfo);
             default -> { /* Ignore unknown observation types not mapped to PregnancyInfo */ }
+        }
+    }
+
+    private void applyWeightObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        if (observation.hasValueQuantity() && observation.getValueQuantity().hasValue()) {
+            double value = observation.getValueQuantity().getValue().doubleValue();
+            pregnancyInfo.setWeight(value);
+            pregnancyInfo.setAncWeight(value);
         }
     }
 

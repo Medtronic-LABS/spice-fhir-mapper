@@ -221,9 +221,17 @@ public class FhirMapper {
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
                     .setValue(member.getPatientId());
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                    .setValue(member.getSubVillageId());
+                    .setValue(member.getSubVillageId() != null ? String.valueOf(member.getSubVillageId()) : null);
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
-                    .setValue(member.getVillageId());
+                    .setValue(member.getVillageId() != null ? String.valueOf(member.getVillageId()) : null);
+            if (StringUtils.isNotBlank(member.getVillage())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL)
+                        .setValue(member.getVillage());
+            }
+            if (StringUtils.isNotBlank(member.getHouseholdReferenceId())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL)
+                        .setValue(member.getHouseholdReferenceId());
+            }
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)
                     .setValue(String.valueOf(new Date().getTime()));
             if (Boolean.TRUE.equals(member.getIsChild())
@@ -243,6 +251,26 @@ public class FhirMapper {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)
                         .setValue(String.valueOf(member.getIsHouseholdHead()));
             }
+            if (StringUtils.isNotBlank(member.getMaritalStatus())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL)
+                        .setValue(member.getMaritalStatus());
+            }
+            if (StringUtils.isNotBlank(member.getDisability())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DISABILITY_SYSTEM_URL)
+                        .setValue(member.getDisability());
+            }
+            if (member.getShasthyaShebikaId() != null) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)
+                        .setValue(String.valueOf(member.getShasthyaShebikaId()));
+            }
+            if (member.getCreatedAt() != null) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)
+                        .setValue(String.valueOf(member.getCreatedAt()));
+            }
+            if (member.getUpdatedAt() != null) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL)
+                        .setValue(String.valueOf(member.getUpdatedAt()));
+            }
         } else {
             if (!relatedPerson.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL))) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL).setValue(String.valueOf(new Date().getTime()));
@@ -255,8 +283,21 @@ public class FhirMapper {
             });
             setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, member.getIdType());
             setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, member.getNationalId());
+            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL, member.getVillage());
+            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL, member.getHouseholdReferenceId());
             if (member.getIsHouseholdHead() != null) {
                 setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL, String.valueOf(member.getIsHouseholdHead()));
+            }
+            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL, member.getMaritalStatus());
+            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.DISABILITY_SYSTEM_URL, member.getDisability());
+            if (member.getShasthyaShebikaId() != null) {
+                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL, String.valueOf(member.getShasthyaShebikaId()));
+            }
+            if (member.getCreatedAt() != null) {
+                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL, String.valueOf(member.getCreatedAt()));
+            }
+            if (member.getUpdatedAt() != null) {
+                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL, String.valueOf(member.getUpdatedAt()));
             }
         }
 
@@ -704,9 +745,21 @@ public class FhirMapper {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
                     householdMemberDTO.setPatientId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                    householdMemberDTO.setSubVillageId(identifier.getValue());
-                }  else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
-                    householdMemberDTO.setVillageId(identifier.getValue());
+                    try {
+                        householdMemberDTO.setSubVillageId(Long.parseLong(identifier.getValue()));
+                    } catch (NumberFormatException ignored) {
+                        // Non-numeric identifier value; leave subVillageId unset
+                    }
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
+                    try {
+                        householdMemberDTO.setVillageId(Long.parseLong(identifier.getValue()));
+                    } catch (NumberFormatException ignored) {
+                        // Non-numeric identifier value; leave villageId unset
+                    }
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL)) {
+                    householdMemberDTO.setVillage(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL)) {
+                    householdMemberDTO.setHouseholdReferenceId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
                     householdMemberDTO.setHouseholdId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
@@ -719,6 +772,28 @@ public class FhirMapper {
                     householdMemberDTO.setNationalId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)) {
                     householdMemberDTO.setIsHouseholdHead(Boolean.parseBoolean(identifier.getValue()));
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL)) {
+                    householdMemberDTO.setMaritalStatus(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.DISABILITY_SYSTEM_URL)) {
+                    householdMemberDTO.setDisability(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)) {
+                    try {
+                        householdMemberDTO.setShasthyaShebikaId(Long.parseLong(identifier.getValue()));
+                    } catch (NumberFormatException ignored) {
+                        // Non-numeric identifier value; leave shasthyaShebikaId unset
+                    }
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)) {
+                    try {
+                        householdMemberDTO.setCreatedAt(Long.parseLong(identifier.getValue()));
+                    } catch (NumberFormatException ignored) {
+                        // Non-numeric identifier value; leave createdAt unset
+                    }
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL)) {
+                    try {
+                        householdMemberDTO.setUpdatedAt(Long.parseLong(identifier.getValue()));
+                    } catch (NumberFormatException ignored) {
+                        // Non-numeric identifier value; leave updatedAt unset
+                    }
                 }
             });
         }

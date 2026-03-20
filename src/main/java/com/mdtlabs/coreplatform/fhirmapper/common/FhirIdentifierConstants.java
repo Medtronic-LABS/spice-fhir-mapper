@@ -134,4 +134,14 @@ public class FhirIdentifierConstants {
     public static final String TYPE_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "type");
 
     public static final String TB_RECOVERED_INVESTIGATION_URL = StringUtil.concatString(BASE_URL, "tb-investigation-status");
+
+    // External / household-member specific fields
+    public static final String MARITAL_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "marital-status");
+    public static final String DISABILITY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "disability");
+    public static final String VILLAGE_NAME_SYSTEM_URL = StringUtil.concatString(BASE_URL, "village-name");
+    public static final String HOUSEHOLD_REFERENCE_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-reference-id");
+    public static final String CREATED_AT_SYSTEM_URL = StringUtil.concatString(BASE_URL, "created-at");
+    public static final String UPDATED_AT_SYSTEM_URL = StringUtil.concatString(BASE_URL, "updated-at");
+    /** Shasthya Shebika ID stored on a RelatedPerson (member). Distinct from the household-level SHASTHYA_SHEBIKA_ID_SYSTEM_URL on Group. */
+    public static final String MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "member-shasthya-shebika-id");
 }

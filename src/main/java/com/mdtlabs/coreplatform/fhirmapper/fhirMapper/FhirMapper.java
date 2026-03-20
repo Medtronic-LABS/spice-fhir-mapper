@@ -96,6 +96,21 @@ public class FhirMapper {
     }
 
     /**
+     * Parses a Long value from a Group identifier, returning null if absent or not a valid number.
+     */
+    private Long parseLongIdentifier(Group group, String system) {
+        String value = getGroupIdentifierValue(group, system);
+        if (StringUtils.isNotBlank(value)) {
+            try {
+                return Long.parseLong(value);
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Updates an existing RelatedPerson identifier for the given system, or adds one if missing and value is present.
      */
     private void setOrAddRelatedPersonIdentifier(RelatedPerson relatedPerson, String system, String value) {
@@ -141,6 +156,10 @@ public class FhirMapper {
                     householdDTO.getMonthlyIncome() != null ? String.valueOf(householdDTO.getMonthlyIncome()) : null);
             addGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
                     householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
+            addGroupIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
+                    householdDTO.getCreatedAt() != null ? String.valueOf(householdDTO.getCreatedAt()) : null);
+            addGroupIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL,
+                    householdDTO.getUpdatedAt() != null ? String.valueOf(householdDTO.getUpdatedAt()) : null);
         } else {
             if (group.getIdentifier().stream().noneMatch(i -> FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL.equals(i.getSystem()))) {
                 addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
@@ -158,6 +177,10 @@ public class FhirMapper {
                     householdDTO.getMonthlyIncome() != null ? String.valueOf(householdDTO.getMonthlyIncome()) : null);
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
                     householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
+                    householdDTO.getCreatedAt() != null ? String.valueOf(householdDTO.getCreatedAt()) : null);
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL,
+                    householdDTO.getUpdatedAt() != null ? String.valueOf(householdDTO.getUpdatedAt()) : null);
         }
         return group;
     }
@@ -582,6 +605,8 @@ public class FhirMapper {
                 householdDTO.setOtherOccupation(identifier.getValue());
             }
         });
+        householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));
+        householdDTO.setUpdatedAt(parseLongIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
         householdDTO.setNoOfPeople(group.getQuantity());
         return householdDTO;
     }
@@ -913,14 +938,9 @@ public class FhirMapper {
                 // leave monthlyIncome null
             }
         }
-        String shasthyaShebikaIdValue = getGroupIdentifierValue(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL);
-        if (StringUtils.isNotBlank(shasthyaShebikaIdValue)) {
-            try {
-                householdDTO.setShasthyaShebikaId(Long.parseLong(shasthyaShebikaIdValue));
-            } catch (NumberFormatException ignored) {
-                // leave shasthyaShebikaId null
-            }
-        }
+        householdDTO.setShasthyaShebikaId(parseLongIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL));
+        householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));
+        householdDTO.setUpdatedAt(parseLongIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
     }
 
     /**

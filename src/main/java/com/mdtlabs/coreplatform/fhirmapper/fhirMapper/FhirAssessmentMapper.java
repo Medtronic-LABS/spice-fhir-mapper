@@ -91,6 +91,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import io.micrometer.common.util.StringUtils;
 
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
+
 /**
  * <p>
  * mapper file is utilized to convert requests into FHIR resources.
@@ -124,6 +126,18 @@ public class FhirAssessmentMapper {
      * @return FHIR Patient Object
      */
     public Patient setPatient(Patient patient, HouseholdMemberDTO householdMemberDTO, String userId) {
+        applyPatientDemographics(patient, householdMemberDTO);
+        ensureGeneralPractitionerReference(patient, userId);
+        ensurePatientSeeAlsoLink(patient, householdMemberDTO);
+        applyPatientIdentifiersFromHouseholdMember(patient, householdMemberDTO);
+        if (org.apache.commons.lang3.StringUtils.isNotBlank(householdMemberDTO.getMaritalStatus())) {
+            patient.setMaritalStatus(MaritalStatusMapper.toCodeableConcept(householdMemberDTO.getMaritalStatus()));
+        }
+        setPregnancyStatus(null, patient);
+        return patient;
+    }
+
+    private void applyPatientDemographics(Patient patient, HouseholdMemberDTO householdMemberDTO) {
         Address address = new Address();
         address.setCity(householdMemberDTO.getSubVillage());
         patient.setActive(Objects.isNull(householdMemberDTO.getIsActive()) || householdMemberDTO.getIsActive());
@@ -134,19 +148,20 @@ public class FhirAssessmentMapper {
         contactPoint.setValue(householdMemberDTO.getPhoneNumber());
         patient.setTelecom(List.of(contactPoint));
         patient.setAddress(List.of(address));
-
         patient.setGender(Enumerations.AdministrativeGender.fromCode(householdMemberDTO.getGender()));
         HumanName name = new HumanName();
         name.setText(householdMemberDTO.getName());
         patient.setName(List.of(name));
+    }
 
+    private void ensureGeneralPractitionerReference(Patient patient, String userId) {
         if (patient.getGeneralPractitioner().isEmpty()) {
-            //Created UserId
             patient.addGeneralPractitioner(new Reference(
-                    StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH,
-                            userId)));
+                    StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH, userId)));
         }
+    }
 
+    private void ensurePatientSeeAlsoLink(Patient patient, HouseholdMemberDTO householdMemberDTO) {
         if (patient.getLink().isEmpty()) {
             Patient.PatientLinkComponent patientLink = new Patient.PatientLinkComponent();
             patientLink.setOther(new Reference(
@@ -155,32 +170,33 @@ public class FhirAssessmentMapper {
             patientLink.setType(Patient.LinkType.SEEALSO);
             patient.addLink(patientLink);
         }
+    }
 
+    private void applyPatientIdentifiersFromHouseholdMember(Patient patient, HouseholdMemberDTO householdMemberDTO) {
         if (patient.getIdentifier().isEmpty()) {
-            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
-                    .setValue(householdMemberDTO.getPatientId());
-            patient.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                    .setValue(householdMemberDTO.getSubVillageId() != null ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
-            patient.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
-                    .setValue(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
+            addInitialPatientIdentifiers(patient, householdMemberDTO);
         } else {
-            patient.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
-                    identifier.setValue(householdMemberDTO.getPatientId());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                    identifier.setValue(householdMemberDTO.getSubVillageId() != null ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
-                    identifier.setValue(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
-                }
-            });
+            patient.getIdentifier().forEach(identifier -> mergePatientIdentifierFromHouseholdMember(identifier, householdMemberDTO));
         }
+    }
 
-        if (org.apache.commons.lang3.StringUtils.isNotBlank(householdMemberDTO.getMaritalStatus())) {
-            patient.setMaritalStatus(MaritalStatusMapper.toCodeableConcept(householdMemberDTO.getMaritalStatus()));
+    private void addInitialPatientIdentifiers(Patient patient, HouseholdMemberDTO householdMemberDTO) {
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
+                .setValue(householdMemberDTO.getPatientId());
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                .setValue(householdMemberDTO.getSubVillageId() != null ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
+                .setValue(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
+    }
+
+    private void mergePatientIdentifierFromHouseholdMember(Identifier identifier, HouseholdMemberDTO householdMemberDTO) {
+        if (FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+            identifier.setValue(householdMemberDTO.getPatientId());
+        } else if (FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem())) {
+            identifier.setValue(householdMemberDTO.getSubVillageId() != null ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
+        } else if (FhirIdentifierConstants.UNION_SYSTEM_URL.equals(identifier.getSystem())) {
+            identifier.setValue(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
         }
-
-        setPregnancyStatus(null, patient);
-        return patient;
     }
 
     /**
@@ -844,7 +860,29 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(encounterDetails.getDiagnosisType())) {
             setDiagnosis(encounter, encounterDetails.getPatientReference(), encounterDetails.getDiagnosisType());
         }
+        applyAssessmentCustomStatusExtensions(encounter, encounterDetails.getCustomStatus());
         return encounter;
+    }
+
+    /**
+     * Stores mobile clinical labels on Encounter as repeated extensions (same URL, valueString each).
+     * When {@code customStatus} is non-null, existing extensions with this URL are removed first.
+     * Empty list clears; null leaves existing extensions unchanged (backward compatible).
+     */
+    private void applyAssessmentCustomStatusExtensions(Encounter encounter, List<String> customStatus) {
+        if (customStatus == null) {
+            return;
+        }
+        encounter.getExtension().removeIf(
+                ext -> FhirIdentifierConstants.ASSESSMENT_CUSTOM_STATUS_EXTENSION_URL.equals(ext.getUrl()));
+        for (String label : customStatus) {
+            if (isNotBlank(label)) {
+                Extension ext = new Extension();
+                ext.setUrl(FhirIdentifierConstants.ASSESSMENT_CUSTOM_STATUS_EXTENSION_URL);
+                ext.setValue(new StringType(label.trim()));
+                encounter.addExtension(ext);
+            }
+        }
     }
 
     /**

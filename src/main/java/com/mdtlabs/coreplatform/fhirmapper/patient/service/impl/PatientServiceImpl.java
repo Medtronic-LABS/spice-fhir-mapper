@@ -34,6 +34,7 @@ import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
@@ -4613,12 +4614,10 @@ public class PatientServiceImpl implements PatientService {
                     ? encounter.getPeriod().getStart() : null);
             item.setServiceProvided(extractEncounterType(encounter));
             item.setEncounterId(encounterId);
+            item.setCustomStatus(extractAssessmentCustomStatus(encounter));
             applyReferralAndFollowUp(item, serviceRequests);
             boolean isLatest = Objects.nonNull(memberId) && seenMembers.add(memberId);
             item.setLatestVisit(isLatest);
-            if (isLatest) {
-                item.setCurrentStatus(new HashMap<>());
-            }
             history.add(item);
         }
         return history;
@@ -4642,6 +4641,18 @@ public class PatientServiceImpl implements PatientService {
                 .map(Identifier::getValue)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private List<String> extractAssessmentCustomStatus(Encounter encounter) {
+        if (!encounter.hasExtension()) {
+            return List.of();
+        }
+        return encounter.getExtension().stream()
+                .filter(ext -> FhirIdentifierConstants.ASSESSMENT_CUSTOM_STATUS_EXTENSION_URL.equals(ext.getUrl()))
+                .filter(ext -> ext.getValue() instanceof StringType)
+                .map(ext -> ((StringType) ext.getValue()).getValue())
+                .filter(StringUtils::isNotBlank)
+                .toList();
     }
 
     private void applyReferralAndFollowUp(AssessmentHistoryItemDTO item, List<ServiceRequest> serviceRequests) {

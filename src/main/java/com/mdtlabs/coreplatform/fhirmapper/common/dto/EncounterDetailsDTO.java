@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
+import java.util.List;
 
 import lombok.Data;
 
@@ -62,6 +63,9 @@ public class EncounterDetailsDTO {
 
     /** Pregnancy episode ID from mobile; groups ANC, PNC, PW Profile, Pregnancy Outcome for same pregnancy. */
     private String pregnancyEpisodeId;
-    
-    private Boolean isPatientCreationNeeded = true;    
+
+    /** Clinical labels from mobile (e.g. normal delivery, high risk); stored on Encounter as extensions. */
+    private List<String> customStatus;
+
+    private Boolean isPatientCreationNeeded = true;
 }

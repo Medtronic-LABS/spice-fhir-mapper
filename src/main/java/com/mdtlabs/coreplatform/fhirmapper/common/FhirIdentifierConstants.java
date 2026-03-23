@@ -69,6 +69,9 @@ public class FhirIdentifierConstants {
     public static final String MARITAL_STATUS_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/marital-status");
     public static final String DISABILITY_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/disability");
     public static final String GUARDIAN_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/guardian");
+    /** Repeated on Encounter: one extension per value; mobile clinical labels (e.g. normal delivery, high risk). */
+    public static final String ASSESSMENT_CUSTOM_STATUS_EXTENSION_URL =
+            StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/assessment-custom-status");
     public static final String GEOLOCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/geolocation";
 
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");

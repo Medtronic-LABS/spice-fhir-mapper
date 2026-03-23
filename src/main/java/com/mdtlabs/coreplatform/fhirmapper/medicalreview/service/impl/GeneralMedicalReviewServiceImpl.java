@@ -329,7 +329,9 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             if (summaryDTO.getPatientStatus().equalsIgnoreCase(Constants.ON_TREATMENT) && summaryDTO.isTbIMRCompleted()) {
                 String tbResult = patientService.checkTbPatient(summaryDTO.getPatientReference());
                 if (tbResult.equals(Constants.YES) && (Objects.isNull(summaryDTO.getPreviousTbStatus()) || summaryDTO.getPreviousTbStatus().equals(Constants.NO))) {
-                    patientService.enableContactTracing(summaryDTO.getHouseholdId(), summaryDTO.getMemberId(), bundle, summaryDTO.getProvenance());
+                    if (Objects.nonNull(summaryDTO.getHouseholdId())) {
+                        patientService.enableContactTracing(summaryDTO.getHouseholdId(), summaryDTO.getMemberId(), bundle, summaryDTO.getProvenance());
+                    }
                 } else if (tbResult.equals(Constants.NO) && (Objects.isNull(summaryDTO.getPreviousTbStatus()) || summaryDTO.getPreviousTbStatus().equals(Constants.YES))) {
                     patientService.updateTBContactTracingStatus(summaryDTO.getMemberId(), summaryDTO.getProvenance(), bundle, Constants.NA);
                 } else if (tbResult.equals(Constants.NO)) {

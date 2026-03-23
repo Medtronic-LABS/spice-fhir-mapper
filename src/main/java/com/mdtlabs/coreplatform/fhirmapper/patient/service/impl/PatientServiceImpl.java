@@ -1173,7 +1173,9 @@ public class PatientServiceImpl implements PatientService {
             if (referralTicketDTO.isTbIMRCompleted()) {
                 String tbResult = checkTbPatient(patientReference);
                 if (tbResult.equals(Constants.YES) && (Objects.isNull(referralTicketDTO.getPreviousTbStatus()) || referralTicketDTO.getPreviousTbStatus().equals(Constants.NO))) {
-                    enableContactTracing(referralTicketDTO.getHouseholdId(), referralTicketDTO.getMemberId(), bundle, referralTicketDTO.getProvenance());
+                    if (Objects.nonNull(referralTicketDTO.getHouseholdId())) {
+                        enableContactTracing(referralTicketDTO.getHouseholdId(), referralTicketDTO.getMemberId(), bundle, referralTicketDTO.getProvenance());
+                    }
                 } else if (tbResult.equals(Constants.NO) && (Objects.isNull(referralTicketDTO.getPreviousTbStatus()) || referralTicketDTO.getPreviousTbStatus().equals(Constants.YES))) {
                     updateTBContactTracingStatus(referralTicketDTO.getMemberId(), referralTicketDTO.getProvenance(), bundle, Constants.NA);
                 } else if (tbResult.equals(Constants.NO)) {

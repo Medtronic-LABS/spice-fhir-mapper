@@ -199,8 +199,9 @@ public class AssessmentServiceImpl implements AssessmentService {
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
             fhirUtils.initiateCodesMap();
             
-            //Create Patient Reference
-            if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())) {
+            //Create Patient Reference — also resolve for external members (householdId == null)
+            if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())
+                    || Objects.isNull(assessmentDTO.getEncounter().getHouseholdId())) {
                 patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
             }
             assessmentDTO.getEncounter().setType(Constants.ASSESSMENT);

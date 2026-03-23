@@ -808,9 +808,9 @@ public class FhirAssessmentMapper {
         encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, encounterDetails.getProvenance().getOrganizationId())));
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-        if (!Objects.isNull(encounterDetails.getPatientReference())) {
+        if (StringUtils.isNotBlank(encounterDetails.getPatientReference())) {
             encounter.setSubject(new Reference(StringUtil.concatString(encounterDetails.getPatientReference())));
-        } else {
+        } else if (StringUtils.isNotBlank(encounterDetails.getHouseholdId())) {
             encounter.setSubject(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Group),
                     Constants.FORWARD_SLASH,
                     encounterDetails.getHouseholdId())));

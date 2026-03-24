@@ -852,6 +852,10 @@ public class FhirMapper {
                 }
             });
         }
+        if (relatedPerson.hasPatient() && relatedPerson.getPatient() != null
+                && StringUtils.isNotBlank(relatedPerson.getPatient().getReference())) {
+            householdMemberDTO.setPatientReference(relatedPerson.getPatient().getReference());
+        }
         setPregnancyExtension(relatedPerson, householdMemberDTO);
         return householdMemberDTO;
     }

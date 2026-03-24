@@ -199,10 +199,10 @@ public class AssessmentServiceImpl implements AssessmentService {
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
             fhirUtils.initiateCodesMap();
             
-            //Create Patient Reference — also resolve for external members (householdId == null)
-            if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())
-                    || Objects.isNull(assessmentDTO.getEncounter().getHouseholdId())) {
+            if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())) {
                 patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
+            } else if (Objects.isNull(assessmentDTO.getEncounter().getHouseholdId())) {
+                resolvePatientReferenceForExternalMember(assessmentDTO.getEncounter(), bundle);
             }
             assessmentDTO.getEncounter().setType(Constants.ASSESSMENT);
             assessmentDTO.getEncounter().setFollowUpId(
@@ -988,6 +988,41 @@ public class AssessmentServiceImpl implements AssessmentService {
             }
         }
         return  observation;
+    }
+
+    /**
+     * Resolves the FHIR Patient reference for an external member (one with no householdId).
+     *
+     * <p>Three cases:
+     * <ol>
+     *   <li>patientReference is already supplied by the caller → normalise with "Patient/" prefix.</li>
+     *   <li>memberId is set (existing member) → look up the RelatedPerson from FHIR and read back
+     *       its stored patient link, leaving memberId untouched.</li>
+     *   <li>No memberId (brand-new external member) → delegate to
+     *       {@link PatientService#setPatientReferenceInEncounterDetails} which creates the Patient
+     *       resource and sets both memberId and patientReference.</li>
+     * </ol>
+     *
+     * @param encounter the encounter details to enrich
+     * @param bundle    the FHIR transaction bundle for the current request
+     */
+    private void resolvePatientReferenceForExternalMember(EncounterDetailsDTO encounter, Bundle bundle) {
+        if (StringUtils.isNotBlank(encounter.getPatientReference())) {
+            if (!encounter.getPatientReference().startsWith(String.valueOf(ResourceType.Patient))) {
+                encounter.setPatientReference(StringUtil.concatString(
+                        String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
+                        encounter.getPatientReference()));
+            }
+            return;
+        }
+        if (StringUtils.isNotBlank(encounter.getMemberId())) {
+            HouseholdMemberDTO member = householdService.getHouseholdMemberById(encounter.getMemberId());
+            if (Objects.nonNull(member) && StringUtils.isNotBlank(member.getPatientReference())) {
+                encounter.setPatientReference(member.getPatientReference());
+            }
+        } else {
+            patientService.setPatientReferenceInEncounterDetails(encounter, bundle);
+        }
     }
 
     /**

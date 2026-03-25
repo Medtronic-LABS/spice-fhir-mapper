@@ -1514,8 +1514,10 @@ public class FhirAssessmentMapper {
                                                    boolean isRecoveredPatient) {
         if (referralDetailsDTO.isReferred()) {
             serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
-            serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                    Constants.FORWARD_SLASH, referralDetailsDTO.getReferredSiteId())));
+            if (Objects.nonNull(referralDetailsDTO.getReferredSiteId())) {
+                serviceRequest.addPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                        Constants.FORWARD_SLASH, referralDetailsDTO.getReferredSiteId())));
+            }
             serviceRequest.setRequisition(new Identifier().setSystem(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW));
             addReferralFacilityTypeIdentifierIfPresent(serviceRequest, referralDetailsDTO.getReferralFacilityType());
         } else if (isRecoveredPatient || referralDetailsDTO.getPatientStatus().toLowerCase().contains(Constants.ON_TREATMENT.toLowerCase())) {

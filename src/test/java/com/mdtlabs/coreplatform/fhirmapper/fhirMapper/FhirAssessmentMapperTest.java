@@ -16,6 +16,7 @@ import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
+import org.hl7.fhir.r4.model.DeviceRequest;
 import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Dosage;
 import org.hl7.fhir.r4.model.Encounter;
@@ -67,6 +68,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.Code;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -411,11 +413,10 @@ class FhirAssessmentMapperTest {
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
 
-        fhirAssessmentMapper.createVitalObservation(new Bundle(), encounterDetailsDTO,"", 1,
-                TestConstants.URL);
-
-        fhirAssessmentMapper.createVitalObservation(new Bundle(), encounterDetailsDTO,"", new Date(),
-                TestConstants.URL);
+        FhirAssessmentMapper spyMapper = org.mockito.Mockito.spy(fhirAssessmentMapper);
+        doReturn(Boolean.TRUE).when(spyMapper).createValueObservation(any(), any());
+        spyMapper.createVitalObservation(new Bundle(), encounterDetailsDTO, "", 1, TestConstants.URL);
+        spyMapper.createVitalObservation(new Bundle(), encounterDetailsDTO, "", new Date(), TestConstants.URL);
 
         TestDataProvider.cleanUp();
     }
@@ -862,5 +863,52 @@ class FhirAssessmentMapperTest {
 
         //then
         fhirAssessmentMapper.createNoteObservation(encounterDetailsDTO, provenanceDTO, identifier, code, note, isCounselorAssessment, noteObservationId);
+    }
+
+    @Test
+    void createEyeCareDeviceRequestDetails() {
+        //given
+        ObservationDTO observationDTO = new ObservationDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setHaveTheGlassesBeenSold(Constants.YES);
+        eyeCareDTO.setTypeOfGlass("single_vision");
+        eyeCareDTO.setTypeOfFrame("metal");
+        observationDTO.setEyeCare(eyeCareDTO);
+        DeviceRequest deviceRequest = new DeviceRequest();
+
+        CodeableConcept glassCode = new CodeableConcept();
+        glassCode.setText("single_vision");
+        CodeableConcept frameCode = new CodeableConcept();
+        frameCode.setText("metal");
+
+        //when
+        when(fhirUtils.setCodes("single_vision")).thenReturn(glassCode);
+        when(fhirUtils.setCodes("metal")).thenReturn(frameCode);
+        fhirAssessmentMapper.createEyeCareDeviceRequestDetails(observationDTO, deviceRequest);
+
+        //then
+        assertEquals(DeviceRequest.DeviceRequestStatus.COMPLETED, deviceRequest.getStatus());
+        assertNotNull(deviceRequest.getCode());
+        assertEquals(1, deviceRequest.getParameter().size());
+    }
+
+    @Test
+    void createEyeCareDeviceRequestDetailsWithEmptyValues() {
+        //given
+        ObservationDTO observationDTO = new ObservationDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setHaveTheGlassesBeenSold("");
+        eyeCareDTO.setTypeOfGlass("");
+        eyeCareDTO.setTypeOfFrame("");
+        observationDTO.setEyeCare(eyeCareDTO);
+        DeviceRequest deviceRequest = new DeviceRequest();
+
+        //when
+        fhirAssessmentMapper.createEyeCareDeviceRequestDetails(observationDTO, deviceRequest);
+
+        //then
+        Assertions.assertFalse(deviceRequest.hasStatus());
+        Assertions.assertFalse(deviceRequest.hasCode());
+        Assertions.assertTrue(deviceRequest.getParameter().isEmpty());
     }
 }

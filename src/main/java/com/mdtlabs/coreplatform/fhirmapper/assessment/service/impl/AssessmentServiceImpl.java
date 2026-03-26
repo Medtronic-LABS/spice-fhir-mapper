@@ -107,6 +107,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDSymptomDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 
 /**
  * <p>
@@ -1209,6 +1211,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                     assessmentDTO.setReferralTicketType(Constants.CHILDHOOD_VISIT);
                     assessmentDTO.setReferralTicketVisitType(Constants.CHILD_VISIT);
                     createReferralTicketForRMNCH(assessmentDTO, bundle, null);
+                }
+                break;
+            case Constants.EYE_CARE:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getEyeCare())) {
+                    createEyeCareAssessment(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.EYE_CARE);
+                    createReferralTicket(assessmentDTO, bundle);
                 }
                 break;
         }
@@ -2822,4 +2832,32 @@ public class AssessmentServiceImpl implements AssessmentService {
         });
         return glucoseLogDTO;
     }
+
+    /**
+     * Create Eye Care assessment observation with eye_test_outcome stored in Observation.
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        FHIR bundle Object
+     */
+    private void createEyeCareAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
+        EyeCareDTO eyeCareDTO = assessmentDTO.getAssessmentDetails().getEyeCare();
+        if (Objects.isNull(eyeCareDTO)) {
+            return;
+        }
+        
+        fhirAssessmentMapper.createEyeCareObservation(bundle, assessmentDTO.getEncounter(),
+                Constants.EYE_CARE_VITALS, eyeCareDTO,
+                assessmentDTO.getEncounter().getPatientReference());
+                
+        if ((Objects.nonNull(eyeCareDTO.getHaveTheGlassesBeenSold()) && !eyeCareDTO.getHaveTheGlassesBeenSold().isEmpty()) ||
+            (Objects.nonNull(eyeCareDTO.getTypeOfGlass()) && !eyeCareDTO.getTypeOfGlass().isEmpty()) ||
+            (Objects.nonNull(eyeCareDTO.getTypeOfFrame()) && !eyeCareDTO.getTypeOfFrame().isEmpty())) {
+            fhirAssessmentMapper.createEyeCareDeviceRequest(bundle, assessmentDTO.getEncounter(),
+                Constants.EYE_CARE_VITALS, eyeCareDTO,
+                assessmentDTO.getEncounter().getPatientReference());
+        }
+        
+        
+    }
+
 }

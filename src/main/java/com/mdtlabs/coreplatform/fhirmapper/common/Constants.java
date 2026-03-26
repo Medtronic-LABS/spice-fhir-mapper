@@ -388,6 +388,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SUNKEN_EYES = "sunkenEyes";
     public static final String SKIN_PINCH = "skinPinch";
     public static final String EYE_TEST_OUTCOME = "eyeTestOutcome";
+    public static final String GLASS_POWER = "glassPower";
+    public static final String FIRST_TIME_USER = "firstTimeUser";
     public static final String POSITIVE_VIROLOGICAL_TEST_INFANT = "hasPositiveVirologicalTestForInfant";
     public static final String IS_MOTHER_POSITIVE_AND_CHILD_NEGATIVE = "isMotherPositiveAndChildNegative";
     public static final String POSITIVE_ANTIBODY_FOR_INFANT = "hasPositiveAntibodyTestForInfant";
@@ -689,6 +691,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COMPLIANCE = "compliance";
     public static final String CVD_RISK_LEVEL = "cvdRiskLevel";
     public static final String CVD_RISK_SCORE = "cvdRiskScore";
+    public static final String EYE_CARE_VITALS = "eyeCareVitals";
     public static final List<String> OBSERVATION_INTEGER_FIELDS = List.of(ANC_VISIT_NUMBER, PNC_VISIT_NUMBER,
             CHILDHOOD_VISIT_NUMBER, NO_OF_NEONATES, PREGNANCY_ANC_MEDICAL_REVIEW, PNC_MOTHER_MEDICAL_REVIEW,
             PNC_CHILD_MEDICAL_REVIEW, GESTATIONAL_AGE, ANC_REG_NUMBER, CVD_RISK_SCORE);
@@ -1392,7 +1395,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "&status=preliminary";
     public static final String META_VALUE_PREGNANT = "pregnant";
     public static final String GET_RELATED_PERSONS = "RelatedPerson?active=true&_id=%s&_sort=-_lastUpdated&_count=%s&_revinclude=Patient:link";
-
+    public static final String SIGN = "sign";
+    public static final String OBSERVATION_EYE_CARE = "eyeCare";
 
     private Constants() {
 

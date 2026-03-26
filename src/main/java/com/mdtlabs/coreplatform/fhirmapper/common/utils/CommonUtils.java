@@ -125,4 +125,22 @@ public class CommonUtils {
         Double heightInMeter = height / 100;
         return Math.round((weight / (heightInMeter * heightInMeter)) * 100.0) / 100.0;
     }
+
+    /**
+     * Parse the value and sign.
+     *
+     * @return Map value contains Sign (+ / -) and Value in decimal
+     */
+    public static Map<String, Object> glassPowerParser(String glassPower) {
+
+        Map<String, Object> result = new HashMap<>();
+
+        String sign = glassPower.substring(0, 1);
+        double value = Double.parseDouble(glassPower.substring(1));
+
+        result.put(Constants.SIGN, sign);
+        result.put(Constants.VALUE, value);
+        return result;
+
+    }
 }

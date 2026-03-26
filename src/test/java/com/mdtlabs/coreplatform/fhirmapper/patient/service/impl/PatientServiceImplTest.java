@@ -1415,13 +1415,93 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getPatientDiagnosisWithNullPatientReference() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(null);
+
+        //when
+        List<DiagnosisDTO.DiseaseDTO> result = patientService.getPatientDiagnosis(request, Boolean.TRUE, Boolean.TRUE);
+
+        //then
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil, never()).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getPatientDiagnosisForTbUpdatesTypeFromConditionIdentifier() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        request.setType(Constants.TB);
+        Bundle bundle = new Bundle();
+        Condition condition = TestDataProvider.getCondition();
+        condition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL)
+                .setValue(Constants.SITE_OF_DISEASE);
+        bundle.addEntry().setResource(condition);
+
+        DiagnosisDTO.DiseaseDTO diseaseDTO = new DiagnosisDTO.DiseaseDTO();
+        diseaseDTO.setDiseaseCategory(Constants.DIAGNOSIS);
+        diseaseDTO.setType(TestConstants.ONE_STR);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirAssessmentMapper.mapToDiagnosis(condition, Boolean.TRUE, Constants.TB)).thenReturn(diseaseDTO);
+        List<DiagnosisDTO.DiseaseDTO> result = patientService.getPatientDiagnosis(request, Boolean.TRUE, Boolean.TRUE);
+
+        //then
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals(Constants.SITE_OF_DISEASE, result.getFirst().getType());
+    }
+
+    @Test
+    void getPatientDiagnosisExcludesDuplicateDiseaseCategoryWhenIncludeAllCategoriesFalse() {
+        //given
+        RequestDTO request = TestDataProvider.getRequestDTO();
+        request.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        request.setType(Constants.TB);
+        Bundle bundle = new Bundle();
+
+        Condition firstCondition = TestDataProvider.getCondition();
+        firstCondition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL)
+                .setValue(Constants.ORGAN_AFFECTED);
+        Condition secondCondition = TestDataProvider.getCondition();
+        secondCondition.addIdentifier().setSystem(FhirIdentifierConstants.CONDITION_SYSTEM_URL)
+                .setValue(Constants.SITE_OF_DISEASE);
+        bundle.addEntry().setResource(firstCondition);
+        bundle.addEntry().setResource(secondCondition);
+
+        DiagnosisDTO.DiseaseDTO firstDisease = new DiagnosisDTO.DiseaseDTO();
+        firstDisease.setDiseaseCategory(Constants.DIAGNOSIS);
+        firstDisease.setType(TestConstants.ONE_STR);
+        DiagnosisDTO.DiseaseDTO secondDisease = new DiagnosisDTO.DiseaseDTO();
+        secondDisease.setDiseaseCategory(Constants.DIAGNOSIS);
+        secondDisease.setType(TestConstants.TWO_STR);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirAssessmentMapper.mapToDiagnosis(firstCondition, Boolean.TRUE, Constants.TB)).thenReturn(firstDisease);
+        when(fhirAssessmentMapper.mapToDiagnosis(secondCondition, Boolean.TRUE, Constants.TB)).thenReturn(secondDisease);
+        List<DiagnosisDTO.DiseaseDTO> result = patientService.getPatientDiagnosis(request, Boolean.TRUE, Boolean.FALSE);
+
+        //then
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals(Constants.ORGAN_AFFECTED, result.getFirst().getType());
+    }
+
+    @Test
     void setPatientReferenceInEncounterDetails() {
         //given
         EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
         Bundle bundle = new Bundle();
 
-        //then
+        //when
         patientService.setPatientReferenceInEncounterDetails(encounterDetails, bundle);
+
+        //then
+        Assertions.assertNotNull(encounterDetails.getPatientReference());
+        Assertions.assertTrue(encounterDetails.getPatientReference().startsWith(String.valueOf(ResourceType.Patient)));
     }
 
     @Test

@@ -18,6 +18,7 @@ import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Consent;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.DeviceRequest;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Dosage;
@@ -45,6 +46,7 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Timing;
+import org.hl7.fhir.r4.model.DeviceRequest.DeviceRequestStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -65,6 +67,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncServicesBirthPreparednessDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DangerSignsRiskIdentificationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalHistoryPhysicalExaminationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PointOfCareInvestigationsDTO;
@@ -1943,6 +1946,8 @@ public class FhirAssessmentMapper {
             setOpportunisticInfectionValues(observationDto,observation);
         } else if(Constants.ENTRY_POINT_LIST.contains(observationDto.getType())) {
             setEntryPointValues(observationDto, observation);
+        } else if (Constants.EYE_CARE_VITALS.contains(observationDto.getType())){
+            setEyeCareValues(observationDto, observation);
         }
     }
 
@@ -2375,6 +2380,15 @@ public class FhirAssessmentMapper {
         }
     }
 
+    /**
+     * Create BG Vital Observation For patient
+     * 
+     * @param bundle
+     * @param encounterDetailsDTO
+     * @param type
+     * @param value
+     * @param patient
+     */
     public void createBGVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
                                        GlucoseLogDTO value, String patient) {
         if (!Objects.isNull(value)) {   
@@ -2383,6 +2397,26 @@ public class FhirAssessmentMapper {
             observationDTO.setEncounter(encounterDetailsDTO);
             observationDTO.setType(type);
             observationDTO.setGlucoseLog(value);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
+
+    /**
+     * Create Eye care Vital Observation For patient
+     * @param bundle
+     * @param encounterDetailsDTO
+     * @param type
+     * @param value
+     * @param patient
+     */
+    public void createEyeCareObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       EyeCareDTO value, String patient) {
+        if (!Objects.isNull(value)) {   
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setEyeCare(value);
             createValueObservation(observationDTO, bundle);
         }
     }
@@ -2668,6 +2702,144 @@ public class FhirAssessmentMapper {
                 uuid);
         Consent consent = setConsent(new Consent(), hivScreeningDTO);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, consent, bundle, hivScreeningDTO.getEncounter().getProvenance());
+    }
+
+    /**
+     * Create Eye care vitals observation object.
+     * 
+     * @param observationDTO
+     * @param observation
+     */
+    private void setEyeCareValues(ObservationDTO observationDTO, Observation observation) {
+        List<Observation.ObservationComponentComponent> components = new ArrayList<>();
+        EyeCareDTO eyeCareDTO = observationDTO.getEyeCare();
+        observation.setStatus(Observation.ObservationStatus.FINAL);
+        observation.setCode(fhirUtils.setCodes(MetaCodeConstants.EYE_TEST_OUTCOME));
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_EYE_CARE);
+        createObservationComponent(eyeCareDTO.getEyeTestOutcome(), Constants.EYE_TEST_OUTCOME, components);
+        if (Objects.nonNull(eyeCareDTO.getGlassPower()) && !eyeCareDTO.getGlassPower().isEmpty()) {
+            Map<String, Object> glassPower = CommonUtils.glassPowerParser(eyeCareDTO.getGlassPower());
+            createObservationComponent(Double.parseDouble(String.valueOf(glassPower.get(Constants.VALUE))), Constants.GLASS_POWER, 
+            components, String.valueOf(glassPower.get(Constants.SIGN)));
+        }
+        if (Objects.nonNull(eyeCareDTO.getFirstTimeUser()) && !eyeCareDTO.getFirstTimeUser().isEmpty()) {
+            createObservationComponent(eyeCareDTO.getFirstTimeUser().equalsIgnoreCase(Constants.YES) ? 
+            Boolean.TRUE : Boolean.FALSE, Constants.FIRST_TIME_USER, components);
+        }
+        observation.setComponent(components);
+    }
+
+    /**
+     * Set Values to the observation
+     *
+     * @param observationDto Observation Details
+     * @param observation    observation
+     */
+    private void setValuesToDeviceRequest(ObservationDTO observationDto, DeviceRequest deviceRequest) {
+        if (Constants.EYE_CARE_VITALS.equals(observationDto.getType())) {
+            createEyeCareDeviceRequestDetails(observationDto, deviceRequest);
+        }
+    }
+
+    /**
+     * Create Device Request for patient
+     *
+     * @param observationDto Observation Details (Same dto used for device request)
+     * @param bundle         Bundle Value
+     */
+    public void createValueDeviceRequest(ObservationDTO observationDto, Bundle bundle) {
+        Bundle.HTTPVerb verb = Bundle.HTTPVerb.POST;
+        DeviceRequest deviceRequest;
+        String id = fhirUtils.getUniqueId();
+        String url = StringUtil.concatString(String.valueOf(ResourceType.DeviceRequest), Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL, id);
+
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
+        
+        deviceRequest = setDeviceRequest(observationDto.getEncounter(), observationDto.getType(),
+                Constants.PATIENT_VITAL_INFORMATION);
+        deviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(observationDto.getType());
+        deviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(observationDto.getEncounter().getType());
+        
+        setValuesToDeviceRequest(observationDto, deviceRequest);
+        fhirUtils.setBundle(url, fullUrl, verb, deviceRequest, bundle, observationDto.getEncounter().getProvenance());
+    }
+
+    /**
+     * Set Device Request Resource using Reference values
+     *
+     * @param encounterDetailsDTO encounterDetails
+     * @param name                Question Name
+     * @param identifier          unique value
+     * @return Device Request Object
+     */
+    public DeviceRequest setDeviceRequest(EncounterDetailsDTO encounterDetailsDTO, String name,
+                                      String identifier) {
+        DeviceRequest deviceRequest = new DeviceRequest();
+        if (!Objects.isNull(identifier)) {
+            deviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.DEVICE_REQUEST_TYPE_SYSTEM_URL).setValue(identifier);
+        }
+
+        deviceRequest.setStatus(DeviceRequest.DeviceRequestStatus.ACTIVE);
+        if (!Objects.isNull(encounterDetailsDTO.getId())) {
+            deviceRequest.setEncounter(new Reference(encounterDetailsDTO.getId().contains(Constants.FORWARD_SLASH)?
+                    encounterDetailsDTO.getId(): String.format(FhirConstants.ENCOUNTER_ID, encounterDetailsDTO.getId())));
+        }
+        deviceRequest.setAuthoredOn(encounterDetailsDTO.getProvenance().getModifiedDate());
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
+            deviceRequest.setSubject(new Reference(encounterDetailsDTO.getPatientReference().contains(Constants.FORWARD_SLASH)?
+                    encounterDetailsDTO.getPatientReference():
+                    String.format(FhirConstants.PATIENT_ID, encounterDetailsDTO.getPatientReference())));
+        }
+        deviceRequest.setPerformer(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                Constants.FORWARD_SLASH, encounterDetailsDTO.getMemberId())));
+        deviceRequest.setCode(fhirUtils.setCodes(name));
+        return deviceRequest;
+    }
+
+    /**
+     * Patient Eye care device request details
+     * 
+     * @param ObservationDTO
+     * @param deviceRequest
+     */
+    public void createEyeCareDeviceRequestDetails(ObservationDTO observationDto, DeviceRequest deviceRequest) {
+        EyeCareDTO eyeCareDTO = observationDto.getEyeCare();
+        if (Objects.nonNull(eyeCareDTO.getHaveTheGlassesBeenSold()) && !eyeCareDTO.getHaveTheGlassesBeenSold().isEmpty()) {
+            deviceRequest.setStatus(eyeCareDTO.getHaveTheGlassesBeenSold().equalsIgnoreCase(Constants.YES) ?
+                DeviceRequest.DeviceRequestStatus.COMPLETED : DeviceRequest.DeviceRequestStatus.ONHOLD);
+        }
+        if (Objects.nonNull(eyeCareDTO.getTypeOfGlass()) && !eyeCareDTO.getTypeOfGlass().isEmpty()) {
+            deviceRequest.setCode(fhirUtils.setCodes(eyeCareDTO.getTypeOfGlass()));
+        }
+        if (Objects.nonNull(eyeCareDTO.getTypeOfFrame()) && !eyeCareDTO.getTypeOfFrame().isEmpty()) {
+            DeviceRequest.DeviceRequestParameterComponent typeOfFrame = new DeviceRequest.DeviceRequestParameterComponent();
+            typeOfFrame.setCode(fhirUtils.setCodes(eyeCareDTO.getTypeOfFrame()));
+            typeOfFrame.getCode().setText(eyeCareDTO.getTypeOfFrame());
+            deviceRequest.addParameter(typeOfFrame);
+        }
+
+    }
+
+    /**
+     * Create Eye care Vital Observation For patient
+     * @param bundle
+     * @param encounterDetailsDTO
+     * @param type
+     * @param value
+     * @param patient
+     */
+    public void createEyeCareDeviceRequest(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       EyeCareDTO value, String patient) {
+        if (!Objects.isNull(value)) {   
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setEyeCare(value);
+            createValueDeviceRequest(observationDTO, bundle);
+        }
     }
 
 }

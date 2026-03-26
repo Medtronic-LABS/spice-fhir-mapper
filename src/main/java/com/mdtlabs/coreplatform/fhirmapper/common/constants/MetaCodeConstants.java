@@ -256,4 +256,8 @@ public class MetaCodeConstants {
     public static final String LIFESTYLE_ASSESSMENT = "lifestyleAssessment";
     public static final String IS_PREGNANT_RISK_KEY = "isPregnancyRisk";
 
+    public static final String EYE_TEST_OUTCOME = "eyeTestOutcome";
+    public static final String TYPE_OF_FRAME_KEY = "typeOfFrame";
+
+
 }

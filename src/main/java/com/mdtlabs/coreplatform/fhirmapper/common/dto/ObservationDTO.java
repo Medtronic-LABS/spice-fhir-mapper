@@ -68,6 +68,8 @@ public class ObservationDTO {
 
     private GlucoseLogDTO glucoseLog;
 
+    private EyeCareDTO eyeCare;
+
 }
 
 

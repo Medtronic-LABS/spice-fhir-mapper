@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -995,6 +996,69 @@ public class AssessmentServiceImplTest {
         // no change in patient status or referral when outcome is null
         Assertions.assertNull(result.getPatientStatus());
         Assertions.assertNull(result.getReferredReasons());
+    }
+
+    @Test
+    void createAssessmentWithEyeCare_ShouldCreateDeviceRequest_WhenGlassDetailsPresent() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.EYE_CARE);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setEyeTestOutcome("normal");
+        eyeCareDTO.setHaveTheGlassesBeenSold(Constants.YES);
+        assessmentDetailsDTO.setEyeCare(eyeCareDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        //when
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        //then
+        Assertions.assertNotNull(result);
+        verify(fhirAssessmentMapper, times(1)).createEyeCareObservation(any(), any(), any(), any(), any());
+        verify(fhirAssessmentMapper, times(1)).createEyeCareDeviceRequest(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithEyeCare_ShouldNotCreateDeviceRequest_WhenGlassDetailsAbsent() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.EYE_CARE);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setEyeTestOutcome("normal");
+        assessmentDetailsDTO.setEyeCare(eyeCareDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        //when
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        //then
+        Assertions.assertNotNull(result);
+        verify(fhirAssessmentMapper, times(1)).createEyeCareObservation(any(), any(), any(), any(), any());
+        verify(fhirAssessmentMapper, never()).createEyeCareDeviceRequest(any(), any(), any(), any(), any());
     }
 
     @Test

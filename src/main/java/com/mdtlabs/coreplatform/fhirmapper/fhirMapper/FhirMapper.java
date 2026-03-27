@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
@@ -27,6 +28,7 @@ import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.Group.GroupCharacteristicComponent;
 import org.hl7.fhir.r4.model.Group.GroupType;
 import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.MedicationRequest;
@@ -756,101 +758,18 @@ public class FhirMapper {
         householdMemberDTO.setLastUpdated(relatedPerson.getMeta().getLastUpdated());
         householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
         householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
-        householdMemberDTO.setRelationship((!Objects.isNull(relatedPerson.getRelationship())
-                && !relatedPerson.getRelationship().isEmpty()) ? relatedPerson.getRelationship()
-                .getFirst()
-                .getText() : null);
-        householdMemberDTO.setPhoneNumber((!Objects.isNull(relatedPerson.getTelecom())
-                && !relatedPerson.getTelecom().isEmpty()) ? relatedPerson.getTelecom().getFirst().getValue() : null);
+        householdMemberDTO.setRelationship(!CollectionUtils.isEmpty(relatedPerson.getRelationship())
+                ? relatedPerson.getRelationship().getFirst().getText() : null);
+        householdMemberDTO.setPhoneNumber(!CollectionUtils.isEmpty(relatedPerson.getTelecom())
+                ? relatedPerson.getTelecom().getFirst().getValue() : null);
         householdMemberDTO.setId(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
-        householdMemberDTO.setSubVillage((!Objects.isNull(relatedPerson.getAddress())
-                && !relatedPerson.getAddress().isEmpty()) ? relatedPerson.getAddress().getFirst().getCity() : null);
-        if (!Objects.isNull(relatedPerson.getIdentifier()) && !relatedPerson.getIdentifier().isEmpty()) {
-            relatedPerson.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
-                    householdMemberDTO.setPatientId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                    try {
-                        householdMemberDTO.setSubVillageId(Long.parseLong(identifier.getValue()));
-                    } catch (NumberFormatException ignored) {
-                        // Non-numeric identifier value; leave subVillageId unset
-                    }
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
-                    try {
-                        householdMemberDTO.setVillageId(Long.parseLong(identifier.getValue()));
-                    } catch (NumberFormatException ignored) {
-                        // Non-numeric identifier value; leave villageId unset
-                    }
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL)) {
-                    householdMemberDTO.setVillage(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL)) {
-                    householdMemberDTO.setHouseholdReferenceId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
-                    householdMemberDTO.setHouseholdId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
-                    householdMemberDTO.setMotherPatientId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.DECEASED_REASON_URL)) {
-                    householdMemberDTO.setDeceasedReason(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
-                    householdMemberDTO.setIdType(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
-                    householdMemberDTO.setNationalId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)) {
-                    householdMemberDTO.setIsHouseholdHead(Boolean.parseBoolean(identifier.getValue()));
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL)) {
-                    householdMemberDTO.setMaritalStatus(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.DISABILITY_SYSTEM_URL)) {
-                    householdMemberDTO.setDisability(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)) {
-                    try {
-                        householdMemberDTO.setShasthyaShebikaId(Long.parseLong(identifier.getValue()));
-                    } catch (NumberFormatException ignored) {
-                        // Non-numeric identifier value; leave shasthyaShebikaId unset
-                    }
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)) {
-                    try {
-                        householdMemberDTO.setCreatedAt(Long.parseLong(identifier.getValue()));
-                    } catch (NumberFormatException ignored) {
-                        // Non-numeric identifier value; leave createdAt unset
-                    }
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL)) {
-                    try {
-                        householdMemberDTO.setUpdatedAt(Long.parseLong(identifier.getValue()));
-                    } catch (NumberFormatException ignored) {
-                        // Non-numeric identifier value; leave updatedAt unset
-                    }
-                }
-            });
+        householdMemberDTO.setSubVillage(!CollectionUtils.isEmpty(relatedPerson.getAddress())
+                ? relatedPerson.getAddress().getFirst().getCity() : null);
+        if (!CollectionUtils.isEmpty(relatedPerson.getIdentifier())) {
+            relatedPerson.getIdentifier().forEach(id -> applyIdentifierToMember(householdMemberDTO, id));
         }
-        if (!Objects.isNull(relatedPerson.getExtension()) && !relatedPerson.getExtension().isEmpty()) {
-            relatedPerson.getExtension().forEach(extension -> {
-                if (extension.getUrl().equals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL)) {
-                    extension.getExtension().forEach(locationExtension -> {
-                        if (locationExtension.getUrl().equals(Constants.LATITUDE)) {
-                            DecimalType latitude = (DecimalType) locationExtension.getValue();
-                            householdMemberDTO.setLatitude(latitude.getValue().doubleValue());
-                        }
-                        if (locationExtension.getUrl().equals(Constants.LONGITUDE)) {
-                            DecimalType longitude = (DecimalType) locationExtension.getValue();
-                            householdMemberDTO.setLongitude(longitude.getValue().doubleValue());
-                        }
-                    });
-                } else if (extension.getUrl().equals(FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL)
-                        && extension.getValue() instanceof StringType maritalStatusValue) {
-                    householdMemberDTO.setMaritalStatus(maritalStatusValue.getValue());
-                } else if (extension.getUrl().equals(FhirIdentifierConstants.DISABILITY_EXTENSION_URL)
-                        && extension.getValue() instanceof StringType disabilityValue) {
-                    householdMemberDTO.setDisability(disabilityValue.getValue());
-                } else if (extension.getUrl().equals(FhirIdentifierConstants.GUARDIAN_EXTENSION_URL)
-                        && extension.getValue() instanceof Reference guardianRef && guardianRef.getReference() != null) {
-                    String ref = guardianRef.getReference();
-                    if (ref.contains("/")) {
-                        householdMemberDTO.setGuardianFhirId(ref.substring(ref.lastIndexOf('/') + 1));
-                    } else {
-                        householdMemberDTO.setGuardianFhirId(ref);
-                    }
-                }
-            });
+        if (!CollectionUtils.isEmpty(relatedPerson.getExtension())) {
+            relatedPerson.getExtension().forEach(ext -> applyExtensionToMember(householdMemberDTO, ext));
         }
         if (relatedPerson.hasPatient() && relatedPerson.getPatient() != null
                 && StringUtils.isNotBlank(relatedPerson.getPatient().getReference())) {
@@ -858,6 +777,106 @@ public class FhirMapper {
         }
         setPregnancyExtension(relatedPerson, householdMemberDTO);
         return householdMemberDTO;
+    }
+
+    /**
+     * Apply a single FHIR Identifier to a HouseholdMemberDTO.
+     *
+     * @param member     - target DTO
+     * @param identifier - FHIR Identifier
+     */
+    private void applyIdentifierToMember(HouseholdMemberDTO member, Identifier identifier) {
+        String system = identifier.getSystem();
+        String value = identifier.getValue();
+        if (system.equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
+            member.setPatientId(value);
+        } else if (system.equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+            parseLongSafely(value).ifPresent(member::setSubVillageId);
+        } else if (system.equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
+            parseLongSafely(value).ifPresent(member::setVillageId);
+        } else if (system.equals(FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL)) {
+            member.setVillage(value);
+        } else if (system.equals(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL)) {
+            member.setHouseholdReferenceId(value);
+        } else if (system.equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
+            member.setHouseholdId(value);
+        } else if (system.equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
+            member.setMotherPatientId(value);
+        } else if (system.equals(FhirIdentifierConstants.DECEASED_REASON_URL)) {
+            member.setDeceasedReason(value);
+        } else if (system.equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
+            member.setIdType(value);
+        } else if (system.equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+            member.setNationalId(value);
+        } else if (system.equals(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)) {
+            member.setIsHouseholdHead(Boolean.parseBoolean(value));
+        } else if (system.equals(FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL)) {
+            member.setMaritalStatus(value);
+        } else if (system.equals(FhirIdentifierConstants.DISABILITY_SYSTEM_URL)) {
+            member.setDisability(value);
+        } else if (system.equals(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)) {
+            parseLongSafely(value).ifPresent(member::setShasthyaShebikaId);
+        } else {
+            applyTimestampIdentifier(member, system, value);
+        }
+    }
+
+    /**
+     * Apply CREATED_AT / UPDATED_AT timestamp identifiers to a HouseholdMemberDTO.
+     *
+     * @param member - target DTO
+     * @param system - identifier system URL
+     * @param value  - identifier value
+     */
+    private void applyTimestampIdentifier(HouseholdMemberDTO member, String system, String value) {
+        if (system.equals(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)) {
+            parseLongSafely(value).ifPresent(member::setCreatedAt);
+        } else if (system.equals(FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL)) {
+            parseLongSafely(value).ifPresent(member::setUpdatedAt);
+        }
+    }
+
+    /**
+     * Apply a single FHIR Extension to a HouseholdMemberDTO.
+     *
+     * @param member    - target DTO
+     * @param extension - FHIR Extension
+     */
+    private void applyExtensionToMember(HouseholdMemberDTO member, Extension extension) {
+        if (extension.getUrl().equals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL)) {
+            extension.getExtension().forEach(loc -> {
+                if (loc.getUrl().equals(Constants.LATITUDE)) {
+                    member.setLatitude(((DecimalType) loc.getValue()).getValue().doubleValue());
+                }
+                if (loc.getUrl().equals(Constants.LONGITUDE)) {
+                    member.setLongitude(((DecimalType) loc.getValue()).getValue().doubleValue());
+                }
+            });
+        } else if (extension.getUrl().equals(FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL)
+                && extension.getValue() instanceof StringType maritalStatusValue) {
+            member.setMaritalStatus(maritalStatusValue.getValue());
+        } else if (extension.getUrl().equals(FhirIdentifierConstants.DISABILITY_EXTENSION_URL)
+                && extension.getValue() instanceof StringType disabilityValue) {
+            member.setDisability(disabilityValue.getValue());
+        } else if (extension.getUrl().equals(FhirIdentifierConstants.GUARDIAN_EXTENSION_URL)
+                && extension.getValue() instanceof Reference guardianRef && guardianRef.getReference() != null) {
+            String ref = guardianRef.getReference();
+            member.setGuardianFhirId(ref.contains("/") ? ref.substring(ref.lastIndexOf('/') + 1) : ref);
+        }
+    }
+
+    /**
+     * Parse a string to Long, returning empty if the value is not a valid number.
+     *
+     * @param value - string to parse
+     * @return Optional containing the parsed Long, or empty
+     */
+    private static Optional<Long> parseLongSafely(String value) {
+        try {
+            return Optional.of(Long.parseLong(value));
+        } catch (NumberFormatException ignored) {
+            return Optional.empty();
+        }
     }
 
     /**

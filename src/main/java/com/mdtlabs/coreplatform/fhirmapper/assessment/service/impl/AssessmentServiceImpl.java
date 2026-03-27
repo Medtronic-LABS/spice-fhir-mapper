@@ -107,7 +107,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDSymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 
 /**
@@ -1316,6 +1315,11 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Objects.nonNull(details.getAgeOfLastChild())) {
             fhirAssessmentMapper.createVitalObservation(bundle, encounter,
                     Constants.AGE_OF_LAST_CHILD, details.getAgeOfLastChild(), patientReference);
+        }
+        if (Objects.nonNull(details.getLivingChildren())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter,
+                    Constants.NUMBER_OF_LIVING_CHILDREN,
+                    String.valueOf(details.getLivingChildren().intValue()), patientReference);
         }
     }
 

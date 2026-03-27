@@ -5,8 +5,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.hl7.fhir.r4.model.ResourceType;
-
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirCodeDTO;
 
@@ -658,6 +656,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String EMPTY_SPACE = " ";
     public static final String EMPTY_STRING = "";
     public static final String UNDER_SCORE = "_";
+    public static final String NUMBER_OF_LIVING_CHILDREN = "numberOfLivingChildren";
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
     public static final String PATIENT_LIST = "patientList";
     public static final String TOTAL_COUNT = "totalCount";
@@ -701,7 +700,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final List<String> OBSERVATION_STRING_FIELDS = List.of(NEONATE_PATIENT_ID, NEONATE_OUTCOME,
             PATIENT_TYPE,TB_PRESUMPTIVE_NO, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
             ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS,
-            GRAVIDA, PARITY, PREVIOUS_PREGNANCY_COMPLICATIONS, PREGNANT_WOMAN_EXISTING_ILLNESS, PREGNANT_WOMAN_ON_TREATMENT,
+            GRAVIDA, PARITY, NUMBER_OF_LIVING_CHILDREN, PREVIOUS_PREGNANCY_COMPLICATIONS, PREGNANT_WOMAN_EXISTING_ILLNESS, PREGNANT_WOMAN_ON_TREATMENT,
             HIGH_RISK_PREGNANT_WOMAN, GAPS_IN_ANC, TYPE_OF_ABORTION, COMPLIANCE, CVD_RISK_LEVEL);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
@@ -1108,7 +1107,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String FAMILY_PLANNING = "FAMILY_PLANNING";
     public static final String FAMILY_PLANNING_METHODS = "familyPlanningMethods";
     public static final String REFERRAL = "referral";
-    public static final String NUMBER_OF_LIVING_CHILDREN = "numberOfLivingChildren";
     public static final String DESIRE_FOR_CHILDREN_IN_FUTURE = "desireForChildrenInFuture";
     public static final String REFERRAL_FACILITY_TYPE = "referralFacilityType";
     public static final String IS_FAMILY_DH_DIAGNOSED = "isFamilyDHDiagnosed";

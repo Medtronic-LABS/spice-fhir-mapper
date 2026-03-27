@@ -1866,6 +1866,7 @@ public class PatientServiceImpl implements PatientService {
                     pregnancyInfo.setGestationalAge(observation.getValueIntegerType().getValue());
             case Constants.GRAVIDA -> applyGravidaObservation(observation, pregnancyInfo);
             case Constants.PARITY -> applyParityObservation(observation, pregnancyInfo);
+            case Constants.NUMBER_OF_LIVING_CHILDREN -> applyNumberOfLivingChildrenObservation(observation, pregnancyInfo);
             case Constants.AGE_OF_LAST_CHILD -> applyAgeOfLastChildObservation(observation, pregnancyInfo);
             case Constants.PREVIOUS_PREGNANCY_COMPLICATIONS ->
                     setPregnancyInfoStringFromObservation(observation, pregnancyInfo::setPreviousPregnancyComplications);
@@ -1927,6 +1928,13 @@ public class PatientServiceImpl implements PatientService {
         Integer parity = getIntegerFromObservation(observation);
         if (parity != null) {
             pregnancyInfo.setParity(parity);
+        }
+    }
+
+    private void applyNumberOfLivingChildrenObservation(Observation observation, PregnancyInfo pregnancyInfo) {
+        Integer value = getIntegerFromObservation(observation);
+        if (value != null) {
+            pregnancyInfo.setNumberOfLivingChildren(value);
         }
     }
 

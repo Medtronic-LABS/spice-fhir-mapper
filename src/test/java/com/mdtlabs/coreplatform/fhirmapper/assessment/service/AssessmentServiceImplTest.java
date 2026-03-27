@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -37,6 +38,10 @@ import static org.mockito.Mockito.when;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeAbortionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDeliveryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeMaternalDeathDTO;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl.AssessmentServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
@@ -1059,6 +1064,335 @@ public class AssessmentServiceImplTest {
         Assertions.assertNotNull(result);
         verify(fhirAssessmentMapper, times(1)).createEyeCareObservation(any(), any(), any(), any(), any());
         verify(fhirAssessmentMapper, never()).createEyeCareDeviceRequest(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithPregnancyOutcome_DeliveryWithLiveBirths() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.PREGNANCYOUTCOME);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PregnancyOutcomeDTO po = new PregnancyOutcomeDTO();
+        PregnancyOutcomeDeliveryDTO delivery = new PregnancyOutcomeDeliveryDTO();
+        delivery.setLiveBirthNumbers(1);
+        delivery.setStillbirthNumbers(0);
+        delivery.setDateOfDelivery(new Date());
+        delivery.setPlaceOfDelivery("Hospital");
+        po.setDeliveryOutcomes(delivery);
+        assessmentDetailsDTO.setPregnancyOutcome(po);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+        doNothing().when(patientService).updatePatientStatus(any(), any(), any(), any(), any(), any());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(patientService, times(1)).updatePatientStatus(any(), any(), any(), any(), any(), any());
+        verify(fhirAssessmentMapper, times(1)).createPregnancyOutcomeDeliveryObservation(any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithPregnancyOutcome_MaternalDeath() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.PREGNANCYOUTCOME);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PregnancyOutcomeDTO po = new PregnancyOutcomeDTO();
+        PregnancyOutcomeMaternalDeathDTO maternalDeath = new PregnancyOutcomeMaternalDeathDTO();
+        maternalDeath.setTimeOfDeath("during_labour");
+        po.setMaternalDeath(maternalDeath);
+        assessmentDetailsDTO.setPregnancyOutcome(po);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+        doNothing().when(patientService).handlePatientDeath(any(), any(), any(), any(), any());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(patientService, times(1)).handlePatientDeath(
+                eq(Constants.PREGNANCYOUTCOME), any(Bundle.class), any(), any(), any());
+        verify(fhirAssessmentMapper, times(1)).createPregnancyOutcomeMaternalDeathObservation(any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithPregnancyOutcome_Abortion() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.PREGNANCYOUTCOME);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PregnancyOutcomeDTO po = new PregnancyOutcomeDTO();
+        PregnancyOutcomeAbortionDTO abortion = new PregnancyOutcomeAbortionDTO();
+        abortion.setTypeOfAbortion("spontaneous");
+        abortion.setGestationMonthAtAbortion(3);
+        po.setAbortion(abortion);
+        assessmentDetailsDTO.setPregnancyOutcome(po);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(fhirAssessmentMapper, times(1)).createPregnancyOutcomeAbortionObservation(any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithPregnancyOutcome_NullPregnancyOutcome_NoObservations() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.PREGNANCYOUTCOME);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setPregnancyOutcome(null);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(fhirAssessmentMapper, never()).createPregnancyOutcomeAbortionObservation(any(), any(), any(), any());
+        verify(fhirAssessmentMapper, never()).createPregnancyOutcomeDeliveryObservation(any(), any(), any(), any());
+        verify(fhirAssessmentMapper, never()).createPregnancyOutcomeMaternalDeathObservation(any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithPregnancyOutcome_DeliveryNoLiveBirths_NoFamilyPlanningTicket() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.PREGNANCYOUTCOME);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PregnancyOutcomeDTO po = new PregnancyOutcomeDTO();
+        PregnancyOutcomeDeliveryDTO delivery = new PregnancyOutcomeDeliveryDTO();
+        delivery.setLiveBirthNumbers(0);
+        delivery.setStillbirthNumbers(1);
+        delivery.setDateOfDelivery(new Date());
+        po.setDeliveryOutcomes(delivery);
+        assessmentDetailsDTO.setPregnancyOutcome(po);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+        doNothing().when(patientService).updatePatientStatus(any(), any(), any(), any(), any(), any());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(patientService, never()).createReferralTicket(any(), any(), anyBoolean(), anyBoolean(), any());
+    }
+
+    @Test
+    void createAssessment_ExternalMember_PatientReferenceAlreadySet_WithPrefix() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.NCD);
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        encounter.setReferred(Boolean.FALSE);
+        encounter.setHouseholdId(null);
+        encounter.setPatientReference("Patient/existing-patient-id");
+        encounter.setMemberId(null);
+        assessmentDTO.setEncounter(encounter);
+
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        NCDDTO ncdDTO = new NCDDTO();
+        BpLogDTO bpLogDTO = new BpLogDTO();
+        bpLogDTO.setHeight(TestConstants.ONE_DOUBLE);
+        bpLogDTO.setWeight(TestConstants.ONE_DOUBLE);
+        bpLogDTO.setBmi(TestConstants.ONE_DOUBLE);
+        ncdDTO.setBpLog(bpLogDTO);
+        SymptomsLogDTO symptomsLogDTO = new SymptomsLogDTO();
+        symptomsLogDTO.setCompliance(TestConstants.STRING_VALUE);
+        ncdDTO.setSymptomsLog(symptomsLogDTO);
+        assessmentDetailsDTO.setNcd(ncdDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class), anyString());
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals("Patient/existing-patient-id", assessmentDTO.getEncounter().getPatientReference());
+        verify(patientService, never()).setPatientReferenceInEncounterDetails(any(), any());
+    }
+
+    @Test
+    void createAssessment_ExternalMember_PatientReferenceWithoutPrefix_PrefixAdded() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.NCD);
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        encounter.setReferred(Boolean.FALSE);
+        encounter.setHouseholdId(null);
+        encounter.setPatientReference("existing-patient-id");
+        encounter.setMemberId(null);
+        assessmentDTO.setEncounter(encounter);
+
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        NCDDTO ncdDTO = new NCDDTO();
+        BpLogDTO bpLogDTO = new BpLogDTO();
+        bpLogDTO.setHeight(TestConstants.ONE_DOUBLE);
+        bpLogDTO.setWeight(TestConstants.ONE_DOUBLE);
+        bpLogDTO.setBmi(TestConstants.ONE_DOUBLE);
+        ncdDTO.setBpLog(bpLogDTO);
+        SymptomsLogDTO symptomsLogDTO = new SymptomsLogDTO();
+        symptomsLogDTO.setCompliance(TestConstants.STRING_VALUE);
+        ncdDTO.setSymptomsLog(symptomsLogDTO);
+        assessmentDetailsDTO.setNcd(ncdDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class), anyString());
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(assessmentDTO.getEncounter().getPatientReference().startsWith("Patient/"));
+        verify(patientService, never()).setPatientReferenceInEncounterDetails(any(), any());
+    }
+
+    @Test
+    void createAssessment_ExternalMember_MemberIdSet_LooksUpPatientReference() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.NCD);
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        encounter.setReferred(Boolean.FALSE);
+        encounter.setHouseholdId(null);
+        encounter.setPatientReference(null);
+        encounter.setMemberId("member-id-123");
+        assessmentDTO.setEncounter(encounter);
+
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        NCDDTO ncdDTO = new NCDDTO();
+        BpLogDTO bpLogDTO = new BpLogDTO();
+        bpLogDTO.setHeight(TestConstants.ONE_DOUBLE);
+        bpLogDTO.setWeight(TestConstants.ONE_DOUBLE);
+        bpLogDTO.setBmi(TestConstants.ONE_DOUBLE);
+        ncdDTO.setBpLog(bpLogDTO);
+        SymptomsLogDTO symptomsLogDTO = new SymptomsLogDTO();
+        symptomsLogDTO.setCompliance(TestConstants.STRING_VALUE);
+        ncdDTO.setSymptomsLog(symptomsLogDTO);
+        assessmentDetailsDTO.setNcd(ncdDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        HouseholdMemberDTO memberWithRef = TestDataProvider.getHouseHoldMember();
+        memberWithRef.setPatientReference("Patient/member-patient-ref");
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class), anyString());
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(householdService.getHouseholdMemberById("member-id-123")).thenReturn(memberWithRef);
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals("Patient/member-patient-ref", assessmentDTO.getEncounter().getPatientReference());
+        verify(patientService, never()).setPatientReferenceInEncounterDetails(any(), any());
+    }
+
+    @Test
+    void createAssessment_ExternalMember_NoMemberIdNoPatientRef_DelegatesToPatientService() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.NCD);
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        encounter.setReferred(Boolean.FALSE);
+        encounter.setHouseholdId(null);
+        encounter.setPatientReference(null);
+        encounter.setMemberId(null);
+        assessmentDTO.setEncounter(encounter);
+
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        NCDDTO ncdDTO = new NCDDTO();
+        BpLogDTO bpLogDTO = new BpLogDTO();
+        bpLogDTO.setHeight(TestConstants.ONE_DOUBLE);
+        bpLogDTO.setWeight(TestConstants.ONE_DOUBLE);
+        bpLogDTO.setBmi(TestConstants.ONE_DOUBLE);
+        ncdDTO.setBpLog(bpLogDTO);
+        SymptomsLogDTO symptomsLogDTO = new SymptomsLogDTO();
+        symptomsLogDTO.setCompliance(TestConstants.STRING_VALUE);
+        ncdDTO.setSymptomsLog(symptomsLogDTO);
+        assessmentDetailsDTO.setNcd(ncdDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class), anyString());
+        doNothing().when(patientService).setPatientReferenceInEncounterDetails(any(), any());
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(patientService, times(1)).setPatientReferenceInEncounterDetails(any(), any());
     }
 
     @Test

@@ -46,8 +46,8 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Timing;
-import org.hl7.fhir.r4.model.DeviceRequest.DeviceRequestStatus;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.util.CollectionUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
@@ -1930,7 +1930,7 @@ public class FhirAssessmentMapper {
         } else if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationDto.getType())) {
             observation.getValueIntegerType().setValue(observationDto.getNumberValue());
         } else if (Constants.PREGNANCY_INFO_LIST_VITAL_TYPES.contains(observationDto.getType())
-                && observationDto.getStringListValue() != null && !observationDto.getStringListValue().isEmpty()) {
+                && !CollectionUtils.isEmpty(observationDto.getStringListValue())) {
             setValueCodeableConceptFromStringList(observation, observationDto.getStringListValue());
         } else if (Constants.OBSERVATION_STRING_FIELDS.contains(observationDto.getType())) {
             observation.getValueStringType().setValue(observationDto.getStringValue());

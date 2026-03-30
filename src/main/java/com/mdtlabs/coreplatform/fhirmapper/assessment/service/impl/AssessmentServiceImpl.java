@@ -2250,7 +2250,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         List<String> highRisk;
         if (summary != null && summary.getHighRiskPregnantWoman() != null) {
-            highRisk = summary.getHighRiskPregnantWoman();
+            highRisk = summary.getHighRiskPregnantWoman().values().stream()
+                    .flatMap(List::stream).toList();
         } else if (medical != null) {
             highRisk = medical.getHighRiskPregnantWoman();
         } else {

@@ -25,6 +25,9 @@ public class HouseholdMemberDTO {
 
     private String phoneNumber;
 
+    /** Category of the phone number (e.g. PERSONAL, FAMILY_MEMBER, FRIEND). Stored as ContactPoint.use in FHIR telecom. */
+    private String phoneNumberCategory;
+
     private String patientId;
 
     private String patientReference;

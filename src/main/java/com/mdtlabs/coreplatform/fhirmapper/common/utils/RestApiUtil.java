@@ -22,6 +22,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.apache.commons.lang3.StringUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -83,7 +85,13 @@ public class RestApiUtil {
      * @return A {@link Bundle} object containing the response from the FHIR server.
      */
     public Bundle getBatchRequest(String url) {
-        HttpEntity<String> res = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, url), HttpMethod.GET, constructRequestEntityWithoutBundle(),
+        String requestUri = UriComponentsBuilder
+                .fromUriString(StringUtil.concatString(fhirServerUrl, url.trim()))
+                .build()
+                .encode()
+                .toUriString();
+        HttpEntity<?> requestEntity = constructRequestEntityWithoutBundle();
+        HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
                 String.class);
         FhirContext ctx = FhirContext.forR4();
         // Parse the JSON string
@@ -101,11 +109,28 @@ public class RestApiUtil {
      * @return An {@link HttpEntity} with necessary headers and no body.
      */
     public HttpEntity constructRequestEntityWithoutBundle() {
+        return new HttpEntity<>(buildHeaders());
+    }
+
+    /**
+     * Builds HTTP headers for FHIR server requests, omitting null values to avoid NullPointerException
+     * in OkHttp3 which does not accept null header values.
+     */
+    private HttpHeaders buildHeaders() {
         HttpHeaders headers = new HttpHeaders();
-        headers.set(Constants.CLIENT, CommonUtil.getClient());
-        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
+        String client = CommonUtil.getClient();
+        if (StringUtils.isBlank(client)) {
+            client = "mob";
+        }
+        String authToken = CommonUtil.getAuthToken();
+        headers.set(Constants.CLIENT, client);
+        if (Objects.nonNull(authToken) && !authToken.contains("null")) {
+            headers.set(Constants.AUTHORIZATION, authToken);
+        } else {
+            log.warn("buildHeaders - skipping Authorization header: authToken is null or contains 'null': {}", authToken);
+        }
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return new HttpEntity<>(headers);
+        return headers;
     }
 
     /**
@@ -126,31 +151,16 @@ public class RestApiUtil {
         IParser parser = fhirContext.newJsonParser();
         String bundleDto = parser.encodeResourceToString(bundle);
         log.info("FHIR bundle: {}", bundleDto);
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(Constants.CLIENT, CommonUtil.getClient());
-        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return new HttpEntity<>(bundleDto, headers);
+        return new HttpEntity<>(bundleDto, buildHeaders());
     }
 
     public void delete(String url) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(Constants.CLIENT, CommonUtil.getClient());
-        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Object> entity = new HttpEntity<>(headers);
+        HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
         ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.DELETE, entity, String.class);
     }
 
     public Patient getPatientById(String url) {
-        // Create HttpHeaders and set the required headers
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(Constants.CLIENT, CommonUtil.getClient());
-        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        // Create an HttpEntity object with the headers
-        HttpEntity<Object> entity = new HttpEntity<>(headers);
+        HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
         // Use the exchange method to send the GET request with headers
         ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
@@ -170,14 +180,7 @@ public class RestApiUtil {
      * @return An {@link Encounter} the encounter of the incoming id
      */
     public Encounter getEncounterById(String id) {
-        // Create HttpHeaders and set the required headers
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(Constants.CLIENT, CommonUtil.getClient());
-        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        // Create an HttpEntity object with the headers
-        HttpEntity<Object> entity = new HttpEntity<>(headers);
+        HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
         // Use the exchange method to send the GET request with headers
         ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Encounter/", id), HttpMethod.GET, entity, String.class);
@@ -197,14 +200,7 @@ public class RestApiUtil {
      * @return An {@link org.hl7.fhir.r4.model.Observation} the observation of the incoming id
      */
     public Observation getObservationById(String id) {
-        // Create HttpHeaders and set the required headers
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(Constants.CLIENT, CommonUtil.getClient());
-        headers.set(Constants.AUTHORIZATION, CommonUtil.getAuthToken());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        // Create an HttpEntity object with the headers
-        HttpEntity<Object> entity = new HttpEntity<>(headers);
+        HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
         // Use the exchange method to send the GET request with headers
         ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Observation/", id), HttpMethod.GET, entity, String.class);
@@ -286,4 +282,6 @@ public class RestApiUtil {
         }
         return relatedPersonbyId;
     }
+
+
 }

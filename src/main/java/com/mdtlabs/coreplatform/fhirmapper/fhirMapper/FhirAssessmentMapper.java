@@ -1919,35 +1919,52 @@ public class FhirAssessmentMapper {
      * @param observation    observation
      */
     private void setValuesToObservation(ObservationDTO observationDto, Observation observation) {
-        if (Constants.WEIGHT.equals(observationDto.getType()) || Constants.BIRTHWEIGHT.equals(observationDto.getType())) {
-            observation.setValue(new Quantity(observationDto.getWeight()));
-        } else if (Constants.BP.equals(observationDto.getType())) {
-            setBpValues(observationDto, observation);
-        } else if (Constants.BG.equals(observationDto.getType())) {
-            setBgValues(observationDto, observation);
-        } else if (Constants.OBSERVATION_DATE_FIELDS.contains(observationDto.getType())) {
+        String observationType = observationDto.getType();
+
+        if (Constants.OBSERVATION_DATE_FIELDS.contains(observationType)) {
             observation.getValueDateTimeType().setValue(observationDto.getDateValue());
-        } else if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationDto.getType())) {
+            return;
+        }
+        if (Constants.OBSERVATION_INTEGER_FIELDS.contains(observationType)) {
             observation.getValueIntegerType().setValue(observationDto.getNumberValue());
-        } else if (Constants.PREGNANCY_INFO_LIST_VITAL_TYPES.contains(observationDto.getType())
+            return;
+        }
+        if (Constants.PREGNANCY_INFO_LIST_VITAL_TYPES.contains(observationType)
                 && !CollectionUtils.isEmpty(observationDto.getStringListValue())) {
             setValueCodeableConceptFromStringList(observation, observationDto.getStringListValue());
-        } else if (Constants.OBSERVATION_STRING_FIELDS.contains(observationDto.getType())) {
+            return;
+        }
+        if (Constants.OBSERVATION_STRING_FIELDS.contains(observationType)) {
             observation.getValueStringType().setValue(observationDto.getStringValue());
-        } else if (Constants.OBSERVATION_BOOLEAN_FIELDS.contains(observationDto.getType())) {
+            return;
+        }
+        if (Constants.OBSERVATION_BOOLEAN_FIELDS.contains(observationType)) {
             observation.getValueBooleanType().setValue(observationDto.getBooleanValue());
-        } else if (Constants.HEIGHT.equals(observationDto.getType())) {
-            observation.setValue(new Quantity(observationDto.getHeight()));
-        } else if (Constants.BIRTH_HISTORY.equals(observationDto.getType())) {
-            setBirthHistory(observationDto, observation);
-        } else if (Constants.BMI.equals(observationDto.getType())) {
-            observation.setValue(new Quantity(observationDto.getBmi()));
-        } else if (Constants.OPPORTUNISTIC_INFECTION_LIST.contains(observationDto.getType())) {
-            setOpportunisticInfectionValues(observationDto,observation);
-        } else if(Constants.ENTRY_POINT_LIST.contains(observationDto.getType())) {
+            return;
+        }
+        if (Constants.OPPORTUNISTIC_INFECTION_LIST.contains(observationType)) {
+            setOpportunisticInfectionValues(observationDto, observation);
+            return;
+        }
+        if (Constants.ENTRY_POINT_LIST.contains(observationType)) {
             setEntryPointValues(observationDto, observation);
-        } else if (Constants.EYE_CARE_VITALS.contains(observationDto.getType())){
+            return;
+        }
+        if (Constants.EYE_CARE_VITALS.contains(observationType)) {
             setEyeCareValues(observationDto, observation);
+            return;
+        }
+
+        switch (observationType) {
+            case Constants.WEIGHT, Constants.BIRTHWEIGHT -> observation.setValue(new Quantity(observationDto.getWeight()));
+            case Constants.BP -> setBpValues(observationDto, observation);
+            case Constants.BG -> setBgValues(observationDto, observation);
+            case Constants.HEIGHT -> observation.setValue(new Quantity(observationDto.getHeight()));
+            case Constants.BIRTH_HISTORY -> setBirthHistory(observationDto, observation);
+            case Constants.BMI -> observation.setValue(new Quantity(observationDto.getBmi()));
+            default -> {
+                // No value mapping for the given observation type.
+            }
         }
     }
 

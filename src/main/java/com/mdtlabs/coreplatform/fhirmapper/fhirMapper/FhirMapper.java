@@ -231,15 +231,21 @@ public class FhirMapper {
         relatedPerson.setBirthDate(!Objects.isNull(member.getDateOfBirth())
                 ? member.getDateOfBirth() : relatedPerson.getBirthDate());
 
+        ContactPoint.ContactPointUse contactPointUse = StringUtils.isNotBlank(member.getPhoneNumberCategory())
+                ? getContactPointUse(member.getPhoneNumberCategory())
+                : ContactPoint.ContactPointUse.MOBILE;
+        if (contactPointUse == null) {
+            contactPointUse = ContactPoint.ContactPointUse.MOBILE;
+        }
         if (relatedPerson.getTelecom().isEmpty()) {
             ContactPoint contactPoint = new ContactPoint();
             contactPoint.setSystem(ContactPoint.ContactPointSystem.PHONE);
             contactPoint.setValue(member.getPhoneNumber());
-            contactPoint.setUse(ContactPoint.ContactPointUse.MOBILE);
+            contactPoint.setUse(contactPointUse);
             relatedPerson.addTelecom(contactPoint);
         } else {
             relatedPerson.getTelecom().getFirst().setValue(member.getPhoneNumber());
-            relatedPerson.getTelecom().getFirst().setUse(ContactPoint.ContactPointUse.MOBILE);
+            relatedPerson.getTelecom().getFirst().setUse(contactPointUse);
         }
 
         if (relatedPerson.getIdentifier().isEmpty()) {
@@ -434,7 +440,7 @@ public class FhirMapper {
      *                        method.
      * @return Returns the category associated with the given ContactPointUse enum value.
      */
-    private String getPhoneNumberCategory(ContactPoint.ContactPointUse contactPointUse) {
+    public String getPhoneNumberCategory(ContactPoint.ContactPointUse contactPointUse) {
         Map<ContactPoint.ContactPointUse, String> map = new HashMap<>();
         map.put(ContactPoint.ContactPointUse.MOBILE, Constants.PERSONAL);
         map.put(ContactPoint.ContactPointUse.HOME, Constants.FAMILY_MEMBER);
@@ -760,8 +766,13 @@ public class FhirMapper {
         householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
         householdMemberDTO.setRelationship(!CollectionUtils.isEmpty(relatedPerson.getRelationship())
                 ? relatedPerson.getRelationship().getFirst().getText() : null);
-        householdMemberDTO.setPhoneNumber(!CollectionUtils.isEmpty(relatedPerson.getTelecom())
-                ? relatedPerson.getTelecom().getFirst().getValue() : null);
+        if (!CollectionUtils.isEmpty(relatedPerson.getTelecom())) {
+            householdMemberDTO.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+            if (relatedPerson.getTelecom().getFirst().getUse() != null) {
+                householdMemberDTO.setPhoneNumberCategory(
+                        getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()));
+            }
+        }
         householdMemberDTO.setId(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
         householdMemberDTO.setSubVillage(!CollectionUtils.isEmpty(relatedPerson.getAddress())
                 ? relatedPerson.getAddress().getFirst().getCity() : null);

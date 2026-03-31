@@ -4578,8 +4578,9 @@ public class PatientServiceImpl implements PatientService {
         }
         Map<String, List<ServiceRequest>> encounterIdToServiceRequests = new HashMap<>();
         List<Encounter> encounters = new ArrayList<>();
-        classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
-        return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
+        Map<String, RelatedPerson> memberIdToRelatedPerson = new HashMap<>();
+        classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests, memberIdToRelatedPerson);
+        return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests, memberIdToRelatedPerson);
     }
 
     private String appendSyncTimeFilters(String url, Date lastSyncTime, Date currentSyncTime) {
@@ -4595,7 +4596,8 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void classifyBundleEntries(Bundle bundle, List<Encounter> encounters,
-                                        Map<String, List<ServiceRequest>> encounterIdToServiceRequests) {
+                                        Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
+                                        Map<String, RelatedPerson> memberIdToRelatedPerson) {
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             Resource resource = entry.getResource();
             if (resource instanceof Encounter encounter) {
@@ -4603,12 +4605,15 @@ public class PatientServiceImpl implements PatientService {
             } else if (resource instanceof ServiceRequest serviceRequest && serviceRequest.hasEncounter()) {
                 String encId = fhirUtils.getIdFromReference(serviceRequest.getEncounter().getReference());
                 encounterIdToServiceRequests.computeIfAbsent(encId, k -> new ArrayList<>()).add(serviceRequest);
+            } else if (resource instanceof RelatedPerson relatedPerson) {
+                memberIdToRelatedPerson.put(relatedPerson.getIdPart(), relatedPerson);
             }
         }
     }
 
     private List<AssessmentHistoryItemDTO> buildAssessmentHistoryItems(
-            List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests) {
+            List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
+            Map<String, RelatedPerson> memberIdToRelatedPerson) {
         List<AssessmentHistoryItemDTO> history = new ArrayList<>();
         Set<String> seenMembers = new HashSet<>();
         for (Encounter encounter : encounters) {

@@ -678,7 +678,11 @@ public class HouseholdServiceImpl implements HouseholdService {
                                           Date currentSyncTime, List<String> projections, int skip, int limit) {
         List<String> villageIdentifiers = villages.stream().map(village ->
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
-        String url = String.format(Constants.HOUSEHOLD_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers), skip, limit);
+        List<String> unionIdentifiers = villages.stream().map(village ->
+                StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        List<String> householdIdentifiers = new ArrayList<>(villageIdentifiers);
+        householdIdentifiers.addAll(unionIdentifiers);
+        String url = String.format(Constants.HOUSEHOLD_LIST_PARAMS, String.join(Constants.COMMA, householdIdentifiers), skip, limit);
         if (Objects.nonNull(lastSyncTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncTime.toInstant().toString()));

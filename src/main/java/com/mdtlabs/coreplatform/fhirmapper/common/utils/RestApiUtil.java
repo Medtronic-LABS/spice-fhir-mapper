@@ -22,7 +22,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
-import org.springframework.web.util.UriComponentsBuilder;
 import org.apache.commons.lang3.StringUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
@@ -85,11 +84,8 @@ public class RestApiUtil {
      * @return A {@link Bundle} object containing the response from the FHIR server.
      */
     public Bundle getBatchRequest(String url) {
-        String requestUri = UriComponentsBuilder
-                .fromUriString(StringUtil.concatString(fhirServerUrl, url.trim()))
-                .build()
-                .encode()
-                .toUriString();
+        String requestUri = StringUtil.concatString(fhirServerUrl, url.trim())
+                .replace(" ", "%20");
         HttpEntity<?> requestEntity = constructRequestEntityWithoutBundle();
         HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
                 String.class);

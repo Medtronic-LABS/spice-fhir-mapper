@@ -63,6 +63,8 @@ public class GlucoseLogDTO implements Cloneable {
 
     private Double glucose;
 
+    private String medicationFrequencyBg;
+
     @Override
     public GlucoseLogDTO clone() {
         try {

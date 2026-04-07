@@ -70,6 +70,8 @@ public class ObservationDTO {
 
     private EyeCareDTO eyeCare;
 
+    private CataractDTO cataract;
+
 }
 
 

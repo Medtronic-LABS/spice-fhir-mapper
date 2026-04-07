@@ -46,6 +46,7 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Timing;
+import org.hl7.fhir.r4.model.Procedure;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.util.CollectionUtils;
 import org.springframework.beans.factory.annotation.Value;
@@ -92,7 +93,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
 import io.micrometer.common.util.StringUtils;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
@@ -1954,6 +1957,10 @@ public class FhirAssessmentMapper {
             setEyeCareValues(observationDto, observation);
             return;
         }
+        if (Constants.CATARACT_VITALS.contains(observationDto.getType())){
+            setCataractValues(observationDto, observation);
+            return;
+        }
 
         switch (observationType) {
             case Constants.WEIGHT, Constants.BIRTHWEIGHT -> observation.setValue(new Quantity(observationDto.getWeight()));
@@ -1989,8 +1996,8 @@ public class FhirAssessmentMapper {
                 Constants.OBSERVATION_BLOOD_GLUCOSE);
                 observation.setCode(fhirUtils.setCodes(MetaCodeConstants.BLOOD_GLUCOSE_KEY));
         Quantity glucoseQuantity = new Quantity();
-        if (Objects.nonNull(glucoseLogDTO.getGlucoseValue())) {
-            glucoseQuantity.setValue(glucoseLogDTO.getGlucoseValue());
+        if (Objects.nonNull(glucoseLogDTO.getGlucose())) {
+            glucoseQuantity.setValue(glucoseLogDTO.getGlucose());
             glucoseQuantity.setUnit(glucoseLogDTO.getGlucoseUnit());
         }
         observation.setValue(glucoseQuantity);
@@ -2011,6 +2018,12 @@ public class FhirAssessmentMapper {
             lastMealTimeObservation.setCode(fhirUtils.setCodes(MetaCodeConstants.LAST_MEAL_TIME_KEY));
             lastMealTimeObservation.setValue(lastMealTime);
             observation.addComponent(lastMealTimeObservation);
+        }
+        if (Objects.nonNull(glucoseLogDTO.getIsBeforeDiabetesDiagnosis())) {
+            createObservationComponent(
+                glucoseLogDTO.getIsBeforeDiabetesDiagnosis(),
+                Constants.IS_BEFORE_DIABETES_DIAGNOSIS,   
+                observation.getComponent());
         }
 
     }
@@ -2161,6 +2174,12 @@ public class FhirAssessmentMapper {
             diastolicComponent.setValue(new Quantity().setValue(bpLogDTO.getAvgDiastolic()).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
                     .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
             observation.addComponent(diastolicComponent);
+        }
+        if (Objects.nonNull(bpLogDTO.getIsBeforeHtnDiagnosis())) {
+            createObservationComponent(
+                bpLogDTO.getIsBeforeHtnDiagnosis(),
+                Constants.IS_BEFORE_HTN_DIAGNOSIS,
+                observation.getComponent());
         }
         if (Objects.nonNull(bpLogDTO.getBpLogDetails())
                 && !bpLogDTO.getBpLogDetails().isEmpty()) {
@@ -2434,6 +2453,27 @@ public class FhirAssessmentMapper {
             observationDTO.setEncounter(encounterDetailsDTO);
             observationDTO.setType(type);
             observationDTO.setEyeCare(value);
+            createValueObservation(observationDTO, bundle);
+        }
+    }
+
+    /**
+     * Create Catract Vital Observation For patient
+     * 
+     * @param bundle
+     * @param encounterDetailsDTO
+     * @param type
+     * @param value
+     * @param patient
+     */
+    public void createCatractObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
+                                       CataractDTO value, String patient) {
+        if (!Objects.isNull(value)) {   
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(patient);
+            observationDTO.setEncounter(encounterDetailsDTO);
+            observationDTO.setType(type);
+            observationDTO.setCataract(value);
             createValueObservation(observationDTO, bundle);
         }
     }
@@ -2734,7 +2774,12 @@ public class FhirAssessmentMapper {
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.EYE_TEST_OUTCOME));
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
                 .setValue(Constants.OBSERVATION_EYE_CARE);
-        createObservationComponent(eyeCareDTO.getEyeTestOutcome(), Constants.EYE_TEST_OUTCOME, components);
+        for (String eyeTestOutcome : eyeCareDTO.getEyeTestOutcomes()) {
+            createObservationComponent(eyeTestOutcome, Constants.EYE_TEST_OUTCOME, components);
+        }
+        if (Objects.nonNull(eyeCareDTO.getReferPlace()) && !eyeCareDTO.getReferPlace().isEmpty()) {
+            createObservationComponent(eyeCareDTO.getReferPlace(), Constants.REFER_PLACE, components);
+        }
         if (Objects.nonNull(eyeCareDTO.getGlassPower()) && !eyeCareDTO.getGlassPower().isEmpty()) {
             Map<String, Object> glassPower = CommonUtils.glassPowerParser(eyeCareDTO.getGlassPower());
             createObservationComponent(Double.parseDouble(String.valueOf(glassPower.get(Constants.VALUE))), Constants.GLASS_POWER, 
@@ -2857,6 +2902,129 @@ public class FhirAssessmentMapper {
             observationDTO.setEyeCare(value);
             createValueDeviceRequest(observationDTO, bundle);
         }
+    }
+
+    /**
+     * Create Catract vitals observation object.
+     * 
+     * @param observationDTO
+     * @param observation
+     */
+    private void setCataractValues(ObservationDTO observationDTO, Observation observation) {
+        
+        List<Observation.ObservationComponentComponent> components = new ArrayList<>();
+        CataractDTO cataractDTO = observationDTO.getCataract(); 
+        
+        observation.setStatus(Observation.ObservationStatus.FINAL);
+        observation.setCode(fhirUtils.setCodes(MetaCodeConstants.EYE_TEST_OUTCOME));
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_CATARACT);
+        if (Objects.nonNull(cataractDTO.getCataract())) {
+            if (Objects.nonNull(cataractDTO.getCataract().getHistoryOfOtherDiseases()) && 
+                !cataractDTO.getCataract().getHistoryOfOtherDiseases().isEmpty()) {
+                for (String historyOfOtherDisease : cataractDTO.getCataract().getHistoryOfOtherDiseases()) {
+                    createObservationComponent(historyOfOtherDisease, Constants.EYE_TEST_OUTCOME, components);
+                }
+            }
+            if (Objects.nonNull(cataractDTO.getCataract().getReason()) && 
+                !cataractDTO.getCataract().getReason().isEmpty()) {
+                for (String reason : cataractDTO.getCataract().getReason()) {
+                    createObservationComponent(reason, Constants.REASON, components);
+                }
+            }
+            if (Objects.nonNull(cataractDTO.getCataract().getPseudophakiaPostCataractSurgery()) && 
+                !cataractDTO.getCataract().getPseudophakiaPostCataractSurgery().isEmpty()) {
+                    createObservationComponent(
+                        cataractDTO.getCataract().getPseudophakiaPostCataractSurgery().equalsIgnoreCase(Constants.YES) ?
+                        Boolean.TRUE : Boolean.FALSE,
+                        Constants.PSEUDOPHAGIA_POST_CATARACT_SURGERY,
+                        components);
+            }
+            if (Objects.nonNull(cataractDTO.getCataract().getNcdServiceProvided()) && 
+                !cataractDTO.getCataract().getNcdServiceProvided().isEmpty()) {
+                    createObservationComponent(
+                        cataractDTO.getCataract().getNcdServiceProvided().equalsIgnoreCase(Constants.YES) ?
+                        Boolean.TRUE : Boolean.FALSE,
+                        Constants.NCD_SERVICE_PROVIDED,
+                        components);
+            }
+            if (Objects.nonNull(cataractDTO.getCataract().getPatientReferredForOperation()) && 
+                !cataractDTO.getCataract().getPatientReferredForOperation().isEmpty()) {
+                    createObservationComponent(
+                        cataractDTO.getCataract().getPatientReferredForOperation().equalsIgnoreCase(Constants.YES) ?
+                        Boolean.TRUE : Boolean.FALSE,
+                        Constants.PATIENT_REFERRED_FOR_OPERATION,
+                        components);
+            }
+            if (Objects.nonNull(cataractDTO.getCataract().getPatientReferredForOperation()) && 
+                !cataractDTO.getCataract().getPatientReferredForOperation().isEmpty()) {
+                    createObservationComponent(
+                        cataractDTO.getCataract().getPatientReferredForOperation().equalsIgnoreCase(Constants.YES) ?
+                        Boolean.TRUE : Boolean.FALSE,
+                        Constants.PATIENT_REFERRED_FOR_OPERATION,
+                        components);
+            }
+            if (Objects.nonNull(cataractDTO.getReferralInformation())) {
+                createObservationComponent(cataractDTO.getReferralInformation().getWhoReferredThisPerson(), 
+                    Constants.WHO_REFFERED_THIS_PERSON, components);
+            }
+        }
+        observation.setComponent(components);
+    }
+
+     /**
+     * Create Procedure for patient
+     *
+     * @param observationDto Observation Details (Same dto used for procedure)
+     * @param bundle         Bundle Value
+     */
+     public void createValueProcedure(ObservationDTO observationDto, Bundle bundle, String code, String identifier) {
+        Bundle.HTTPVerb verb = Bundle.HTTPVerb.POST;
+        Procedure procedure;
+        String id = fhirUtils.getUniqueId();
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Procedure), Constants.FORWARD_SLASH,
+                Constants.FHIR_BASE_URL, id);
+
+        String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
+        
+        procedure = setProcedure(observationDto.getEncounter(), 
+        code != null ? code : observationDto.getType(), 
+        identifier != null ? identifier : Constants.PATIENT_VITAL_INFORMATION);
+        procedure.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(observationDto.getType());
+        procedure.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(observationDto.getEncounter().getType());
+        
+        fhirUtils.setBundle(url, fullUrl, verb, procedure, bundle, observationDto.getEncounter().getProvenance());
+    }
+
+    /**
+     * Set Procedure Request Resource using Reference values
+     *
+     * @param encounterDetailsDTO encounterDetails
+     * @param name                Question Name
+     * @param identifier          unique value
+     * @return Procedure Object
+     */
+    public Procedure setProcedure(EncounterDetailsDTO encounterDetailsDTO, String name,
+                                      String identifier) {
+        Procedure procedure = new Procedure();
+        if (!Objects.isNull(identifier)) {
+            procedure.addIdentifier().setSystem(FhirIdentifierConstants.PROCEDURE_TYPE_SYSTEM_URL).setValue(identifier);
+        }
+
+        procedure.setStatus(Procedure.ProcedureStatus.COMPLETED);
+        if (!Objects.isNull(encounterDetailsDTO.getId())) {
+            procedure.setEncounter(new Reference(encounterDetailsDTO.getId().contains(Constants.FORWARD_SLASH)?
+                    encounterDetailsDTO.getId(): String.format(FhirConstants.ENCOUNTER_ID, encounterDetailsDTO.getId())));
+        }
+        if (!Objects.isNull(encounterDetailsDTO.getPatientReference())) {
+            procedure.setSubject(new Reference(encounterDetailsDTO.getPatientReference().contains(Constants.FORWARD_SLASH)?
+                    encounterDetailsDTO.getPatientReference():
+                    String.format(FhirConstants.PATIENT_ID, encounterDetailsDTO.getPatientReference())));
+        }
+        procedure.setPerformer(List.of(new Procedure.ProcedurePerformerComponent(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                Constants.FORWARD_SLASH, encounterDetailsDTO.getMemberId())))));
+        procedure.setCode(fhirUtils.setCodes(name));
+        return procedure;
     }
 
 }

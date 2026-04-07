@@ -16,6 +16,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -25,10 +26,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -70,7 +73,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncNeonatalDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -911,7 +917,7 @@ public class AssessmentServiceImplTest {
         assessmentDTO.setAssessmentType(Constants.EYE_CARE);
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         EyeCareDTO eyeCareDTO = new EyeCareDTO();
-        eyeCareDTO.setEyeTestOutcome("normal");
+        eyeCareDTO.setEyeTestOutcomes(List.of("normal"));
         assessmentDetailsDTO.setEyeCare(eyeCareDTO);
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
 
@@ -942,7 +948,7 @@ public class AssessmentServiceImplTest {
         assessmentDTO.setAssessmentType(Constants.EYE_CARE);
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         EyeCareDTO eyeCareDTO = new EyeCareDTO();
-        eyeCareDTO.setEyeTestOutcome("vision_issue");
+        eyeCareDTO.setEyeTestOutcomes(List.of("vision_issue"));
         assessmentDetailsDTO.setEyeCare(eyeCareDTO);
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
 
@@ -975,7 +981,7 @@ public class AssessmentServiceImplTest {
         assessmentDTO.setAssessmentType(Constants.EYE_CARE);
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         EyeCareDTO eyeCareDTO = new EyeCareDTO();
-        eyeCareDTO.setEyeTestOutcome(null);
+        eyeCareDTO.setEyeTestOutcomes(null);
         assessmentDetailsDTO.setEyeCare(eyeCareDTO);
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
 
@@ -1010,7 +1016,7 @@ public class AssessmentServiceImplTest {
         assessmentDTO.setAssessmentType(Constants.EYE_CARE);
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         EyeCareDTO eyeCareDTO = new EyeCareDTO();
-        eyeCareDTO.setEyeTestOutcome("normal");
+        eyeCareDTO.setEyeTestOutcomes(List.of("normal"));
         eyeCareDTO.setHaveTheGlassesBeenSold(Constants.YES);
         assessmentDetailsDTO.setEyeCare(eyeCareDTO);
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
@@ -1042,7 +1048,7 @@ public class AssessmentServiceImplTest {
         assessmentDTO.setAssessmentType(Constants.EYE_CARE);
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
         EyeCareDTO eyeCareDTO = new EyeCareDTO();
-        eyeCareDTO.setEyeTestOutcome("normal");
+        eyeCareDTO.setEyeTestOutcomes(List.of("normal"));
         assessmentDetailsDTO.setEyeCare(eyeCareDTO);
         assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
 
@@ -1064,6 +1070,222 @@ public class AssessmentServiceImplTest {
         Assertions.assertNotNull(result);
         verify(fhirAssessmentMapper, times(1)).createEyeCareObservation(any(), any(), any(), any(), any());
         verify(fhirAssessmentMapper, never()).createEyeCareDeviceRequest(any(), any(), any(), any(), any());
+    }
+
+    private void stubCommonCommunityAssessmentMocks() {
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.createEncounter(any(), any(), any(), any())).thenReturn(TestConstants.BLANK_STRING);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+    }
+
+    @Test
+    void createAssessmentWithCataract_shouldInvokeEyeCareObservationAndCataractObservation() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+        CataractDetailsDTO details = new CataractDetailsDTO();
+        details.setEyeTestOutcomes(List.of("normal"));
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(details);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(Constants.CATARACT, result.getReferralTicketType());
+        verify(fhirAssessmentMapper, times(1)).createEyeCareObservation(any(), any(),
+                eq(Constants.EYE_CARE_VITALS), any(EyeCareDTO.class), nullable(String.class));
+        verify(fhirAssessmentMapper, times(1)).createCatractObservation(any(), any(),
+                eq(Constants.CATARACT_VITALS), any(CataractDTO.class), nullable(String.class));
+        verify(fhirAssessmentMapper, never()).createValueProcedure(any(), any(), anyString(), anyString());
+    }
+
+    @Test
+    void createAssessmentWithCataract_shouldMapCataractDetailsToEyeCareDto() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+        CataractDetailsDTO details = new CataractDetailsDTO();
+        details.setEyeTestOutcomes(List.of("outcomeA", "outcomeB"));
+        details.setTypeOfFrame("metal");
+        details.setHaveTheGlassesBeenSold(Constants.YES);
+        details.setFirstTimeUser(Constants.NO);
+        details.setGlassPower("+1.5");
+        details.setTypeOfGlass("bifocal");
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(details);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        ArgumentCaptor<EyeCareDTO> eyeCareCaptor = ArgumentCaptor.forClass(EyeCareDTO.class);
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper).createEyeCareObservation(any(), any(),
+                eq(Constants.EYE_CARE_VITALS), eyeCareCaptor.capture(), nullable(String.class));
+        EyeCareDTO mapped = eyeCareCaptor.getValue();
+        Assertions.assertEquals(List.of("outcomeA", "outcomeB"), mapped.getEyeTestOutcomes());
+        Assertions.assertEquals("metal", mapped.getTypeOfFrame());
+        Assertions.assertEquals(Constants.YES, mapped.getHaveTheGlassesBeenSold());
+        Assertions.assertEquals(Constants.NO, mapped.getFirstTimeUser());
+        Assertions.assertEquals("+1.5", mapped.getGlassPower());
+        Assertions.assertEquals("bifocal", mapped.getTypeOfGlass());
+    }
+
+    @Test
+    void createAssessmentWithCataract_shouldCreateEyeCareDeviceRequest_whenGlassDetailsPresentInCataractDetails() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+        CataractDetailsDTO details = new CataractDetailsDTO();
+        details.setEyeTestOutcomes(List.of("normal"));
+        details.setHaveTheGlassesBeenSold(Constants.YES);
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(details);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper, times(1)).createEyeCareDeviceRequest(any(), any(),
+                eq(Constants.EYE_CARE_VITALS), any(EyeCareDTO.class), nullable(String.class));
+    }
+
+    @Test
+    void createAssessmentWithCataract_shouldInvokeCreateValueProcedureForEachOperationName() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+        CataractDetailsDTO details = new CataractDetailsDTO();
+        details.setEyeTestOutcomes(List.of("normal"));
+        details.setOperationName(List.of("Cataracts", "DCT"));
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(details);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper, times(1)).createValueProcedure(any(), any(), eq("Cataracts"),
+                eq(Constants.OBSERVATION_CATARACT));
+        verify(fhirAssessmentMapper, times(1)).createValueProcedure(any(), any(), eq("DCT"),
+                eq(Constants.OBSERVATION_CATARACT));
+    }
+
+    @Test
+    void createAssessmentWithCataract_shouldNotInvokeProcedure_whenOperationNameNullOrEmpty() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+        CataractDetailsDTO details = new CataractDetailsDTO();
+        details.setEyeTestOutcomes(List.of("normal"));
+        details.setOperationName(null);
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(details);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper, never()).createValueProcedure(any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithCataract_shouldSkipCataractFlow_whenAssessmentDetailsCataractNull() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(null);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper, never()).createCatractObservation(any(), any(), any(), any(), any());
+        verify(fhirAssessmentMapper, never()).createEyeCareObservation(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithCataract_shouldSkipEyeCareAndCataractObservations_whenInnerCataractDetailsNull() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(null);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper, never()).createEyeCareObservation(any(), any(), any(), any(), any());
+        verify(fhirAssessmentMapper, never()).createCatractObservation(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithCataract_shouldInvokeNcdVitals_whenNcdPresent() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+        CataractDetailsDTO details = new CataractDetailsDTO();
+        details.setEyeTestOutcomes(List.of("normal"));
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(details);
+        NCDDTO ncdDTO = new NCDDTO();
+        BpLogDTO bpLog = new BpLogDTO();
+        bpLog.setHeight(150.0);
+        bpLog.setWeight(45.0);
+        bpLog.setBmi(20.0);
+        bpLog.setIsRegularSmoker(Boolean.FALSE);
+        ncdDTO.setBpLog(bpLog);
+        GlucoseLogDTO glucoseLog = new GlucoseLogDTO();
+        ncdDTO.setGlucoseLog(glucoseLog);
+        cataractDTO.setNcd(ncdDTO);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(
+                any(Double.class), anyString(), any(List.class), anyString());
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(
+                any(Boolean.class), anyString(), any(List.class));
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(
+                any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), any(Double.class), anyString());
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(
+                any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), any(String.class), anyString());
+        doNothing().when(fhirAssessmentMapper).createBPVitalObservation(
+                any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), any(BpLogDTO.class), anyString());
+        doNothing().when(fhirAssessmentMapper).createBGVitalObservation(
+                any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), any(GlucoseLogDTO.class), anyString());
+        when(fhirAssessmentMapper.addObservationToBundle(any(Observation.class), any(Bundle.class), any()))
+                .thenReturn(TestConstants.BLANK_STRING);
+        doNothing().when(patientService).createBMIObservation(any(), any());
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper, atLeastOnce()).createBPVitalObservation(any(), any(), anyString(), any(),
+                nullable(String.class));
+        verify(fhirAssessmentMapper, atLeastOnce()).createBGVitalObservation(any(), any(), anyString(), any(),
+                nullable(String.class));
     }
 
     @Test

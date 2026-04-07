@@ -63,6 +63,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OTHER_SYMPTOMS = "OTHER_SYMPTOMS";
     public static final String RMNCH = "RMNCH";
     public static final String EYE_CARE = "EYE_CARE";
+    public static final String CATARACT = "CATARACT";
     public static final String ANC = "ANC";
     public static final String PNC = "PNC";
     public static final String PNC_MOTHER = "PNC_MOTHER";
@@ -1395,6 +1396,18 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_RELATED_PERSONS = "RelatedPerson?active=true&_id=%s&_sort=-_lastUpdated&_count=%s&_revinclude=Patient:link";
     public static final String SIGN = "sign";
     public static final String OBSERVATION_EYE_CARE = "eyeCare";
+    public static final String OBSERVATION_CATARACT = "cataract";
+    public static final String CATARACT_VITALS = "cataractVitals";
+    public static final String REASON = "reason";
+    public static final String PSEUDOPHAGIA_POST_CATARACT_SURGERY = "pseudophakiaPostCataractSurgery";
+    public static final String NCD_SERVICE_PROVIDED = "ncdServiceProvided";
+    public static final String WHO_REFFERED_THIS_PERSON = "whoReferredThisPerson";      
+    public static final String PATIENT_REFERRED_FOR_OPERATION = "patientReferredForOperation";
+    public static final String IS_BEFORE_DIABETES_DIAGNOSIS = "isBeforeDiabetesDiagnosis";
+    public static final String IS_BEFORE_HTN_DIAGNOSIS = "isBeforeHtnDiagnosis";
+    public static final String MEDICATION_FREQUENCY_BP = "medicationFrequencyBp";
+    public static final String MEDICATION_FREQUENCY_BG = "medicationFrequencyBg";
+    public static final String REFER_PLACE = "referPlace";
 
     private Constants() {
 

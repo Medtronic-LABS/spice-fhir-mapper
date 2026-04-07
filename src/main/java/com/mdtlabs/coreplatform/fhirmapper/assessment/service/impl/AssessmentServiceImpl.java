@@ -108,6 +108,8 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPr
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 
 /**
  * <p>
@@ -1220,6 +1222,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createReferralTicket(assessmentDTO, bundle);
                 }
                 break;
+            case Constants.CATARACT:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getCataract())) {
+                    createCataractAssessment(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.CATARACT);
+                    createReferralTicket(assessmentDTO, bundle);
+                }
+                break;
         }
     }
 
@@ -2091,7 +2101,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param assessmentDTO The assessment data transfer object containing encounter details.
      * @param bundle       The FHIR bundle to which the observations will be added.
      */
-    private void createCommunityNCD(NCDDTO ncddto, AssessmentDTO assessmentDTO, Bundle bundle){
+    private void createCommunityNCD(NCDDTO ncddto, AssessmentDTO assessmentDTO, Bundle bundle) {
         Observation ncdObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.NCD, Constants.NCD);
         List<ObservationComponentComponent> componentComponents = new ArrayList<>();
@@ -2114,9 +2124,22 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createBGVitalObservation(bundle, assessmentDTO.getEncounter(),
                 Constants.BG, ncddto.getGlucoseLog(),
                 assessmentDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
+        if (Objects.nonNull(ncddto.getSymptomsLog())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
                 Constants.COMPLIANCE, ncddto.getSymptomsLog().getCompliance(),
                 assessmentDTO.getEncounter().getPatientReference());
+        }
+        if (Objects.nonNull(ncddto.getBpLog())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
+                Constants.MEDICATION_FREQUENCY_BP, ncddto.getBpLog().getMedicationFrequencyBp(),
+                assessmentDTO.getEncounter().getPatientReference());
+        }
+        if (Objects.nonNull(ncddto.getGlucoseLog())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
+                Constants.MEDICATION_FREQUENCY_BG, ncddto.getGlucoseLog().getMedicationFrequencyBg(),
+                assessmentDTO.getEncounter().getPatientReference());
+        }
+        
         
         if(Objects.nonNull(ncddto.getCvdRiskLevel()) && !ncddto.getCvdRiskLevel().isEmpty()) {
             fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
@@ -2862,7 +2885,82 @@ public class AssessmentServiceImpl implements AssessmentService {
                 assessmentDTO.getEncounter().getPatientReference());
         }
         
-        
     }
 
+    /**
+     * Maps CataractDetailsDTO into an EyeCareDTO so that existing Eye Care
+     * assessment workflow can be reused for Cataract Assessment.
+     *
+     * @param cataractDetails Cataract clinical details
+     * @return Constructed EyeCareDTO or null if input is null
+     */
+    private EyeCareDTO mapCataractToEyeCare(CataractDetailsDTO cataractDetails) {
+        if (Objects.isNull(cataractDetails)) {
+            return null;
+        }
+
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+
+        if (Objects.nonNull(cataractDetails.getEyeTestOutcomes()) && !cataractDetails.getEyeTestOutcomes().isEmpty()) {
+            eyeCareDTO.setEyeTestOutcomes(cataractDetails.getEyeTestOutcomes());
+        }
+
+        if (Objects.nonNull(cataractDetails.getTypeOfFrame()) && !cataractDetails.getTypeOfFrame().isEmpty()) {
+            eyeCareDTO.setTypeOfFrame(cataractDetails.getTypeOfFrame());
+        }
+        if (Objects.nonNull(cataractDetails.getHaveTheGlassesBeenSold())
+                && !cataractDetails.getHaveTheGlassesBeenSold().isEmpty()) {
+            eyeCareDTO.setHaveTheGlassesBeenSold(cataractDetails.getHaveTheGlassesBeenSold());
+        }
+        if (Objects.nonNull(cataractDetails.getFirstTimeUser())
+                && !cataractDetails.getFirstTimeUser().isEmpty()) {
+            eyeCareDTO.setFirstTimeUser(cataractDetails.getFirstTimeUser());
+        }
+        if (Objects.nonNull(cataractDetails.getGlassPower())
+                && !cataractDetails.getGlassPower().isEmpty()) {
+            eyeCareDTO.setGlassPower(cataractDetails.getGlassPower());
+        }
+        if (Objects.nonNull(cataractDetails.getTypeOfGlass())
+                && !cataractDetails.getTypeOfGlass().isEmpty()) {
+            eyeCareDTO.setTypeOfGlass(cataractDetails.getTypeOfGlass());
+        }
+
+        return eyeCareDTO;
+    }
+
+    /**
+     * Create Cataract assessment observation(s).
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        FHIR bundle Object
+     */
+    private void createCataractAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
+        CataractDTO cataractDTO = assessmentDTO.getAssessmentDetails().getCataract();
+        if (Objects.isNull(cataractDTO) || Objects.isNull(cataractDTO.getCataract())) {
+            return;
+        }
+        EyeCareDTO eyeCareFromCataract = mapCataractToEyeCare(assessmentDTO.getAssessmentDetails().getCataract().getCataract());
+        if (Objects.nonNull(eyeCareFromCataract)) {
+            assessmentDTO.getAssessmentDetails().setEyeCare(eyeCareFromCataract);
+            createEyeCareAssessment(assessmentDTO, bundle);
+        }
+        if (Objects.nonNull(cataractDTO.getNcd())) {
+            createCommunityNCD(cataractDTO.getNcd(), assessmentDTO, bundle);
+        }
+
+        fhirAssessmentMapper.createCatractObservation(bundle, assessmentDTO.getEncounter(),
+                Constants.CATARACT_VITALS, cataractDTO,
+                assessmentDTO.getEncounter().getPatientReference());
+        if (Objects.nonNull(cataractDTO.getCataract().getOperationName()) && 
+            !cataractDTO.getCataract().getOperationName().isEmpty()) {
+            ObservationDTO observationDTO = new ObservationDTO();
+            observationDTO.setPatientReference(assessmentDTO.getEncounter().getPatientReference());
+            observationDTO.setEncounter(assessmentDTO.getEncounter());
+            observationDTO.setType(Constants.CATARACT_VITALS);
+            observationDTO.setCataract(cataractDTO);
+             for (String operationName : cataractDTO.getCataract().getOperationName()) {
+                    fhirAssessmentMapper.createValueProcedure(observationDTO, bundle, operationName, Constants.OBSERVATION_CATARACT);
+            }
+        }
+    }
 }

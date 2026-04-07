@@ -65,4 +65,8 @@ public class BpLogDTO {
     private BioDataDTO bioData;
 
     private BioMetricsDTO bioMetrics;
+
+    private String isBeforeDiabetesDiagnosis;
+
+    private String medicationFrequencyBp;
 }

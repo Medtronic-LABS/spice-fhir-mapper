@@ -95,7 +95,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
 import io.micrometer.common.util.StringUtils;
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
@@ -2911,65 +2910,95 @@ public class FhirAssessmentMapper {
      * @param observation
      */
     private void setCataractValues(ObservationDTO observationDTO, Observation observation) {
-        
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
-        CataractDTO cataractDTO = observationDTO.getCataract(); 
-        
+        CataractDTO cataractDTO = observationDTO.getCataract();
+
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.EYE_TEST_OUTCOME));
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
                 .setValue(Constants.OBSERVATION_CATARACT);
-        if (Objects.nonNull(cataractDTO.getCataract())) {
-            if (Objects.nonNull(cataractDTO.getCataract().getHistoryOfOtherDiseases()) && 
-                !cataractDTO.getCataract().getHistoryOfOtherDiseases().isEmpty()) {
-                for (String historyOfOtherDisease : cataractDTO.getCataract().getHistoryOfOtherDiseases()) {
-                    createObservationComponent(historyOfOtherDisease, Constants.EYE_TEST_OUTCOME, components);
-                }
-            }
-            if (Objects.nonNull(cataractDTO.getCataract().getReason()) && 
-                !cataractDTO.getCataract().getReason().isEmpty()) {
-                for (String reason : cataractDTO.getCataract().getReason()) {
-                    createObservationComponent(reason, Constants.REASON, components);
-                }
-            }
-            if (Objects.nonNull(cataractDTO.getCataract().getPseudophakiaPostCataractSurgery()) && 
-                !cataractDTO.getCataract().getPseudophakiaPostCataractSurgery().isEmpty()) {
-                    createObservationComponent(
-                        cataractDTO.getCataract().getPseudophakiaPostCataractSurgery().equalsIgnoreCase(Constants.YES) ?
-                        Boolean.TRUE : Boolean.FALSE,
-                        Constants.PSEUDOPHAGIA_POST_CATARACT_SURGERY,
-                        components);
-            }
-            if (Objects.nonNull(cataractDTO.getCataract().getNcdServiceProvided()) && 
-                !cataractDTO.getCataract().getNcdServiceProvided().isEmpty()) {
-                    createObservationComponent(
-                        cataractDTO.getCataract().getNcdServiceProvided().equalsIgnoreCase(Constants.YES) ?
-                        Boolean.TRUE : Boolean.FALSE,
-                        Constants.NCD_SERVICE_PROVIDED,
-                        components);
-            }
-            if (Objects.nonNull(cataractDTO.getCataract().getPatientReferredForOperation()) && 
-                !cataractDTO.getCataract().getPatientReferredForOperation().isEmpty()) {
-                    createObservationComponent(
-                        cataractDTO.getCataract().getPatientReferredForOperation().equalsIgnoreCase(Constants.YES) ?
-                        Boolean.TRUE : Boolean.FALSE,
-                        Constants.PATIENT_REFERRED_FOR_OPERATION,
-                        components);
-            }
-            if (Objects.nonNull(cataractDTO.getCataract().getPatientReferredForOperation()) && 
-                !cataractDTO.getCataract().getPatientReferredForOperation().isEmpty()) {
-                    createObservationComponent(
-                        cataractDTO.getCataract().getPatientReferredForOperation().equalsIgnoreCase(Constants.YES) ?
-                        Boolean.TRUE : Boolean.FALSE,
-                        Constants.PATIENT_REFERRED_FOR_OPERATION,
-                        components);
-            }
-            if (Objects.nonNull(cataractDTO.getReferralInformation())) {
-                createObservationComponent(cataractDTO.getReferralInformation().getWhoReferredThisPerson(), 
+        if (Objects.isNull(cataractDTO) || Objects.isNull(cataractDTO.getCataract())) {
+            observation.setComponent(components);
+            return;
+        }
+        addCataractListComponents(cataractDTO, components);
+        addCataractBooleanComponents(cataractDTO, components);
+        addReferralInformationComponent(cataractDTO, components);
+        observation.setComponent(components);
+    }
+
+    /**
+     * Add Cataract List Components
+     * 
+     * @param cataractDTO
+     * @param components
+     */
+    private void addCataractListComponents(CataractDTO cataractDTO,
+                                           List<Observation.ObservationComponentComponent> components) {
+        addStringListComponents(cataractDTO.getCataract().getHistoryOfOtherDiseases(),
+                Constants.EYE_TEST_OUTCOME, components);
+        addStringListComponents(cataractDTO.getCataract().getReason(),
+                Constants.REASON, components);
+    }
+
+    /**
+     * Add Cataract Boolean Components
+     * 
+     * @param cataractDTO
+     * @param components
+     */
+    private void addCataractBooleanComponents(CataractDTO cataractDTO,
+                                              List<Observation.ObservationComponentComponent> components) {
+        addYesNoComponent(cataractDTO.getCataract().getPseudophakiaPostCataractSurgery(),
+                Constants.PSEUDOPHAGIA_POST_CATARACT_SURGERY, components);
+        addYesNoComponent(cataractDTO.getCataract().getNcdServiceProvided(),
+                Constants.NCD_SERVICE_PROVIDED, components);
+        addYesNoComponent(cataractDTO.getCataract().getPatientReferredForOperation(),
+                Constants.PATIENT_REFERRED_FOR_OPERATION, components);
+    }
+
+    /**
+     * Add Referral Information Component
+     * 
+     * @param cataractDTO
+     * @param components
+     */
+    private void addReferralInformationComponent(CataractDTO cataractDTO,
+                                                 List<Observation.ObservationComponentComponent> components) {
+        if (Objects.nonNull(cataractDTO.getReferralInformation())) {
+            createObservationComponent(cataractDTO.getReferralInformation().getWhoReferredThisPerson(),
                     Constants.WHO_REFFERED_THIS_PERSON, components);
+        }
+    }
+
+    /**
+     * Add String List Components
+     * 
+     * @param values
+     * @param componentName
+     * @param components
+     */
+    private void addStringListComponents(List<String> values, String componentName,
+                                         List<Observation.ObservationComponentComponent> components) {
+        if (Objects.nonNull(values) && !values.isEmpty()) {
+            for (String value : values) {
+                createObservationComponent(value, componentName, components);
             }
         }
-        observation.setComponent(components);
+    }
+
+    /**
+     * Add Yes No Component
+     * 
+     * @param value
+     * @param componentName
+     * @param components
+     */
+    private void addYesNoComponent(String value, String componentName,
+                                   List<Observation.ObservationComponentComponent> components) {
+        if (Objects.nonNull(value) && !value.isEmpty()) {
+            createObservationComponent(value.equalsIgnoreCase(Constants.YES), componentName, components);
+        }
     }
 
      /**

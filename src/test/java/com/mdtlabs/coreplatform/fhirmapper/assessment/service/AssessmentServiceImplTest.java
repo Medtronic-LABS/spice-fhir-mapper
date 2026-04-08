@@ -76,7 +76,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;

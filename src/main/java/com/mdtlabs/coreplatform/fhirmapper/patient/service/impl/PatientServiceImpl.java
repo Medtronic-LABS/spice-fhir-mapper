@@ -4580,7 +4580,7 @@ public class PatientServiceImpl implements PatientService {
         List<Encounter> encounters = new ArrayList<>();
         Map<String, RelatedPerson> memberIdToRelatedPerson = new HashMap<>();
         classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests, memberIdToRelatedPerson);
-        return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests, memberIdToRelatedPerson);
+        return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
     }
 
     private String appendSyncTimeFilters(String url, Date lastSyncTime, Date currentSyncTime) {
@@ -4612,8 +4612,7 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private List<AssessmentHistoryItemDTO> buildAssessmentHistoryItems(
-            List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
-            Map<String, RelatedPerson> memberIdToRelatedPerson) {
+            List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests) {
         List<AssessmentHistoryItemDTO> history = new ArrayList<>();
         Set<String> seenMembers = new HashSet<>();
         for (Encounter encounter : encounters) {

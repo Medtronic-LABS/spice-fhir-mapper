@@ -1243,7 +1243,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         createFamilyPlanningAssessment(assessmentDTO, bundle);
         FamilyPlanningDTO familyPlanningDTO = assessmentDTO.getAssessmentDetails().getFamilyPlanning();
         if (!Objects.isNull(familyPlanningDTO.getFamilyPlanningMethods()) && !familyPlanningDTO.getFamilyPlanningMethods().isEmpty()) {
-            Observation observation = fhirAssessmentMapper.createSignsObservation(
+            Observation observation = fhirAssessmentMapper.createFamilyPlanningMethodsObservation(
                     familyPlanningDTO.getFamilyPlanningMethods(),
                     assessmentDTO.getEncounter(), Constants.FAMILY_PLANNING_METHODS,
                     null);

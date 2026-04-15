@@ -50,6 +50,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doReturn;
@@ -648,6 +650,33 @@ class FhirAssessmentMapperTest {
         //then
         Observation result = fhirAssessmentMapper.createSignsObservation(signs, encounterDetailsDTO, identifier, note);
         Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createFamilyPlanningMethodsObservationReturnsNullWhenEmpty() {
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        assertNull(fhirAssessmentMapper.createFamilyPlanningMethodsObservation(
+                List.of(), encounterDetailsDTO, Constants.FAMILY_PLANNING_METHODS, null));
+    }
+
+    @Test
+    void createFamilyPlanningMethodsObservationSharedCodeAndMethodAsValueText() {
+        EncounterDetailsDTO encounterDetailsDTO = TestDataProvider.getEncounterDTO();
+        when(fhirUtils.setCodes(any())).thenAnswer(invocation -> {
+            CodeableConcept cc = new CodeableConcept();
+            cc.setText(invocation.getArgument(0));
+            return cc;
+        });
+        Observation result = fhirAssessmentMapper.createFamilyPlanningMethodsObservation(
+                List.of("pills", "condoms"), encounterDetailsDTO, Constants.FAMILY_PLANNING_METHODS, null);
+        Assertions.assertNotNull(result);
+        assertEquals(2, result.getComponent().size());
+        assertEquals(Constants.FAMILY_PLANNING_METHODS, result.getComponent().get(0).getCode().getText());
+        assertEquals("pills", result.getComponent().get(0).getValueCodeableConcept().getText());
+        assertTrue(result.getComponent().get(0).getValueCodeableConcept().getCoding().isEmpty());
+        assertEquals(Constants.FAMILY_PLANNING_METHODS, result.getComponent().get(1).getCode().getText());
+        assertEquals("condoms", result.getComponent().get(1).getValueCodeableConcept().getText());
+        assertTrue(result.getComponent().get(1).getValueCodeableConcept().getCoding().isEmpty());
     }
 
     @Test

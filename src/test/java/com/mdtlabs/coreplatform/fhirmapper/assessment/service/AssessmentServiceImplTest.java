@@ -1646,7 +1646,7 @@ public class AssessmentServiceImplTest {
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
-        when(fhirAssessmentMapper.createSignsObservation(familyPlanningDTO.getFamilyPlanningMethods(),
+        when(fhirAssessmentMapper.createFamilyPlanningMethodsObservation(familyPlanningDTO.getFamilyPlanningMethods(),
                 assessmentDTO.getEncounter(), Constants.FAMILY_PLANNING_METHODS,
                 null)).thenReturn(observation);
         doNothing().when(fhirAssessmentMapper).createObservationComponent(anyString(), anyString(), any(List.class));

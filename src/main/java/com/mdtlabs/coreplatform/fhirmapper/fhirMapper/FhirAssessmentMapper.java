@@ -1414,6 +1414,39 @@ public class FhirAssessmentMapper {
             return null;
         }
         Observation observation = new Observation();
+        populateObservationShellFromEncounter(observation, encounterDetailsDTO, identifier, note);
+        signs.forEach(sign -> {
+            createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
+        });
+        return observation;
+    }
+
+    /**
+     * Observation for mobile family-planning method checklist: one component per selected method; each uses
+     * {@code component.code.text} = {@code familyPlanningMethods} ({@link Constants#FAMILY_PLANNING_METHODS}) and
+     * {@code valueCodeableConcept.text} = the method code (e.g. {@code pills}), text-only value (no LOINC coding).
+     */
+    public Observation createFamilyPlanningMethodsObservation(List<String> methods, EncounterDetailsDTO encounterDetailsDTO,
+                                                              String identifier, String note) {
+        if (Objects.isNull(methods) || methods.isEmpty()) {
+            return null;
+        }
+        Observation observation = new Observation();
+        populateObservationShellFromEncounter(observation, encounterDetailsDTO, identifier, note);
+        for (String method : methods) {
+            if (StringUtils.isNotBlank(method)) {
+                createObservationComponentTextOnly(method.trim(), Constants.FAMILY_PLANNING_METHODS,
+                        observation.getComponent());
+            }
+        }
+        return observation;
+    }
+
+    /**
+     * Shared identifier, status, encounter, code, subject, and performer for sign-list and FP-methods observations.
+     */
+    private void populateObservationShellFromEncounter(Observation observation, EncounterDetailsDTO encounterDetailsDTO,
+                                                       String identifier, String note) {
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(identifier);
         observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
         observation.setEncounter(new Reference(encounterDetailsDTO.getId()));
@@ -1429,10 +1462,19 @@ public class FhirAssessmentMapper {
                     StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
                             encounterDetailsDTO.getMemberId())));
         }
-        signs.forEach(sign -> {
-            createObservationComponent(Boolean.TRUE, sign, observation.getComponent());
-        });
-        return observation;
+    }
+
+    /**
+     * One observation component: {@code code} from {@code componentCode}, value {@code valueCodeableConcept} with text only.
+     */
+    private void createObservationComponentTextOnly(String valueText, String componentCode,
+                                                    List<ObservationComponentComponent> components) {
+        if (StringUtils.isBlank(valueText)) {
+            return;
+        }
+        ObservationComponentComponent observationComponent = createObservationComponent(componentCode);
+        observationComponent.setValue(new CodeableConcept().setText(valueText));
+        components.add(observationComponent);
     }
 
     /**

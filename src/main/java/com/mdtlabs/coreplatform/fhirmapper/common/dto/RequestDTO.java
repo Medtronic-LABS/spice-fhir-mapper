@@ -20,6 +20,8 @@ public class RequestDTO {
 
     private String id;
 
+    private Long userId;
+
     private List<String> villageIds;
 
     private String villageId;

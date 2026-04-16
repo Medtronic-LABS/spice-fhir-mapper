@@ -46,6 +46,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import org.slf4j.LoggerFactory;
 
 /**
  * <p>
@@ -737,6 +738,52 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
+     * Get household members whose RelatedPerson has identifier
+     * member-created-by-spice-user-id = {@code userId}.
+     *
+     * @param createdBySpiceUserId Spice user id stored at member creation
+     *                             (immutable identifier on RelatedPerson)
+     * @param lastSyncTime         optional last sync filter
+     * @param currentSyncTime      optional current sync filter
+     * @param projections          optional FHIR element projections
+     * @param skip                 page offset
+     * @param limit                page size
+     * @return Bundle of RelatedPerson resources, or empty bundle if
+     *         {@code createdBySpiceUserId} is null
+     */
+    public Bundle getHouseholdMemberByUserId(Long userId, Date lastSyncTime,
+            Date currentSyncTime, List<String> projections, int skip, int limit) {
+
+        if (Objects.isNull(userId)) {
+            return new Bundle();
+        }
+        String identifier = StringUtil.concatString(
+                FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL,
+                Constants.VERTICAL_BAR,
+                String.valueOf(userId));
+        String url = String.format(Constants.HOUSEHOLD_MEMBER_LIST_PARAMS, identifier, skip, limit);
+        if (Objects.nonNull(lastSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
+                    lastSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(currentSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
+                    currentSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(projections) && !projections.isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
+                    String.join(Constants.COMMA, projections)));
+        }
+        LoggerFactory.getLogger(HouseholdServiceImpl.class).info("url  =========: {}", url);
+        return restApiUtil.getBatchRequest(url);
+    }
+
+    private boolean isProgramOrganizerOrFieldOrganizerRole(String roleName) {
+        return com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER.equals(roleName)
+                || com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_FIELD_ORGANIZER.equals(roleName);
+    }
+
+    /**
      * Get Household member by villages that has patient vitals
      *
      * @param villages        - List of villages
@@ -813,8 +860,16 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public List<HouseholdMemberDTO> getHouseholdMemberList(RequestDTO request) {
         List<HouseholdMemberDTO> householdMemberList = new ArrayList<>();
-        Bundle bundle = getHouseholdMemberByVillages(request.getVillageIds(), request.getLastSyncTime(),
-                request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
+        Bundle bundle;
+        LoggerFactory.getLogger(HouseholdServiceImpl.class).info("roleName  =========: {}", request.getRoleName());
+        if (isProgramOrganizerOrFieldOrganizerRole(request.getRoleName())) {
+            Long spiceUserId = Objects.isNull(request.getUserId()) ? null : request.getUserId();
+            bundle = getHouseholdMemberByUserId(spiceUserId, request.getLastSyncTime(),
+                    request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
+        } else {
+            bundle = getHouseholdMemberByVillages(request.getVillageIds(), request.getLastSyncTime(),
+                    request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
+        }
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof RelatedPerson)
@@ -836,11 +891,11 @@ public class HouseholdServiceImpl implements HouseholdService {
     private HouseholdReferenceDTO mapGroupsToHouseholds(RequestDTO request, List<HouseholdDTO> householdList) {
         HouseholdReferenceDTO householdReference = new HouseholdReferenceDTO();
 
-        if (Objects.isNull(request.getVillageIds()) || request.getVillageIds().isEmpty()
-        && Objects.isNull(request.getId()) || request.getId().isEmpty()) 
-         { 
-             return householdReference; 
-                }
+        if ((request.getVillageIds() == null || request.getVillageIds().isEmpty()) &&
+                (request.getId() == null || request.getId().isEmpty())) {
+
+            return householdReference;
+        }
 
         Map<String, String> location = new HashMap<>();
         Map<String, String> device = new HashMap<>();

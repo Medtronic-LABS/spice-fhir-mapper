@@ -890,50 +890,67 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     private HouseholdReferenceDTO mapGroupsToHouseholds(RequestDTO request, List<HouseholdDTO> householdList) {
         HouseholdReferenceDTO householdReference = new HouseholdReferenceDTO();
-
-        if ((request.getVillageIds() == null || request.getVillageIds().isEmpty()) &&
-                (request.getId() == null || request.getId().isEmpty())) {
-
+        if (lacksHouseholdLookupKeys(request)) {
             return householdReference;
         }
-
         Map<String, String> location = new HashMap<>();
         Map<String, String> device = new HashMap<>();
-        Bundle bundle = Objects.nonNull(request.getId()) ?
-                getHouseholdByIds(List.of(request.getId())) :
-                getHouseholdByVillages(request.getVillageIds(),
-                        request.getLastSyncTime(), request.getCurrentSyncTime(), null,
-                        request.getSkip(), request.getLimit());
+        Bundle bundle = resolveHouseholdBundleForRequest(request);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource instanceof Group)
-                .map(resource -> (Group) resource)
-                .forEach(group -> {
-                    HouseholdDTO householdDTO = new HouseholdDTO();
-                    fhirMapper.mapHousehold(householdDTO, group);
-                    List<String> memberLocationIds = new ArrayList<>();
-                    List<String> deviceIds = new ArrayList<>();
-                    group.getCharacteristic().forEach(characteristicComponent -> {
-                        if (characteristicComponent.getValue() instanceof Reference) {
-                            String valueReference = characteristicComponent.getValueReference().getReference();
-                            if (valueReference.startsWith(String.valueOf(ResourceType.Location))) {
-                                memberLocationIds.add(fhirUtils.getIdFromReference(valueReference));
-                            }
-                        }
-                    });
-                    group.getMember().stream().forEach(groupMemberComponent -> {
-                        String valueReference = groupMemberComponent.getEntity().getReference();
-                        if (valueReference.startsWith(String.valueOf(ResourceType.Device))) {
-                            deviceIds.add(fhirUtils.getIdFromReference(valueReference));
-                        }
-                    });
-                    location.put(householdDTO.getId(), memberLocationIds.getFirst());
-                    device.put(householdDTO.getId(), deviceIds.isEmpty() ? "NA" : deviceIds.getFirst());
-                    householdList.add(householdDTO);
-                });
+                .filter(Group.class::isInstance)
+                .map(Group.class::cast)
+                .forEach(group -> appendHouseholdFromGroup(group, location, device, householdList));
         householdReference.setLocation(location);
         householdReference.setDevice(device);
         return householdReference;
+    }
+
+    private boolean lacksHouseholdLookupKeys(RequestDTO request) {
+        boolean noVillages = Objects.isNull(request.getVillageIds()) || request.getVillageIds().isEmpty();
+        boolean noId = Objects.isNull(request.getId()) || request.getId().isEmpty();
+        return noVillages && noId;
+    }
+
+    private Bundle resolveHouseholdBundleForRequest(RequestDTO request) {
+        return Objects.nonNull(request.getId()) ? getHouseholdByIds(List.of(request.getId()))
+                : getHouseholdByVillages(request.getVillageIds(), request.getLastSyncTime(),
+                        request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
+    }
+
+    private void appendHouseholdFromGroup(Group group, Map<String, String> location, Map<String, String> device,
+            List<HouseholdDTO> householdList) {
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        fhirMapper.mapHousehold(householdDTO, group);
+        List<String> memberLocationIds = extractMemberLocationIdsFromGroup(group);
+        List<String> deviceIds = extractDeviceIdsFromGroup(group);
+        location.put(householdDTO.getId(), memberLocationIds.getFirst());
+        device.put(householdDTO.getId(), deviceIds.isEmpty() ? "NA" : deviceIds.getFirst());
+        householdList.add(householdDTO);
+    }
+
+    private List<String> extractMemberLocationIdsFromGroup(Group group) {
+        List<String> memberLocationIds = new ArrayList<>();
+        group.getCharacteristic().forEach(characteristicComponent -> {
+            if (characteristicComponent.getValue() instanceof Reference ref) {
+                String valueReference = ref.getReference();
+                if (valueReference.startsWith(String.valueOf(ResourceType.Location))) {
+                    memberLocationIds.add(fhirUtils.getIdFromReference(valueReference));
+                }
+            }
+        });
+        return memberLocationIds;
+    }
+
+    private List<String> extractDeviceIdsFromGroup(Group group) {
+        List<String> deviceIds = new ArrayList<>();
+        group.getMember().forEach(groupMemberComponent -> {
+            String valueReference = groupMemberComponent.getEntity().getReference();
+            if (valueReference.startsWith(String.valueOf(ResourceType.Device))) {
+                deviceIds.add(fhirUtils.getIdFromReference(valueReference));
+            }
+        });
+        return deviceIds;
     }
 
     /**

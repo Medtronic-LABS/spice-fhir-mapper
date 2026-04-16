@@ -819,6 +819,15 @@ public class FhirMapper {
     private void applyIdentifierToMember(HouseholdMemberDTO member, Identifier identifier) {
         String system = identifier.getSystem();
         String value = identifier.getValue();
+        if (!applyMemberIdentifierPatientLocationAndHousehold(member, system, value)
+                && !applyMemberIdentifierIdentityProfileAndCreator(member, system, value)) {
+            applyTimestampIdentifier(member, system, value);
+        }
+    }
+
+    /** @return true if the identifier system was handled here */
+    private boolean applyMemberIdentifierPatientLocationAndHousehold(HouseholdMemberDTO member, String system,
+            String value) {
         if (system.equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
             member.setPatientId(value);
         } else if (system.equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
@@ -835,7 +844,16 @@ public class FhirMapper {
             member.setMotherPatientId(value);
         } else if (system.equals(FhirIdentifierConstants.DECEASED_REASON_URL)) {
             member.setDeceasedReason(value);
-        } else if (system.equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    /** @return true if the identifier system was handled here */
+    private boolean applyMemberIdentifierIdentityProfileAndCreator(HouseholdMemberDTO member, String system,
+            String value) {
+        if (system.equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
             member.setIdType(value);
         } else if (system.equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
             member.setNationalId(value);
@@ -852,8 +870,9 @@ public class FhirMapper {
         } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)) {
             member.setCreatedByRoleName(value);
         } else {
-            applyTimestampIdentifier(member, system, value);
+            return false;
         }
+        return true;
     }
 
     /**

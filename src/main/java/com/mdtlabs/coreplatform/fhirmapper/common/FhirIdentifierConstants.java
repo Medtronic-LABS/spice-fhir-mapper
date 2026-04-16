@@ -149,4 +149,10 @@ public class FhirIdentifierConstants {
     public static final String UPDATED_AT_SYSTEM_URL = StringUtil.concatString(BASE_URL, "updated-at");
     /** Shasthya Shebika ID stored on a RelatedPerson (member). Distinct from the household-level SHASTHYA_SHEBIKA_ID_SYSTEM_URL on Group. */
     public static final String MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "member-shasthya-shebika-id");
+    /** Spice user id who created this household member. Immutable once set on RelatedPerson. */
+    public static final String MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL =
+            StringUtil.concatString(BASE_URL, "member-created-by-spice-user-id");
+    /** Role name at member creation (e.g. SHASTIYA_KORMI, PO, FO). Immutable once set on RelatedPerson. */
+    public static final String MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL =
+            StringUtil.concatString(BASE_URL, "member-created-by-role-name");
 }

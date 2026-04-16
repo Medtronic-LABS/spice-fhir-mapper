@@ -131,6 +131,24 @@ public class FhirMapper {
     }
 
     /**
+     * Adds creator Spice user id and role identifiers only if absent (immutable after first persist).
+     */
+    private void mergeRelatedPersonCreatorIdentifiersIfAbsent(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
+        if (member.getCreatedBySpiceUserId() != null
+                && relatedPerson.getIdentifier().stream()
+                        .noneMatch(i -> FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL.equals(i.getSystem()))) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL)
+                    .setValue(String.valueOf(member.getCreatedBySpiceUserId()));
+        }
+        if (StringUtils.isNotBlank(member.getCreatedByRoleName())
+                && relatedPerson.getIdentifier().stream()
+                        .noneMatch(i -> FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL.equals(i.getSystem()))) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)
+                    .setValue(member.getCreatedByRoleName());
+        }
+    }
+
+    /**
      * This method map householdRequestDTO to FHIR group.
      *
      * @param householdDTO households Details
@@ -370,6 +388,8 @@ public class FhirMapper {
             }
             setOrAddGuardianExtension(relatedPerson, ref);
         }
+
+        mergeRelatedPersonCreatorIdentifiersIfAbsent(relatedPerson, member);
 
         setGeoLocation(member, relatedPerson);
         return relatedPerson;
@@ -827,6 +847,10 @@ public class FhirMapper {
             member.setDisability(value);
         } else if (system.equals(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)) {
             parseLongSafely(value).ifPresent(member::setShasthyaShebikaId);
+        } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL)) {
+            parseLongSafely(value).ifPresent(member::setCreatedBySpiceUserId);
+        } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)) {
+            member.setCreatedByRoleName(value);
         } else {
             applyTimestampIdentifier(member, system, value);
         }

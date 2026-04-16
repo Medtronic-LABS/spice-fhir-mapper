@@ -676,6 +676,9 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     private Bundle getHouseholdByVillages(List<String> villages, Date lastSyncTime,
                                           Date currentSyncTime, List<String> projections, int skip, int limit) {
+        if (Objects.isNull(villages) || villages.isEmpty()) {
+            return new Bundle();
+        }
         List<String> villageIdentifiers = villages.stream().map(village ->
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
         List<String> unionIdentifiers = villages.stream().map(village ->
@@ -711,8 +714,12 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncTime,
                                                Date currentSyncTime, List<String> projections, int skip, int limit) {
+       
+       if (Objects.isNull(villages) || villages.isEmpty()) {
+            return new Bundle();
+        }
         List<String> villageIdentifiers = villages.stream().map(village ->
-                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
         String url = String.format(Constants.HOUSEHOLD_MEMBER_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers), skip, limit);
         if (Objects.nonNull(lastSyncTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
@@ -741,16 +748,29 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - List of member Ids
      */
     public List<String> getHouseholdMemberByVillagesWithPatientVitals(List<String> villages, Date lastSyncTime,
-                                                                      Date currentSyncTime, List<String> projections, int skip, int limit) {
-        List<String> villageIdentifiers = villages.stream().map(village ->
-                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+            Date currentSyncTime, List<String> projections, int skip, int limit) {
+
+        Set<String> memberIds = new HashSet<>();
+        if (Objects.isNull(villages) || villages.isEmpty()) {
+            return memberIds.stream().toList();
+        }
+
+        List<String> villageIdentifiers = villages.stream()
+                .map(village -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, String.valueOf(village)))
+                .toList();
         List<String> patientVitalsIdentifier = List.of(Constants.ANC_VISIT_NUMBER, Constants.LAST_MENSTRUAL_PERIOD,
                 Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.NO_OF_NEONATES,
-                Constants.NEONATE_PATIENT_ID, Constants.CHILDHOOD_VISIT_NUMBER, Constants.NEONATE_DEATH_RECORDED_BY_PHU).stream().map(patientVital ->
-                StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(patientVital))).toList();
-        List<String> status = Objects.isNull(lastSyncTime) ? List.of(Constants.PRELIMINARY) : List.of(Constants.PRELIMINARY, Constants.FINAl);
-        String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers),
-                String.join(Constants.COMMA, patientVitalsIdentifier), String.join(Constants.COMMA, status), skip, limit);
+                Constants.NEONATE_PATIENT_ID, Constants.CHILDHOOD_VISIT_NUMBER, Constants.NEONATE_DEATH_RECORDED_BY_PHU)
+                .stream().map(patientVital -> StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, String.valueOf(patientVital)))
+                .toList();
+        List<String> status = Objects.isNull(lastSyncTime) ? List.of(Constants.PRELIMINARY)
+                : List.of(Constants.PRELIMINARY, Constants.FINAl);
+        String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS,
+                String.join(Constants.COMMA, villageIdentifiers),
+                String.join(Constants.COMMA, patientVitalsIdentifier), String.join(Constants.COMMA, status), skip,
+                limit);
         if (Objects.nonNull(lastSyncTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncTime.toInstant().toString()));
@@ -759,17 +779,18 @@ public class HouseholdServiceImpl implements HouseholdService {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
                     currentSyncTime.toInstant().toString()));
         }
-        Set<String> memberIds = new HashSet<>();
+
         Bundle bundle = restApiUtil.getBatchRequest(url);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Observation)
                 .map(resource -> (Observation) resource)
                 .forEach(observation -> {
-                    observation.getPerformer().stream().filter(performer ->
-                                    performer.getReference().startsWith(String.valueOf(ResourceType.RelatedPerson)))
-                            .forEach(performer ->
-                                    memberIds.add(fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference())));
+                    observation.getPerformer().stream()
+                            .filter(performer -> performer.getReference()
+                                    .startsWith(String.valueOf(ResourceType.RelatedPerson)))
+                            .forEach(performer -> memberIds.add(fhirUtils
+                                    .getIdFromReference(observation.getPerformer().getFirst().getReference())));
                 });
         return memberIds.stream().toList();
     }
@@ -814,6 +835,13 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     private HouseholdReferenceDTO mapGroupsToHouseholds(RequestDTO request, List<HouseholdDTO> householdList) {
         HouseholdReferenceDTO householdReference = new HouseholdReferenceDTO();
+
+        if (Objects.isNull(request.getVillageIds()) || request.getVillageIds().isEmpty()
+        && Objects.isNull(request.getId()) || request.getId().isEmpty()) 
+         { 
+             return householdReference; 
+                }
+
         Map<String, String> location = new HashMap<>();
         Map<String, String> device = new HashMap<>();
         Bundle bundle = Objects.nonNull(request.getId()) ?

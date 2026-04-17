@@ -4570,11 +4570,10 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request) {
-        String villageIdentifiers = request.getVillageIds().stream()
-                .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(v)))
-                .collect(Collectors.joining(Constants.COMMA));
-        String url = String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
-                villageIdentifiers, request.getLimit(), request.getSkip());
+        String url = resolveMemberAssessmentHistoryEncounterSearchUrl(request);
+        if (Objects.isNull(url)) {
+            return List.of();
+        }
         url = appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {
@@ -4585,6 +4584,47 @@ public class PatientServiceImpl implements PatientService {
         Map<String, RelatedPerson> memberIdToRelatedPerson = new HashMap<>();
         classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests, memberIdToRelatedPerson);
         return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
+    }
+
+    private String resolveMemberAssessmentHistoryEncounterSearchUrl(RequestDTO request) {
+        String memberLogicalId = normalizeHouseholdMemberLogicalIdForEncounterSearch(request.getMemberId());
+        if (StringUtils.isNotBlank(memberLogicalId)) {
+            return String.format(Constants.ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY,
+                    memberLogicalId, request.getLimit(), request.getSkip());
+        }
+        if (isProgramOrganizerOrFieldOrganizerRoleName(request.getRoleName())) {
+            Long spiceUserId = request.getUserId();
+            if (Objects.isNull(spiceUserId)) {
+                return null;
+            }
+            return String.format(Constants.ENCOUNTER_BY_RELATED_PERSON_CREATOR_QUERY,
+                    FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL,
+                    String.valueOf(spiceUserId),
+                    request.getLimit(),
+                    request.getSkip());
+        }
+        String villageIdentifiers = request.getVillageIds().stream()
+                .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(v)))
+                .collect(Collectors.joining(Constants.COMMA));
+        return String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
+                villageIdentifiers, request.getLimit(), request.getSkip());
+    }
+
+    private static String normalizeHouseholdMemberLogicalIdForEncounterSearch(String memberId) {
+        if (StringUtils.isBlank(memberId)) {
+            return null;
+        }
+        String trimmed = memberId.trim();
+        String relatedPersonPrefix = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH);
+        if (trimmed.regionMatches(true, Constants.ZERO, relatedPersonPrefix, Constants.ZERO, relatedPersonPrefix.length())) {
+            return trimmed.substring(relatedPersonPrefix.length());
+        }
+        return trimmed;
+    }
+
+    private static boolean isProgramOrganizerOrFieldOrganizerRoleName(String roleName) {
+        return com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER.equals(roleName)
+                || com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_FIELD_ORGANIZER.equals(roleName);
     }
 
     private String appendSyncTimeFilters(String url, Date lastSyncTime, Date currentSyncTime) {

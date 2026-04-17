@@ -45,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
@@ -61,6 +62,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -1699,6 +1701,91 @@ class PatientServiceImplTest {
         //then
         PregnancyDetailsDTO result = patientService.createPregnancyDetails(pregnancyDetailsDTO);
         Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getMemberAssessmentHistory_memberId_usesRelatedPersonParticipantQuery() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId("mem-99");
+        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER);
+        requestDTO.setUserId(42L);
+        requestDTO.setLimit(20);
+        requestDTO.setSkip(5);
+        requestDTO.setVillageIds(List.of("1"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getMemberAssessmentHistory(requestDTO);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.contains("participant=RelatedPerson/mem-99")
+                && url.contains("_count=20")
+                && url.contains("_getpagesoffset=5")
+                && url.contains("_revinclude=ServiceRequest:encounter")
+                && url.contains("_include=Encounter:participant")));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_memberIdStripsRelatedPersonPrefix() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId("RelatedPerson/logical-id-1");
+        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_SHASTIYA_KORMI);
+        requestDTO.setLimit(10);
+        requestDTO.setSkip(0);
+        requestDTO.setVillageIds(List.of("100"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getMemberAssessmentHistory(requestDTO);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.contains("participant=RelatedPerson/logical-id-1")));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_programOrganizer_usesRelatedPersonCreatorQuery() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER);
+        requestDTO.setUserId(42L);
+        requestDTO.setLimit(20);
+        requestDTO.setSkip(0);
+        requestDTO.setVillageIds(List.of("1"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(requestDTO);
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.contains("participant:RelatedPerson.identifier")
+                && url.contains(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL)
+                && url.contains("|42")));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_shastiyaKormi_usesVillageEncounterQuery() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_SHASTIYA_KORMI);
+        requestDTO.setLimit(10);
+        requestDTO.setSkip(0);
+        requestDTO.setVillageIds(List.of("100"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getMemberAssessmentHistory(requestDTO);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.contains("Encounter?identifier=")
+                && url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_programOrganizerWithoutRequestUserId_skipsFhirCall() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER);
+        requestDTO.setUserId(null);
+        requestDTO.setLimit(10);
+        requestDTO.setSkip(0);
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(requestDTO);
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil, never()).getBatchRequest(anyString());
     }
 }
 

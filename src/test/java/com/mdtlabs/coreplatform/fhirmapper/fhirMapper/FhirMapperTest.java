@@ -105,10 +105,18 @@ class FhirMapperTest {
     @Test
     void setRelatedPerson() {
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setCreatedBySpiceUserId(TestConstants.ONE);
+        householdMemberDTO.setCreatedByRoleName("SHASTIYA_KORMI");
         householdMemberDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdMemberDTO.setLongitude(TestConstants.ONE_DOUBLE);
         RelatedPerson relatedPerson = underTest.setRelatedPerson(householdMemberDTO, new RelatedPerson());
         Assertions.assertNotNull(relatedPerson);
+        Assertions.assertTrue(relatedPerson.getIdentifier().stream()
+                .anyMatch(i -> com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL.equals(i.getSystem())
+                        && String.valueOf(TestConstants.ONE).equals(i.getValue())));
+        Assertions.assertTrue(relatedPerson.getIdentifier().stream()
+                .anyMatch(i -> com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL.equals(i.getSystem())
+                        && "SHASTIYA_KORMI".equals(i.getValue())));
         householdMemberDTO.setGender(null);
         householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setName(null);
@@ -183,8 +191,12 @@ class FhirMapperTest {
     @Test
     void toHouseholdMember() {
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        relatedPerson.addIdentifier().setSystem(com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL).setValue("99");
+        relatedPerson.addIdentifier().setSystem(com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL).setValue("PO");
         HouseholdMemberDTO householdMemberDTO = underTest.toHouseholdMember(relatedPerson);
         Assertions.assertNotNull(householdMemberDTO);
+        Assertions.assertEquals(99L, householdMemberDTO.getCreatedBySpiceUserId());
+        Assertions.assertEquals("PO", householdMemberDTO.getCreatedByRoleName());
         Assertions.assertEquals(FhirConstants.NATIONAL_ID, householdMemberDTO.getIdType());
         Assertions.assertEquals(TestConstants.NATIONAL_ID, householdMemberDTO.getNationalId());
         Assertions.assertEquals(TestConstants.BOOLEAN_TRUE, householdMemberDTO.getIsHouseholdHead());

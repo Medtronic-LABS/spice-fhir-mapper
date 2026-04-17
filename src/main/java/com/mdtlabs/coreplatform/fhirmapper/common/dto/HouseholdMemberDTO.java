@@ -95,6 +95,12 @@ public class HouseholdMemberDTO {
     /** Shasthya Shebika worker ID linked to this member. Stored in FHIR RelatedPerson identifier. */
     private Long shasthyaShebikaId;
 
+    /** Spice user id who created this member. Stored in FHIR RelatedPerson identifier. */
+    private Long createdBySpiceUserId;
+
+    /** Role name when this member was created (e.g. SHASTIYA_KORMI, PO, FO). Stored in FHIR RelatedPerson identifier. */
+    private String createdByRoleName;
+
     /** Original creation timestamp (epoch ms) from the mobile client. Stored in FHIR RelatedPerson identifier. */
     private Long createdAt;
 

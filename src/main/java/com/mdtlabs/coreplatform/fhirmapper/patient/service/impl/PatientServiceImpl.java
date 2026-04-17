@@ -4190,6 +4190,10 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public List<TreatmentDetailsDTO> getTreatmentDetails(RequestDTO request) {
+
+        if (request.getVillageIds() == null || request.getVillageIds().isEmpty()) {
+            return new ArrayList<>();
+        }
         List<String> villageIdentifiers = request.getVillageIds().stream()
                 .map(village -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                         Constants.VERTICAL_BAR, String.valueOf(village))).toList();

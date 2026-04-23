@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
@@ -1655,6 +1656,29 @@ public class AssessmentServiceImplTest {
         //then
         AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void createComponentsForPncMotherSerializesJsonComponents() {
+        PncMotherDTO pncMotherDTO = new PncMotherDTO();
+        Map<String, Object> illness = new HashMap<>();
+        illness.put("fever", Boolean.TRUE);
+        Map<String, Object> risks = new HashMap<>();
+        risks.put("hypertension", Boolean.TRUE);
+        pncMotherDTO.setPncIllness(illness);
+        pncMotherDTO.setMotherRisks(risks);
+        pncMotherDTO.setPncGaps(List.of("visit_gap"));
+
+        List<Observation.ObservationComponentComponent> components =
+                ReflectionTestUtils.invokeMethod(assessmentService, "createComponentsForPncMother", pncMotherDTO);
+
+        Assertions.assertNotNull(components);
+        verify(fhirAssessmentMapper, times(1)).createObservationComponentJsonValue(anyString(),
+                eq(Constants.PNC_COMPONENT_PNC_ILLNESS), any(List.class));
+        verify(fhirAssessmentMapper, times(1)).createObservationComponentJsonValue(anyString(),
+                eq(Constants.PNC_COMPONENT_MOTHER_RISKS), any(List.class));
+        verify(fhirAssessmentMapper, times(1)).createObservationComponentJsonValue(anyString(),
+                eq(Constants.PNC_COMPONENT_PNC_GAPS), any(List.class));
     }
 
 

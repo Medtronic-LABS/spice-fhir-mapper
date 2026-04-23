@@ -180,6 +180,7 @@ public class FhirMapper {
                     householdDTO.getCreatedAt() != null ? String.valueOf(householdDTO.getCreatedAt()) : null);
             addGroupIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL,
                     householdDTO.getUpdatedAt() != null ? String.valueOf(householdDTO.getUpdatedAt()) : null);
+            addGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
         } else {
             if (group.getIdentifier().stream().noneMatch(i -> FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL.equals(i.getSystem()))) {
                 addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
@@ -201,6 +202,7 @@ public class FhirMapper {
                     householdDTO.getCreatedAt() != null ? String.valueOf(householdDTO.getCreatedAt()) : null);
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL,
                     householdDTO.getUpdatedAt() != null ? String.valueOf(householdDTO.getUpdatedAt()) : null);
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
         }
         return group;
     }
@@ -320,6 +322,10 @@ public class FhirMapper {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL)
                         .setValue(String.valueOf(member.getUpdatedAt()));
             }
+            if (StringUtils.isNotBlank(member.getBaseEntityId())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)
+                        .setValue(member.getBaseEntityId());
+            }
         } else {
             if (!relatedPerson.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL))) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL).setValue(String.valueOf(new Date().getTime()));
@@ -348,6 +354,7 @@ public class FhirMapper {
             if (member.getUpdatedAt() != null) {
                 setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL, String.valueOf(member.getUpdatedAt()));
             }
+            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, member.getBaseEntityId());
         }
 
         if (!Objects.isNull(member.getDeceasedReason())) {
@@ -635,6 +642,7 @@ public class FhirMapper {
         });
         householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));
         householdDTO.setUpdatedAt(parseLongIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
+        householdDTO.setBaseEntityId(getGroupIdentifierValue(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL));
         householdDTO.setNoOfPeople(group.getQuantity());
         return householdDTO;
     }
@@ -819,9 +827,8 @@ public class FhirMapper {
     private void applyIdentifierToMember(HouseholdMemberDTO member, Identifier identifier) {
         String system = identifier.getSystem();
         String value = identifier.getValue();
-        if (!applyMemberIdentifierPatientLocationAndHousehold(member, system, value)
-                && !applyMemberIdentifierIdentityProfileAndCreator(member, system, value)) {
-            applyTimestampIdentifier(member, system, value);
+        if (!applyMemberIdentifierPatientLocationAndHousehold(member, system, value)) {
+            applyMemberIdentifierIdentityProfileAndCreator(member, system, value);
         }
     }
 
@@ -850,8 +857,9 @@ public class FhirMapper {
         return true;
     }
 
-    /** @return true if the identifier system was handled here */
-    private boolean applyMemberIdentifierIdentityProfileAndCreator(HouseholdMemberDTO member, String system,
+
+    /** Handle identity profile and creator identifiers */
+    private void applyMemberIdentifierIdentityProfileAndCreator(HouseholdMemberDTO member, String system,
             String value) {
         if (system.equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
             member.setIdType(value);
@@ -870,20 +878,21 @@ public class FhirMapper {
         } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)) {
             member.setCreatedByRoleName(value);
         } else {
-            return false;
+            applyRemainingIdentifiers(member, system, value);
         }
-        return true;
     }
 
     /**
-     * Apply CREATED_AT / UPDATED_AT timestamp identifiers to a HouseholdMemberDTO.
+     * Apply BASE_ENTITY_ID, CREATED_AT, and UPDATED_AT identifiers to a HouseholdMemberDTO.
      *
      * @param member - target DTO
      * @param system - identifier system URL
      * @param value  - identifier value
      */
-    private void applyTimestampIdentifier(HouseholdMemberDTO member, String system, String value) {
-        if (system.equals(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)) {
+    private void applyRemainingIdentifiers(HouseholdMemberDTO member, String system, String value) {
+        if (system.equals(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)) {
+            member.setBaseEntityId(value);
+        } else if (system.equals(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)) {
             parseLongSafely(value).ifPresent(member::setCreatedAt);
         } else if (system.equals(FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL)) {
             parseLongSafely(value).ifPresent(member::setUpdatedAt);
@@ -1018,6 +1027,7 @@ public class FhirMapper {
         householdDTO.setShasthyaShebikaId(parseLongIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL));
         householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));
         householdDTO.setUpdatedAt(parseLongIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
+        householdDTO.setBaseEntityId(getGroupIdentifierValue(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL));
     }
 
     /**

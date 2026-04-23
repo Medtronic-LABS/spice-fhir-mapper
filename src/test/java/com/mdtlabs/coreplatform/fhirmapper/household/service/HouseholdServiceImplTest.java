@@ -874,7 +874,9 @@ public class HouseholdServiceImplTest {
         requestDTO.setLimit(TestConstants.INT_ONE);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequest(any()))
+                .thenReturn(TestDataProvider.getRelatedPersonBundle())
+                .thenReturn(new Bundle());
 
         //then
         List<HouseholdMemberDTO> result = householdService.getHouseholdMemberList(requestDTO);

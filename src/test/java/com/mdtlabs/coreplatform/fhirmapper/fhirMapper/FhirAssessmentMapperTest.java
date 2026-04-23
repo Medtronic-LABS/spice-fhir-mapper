@@ -628,6 +628,19 @@ class FhirAssessmentMapperTest {
     }
 
     @Test
+    void createObservationComponentJsonValue() {
+        List<Observation.ObservationComponentComponent> components = new ArrayList<>();
+        CodeableConcept codeableConcept = new CodeableConcept().setText("json-question");
+        when(fhirUtils.setCodes("json-question")).thenReturn(codeableConcept);
+
+        fhirAssessmentMapper.createObservationComponentJsonValue("{\"risk\":\"high\"}", "json-question", components);
+        fhirAssessmentMapper.createObservationComponentJsonValue("   ", "json-question", components);
+
+        assertEquals(1, components.size());
+        Assertions.assertTrue(components.getFirst().getValue() instanceof org.hl7.fhir.r4.model.StringType);
+    }
+
+    @Test
     void createSignsObservationNull() {
         //given
         List<String> signs = new ArrayList<>();

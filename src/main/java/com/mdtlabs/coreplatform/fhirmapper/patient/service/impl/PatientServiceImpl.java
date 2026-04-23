@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
@@ -1655,8 +1656,218 @@ public class PatientServiceImpl implements PatientService {
                     pregnancyInfoList.add(pregnancyInfo);
                 }
             });
+            enrichPncMotherJsonFieldsInPregnancyInfos(request, pregnancyInfoList);
         }
         return pregnancyInfoList;
+    }
+
+    /**
+     * Enriches pregnancyInfos with PNC-mother JSON fields (`pncIllness`, `highRiskMother`, `gapsInPnc`)
+     * from main PNC observations so mobile receives them under pregnancyInfos (not member assessments).
+     */
+    private void enrichPncMotherJsonFieldsInPregnancyInfos(RequestDTO request, List<PregnancyInfo> pregnancyInfos) {
+        if (!isValidPncMotherEnrichmentInput(request, pregnancyInfos)) {
+            return;
+        }
+        Map<String, PregnancyInfo> byMemberEpisode = new HashMap<>();
+        Map<String, PregnancyInfo> latestByMember = new HashMap<>();
+        indexPregnancyInfosByMemberAndEpisode(pregnancyInfos, byMemberEpisode, latestByMember);
+        if (byMemberEpisode.isEmpty()) {
+            return;
+        }
+        Bundle encounterBundle = getEncounterBundleForPregnancyInfoEnrichment(request);
+        processPncMotherEncounters(encounterBundle, byMemberEpisode, latestByMember);
+        fillMissingPncFieldsFromLatestEncounters(latestByMember);
+    }
+
+    /**
+     * For each member whose latest PregnancyInfo still has all three PNC fields null after
+     * sync-time-filtered enrichment, queries the most recent PNC_MOTHER encounter (without
+     * sync-time restriction) and applies its pncIllness / highRiskMother / gapsInPnc components.
+     */
+    private void fillMissingPncFieldsFromLatestEncounters(Map<String, PregnancyInfo> latestByMember) {
+        List<String> memberIdsWithMissingPnc = latestByMember.entrySet().stream()
+                .filter(e -> isPncFieldsMissing(e.getValue()))
+                .map(Map.Entry::getKey)
+                .toList();
+        if (memberIdsWithMissingPnc.isEmpty()) {
+            return;
+        }
+        for (String memberId : memberIdsWithMissingPnc) {
+            PregnancyInfo target = latestByMember.get(memberId);
+            String participantRef = StringUtil.concatString(
+                    String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId);
+            String url = String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
+                    FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.PNC_MOTHER, participantRef);
+            Bundle encounterBundle = restApiUtil.getBatchRequest(url);
+            Encounter latestPncEncounter = getLatestPncMotherEncounterFromBundle(encounterBundle);
+            if (latestPncEncounter != null) {
+                Observation pncObservation = getMainPncObservationByEncounter(latestPncEncounter.getIdPart());
+                if (pncObservation != null) {
+                    applyPncMotherJsonComponents(pncObservation, target);
+                }
+            }
+        }
+    }
+
+    private boolean isPncFieldsMissing(PregnancyInfo pi) {
+        return pi != null
+                && pi.getPncIllness() == null
+                && pi.getHighRiskMother() == null
+                && pi.getGapsInPnc() == null;
+    }
+
+    private Encounter getLatestPncMotherEncounterFromBundle(Bundle bundle) {
+        if (bundle == null || bundle.getEntry() == null || bundle.getEntry().isEmpty()) {
+            return null;
+        }
+        return bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Encounter.class::isInstance)
+                .map(Encounter.class::cast)
+                .max(Comparator.comparing(
+                        e -> e.hasPeriod() && e.getPeriod().hasStart() ? e.getPeriod().getStart() : new Date(0)))
+                .orElse(null);
+    }
+
+    private boolean isValidPncMotherEnrichmentInput(RequestDTO request, List<PregnancyInfo> pregnancyInfos) {
+        return pregnancyInfos != null && !pregnancyInfos.isEmpty()
+                && request != null
+                && request.getVillageIds() != null
+                && !request.getVillageIds().isEmpty();
+    }
+
+    private void indexPregnancyInfosByMemberAndEpisode(List<PregnancyInfo> pregnancyInfos,
+                                                       Map<String, PregnancyInfo> byMemberEpisode,
+                                                       Map<String, PregnancyInfo> latestByMember) {
+        for (PregnancyInfo pi : pregnancyInfos) {
+            if (pi != null && StringUtils.isNotBlank(pi.getHouseholdMemberId())) {
+                String episode = pi.getPregnancyEpisodeId() == null ? "" : pi.getPregnancyEpisodeId();
+                byMemberEpisode.put(pi.getHouseholdMemberId() + "::" + episode, pi);
+                PregnancyInfo current = latestByMember.get(pi.getHouseholdMemberId());
+                if (current == null || comparePregnancyByRecency(pi, current) > 0) {
+                    latestByMember.put(pi.getHouseholdMemberId(), pi);
+                }
+            }
+        }
+    }
+
+    private Bundle getEncounterBundleForPregnancyInfoEnrichment(RequestDTO request) {
+        String villageIdentifiers = request.getVillageIds().stream()
+                .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(v)))
+                .collect(Collectors.joining(Constants.COMMA));
+        String url = String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY, villageIdentifiers, request.getLimit(), request.getSkip());
+        url = appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
+        return restApiUtil.getBatchRequest(url);
+    }
+
+    private void processPncMotherEncounters(Bundle encounterBundle, Map<String, PregnancyInfo> byMemberEpisode,
+                                            Map<String, PregnancyInfo> latestByMember) {
+        if (encounterBundle == null || encounterBundle.getEntry() == null || encounterBundle.getEntry().isEmpty()) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : encounterBundle.getEntry()) {
+            Encounter encounter = getPncMotherEncounter(entry);
+            if (encounter != null) {
+                applyPncMotherJsonForEncounter(encounter, byMemberEpisode, latestByMember);
+            }
+        }
+    }
+
+    private Encounter getPncMotherEncounter(Bundle.BundleEntryComponent entry) {
+        if (!(entry.getResource() instanceof Encounter encounter)) {
+            return null;
+        }
+        if (!Constants.PNC_MOTHER.equals(extractEncounterType(encounter))) {
+            return null;
+        }
+        return encounter;
+    }
+
+    private void applyPncMotherJsonForEncounter(Encounter encounter, Map<String, PregnancyInfo> byMemberEpisode,
+                                                Map<String, PregnancyInfo> latestByMember) {
+        PregnancyInfo target = resolvePregnancyInfoTarget(encounter, byMemberEpisode, latestByMember);
+        if (target == null) {
+            return;
+        }
+        Observation pncObservation = getMainPncObservationByEncounter(encounter.getIdPart());
+        if (pncObservation != null) {
+            applyPncMotherJsonComponents(pncObservation, target);
+        }
+    }
+
+    private PregnancyInfo resolvePregnancyInfoTarget(Encounter encounter, Map<String, PregnancyInfo> byMemberEpisode,
+                                                     Map<String, PregnancyInfo> latestByMember) {
+        String memberId = extractRelatedPersonId(encounter);
+        if (StringUtils.isBlank(memberId)) {
+            return null;
+        }
+        String episodeId = extractEpisodeId(encounter);
+        PregnancyInfo target = byMemberEpisode.get(memberId + "::" + (episodeId == null ? "" : episodeId));
+        if (target != null) {
+            return target;
+        }
+        return latestByMember.get(memberId);
+    }
+
+    private Observation getMainPncObservationByEncounter(String encounterId) {
+        Bundle obsBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_ID, encounterId));
+        if (obsBundle == null || obsBundle.getEntry() == null) {
+            return null;
+        }
+        for (Bundle.BundleEntryComponent entry : obsBundle.getEntry()) {
+            if (!(entry.getResource() instanceof Observation observation)) {
+                continue;
+            }
+            boolean isMainPncByIdentifier = observation.getIdentifier().stream()
+                    .anyMatch(id -> FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(id.getSystem())
+                            && Constants.PNC.equals(id.getValue()));
+            if (isMainPncByIdentifier || (observation.hasCode() && Constants.PNC.equals(observation.getCode().getText()))) {
+                return observation;
+            }
+        }
+        return null;
+    }
+
+    private void applyPncMotherJsonComponents(Observation observation, PregnancyInfo pregnancyInfo) {
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            String componentCode = getPncComponentCode(component);
+            String raw = getObservationComponentRawValue(component);
+            if (componentCode != null && StringUtils.isNotBlank(raw)) {
+                applyPncMotherJsonComponentValue(componentCode, raw, pregnancyInfo);
+            }
+        }
+    }
+
+    private String getPncComponentCode(Observation.ObservationComponentComponent component) {
+        if (component == null || !component.hasCode()) {
+            return null;
+        }
+        return component.getCode().getText();
+    }
+
+    private void applyPncMotherJsonComponentValue(String componentCode, String raw, PregnancyInfo pregnancyInfo) {
+        switch (componentCode) {
+            case Constants.PNC_COMPONENT_PNC_ILLNESS -> pregnancyInfo.setPncIllness(raw);
+            case Constants.PNC_COMPONENT_MOTHER_RISKS -> pregnancyInfo.setHighRiskMother(raw);
+            case Constants.PNC_COMPONENT_PNC_GAPS -> pregnancyInfo.setGapsInPnc(raw);
+            default -> {
+                // ignore non-PNC mother JSON component codes
+            }
+        }
+    }
+
+    private String getObservationComponentRawValue(Observation.ObservationComponentComponent component) {
+        if (component == null || !component.hasValue()) {
+            return null;
+        }
+        if (component.hasValueStringType()) {
+            return component.getValueStringType().getValue();
+        }
+        if (component.hasValueCodeableConcept() && component.getValueCodeableConcept().hasText()) {
+            return component.getValueCodeableConcept().getText();
+        }
+        return null;
     }
 
     /**
@@ -1771,6 +1982,7 @@ public class PatientServiceImpl implements PatientService {
                 .map(Observation.class::cast)
                 .forEach(observation -> processObservationForPregnancyInfo(observation, memberEpisodeMap));
         applyAncWeightFromEncounters(toPerformerReferences(memberIds), memberEpisodeMap);
+        fillMissingAncVisitNoFromFinalObservations(memberEpisodeMap);
         Map<String, List<PregnancyInfo>> result = new HashMap<>();
         memberEpisodeMap.forEach((memberId, episodeMap) ->
                 result.put(memberId, new ArrayList<>(episodeMap.values())));
@@ -1788,6 +2000,41 @@ public class PatientServiceImpl implements PatientService {
         PregnancyInfo pregnancyInfo = getOrCreatePregnancyInfo(memberEpisodeMap, memberId, episodeId);
         updatePregnancyInfoStartEndDates(pregnancyInfo, observation);
         applyObservationToPregnancyInfo(observation, pregnancyInfo);
+    }
+
+    /**
+     * After preliminary observations are processed, ancVisitNo may be null for episodes whose
+     * ANC_VISIT_NUMBER observation was marked FINAL by closeAncDetails (e.g. after a
+     * pregnancyOutcome assessment). This method queries the FINAL ANC_VISIT_NUMBER observation
+     * for those episodes and applies the value so the field is not lost on fetch-synced-data.
+     */
+    private void fillMissingAncVisitNoFromFinalObservations(Map<String, Map<String, PregnancyInfo>> memberEpisodeMap) {
+        memberEpisodeMap.forEach((memberId, episodeMap) ->
+                episodeMap.forEach((episodeId, pregnancyInfo) -> {
+                    if (pregnancyInfo.getAncVisitNo() != null) {
+                        return;
+                    }
+                    String performerRef = StringUtil.concatString(
+                            String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId);
+                    String url = String.format(Constants.PATIENT_BASIC_DETAILS_FINAL_PARAMS,
+                            FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                            Constants.PATIENT_VITAL_INFORMATION,
+                            Constants.ANC_VISIT_NUMBER,
+                            performerRef);
+                    if (StringUtils.isNotBlank(episodeId)) {
+                        url = url + String.format(Constants.PATIENT_BASIC_DETAILS_EPISODE_PARAM,
+                                FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL, episodeId);
+                    }
+                    Bundle finalBundle = restApiUtil.getBatchRequest(url);
+                    if (finalBundle != null && finalBundle.getEntry() != null) {
+                        finalBundle.getEntry().stream()
+                                .map(Bundle.BundleEntryComponent::getResource)
+                                .filter(Observation.class::isInstance)
+                                .map(Observation.class::cast)
+                                .findFirst()
+                                .ifPresent(obs -> applyAncVisitNumberObservation(obs, pregnancyInfo));
+                    }
+                }));
     }
 
     private PregnancyInfo getOrCreatePregnancyInfo(Map<String, Map<String, PregnancyInfo>> memberEpisodeMap,
@@ -4575,15 +4822,19 @@ public class PatientServiceImpl implements PatientService {
             return List.of();
         }
         url = appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
+        Logger.logInfo("[getMemberAssessmentHistory] built FHIR url: " + url);
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {
+            Logger.logInfo("[getMemberAssessmentHistory] bundle empty, returning [] for villageIds=" + request.getVillageIds()
+                    + ", skip=" + request.getSkip());
             return List.of();
         }
         Map<String, List<ServiceRequest>> encounterIdToServiceRequests = new HashMap<>();
         List<Encounter> encounters = new ArrayList<>();
-        Map<String, RelatedPerson> memberIdToRelatedPerson = new HashMap<>();
-        classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests, memberIdToRelatedPerson);
-        return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
+        classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
+        List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
+        Logger.logInfo("[getMemberAssessmentHistory] returning " + result.size() + " items for skip=" + request.getSkip());
+        return result;
     }
 
     private String resolveMemberAssessmentHistoryEncounterSearchUrl(RequestDTO request) {
@@ -4640,8 +4891,7 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void classifyBundleEntries(Bundle bundle, List<Encounter> encounters,
-                                        Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
-                                        Map<String, RelatedPerson> memberIdToRelatedPerson) {
+                                        Map<String, List<ServiceRequest>> encounterIdToServiceRequests) {
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             Resource resource = entry.getResource();
             if (resource instanceof Encounter encounter) {
@@ -4649,8 +4899,6 @@ public class PatientServiceImpl implements PatientService {
             } else if (resource instanceof ServiceRequest serviceRequest && serviceRequest.hasEncounter()) {
                 String encId = fhirUtils.getIdFromReference(serviceRequest.getEncounter().getReference());
                 encounterIdToServiceRequests.computeIfAbsent(encId, k -> new ArrayList<>()).add(serviceRequest);
-            } else if (resource instanceof RelatedPerson relatedPerson) {
-                memberIdToRelatedPerson.put(relatedPerson.getIdPart(), relatedPerson);
             }
         }
     }

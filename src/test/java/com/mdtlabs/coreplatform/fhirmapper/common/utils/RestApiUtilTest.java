@@ -10,12 +10,14 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
@@ -59,6 +61,20 @@ public class RestApiUtilTest {
         HttpEntity requestEntity = restApiUtil.constructRequestEntity(new Bundle());
         TestDataProvider.cleanUp();
         assertNotNull(requestEntity);
+    }
+
+    @Test
+    void getBatchRequestParsesBundleResponse() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        Bundle response = restApiUtil.getBatchRequest("Observation?_count=1");
+        assertNotNull(response);
+        TestDataProvider.cleanUp();
     }
 
 }

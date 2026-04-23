@@ -48,7 +48,6 @@ import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Timing;
 import org.hl7.fhir.r4.model.Procedure;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.util.CollectionUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
@@ -1271,6 +1270,23 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Adds a component whose value is a JSON string (e.g. map or list), stored as {@link StringType} for correct round-trip.
+     *
+     * @param json         JSON payload; null/blank is skipped
+     * @param componentKey code.text for the component (must match parse logic on read)
+     * @param components   list to append to
+     */
+    public void createObservationComponentJsonValue(String json, String componentKey,
+            List<ObservationComponentComponent> components) {
+        if (json == null || json.isBlank()) {
+            return;
+        }
+        ObservationComponentComponent observationComponent = createObservationComponent(componentKey);
+        observationComponent.setValue(new StringType(json));
+        components.add(observationComponent);
+    }
+
+    /**
      * Create Observation Component String and add.
      *
      * @param value      String value
@@ -1973,8 +1989,14 @@ public class FhirAssessmentMapper {
             observation.getValueIntegerType().setValue(observationDto.getNumberValue());
             return;
         }
+        // Before: skipped when stringListValue was empty, leaving the old observation value intact
+        // and falling through to OBSERVATION_STRING_FIELDS for the String-overload callers.
+        // Now: when stringListValue is non-null (caller used the List overload), always write —
+        // even an empty list — so that stale data from prior ANC visits is cleared.
+        // When stringListValue is null (caller used the String overload), fall through to
+        // OBSERVATION_STRING_FIELDS as before.
         if (Constants.PREGNANCY_INFO_LIST_VITAL_TYPES.contains(observationType)
-                && !CollectionUtils.isEmpty(observationDto.getStringListValue())) {
+                && observationDto.getStringListValue() != null) {
             setValueCodeableConceptFromStringList(observation, observationDto.getStringListValue());
             return;
         }
@@ -2352,6 +2374,11 @@ public class FhirAssessmentMapper {
      * Create Vital Observation for pregnancy info list fields (e.g. highRiskPregnantWoman, gapsInAnc).
      * Stores list as valueCodeableConcept with one Coding per item (code and display set to item for now).
      *
+     * Before: skipped when listValues was null or empty, which left stale observations from prior
+     * ANC visits for fields like pregnantWomanExistingIllness, pregnantWomanOnTreatment.
+     * Now: allows empty lists through so that createValueObservation can upsert the existing
+     * observation with an empty value, clearing stale data. Null is still skipped.
+     *
      * @param bundle              Bundle
      * @param encounterDetailsDTO encounterDetails
      * @param type                vital type (one of PREGNANCY_INFO_LIST_VITAL_TYPES)
@@ -2360,7 +2387,7 @@ public class FhirAssessmentMapper {
      */
     public void createVitalObservation(Bundle bundle, EncounterDetailsDTO encounterDetailsDTO, String type,
                                        List<String> listValues, String patient) {
-        if (listValues != null && !listValues.isEmpty()) {
+        if (listValues != null) {
             ObservationDTO observationDTO = new ObservationDTO();
             observationDTO.setPatientReference(patient);
             observationDTO.setEncounter(encounterDetailsDTO);

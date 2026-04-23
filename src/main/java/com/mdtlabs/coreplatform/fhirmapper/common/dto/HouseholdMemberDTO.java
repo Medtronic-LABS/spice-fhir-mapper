@@ -19,6 +19,8 @@ public class HouseholdMemberDTO {
 
     private String referenceId;
 
+    private String baseEntityId;
+
     private String name;
 
     private String householdId;
@@ -112,6 +114,11 @@ public class HouseholdMemberDTO {
      * Null for external members who are not yet linked to any household.
      */
     private String householdReferenceId;
+
+    /**
+     * Assessments linked to this member for offline sync (e.g. PNC mother with pncIllness / highRiskMother / gapsInPnc).
+     */
+    private List<AssessmentDTO> assessments;
 
 }
 

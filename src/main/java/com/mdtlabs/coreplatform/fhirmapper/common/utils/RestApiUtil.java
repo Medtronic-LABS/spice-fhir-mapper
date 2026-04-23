@@ -21,6 +21,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.apache.commons.lang3.StringUtils;
 
@@ -86,12 +87,23 @@ public class RestApiUtil {
     public Bundle getBatchRequest(String url) {
         String requestUri = StringUtil.concatString(fhirServerUrl, url.trim())
                 .replace(" ", "%20");
+        log.info("[getBatchRequest] FHIR GET -> {}", requestUri);
         HttpEntity<?> requestEntity = constructRequestEntityWithoutBundle();
-        HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
-                String.class);
-        FhirContext ctx = FhirContext.forR4();
-        // Parse the JSON string
-        return ctx.newJsonParser().parseResource(Bundle.class, res.getBody());
+        try {
+            HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
+                    String.class);
+            FhirContext ctx = FhirContext.forR4();
+            Bundle bundle = ctx.newJsonParser().parseResource(Bundle.class, res.getBody());
+            int entryCount = (bundle != null && bundle.getEntry() != null) ? bundle.getEntry().size() : 0;
+            log.info("[getBatchRequest] FHIR responded 200, entry count={}, url={}", entryCount, requestUri);
+            return bundle;
+        } catch (HttpClientErrorException.NotFound e) {
+            log.warn("[getBatchRequest] FHIR returned 404 (no resources at offset), treating as empty bundle. url={}, responseBody={}", requestUri, e.getResponseBodyAsString());
+            return new Bundle();
+        } catch (HttpClientErrorException e) {
+            log.error("[getBatchRequest] FHIR returned HTTP {} for url={}, responseBody={}", e.getStatusCode(), requestUri, e.getResponseBodyAsString());
+            return new Bundle();
+        }
     }
 
     /**

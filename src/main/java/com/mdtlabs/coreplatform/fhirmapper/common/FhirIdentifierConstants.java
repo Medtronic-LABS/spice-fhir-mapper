@@ -145,6 +145,7 @@ public class FhirIdentifierConstants {
     public static final String DISABILITY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "disability");
     public static final String VILLAGE_NAME_SYSTEM_URL = StringUtil.concatString(BASE_URL, "village-name");
     public static final String HOUSEHOLD_REFERENCE_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-reference-id");
+    public static final String BASE_ENTITY_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "base-entity-id");
     public static final String CREATED_AT_SYSTEM_URL = StringUtil.concatString(BASE_URL, "created-at");
     public static final String UPDATED_AT_SYSTEM_URL = StringUtil.concatString(BASE_URL, "updated-at");
     /** Shasthya Shebika ID stored on a RelatedPerson (member). Distinct from the household-level SHASTHYA_SHEBIKA_ID_SYSTEM_URL on Group. */

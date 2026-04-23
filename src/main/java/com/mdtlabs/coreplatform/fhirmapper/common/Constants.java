@@ -66,6 +66,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CATARACT = "CATARACT";
     public static final String ANC = "ANC";
     public static final String PNC = "PNC";
+    /** PNC mother Observation.component code.text for JSON-serialized illness map (round-trip with request pncIllness). */
+    public static final String PNC_COMPONENT_PNC_ILLNESS = "pncIllness";
+    /** PNC mother Observation.component code.text for JSON-serialized risk map (request motherRisks / response highRiskMother). */
+    public static final String PNC_COMPONENT_MOTHER_RISKS = "motherRisks";
+    /** PNC mother Observation.component code.text for JSON-serialized gaps list (request pncGaps / response gapsInPnc). */
+    public static final String PNC_COMPONENT_PNC_GAPS = "pncGaps";
     public static final String PNC_MOTHER = "PNC_MOTHER";
     public static final String PNC_NEONATE = "PNC_NEONATE";
     public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
@@ -787,6 +793,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
     public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
             "&status=preliminary";
+    public static final String PATIENT_BASIC_DETAILS_FINAL_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
+            "&status=final";
     public static final String PATIENT_BASIC_DETAILS_EPISODE_PARAM = "&identifier=%s|%s";
     public static final String PATIENT_BASIC_DETAILS_PARAMS_USE_PATIENT = "Observation?identifier=%s|%s&code:text=%s&subject=%s" +
             "&status=preliminary";

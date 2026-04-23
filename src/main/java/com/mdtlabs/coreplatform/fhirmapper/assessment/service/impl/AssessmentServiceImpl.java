@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -2266,36 +2267,73 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (medical != null) {
             addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef,
                     medical.getPreviousPregnancyComplications(), Constants.PREVIOUS_PREGNANCY_COMPLICATIONS);
-            addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef,
+            // Before: empty/null lists were skipped, leaving stale observations from prior ANC visits.
+            // Now: always upsert so that when a new ANC assessment clears these fields, the old
+            // FHIR Observation is overwritten with an empty value instead of retaining stale data.
+            upsertPregnancyInfoListVital(bundle, encounter, patientRef,
                     medical.getPregnantWomanExistingIllness(), Constants.PREGNANT_WOMAN_EXISTING_ILLNESS);
-            addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef,
+            upsertPregnancyInfoListVital(bundle, encounter, patientRef,
                     medical.getPregnantWomanOnTreatment(), Constants.PREGNANT_WOMAN_ON_TREATMENT);
         }
-        List<String> highRisk;
         if (summary != null && summary.getHighRiskPregnantWoman() != null) {
-            highRisk = summary.getHighRiskPregnantWoman().values().stream()
-                    .flatMap(List::stream).toList();
+            String highRiskJson = toJsonString(summary.getHighRiskPregnantWoman());
+            // Before: empty/null strings were skipped, leaving stale observations from prior ANC visits.
+            // Now: always upsert so the old observation is cleared when the new value is empty.
+            upsertPregnancyInfoStringVital(bundle, encounter, patientRef, highRiskJson, Constants.HIGH_RISK_PREGNANT_WOMAN);
         } else if (medical != null) {
-            highRisk = medical.getHighRiskPregnantWoman();
-        } else {
-            highRisk = null;
+            upsertPregnancyInfoStringVital(bundle, encounter, patientRef,
+                    toJsonString(medical.getHighRiskPregnantWoman()), Constants.HIGH_RISK_PREGNANT_WOMAN);
         }
-        List<String> gapsInAnc;
         if (summary != null && summary.getGapsInAnc() != null) {
-            gapsInAnc = summary.getGapsInAnc();
+            upsertPregnancyInfoStringVital(bundle, encounter, patientRef,
+                    toJsonString(summary.getGapsInAnc()), Constants.GAPS_IN_ANC);
         } else if (medical != null) {
-            gapsInAnc = medical.getGapsInAnc();
-        } else {
-            gapsInAnc = null;
+            upsertPregnancyInfoStringVital(bundle, encounter, patientRef,
+                    toJsonString(medical.getGapsInAnc()), Constants.GAPS_IN_ANC);
         }
-        addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef, highRisk, Constants.HIGH_RISK_PREGNANT_WOMAN);
-        addPregnancyInfoVitalIfNonEmpty(bundle, encounter, patientRef, gapsInAnc, Constants.GAPS_IN_ANC);
     }
 
     private void addPregnancyInfoVitalIfNonEmpty(Bundle bundle, EncounterDetailsDTO encounter, String patientRef,
                                                  List<String> list, String observationType) {
         if (list != null && !list.isEmpty()) {
             fhirAssessmentMapper.createVitalObservation(bundle, encounter, observationType, list, patientRef);
+        }
+    }
+
+    /**
+     * Always upserts a pregnancy-info list vital, even when the list is empty/null.
+     * Before: addPregnancyInfoVitalIfNonEmpty skipped empty lists, so stale observations from
+     * prior ANC visits persisted and were returned on fetch-synced-data.
+     * Now: passes through to createVitalObservation which will find the existing preliminary
+     * observation (if any) and overwrite it — clearing the value when the list is empty.
+     */
+    private void upsertPregnancyInfoListVital(Bundle bundle, EncounterDetailsDTO encounter, String patientRef,
+                                              List<String> list, String observationType) {
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, observationType,
+                Objects.requireNonNullElse(list, Collections.emptyList()), patientRef);
+    }
+
+    /**
+     * Always upserts a pregnancy-info string vital, even when the value is blank/null.
+     * Before: addPregnancyInfoVitalIfNonEmpty skipped blank values, so stale observations from
+     * prior ANC visits persisted and were returned on fetch-synced-data.
+     * Now: passes through to createVitalObservation which will find the existing preliminary
+     * observation (if any) and overwrite it — clearing the value when blank.
+     */
+    private void upsertPregnancyInfoStringVital(Bundle bundle, EncounterDetailsDTO encounter, String patientRef,
+                                                String value, String observationType) {
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, observationType,
+                Objects.requireNonNullElse(value, ""), patientRef);
+    }
+
+    private String toJsonString(Object value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return new ObjectMapper().writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            return null;
         }
     }
 
@@ -2609,6 +2647,26 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createObservationComponent(pnc.getSleepsUnderBedNet(),
                 Constants.SLEEPS_UNDER_BED_NET,
                 componentComponents);
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            if (pnc.getPncIllness() != null && !pnc.getPncIllness().isEmpty()) {
+                fhirAssessmentMapper.createObservationComponentJsonValue(
+                        mapper.writeValueAsString(pnc.getPncIllness()),
+                        Constants.PNC_COMPONENT_PNC_ILLNESS, componentComponents);
+            }
+            if (pnc.getMotherRisks() != null && !pnc.getMotherRisks().isEmpty()) {
+                fhirAssessmentMapper.createObservationComponentJsonValue(
+                        mapper.writeValueAsString(pnc.getMotherRisks()),
+                        Constants.PNC_COMPONENT_MOTHER_RISKS, componentComponents);
+            }
+            if (pnc.getPncGaps() != null && !pnc.getPncGaps().isEmpty()) {
+                fhirAssessmentMapper.createObservationComponentJsonValue(
+                        mapper.writeValueAsString(pnc.getPncGaps()),
+                        Constants.PNC_COMPONENT_PNC_GAPS, componentComponents);
+            }
+        } catch (JsonProcessingException e) {
+            throw new ServicesException(1005);
+        }
         return componentComponents;
     }
 

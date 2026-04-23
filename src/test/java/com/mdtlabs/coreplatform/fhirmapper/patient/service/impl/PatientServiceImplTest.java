@@ -12,6 +12,7 @@ import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.IntegerType;
@@ -25,6 +26,7 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.BooleanType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,11 +49,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.spy;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
@@ -69,11 +73,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
@@ -85,6 +91,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
@@ -122,6 +129,9 @@ class PatientServiceImplTest {
 
     @Mock
     private FhirAssessmentMapper fhirAssessmentMapper;
+
+    @Mock
+    private CqlApiInterface cqlApiInterface;
 
     @Mock
     private HttpEntity<?> httpEntity;
@@ -255,6 +265,325 @@ class PatientServiceImplTest {
 
         //then
         PatientDetailsDTO response = patientService.getPatientDetails(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPatientDetailsElsePart() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setPatientId(TestConstants.TWO_STR);
+        Bundle patientBundle = new Bundle();
+        patientBundle.setTotal(1);
+        Patient patient = new Patient();
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(Constants.REFERRED);
+        patientBundle.addEntry().setResource(patient);
+
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+        householdMemberDTO.setVillageId(1L);
+        householdMemberDTO.setHouseholdId(TestConstants.TWO_STR);
+        householdMemberDTO.setGender(Constants.FEMALE);
+
+        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        householdDTO.setHouseholdNo(TestConstants.ONE_STR);
+
+        Bundle emptyBundle = new Bundle();
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
+                FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(patientBundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        when(householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId())).thenReturn(householdMemberDTO);
+        when(householdService.getHouseholdList(any(RequestDTO.class))).thenReturn(List.of(householdDTO));
+        when(fhirAssessmentMapper.extractStatus(anyString(), any())).thenReturn(Constants.REFERRED);
+        doAnswer(invocation -> {
+            PatientDTO dto = invocation.getArgument(1);
+            dto.setPatientId(TestConstants.PATIENT_ID);
+            dto.setName(TestConstants.NAME);
+            dto.setBirthDate(new Date());
+            dto.setPhoneNumber(TestConstants.ONE_STR);
+            dto.setPhoneNumberCategory("PERSONAL");
+            dto.setGender(Constants.FEMALE);
+            dto.setId(TestConstants.STRING_THREE);
+            dto.setIsPregnant(Boolean.TRUE);
+            return null;
+        }).when(fhirMapper).toPatient(any(Patient.class), any(PatientDTO.class));
+
+        //then
+        PatientDetailsDTO response = patientService.getPatientDetails(requestDTO);
+        Assertions.assertNotNull(response);
+        Assertions.assertEquals(TestConstants.PATIENT_ID, response.getPatientId());
+    }
+
+    @Test
+    void shallShowEMTCTWhenInvalidInput() {
+        Boolean response = ReflectionTestUtils.invokeMethod(patientService, "shallShowEMTCT", null, null);
+        Assertions.assertEquals(Boolean.FALSE, response);
+    }
+
+    @Test
+    void shallShowEMTCTWhenInconclusiveAndFollowUpActive() {
+        Bundle bundle = new Bundle();
+        Encounter encounter = new Encounter();
+        encounter.setPeriod(new org.hl7.fhir.r4.model.Period().setStart(new Date()));
+        ServiceRequest serviceRequest = new ServiceRequest();
+        // diffCurrNev uses getCalendarDiff(nextVisitDate, now), so keep next visit in past to make it >= 0
+        serviceRequest.setOccurrence(new DateTimeType(new Date(System.currentTimeMillis() - 86400000L)));
+        Observation observation = new Observation();
+        observation.setCode(new CodeableConcept().setText(Constants.HIV_SCREENING_DETAILS));
+        Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+        component.setValue(new CodeableConcept().setText(Constants.INCONCLUSIVE));
+        observation.setComponent(List.of(component));
+        bundle.addEntry().setResource(encounter);
+        bundle.addEntry().setResource(serviceRequest);
+        bundle.addEntry().setResource(observation);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        Boolean response = ReflectionTestUtils.invokeMethod(patientService, "shallShowEMTCT", new Date(), "member-1");
+        Assertions.assertEquals(Boolean.TRUE, response);
+    }
+
+    @Test
+    void getTbPatientVitalsViaReflection() {
+        //given
+        PatientDetailsDTO dto = new PatientDetailsDTO();
+        dto.setMemberId(TestConstants.STRING_THREE);
+        Bundle bundle = new Bundle();
+        Observation tbImr = new Observation();
+        tbImr.setCode(new CodeableConcept().setText(Constants.TB_IMR_STATUS));
+        tbImr.setValue(new org.hl7.fhir.r4.model.BooleanType(Boolean.TRUE));
+        tbImr.setSubject(new Reference("Patient/pat-1"));
+        Observation presumptive = new Observation();
+        presumptive.setCode(new CodeableConcept().setText(Constants.TB_PRESUMPTIVE_NO));
+        presumptive.setValue(new StringType("TB-123"));
+        presumptive.setSubject(new Reference("Patient/pat-1"));
+        bundle.addEntry().setResource(tbImr);
+        bundle.addEntry().setResource(presumptive);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromReference(anyString())).thenReturn("pat-1");
+
+        //when
+        ReflectionTestUtils.invokeMethod(patientService, "getTbPatientVitals", dto);
+
+        //then
+        Assertions.assertTrue(dto.isTbIMRCompleted());
+        Assertions.assertEquals("TB-123", dto.getPresumptiveTbNo());
+        Assertions.assertEquals("pat-1", dto.getPatientReference());
+    }
+
+    @Test
+    void getHIVPatientVitalsViaReflection() {
+        //given
+        PatientDetailsDTO dto = new PatientDetailsDTO();
+        dto.setMemberId(TestConstants.STRING_THREE);
+        Bundle bundle = new Bundle();
+        Observation flow = new Observation();
+        flow.setCode(new CodeableConcept().setText(Constants.HIV_FLOW_TYPE));
+        flow.setSubject(new Reference("Patient/pat-1"));
+        Observation art = new Observation();
+        art.setCode(new CodeableConcept().setText(Constants.ART_CODE));
+        art.setValue(new StringType("ART-001"));
+        art.setSubject(new Reference("Patient/pat-1"));
+        bundle.addEntry().setResource(flow);
+        bundle.addEntry().setResource(art);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromReference(anyString())).thenReturn("pat-1");
+
+        //when
+        ReflectionTestUtils.invokeMethod(patientService, "getHIVPatientVitals", dto);
+
+        //then
+        Assertions.assertTrue(dto.isHivIMRCompleted());
+        Assertions.assertEquals("ART-001", dto.getArtCode());
+        Assertions.assertEquals("pat-1", dto.getPatientReference());
+    }
+
+    @Test
+    void getHIVPatientVitalsCoversAdditionalSwitchCases() {
+        PatientDetailsDTO dto = new PatientDetailsDTO();
+        dto.setMemberId(TestConstants.STRING_THREE);
+        Bundle bundle = new Bundle();
+
+        Observation population = new Observation();
+        population.setCode(new CodeableConcept().setText(Constants.HIV_POPULATION_TYPE));
+        population.setValue(new StringType("key_population"));
+        population.setSubject(new Reference("Patient/pat-2"));
+
+        Observation entryPoint = new Observation();
+        entryPoint.setCode(new CodeableConcept().setText(Constants.EMTCT_HIV_ENTRY_POINT));
+        Observation.ObservationComponentComponent c1 = new Observation.ObservationComponentComponent();
+        c1.setCode(new CodeableConcept().setText(Constants.ENTRY_POINT));
+        c1.setValue(new CodeableConcept().setText("anc_clinic"));
+        Observation.ObservationComponentComponent c2 = new Observation.ObservationComponentComponent();
+        c2.setCode(new CodeableConcept().setText(Constants.OTHER_ENTRY_POINT));
+        c2.setValue(new CodeableConcept().setText("community"));
+        entryPoint.setComponent(List.of(c1, c2));
+        entryPoint.setSubject(new Reference("Patient/pat-2"));
+
+        Observation ancReg = new Observation();
+        ancReg.setCode(new CodeableConcept().setText(Constants.ANC_REG_NUMBER));
+        ancReg.setValue(new IntegerType(7));
+        ancReg.setSubject(new Reference("Patient/pat-2"));
+
+        Observation emtctEnroll = new Observation();
+        emtctEnroll.setCode(new CodeableConcept().setText(Constants.EMTCT_ENROLL_DATE));
+        emtctEnroll.setValue(new DateTimeType(new Date()));
+        emtctEnroll.setSubject(new Reference("Patient/pat-2"));
+
+        Observation testedPositive = new Observation();
+        testedPositive.setCode(new CodeableConcept().setText(Constants.IS_HIV_TESTED_POSITIVE));
+        testedPositive.setValue(new BooleanType(Boolean.TRUE));
+        testedPositive.setSubject(new Reference("Patient/pat-2"));
+
+        Observation marital = new Observation();
+        marital.setCode(new CodeableConcept().setText(Constants.MARITAL_STATUS));
+        marital.setValue(new StringType("married"));
+        marital.setSubject(new Reference("Patient/pat-2"));
+
+        Observation breastFeed = new Observation();
+        breastFeed.setCode(new CodeableConcept().setText(Constants.PREGNANCY_BREAST_FEED_STATUS));
+        breastFeed.setValue(new StringType("breastfeeding"));
+        breastFeed.setSubject(new Reference("Patient/pat-2"));
+
+        Observation bmi = new Observation();
+        bmi.setCode(new CodeableConcept().setText(Constants.BMI));
+        bmi.setValue(new Quantity(22.5));
+        bmi.setSubject(new Reference("Patient/pat-2"));
+
+        bundle.addEntry().setResource(population);
+        bundle.addEntry().setResource(entryPoint);
+        bundle.addEntry().setResource(ancReg);
+        bundle.addEntry().setResource(emtctEnroll);
+        bundle.addEntry().setResource(testedPositive);
+        bundle.addEntry().setResource(marital);
+        bundle.addEntry().setResource(breastFeed);
+        bundle.addEntry().setResource(bmi);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromReference(anyString())).thenReturn("pat-2");
+        when(fhirUtils.getText(anyString())).thenAnswer(inv -> inv.getArgument(0));
+
+        ReflectionTestUtils.invokeMethod(patientService, "getHIVPatientVitals", dto);
+
+        Assertions.assertEquals("pat-2", dto.getPatientReference());
+        Assertions.assertEquals(7, dto.getAncRegNumber());
+        Assertions.assertTrue(dto.isHivTestedPositive());
+        Assertions.assertEquals("married", dto.getMaritalStatus());
+        Assertions.assertEquals("breastfeeding", dto.getPregnancyBreastFeedStatus());
+        Assertions.assertEquals(22.5, dto.getBmi());
+        Assertions.assertNotNull(dto.getPopulationTypes());
+        Assertions.assertEquals("anc_clinic", dto.getEntryPoint());
+        Assertions.assertEquals("community", dto.getOtherEntryPoint());
+    }
+
+    @Test
+    void updatePatientTbStatusWhenTbImrCompletedTriggersUpdate() {
+        PatientServiceImpl spyService = spy(patientService);
+        FollowUpDTO followUpDTO = new FollowUpDTO();
+        followUpDTO.setMemberId("member-1");
+        followUpDTO.setProvenance(TestDataProvider.getProvenance());
+
+        Bundle vitals = new Bundle();
+        Observation tbImr = new Observation();
+        tbImr.setCode(new CodeableConcept().setText(Constants.TB_IMR_STATUS));
+        tbImr.setValue(new BooleanType(Boolean.TRUE));
+        tbImr.setSubject(new Reference("Patient/p-1"));
+        vitals.addEntry().setResource(tbImr);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(vitals);
+        when(fhirUtils.getIdFromReference(anyString())).thenReturn("p-1");
+        doNothing().when(spyService).updatePatientTbVitals(anyString(), any(), any(Bundle.class), anyString());
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(mock(HttpEntity.class));
+        when(restApiUtil.postBatchRequest(anyString(), any())).thenReturn(new ResponseEntity<>(HttpStatus.OK));
+
+        spyService.updatePatientTbStatus(followUpDTO);
+        verify(spyService).updatePatientTbVitals(anyString(), any(), any(Bundle.class), anyString());
+    }
+
+    @Test
+    void getPatientPregnancyDetailsSmartAncPath() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(patientService, "isSmartAnc", Boolean.TRUE);
+        ResponseEntity<Map<String, Object>> response = new ResponseEntity<>(Map.of("risk", "high"), HttpStatus.OK);
+        when(cqlApiInterface.getAncResultByPatientId(anyString(), any(), any())).thenReturn(response);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        PregnancyDetailsDTO dto = patientService.getPatientPregnancyDetails("id-1", "member-1", "patient-1");
+        Assertions.assertNotNull(dto.getSmartAncContactDetails());
+        TestDataProvider.cleanUp();
+    }
+
+    @Test
+    void updatePatientTbVitals() {
+        //given
+        ReflectionTestUtils.setField(patientService, "fhirServerUrl", "http://fhir-server/");
+        ReflectionTestUtils.setField(patientService, "tbConfirmationLabTestId", "tb-confirm");
+        Bundle txn = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+        Bundle investigationBundle = new Bundle();
+        DiagnosticReport report = new DiagnosticReport();
+        report.setId("DiagnosticReport/diag-1");
+        report.setStatus(DiagnosticReport.DiagnosticReportStatus.REGISTERED);
+        investigationBundle.addEntry().setResource(report);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(investigationBundle);
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(mock(HttpEntity.class));
+        when(restApiUtil.postBatchRequest(anyString(), any())).thenReturn(new ResponseEntity<>(HttpStatus.OK));
+
+        //when
+        patientService.updatePatientTbVitals(TestConstants.STRING_THREE, provenanceDTO, txn, "Patient/pat-1");
+
+        //then
+        verify(fhirAssessmentMapper, atLeastOnce()).updateVitalObservationsStatus(any(), any(), any(), any());
+        verify(restApiUtil, atLeastOnce()).postBatchRequest(anyString(), any());
+    }
+
+    @Test
+    void getPatientPregnancyDetailsIfPart() {
+        //given
+        ReflectionTestUtils.setField(patientService, "isSmartAnc", Boolean.FALSE);
+        Bundle bundle = new Bundle();
+        Observation observation = new Observation();
+        observation.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        observation.setValue(new IntegerType(TestConstants.TEN));
+        observation.setPerformer(List.of(new Reference("RelatedPerson/" + TestConstants.STRING_THREE)));
+        bundle.addEntry().setResource(observation);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromReference(anyString())).thenReturn(TestConstants.STRING_THREE);
+
+        //when
+        PregnancyDetailsDTO response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR,
+                TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+
+        //then
+        Assertions.assertNotNull(response);
+        Assertions.assertNotNull(response.getAncVisitNumber());
+    }
+
+    @Test
+    void getPregnancyStatusIfPart() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(TestConstants.STRING_THREE);
+        HouseholdMemberDTO member = TestDataProvider.getHouseHoldMember();
+        member.setGender(Constants.FEMALE);
+        when(householdService.getHouseholdMemberById(TestConstants.STRING_THREE)).thenReturn(member);
+
+        Bundle observationBundle = new Bundle();
+        Observation delivery = new Observation();
+        delivery.setCode(new CodeableConcept().setText(Constants.DATE_OF_DELIVERY));
+        delivery.setValue(new DateTimeType(new Date()));
+        delivery.setPerformer(List.of(new Reference("RelatedPerson/" + TestConstants.STRING_THREE)));
+        observationBundle.addEntry().setResource(delivery);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference(anyString())).thenReturn(TestConstants.STRING_THREE);
+
+        //when
+        String response = patientService.getPregnancyStatus(requestDTO);
+
+        //then
         Assertions.assertNotNull(response);
     }
 
@@ -982,6 +1311,17 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(enrollmentResponseDto);
     }
 
+    @Test
+    void updatePatientWithNullPatientReferenceReturnsEmptyResponse() {
+        EnrollmentRequestDTO enrollmentRequestDTO = TestDataProvider.getEnrollmentRequestDTO();
+        enrollmentRequestDTO.setPatientReference(null);
+
+        EnrollmentResponseDTO response = patientService.updatePatient(enrollmentRequestDTO);
+
+        Assertions.assertNotNull(response);
+        verify(restApiUtil, never()).postBatchRequest(anyString(), any());
+    }
+
 
     @Test
     void testUpdatePregnancyANCRisk_WhenIsPregnancyRiskIsNull() {
@@ -1593,6 +1933,118 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void pncMotherEnrichmentHelperCoverage() {
+        RequestDTO request = new RequestDTO();
+        request.setVillageIds(List.of("1"));
+        request.setLimit(10);
+        request.setSkip(0);
+
+        PregnancyInfo pregnancyInfo = new PregnancyInfo();
+        pregnancyInfo.setHouseholdMemberId("member-1");
+        pregnancyInfo.setPregnancyEpisodeId("ep-1");
+        pregnancyInfo.setStartAt(new Date(System.currentTimeMillis() - 100000L));
+        pregnancyInfo.setEndAt(new Date(System.currentTimeMillis() - 50000L));
+
+        // 1682-1683
+        Boolean isValid = ReflectionTestUtils.invokeMethod(patientService, "isValidPncMotherEnrichmentInput",
+                request, List.of(pregnancyInfo));
+        Assertions.assertTrue(isValid);
+
+        // 1689-1690
+        Map<String, PregnancyInfo> byMemberEpisode = new java.util.HashMap<>();
+        Map<String, PregnancyInfo> latestByMember = new java.util.HashMap<>();
+        ReflectionTestUtils.invokeMethod(patientService, "indexPregnancyInfosByMemberAndEpisode",
+                List.of(pregnancyInfo), byMemberEpisode, latestByMember);
+        Assertions.assertFalse(byMemberEpisode.isEmpty());
+        Assertions.assertFalse(latestByMember.isEmpty());
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/enc-1");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.PNC_MOTHER);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-1");
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/member-1"));
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Observation pncObservation = new Observation();
+        pncObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(Constants.PNC);
+        Observation.ObservationComponentComponent illness = new Observation.ObservationComponentComponent();
+        illness.setCode(new CodeableConcept().setText(Constants.PNC_COMPONENT_PNC_ILLNESS));
+        illness.setValue(new StringType("{\"fever\":true}"));
+        Observation.ObservationComponentComponent risk = new Observation.ObservationComponentComponent();
+        risk.setCode(new CodeableConcept().setText(Constants.PNC_COMPONENT_MOTHER_RISKS));
+        risk.setValue(new StringType("{\"htn\":true}"));
+        Observation.ObservationComponentComponent gaps = new Observation.ObservationComponentComponent();
+        gaps.setCode(new CodeableConcept().setText(Constants.PNC_COMPONENT_PNC_GAPS));
+        gaps.setValue(new StringType("[\"missed_visit\"]"));
+        pncObservation.setComponent(List.of(illness, risk, gaps));
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(pncObservation);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("Encounter?")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation?encounter=")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/member-1")).thenReturn("member-1");
+
+        // 1704-1705
+        Bundle fetchedEncounterBundle = ReflectionTestUtils.invokeMethod(patientService,
+                "getEncounterBundleForPregnancyInfoEnrichment", request);
+        Assertions.assertNotNull(fetchedEncounterBundle);
+
+        // 1726-1727
+        Bundle.BundleEntryComponent encounterEntry = new Bundle.BundleEntryComponent().setResource(encounter);
+        Encounter mappedEncounter = ReflectionTestUtils.invokeMethod(patientService, "getPncMotherEncounter", encounterEntry);
+        Assertions.assertNotNull(mappedEncounter);
+
+        // 1748-1749
+        PregnancyInfo resolved = ReflectionTestUtils.invokeMethod(patientService, "resolvePregnancyInfoTarget",
+                encounter, byMemberEpisode, latestByMember);
+        Assertions.assertNotNull(resolved);
+
+        // 1762-1763
+        Observation foundObservation = ReflectionTestUtils.invokeMethod(patientService, "getMainPncObservationByEncounter", "enc-1");
+        Assertions.assertNotNull(foundObservation);
+
+        // 1791-1792
+        String componentCode = ReflectionTestUtils.invokeMethod(patientService, "getPncComponentCode", illness);
+        Assertions.assertEquals(Constants.PNC_COMPONENT_PNC_ILLNESS, componentCode);
+
+        // 1816-1817
+        String raw = ReflectionTestUtils.invokeMethod(patientService, "getObservationComponentRawValue", illness);
+        Assertions.assertNotNull(raw);
+
+        // 1798-1799
+        ReflectionTestUtils.invokeMethod(patientService, "applyPncMotherJsonComponentValue",
+                Constants.PNC_COMPONENT_PNC_ILLNESS, "{\"key\":\"value\"}", pregnancyInfo);
+        Assertions.assertNotNull(pregnancyInfo.getPncIllness());
+
+        // 1781-1782
+        ReflectionTestUtils.invokeMethod(patientService, "applyPncMotherJsonComponents", pncObservation, pregnancyInfo);
+        Assertions.assertNotNull(pregnancyInfo.getHighRiskMother());
+        Assertions.assertNotNull(pregnancyInfo.getGapsInPnc());
+
+        // 1736-1737
+        ReflectionTestUtils.invokeMethod(patientService, "applyPncMotherJsonForEncounter",
+                encounter, byMemberEpisode, latestByMember);
+
+        // 1713-1714
+        ReflectionTestUtils.invokeMethod(patientService, "processPncMotherEncounters",
+                encounterBundle, byMemberEpisode, latestByMember);
+
+        // 1668-1669 (entry)
+        ReflectionTestUtils.invokeMethod(patientService, "enrichPncMotherJsonFieldsInPregnancyInfos",
+                request, List.of(pregnancyInfo));
+        Assertions.assertNotNull(pregnancyInfo.getPncIllness());
+    }
+
+    @Test
     void handlePatientDeath() {
         //given
         String assessmentType = TestConstants.ASSESSMENT;
@@ -1703,6 +2155,138 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(result);
     }
 
+    @Test
+    void fillMissingAncVisitNoFromFinalObservations_skipsWhenAncVisitNoAlreadySet() {
+        //given
+        PregnancyInfo pregnancyInfo = new PregnancyInfo();
+        pregnancyInfo.setAncVisitNo(3);
+        Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new java.util.HashMap<>();
+        memberEpisodeMap.put("member1", new java.util.HashMap<>(Map.of("episode1", pregnancyInfo)));
+
+        //when
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+
+        //then
+        Assertions.assertEquals(3, pregnancyInfo.getAncVisitNo());
+        verify(restApiUtil, never()).getBatchRequest(anyString());
+    }
+
+    @Test
+    void fillMissingAncVisitNoFromFinalObservations_queriesFinalObservationWhenAncVisitNoIsNull() {
+        //given
+        PregnancyInfo pregnancyInfo = new PregnancyInfo();
+        pregnancyInfo.setPregnancyEpisodeId("ep-123");
+        String memberId = "member-abc";
+        Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new java.util.HashMap<>();
+        memberEpisodeMap.put(memberId, new java.util.HashMap<>(Map.of("ep-123", pregnancyInfo)));
+
+        Observation finalObs = new Observation();
+        finalObs.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        finalObs.setValue(new IntegerType(5));
+        finalObs.setStatus(Observation.ObservationStatus.FINAL);
+        finalObs.getEffectiveDateTimeType().setValue(new Date());
+
+        Bundle finalBundle = new Bundle();
+        finalBundle.addEntry().setResource(finalObs);
+
+        String expectedUrl = String.format(Constants.PATIENT_BASIC_DETAILS_FINAL_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION,
+                Constants.ANC_VISIT_NUMBER,
+                "RelatedPerson/" + memberId)
+                + String.format(Constants.PATIENT_BASIC_DETAILS_EPISODE_PARAM,
+                FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL, "ep-123");
+
+        //when
+        when(restApiUtil.getBatchRequest(expectedUrl)).thenReturn(finalBundle);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+
+        //then
+        Assertions.assertEquals(5, pregnancyInfo.getAncVisitNo());
+        Assertions.assertNotNull(pregnancyInfo.getAncVisitDate());
+    }
+
+    @Test
+    void fillMissingAncVisitNoFromFinalObservations_remainsNullWhenNoFinalObservationExists() {
+        //given
+        PregnancyInfo pregnancyInfo = new PregnancyInfo();
+        pregnancyInfo.setPregnancyEpisodeId("ep-456");
+        String memberId = "member-xyz";
+        Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new java.util.HashMap<>();
+        memberEpisodeMap.put(memberId, new java.util.HashMap<>(Map.of("ep-456", pregnancyInfo)));
+
+        Bundle emptyBundle = new Bundle();
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+
+        //then
+        Assertions.assertNull(pregnancyInfo.getAncVisitNo());
+    }
+
+    @Test
+    void fillMissingAncVisitNoFromFinalObservations_handlesBlankEpisodeId() {
+        //given
+        PregnancyInfo pregnancyInfo = new PregnancyInfo();
+        String memberId = "member-no-ep";
+        Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new java.util.HashMap<>();
+        memberEpisodeMap.put(memberId, new java.util.HashMap<>(Map.of("", pregnancyInfo)));
+
+        Observation finalObs = new Observation();
+        finalObs.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        finalObs.setValue(new IntegerType(2));
+        finalObs.setStatus(Observation.ObservationStatus.FINAL);
+
+        Bundle finalBundle = new Bundle();
+        finalBundle.addEntry().setResource(finalObs);
+
+        String expectedUrl = String.format(Constants.PATIENT_BASIC_DETAILS_FINAL_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION,
+                Constants.ANC_VISIT_NUMBER,
+                "RelatedPerson/" + memberId);
+
+        //when
+        when(restApiUtil.getBatchRequest(expectedUrl)).thenReturn(finalBundle);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+
+        //then
+        Assertions.assertEquals(2, pregnancyInfo.getAncVisitNo());
+    }
+
+    @Test
+    void fillMissingAncVisitNoFromFinalObservations_handlesMultipleMembersAndEpisodes() {
+        //given
+        PregnancyInfo piWithValue = new PregnancyInfo();
+        piWithValue.setAncVisitNo(4);
+        piWithValue.setPregnancyEpisodeId("ep-has-value");
+
+        PregnancyInfo piMissing = new PregnancyInfo();
+        piMissing.setPregnancyEpisodeId("ep-missing");
+
+        Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new java.util.HashMap<>();
+        Map<String, PregnancyInfo> member1Episodes = new java.util.HashMap<>();
+        member1Episodes.put("ep-has-value", piWithValue);
+        member1Episodes.put("ep-missing", piMissing);
+        memberEpisodeMap.put("m1", member1Episodes);
+
+        Observation finalObs = new Observation();
+        finalObs.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        finalObs.setValue(new IntegerType(7));
+        finalObs.setStatus(Observation.ObservationStatus.FINAL);
+
+        Bundle finalBundle = new Bundle();
+        finalBundle.addEntry().setResource(finalObs);
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(finalBundle);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+
+        //then
+        Assertions.assertEquals(4, piWithValue.getAncVisitNo());
+        Assertions.assertEquals(7, piMissing.getAncVisitNo());
+    }
     @Test
     void getMemberAssessmentHistory_memberId_usesRelatedPersonParticipantQuery() {
         RequestDTO requestDTO = new RequestDTO();

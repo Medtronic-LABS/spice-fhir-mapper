@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -43,6 +46,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
@@ -61,6 +65,9 @@ public class HouseholdServiceImpl implements HouseholdService {
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
+
+    @Value("${app.parallel-household-sub-bundles:false}")
+    private boolean parallelHouseholdSubBundles;
 
     private final AdminServiceApiInterface adminServiceApiInterface;
     private final SpiceServiceApiInterface spiceServiceApiInterface;
@@ -808,16 +815,12 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .toList();
         List<String> patientVitalsIdentifier = List.of(Constants.ANC_VISIT_NUMBER, Constants.LAST_MENSTRUAL_PERIOD,
                 Constants.PNC_VISIT_NUMBER, Constants.DATE_OF_DELIVERY, Constants.NO_OF_NEONATES,
-                Constants.NEONATE_PATIENT_ID, Constants.CHILDHOOD_VISIT_NUMBER, Constants.NEONATE_DEATH_RECORDED_BY_PHU)
-                .stream().map(patientVital -> StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
-                        Constants.VERTICAL_BAR, String.valueOf(patientVital)))
-                .toList();
-        List<String> status = Objects.isNull(lastSyncTime) ? List.of(Constants.PRELIMINARY)
-                : List.of(Constants.PRELIMINARY, Constants.FINAl);
-        String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS,
-                String.join(Constants.COMMA, villageIdentifiers),
-                String.join(Constants.COMMA, patientVitalsIdentifier), String.join(Constants.COMMA, status), skip,
-                limit);
+                Constants.NEONATE_PATIENT_ID, Constants.CHILDHOOD_VISIT_NUMBER, Constants.NEONATE_DEATH_RECORDED_BY_PHU,
+                Constants.GRAVIDA).stream().map(patientVital ->
+                StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(patientVital))).toList();
+        List<String> status = Objects.isNull(lastSyncTime) ? List.of(Constants.PRELIMINARY) : List.of(Constants.PRELIMINARY, Constants.FINAl);
+        String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers),
+                String.join(Constants.COMMA, patientVitalsIdentifier), String.join(Constants.COMMA, status), skip, limit);
         if (Objects.nonNull(lastSyncTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncTime.toInstant().toString()));
@@ -848,11 +851,47 @@ public class HouseholdServiceImpl implements HouseholdService {
     public List<HouseholdDTO> getHouseholdList(RequestDTO requestDTO) {
         List<HouseholdDTO> householdList = new ArrayList<>();
         HouseholdReferenceDTO householdReference = mapGroupsToHouseholds(requestDTO, householdList);
-        if (!householdList.isEmpty()) {
-            mapLocationToHouseholds(householdList, householdReference);
-            mapDeviceToHouseholds(householdList, householdReference);
+        if (householdList.isEmpty()) {
+            return householdList;
+        }
+        // Default: sequential. Parallel fan-out caused bursty concurrency that OOM-killed
+        // the FHIR server under load. Flip app.parallel-household-sub-bundles=true only
+        // after raising FHIR server heap and adding a shared bounded executor.
+        if (parallelHouseholdSubBundles) {
+            fetchAndApplyHouseholdSubBundlesParallel(householdList, householdReference);
+        } else {
+            applyLocationBundleToHouseholds(householdList, householdReference,
+                    fetchLocationBundleForHouseholds(householdReference));
+            applyDeviceBundleToHouseholds(householdList, householdReference,
+                    fetchDeviceBundleForHouseholds(householdReference));
         }
         return householdList;
+    }
+
+    private void fetchAndApplyHouseholdSubBundlesParallel(List<HouseholdDTO> householdList,
+                                                          HouseholdReferenceDTO householdReference) {
+        CompletableFuture<Bundle> locationF = UserContextAsync.supplyAsync(
+                () -> fetchLocationBundleForHouseholds(householdReference));
+        CompletableFuture<Bundle> deviceF = UserContextAsync.supplyAsync(
+                () -> fetchDeviceBundleForHouseholds(householdReference));
+        try {
+            CompletableFuture.allOf(locationF, deviceF).join();
+            applyLocationBundleToHouseholds(householdList, householdReference, locationF.get());
+            applyDeviceBundleToHouseholds(householdList, householdReference, deviceF.get());
+        } catch (CompletionException | InterruptedException | ExecutionException e) {
+            if (e instanceof InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException("Interrupted during parallel household bundle fetch", ie);
+            }
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            if (cause instanceof Error err) {
+                throw err;
+            }
+            if (cause instanceof RuntimeException re) {
+                throw re;
+            }
+            throw new CompletionException("Parallel household bundle fetch failed", cause);
+        }
     }
 
     /**
@@ -900,7 +939,29 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Group.class::isInstance)
                 .map(Group.class::cast)
-                .forEach(group -> appendHouseholdFromGroup(group, location, device, householdList));
+                .forEach(group -> {
+                    HouseholdDTO householdDTO = new HouseholdDTO();
+                    fhirMapper.mapHousehold(householdDTO, group);
+                    List<String> memberLocationIds = new ArrayList<>();
+                    List<String> deviceIds = new ArrayList<>();
+                    group.getCharacteristic().forEach(characteristicComponent -> {
+                        if (characteristicComponent.getValue() instanceof Reference) {
+                            String valueReference = characteristicComponent.getValueReference().getReference();
+                            if (valueReference.startsWith(String.valueOf(ResourceType.Location))) {
+                                memberLocationIds.add(fhirUtils.getIdFromReference(valueReference));
+                            }
+                        }
+                    });
+                    group.getMember().stream().forEach(groupMemberComponent -> {
+                        String valueReference = groupMemberComponent.getEntity().getReference();
+                        if (valueReference.startsWith(String.valueOf(ResourceType.Device))) {
+                            deviceIds.add(fhirUtils.getIdFromReference(valueReference));
+                        }
+                    });
+                    location.put(householdDTO.getId(), memberLocationIds.getFirst());
+                    device.put(householdDTO.getId(), deviceIds.isEmpty() ? "NA" : deviceIds.getFirst());
+                    householdList.add(householdDTO);
+                });
         householdReference.setLocation(location);
         householdReference.setDevice(device);
         return householdReference;
@@ -916,41 +977,6 @@ public class HouseholdServiceImpl implements HouseholdService {
         return Objects.nonNull(request.getId()) ? getHouseholdByIds(List.of(request.getId()))
                 : getHouseholdByVillages(request.getVillageIds(), request.getLastSyncTime(),
                         request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
-    }
-
-    private void appendHouseholdFromGroup(Group group, Map<String, String> location, Map<String, String> device,
-            List<HouseholdDTO> householdList) {
-        HouseholdDTO householdDTO = new HouseholdDTO();
-        fhirMapper.mapHousehold(householdDTO, group);
-        List<String> memberLocationIds = extractMemberLocationIdsFromGroup(group);
-        List<String> deviceIds = extractDeviceIdsFromGroup(group);
-        location.put(householdDTO.getId(), memberLocationIds.getFirst());
-        device.put(householdDTO.getId(), deviceIds.isEmpty() ? "NA" : deviceIds.getFirst());
-        householdList.add(householdDTO);
-    }
-
-    private List<String> extractMemberLocationIdsFromGroup(Group group) {
-        List<String> memberLocationIds = new ArrayList<>();
-        group.getCharacteristic().forEach(characteristicComponent -> {
-            if (characteristicComponent.getValue() instanceof Reference ref) {
-                String valueReference = ref.getReference();
-                if (valueReference.startsWith(String.valueOf(ResourceType.Location))) {
-                    memberLocationIds.add(fhirUtils.getIdFromReference(valueReference));
-                }
-            }
-        });
-        return memberLocationIds;
-    }
-
-    private List<String> extractDeviceIdsFromGroup(Group group) {
-        List<String> deviceIds = new ArrayList<>();
-        group.getMember().forEach(groupMemberComponent -> {
-            String valueReference = groupMemberComponent.getEntity().getReference();
-            if (valueReference.startsWith(String.valueOf(ResourceType.Device))) {
-                deviceIds.add(fhirUtils.getIdFromReference(valueReference));
-            }
-        });
-        return deviceIds;
     }
 
     /**
@@ -990,20 +1016,35 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param householdReference - Household Reference DTO
      */
     private void mapLocationToHouseholds(List<HouseholdDTO> householdList, HouseholdReferenceDTO householdReference) {
-        Map<String, Location> locationMap = new HashMap<>();
+        applyLocationBundleToHouseholds(householdList, householdReference, fetchLocationBundleForHouseholds(householdReference));
+    }
+
+    /** IO-only: fetches the Location bundle for the households' location ids (or null if none). */
+    private Bundle fetchLocationBundleForHouseholds(HouseholdReferenceDTO householdReference) {
         Map<String, String> locations = householdReference.getLocation();
-        if (!Objects.isNull(locations)) {
-            List<String> locationIds = locations.values().stream().toList();
-            Bundle locationBundle = getLocationByIds(locationIds);
-            locationBundle.getEntry().stream().forEach(entry -> {
-                Location location = (Location) entry.getResource();
-                locationMap.put(fhirUtils.getIdFromHistoryUrl(location.getId()), location);
-            });
-            householdList.stream().forEach(householdDTO -> {
-                Location location = locationMap.get(locations.get(householdDTO.getId()));
-                fhirMapper.mapHousehold(householdDTO, location);
-            });
+        if (Objects.isNull(locations) || locations.isEmpty()) {
+            return null;
         }
+        List<String> locationIds = locations.values().stream().toList();
+        return getLocationByIds(locationIds);
+    }
+
+    private void applyLocationBundleToHouseholds(List<HouseholdDTO> householdList,
+                                                 HouseholdReferenceDTO householdReference,
+                                                 Bundle locationBundle) {
+        Map<String, String> locations = householdReference.getLocation();
+        if (locationBundle == null || Objects.isNull(locations)) {
+            return;
+        }
+        Map<String, Location> locationMap = new HashMap<>();
+        locationBundle.getEntry().stream().forEach(entry -> {
+            Location location = (Location) entry.getResource();
+            locationMap.put(fhirUtils.getIdFromHistoryUrl(location.getId()), location);
+        });
+        householdList.stream().forEach(householdDTO -> {
+            Location location = locationMap.get(locations.get(householdDTO.getId()));
+            fhirMapper.mapHousehold(householdDTO, location);
+        });
     }
 
     /**
@@ -1012,11 +1053,24 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param householdList      - List of household
      * @param householdReference - Household Reference DTO
      */
-    private void mapDeviceToHouseholds(List<HouseholdDTO> householdList, HouseholdReferenceDTO householdReference) {
-        Map<String, Device> deviceMap = new HashMap<>();
+    /** IO-only: fetches the Device bundle for the households' device ids (or null if none). */
+    private Bundle fetchDeviceBundleForHouseholds(HouseholdReferenceDTO householdReference) {
         Map<String, String> devices = householdReference.getDevice();
+        if (Objects.isNull(devices) || devices.isEmpty()) {
+            return null;
+        }
         List<String> deviceIds = devices.values().stream().toList();
-        Bundle deviceBundle = getDeviceByIds(deviceIds);
+        return getDeviceByIds(deviceIds);
+    }
+
+    private void applyDeviceBundleToHouseholds(List<HouseholdDTO> householdList,
+                                               HouseholdReferenceDTO householdReference,
+                                               Bundle deviceBundle) {
+        Map<String, String> devices = householdReference.getDevice();
+        if (deviceBundle == null || Objects.isNull(devices)) {
+            return;
+        }
+        Map<String, Device> deviceMap = new HashMap<>();
         deviceBundle.getEntry().forEach(entry -> {
             Device device = (Device) entry.getResource();
             deviceMap.put(fhirUtils.getIdFromHistoryUrl(device.getId()), (Device) entry.getResource());

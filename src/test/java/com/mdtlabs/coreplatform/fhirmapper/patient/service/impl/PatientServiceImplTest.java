@@ -56,6 +56,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
@@ -66,7 +67,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -1968,6 +1968,8 @@ class PatientServiceImplTest {
 
         Observation pncObservation = new Observation();
         pncObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(Constants.PNC);
+        // Batched Observation?encounter=... lookup keys observations by encounter reference id (enc-1).
+        pncObservation.setEncounter(new Reference("Encounter/enc-1"));
         Observation.ObservationComponentComponent illness = new Observation.ObservationComponentComponent();
         illness.setCode(new CodeableConcept().setText(Constants.PNC_COMPONENT_PNC_ILLNESS));
         illness.setValue(new StringType("{\"fever\":true}"));
@@ -1987,6 +1989,7 @@ class PatientServiceImplTest {
                 return encounterBundle;
             }
             if (url.startsWith("Observation?encounter=")) {
+                // Matches batched URL Observation?encounter=Encounter/enc-1&_count=9999 (or comma-separated ids).
                 return observationBundle;
             }
             return new Bundle();
@@ -2008,10 +2011,6 @@ class PatientServiceImplTest {
                 encounter, byMemberEpisode, latestByMember);
         Assertions.assertNotNull(resolved);
 
-        // 1762-1763
-        Observation foundObservation = ReflectionTestUtils.invokeMethod(patientService, "getMainPncObservationByEncounter", "enc-1");
-        Assertions.assertNotNull(foundObservation);
-
         // 1791-1792
         String componentCode = ReflectionTestUtils.invokeMethod(patientService, "getPncComponentCode", illness);
         Assertions.assertEquals(Constants.PNC_COMPONENT_PNC_ILLNESS, componentCode);
@@ -2030,18 +2029,132 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(pregnancyInfo.getHighRiskMother());
         Assertions.assertNotNull(pregnancyInfo.getGapsInPnc());
 
-        // 1736-1737
-        ReflectionTestUtils.invokeMethod(patientService, "applyPncMotherJsonForEncounter",
-                encounter, byMemberEpisode, latestByMember);
-
-        // 1713-1714
+        // 1713-1714: processPncMotherEncounters now takes a shared mainPnc cache used by the fallback pass.
+        Map<String, Observation> mainPncCache = new java.util.HashMap<>();
         ReflectionTestUtils.invokeMethod(patientService, "processPncMotherEncounters",
-                encounterBundle, byMemberEpisode, latestByMember);
+                encounterBundle, byMemberEpisode, latestByMember, mainPncCache);
+        Assertions.assertFalse(mainPncCache.isEmpty(), "main PNC observation cache should be populated for the encounter");
 
         // 1668-1669 (entry)
         ReflectionTestUtils.invokeMethod(patientService, "enrichPncMotherJsonFieldsInPregnancyInfos",
                 request, List.of(pregnancyInfo));
         Assertions.assertNotNull(pregnancyInfo.getPncIllness());
+    }
+
+    @Test
+    void getMainPncObservationsByEncounterIds_mapsOneObservationPerEncounterFromBatchResponse() {
+        Observation obs1 = new Observation();
+        obs1.setEncounter(new Reference("Encounter/e1"));
+        obs1.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(Constants.PNC);
+        Observation obs2 = new Observation();
+        obs2.setEncounter(new Reference("Encounter/e2"));
+        obs2.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(Constants.PNC);
+        Bundle batchBundle = new Bundle();
+        batchBundle.addEntry().setResource(obs1);
+        batchBundle.addEntry().setResource(obs2);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("Observation?encounter=") && url.contains("Encounter/e1") && url.contains("Encounter/e2")) {
+                return batchBundle;
+            }
+            return new Bundle();
+        });
+
+        @SuppressWarnings("unchecked")
+        Map<String, Observation> map = ReflectionTestUtils.invokeMethod(patientService,
+                "getMainPncObservationsByEncounterIds", List.of("e1", "e2"));
+        Assertions.assertEquals(2, map.size());
+        Assertions.assertSame(obs1, map.get("e1"));
+        Assertions.assertSame(obs2, map.get("e2"));
+    }
+
+    /**
+     * Regression guard for the UHIS fetch-synced-data timeout introduced by
+     * {@link PatientServiceImpl#enrichPncMotherJsonFieldsInPregnancyInfos}: the PNC fallback for
+     * members still missing pncIllness / highRiskMother / gapsInPnc after the village encounter pass
+     * MUST batch the encounter lookup across members and MUST NOT refetch observations already cached
+     * by the main pass. Previously this issued two FHIR calls per missing member (encounter +
+     * observation), so a village with hundreds of mothers caused the endpoint to time out.
+     */
+    @Test
+    void fillMissingPncFieldsFromLatestEncounters_batchesEncounterSearchAndReusesObservationCache() {
+        PregnancyInfo piMember1 = new PregnancyInfo();
+        piMember1.setHouseholdMemberId("mem-1");
+        PregnancyInfo piMember2 = new PregnancyInfo();
+        piMember2.setHouseholdMemberId("mem-2");
+        Map<String, PregnancyInfo> latestByMember = new java.util.HashMap<>();
+        latestByMember.put("mem-1", piMember1);
+        latestByMember.put("mem-2", piMember2);
+
+        Encounter pncEnc1 = new Encounter();
+        pncEnc1.setId("Encounter/pnc-enc-1");
+        pncEnc1.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.PNC_MOTHER);
+        pncEnc1.addParticipant().setIndividual(new Reference("RelatedPerson/mem-1"));
+        pncEnc1.setPeriod(new org.hl7.fhir.r4.model.Period().setStart(new Date(2_000_000L)));
+
+        Encounter pncEnc2 = new Encounter();
+        pncEnc2.setId("Encounter/pnc-enc-2");
+        pncEnc2.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.PNC_MOTHER);
+        pncEnc2.addParticipant().setIndividual(new Reference("RelatedPerson/mem-2"));
+        pncEnc2.setPeriod(new org.hl7.fhir.r4.model.Period().setStart(new Date(3_000_000L)));
+
+        Bundle batchedEncounterBundle = new Bundle();
+        batchedEncounterBundle.addEntry().setResource(pncEnc1);
+        batchedEncounterBundle.addEntry().setResource(pncEnc2);
+
+        Observation obsForEnc2 = new Observation();
+        obsForEnc2.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(Constants.PNC);
+        obsForEnc2.setEncounter(new Reference("Encounter/pnc-enc-2"));
+        Observation.ObservationComponentComponent illness = new Observation.ObservationComponentComponent();
+        illness.setCode(new CodeableConcept().setText(Constants.PNC_COMPONENT_PNC_ILLNESS));
+        illness.setValue(new StringType("{\"fever\":true}"));
+        obsForEnc2.setComponent(List.of(illness));
+        Bundle obsBundle = new Bundle();
+        obsBundle.addEntry().setResource(obsForEnc2);
+
+        // Cache already holds the observation for pnc-enc-1 (from the main processPncMotherEncounters pass).
+        Observation cachedForEnc1 = new Observation();
+        Observation.ObservationComponentComponent gaps = new Observation.ObservationComponentComponent();
+        gaps.setCode(new CodeableConcept().setText(Constants.PNC_COMPONENT_PNC_GAPS));
+        gaps.setValue(new StringType("[\"missed\"]"));
+        cachedForEnc1.setComponent(List.of(gaps));
+        Map<String, Observation> mainPncCache = new java.util.HashMap<>();
+        mainPncCache.put("pnc-enc-1", cachedForEnc1);
+
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String ref = invocation.getArgument(0);
+            int slash = ref.lastIndexOf('/');
+            return slash >= 0 ? ref.substring(slash + 1) : ref;
+        });
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("Encounter?") && url.contains("RelatedPerson/mem-1") && url.contains("RelatedPerson/mem-2")) {
+                return batchedEncounterBundle;
+            }
+            if (url.startsWith("Observation?encounter=") && url.contains("Encounter/pnc-enc-2")) {
+                return obsBundle;
+            }
+            return new Bundle();
+        });
+
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingPncFieldsFromLatestEncounters",
+                latestByMember, mainPncCache);
+
+        // Cached observation for mem-1 should have been reused (gapsInPnc applied).
+        Assertions.assertEquals("[\"missed\"]", piMember1.getGapsInPnc());
+        // Newly fetched observation for mem-2 populates pncIllness.
+        Assertions.assertEquals("{\"fever\":true}", piMember2.getPncIllness());
+
+        // Exactly ONE batched encounter search for both members (no per-member loop).
+        verify(restApiUtil, times(1)).getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?")
+                && url.contains("RelatedPerson/mem-1") && url.contains("RelatedPerson/mem-2")));
+        // No per-member encounter searches.
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?")
+                && url.contains("RelatedPerson/mem-1") && !url.contains("RelatedPerson/mem-2")));
+        // Observation lookup only for encounters NOT already in the cache.
+        verify(restApiUtil, times(1)).getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter=")
+                && url.contains("Encounter/pnc-enc-2") && !url.contains("Encounter/pnc-enc-1")));
     }
 
     @Test
@@ -2185,20 +2298,22 @@ class PatientServiceImplTest {
         finalObs.setValue(new IntegerType(5));
         finalObs.setStatus(Observation.ObservationStatus.FINAL);
         finalObs.getEffectiveDateTimeType().setValue(new Date());
+        finalObs.addPerformer().setReference("RelatedPerson/" + memberId);
+        finalObs.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-123");
 
         Bundle finalBundle = new Bundle();
         finalBundle.addEntry().setResource(finalObs);
 
+        // Batched backfill sizes _count by chunk.size() * ANC_FINAL_OBSERVATIONS_PER_MEMBER(=10).
         String expectedUrl = String.format(Constants.PATIENT_BASIC_DETAILS_FINAL_PARAMS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION,
                 Constants.ANC_VISIT_NUMBER,
-                "RelatedPerson/" + memberId)
-                + String.format(Constants.PATIENT_BASIC_DETAILS_EPISODE_PARAM,
-                FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL, "ep-123");
+                "RelatedPerson/" + memberId) + "&_count=10";
 
         //when
         when(restApiUtil.getBatchRequest(expectedUrl)).thenReturn(finalBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/" + memberId)).thenReturn(memberId);
         ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
 
         //then
@@ -2237,6 +2352,7 @@ class PatientServiceImplTest {
         finalObs.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
         finalObs.setValue(new IntegerType(2));
         finalObs.setStatus(Observation.ObservationStatus.FINAL);
+        finalObs.addPerformer().setReference("RelatedPerson/" + memberId);
 
         Bundle finalBundle = new Bundle();
         finalBundle.addEntry().setResource(finalObs);
@@ -2245,10 +2361,11 @@ class PatientServiceImplTest {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION,
                 Constants.ANC_VISIT_NUMBER,
-                "RelatedPerson/" + memberId);
+                "RelatedPerson/" + memberId) + "&_count=10";
 
         //when
         when(restApiUtil.getBatchRequest(expectedUrl)).thenReturn(finalBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/" + memberId)).thenReturn(memberId);
         ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
 
         //then
@@ -2275,101 +2392,229 @@ class PatientServiceImplTest {
         finalObs.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
         finalObs.setValue(new IntegerType(7));
         finalObs.setStatus(Observation.ObservationStatus.FINAL);
+        finalObs.addPerformer().setReference("RelatedPerson/m1");
+        finalObs.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-missing");
 
         Bundle finalBundle = new Bundle();
         finalBundle.addEntry().setResource(finalObs);
 
         //when
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(finalBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/m1")).thenReturn("m1");
         ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
 
         //then
         Assertions.assertEquals(4, piWithValue.getAncVisitNo());
         Assertions.assertEquals(7, piMissing.getAncVisitNo());
     }
+
     @Test
-    void getMemberAssessmentHistory_memberId_usesRelatedPersonParticipantQuery() {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId("mem-99");
-        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER);
-        requestDTO.setUserId(42L);
-        requestDTO.setLimit(20);
-        requestDTO.setSkip(5);
-        requestDTO.setVillageIds(List.of("1"));
+    void fillMissingAncVisitNoFromFinalObservations_oneFhirCallPerMemberWhenMultipleEpisodesMissing() {
+        PregnancyInfo piA = new PregnancyInfo();
+        piA.setPregnancyEpisodeId("ea");
+        PregnancyInfo piB = new PregnancyInfo();
+        piB.setPregnancyEpisodeId("eb");
+        String memberId = "mem-multi";
+        Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new java.util.HashMap<>();
+        Map<String, PregnancyInfo> episodes = new java.util.HashMap<>();
+        episodes.put("ea", piA);
+        episodes.put("eb", piB);
+        memberEpisodeMap.put(memberId, episodes);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        Observation obsA = new Observation();
+        obsA.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        obsA.setValue(new IntegerType(1));
+        obsA.setStatus(Observation.ObservationStatus.FINAL);
+        obsA.getEffectiveDateTimeType().setValue(new Date(1_000_000L));
+        obsA.addPerformer().setReference("RelatedPerson/" + memberId);
+        obsA.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ea");
 
-        patientService.getMemberAssessmentHistory(requestDTO);
+        Observation obsB = new Observation();
+        obsB.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        obsB.setValue(new IntegerType(2));
+        obsB.setStatus(Observation.ObservationStatus.FINAL);
+        obsB.getEffectiveDateTimeType().setValue(new Date(2_000_000L));
+        obsB.addPerformer().setReference("RelatedPerson/" + memberId);
+        obsB.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("eb");
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.contains("participant=RelatedPerson/mem-99")
-                && url.contains("_count=20")
-                && url.contains("_getpagesoffset=5")
-                && url.contains("_revinclude=ServiceRequest:encounter")
-                && url.contains("_include=Encounter:participant")));
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(obsA);
+        bundle.addEntry().setResource(obsB);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url.contains("RelatedPerson/" + memberId) && url.contains("_count=10"))))
+                .thenReturn(bundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/" + memberId)).thenReturn(memberId);
+
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+
+        Assertions.assertEquals(1, piA.getAncVisitNo());
+        Assertions.assertEquals(2, piB.getAncVisitNo());
+        verify(restApiUtil, times(1)).getBatchRequest(argThat(url -> url.contains("RelatedPerson/" + memberId)));
     }
 
+    /**
+     * Regression guard for UHIS read-timeout on bulk pregnancy vitals. The FINAL ANC_VISIT_NUMBER backfill
+     * is now batched across members (chunked {@code performer=RelatedPerson/a,RelatedPerson/b,...} search)
+     * so {@link PatientServiceImpl#getPregnancyInfoFromPatientVitals} issues a SINGLE FHIR call for the
+     * whole batch regardless of member/episode count, not one per member.
+     */
     @Test
-    void getMemberAssessmentHistory_memberIdStripsRelatedPersonPrefix() {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setMemberId("RelatedPerson/logical-id-1");
-        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_SHASTIYA_KORMI);
-        requestDTO.setLimit(10);
-        requestDTO.setSkip(0);
-        requestDTO.setVillageIds(List.of("100"));
+    void getPregnancyInfoFromPatientVitals_issuesSingleBatchedFinalAncSearchAcrossAllMembers_timeoutRegression() {
+        String m1 = "bulk-preg-m1";
+        String m2 = "bulk-preg-m2";
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String ref = invocation.getArgument(0);
+            int slash = ref.lastIndexOf('/');
+            return slash >= 0 ? ref.substring(slash + 1) : ref;
+        });
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        Observation lmpM1a = new Observation();
+        lmpM1a.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        lmpM1a.setCode(new CodeableConcept().setText(Constants.LAST_MENSTRUAL_PERIOD));
+        lmpM1a.setValue(new DateTimeType(new Date(100_000L)));
+        lmpM1a.addPerformer().setReference("RelatedPerson/" + m1);
+        lmpM1a.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.PATIENT_VITAL_INFORMATION);
+        lmpM1a.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-m1-a");
 
-        patientService.getMemberAssessmentHistory(requestDTO);
+        Observation lmpM1b = new Observation();
+        lmpM1b.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        lmpM1b.setCode(new CodeableConcept().setText(Constants.LAST_MENSTRUAL_PERIOD));
+        lmpM1b.setValue(new DateTimeType(new Date(200_000L)));
+        lmpM1b.addPerformer().setReference("RelatedPerson/" + m1);
+        lmpM1b.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.PATIENT_VITAL_INFORMATION);
+        lmpM1b.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-m1-b");
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.contains("participant=RelatedPerson/logical-id-1")));
-    }
+        Observation lmpM2a = new Observation();
+        lmpM2a.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        lmpM2a.setCode(new CodeableConcept().setText(Constants.LAST_MENSTRUAL_PERIOD));
+        lmpM2a.setValue(new DateTimeType(new Date(300_000L)));
+        lmpM2a.addPerformer().setReference("RelatedPerson/" + m2);
+        lmpM2a.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.PATIENT_VITAL_INFORMATION);
+        lmpM2a.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-m2-a");
 
-    @Test
-    void getMemberAssessmentHistory_programOrganizer_usesRelatedPersonCreatorQuery() {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER);
-        requestDTO.setUserId(42L);
-        requestDTO.setLimit(20);
-        requestDTO.setSkip(0);
-        requestDTO.setVillageIds(List.of("1"));
+        Observation lmpM2b = new Observation();
+        lmpM2b.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        lmpM2b.setCode(new CodeableConcept().setText(Constants.LAST_MENSTRUAL_PERIOD));
+        lmpM2b.setValue(new DateTimeType(new Date(400_000L)));
+        lmpM2b.addPerformer().setReference("RelatedPerson/" + m2);
+        lmpM2b.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.PATIENT_VITAL_INFORMATION);
+        lmpM2b.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-m2-b");
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        Bundle vitalBundle = new Bundle();
+        vitalBundle.addEntry().setResource(lmpM1a);
+        vitalBundle.addEntry().setResource(lmpM1b);
+        vitalBundle.addEntry().setResource(lmpM2a);
+        vitalBundle.addEntry().setResource(lmpM2b);
 
-        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(requestDTO);
-        Assertions.assertNotNull(result);
-        Assertions.assertTrue(result.isEmpty());
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.contains("participant:RelatedPerson.identifier")
-                && url.contains(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL)
-                && url.contains("|42")));
-    }
+        String performers = "RelatedPerson/" + m1 + ",RelatedPerson/" + m2;
+        String vitalUrl = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION,
+                performers);
+        String encounterUrl = String.format(Constants.ANC_ENCOUNTER_QUERY,
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                Constants.ANC,
+                performers);
 
-    @Test
-    void getMemberAssessmentHistory_shastiyaKormi_usesVillageEncounterQuery() {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_SHASTIYA_KORMI);
-        requestDTO.setLimit(10);
-        requestDTO.setSkip(0);
-        requestDTO.setVillageIds(List.of("100"));
+        // Single batched FINAL backfill URL: performers list + _count = chunkSize(=2) * 10.
+        // Iteration order over the internal HashMap of members is not insertion-order guaranteed, so
+        // match both possible orderings ("a,b" or "b,a") instead of requiring an exact URL string.
+        String batchedFinalUrlBody = String.format(Constants.PATIENT_BASIC_DETAILS_FINAL_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION,
+                Constants.ANC_VISIT_NUMBER,
+                "") + "&_count=20";
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        Observation finalM1a = new Observation();
+        finalM1a.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        finalM1a.setValue(new IntegerType(101));
+        finalM1a.setStatus(Observation.ObservationStatus.FINAL);
+        finalM1a.getEffectiveDateTimeType().setValue(new Date(500_000L));
+        finalM1a.addPerformer().setReference("RelatedPerson/" + m1);
+        finalM1a.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-m1-a");
 
-        patientService.getMemberAssessmentHistory(requestDTO);
+        Observation finalM1b = new Observation();
+        finalM1b.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        finalM1b.setValue(new IntegerType(102));
+        finalM1b.setStatus(Observation.ObservationStatus.FINAL);
+        finalM1b.getEffectiveDateTimeType().setValue(new Date(600_000L));
+        finalM1b.addPerformer().setReference("RelatedPerson/" + m1);
+        finalM1b.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-m1-b");
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.contains("Encounter?identifier=")
-                && url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)));
-    }
+        Observation finalM2a = new Observation();
+        finalM2a.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        finalM2a.setValue(new IntegerType(201));
+        finalM2a.setStatus(Observation.ObservationStatus.FINAL);
+        finalM2a.getEffectiveDateTimeType().setValue(new Date(700_000L));
+        finalM2a.addPerformer().setReference("RelatedPerson/" + m2);
+        finalM2a.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-m2-a");
 
-    @Test
-    void getMemberAssessmentHistory_programOrganizerWithoutRequestUserId_skipsFhirCall() {
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER);
-        requestDTO.setUserId(null);
-        requestDTO.setLimit(10);
-        requestDTO.setSkip(0);
+        Observation finalM2b = new Observation();
+        finalM2b.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        finalM2b.setValue(new IntegerType(202));
+        finalM2b.setStatus(Observation.ObservationStatus.FINAL);
+        finalM2b.getEffectiveDateTimeType().setValue(new Date(800_000L));
+        finalM2b.addPerformer().setReference("RelatedPerson/" + m2);
+        finalM2b.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-m2-b");
 
-        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(requestDTO);
-        Assertions.assertTrue(result.isEmpty());
-        verify(restApiUtil, never()).getBatchRequest(anyString());
+        Bundle batchedFinalBundle = new Bundle();
+        batchedFinalBundle.addEntry().setResource(finalM1a);
+        batchedFinalBundle.addEntry().setResource(finalM1b);
+        batchedFinalBundle.addEntry().setResource(finalM2a);
+        batchedFinalBundle.addEntry().setResource(finalM2b);
+
+        when(restApiUtil.getBatchRequest(vitalUrl)).thenReturn(vitalBundle);
+        when(restApiUtil.getBatchRequest(encounterUrl)).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null
+                && url.contains("code:text=" + Constants.ANC_VISIT_NUMBER)
+                && url.contains("status=final")
+                && url.contains("RelatedPerson/" + m1)
+                && url.contains("RelatedPerson/" + m2)
+                && url.contains("&_count=20"))))
+                .thenReturn(batchedFinalBundle);
+
+        Map<String, List<PregnancyInfo>> result = patientService.getPregnancyInfoFromPatientVitals(List.of(m1, m2));
+
+        PregnancyInfo piM1a = null;
+        PregnancyInfo piM1b = null;
+        PregnancyInfo piM2a = null;
+        PregnancyInfo piM2b = null;
+        for (PregnancyInfo pi : result.get(m1)) {
+            if ("ep-m1-a".equals(pi.getPregnancyEpisodeId())) {
+                piM1a = pi;
+            } else if ("ep-m1-b".equals(pi.getPregnancyEpisodeId())) {
+                piM1b = pi;
+            }
+        }
+        for (PregnancyInfo pi : result.get(m2)) {
+            if ("ep-m2-a".equals(pi.getPregnancyEpisodeId())) {
+                piM2a = pi;
+            } else if ("ep-m2-b".equals(pi.getPregnancyEpisodeId())) {
+                piM2b = pi;
+            }
+        }
+        Assertions.assertNotNull(piM1a);
+        Assertions.assertNotNull(piM1b);
+        Assertions.assertNotNull(piM2a);
+        Assertions.assertNotNull(piM2b);
+        Assertions.assertEquals(101, piM1a.getAncVisitNo());
+        Assertions.assertEquals(102, piM1b.getAncVisitNo());
+        Assertions.assertEquals(201, piM2a.getAncVisitNo());
+        Assertions.assertEquals(202, piM2b.getAncVisitNo());
+
+        // Exactly ONE batched FINAL backfill request for both members combined, carrying
+        // both performer refs in a single URL (batchedFinalUrlBody is retained for readability of
+        // the expected URL shape even though the exact performer ordering is matched via argThat).
+        Assertions.assertNotNull(batchedFinalUrlBody);
+        verify(restApiUtil, times(1)).getBatchRequest(argThat(url ->
+                url.contains("status=final")
+                        && url.contains("code:text=" + Constants.ANC_VISIT_NUMBER)
+                        && url.contains("RelatedPerson/" + m1)
+                        && url.contains("RelatedPerson/" + m2)));
     }
 }
 

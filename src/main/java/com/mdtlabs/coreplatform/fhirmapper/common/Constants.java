@@ -286,6 +286,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DATE_OF_DELIVERY = "dateOfDelivery";
     public static final String PNC_CREATED_DATE = "pncCreatedDate";
     public static final String AGE_OF_LAST_CHILD = "ageOfLastChild";
+    public static final String PREGNANCY_TEST = "pregnancyTest";
     public static final String CHLORHEXIDINE = "chlorhexidine";
     public static final String FATHER_PRESENT = "fatherPresent";
     public static final String EXCLUSIVELY_BREASTFEEDING = "exclusivelyBreastfeeding";
@@ -891,6 +892,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String IMMUNIZATION_BY_PATIENT_REFERENCE = "Immunization?patient=Patient/%s&_count=99";
     public static final String GET_IMMUNIZATION_BY_ENCOUNTER_ID = "Immunization?encounter=%s";
     public static final String GET_OBSERVATION_BY_ENCOUNTER_ID = "Observation?encounter=Encounter/%s";
+    /**
+     * Comma-separated Encounter/{id} values (OR). Used to batch-fetch observations for many encounters in one request.
+     */
+    public static final String GET_OBSERVATION_BY_ENCOUNTER_REFS = "Observation?encounter=%s&_count=9999";
 
 
     public static final String GET_PRESCRIPTION_VISIT_ENCOUNTER_QUERY = "Encounter?_sort=date&subject=Patient/%s&identifier=%s";
@@ -916,6 +921,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NAME_AND_TELECOM_PARAM = "name:contains=%s&name:contains=%s&telecom=%s&active=true";
     public static final String ACTIVE_TRUE = "&active=true";
     public static final String GET_ENCOUNTER_BY_MEMBER_ID = "Encounter?identifier=%s|%s&participant=%s";
+    /**
+     * PNC_MOTHER encounters for a comma-separated list of RelatedPerson participants, sorted latest-first.
+     * Used to batch-fetch fallback PNC encounters in a single FHIR round-trip instead of one per member.
+     */
+    public static final String PNC_MOTHER_ENCOUNTERS_BY_MEMBERS_QUERY =
+            "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=%s";
     public static final String ENCOUNTER_BY_VILLAGE_QUERY =
             "Encounter?identifier=%s&_sort=-date&_count=%s&_getpagesoffset=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
     /** Encounters for members (RelatedPerson participant) created by the given Spice user id. */

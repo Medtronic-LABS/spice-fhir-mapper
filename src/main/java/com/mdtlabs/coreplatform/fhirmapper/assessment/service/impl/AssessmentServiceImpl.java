@@ -1327,6 +1327,12 @@ public class AssessmentServiceImpl implements AssessmentService {
             fhirAssessmentMapper.createVitalObservation(bundle, encounter,
                     Constants.AGE_OF_LAST_CHILD, details.getAgeOfLastChild(), patientReference);
         }
+
+        if (Objects.nonNull(details.getPregnancyTest())) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter,
+                    Constants.PREGNANCY_TEST, details.getPregnancyTest(), patientReference);
+        }
+
         if (Objects.nonNull(details.getLivingChildren())) {
             fhirAssessmentMapper.createVitalObservation(bundle, encounter,
                     Constants.NUMBER_OF_LIVING_CHILDREN,

@@ -74,6 +74,9 @@ public class FhirIdentifierConstants {
     /** Repeated on Encounter: one extension per value; mobile clinical labels (e.g. normal delivery, high risk). */
     public static final String ASSESSMENT_CUSTOM_STATUS_EXTENSION_URL =
             StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/assessment-custom-status");
+    /** General information JSON stored on Encounter for CATARACT, NCD, EYE_CARE assessment types. */
+    public static final String GENERAL_INFORMATION_EXTENSION_URL =
+            StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/general-information");
     public static final String GEOLOCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/geolocation";
 
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");

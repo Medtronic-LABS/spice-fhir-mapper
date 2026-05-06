@@ -5177,6 +5177,7 @@ public class PatientServiceImpl implements PatientService {
             item.setServiceProvided(extractEncounterType(encounter));
             item.setEncounterId(encounterId);
             item.setCustomStatus(extractAssessmentCustomStatus(encounter));
+            item.setGeneralInformation(extractGeneralInformation(encounter));
             applyReferralAndFollowUp(item, serviceRequests);
             boolean isLatest = Objects.nonNull(memberId) && seenMembers.add(memberId);
             item.setLatestVisit(isLatest);
@@ -5215,6 +5216,25 @@ public class PatientServiceImpl implements PatientService {
                 .map(ext -> ((StringType) ext.getValue()).getValue())
                 .filter(StringUtils::isNotBlank)
                 .toList();
+    }
+
+    /**
+     * Extracts general information JSON from Encounter extensions.
+     * Used for CATARACT, NCD, EYE_CARE assessment types.
+     *
+     * @param encounter the FHIR Encounter resource
+     * @return the general information JSON string, or null if not present
+     */
+    private String extractGeneralInformation(Encounter encounter) {
+        if (!encounter.hasExtension()) {
+            return null;
+        }
+        return encounter.getExtension().stream()
+                .filter(ext -> FhirIdentifierConstants.GENERAL_INFORMATION_EXTENSION_URL.equals(ext.getUrl()))
+                .filter(ext -> ext.getValue() instanceof StringType)
+                .map(ext -> ((StringType) ext.getValue()).getValue())
+                .findFirst()
+                .orElse(null);
     }
 
     private void applyReferralAndFollowUp(AssessmentHistoryItemDTO item, List<ServiceRequest> serviceRequests) {

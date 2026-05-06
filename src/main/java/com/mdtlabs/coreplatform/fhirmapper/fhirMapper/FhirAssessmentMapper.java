@@ -890,6 +890,57 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Stores general information JSON on Encounter as an extension for CATARACT, NCD, EYE_CARE assessments.
+     * When {@code generalInformation} is non-null and non-blank, existing extension is replaced.
+     * Null or blank leaves existing extensions unchanged (backward compatible).
+     *
+     * @param bundle             the FHIR bundle containing the encounter
+     * @param encounterId        the encounter resource ID (e.g., "Encounter/urn:uuid:...")
+     * @param generalInformation the general information JSON string
+     */
+    public void applyGeneralInformationExtension(Bundle bundle, String encounterId, String generalInformation) {
+        if (!isNotBlank(generalInformation)) {
+            return;
+        }
+        String encounterIdPart = encounterId.contains(Constants.FORWARD_SLASH)
+                ? encounterId.substring(encounterId.lastIndexOf(Constants.FORWARD_SLASH) + 1)
+                : encounterId;
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            Resource resource = entry.getResource();
+            if (resource instanceof Encounter encounter) {
+                String resourceId = entry.getFullUrl();
+                if (resourceId != null && resourceId.contains(encounterIdPart)) {
+                    encounter.getExtension().removeIf(
+                            ext -> FhirIdentifierConstants.GENERAL_INFORMATION_EXTENSION_URL.equals(ext.getUrl()));
+                    Extension ext = new Extension();
+                    ext.setUrl(FhirIdentifierConstants.GENERAL_INFORMATION_EXTENSION_URL);
+                    ext.setValue(new StringType(generalInformation.trim()));
+                    encounter.addExtension(ext);
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Extracts general information JSON from Encounter extensions.
+     *
+     * @param encounter the FHIR Encounter resource
+     * @return the general information JSON string, or null if not present
+     */
+    public String extractGeneralInformationFromEncounter(Encounter encounter) {
+        if (encounter == null) {
+            return null;
+        }
+        return encounter.getExtension().stream()
+                .filter(ext -> FhirIdentifierConstants.GENERAL_INFORMATION_EXTENSION_URL.equals(ext.getUrl()))
+                .filter(ext -> ext.getValue() instanceof StringType)
+                .map(ext -> ((StringType) ext.getValue()).getValue())
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
      * Set Diagnosis values to the encounter
      *
      * @param encounter        encounter object

@@ -217,6 +217,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             assessmentDTO.setId(encounterId);
             assessmentDTO.getEncounter().setId(encounterId);
             createAssessment(assessmentDTO, bundle);
+            applyGeneralInformationIfApplicable(assessmentDTO, bundle, encounterId);
             ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                     restApiUtil.constructRequestEntity(bundle));
             if (Objects.isNull(responseEntity.getBody())) {
@@ -248,6 +249,29 @@ public class AssessmentServiceImpl implements AssessmentService {
                             CommonUtil.getClient()).getBody()));
         } catch (JsonProcessingException e) {
             throw new ServicesException(1005);
+        }
+    }
+
+    /**
+     * Applies general information extension to the encounter for CATARACT, NCD, and EYE_CARE assessment types.
+     * The generalInformation field from assessmentDetails is stored as a FHIR extension on the Encounter.
+     *
+     * @param assessmentDTO the assessment data transfer object
+     * @param bundle        the FHIR bundle containing the encounter
+     * @param encounterId   the encounter resource ID
+     */
+    private void applyGeneralInformationIfApplicable(AssessmentDTO assessmentDTO, Bundle bundle, String encounterId) {
+        if (Objects.isNull(assessmentDTO.getAssessmentDetails())) {
+            return;
+        }
+        String assessmentType = assessmentDTO.getAssessmentType();
+        if (!Constants.CATARACT.equals(assessmentType) && !Constants.NCD.equals(assessmentType) 
+                && !Constants.EYE_CARE.equals(assessmentType)) {
+            return;
+        }
+        String generalInformation = assessmentDTO.getAssessmentDetails().getGeneralInformation();
+        if (StringUtils.isNotBlank(generalInformation)) {
+            fhirAssessmentMapper.applyGeneralInformationExtension(bundle, encounterId, generalInformation);
         }
     }
 

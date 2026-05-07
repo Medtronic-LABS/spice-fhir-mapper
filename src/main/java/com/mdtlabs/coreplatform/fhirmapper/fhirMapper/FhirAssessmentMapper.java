@@ -2899,7 +2899,6 @@ public class FhirAssessmentMapper {
     private void setEyeCareValues(ObservationDTO observationDTO, Observation observation) {
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
         EyeCareDTO eyeCareDTO = observationDTO.getEyeCare();
-        System.out.println("eyeTestOutcomes fhir-mapper-mapper: " + eyeCareDTO.getEyeTestOutcomes());
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.EYE_TEST_OUTCOME));
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)

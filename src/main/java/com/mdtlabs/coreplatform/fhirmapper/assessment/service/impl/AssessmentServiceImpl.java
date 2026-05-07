@@ -2982,7 +2982,6 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createEyeCareAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
         EyeCareDTO eyeCareDTO = assessmentDTO.getAssessmentDetails().getEyeCare();
-        Logger.logInfo("eyeTestOutcomes fhir-mapper-service: " + eyeCareDTO.getEyeTestOutcomes());
         if (Objects.isNull(eyeCareDTO)) {
             return;
         }

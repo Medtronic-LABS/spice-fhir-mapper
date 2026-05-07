@@ -1003,6 +1003,19 @@ class FhirAssessmentMapperTest {
     }
 
     @Test
+    void applyGeneralInformationExtension_shouldNotAddCampTypeIdentifier() {
+        Bundle bundle = new Bundle();
+        Encounter encounter = new Encounter();
+        bundle.addEntry().setFullUrl("Encounter/urn:uuid:enc-1").setResource(encounter);
+        Map<String, Object> generalInformation = new HashMap<>();
+        generalInformation.put("camp_type", "Combined");
+
+        fhirAssessmentMapper.applyGeneralInformationExtension(bundle, "Encounter/urn:uuid:enc-1", generalInformation);
+
+        Assertions.assertTrue(encounter.getIdentifier().isEmpty());
+    }
+
+    @Test
     void extractGeneralInformationFromEncounter_shouldReturnCampTypeValue() {
         Encounter encounter = new Encounter();
         encounter.addExtension(new Extension(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL,

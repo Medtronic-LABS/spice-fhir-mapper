@@ -919,13 +919,6 @@ public class FhirAssessmentMapper {
                     String campTypeValue = String.valueOf(campType).trim();
                     ext.setValue(new StringType(campTypeValue));
                     encounter.addExtension(ext);
-                    // Keep camp type as encounter identifier so clients can query by identifier system|value.
-                    encounter.getIdentifier().removeIf(identifier ->
-                            FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_IDENTIFIER_SYSTEM_URL
-                                    .equals(identifier.getSystem()));
-                    encounter.addIdentifier()
-                            .setSystem(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_IDENTIFIER_SYSTEM_URL)
-                            .setValue(campTypeValue);
                     break;
                 }
             }

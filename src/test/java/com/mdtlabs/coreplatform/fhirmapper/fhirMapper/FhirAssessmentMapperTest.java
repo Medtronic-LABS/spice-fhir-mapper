@@ -34,6 +34,7 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Timing;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -952,5 +953,72 @@ class FhirAssessmentMapperTest {
         Assertions.assertFalse(deviceRequest.hasStatus());
         Assertions.assertFalse(deviceRequest.hasCode());
         Assertions.assertTrue(deviceRequest.getParameter().isEmpty());
+    }
+
+    @Test
+    void applyGeneralInformationExtension_shouldAddCampTypeExtensionToMatchingEncounter() {
+        Bundle bundle = new Bundle();
+        Encounter encounter = new Encounter();
+        bundle.addEntry().setFullUrl("Encounter/urn:uuid:enc-1").setResource(encounter);
+        Map<String, Object> generalInformation = new HashMap<>();
+        generalInformation.put("camp_type", "Combined");
+
+        fhirAssessmentMapper.applyGeneralInformationExtension(bundle, "Encounter/urn:uuid:enc-1", generalInformation);
+
+        Assertions.assertEquals(1, encounter.getExtension().size());
+        Assertions.assertEquals(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL,
+                encounter.getExtension().getFirst().getUrl());
+        Assertions.assertEquals("Combined",
+                ((StringType) encounter.getExtension().getFirst().getValue()).getValue());
+    }
+
+    @Test
+    void applyGeneralInformationExtension_shouldReplaceExistingCampTypeExtension() {
+        Bundle bundle = new Bundle();
+        Encounter encounter = new Encounter();
+        encounter.addExtension(new Extension(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL,
+                new StringType("OldValue")));
+        bundle.addEntry().setFullUrl("Encounter/urn:uuid:enc-1").setResource(encounter);
+        Map<String, Object> generalInformation = new HashMap<>();
+        generalInformation.put("camp_type", "Combined");
+
+        fhirAssessmentMapper.applyGeneralInformationExtension(bundle, "Encounter/urn:uuid:enc-1", generalInformation);
+
+        Assertions.assertEquals(1, encounter.getExtension().size());
+        Assertions.assertEquals("Combined",
+                ((StringType) encounter.getExtension().getFirst().getValue()).getValue());
+    }
+
+    @Test
+    void applyGeneralInformationExtension_shouldSkipWhenCampTypeMissing() {
+        Bundle bundle = new Bundle();
+        Encounter encounter = new Encounter();
+        bundle.addEntry().setFullUrl("Encounter/urn:uuid:enc-1").setResource(encounter);
+        Map<String, Object> generalInformation = new HashMap<>();
+        generalInformation.put("camp_date", "2026-05-03T00:00:00+00:00");
+
+        fhirAssessmentMapper.applyGeneralInformationExtension(bundle, "Encounter/urn:uuid:enc-1", generalInformation);
+
+        Assertions.assertTrue(encounter.getExtension().isEmpty());
+    }
+
+    @Test
+    void extractGeneralInformationFromEncounter_shouldReturnCampTypeValue() {
+        Encounter encounter = new Encounter();
+        encounter.addExtension(new Extension(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL,
+                new StringType("Combined")));
+
+        String result = fhirAssessmentMapper.extractGeneralInformationFromEncounter(encounter);
+
+        Assertions.assertEquals("Combined", result);
+    }
+
+    @Test
+    void extractGeneralInformationFromEncounter_shouldReturnNullWhenExtensionMissing() {
+        Encounter encounter = new Encounter();
+
+        String result = fhirAssessmentMapper.extractGeneralInformationFromEncounter(encounter);
+
+        Assertions.assertNull(result);
     }
 }

@@ -77,6 +77,12 @@ public class FhirIdentifierConstants {
     /** General information JSON stored on Encounter for CATARACT, NCD, EYE_CARE assessment types. */
     public static final String GENERAL_INFORMATION_EXTENSION_URL =
             StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/general-information");
+    /** Camp type stored on Encounter for CATARACT, NCD, EYE_CARE assessments. */
+    public static final String GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL =
+            StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/general-information/camp_type");
+    /** Identifier system used to make camp type searchable on Encounter. */
+    public static final String GENERAL_INFORMATION_CAMP_TYPE_IDENTIFIER_SYSTEM_URL =
+            StringUtil.concatString(BASE_URL, "general-information/camp_type");
     public static final String GEOLOCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/geolocation";
 
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");

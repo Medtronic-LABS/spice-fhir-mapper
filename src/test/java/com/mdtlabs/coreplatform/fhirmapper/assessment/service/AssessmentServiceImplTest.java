@@ -1289,6 +1289,67 @@ public class AssessmentServiceImplTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void createAssessmentWithCataract_shouldApplyGeneralInformationWithDerivedCampTypeFromCampDate() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+
+        CataractDetailsDTO details = new CataractDetailsDTO();
+        details.setEyeTestOutcomes(List.of("normal"));
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(details);
+        Map<String, Object> generalInformation = new HashMap<>();
+        generalInformation.put("camp_date", "2026-05-03T00:00:00+00:00");
+        cataractDTO.setGeneralInformation(generalInformation);
+
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        ArgumentCaptor<Map<String, Object>> generalInfoCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(fhirAssessmentMapper, atLeastOnce()).applyGeneralInformationExtension(any(), anyString(),
+                generalInfoCaptor.capture());
+        Map<String, Object> appliedGeneralInfo = generalInfoCaptor.getValue();
+        Assertions.assertEquals("2026-05-03T00:00:00+00:00", appliedGeneralInfo.get("camp_date"));
+        Assertions.assertEquals("Combined", appliedGeneralInfo.get("camp_type"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void createAssessmentWithCataract_shouldPreserveExistingCampTypeInGeneralInformation() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CATARACT);
+
+        CataractDetailsDTO details = new CataractDetailsDTO();
+        details.setEyeTestOutcomes(List.of("normal"));
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(details);
+        Map<String, Object> generalInformation = new HashMap<>();
+        generalInformation.put("camp_date", "2026-05-03T00:00:00+00:00");
+        generalInformation.put("camp_type", "Standalone");
+        cataractDTO.setGeneralInformation(generalInformation);
+
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setCataract(cataractDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        ArgumentCaptor<Map<String, Object>> generalInfoCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(fhirAssessmentMapper, atLeastOnce()).applyGeneralInformationExtension(any(), anyString(),
+                generalInfoCaptor.capture());
+        Map<String, Object> appliedGeneralInfo = generalInfoCaptor.getValue();
+        Assertions.assertEquals("2026-05-03T00:00:00+00:00", appliedGeneralInfo.get("camp_date"));
+        Assertions.assertEquals("Standalone", appliedGeneralInfo.get("camp_type"));
+    }
+
+    @Test
     void createAssessmentWithPregnancyOutcome_DeliveryWithLiveBirths() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
         assessmentDTO.setAssessmentType(Constants.PREGNANCYOUTCOME);

@@ -123,6 +123,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 @Service
 public class AssessmentServiceImpl implements AssessmentService {
 
+    private static final String GENERAL_INFORMATION_CAMP_DATE = "camp_date";
+    private static final String GENERAL_INFORMATION_CAMP_TYPE = "camp_type";
+    private static final String GENERAL_INFORMATION_CAMP_TYPE_COMBINED = "Combined";
+
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
@@ -269,10 +273,31 @@ public class AssessmentServiceImpl implements AssessmentService {
                 && !Constants.EYE_CARE.equals(assessmentType)) {
             return;
         }
-        String generalInformation = assessmentDTO.getAssessmentDetails().getGeneralInformation();
-        if (StringUtils.isNotBlank(generalInformation)) {
+        Map<String, Object> generalInformation = assessmentDTO.getAssessmentDetails().getGeneralInformation();
+        if (Constants.NCD.equals(assessmentType)
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getNcd())
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getNcd().getGeneralInformation())
+                && !assessmentDTO.getAssessmentDetails().getNcd().getGeneralInformation().isEmpty()) {
+            generalInformation = assessmentDTO.getAssessmentDetails().getNcd().getGeneralInformation();
+        } else if (Constants.CATARACT.equals(assessmentType)
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getCataract())
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getCataract().getGeneralInformation())
+                && !assessmentDTO.getAssessmentDetails().getCataract().getGeneralInformation().isEmpty()) {
+            generalInformation = normalizeCataractGeneralInformation(
+                    assessmentDTO.getAssessmentDetails().getCataract().getGeneralInformation());
+        }
+        if (Objects.nonNull(generalInformation) && !generalInformation.isEmpty()) {
             fhirAssessmentMapper.applyGeneralInformationExtension(bundle, encounterId, generalInformation);
         }
+    }
+
+    private Map<String, Object> normalizeCataractGeneralInformation(Map<String, Object> generalInformation) {
+        Map<String, Object> normalizedGeneralInformation = new HashMap<>(generalInformation);
+        if (!normalizedGeneralInformation.containsKey(GENERAL_INFORMATION_CAMP_TYPE)
+                && normalizedGeneralInformation.containsKey(GENERAL_INFORMATION_CAMP_DATE)) {
+            normalizedGeneralInformation.put(GENERAL_INFORMATION_CAMP_TYPE, GENERAL_INFORMATION_CAMP_TYPE_COMBINED);
+        }
+        return normalizedGeneralInformation;
     }
 
     /**
@@ -2957,6 +2982,7 @@ public class AssessmentServiceImpl implements AssessmentService {
      */
     private void createEyeCareAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
         EyeCareDTO eyeCareDTO = assessmentDTO.getAssessmentDetails().getEyeCare();
+        Logger.logInfo("eyeTestOutcomes fhir-mapper-service: " + eyeCareDTO.getEyeTestOutcomes());
         if (Objects.isNull(eyeCareDTO)) {
             return;
         }

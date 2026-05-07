@@ -890,16 +890,18 @@ public class FhirAssessmentMapper {
     }
 
     /**
-     * Stores general information JSON on Encounter as an extension for CATARACT, NCD, EYE_CARE assessments.
-     * When {@code generalInformation} is non-null and non-blank, existing extension is replaced.
-     * Null or blank leaves existing extensions unchanged (backward compatible).
+     * Stores general information camp type on Encounter as an extension for CATARACT, NCD, EYE_CARE assessments.
      *
      * @param bundle             the FHIR bundle containing the encounter
      * @param encounterId        the encounter resource ID (e.g., "Encounter/urn:uuid:...")
-     * @param generalInformation the general information JSON string
+     * @param generalInformation the general information map
      */
-    public void applyGeneralInformationExtension(Bundle bundle, String encounterId, String generalInformation) {
-        if (!isNotBlank(generalInformation)) {
+    public void applyGeneralInformationExtension(Bundle bundle, String encounterId, Map<String, Object> generalInformation) {
+        if (Objects.isNull(generalInformation) || generalInformation.isEmpty()) {
+            return;
+        }
+        Object campType = generalInformation.get("camp_type");
+        if (Objects.isNull(campType) || !isNotBlank(String.valueOf(campType))) {
             return;
         }
         String encounterIdPart = encounterId.contains(Constants.FORWARD_SLASH)
@@ -911,11 +913,19 @@ public class FhirAssessmentMapper {
                 String resourceId = entry.getFullUrl();
                 if (resourceId != null && resourceId.contains(encounterIdPart)) {
                     encounter.getExtension().removeIf(
-                            ext -> FhirIdentifierConstants.GENERAL_INFORMATION_EXTENSION_URL.equals(ext.getUrl()));
+                            ext -> FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL.equals(ext.getUrl()));
                     Extension ext = new Extension();
-                    ext.setUrl(FhirIdentifierConstants.GENERAL_INFORMATION_EXTENSION_URL);
-                    ext.setValue(new StringType(generalInformation.trim()));
+                    ext.setUrl(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL);
+                    String campTypeValue = String.valueOf(campType).trim();
+                    ext.setValue(new StringType(campTypeValue));
                     encounter.addExtension(ext);
+                    // Keep camp type as encounter identifier so clients can query by identifier system|value.
+                    encounter.getIdentifier().removeIf(identifier ->
+                            FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_IDENTIFIER_SYSTEM_URL
+                                    .equals(identifier.getSystem()));
+                    encounter.addIdentifier()
+                            .setSystem(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_IDENTIFIER_SYSTEM_URL)
+                            .setValue(campTypeValue);
                     break;
                 }
             }
@@ -923,17 +933,17 @@ public class FhirAssessmentMapper {
     }
 
     /**
-     * Extracts general information JSON from Encounter extensions.
+     * Extracts general information camp type from Encounter extensions.
      *
      * @param encounter the FHIR Encounter resource
-     * @return the general information JSON string, or null if not present
+     * @return the general information camp type, or null if not present
      */
     public String extractGeneralInformationFromEncounter(Encounter encounter) {
         if (encounter == null) {
             return null;
         }
         return encounter.getExtension().stream()
-                .filter(ext -> FhirIdentifierConstants.GENERAL_INFORMATION_EXTENSION_URL.equals(ext.getUrl()))
+                .filter(ext -> FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL.equals(ext.getUrl()))
                 .filter(ext -> ext.getValue() instanceof StringType)
                 .map(ext -> ((StringType) ext.getValue()).getValue())
                 .findFirst()
@@ -2889,6 +2899,7 @@ public class FhirAssessmentMapper {
     private void setEyeCareValues(ObservationDTO observationDTO, Observation observation) {
         List<Observation.ObservationComponentComponent> components = new ArrayList<>();
         EyeCareDTO eyeCareDTO = observationDTO.getEyeCare();
+        System.out.println("eyeTestOutcomes fhir-mapper-mapper: " + eyeCareDTO.getEyeTestOutcomes());
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.EYE_TEST_OUTCOME));
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)

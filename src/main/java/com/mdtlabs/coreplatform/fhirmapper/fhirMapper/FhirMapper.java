@@ -314,6 +314,10 @@ public class FhirMapper {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)
                         .setValue(String.valueOf(member.getShasthyaShebikaId()));
             }
+            if (member.getShasthyaKormiId() != null) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL)
+                        .setValue(String.valueOf(member.getShasthyaKormiId()));
+            }
             if (member.getCreatedAt() != null) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)
                         .setValue(String.valueOf(member.getCreatedAt()));
@@ -347,6 +351,9 @@ public class FhirMapper {
             setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.DISABILITY_SYSTEM_URL, member.getDisability());
             if (member.getShasthyaShebikaId() != null) {
                 setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL, String.valueOf(member.getShasthyaShebikaId()));
+            }
+            if (member.getShasthyaKormiId() != null) {
+                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL, String.valueOf(member.getShasthyaKormiId()));
             }
             if (member.getCreatedAt() != null) {
                 setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL, String.valueOf(member.getCreatedAt()));
@@ -873,6 +880,8 @@ public class FhirMapper {
             member.setDisability(value);
         } else if (system.equals(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)) {
             parseLongSafely(value).ifPresent(member::setShasthyaShebikaId);
+        } else if (system.equals(FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL)) {
+            parseLongSafely(value).ifPresent(member::setShasthyaKormiId);
         } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL)) {
             parseLongSafely(value).ifPresent(member::setCreatedBySpiceUserId);
         } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)) {

@@ -97,6 +97,9 @@ public class HouseholdMemberDTO {
     /** Shasthya Shebika worker ID linked to this member. Stored in FHIR RelatedPerson identifier. */
     private Long shasthyaShebikaId;
 
+    /** Shasthya Kormi worker ID linked to this member. Optional. Stored in FHIR RelatedPerson identifier. */
+    private Long shasthyaKormiId;
+
     /** Spice user id who created this member. Stored in FHIR RelatedPerson identifier. */
     private Long createdBySpiceUserId;
 

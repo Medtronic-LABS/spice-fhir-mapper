@@ -890,6 +890,71 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * Stores camp details on Encounter extension for CATARACT, NCD, EYE_CARE assessments.
+     * Supports either camp_type or camp_date from generalInformation.
+     *
+     * @param bundle             the FHIR bundle containing the encounter
+     * @param encounterId        the encounter resource ID (e.g., "Encounter/urn:uuid:...")
+     * @param generalInformation the general information map
+     */
+    public void applyGeneralInformationExtension(Bundle bundle, String encounterId, Map<String, Object> generalInformation) {
+        if (Objects.isNull(generalInformation) || generalInformation.isEmpty()) {
+            return;
+        }
+        Object campType = generalInformation.get("camp_type");
+        Object campDate = generalInformation.get("camp_date");
+        String extensionUrl = null;
+        String extensionValue = null;
+        if (Objects.nonNull(campType) && isNotBlank(String.valueOf(campType))) {
+            extensionUrl = FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL;
+            extensionValue = String.valueOf(campType).trim();
+        } else if (Objects.nonNull(campDate) && isNotBlank(String.valueOf(campDate))) {
+            extensionUrl = FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_DATE_EXTENSION_URL;
+            extensionValue = String.valueOf(campDate).trim();
+        }
+        if (extensionUrl == null) {
+            return;
+        }
+        String encounterIdPart = encounterId.contains(Constants.FORWARD_SLASH)
+                ? encounterId.substring(encounterId.lastIndexOf(Constants.FORWARD_SLASH) + 1)
+                : encounterId;
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            Resource resource = entry.getResource();
+            if (resource instanceof Encounter encounter) {
+                String resourceId = entry.getFullUrl();
+                if (resourceId != null && resourceId.contains(encounterIdPart)) {
+                    encounter.getExtension().removeIf(
+                            ext -> FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL.equals(ext.getUrl())
+                                    || FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_DATE_EXTENSION_URL.equals(ext.getUrl()));
+                    Extension ext = new Extension();
+                    ext.setUrl(extensionUrl);
+                    ext.setValue(new StringType(extensionValue));
+                    encounter.addExtension(ext);
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * Extracts general information camp type from Encounter extensions.
+     *
+     * @param encounter the FHIR Encounter resource
+     * @return the general information camp type, or null if not present
+     */
+    public String extractGeneralInformationFromEncounter(Encounter encounter) {
+        if (encounter == null) {
+            return null;
+        }
+        return encounter.getExtension().stream()
+                .filter(ext -> FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL.equals(ext.getUrl()))
+                .filter(ext -> ext.getValue() instanceof StringType)
+                .map(ext -> ((StringType) ext.getValue()).getValue())
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
      * Set Diagnosis values to the encounter
      *
      * @param encounter        encounter object

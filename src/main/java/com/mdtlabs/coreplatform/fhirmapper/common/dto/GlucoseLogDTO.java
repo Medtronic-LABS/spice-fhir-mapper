@@ -1,5 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.mdtlabs.coreplatform.fhirmapper.common.YesNoBooleanDeserializer;
+import com.mdtlabs.coreplatform.fhirmapper.common.YesNoBooleanSerializer;
 import lombok.Data;
 
 import java.util.Date;
@@ -29,6 +33,8 @@ public class GlucoseLogDTO implements Cloneable {
 
     private Double glucoseValue;
 
+    @JsonDeserialize(using = YesNoBooleanDeserializer.class)
+    @JsonSerialize(using = YesNoBooleanSerializer.class)
     private Boolean isBeforeDiabetesDiagnosis;
 
     private Date lastMealTime;

@@ -124,6 +124,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 public class AssessmentServiceImpl implements AssessmentService {
 
 
+
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final FhirUtils fhirUtils;
@@ -217,6 +218,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             assessmentDTO.setId(encounterId);
             assessmentDTO.getEncounter().setId(encounterId);
             createAssessment(assessmentDTO, bundle);
+            applyGeneralInformationIfApplicable(assessmentDTO, bundle, encounterId);
             ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
                     restApiUtil.constructRequestEntity(bundle));
             if (Objects.isNull(responseEntity.getBody())) {
@@ -249,6 +251,45 @@ public class AssessmentServiceImpl implements AssessmentService {
         } catch (JsonProcessingException e) {
             throw new ServicesException(1005);
         }
+    }
+
+    /**
+     * Applies general information extension to the encounter for CATARACT, NCD, and EYE_CARE assessment types.
+     * The generalInformation field from assessmentDetails is stored as a FHIR extension on the Encounter.
+     *
+     * @param assessmentDTO the assessment data transfer object
+     * @param bundle        the FHIR bundle containing the encounter
+     * @param encounterId   the encounter resource ID
+     */
+    private void applyGeneralInformationIfApplicable(AssessmentDTO assessmentDTO, Bundle bundle, String encounterId) {
+        if (Objects.isNull(assessmentDTO.getAssessmentDetails())) {
+            return;
+        }
+        String assessmentType = assessmentDTO.getAssessmentType();
+        if (!Constants.CATARACT.equals(assessmentType) && !Constants.NCD.equals(assessmentType) 
+                && !Constants.EYE_CARE.equals(assessmentType)) {
+            return;
+        }
+        Map<String, Object> generalInformation = assessmentDTO.getAssessmentDetails().getGeneralInformation();
+        if (Constants.NCD.equals(assessmentType)
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getNcd())
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getNcd().getGeneralInformation())
+                && !assessmentDTO.getAssessmentDetails().getNcd().getGeneralInformation().isEmpty()) {
+            generalInformation = assessmentDTO.getAssessmentDetails().getNcd().getGeneralInformation();
+        } else if (Constants.CATARACT.equals(assessmentType)
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getCataract())
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getCataract().getGeneralInformation())
+                && !assessmentDTO.getAssessmentDetails().getCataract().getGeneralInformation().isEmpty()) {
+            generalInformation = normalizeCataractGeneralInformation(
+                    assessmentDTO.getAssessmentDetails().getCataract().getGeneralInformation());
+        }
+        if (Objects.nonNull(generalInformation) && !generalInformation.isEmpty()) {
+            fhirAssessmentMapper.applyGeneralInformationExtension(bundle, encounterId, generalInformation);
+        }
+    }
+
+    private Map<String, Object> normalizeCataractGeneralInformation(Map<String, Object> generalInformation) {
+        return new HashMap<>(generalInformation);
     }
 
     /**

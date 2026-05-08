@@ -123,9 +123,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 @Service
 public class AssessmentServiceImpl implements AssessmentService {
 
-    private static final String GENERAL_INFORMATION_CAMP_DATE = "camp_date";
-    private static final String GENERAL_INFORMATION_CAMP_TYPE = "camp_type";
-    private static final String GENERAL_INFORMATION_CAMP_TYPE_COMBINED = "Combined";
 
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
@@ -292,12 +289,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     private Map<String, Object> normalizeCataractGeneralInformation(Map<String, Object> generalInformation) {
-        Map<String, Object> normalizedGeneralInformation = new HashMap<>(generalInformation);
-        if (!normalizedGeneralInformation.containsKey(GENERAL_INFORMATION_CAMP_TYPE)
-                && normalizedGeneralInformation.containsKey(GENERAL_INFORMATION_CAMP_DATE)) {
-            normalizedGeneralInformation.put(GENERAL_INFORMATION_CAMP_TYPE, GENERAL_INFORMATION_CAMP_TYPE_COMBINED);
-        }
-        return normalizedGeneralInformation;
+        return new HashMap<>(generalInformation);
     }
 
     /**

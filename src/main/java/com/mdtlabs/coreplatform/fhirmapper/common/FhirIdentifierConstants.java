@@ -80,6 +80,9 @@ public class FhirIdentifierConstants {
     /** Camp type stored on Encounter for CATARACT, NCD, EYE_CARE assessments. */
     public static final String GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL =
             StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/camp_type");
+    /** Camp date stored on Encounter for CATARACT, NCD, EYE_CARE assessments. */
+    public static final String GENERAL_INFORMATION_CAMP_DATE_EXTENSION_URL =
+            StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/camp_date");
     /** Identifier system used to make camp type searchable on Encounter. */
     public static final String GENERAL_INFORMATION_CAMP_TYPE_IDENTIFIER_SYSTEM_URL =
             StringUtil.concatString(BASE_URL, "/camp_type");

@@ -890,7 +890,8 @@ public class FhirAssessmentMapper {
     }
 
     /**
-     * Stores general information camp type on Encounter as an extension for CATARACT, NCD, EYE_CARE assessments.
+     * Stores camp details on Encounter extension for CATARACT, NCD, EYE_CARE assessments.
+     * Supports either camp_type or camp_date from generalInformation.
      *
      * @param bundle             the FHIR bundle containing the encounter
      * @param encounterId        the encounter resource ID (e.g., "Encounter/urn:uuid:...")
@@ -901,7 +902,17 @@ public class FhirAssessmentMapper {
             return;
         }
         Object campType = generalInformation.get("camp_type");
-        if (Objects.isNull(campType) || !isNotBlank(String.valueOf(campType))) {
+        Object campDate = generalInformation.get("camp_date");
+        String extensionUrl = null;
+        String extensionValue = null;
+        if (Objects.nonNull(campType) && isNotBlank(String.valueOf(campType))) {
+            extensionUrl = FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL;
+            extensionValue = String.valueOf(campType).trim();
+        } else if (Objects.nonNull(campDate) && isNotBlank(String.valueOf(campDate))) {
+            extensionUrl = FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_DATE_EXTENSION_URL;
+            extensionValue = String.valueOf(campDate).trim();
+        }
+        if (extensionUrl == null) {
             return;
         }
         String encounterIdPart = encounterId.contains(Constants.FORWARD_SLASH)
@@ -913,11 +924,11 @@ public class FhirAssessmentMapper {
                 String resourceId = entry.getFullUrl();
                 if (resourceId != null && resourceId.contains(encounterIdPart)) {
                     encounter.getExtension().removeIf(
-                            ext -> FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL.equals(ext.getUrl()));
+                            ext -> FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL.equals(ext.getUrl())
+                                    || FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_DATE_EXTENSION_URL.equals(ext.getUrl()));
                     Extension ext = new Extension();
-                    ext.setUrl(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL);
-                    String campTypeValue = String.valueOf(campType).trim();
-                    ext.setValue(new StringType(campTypeValue));
+                    ext.setUrl(extensionUrl);
+                    ext.setValue(new StringType(extensionValue));
                     encounter.addExtension(ext);
                     break;
                 }

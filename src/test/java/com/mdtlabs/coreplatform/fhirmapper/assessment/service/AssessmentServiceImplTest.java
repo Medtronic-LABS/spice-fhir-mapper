@@ -1290,7 +1290,7 @@ public class AssessmentServiceImplTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void createAssessmentWithCataract_shouldApplyGeneralInformationWithDerivedCampTypeFromCampDate() {
+    void createAssessmentWithCataract_shouldKeepCampDateWithoutDerivingCampType() {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
         assessmentDTO.setAssessmentType(Constants.CATARACT);
 
@@ -1315,7 +1315,7 @@ public class AssessmentServiceImplTest {
                 generalInfoCaptor.capture());
         Map<String, Object> appliedGeneralInfo = generalInfoCaptor.getValue();
         Assertions.assertEquals("2026-05-03T00:00:00+00:00", appliedGeneralInfo.get("camp_date"));
-        Assertions.assertEquals("Combined", appliedGeneralInfo.get("camp_type"));
+        Assertions.assertNull(appliedGeneralInfo.get("camp_type"));
     }
 
     @Test

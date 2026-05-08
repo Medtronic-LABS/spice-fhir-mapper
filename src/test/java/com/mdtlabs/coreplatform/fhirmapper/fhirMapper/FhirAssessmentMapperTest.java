@@ -999,7 +999,11 @@ class FhirAssessmentMapperTest {
 
         fhirAssessmentMapper.applyGeneralInformationExtension(bundle, "Encounter/urn:uuid:enc-1", generalInformation);
 
-        Assertions.assertTrue(encounter.getExtension().isEmpty());
+        Assertions.assertEquals(1, encounter.getExtension().size());
+        Assertions.assertEquals(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_DATE_EXTENSION_URL,
+                encounter.getExtension().getFirst().getUrl());
+        Assertions.assertEquals("2026-05-03T00:00:00+00:00",
+                ((StringType) encounter.getExtension().getFirst().getValue()).getValue());
     }
 
     @Test
@@ -1013,6 +1017,36 @@ class FhirAssessmentMapperTest {
         fhirAssessmentMapper.applyGeneralInformationExtension(bundle, "Encounter/urn:uuid:enc-1", generalInformation);
 
         Assertions.assertTrue(encounter.getIdentifier().isEmpty());
+    }
+
+    @Test
+    void applyGeneralInformationExtension_shouldPreferCampTypeWhenBothCampTypeAndCampDatePresent() {
+        Bundle bundle = new Bundle();
+        Encounter encounter = new Encounter();
+        bundle.addEntry().setFullUrl("Encounter/urn:uuid:enc-1").setResource(encounter);
+        Map<String, Object> generalInformation = new HashMap<>();
+        generalInformation.put("camp_type", "Combined");
+        generalInformation.put("camp_date", "2026-05-03T00:00:00+00:00");
+
+        fhirAssessmentMapper.applyGeneralInformationExtension(bundle, "Encounter/urn:uuid:enc-1", generalInformation);
+
+        Assertions.assertEquals(1, encounter.getExtension().size());
+        Assertions.assertEquals(FhirIdentifierConstants.GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL,
+                encounter.getExtension().getFirst().getUrl());
+        Assertions.assertEquals("Combined", ((StringType) encounter.getExtension().getFirst().getValue()).getValue());
+    }
+
+    @Test
+    void applyGeneralInformationExtension_shouldSkipWhenNeitherCampTypeNorCampDatePresent() {
+        Bundle bundle = new Bundle();
+        Encounter encounter = new Encounter();
+        bundle.addEntry().setFullUrl("Encounter/urn:uuid:enc-1").setResource(encounter);
+        Map<String, Object> generalInformation = new HashMap<>();
+        generalInformation.put("other_key", "other_value");
+
+        fhirAssessmentMapper.applyGeneralInformationExtension(bundle, "Encounter/urn:uuid:enc-1", generalInformation);
+
+        Assertions.assertTrue(encounter.getExtension().isEmpty());
     }
 
     @Test

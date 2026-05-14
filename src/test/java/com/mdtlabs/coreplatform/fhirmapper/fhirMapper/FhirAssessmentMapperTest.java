@@ -54,6 +54,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
@@ -956,6 +958,103 @@ class FhirAssessmentMapperTest {
     }
 
     @Test
+    void setEyeCareValues_shouldMapGlassesSoldGlassAndFrameToObservationComponents() {
+        configureEyeCareObservationMocks();
+        ObservationDTO observationDTO = new ObservationDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setEyeTestOutcomes(List.of("presbyopia"));
+        eyeCareDTO.setHaveTheGlassesBeenSold(Constants.NO);
+        eyeCareDTO.setTypeOfGlass("biFocal");
+        eyeCareDTO.setTypeOfFrame("Metal");
+        observationDTO.setEyeCare(eyeCareDTO);
+        Observation observation = new Observation();
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setEyeCareValues", observationDTO, observation);
+        Assertions.assertEquals(4, observation.getComponent().size());
+    }
+
+    @Test
+    void setEyeCareValues_shouldTolerateNullEyeTestOutcomesWithReferPlaceOnly() {
+        configureEyeCareObservationMocks();
+        ObservationDTO observationDTO = new ObservationDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setEyeTestOutcomes(null);
+        eyeCareDTO.setReferPlace("Vision Center");
+        observationDTO.setEyeCare(eyeCareDTO);
+        Observation observation = new Observation();
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setEyeCareValues", observationDTO, observation);
+        Assertions.assertEquals(1, observation.getComponent().size());
+        Assertions.assertEquals(Constants.REFER_PLACE,
+                observation.getComponent().getFirst().getCode().getText());
+    }
+
+    @Test
+    void setEyeCareValues_mapsGlassPowerFirstTimeUserAndGlassesSoldYes() {
+        configureEyeCareObservationMocks();
+        ObservationDTO observationDTO = new ObservationDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setGlassPower("+2.50");
+        eyeCareDTO.setFirstTimeUser(Constants.YES);
+        eyeCareDTO.setHaveTheGlassesBeenSold(Constants.YES);
+        observationDTO.setEyeCare(eyeCareDTO);
+        Observation observation = new Observation();
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setEyeCareValues", observationDTO, observation);
+        Assertions.assertEquals(3, observation.getComponent().size());
+        Observation.ObservationComponentComponent glassPower = findComponentByCodeText(observation, Constants.GLASS_POWER);
+        Assertions.assertNotNull(glassPower);
+        Assertions.assertEquals(2.5d, glassPower.getValueQuantity().getValue().doubleValue(), 0.001d);
+        Assertions.assertEquals("+", glassPower.getValueQuantity().getUnit());
+        Observation.ObservationComponentComponent firstTime = findComponentByCodeText(observation, Constants.FIRST_TIME_USER);
+        Assertions.assertNotNull(firstTime);
+        Assertions.assertEquals(Constants.YES, firstTime.getValueCodeableConcept().getText());
+        Observation.ObservationComponentComponent sold = findComponentByCodeText(observation, Constants.HAVE_THE_GLASSES_BEEN_SOLD);
+        Assertions.assertNotNull(sold);
+        Assertions.assertEquals(Constants.YES, sold.getValueCodeableConcept().getText());
+    }
+
+    @Test
+    void setEyeCareValues_mapsMultipleEyeTestOutcomes() {
+        configureEyeCareObservationMocks();
+        ObservationDTO observationDTO = new ObservationDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setEyeTestOutcomes(List.of("cataracts", "presbyopia"));
+        observationDTO.setEyeCare(eyeCareDTO);
+        Observation observation = new Observation();
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setEyeCareValues", observationDTO, observation);
+        long outcomeComponents = observation.getComponent().stream()
+                .filter(c -> Constants.EYE_TEST_OUTCOME.equals(c.getCode().getText()))
+                .count();
+        Assertions.assertEquals(2, outcomeComponents);
+    }
+
+    @Test
+    void setEyeCareValues_firstTimeUserNo_mapsToNo() {
+        configureEyeCareObservationMocks();
+        ObservationDTO observationDTO = new ObservationDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setFirstTimeUser(Constants.NO);
+        observationDTO.setEyeCare(eyeCareDTO);
+        Observation observation = new Observation();
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setEyeCareValues", observationDTO, observation);
+        Observation.ObservationComponentComponent firstTime = findComponentByCodeText(observation, Constants.FIRST_TIME_USER);
+        Assertions.assertNotNull(firstTime);
+        Assertions.assertEquals(Constants.NO, firstTime.getValueCodeableConcept().getText());
+    }
+
+    @Test
+    void setEyeCareValues_emptyEyeTestOutcomesList_skipsOutcomeBranch() {
+        configureEyeCareObservationMocks();
+        ObservationDTO observationDTO = new ObservationDTO();
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setEyeTestOutcomes(new ArrayList<>());
+        eyeCareDTO.setReferPlace("PHC");
+        observationDTO.setEyeCare(eyeCareDTO);
+        Observation observation = new Observation();
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setEyeCareValues", observationDTO, observation);
+        Assertions.assertEquals(1, observation.getComponent().size());
+        Assertions.assertEquals(Constants.REFER_PLACE, observation.getComponent().getFirst().getCode().getText());
+    }
+
+    @Test
     void applyGeneralInformationExtension_shouldAddCampTypeExtensionToMatchingEncounter() {
         Bundle bundle = new Bundle();
         Encounter encounter = new Encounter();
@@ -1067,5 +1166,27 @@ class FhirAssessmentMapperTest {
         String result = fhirAssessmentMapper.extractGeneralInformationFromEncounter(encounter);
 
         Assertions.assertNull(result);
+    }
+
+    private void configureEyeCareObservationMocks() {
+        lenient().when(fhirUtils.setCodes(anyString())).thenAnswer(invocation -> {
+            String key = invocation.getArgument(0, String.class);
+            CodeableConcept cc = new CodeableConcept();
+            cc.setText(key);
+            return cc;
+        });
+        lenient().when(fhirUtils.createCodeableConcept(anyString())).thenAnswer(invocation -> {
+            String key = invocation.getArgument(0, String.class);
+            CodeableConcept cc = new CodeableConcept();
+            cc.addCoding().setCode(key);
+            return cc;
+        });
+    }
+
+    private Observation.ObservationComponentComponent findComponentByCodeText(Observation observation, String codeText) {
+        return observation.getComponent().stream()
+                .filter(c -> codeText.equals(c.getCode().getText()))
+                .findFirst()
+                .orElse(null);
     }
 }

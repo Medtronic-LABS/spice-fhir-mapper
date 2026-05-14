@@ -396,6 +396,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String EYE_TEST_OUTCOME = "eyeTestOutcome";
     public static final String GLASS_POWER = "glassPower";
     public static final String FIRST_TIME_USER = "firstTimeUser";
+    public static final String HAVE_THE_GLASSES_BEEN_SOLD = "haveTheGlassesBeenSold";
+    public static final String TYPE_OF_GLASS = "typeOfGlass";
+    public static final String TYPE_OF_FRAME = "typeOfFrame";
     public static final String POSITIVE_VIROLOGICAL_TEST_INFANT = "hasPositiveVirologicalTestForInfant";
     public static final String IS_MOTHER_POSITIVE_AND_CHILD_NEGATIVE = "isMotherPositiveAndChildNegative";
     public static final String POSITIVE_ANTIBODY_FOR_INFANT = "hasPositiveAntibodyTestForInfant";

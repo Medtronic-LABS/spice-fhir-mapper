@@ -2901,28 +2901,78 @@ public class FhirAssessmentMapper {
      * @param observation
      */
     private void setEyeCareValues(ObservationDTO observationDTO, Observation observation) {
-        List<Observation.ObservationComponentComponent> components = new ArrayList<>();
+        List<ObservationComponentComponent> components = new ArrayList<>();
         EyeCareDTO eyeCareDTO = observationDTO.getEyeCare();
         observation.setStatus(Observation.ObservationStatus.FINAL);
         observation.setCode(fhirUtils.setCodes(MetaCodeConstants.EYE_TEST_OUTCOME));
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
                 .setValue(Constants.OBSERVATION_EYE_CARE);
-        for (String eyeTestOutcome : eyeCareDTO.getEyeTestOutcomes()) {
-            createObservationComponent(eyeTestOutcome, Constants.EYE_TEST_OUTCOME, components);
+        appendEyeCareEyeTestOutcomeComponents(eyeCareDTO, components);
+        appendEyeCareReferPlaceIfPresent(eyeCareDTO, components);
+        appendEyeCareGlassPowerIfPresent(eyeCareDTO, components);
+        appendEyeCareFirstTimeUserIfPresent(eyeCareDTO, components);
+        appendEyeCareGlassesSoldIfPresent(eyeCareDTO, components);
+        appendEyeCareTypeOfGlassIfPresent(eyeCareDTO, components);
+        appendEyeCareTypeOfFrameIfPresent(eyeCareDTO, components);
+        observation.setComponent(components);
+    }
+
+    private void appendEyeCareEyeTestOutcomeComponents(EyeCareDTO eyeCareDTO,
+            List<ObservationComponentComponent> components) {
+        if (Objects.nonNull(eyeCareDTO.getEyeTestOutcomes()) && !eyeCareDTO.getEyeTestOutcomes().isEmpty()) {
+            for (String eyeTestOutcome : eyeCareDTO.getEyeTestOutcomes()) {
+                createObservationComponent(eyeTestOutcome, Constants.EYE_TEST_OUTCOME, components);
+            }
         }
+    }
+
+    private void appendEyeCareReferPlaceIfPresent(EyeCareDTO eyeCareDTO,
+            List<ObservationComponentComponent> components) {
         if (Objects.nonNull(eyeCareDTO.getReferPlace()) && !eyeCareDTO.getReferPlace().isEmpty()) {
             createObservationComponent(eyeCareDTO.getReferPlace(), Constants.REFER_PLACE, components);
         }
+    }
+
+    private void appendEyeCareGlassPowerIfPresent(EyeCareDTO eyeCareDTO,
+            List<ObservationComponentComponent> components) {
         if (Objects.nonNull(eyeCareDTO.getGlassPower()) && !eyeCareDTO.getGlassPower().isEmpty()) {
             Map<String, Object> glassPower = CommonUtils.glassPowerParser(eyeCareDTO.getGlassPower());
-            createObservationComponent(Double.parseDouble(String.valueOf(glassPower.get(Constants.VALUE))), Constants.GLASS_POWER, 
-            components, String.valueOf(glassPower.get(Constants.SIGN)));
+            createObservationComponent(Double.parseDouble(String.valueOf(glassPower.get(Constants.VALUE))),
+                    Constants.GLASS_POWER, components, String.valueOf(glassPower.get(Constants.SIGN)));
         }
+    }
+
+    private void appendEyeCareFirstTimeUserIfPresent(EyeCareDTO eyeCareDTO,
+            List<ObservationComponentComponent> components) {
         if (Objects.nonNull(eyeCareDTO.getFirstTimeUser()) && !eyeCareDTO.getFirstTimeUser().isEmpty()) {
-            createObservationComponent(eyeCareDTO.getFirstTimeUser().equalsIgnoreCase(Constants.YES) ? 
-            Boolean.TRUE : Boolean.FALSE, Constants.FIRST_TIME_USER, components);
+            createObservationComponent(
+                    eyeCareDTO.getFirstTimeUser().equalsIgnoreCase(Constants.YES),
+                    Constants.FIRST_TIME_USER, components);
         }
-        observation.setComponent(components);
+    }
+
+    private void appendEyeCareGlassesSoldIfPresent(EyeCareDTO eyeCareDTO,
+            List<ObservationComponentComponent> components) {
+        if (Objects.nonNull(eyeCareDTO.getHaveTheGlassesBeenSold())
+                && !eyeCareDTO.getHaveTheGlassesBeenSold().isEmpty()) {
+            createObservationComponent(
+                    eyeCareDTO.getHaveTheGlassesBeenSold().equalsIgnoreCase(Constants.YES),
+                    Constants.HAVE_THE_GLASSES_BEEN_SOLD, components);
+        }
+    }
+
+    private void appendEyeCareTypeOfGlassIfPresent(EyeCareDTO eyeCareDTO,
+            List<ObservationComponentComponent> components) {
+        if (Objects.nonNull(eyeCareDTO.getTypeOfGlass()) && !eyeCareDTO.getTypeOfGlass().isEmpty()) {
+            createObservationComponent(eyeCareDTO.getTypeOfGlass(), Constants.TYPE_OF_GLASS, components);
+        }
+    }
+
+    private void appendEyeCareTypeOfFrameIfPresent(EyeCareDTO eyeCareDTO,
+            List<ObservationComponentComponent> components) {
+        if (Objects.nonNull(eyeCareDTO.getTypeOfFrame()) && !eyeCareDTO.getTypeOfFrame().isEmpty()) {
+            createObservationComponent(eyeCareDTO.getTypeOfFrame(), Constants.TYPE_OF_FRAME, components);
+        }
     }
 
     /**

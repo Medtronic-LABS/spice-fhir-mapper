@@ -2981,15 +2981,16 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createEyeCareObservation(bundle, assessmentDTO.getEncounter(),
                 Constants.EYE_CARE_VITALS, eyeCareDTO,
                 assessmentDTO.getEncounter().getPatientReference());
-                
-        if ((Objects.nonNull(eyeCareDTO.getHaveTheGlassesBeenSold()) && !eyeCareDTO.getHaveTheGlassesBeenSold().isEmpty()) ||
-            (Objects.nonNull(eyeCareDTO.getTypeOfGlass()) && !eyeCareDTO.getTypeOfGlass().isEmpty()) ||
-            (Objects.nonNull(eyeCareDTO.getTypeOfFrame()) && !eyeCareDTO.getTypeOfFrame().isEmpty())) {
+
+        // Duplicate glasses fields on DeviceRequest for consumers that still read it; Observation
+        // components are populated in FhirAssessmentMapper.setEyeCareValues for the lead's model.
+        if ((Objects.nonNull(eyeCareDTO.getHaveTheGlassesBeenSold()) && !eyeCareDTO.getHaveTheGlassesBeenSold().isEmpty())
+                || (Objects.nonNull(eyeCareDTO.getTypeOfGlass()) && !eyeCareDTO.getTypeOfGlass().isEmpty())
+                || (Objects.nonNull(eyeCareDTO.getTypeOfFrame()) && !eyeCareDTO.getTypeOfFrame().isEmpty())) {
             fhirAssessmentMapper.createEyeCareDeviceRequest(bundle, assessmentDTO.getEncounter(),
-                Constants.EYE_CARE_VITALS, eyeCareDTO,
-                assessmentDTO.getEncounter().getPatientReference());
+                    Constants.EYE_CARE_VITALS, eyeCareDTO,
+                    assessmentDTO.getEncounter().getPatientReference());
         }
-        
     }
 
     /**

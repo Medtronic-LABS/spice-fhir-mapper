@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -38,6 +39,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
@@ -915,6 +918,55 @@ public class HouseholdServiceImplTest {
         //then
         List<HouseholdDTO> result = householdService.getHouseholdList(requestDTO);
         Assertions.assertNotNull(result);
+    }
+
+    /**
+     * Regression: offline sync passes sub-village ids in {@code villageIds}. Searching Group by union-id too
+     * returned households under the same parent village but a different sub-village.
+     */
+    @Test
+    void getHouseholdList_byVillageIds_doesNotIncludeUnionIdentifierInGroupSearchUrl() {
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setId(null);
+        requestDTO.setVillageIds(List.of("61"));
+        requestDTO.setLastSyncTime(new Date());
+        requestDTO.setCurrentSyncTime(new Date());
+        requestDTO.setSkip(TestConstants.INT_ONE);
+        requestDTO.setLimit(TestConstants.INT_ONE);
+
+        Bundle groupBundle = new Bundle();
+        groupBundle.addEntry().setResource(TestDataProvider.getGroup());
+        Bundle locationBundle = new Bundle();
+        locationBundle.addEntry().setResource(TestDataProvider.getLocation());
+        Bundle deviceBundle = new Bundle();
+        deviceBundle.addEntry().setResource(TestDataProvider.getDevice());
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        when(restApiUtil.getBatchRequest(anyString()))
+                .thenReturn(groupBundle)
+                .thenReturn(locationBundle)
+                .thenReturn(deviceBundle);
+
+        List<HouseholdDTO> result = householdService.getHouseholdList(requestDTO);
+
+        Assertions.assertFalse(result.isEmpty());
+        verify(restApiUtil, times(3)).getBatchRequest(urlCaptor.capture());
+
+        String subVillageToken61 =
+                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, "61");
+        String unionToken61 =
+                StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, "61");
+
+        String groupSearchUrl = urlCaptor.getAllValues().stream()
+                .filter(url -> url != null && url.startsWith("Group?identifier="))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Expected a Group?identifier batch request"));
+
+        Assertions.assertTrue(groupSearchUrl.contains(subVillageToken61),
+                () -> "Group search should contain sub-village identifier token: " + groupSearchUrl);
+        Assertions.assertFalse(groupSearchUrl.contains(unionToken61),
+                () -> "Group search must not match union-id with request ids (prevents wrong sub-village results): "
+                        + groupSearchUrl);
     }
 
     @Test

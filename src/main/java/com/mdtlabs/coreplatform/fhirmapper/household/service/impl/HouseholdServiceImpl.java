@@ -687,12 +687,11 @@ public class HouseholdServiceImpl implements HouseholdService {
         if (Objects.isNull(villages) || villages.isEmpty()) {
             return new Bundle();
         }
-        List<String> villageIdentifiers = villages.stream().map(village ->
+        // VILLAGE_SYSTEM_URL on Group holds sub-village id; UNION_SYSTEM_URL holds parent union/village id
+        // (see FhirMapper#setGroup). Offline sync sends sub-village ids in request.villageIds; matching union-id
+        // as well pulled in unrelated households under the same parent (e.g. subVillageId 1215 when only 61 was requested).
+        List<String> householdIdentifiers = villages.stream().map(village ->
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
-        List<String> unionIdentifiers = villages.stream().map(village ->
-                StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
-        List<String> householdIdentifiers = new ArrayList<>(villageIdentifiers);
-        householdIdentifiers.addAll(unionIdentifiers);
         String url = String.format(Constants.HOUSEHOLD_LIST_PARAMS, String.join(Constants.COMMA, householdIdentifiers), skip, limit);
         if (Objects.nonNull(lastSyncTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,

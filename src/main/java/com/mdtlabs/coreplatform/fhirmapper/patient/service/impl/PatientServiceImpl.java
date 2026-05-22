@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,6 +27,7 @@ import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.BooleanType;
@@ -56,6 +58,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
@@ -72,33 +75,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -236,9 +213,25 @@ public class PatientServiceImpl implements PatientService {
         Map<String, Object> responseMap = new HashMap<>();
         String url = String.format(Constants.PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
                 patientRequestDTO.getSkip(), Constants.MEDICAL_REVIEW);
-        List<String> villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
-                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
-        url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
+        List<String> villageIdentifiers;
+        if (Objects.nonNull(patientRequestDTO.getPatientFilter()) && Objects.nonNull(patientRequestDTO.getPatientFilter()
+                .getVillageId())) {
+            patientRequestDTO.setVillageIds(List.of(patientRequestDTO.getPatientFilter().getVillageId().toString()));
+            villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
+                    StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+            url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
+            if (Objects.nonNull(patientRequestDTO.getPatientFilter().getSubVillageId())) {
+                String subVillageIdentifier = StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, String.valueOf(patientRequestDTO.getPatientFilter().getSubVillageId()));
+                url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
+                        subVillageIdentifier));
+            }
+
+        } else {
+            villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
+                    StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+            url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
+        }
         List<String> excludedServiceRequestList = new ArrayList<>();
         if (!Objects.isNull(patientRequestDTO.getReferencePatientId())) {
             excludedServiceRequestList = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null,  null, false, null, false)
@@ -252,7 +245,7 @@ public class PatientServiceImpl implements PatientService {
         if (Constants.ZERO == patientRequestDTO.getSkip()) {
             responseMap.put(Constants.TOTAL_COUNT, getPatientCount(patientRequestDTO, excludedServiceRequestList, filterUrl));
         }
-        if (Objects.isNull(patientRequestDTO.getFilter())) {
+        if (Objects.isNull(patientRequestDTO.getFilter()) && Objects.isNull(patientRequestDTO.getPatientFilter())) {
             String pregnancyUrl = String.format(Constants.PREGNANT_PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
                     patientRequestDTO.getSkip());
             pregnancyUrl = StringUtil.concatString(pregnancyUrl, String.format(Constants.PATIENT_IDENTIFIER,
@@ -313,7 +306,7 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, String.format(Constants.PATIENT_REFERENCE_FILTER_PARAM,
                     String.join(Constants.COMMA, existsIds)));
         }
-        if (Objects.isNull(patientRequestDTO.getFilter())) {
+        if (Objects.isNull(patientRequestDTO.getFilter()) && Objects.isNull(patientRequestDTO.getPatientFilter())) {
             url = StringUtil.concatString(url, Constants.PREGNANT_SEARCH_PARAM);
         }
         url = !Constants.EMPTY_STRING.equals(filterUrl)
@@ -321,11 +314,26 @@ public class PatientServiceImpl implements PatientService {
                 : StringUtil.concatString(url, String.format(Constants.PATIENT_STATUS_FILTER_PARAM,
                 String.join(Constants.COMMA, Constants.ACTIVE, Constants.ON_HOLD)));
         Bundle bundle = new Bundle();
-        for (String village : patientRequestDTO.getVillageIds()) {
+        if (Objects.nonNull(patientRequestDTO.getPatientFilter())
+                && Objects.nonNull(patientRequestDTO.getPatientFilter().getVillageId())) {
             String finalUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
-                    StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
-                            village)));
+                    StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR,
+                            String.valueOf(patientRequestDTO.getPatientFilter().getVillageId()))));
+            if (Objects.nonNull(patientRequestDTO.getPatientFilter().getSubVillageId())) {
+                String subVillageIdentifier =
+                        StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                                String.valueOf(patientRequestDTO.getPatientFilter().getSubVillageId()));
+                finalUrl = StringUtil.concatString(finalUrl, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
+                        subVillageIdentifier));
+            }
             patientSearchWithFilter(finalUrl, patientRequestDTO, bundle);
+        } else {
+            for (String village : patientRequestDTO.getVillageIds()) {
+                String finalUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
+                        StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR,
+                                village)));
+                patientSearchWithFilter(finalUrl, patientRequestDTO, bundle);
+            }
         }
         Set<String> patientList = new HashSet<>();
         bundle.getEntry().forEach(entry -> {
@@ -371,6 +379,17 @@ public class PatientServiceImpl implements PatientService {
      */
     private String constructUrlWithFilter(PatientRequestDTO patientRequestDTO) {
         String url = Constants.EMPTY_STRING;
+        PatientFilterRequestDTO filterRequestDTO = patientRequestDTO.getPatientFilter();
+        if (Objects.nonNull(filterRequestDTO)) {
+            if (Constants.NOT_ENROLLED.equals(filterRequestDTO.getPatientStatus())) {
+                url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_NOT_PARAM, FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE));
+            } else if (Constants.ENROLLED.equals(filterRequestDTO.getPatientStatus())) {
+                url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY, FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL), Constants.VERTICAL_BAR, Constants.STRING_TRUE);
+            }
+            url = appendEnrollmentFilter(url, filterRequestDTO);
+            url = appendHealthConditionFilter(url, filterRequestDTO);
+
+        }
         if (!Objects.isNull(patientRequestDTO.getFilter())) {
             PatientFilterDTO filterDTO = patientRequestDTO.getFilter();
             if (!Objects.isNull(filterDTO.getPatientStatus()) && !filterDTO.getPatientStatus().isEmpty()) {
@@ -390,6 +409,104 @@ public class PatientServiceImpl implements PatientService {
                 url = StringUtil.concatString(url,
                         String.format(Constants.PATIENT_VISIT_DATE_FILTER, startDate, endDate));
             }
+        }
+        return url;
+    }
+
+    private String appendEnrollmentFilter(String url, PatientFilterRequestDTO filterRequest) {
+        if (Objects.isNull(filterRequest)) {
+            return url;
+        }
+        OffsetDateTime startDate;
+        OffsetDateTime endDate;
+        String registrationDate = filterRequest.getRegistrationDate();
+        if (Objects.nonNull(registrationDate)) {
+            OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            switch (registrationDate.toLowerCase()) {
+                case Constants.TODAY:
+                    startDate = now.toLocalDate()
+                            .atStartOfDay()
+                            .atOffset(ZoneOffset.UTC);
+                    endDate = startDate.plusDays(1).minusSeconds(1);
+                    break;
+
+                case Constants.YESTERDAY:
+                    startDate = now.minusDays(1)
+                            .toLocalDate()
+                            .atStartOfDay()
+                            .atOffset(ZoneOffset.UTC);
+                    endDate = startDate.plusDays(1).minusSeconds(1);
+                    break;
+
+                case Constants.THIS_WEEK:
+                    startDate = now.minusDays(7)
+                            .toLocalDate()
+                            .atStartOfDay()
+                            .atOffset(ZoneOffset.UTC);
+                    endDate = now;
+                    break;
+
+                case Constants.THIS_MONTH:
+                    startDate = now.minusDays(30)
+                            .toLocalDate()
+                            .atStartOfDay()
+                            .atOffset(ZoneOffset.UTC);
+                    endDate = now;
+                    break;
+
+                default:
+                    return url;
+            }
+
+        } else {
+            Map<String, Date> customRegistrationDate =
+                    filterRequest.getCustomRegistrationDate();
+            if (Objects.isNull(customRegistrationDate)
+                    || Objects.isNull(customRegistrationDate.get(Constants.START_DATE))
+                    || Objects.isNull(customRegistrationDate.get(Constants.END_DATE))) {
+                return url;
+            }
+
+            startDate = customRegistrationDate.get(Constants.START_DATE)
+                    .toInstant()
+                    .atOffset(ZoneOffset.UTC);
+            endDate = customRegistrationDate.get(Constants.END_DATE)
+                    .toInstant()
+                    .atOffset(ZoneOffset.UTC);
+        }
+
+        url = StringUtil.concatString(url,
+                Constants.SUBJECT_PATIENT_ENROLLMENT_AT,
+                "ge" + startDate.toLocalDate());
+        url = StringUtil.concatString(url,
+                Constants.SUBJECT_PATIENT_ENROLLMENT_AT,
+                "le" + endDate.toLocalDate());
+        return url;
+    }
+
+    private String appendHealthConditionFilter(String url, PatientFilterRequestDTO filterRequest) {
+        if (Objects.isNull(filterRequest) || Objects.isNull(filterRequest.getHealthCondition())) {
+            return url;
+        }
+        String healthCondition = filterRequest.getHealthCondition().toLowerCase();
+        switch (healthCondition) {
+            case Constants.DIABETES_LOWERCASE:
+                url = StringUtil.concatString(url, Constants.HAS_CONDITION_SUBJECT_IDENTIFIER,
+                        FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.DIABETES);
+                break;
+            case Constants.HYPERTENSION_LOWERCASE:
+                url = StringUtil.concatString(url, Constants.HAS_CONDITION_SUBJECT_IDENTIFIER,
+                        FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.HYPERTENSION);
+                break;
+            case Constants.BOTH_LOWERCASE:
+                url = StringUtil.concatString(url, Constants.HAS_CONDITION_SUBJECT_IDENTIFIER,
+                        FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.DIABETES);
+
+                url = StringUtil.concatString(url, Constants.HAS_CONDITION_SUBJECT_IDENTIFIER,
+                        FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.HYPERTENSION);
+                break;
+            default:
+                break;
         }
         return url;
     }
@@ -446,6 +563,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setPatientId(patientDTO.getPatientId());
             patientDetailsDTO.setName(patientDTO.getName());
             patientDetailsDTO.setBirthDate(patientDTO.getBirthDate());
+            patientDetailsDTO.setAge(patientDTO.getAge().intValue());
             patientDetailsDTO.setPhoneNumber(patientDTO.getPhoneNumber());
             patientDetailsDTO.setPhoneNumberCategory(patientDTO.getPhoneNumberCategory());
             patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
@@ -453,6 +571,8 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(patientDTO.getIsPregnant());
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
+            patientDetailsDTO.setSubVillageId(householdMemberDTO.getSubVillageId() != null ?
+                    String.valueOf(householdMemberDTO.getSubVillageId()) : null);
             patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
             requestDTO.setPatientReference(patientDTO.getId());
             requestDTO.setType(null);
@@ -718,6 +838,200 @@ public class PatientServiceImpl implements PatientService {
                 String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, id));
     }
 
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Boolean validateIdentifier(String identifierSystem, String identifierValue) {
+        if (Objects.isNull(identifierSystem) || identifierSystem.trim().isEmpty()
+                || Objects.isNull(identifierValue) || identifierValue.trim().isEmpty()) {
+            return Boolean.FALSE;
+        }
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_IDENTIFIER_COUNT_ONE,
+            StringUtil.concatString(FhirIdentifierConstants.BASE_URL, identifierSystem), identifierValue));
+        return Objects.nonNull(bundle) && Objects.nonNull(bundle.getTotal()) && bundle.getTotal() > 0;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData) {
+        if (!isValidDuplicateNudgeRequest(bioData)) {
+            throw new DataNotAcceptableException(1018);
+        }
+        String fullName = bioData.getFullName();
+        String phoneNumber = StringUtils.trimToEmpty(bioData.getPhoneNumber());
+        String nationalId = StringUtils.trimToEmpty(bioData.getNationalId());
+
+        Bundle mergedBundle = new Bundle();
+        if (StringUtils.isNotBlank(phoneNumber)) {
+            Bundle phoneBundle = restApiUtil.getBatchRequest(
+                    String.format(Constants.GET_RELATED_PERSON_BY_PHONE_COUNT, phoneNumber));
+            mergeRelatedPersons(phoneBundle, mergedBundle);
+        }
+        if (StringUtils.isNotBlank(nationalId)) {
+            Bundle nationalIdBundle = restApiUtil.getBatchRequest(String.format(
+                    Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
+                    FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, nationalId));
+            mergeRelatedPersons(nationalIdBundle, mergedBundle);
+        }
+        if (mergedBundle.getEntry().isEmpty()) {
+            return null;
+        }
+        return mergedBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(resource -> ResourceType.RelatedPerson.equals(resource.getResourceType()))
+                .map(RelatedPerson.class::cast)
+                .filter(relatedPerson -> isMatchingDuplicate(relatedPerson, fullName, phoneNumber, nationalId))
+                .findFirst()
+                .map(relatedPerson -> searchPersonDetailsConverter.convertToPatientDetails(
+                        relatedPerson,
+                        new PatientDetailsDTO()))
+                .orElse(null);
+    }
+
+    /**
+     * Validates if the duplicate nudge request is valid.
+     *
+     * @param bioData bioData
+     * @return true if the duplicate nudge request is valid, otherwise false
+     */
+    private boolean isValidDuplicateNudgeRequest(BioDataDTO bioData) {
+        return Objects.nonNull(bioData)
+                && StringUtils.isNotBlank(bioData.getFullName())
+                && (StringUtils.isNotBlank(bioData.getPhoneNumber()) || StringUtils.isNotBlank(bioData.getNationalId()));
+    }
+
+    /**
+     * Gets the full name of the patient.
+     *
+     * @param firstName first name
+     * @param lastName last name
+     * @return full name
+     */
+    private String getFullName(String firstName, String lastName) {
+        return StringUtil.concatString(StringUtils.trimToEmpty(firstName), Constants.EMPTY_SPACE,
+                StringUtils.trimToEmpty(lastName)).trim();
+    }
+
+    /**
+     * Merges the related persons from the source bundle to the target bundle.
+     *
+     * @param sourceBundle source bundle
+     * @param targetBundle target bundle
+     */
+    private void mergeRelatedPersons(Bundle sourceBundle, Bundle targetBundle) {
+        if (Objects.isNull(sourceBundle) || Objects.isNull(sourceBundle.getEntry()) || sourceBundle.getEntry().isEmpty()) {
+            return;
+        }
+        Set<String> existingIds = targetBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Objects::nonNull)
+                .map(Resource::getIdElement)
+                .filter(Objects::nonNull)
+                .map(idElement -> idElement.getIdPart())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        sourceBundle.getEntry().stream()
+                .filter(entry -> Objects.nonNull(entry.getResource()))
+                .filter(entry -> ResourceType.RelatedPerson.equals(entry.getResource().getResourceType()))
+                .filter(entry -> Objects.nonNull(entry.getResource().getIdElement()))
+                .filter(entry -> StringUtils.isNotBlank(entry.getResource().getIdElement().getIdPart()))
+                .filter(entry -> existingIds.add(entry.getResource().getIdElement().getIdPart()))
+                .forEach(targetBundle::addEntry);
+    }
+
+    /**
+     * Checks if the related person matches the duplicate nudge criteria.
+     *
+     * @param relatedPerson related person
+     * @param fullName full name
+     * @param phoneNumber phone number
+     * @param nationalId national id
+     * @return true if the related person matches the duplicate nudge criteria, otherwise false
+     */
+    private boolean isMatchingDuplicate(RelatedPerson relatedPerson, String fullName, String phoneNumber, String nationalId) {
+        if (!Boolean.TRUE.equals(relatedPerson.getActive())) {
+            return false;
+        }
+        if (isNonRegisteredRelatedPerson(relatedPerson)) {
+            return false;
+        }
+        String relatedPersonName = extractRelatedPersonName(relatedPerson);
+        if (!StringUtils.equalsIgnoreCase(StringUtils.normalizeSpace(relatedPersonName), StringUtils.normalizeSpace(fullName))) {
+            return false;
+        }
+        boolean phoneMatch = StringUtils.isNotBlank(phoneNumber) && relatedPerson.getTelecom().stream()
+                .filter(telecom -> Objects.nonNull(telecom.getValue()))
+                .anyMatch(telecom -> StringUtils.equals(StringUtils.trim(telecom.getValue()), phoneNumber));
+        boolean nationalIdMatch = StringUtils.isNotBlank(nationalId) && relatedPerson.getIdentifier().stream()
+                .filter(identifier -> Objects.nonNull(identifier.getSystem()) && Objects.nonNull(identifier.getValue()))
+                .anyMatch(identifier -> isNationalIdSystem(identifier.getSystem())
+                        && StringUtils.equals(StringUtils.trim(identifier.getValue()), nationalId));
+        return phoneMatch || nationalIdMatch;
+    }
+
+    /**
+     * Extracts the related person name.
+     *
+     * @param relatedPerson related person
+     * @return related person name
+     */
+    private String extractRelatedPersonName(RelatedPerson relatedPerson) {
+        if (!relatedPerson.getName().isEmpty()) {
+            if (StringUtils.isNotBlank(relatedPerson.getName().getFirst().getText())) {
+                return relatedPerson.getName().getFirst().getText();
+            }
+            String givenName = relatedPerson.getName().getFirst().getGiven().isEmpty()
+                    ? Constants.EMPTY_STRING
+                    : relatedPerson.getName().getFirst().getGiven().getFirst().getValue();
+            return StringUtil.concatString(givenName, Constants.EMPTY_SPACE, relatedPerson.getName().getFirst().getFamily()).trim();
+        }
+        return Constants.EMPTY_STRING;
+    }
+
+    /**
+     * Checks if the system is a national id system.
+     *
+     * @param system system
+     * @return true if the system is a national id system, otherwise false
+     */
+    private boolean isNationalIdSystem(String system) {
+        return StringUtils.equals(system, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID);
+    }
+
+    /**
+     * Duplicate nudge is only for members who are not yet registered.
+     * If {@code patient-registered} identifier is absent, treat as not registered (same as value false).
+     * Value {@code true} means already registered and must not count as a duplicate for this flow.
+     */
+    private boolean isNonRegisteredRelatedPerson(RelatedPerson relatedPerson) {
+        Optional<String> registeredValue = relatedPerson.getIdentifier().stream()
+                .filter(identifier -> Objects.nonNull(identifier.getSystem()) && isPatientRegisteredSystem(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(Objects::nonNull)
+                .findFirst();
+        if (registeredValue.isEmpty()) {
+            return true;
+        }
+        return !StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(registeredValue.get()), Constants.STRING_TRUE);
+    }
+
+    /**
+     * Checks if the system is a patient registered system.
+     *
+     * @param system system
+     * @return true if the system is a patient registered system, otherwise false
+     */
+    private boolean isPatientRegisteredSystem(String system) {
+        return StringUtils.equals(system, FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)
+                || StringUtils.equals(system, Constants.SP_PATIENT_REGISTERED)
+                || StringUtils.endsWith(system, StringUtil.concatString(Constants.FORWARD_SLASH, Constants.SP_PATIENT_REGISTERED));
+    }
+
     /**
      * Get Patient details by Identifier patientId
      *
@@ -740,7 +1054,7 @@ public class PatientServiceImpl implements PatientService {
     public Map<String, Object> searchPatient(PatientRequestDTO patientRequestDTO) {
         Bundle groupValue = new Bundle();
         List<String> villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
-                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+                StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
         String villageUrl = String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, villageIdentifiers));
         if (CommonUtil.isAllAlphabetic(patientRequestDTO.getSearchText())) {
             String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, patientRequestDTO.getSearchText());
@@ -3766,6 +4080,20 @@ public class PatientServiceImpl implements PatientService {
             url = url.concat(Constants.INCLUDE_APPOINTMENT_PATIENT);
             url = url.concat(Constants.SORT_MEDICAL_REVIEW_DATE);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsRedRisk())) {
+            url = url.concat(Constants.SORT_RED_RISK);
+        }
+        return url;
+    }
+
+    /**
+     * Adds patient sorting parameters to the given URL based on the provided PatientRequestDTO.
+     *
+     * @param url               the URL to which sorting parameters will be added
+     * @param patientRequestDTO the PatientRequestDTO containing sorting parameters
+     * @return the updated URL with sorting parameters applied
+     */
+    private String addPatientSortInURL(String url, PatientRequestDTO patientRequestDTO) {
+        if (patientRequestDTO.getPatientSort().isCVDRisk()) {
             url = url.concat(Constants.SORT_RED_RISK);
         }
         return url;

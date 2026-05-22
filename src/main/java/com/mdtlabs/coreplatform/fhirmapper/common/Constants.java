@@ -825,6 +825,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_MEDICAL_DISPENSE_ENCOUNTER_BY_PATIENT = "MedicationDispense?subject=%s" +
             "&_sort=-whenhandedover&_include=MedicationDispense:context&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
+    public static final String GET_PATIENT_BY_IDENTIFIER_COUNT_ONE = "Patient?identifier=%s|%s&_count=1";
+    public static final String GET_RELATED_PERSON_BY_PHONE_COUNT = "RelatedPerson?phone-search=%s&active=true&_count=50";
+    public static final String GET_RELATED_PERSON_BY_IDENTIFIER_COUNT = "RelatedPerson?identifier=%s|%s&active=true&_count=50";
     public static final String GET_ACTIVE_STATUS_SERVICE_REQUEST = "ServiceRequest?performer=%s&status=%s&_count=0&identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_LATEST_EMTCT_ENCOUNTER = StringUtil.concatString("Encounter?identifier=",
@@ -1073,6 +1076,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SP_NEXT_BP_ASSESSMENT_DATE = "next-bp-assessment-date";
     public static final String SP_NEXT_MEDICAL_REVIEW_DATE = "next-medical-review-date";
     public static final String SP_NATIONAL_ID = "national-id";
+    public static final String SP_PATIENT_REGISTERED = "patient-registered";
     public static final String SP_VIRTUAL_ID = "virtual-id";
     public static final String SP_NAME_NATIONAL_ID = "name-national-id-search";
     public static final String SP_NATIONAL_ID_VIRTUAL_ID_PHONE = "national-id-virtual-id-phone-search";
@@ -1143,6 +1147,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String WAIST_CIRCUMFERENCE = "waistCircumference";
     public static final String IS_SMOKER = "isSmoker";
 
+    public static final String HAS_CONDITION_SUBJECT_IDENTIFIER = "&subject:Patient._has:Condition:subject:identifier=";
+
+    public static final String SUBJECT_PATIENT_ENROLLMENT_AT = "&subject:Patient.enrollment-at=";
+
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_HBA1C_CHECK, "hba1c");
@@ -1183,6 +1191,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String KNOWN_PATIENT = "Known Patient";
     public static final String DIABETES = "Diabetes";
     public static final String HYPERTENSION = "Hypertension";
+    public static final String DIABETES_LOWERCASE = "diabetes";
+    public static final String HYPERTENSION_LOWERCASE = "hypertension";
+    public static final String BOTH_LOWERCASE = "both";
     public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes,Substance Disorder,Mental Health Status";
 
 
@@ -1436,6 +1447,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEDICATION_FREQUENCY_BP = "medicationFrequencyBp";
     public static final String MEDICATION_FREQUENCY_BG = "medicationFrequencyBg";
     public static final String REFER_PLACE = "referPlace";
+    public static final String STRING_TRUE = "true";
 
     private Constants() {
 

@@ -5,9 +5,6 @@ import java.util.Map;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 
-import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-
 /**
  * <p>
  *   This FHIR constants used for fhir mapping purpose
@@ -126,7 +123,9 @@ public class FhirConstants {
 
     public static final String TEMPERATURE = "Temperature";
     public static final String CONFIRMED = "confirmed";
+    public static final String UNCONFIRMED = "unconfirmed";
     public static final String ACTIVE = "active";
+    public static final String INACTIVE = "inactive";
 
     public static final String HTN_CONDITION = "htn";
     public static final String DBM_CONDITION = "dbm";
@@ -150,4 +149,8 @@ public class FhirConstants {
 
     // patient status
     public static final String PATIENT_STATUS = "patient-status";
+
+    public static final String YES = "Yes";
+    public static final String NO = "No";
+    public static final String REFUTED = "refuted";
 }

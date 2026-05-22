@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
@@ -116,6 +117,33 @@ class PatientControllerTest {
         //then
         patientDetailsDTO = patientController.searchPatient(requestDTO);
         Assertions.assertNotNull(patientDetailsDTO);
+    }
+
+    @Test
+    void validateIdentifier() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setIdentityType("http://mdtlabs.com/patient-qr-code");
+        requestDTO.setIdentityValue("QR-123");
+        when(patientService.validateIdentifier(requestDTO.getIdentityType(), requestDTO.getIdentityValue()))
+                .thenReturn(Boolean.TRUE);
+
+        Boolean response = patientController.validateIdentifier(requestDTO);
+        Assertions.assertTrue(response);
+    }
+
+    @Test
+    void validateDuplicateNudge() {
+        RequestDTO requestDTO = new RequestDTO();
+        BioDataDTO bioDataDTO = new BioDataDTO();
+        bioDataDTO.setFirstName("Tetrra");
+        bioDataDTO.setPhoneNumber("01349434694");
+        requestDTO.setBioData(bioDataDTO);
+        PatientDetailsDTO  patientDetailsDTO = new PatientDetailsDTO();
+        patientDetailsDTO.setName("Tetrra");
+        when(patientService.validateDuplicateNudge(requestDTO.getBioData())).thenReturn(patientDetailsDTO);
+
+        PatientDetailsDTO response = patientController.validateDuplicateNudge(requestDTO);
+        Assertions.assertNotNull(response);
     }
 
     @Test

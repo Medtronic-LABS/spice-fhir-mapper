@@ -1,8 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.constants;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
  * <p>
  *   This meta code constants class contains keys to
@@ -259,5 +256,9 @@ public class MetaCodeConstants {
     public static final String EYE_TEST_OUTCOME = "eyeTestOutcome";
     public static final String TYPE_OF_FRAME_KEY = "typeOfFrame";
 
+    public static final String HEART_ATTACK = "heartAttack";
+    public static final String KIDNEY_DISEASE = "kidneyDisease";
+    public static final String STROKE = "stroke";
+    public static final String COPD = "copd";
 
 }

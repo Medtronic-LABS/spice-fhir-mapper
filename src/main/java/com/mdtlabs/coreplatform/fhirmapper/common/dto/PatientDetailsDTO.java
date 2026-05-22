@@ -37,6 +37,8 @@ public class PatientDetailsDTO {
 
     private String villageId;
 
+    private String subVillageId;
+
     private String landmark;
 
     private String phoneNumber;

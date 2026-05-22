@@ -146,6 +146,8 @@ public class RequestDTO {
 
     private List<String> types;
 
+    private BioDataDTO bioData;
+
     public RequestDTO() {
     }
 

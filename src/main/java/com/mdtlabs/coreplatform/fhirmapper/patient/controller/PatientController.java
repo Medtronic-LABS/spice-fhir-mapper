@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
@@ -146,8 +145,32 @@ public class PatientController {
      */
     @PostMapping("/search")
     public Map<String, Object> searchPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
-        return Objects.isNull(patientRequestDTO.getFilter()) ? patientService.searchPatient(patientRequestDTO) :
+        return Objects.isNull(patientRequestDTO.getFilter()) && Objects.isNull(patientRequestDTO.getPatientFilter()) ?
+                patientService.searchPatient(patientRequestDTO) :
                 patientService.getPatientList(patientRequestDTO);
+    }
+
+
+    /**
+     * Validates whether patient exists by generic identifier key and value.
+     *
+     * @param requestDTO request containing identityType (key/system) and identityValue
+     * @return true if identifier exists
+     */
+    @PostMapping("/validate-identifier")
+    public Boolean validateIdentifier(@RequestBody RequestDTO requestDTO) {
+        return patientService.validateIdentifier(requestDTO.getIdentityType(), requestDTO.getIdentityValue());
+    }
+
+    /**
+     * Validates duplicate patient for nudge flow using bio data.
+     *
+     * @param requestDTO request containing bioData
+     * @return {@link PatientDetailsDTO} when duplicate exists
+     */
+    @PostMapping("/validate-duplicate-nudge")
+    public PatientDetailsDTO validateDuplicateNudge(@RequestBody RequestDTO requestDTO) {
+        return patientService.validateDuplicateNudge(requestDTO.getBioData());
     }
 
     /**

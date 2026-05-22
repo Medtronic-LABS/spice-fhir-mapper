@@ -20,6 +20,8 @@ public class BioDataDTO {
 
     private String firstName;
 
+    private String fullName;
+
     private String middleName;
 
     private String lastName;
@@ -53,6 +55,8 @@ public class BioDataDTO {
     private String otherInsurance;
 
     private DataDTO village;
+
+    private DataDTO subVillage;
 
     private Boolean isFromPatientUpdate;
 
@@ -97,7 +101,7 @@ public class BioDataDTO {
     }
 
     public void setFirstName(String firstName) {
-        this.firstName = firstName.toUpperCase();
+        this.firstName = Objects.nonNull(firstName) ? firstName.toUpperCase() : null;
     }
 
     public void setMiddleName(String middleName) {
@@ -105,7 +109,7 @@ public class BioDataDTO {
     }
 
     public void setLastName(String lastName) {
-        this.lastName = lastName.toUpperCase();
+        this.lastName = Objects.nonNull(lastName) ? lastName.toUpperCase() : null;
     }
 }
 

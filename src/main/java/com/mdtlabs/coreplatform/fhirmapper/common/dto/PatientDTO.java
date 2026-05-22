@@ -29,9 +29,11 @@ public class PatientDTO {
 
     private String gender;
 
-    private String village;
+    private String subVillage;
 
     private String villageId;
+
+    private String subVillageId;
 
     private String phoneNumber;
 
@@ -77,4 +79,9 @@ public class PatientDTO {
 
     private String tbConfirmationStatus;
 
+    private Boolean isConfirmDiagnosis;
+
+    private String healthFacilityId;
+
+    private String chiefdomId;
 }

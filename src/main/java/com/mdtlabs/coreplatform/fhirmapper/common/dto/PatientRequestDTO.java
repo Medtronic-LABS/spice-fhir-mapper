@@ -59,4 +59,8 @@ public class PatientRequestDTO {
     private boolean isReferredReasonsRequired;
 
     private String searchType;
+
+    private PatientFilterRequestDTO patientFilter;
+
+    private PatientSortRequestDTO patientSort;
 }

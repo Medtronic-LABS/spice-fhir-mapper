@@ -25,6 +25,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -245,6 +246,7 @@ public class PatientConverter {
      */
     public void mapPatient(Patient patient, RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(patient.getIdentifier(), request, mapType);
+        if (Objects.nonNull(request.getBioData())) {
         patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
                 request.getBioData().getMiddleName(),
                 request.getBioData().getLastName(),
@@ -263,35 +265,41 @@ public class PatientConverter {
             patient.addAddress(new Address().setUse(Address.AddressUse.TEMP)
                     .setText(request.getBioData().getLandmark()));
         }
+            patient.setTelecom(List.of(createContactPoint(request.getBioData().getPhoneNumber(),
+                    request.getBioData().getPhoneNumberCategory())));
+
+            Extension educationextension = patient.getExtensionByUrl(Constants.EXTENSION_EDUCATION_URL);
+            Extension occupationExtension = patient.getExtensionByUrl(Constants.EXTENSION_OCCUPATION_URL);
+            if (Objects.isNull(educationextension)) {
+                educationextension = new Extension();
+                educationextension.setUrl(Constants.EXTENSION_EDUCATION_URL);
+                educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
+                patient.addExtension(educationextension);
+            } else {
+                educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
+            }
+            if (Objects.isNull(occupationExtension)) {
+                occupationExtension = new Extension();
+                occupationExtension.setUrl(Constants.EXTENSION_OCCUPATION_URL);
+                occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
+                patient.addExtension(occupationExtension);
+            } else {
+                occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
+            }
+        }
         if (!Objects.isNull(request.getBioMetrics())) {
-            patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender().toLowerCase()));
-            patient.setBirthDate(request.getBioMetrics().getDateOfBirth());
+            if (Objects.nonNull(request.getBioMetrics().getGender())) {
+                patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender().toLowerCase()));
+            }
+            if (Objects.nonNull(request.getBioMetrics().getDateOfBirth())) {
+                patient.setBirthDate(request.getBioMetrics().getDateOfBirth());
+            }
         }
         patient.setActive(true);
-        patient.setTelecom(List.of(createContactPoint(request.getBioData().getPhoneNumber(),
-                request.getBioData().getPhoneNumberCategory())));
         if (!StringUtils.isEmpty(request.getQrCode())) {
             patient.addPhoto(commonConverter.createAttachment(request.getQrCode()));
         }
-        Extension educationextension = patient.getExtensionByUrl(Constants.EXTENSION_EDUCATION_URL);
         Extension enrollmentAtExtension = patient.getExtensionByUrl(Constants.EXTENSION_ENROLLMENT_URL);
-        Extension occupationExtension = patient.getExtensionByUrl(Constants.EXTENSION_OCCUPATION_URL);
-        if (Objects.isNull(educationextension)) {
-            educationextension = new Extension();
-            educationextension.setUrl(Constants.EXTENSION_EDUCATION_URL);
-            educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
-            patient.addExtension(educationextension);
-        } else {
-            educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
-        }
-        if (Objects.isNull(occupationExtension)) {
-            occupationExtension = new Extension();
-            occupationExtension.setUrl(Constants.EXTENSION_OCCUPATION_URL);
-            occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
-            patient.addExtension(occupationExtension);
-        } else {
-            occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
-        }
         if (Objects.isNull(enrollmentAtExtension)) {
             enrollmentAtExtension = new Extension();
             enrollmentAtExtension.setUrl(Constants.EXTENSION_ENROLLMENT_URL);
@@ -317,6 +325,7 @@ public class PatientConverter {
      */
     private void updateIdentifiers(List<Identifier> identifiers, EnrollmentRequestDTO request, String mapType) {
         Map<String, Identifier> identifierMap = new HashMap<>();
+        if (Objects.nonNull(request.getBioData())) {
         identifiers.forEach(identifier -> identifierMap.put(identifier.getSystem(), identifier));
         if (!StringUtils.isEmpty(request.getBioData().getIdentityType())) {
             if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
@@ -327,23 +336,51 @@ public class PatientConverter {
                         .setValue(request.getBioData().getIdentityType())));
             }
         }
-        if (!StringUtils.isEmpty(request.getBioData().getIdentityValue())) {
+        if (!StringUtils.isEmpty(request.getBioData().getNationalId())) {
             if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
                 identifierMap.get(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID).setValue(
-                        request.getBioData().getIdentityValue());
+                        request.getBioData().getNationalId());
             } else {
                 identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
-                        .setValue(request.getBioData().getIdentityValue())));
+                        .setValue(request.getBioData().getNationalId())));
             }
         }
         if (!Objects.isNull(request.getBioData().getVillage()) && !Objects.isNull(
                 request.getBioData().getVillage().getId())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(
+            if (identifierMap.containsKey(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.UNION_SYSTEM_URL).setValue(
                         request.getBioData().getVillage().getId().toString());
             } else {
-                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
                         .setValue(request.getBioData().getVillage().getId().toString())));
+            }
+        }
+        if (!Objects.isNull(request.getBioData().getSubVillage()) && !Objects.isNull(
+                request.getBioData().getSubVillage().getId())) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(
+                        request.getBioData().getSubVillage().getId().toString());
+            } else {
+                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                        .setValue(request.getBioData().getSubVillage().getId().toString())));
+            }
+        }
+            if (Objects.nonNull(request.getBioData().getProgram())) {
+                if (identifierMap.containsKey(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)) {
+                    identifierMap.get(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL).setValue(
+                            String.valueOf(request.getBioData().getProgram().getId()));
+                } else {
+                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)
+                            .setValue(String.valueOf(request.getBioData().getProgram().getId()))));
+                }
+            }
+        }
+        if (Objects.nonNull(request.getQrCode())) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL).setValue(request.getQrCode());
+            } else {
+                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)
+                        .setValue(request.getQrCode()));
             }
         }
         if (Objects.nonNull(request.getVirtualId())) {
@@ -359,6 +396,12 @@ public class PatientConverter {
         } else {
             identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                     .setValue(Constants.ENROLLED));
+        }
+        if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)) {
+            identifierMap.get(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue(Constants.STRING_TRUE);
+        } else {
+            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)
+                    .setValue(Constants.STRING_TRUE));
         }
         if (!identifierMap.containsKey(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)) {
             identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
@@ -388,15 +431,6 @@ public class PatientConverter {
                         .setValue(request.getHealthFacilityFhirId()));
             }
         }
-        if (Objects.nonNull(request.getBioData().getProgram())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL).setValue(
-                        String.valueOf(request.getBioData().getProgram().getId()));
-            } else {
-                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)
-                        .setValue(String.valueOf(request.getBioData().getProgram().getId()))));
-            }
-        }
     }
     /**
      * Creates Contact point where patients telecom details added.
@@ -420,13 +454,14 @@ public class PatientConverter {
      */
     public void mapRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(relatedPerson.getIdentifier(), request, mapType);
+        relatedPerson.setActive(true);
+        if (Objects.nonNull(request.getBioData())) {
         relatedPerson.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
                 request.getBioData().getMiddleName(), request.getBioData().getLastName(), request.getBioData().getInitial())));
         if (!Objects.isNull(request.getBioMetrics())) {
             relatedPerson.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender().toLowerCase()));
             relatedPerson.setBirthDate(request.getBioMetrics().getDateOfBirth());  // if age given data should be calculated.
         }
-        relatedPerson.setActive(true);
         relatedPerson.setTelecom(new ArrayList<>());
         relatedPerson.addTelecom(createContactPoint(request.getBioData().getPhoneNumber(),
                 request.getBioData().getPhoneNumberCategory()));
@@ -444,6 +479,7 @@ public class PatientConverter {
                     address.setText(request.getBioData().getLandmark());
                 }
             });
+        }
         }
     }
 
@@ -488,13 +524,17 @@ public class PatientConverter {
                     patient.getName().getFirst().getGiven().getLast().asStringValue()));
         }
         List<StringType> givenNames = patient.getName().getFirst().getGiven();
-        if (givenNames.size() > Constants.TWO) {
-            enrollmentResponseDTO.setLastName(givenNames.get(Constants.TWO).getValue());
-            enrollmentResponseDTO.setMiddleName(givenNames.get(Constants.ONE).getValue());
+        if (!givenNames.isEmpty()) {
+            if (givenNames.size() > Constants.TWO) {
+                enrollmentResponseDTO.setLastName(givenNames.get(Constants.TWO).getValue());
+                enrollmentResponseDTO.setMiddleName(givenNames.get(Constants.ONE).getValue());
+            } else {
+                enrollmentResponseDTO.setLastName(givenNames.get(Constants.ONE).getValue());
+            }
+            enrollmentResponseDTO.setFirstName(givenNames.getFirst().getValue());
         } else {
-            enrollmentResponseDTO.setLastName(givenNames.get(Constants.ONE).getValue());
+            enrollmentResponseDTO.setName(patient.getName().getFirst().getText());
         }
-        enrollmentResponseDTO.setFirstName(givenNames.getFirst().getValue());
         enrollmentResponseDTO.setIsActive(patient.getActive());
         if (Objects.nonNull(patient.getId())) {
             enrollmentResponseDTO.setId(patient.getIdPart());
@@ -517,14 +557,16 @@ public class PatientConverter {
                     enrollmentResponseDTO.setIdentityValue(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
                     enrollmentResponseDTO.setProgramId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
                     enrollmentResponseDTO.setVillageId(identifier.getValue());
                 }
             });
         }
         Extension educationExtension = patient.getExtensionByUrl(Constants.EXTENSION_EDUCATION_URL);
-        CodeableConcept codeableConcept = (CodeableConcept) educationExtension.getValue();
-        enrollmentResponseDTO.setLevelOfEducation(codeableConcept.getText());
+        if (Objects.nonNull(educationExtension)) {
+            CodeableConcept codeableConcept = (CodeableConcept) educationExtension.getValue();
+            enrollmentResponseDTO.setLevelOfEducation(codeableConcept.getText());
+        }
         if (Objects.nonNull(patient.getAddress())
                 && !patient.getAddress().isEmpty()
                 && Objects.nonNull(patient.getAddress().getFirst())

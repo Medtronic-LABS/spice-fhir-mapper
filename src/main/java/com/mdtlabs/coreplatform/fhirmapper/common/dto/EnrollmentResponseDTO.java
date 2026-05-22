@@ -28,6 +28,8 @@ public class EnrollmentResponseDTO {
 
     private String facilityName;
 
+    private Double bmi;
+
     private Date dateOfBirth;
 
     private String id;
@@ -60,4 +62,7 @@ public class EnrollmentResponseDTO {
 
     private AssessmentTreatmentPlanDTO treatmentPlanResponse;
 
+    private NcdPatientStatus patientDiagnosisStatus;
+
+    private PatientHealthHistoryDTO patientHealthHistory;
 }

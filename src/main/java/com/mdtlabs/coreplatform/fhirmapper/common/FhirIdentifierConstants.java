@@ -65,6 +65,7 @@ public class FhirIdentifierConstants {
     public static final String EXTENSION_SCHEDULED_DATE = StringUtil.concatString(BASE_URL, "scheduled-date");
     public static final String DEVICE_REQUEST_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "device-request-type");
     public static final String PROCEDURE_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "procedure-type");
+    public static final String PATIENT_QR_CODE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-qr-code");
 
     //Extension URL
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");
@@ -104,6 +105,9 @@ public class FhirIdentifierConstants {
     public static final String NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "ncd",
             "-medicalreview-status");
     public static final String IDENTITY_TYPE_NATIONAL_ID =  StringUtil.concatString(BASE_URL, "national-id");
+    /** RelatedPerson: "false" or absent = not yet registered; "true" = already registered. */
+    public static final String PATIENT_REGISTERED_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-registered");
+    public static final String PATIENT_HEALTH_HISTORY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-health-history");
     public static final String MENTAL_HEALTH_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mental-health");
     public static final String HIV_SYSTEM_URL = StringUtil.concatString(BASE_URL, "hiv");
     public static final String PATIENT_REFERRAL_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "is-patient",

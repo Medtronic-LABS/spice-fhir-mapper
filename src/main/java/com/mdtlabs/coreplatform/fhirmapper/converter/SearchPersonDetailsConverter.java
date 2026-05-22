@@ -660,11 +660,8 @@ public class SearchPersonDetailsConverter {
                 && Objects.nonNull(relatedPerson.getName().getFirst())
                 && Objects.nonNull(relatedPerson.getName().getFirst().getGiven())
                 && !relatedPerson.getName().getFirst().getGiven().isEmpty()
-                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven().getFirst())
-                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven().getLast())) {
-            patientDTO.setName(StringUtil.concatString(relatedPerson.getName().getFirst().getGiven().getFirst().asStringValue(),
-                    Constants.EMPTY_SPACE,
-                    relatedPerson.getName().getFirst().getGiven().getLast().asStringValue()));
+                && Objects.nonNull(relatedPerson.getName().getFirst().getGiven().getFirst())) {
+                patientDTO.setName(relatedPerson.getName().getFirst().getGiven().getFirst().asStringValue());
         }
         patientDTO.setIsActive(relatedPerson.getActive());
         if (Objects.nonNull(relatedPerson.getId())) {
@@ -690,8 +687,10 @@ public class SearchPersonDetailsConverter {
                     patientDTO.setIsReferred(Constants.YES.equals(identifier.getValue()));
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
                     patientDTO.setProgramId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
                     patientDTO.setVillageId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
+                    patientDTO.setSubVillageId(identifier.getValue());
                 }  else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
                         && !Constants.NA.equals(identifier.getValue())) {
                     patientDTO.setRiskLevel(identifier.getValue());

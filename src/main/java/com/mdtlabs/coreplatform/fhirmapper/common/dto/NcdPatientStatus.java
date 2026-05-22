@@ -25,4 +25,9 @@ public class NcdPatientStatus {
     private String diabetesControlledType;
 
 	private String diabetesDiagnosis;
+
+    private Boolean isHtnDiagnosis;
+
+    private Boolean isDiabetesDiagnosis;
+
 }

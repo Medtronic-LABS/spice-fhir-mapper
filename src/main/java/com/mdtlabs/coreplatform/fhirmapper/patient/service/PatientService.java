@@ -22,6 +22,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
@@ -512,6 +513,23 @@ public interface PatientService {
      * @return               the updated FHIR Bundle with resources reflecting that contact tracing is now enabled
      */
     Bundle enableContactTracing(String householdId, String memberId, Bundle bundle, ProvenanceDTO provenanceDTO);
+
+    /**
+     * Validates whether a patient exists for the given identifier system and value.
+     *
+     * @param identifierSystem identifier system URL/key
+     * @param identifierValue identifier value
+     * @return true if a patient exists, otherwise false
+     */
+    Boolean validateIdentifier(String identifierSystem, String identifierValue);
+
+    /**
+     * Validate duplicate patient nudge based on name and contact/identifier fields.
+     *
+     * @param bioData request bio data
+     * @return {@link PatientDetailsDTO} if duplicate exists, otherwise null
+     */
+    PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData);
 
     /**
      * Gets member assessment history for all members in the given villages.

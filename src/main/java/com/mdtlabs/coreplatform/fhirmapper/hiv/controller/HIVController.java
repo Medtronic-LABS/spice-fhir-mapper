@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;

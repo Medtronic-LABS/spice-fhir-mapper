@@ -25,7 +25,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -287,6 +286,21 @@ public class PatientConverter {
                 occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
             }
         }
+
+        patient.setActive(true);
+        setBioMetricAndEnrollmentDetails(patient, request);
+        patient.setLink(List.of(
+                new Patient.PatientLinkComponent().setOther(
+                        new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                                Constants.FORWARD_SLASH,
+                                request.getMemberReference())))));
+        patient.setManagingOrganization(
+                new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                        Constants.FORWARD_SLASH,
+                        request.getHealthFacilityFhirId())));
+    }
+
+    private void setBioMetricAndEnrollmentDetails(Patient patient, EnrollmentRequestDTO request) {
         if (!Objects.isNull(request.getBioMetrics())) {
             if (Objects.nonNull(request.getBioMetrics().getGender())) {
                 patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender().toLowerCase()));
@@ -295,7 +309,6 @@ public class PatientConverter {
                 patient.setBirthDate(request.getBioMetrics().getDateOfBirth());
             }
         }
-        patient.setActive(true);
         if (!StringUtils.isEmpty(request.getQrCode())) {
             patient.addPhoto(commonConverter.createAttachment(request.getQrCode()));
         }
@@ -306,15 +319,6 @@ public class PatientConverter {
             enrollmentAtExtension.setValue(new DateTimeType(request.getDateOfEnrollment()));
             patient.addExtension(enrollmentAtExtension);
         }
-        patient.setLink(List.of(
-                new Patient.PatientLinkComponent().setOther(
-                        new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                                Constants.FORWARD_SLASH,
-                                request.getMemberReference())))));
-        patient.setManagingOrganization(
-                new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                        Constants.FORWARD_SLASH,
-                        request.getHealthFacilityFhirId())));
     }
 
     /**

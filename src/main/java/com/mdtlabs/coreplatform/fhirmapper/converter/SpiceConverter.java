@@ -8,7 +8,6 @@ import java.util.Optional;
 
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Identifier;
@@ -16,7 +15,6 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.StringType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
@@ -34,7 +32,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 /**
  * <p>
@@ -256,9 +253,8 @@ public class SpiceConverter {
                 glucoseLogDTO.setHba1c(component.getValueQuantity().getValue().doubleValue());
                 glucoseLogDTO.setHba1cUnit(component.getValueQuantity().getUnit());
             }
-            case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY -> {
-                glucoseLogDTO.setIsBeforeDiabetesDiagnosis(Constants.YES.equals(component.getValueCodeableConcept().getText()) ? true : false);
-            }
+            case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY ->
+                    glucoseLogDTO.setIsBeforeDiabetesDiagnosis(Constants.YES.equals(component.getValueCodeableConcept().getText()));
             default -> Logger.logInfo(component.getCode().getText());
         }
         return diabetesDTO;
@@ -337,7 +333,7 @@ public class SpiceConverter {
                         bpLogDTO.setCvdRiskScoreDisplay(component.getValueStringType().getValue());
                 case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_PRESSURE_BEFORE ->
                         bpLogDTO.setIsBeforeHtnDiagnosis(
-                                Constants.YES.equals(component.getValueCodeableConcept().getText()) ? true : false);
+                                Constants.YES.equals(component.getValueCodeableConcept().getText()));
 
                 default -> Logger.logInfo(codeText);
             }

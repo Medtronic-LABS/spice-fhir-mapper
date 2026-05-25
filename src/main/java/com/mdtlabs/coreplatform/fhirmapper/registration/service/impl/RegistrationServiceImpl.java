@@ -11,7 +11,6 @@ import javax.sql.DataSource;
 
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.CarePlan;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
@@ -48,7 +47,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentTreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
@@ -60,7 +58,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseD
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanFrequencyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -70,7 +67,6 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
-import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationService;
 
 /**
@@ -92,7 +88,6 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final OrganizationRepository organizationRepository;
     private final DataSource dataSource;
     private AdminServiceApiInterface adminServiceApiInterface;
-    private PatientTreatmentPlanService patientTreatmentPlanService;
     private final PatientStatusConverter  patientStatusConverter;
     private final ConditionConverter conditionConverter;
 
@@ -108,7 +103,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                                    VitalSignsConverter vitalSignsConverter, PatientConverter patientConverter,
                                    OrganizationRepository organizationRepository, DataSource dataSource,
                                    AdminServiceApiInterface adminServiceApiInterface,
-                                   PatientTreatmentPlanService patientTreatmentPlanService, PatientStatusConverter patientStatusConverter, ConditionConverter conditionConverter) {
+                                   PatientStatusConverter patientStatusConverter, ConditionConverter conditionConverter) {
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
         this.commonConverter = commonConverter;
@@ -118,7 +113,6 @@ public class RegistrationServiceImpl implements RegistrationService {
         this.organizationRepository = organizationRepository;
         this.dataSource = dataSource;
         this.adminServiceApiInterface = adminServiceApiInterface;
-        this.patientTreatmentPlanService = patientTreatmentPlanService;
         this.patientStatusConverter = patientStatusConverter;
         this.conditionConverter = conditionConverter;
     }
@@ -249,14 +243,14 @@ public class RegistrationServiceImpl implements RegistrationService {
         if (Objects.nonNull(patientStatus)) {
             PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
             NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
-            if (patientStatus.getIsDiabetesDiagnosis()) {
+            if (Boolean.TRUE.equals(patientStatus.getIsDiabetesDiagnosis())) {
                 ncdPatientStatus.setDiabetesStatus(patientStatus.getDiabetesStatus());
                 ncdPatientStatus.setDiabetesDiagnosis(patientStatus.getDiabetesDiagnosis());
             } else {
                 ncdPatientStatus.setDiabetesStatus(Constants.NA);
                 ncdPatientStatus.setDiabetesDiagnosis(Constants.DIABETES);
             }
-            if (patientStatus.getIsHtnDiagnosis()) {
+            if (Boolean.TRUE.equals(patientStatus.getIsHtnDiagnosis())) {
                 ncdPatientStatus.setHypertensionStatus(patientStatus.getHypertensionStatus());
             } else {
                 ncdPatientStatus.setHypertensionStatus(Constants.NA);
@@ -696,15 +690,6 @@ public class RegistrationServiceImpl implements RegistrationService {
         response.setPatientDiagnosisStatus(request.getPatientDiagnosisStatus());
         response.setPatientHealthHistory(request.getPatientHealthHistory());
         response.setBmi(request.getBioMetrics().getBmi());
-        CarePlan carePlan = null;
-
-        if (Objects.nonNull(carePlan)) {
-            if (carePlan.hasIntent() && Objects.equals(CarePlan.CarePlanIntent.PLAN, carePlan.getIntent())) {
-                response.setTreatmentPlanResponse(mapAssessmentTreatmentPlan(carePlan));
-            } else if (carePlan.hasMeta() && Objects.nonNull(carePlan.getMeta().getVersionId()) && Constants.ONE < Integer.parseInt(carePlan.getMeta().getVersionId())) {
-                response.setTreatmentPlanResponse(mapAssessmentTreatmentPlan(carePlan));
-            }
-        }
         return response;
     }
 
@@ -782,58 +767,5 @@ public class RegistrationServiceImpl implements RegistrationService {
             response = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
         }
         return Objects.nonNull(response);
-    }
-
-    /**
-     * <p>
-     * Sets the AssessmentTreatmentPlanDTO from the care plan.
-     * </p>
-     *
-     * @param carePlan The care plan of the given patient ID is given
-     * @return The AssessmentTreatmentPlanDTO is constructed and returned
-     */
-    private AssessmentTreatmentPlanDTO mapAssessmentTreatmentPlan(CarePlan carePlan) {
-        AssessmentTreatmentPlanDTO treatmentPlanDTO = new AssessmentTreatmentPlanDTO();
-        treatmentPlanDTO.setCarePlanId(carePlan.getIdPart());
-        for (CarePlan.CarePlanActivityComponent carePlanActivityComponent : carePlan.getActivity()) {
-            CarePlan.CarePlanActivityDetailComponent detailComponent = carePlanActivityComponent.getDetail();
-            TreatmentPlanFrequencyDTO treatmentPlanFrequencyDTO = new TreatmentPlanFrequencyDTO();
-
-            switch (detailComponent.getCode().getText()) {
-                case Constants.FREQUENCY_BP_CHECK:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.BP_CHECK_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    treatmentPlanDTO.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
-                    break;
-
-                case Constants.FREQUENCY_BG_CHECK:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.BG_CHECK_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    treatmentPlanDTO.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
-                    break;
-
-                case Constants.FREQUENCY_MEDICAL_REVIEW:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.MEDICAL_REVIEW_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    treatmentPlanDTO.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
-                    break;
-
-                case Constants.FREQUENCY_HBA1C_CHECK:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.HBA1C_CHECK_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    treatmentPlanDTO.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
-                    break;
-
-                case Constants.FREQUENCY_CHO_CHECK:
-                    treatmentPlanFrequencyDTO.setLabel(Constants.CHO_CHECK_FREQUENCY);
-                    treatmentPlanFrequencyDTO.setValue(detailComponent.getDescription());
-                    treatmentPlanDTO.getTreatmentPlan().add(treatmentPlanFrequencyDTO);
-                    break;
-
-                default:
-                    break;
-            }
-        }
-        return treatmentPlanDTO;
     }
 }

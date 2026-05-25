@@ -918,6 +918,10 @@ public class FhirAssessmentMapper {
         String encounterIdPart = encounterId.contains(Constants.FORWARD_SLASH)
                 ? encounterId.substring(encounterId.lastIndexOf(Constants.FORWARD_SLASH) + 1)
                 : encounterId;
+        addExtension(bundle, encounterIdPart, extensionUrl, extensionValue);
+    }
+
+    private static void addExtension(Bundle bundle, String encounterIdPart, String extensionUrl, String extensionValue) {
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             Resource resource = entry.getResource();
             if (resource instanceof Encounter encounter) {

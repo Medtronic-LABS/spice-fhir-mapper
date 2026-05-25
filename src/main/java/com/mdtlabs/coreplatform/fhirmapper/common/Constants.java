@@ -1146,6 +1146,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String IS_ALCOHOLIC = "isAlcoholic";
     public static final String WAIST_CIRCUMFERENCE = "waistCircumference";
     public static final String IS_SMOKER = "isSmoker";
+    public static final String DIABETES_LOWERCASE = "diabetes";
 
     public static final String HAS_CONDITION_SUBJECT_IDENTIFIER = "&subject:Patient._has:Condition:subject:identifier=";
 
@@ -1155,7 +1156,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_HBA1C_CHECK, "hba1c");
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_MEDICAL_REVIEW, "medicalreview");
-        FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BG_CHECK, "diabetes");
+        FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BG_CHECK, DIABETES_LOWERCASE);
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_CHO_CHECK, "prenancyanc");
 
 
@@ -1191,7 +1192,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String KNOWN_PATIENT = "Known Patient";
     public static final String DIABETES = "Diabetes";
     public static final String HYPERTENSION = "Hypertension";
-    public static final String DIABETES_LOWERCASE = "diabetes";
     public static final String HYPERTENSION_LOWERCASE = "hypertension";
     public static final String BOTH_LOWERCASE = "both";
     public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes,Substance Disorder,Mental Health Status";

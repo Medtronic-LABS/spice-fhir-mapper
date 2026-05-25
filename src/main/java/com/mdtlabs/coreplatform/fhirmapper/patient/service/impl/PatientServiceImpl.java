@@ -29,6 +29,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.apache.commons.lang3.StringUtils;
+import org.hl7.fhir.instance.model.api.IIdType;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.BooleanType;
 import org.hl7.fhir.r4.model.Bundle;
@@ -58,7 +59,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
@@ -211,27 +211,8 @@ public class PatientServiceImpl implements PatientService {
     public Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO) {
         Bundle bundle = new Bundle();
         Map<String, Object> responseMap = new HashMap<>();
-        String url = String.format(Constants.PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
-                patientRequestDTO.getSkip(), Constants.MEDICAL_REVIEW);
-        List<String> villageIdentifiers;
-        if (Objects.nonNull(patientRequestDTO.getPatientFilter()) && Objects.nonNull(patientRequestDTO.getPatientFilter()
-                .getVillageId())) {
-            patientRequestDTO.setVillageIds(List.of(patientRequestDTO.getPatientFilter().getVillageId().toString()));
-            villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
-                    StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
-            url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
-            if (Objects.nonNull(patientRequestDTO.getPatientFilter().getSubVillageId())) {
-                String subVillageIdentifier = StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
-                        Constants.VERTICAL_BAR, String.valueOf(patientRequestDTO.getPatientFilter().getSubVillageId()));
-                url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER,
-                        subVillageIdentifier));
-            }
-
-        } else {
-            villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
-                    StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
-            url = StringUtil.concatString(url, String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
-        }
+        List<String> villageIdentifiers = buildVillageIdentifiers(patientRequestDTO);
+        String url = buildBasePatientUrl(patientRequestDTO, villageIdentifiers);
         List<String> excludedServiceRequestList = new ArrayList<>();
         if (!Objects.isNull(patientRequestDTO.getReferencePatientId())) {
             excludedServiceRequestList = getServiceRequestByPatientId(patientRequestDTO.getReferencePatientId(), null,  null, false, null, false)
@@ -288,6 +269,34 @@ public class PatientServiceImpl implements PatientService {
         responseMap.put(Constants.PATIENT_LIST, patientList);
         responseMap.put(Constants.REFERENCE_PATIENT_ID, patientList.isEmpty() ? null : patientList.getLast().getId());
         return responseMap;
+    }
+
+    private List<String> buildVillageIdentifiers(PatientRequestDTO request) {
+        if (Objects.nonNull(request.getPatientFilter())
+                && Objects.nonNull(request.getPatientFilter().getVillageId())) {
+            request.setVillageIds(List.of(request.getPatientFilter().getVillageId().toString()));
+        }
+        return request.getVillageIds().stream()
+                .map(village -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, village)).toList();
+    }
+
+    private String buildBasePatientUrl(PatientRequestDTO request, List<String> villageIdentifiers) {
+        String url = String.format(Constants.PATIENT_LIST_PARAMS, request.getLimit(), request.getSkip(),
+                Constants.MEDICAL_REVIEW);
+        url = StringUtil.concatString(url,
+                String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
+
+        if (Objects.nonNull(request.getPatientFilter())
+                && Objects.nonNull(request.getPatientFilter().getSubVillageId())) {
+            String subVillageIdentifier =
+                    StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                            String.valueOf(request.getPatientFilter().getSubVillageId()));
+
+            url = StringUtil.concatString(url,
+                    String.format(Constants.PATIENT_SUBJECT_IDENTIFIER, subVillageIdentifier));
+        }
+        return url;
     }
 
     /**
@@ -905,18 +914,6 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Gets the full name of the patient.
-     *
-     * @param firstName first name
-     * @param lastName last name
-     * @return full name
-     */
-    private String getFullName(String firstName, String lastName) {
-        return StringUtil.concatString(StringUtils.trimToEmpty(firstName), Constants.EMPTY_SPACE,
-                StringUtils.trimToEmpty(lastName)).trim();
-    }
-
-    /**
      * Merges the related persons from the source bundle to the target bundle.
      *
      * @param sourceBundle source bundle
@@ -931,7 +928,7 @@ public class PatientServiceImpl implements PatientService {
                 .filter(Objects::nonNull)
                 .map(Resource::getIdElement)
                 .filter(Objects::nonNull)
-                .map(idElement -> idElement.getIdPart())
+                .map(IIdType::getIdPart)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
@@ -4080,20 +4077,6 @@ public class PatientServiceImpl implements PatientService {
             url = url.concat(Constants.INCLUDE_APPOINTMENT_PATIENT);
             url = url.concat(Constants.SORT_MEDICAL_REVIEW_DATE);
         } else if (Boolean.TRUE.equals(patientRequestDTO.getSort().getIsRedRisk())) {
-            url = url.concat(Constants.SORT_RED_RISK);
-        }
-        return url;
-    }
-
-    /**
-     * Adds patient sorting parameters to the given URL based on the provided PatientRequestDTO.
-     *
-     * @param url               the URL to which sorting parameters will be added
-     * @param patientRequestDTO the PatientRequestDTO containing sorting parameters
-     * @return the updated URL with sorting parameters applied
-     */
-    private String addPatientSortInURL(String url, PatientRequestDTO patientRequestDTO) {
-        if (patientRequestDTO.getPatientSort().isCVDRisk()) {
             url = url.concat(Constants.SORT_RED_RISK);
         }
         return url;

@@ -86,12 +86,11 @@ public class SearchPersonDetailsConverter {
             patientDetailsDTO.setCvdRiskLevel(bpLogDTO.getCvdRiskLevel());
             patientDetailsDTO.setCvdRiskScoreDisplay(bpLogDTO.getCvdRiskScoreDisplay());
             patientDetailsDTO.setIsHtnDiagnosis(bpLogDTO.getIsBeforeHtnDiagnosis());
-            if (Objects.nonNull(bpLogDTO.getAvgSystolic())
-                    && Objects.nonNull(bpLogDTO.getAvgDiastolic())) {
+            if (bpLogDTO.getAvgSystolic() != 0.0d && bpLogDTO.getAvgDiastolic() != 0.0d) {
                 patientDetailsDTO.setAvgSystolic(bpLogDTO.getAvgSystolic());
                 patientDetailsDTO.setAvgDiastolic(bpLogDTO.getAvgDiastolic());
-                String avgBloodPressure = ((int) bpLogDTO.getAvgSystolic())
-                        + Constants.FORWARD_SLASH + ((int) bpLogDTO.getAvgDiastolic());
+                String avgBloodPressure = (int) bpLogDTO.getAvgSystolic()
+                        + Constants.FORWARD_SLASH + (int) bpLogDTO.getAvgDiastolic();
                 patientDetailsDTO.setAvgBloodPressure(avgBloodPressure);
             }
         }

@@ -699,6 +699,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CHILDHOOD_VISIT_NUMBER = "childhoodVisitNumber";
     public static final String NEONATE_DEATH_RECORDED_BY_PHU = "isNeonateDeathRecordedByPHU";
     public static final String COMPLIANCE = "compliance";
+    public static final String HAS_SYMPTOMS = "hasSymptoms";
+    public static final String NCD_SYMPTOMS_MEDICATION = "ncdSymptomsMedication";
+    public static final String NCD_REFERRAL_FACILITY_TYPE = "ncdReferralFacilityType";
+    public static final String DIAGNOSED_BP = "diagnosedBP";
+    public static final String DIAGNOSED_BP_MEDICATION = "diagnosedBPMedication";
+    public static final String DIAGNOSED_GLUCOSE = "diagnosedGlucose";
+    public static final String DIAGNOSED_GLUCOSE_MEDICATION = "diagnosedGlucoseMedication";
     public static final String CVD_RISK_LEVEL = "cvdRiskLevel";
     public static final String CVD_RISK_SCORE = "cvdRiskScore";
     public static final String EYE_CARE_VITALS = "eyeCareVitals";
@@ -712,7 +719,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             PATIENT_TYPE,TB_PRESUMPTIVE_NO, SP_CVD_RISK, WHO_CLINICAL_STAGE, CONFIRM_DIAGNOSIS, GESTATIONAL_IN_WEEKS,
             ART_CODE, HIV_FLOW_TYPE, HIV_POPULATION_TYPE, EMTCT_VISIT_STATUS, MATERNAL_OUTCOME, MARITAL_STATUS, PREGNANCY_BREAST_FEED_STATUS,
             GRAVIDA, PARITY, NUMBER_OF_LIVING_CHILDREN, PREVIOUS_PREGNANCY_COMPLICATIONS, PREGNANT_WOMAN_EXISTING_ILLNESS, PREGNANT_WOMAN_ON_TREATMENT,
-            HIGH_RISK_PREGNANT_WOMAN, GAPS_IN_ANC, TYPE_OF_ABORTION, COMPLIANCE, CVD_RISK_LEVEL);
+            HIGH_RISK_PREGNANT_WOMAN, GAPS_IN_ANC, TYPE_OF_ABORTION, COMPLIANCE, CVD_RISK_LEVEL, HAS_SYMPTOMS,
+            NCD_SYMPTOMS_MEDICATION, NCD_REFERRAL_FACILITY_TYPE, DIAGNOSED_BP, DIAGNOSED_BP_MEDICATION, DIAGNOSED_GLUCOSE,
+            DIAGNOSED_GLUCOSE_MEDICATION);
     public static final List<String> OPPORTUNISTIC_INFECTION_LIST = List.of(TB_PREVENTIVE_TREATMENT, COTRIMOXAZOLE,
             TB_TREATMENT, CRYPTOCOCCAL_MENINGITIS);
     public static final List<String> ENTRY_POINT_LIST = List.of(HIV_ENTRY_POINT, EMTCT_HIV_ENTRY_POINT);

@@ -12,6 +12,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.constants;
  */
 public class MetaCodeConstants {
     public static final String LAST_MEAL_TIME_KEY = "timeOfLastMeal";
+    public static final String HBA1C_DATE_TIME_KEY = "hba1cDateTime";
     public static final String DIASTOLIC_BLOOD_PRESSURE = "Diastolic Blood Pressure";
     public static final String SYSTOLIC_BLOOD_PRESSURE = "Systolic Blood Pressure";
     public static final String DIASTOLIC_BLOOD_PRESSURE_KEY = "diastolicBloodPressure";

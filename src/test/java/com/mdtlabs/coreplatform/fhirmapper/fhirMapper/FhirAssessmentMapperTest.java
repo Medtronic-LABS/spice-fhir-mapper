@@ -72,8 +72,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.Code;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -390,7 +393,80 @@ class FhirAssessmentMapperTest {
         bpLogDTO.setAvgPulse(70);
         observationDTO.setBpLog(bpLogDTO);
         fhirAssessmentMapper.createValueObservation(observationDTO, new Bundle());
+
+        observationDTO.setType(Constants.BG);
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        glucoseLogDTO.setGlucose(7.5);
+        glucoseLogDTO.setGlucoseUnit("mmol/L");
+        glucoseLogDTO.setGlucoseDateTime(new Date());
+        glucoseLogDTO.setHba1c(6.2);
+        glucoseLogDTO.setHba1cUnit("%");
+        glucoseLogDTO.setHba1cDateTime(new Date());
+        glucoseLogDTO.setGlucoseType(FhirConstants.FBS);
+        glucoseLogDTO.setLastMealTime(new Date());
+        glucoseLogDTO.setIsBeforeDiabetesDiagnosis(true);
+        observationDTO.setGlucoseLog(glucoseLogDTO);
+        when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
+        fhirAssessmentMapper.createValueObservation(observationDTO, new Bundle());
+
         TestDataProvider.cleanUp();
+    }
+
+    @Test
+    void setBgValues_mapsGlucoseHba1cAndHba1cDateTime() {
+        ObservationDTO observationDTO = new ObservationDTO();
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        Date hba1cDate = new Date();
+        glucoseLogDTO.setGlucose(8.0);
+        glucoseLogDTO.setGlucoseUnit("mmol/L");
+        glucoseLogDTO.setHba1c(6.5);
+        glucoseLogDTO.setHba1cUnit("%");
+        glucoseLogDTO.setHba1cDateTime(hba1cDate);
+        glucoseLogDTO.setGlucoseType(FhirConstants.FBS);
+        observationDTO.setGlucoseLog(glucoseLogDTO);
+
+        Observation observation = new Observation();
+        when(fhirUtils.setCodes(anyString())).thenAnswer(invocation -> {
+            CodeableConcept codeableConcept = new CodeableConcept();
+            codeableConcept.setText(invocation.getArgument(0));
+            return codeableConcept;
+        });
+
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setBgValues", observationDTO, observation);
+
+        assertEquals(8.0, observation.getValueQuantity().getValue().doubleValue());
+        assertEquals("mmol/L", observation.getValueQuantity().getUnit());
+        assertTrue(observation.getComponent().size() >= 2);
+        assertTrue(observation.getComponent().stream()
+                .anyMatch(c -> c.getValue() instanceof DateTimeType));
+    }
+
+    @Test
+    void setBpValues_mapsIntegerBpLogDetails() {
+        ObservationDTO observationDTO = new ObservationDTO();
+        com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO bpLogDTO =
+                new com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO();
+        com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO details =
+                new com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDetailsDTO();
+        details.setSystolic(125);
+        details.setDiastolic(82);
+        details.setPulse(70);
+        bpLogDTO.setBpLogDetails(List.of(details));
+        bpLogDTO.setIsBeforeHtnDiagnosis(false);
+        observationDTO.setBpLog(bpLogDTO);
+
+        Observation observation = new Observation();
+        when(fhirUtils.setCodes(anyString())).thenAnswer(invocation -> {
+            CodeableConcept codeableConcept = new CodeableConcept();
+            codeableConcept.setText(invocation.getArgument(0));
+            return codeableConcept;
+        });
+
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setBpValues", observationDTO, observation);
+
+        assertTrue(observation.getComponent().size() >= 3);
+        assertTrue(observation.getComponent().stream()
+                .anyMatch(c -> (MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + " 1").equals(c.getCode().getText())));
     }
 
     @Test

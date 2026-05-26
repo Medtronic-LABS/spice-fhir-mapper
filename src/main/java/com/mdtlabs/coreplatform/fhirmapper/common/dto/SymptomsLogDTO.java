@@ -19,4 +19,7 @@ public class SymptomsLogDTO {
     private String hasSymptoms;
 
     private String compliance;
-}  
+
+    /** Whether the patient is on medication for NCD symptoms (mobile string, e.g. Yes/No). */
+    private String ncdSymptomsMedication;
+}

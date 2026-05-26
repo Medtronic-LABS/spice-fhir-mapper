@@ -2,13 +2,16 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
@@ -20,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
@@ -130,6 +134,32 @@ class SpiceConverterTest {
         //Assertions
         Assertions.assertEquals(observation.getComponent().size(),
                 glucoseLogDTO.getDiabetes().size() + 1);
+    }
+
+    @Test
+    void setGlucoseLogDTO_mapsHba1cDateTimeAndHba1c() {
+        Date hba1cDate = new Date();
+        Observation observation = new Observation();
+        observation.getValueQuantity().setValue(7.5).setUnit("mmol/L");
+        observation.setEffective(new DateTimeType(new Date()));
+
+        Observation.ObservationComponentComponent hba1c = new Observation.ObservationComponentComponent();
+        hba1c.getCode().setText(MetaCodeConstants.HBA1c);
+        hba1c.setValue(new Quantity().setValue(6.2).setUnit("%"));
+        observation.addComponent(hba1c);
+
+        Observation.ObservationComponentComponent hba1cDateTime = new Observation.ObservationComponentComponent();
+        hba1cDateTime.getCode().setText(MetaCodeConstants.HBA1C_DATE_TIME_KEY);
+        hba1cDateTime.setValue(new DateTimeType(hba1cDate));
+        observation.addComponent(hba1cDateTime);
+
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        spiceConverter.setGlucoseLogDTO(observation, glucoseLogDTO);
+
+        Assertions.assertEquals(6.2, glucoseLogDTO.getHba1c());
+        Assertions.assertEquals("%", glucoseLogDTO.getHba1cUnit());
+        Assertions.assertEquals(hba1cDate.getTime(), glucoseLogDTO.getHba1cDateTime().getTime());
+        Assertions.assertEquals(7.5, glucoseLogDTO.getGlucoseValue());
     }
 
     @Test

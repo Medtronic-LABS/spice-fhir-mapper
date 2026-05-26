@@ -1852,14 +1852,14 @@ public class TestDataProvider {
                 "avgBloodPressure": "199/99",
                 "bpLogDetails": [
                     {
-                        "systolic": "199",
-                        "diastolic": "99",
-                        "pulse": "55"
+                        "systolic": 199,
+                        "diastolic": 99,
+                        "pulse": 55
                     },
                     {
-                        "systolic": "199",
-                        "diastolic": "99",
-                        "pulse": "55"
+                        "systolic": 199,
+                        "diastolic": 99,
+                        "pulse": 55
                     }
                 ]
             }

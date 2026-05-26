@@ -253,8 +253,11 @@ public class SpiceConverter {
                 glucoseLogDTO.setHba1c(component.getValueQuantity().getValue().doubleValue());
                 glucoseLogDTO.setHba1cUnit(component.getValueQuantity().getUnit());
             }
-            case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY ->
-                    glucoseLogDTO.setIsBeforeDiabetesDiagnosis(Constants.YES.equals(component.getValueCodeableConcept().getText()));
+            case MetaCodeConstants.HBA1C_DATE_TIME_KEY ->
+                    glucoseLogDTO.setHba1cDateTime(component.getValueDateTimeType().getValue());
+            case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY -> {
+                glucoseLogDTO.setIsBeforeDiabetesDiagnosis(Constants.YES.equals(component.getValueCodeableConcept().getText()));
+            }
             default -> Logger.logInfo(component.getCode().getText());
         }
         return diabetesDTO;
@@ -361,7 +364,9 @@ public class SpiceConverter {
      *
      */
     private void setSystolic(BpLogDetailsDTO bpLogDetailsDTO, Quantity quantity) {
-        bpLogDetailsDTO.setSystolic(quantity.getValue().toString());
+        if (Objects.nonNull(quantity) && Objects.nonNull(quantity.getValue())) {
+            bpLogDetailsDTO.setSystolic(quantity.getValue().intValue());
+        }
     }
 
     /**
@@ -374,7 +379,9 @@ public class SpiceConverter {
      *
      */
     private void setDiastolic(BpLogDetailsDTO bpLogDetailsDTO, Quantity quantity) {
-        bpLogDetailsDTO.setDiastolic(quantity.getValue().toString());
+        if (Objects.nonNull(quantity) && Objects.nonNull(quantity.getValue())) {
+            bpLogDetailsDTO.setDiastolic(quantity.getValue().intValue());
+        }
     }
 
     /**
@@ -387,7 +394,9 @@ public class SpiceConverter {
      *
      */
     private void setPulse(BpLogDetailsDTO bpLogDetailsDTO, Quantity quantity) {
-        bpLogDetailsDTO.setPulse(quantity.getValue().toString());
+        if (Objects.nonNull(quantity) && Objects.nonNull(quantity.getValue())) {
+            bpLogDetailsDTO.setPulse(quantity.getValue().intValue());
+        }
     }
 
     /**

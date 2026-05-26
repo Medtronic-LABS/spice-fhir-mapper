@@ -69,6 +69,7 @@ public class BloodGlucoseConverter {
         }
         glucoseLogObservation.setValue(glucoseQuantity);
         setHba1cComponent(glucoseLogDTO, glucoseLogObservation);
+        setHba1cDateTimeComponent(glucoseLogDTO, glucoseLogObservation);
         setGlucoseTypeObservation(glucoseLogDTO, glucoseLogObservation);
         if (Objects.nonNull(glucoseLogDTO.getGlucoseDateTime())) {
             effectiveDateTime = new DateTimeType(glucoseLogDTO.getGlucoseDateTime());
@@ -129,6 +130,16 @@ public class BloodGlucoseConverter {
             hba1cValue.setUnit(glucoseLogDTO.getHba1cUnit());
             hba1cObservation.setValue(hba1cValue);
             observation.addComponent(hba1cObservation);
+        }
+    }
+
+    private void setHba1cDateTimeComponent(GlucoseLogDTO glucoseLogDTO, Observation observation) {
+        if (Objects.nonNull(glucoseLogDTO.getHba1cDateTime())) {
+            Observation.ObservationComponentComponent hba1cDateTimeComponent =
+                    new Observation.ObservationComponentComponent();
+            hba1cDateTimeComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.HBA1C_DATE_TIME_KEY));
+            hba1cDateTimeComponent.setValue(new DateTimeType(glucoseLogDTO.getHba1cDateTime()));
+            observation.addComponent(hba1cDateTimeComponent);
         }
     }
 
@@ -226,6 +237,8 @@ public class BloodGlucoseConverter {
                 glucoseLogDTO.setHba1c(Double.parseDouble(
                         observationComponent.getValueQuantity().getValue().toString()));
             }
+            case MetaCodeConstants.HBA1C_DATE_TIME_KEY ->
+                    glucoseLogDTO.setHba1cDateTime(observationComponent.getValueDateTimeType().getValue());
             case MetaCodeConstants.LAST_MEAL_TIME_KEY ->
                     glucoseLogDTO.setLastMealTime(observationComponent.getValueDateTimeType().getValue());
             case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY ->

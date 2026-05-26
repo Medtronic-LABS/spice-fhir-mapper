@@ -54,7 +54,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BiometricDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CoughDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiarrhoeaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -88,6 +91,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
+import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.impl.PatientServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
@@ -149,6 +153,9 @@ public class AssessmentServiceImplTest {
 
     @Mock
     private MedicalReviewPregnancyANCService medicalReviewANCService;
+
+    @Mock
+    private TbMedicalReviewService tbMedicalReviewService;
 
     @Mock
     private Bundle mockBundle;
@@ -1742,6 +1749,204 @@ public class AssessmentServiceImplTest {
                 eq(Constants.PNC_COMPONENT_PNC_GAPS), any(List.class));
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void createCommunityNCD_withFullOptionalVitals() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        Bundle bundle = new Bundle();
+        NCDDTO ncdDTO = buildCommunityNcdWithOptionalVitals();
+        stubCommunityNcdVitalMocks();
 
+        ReflectionTestUtils.invokeMethod(assessmentService, "createCommunityNCD", ncdDTO, assessmentDTO, bundle);
+
+        verify(fhirAssessmentMapper).createBGVitalObservation(any(), any(), eq(Constants.BG), any(GlucoseLogDTO.class),
+                nullable(String.class));
+        verify(fhirAssessmentMapper).createVitalObservation(any(), any(), eq(Constants.DIAGNOSED_GLUCOSE),
+                eq("yes"), nullable(String.class));
+        verify(fhirAssessmentMapper).createVitalObservation(any(), any(), eq(Constants.HAS_SYMPTOMS),
+                eq("true"), nullable(String.class));
+        verify(fhirAssessmentMapper).createVitalObservation(any(), any(), eq(Constants.CVD_RISK_LEVEL),
+                eq("high"), nullable(String.class));
+        verify(fhirAssessmentMapper).createVitalObservation(any(), any(), eq(Constants.CVD_RISK_SCORE),
+                eq(12), nullable(String.class));
+        verify(fhirAssessmentMapper).createVitalObservation(any(), any(), eq(Constants.NCD_REFERRAL_FACILITY_TYPE),
+                eq("phc"), nullable(String.class));
+        verify(patientService, times(1)).createBMIObservation(any(ObservationDTO.class), eq(bundle));
+        verify(fhirAssessmentMapper).addObservationToBundle(any(Observation.class), eq(bundle), any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void createCommunityNCD_bmiFromFetchedWeight_whenHeightOnly() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.getEncounter().setMemberId("member-1");
+        Bundle bundle = new Bundle();
+        BpLogDTO bpLog = new BpLogDTO();
+        bpLog.setHeight(170.0);
+        bpLog.setIsRegularSmoker(Boolean.TRUE);
+        NCDDTO ncdDTO = new NCDDTO();
+        ncdDTO.setBpLog(bpLog);
+        ncdDTO.setSymptomsLog(new SymptomsLogDTO());
+        Map<String, Double> weightResponse = new HashMap<>();
+        weightResponse.put(Constants.WEIGHT, 70.0);
+        when(medicalReviewANCService.getPatientWeight(any(RequestDTO.class))).thenReturn(weightResponse);
+        stubCommunityNcdVitalMocks();
+
+        ReflectionTestUtils.invokeMethod(assessmentService, "createCommunityNCD", ncdDTO, assessmentDTO, bundle);
+
+        ArgumentCaptor<Double> bmiCaptor = ArgumentCaptor.forClass(Double.class);
+        verify(fhirAssessmentMapper, times(2)).createVitalObservation(any(), any(), eq(Constants.BMI),
+                bmiCaptor.capture(), nullable(String.class));
+        Assertions.assertEquals(24.22, bmiCaptor.getAllValues().get(1), 0.01);
+        verify(patientService, times(1)).createBMIObservation(any(ObservationDTO.class), eq(bundle));
+        verify(tbMedicalReviewService, never()).getPatientHeight(any());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void createCommunityNCD_bmiFromFetchedHeight_whenWeightOnly() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.getEncounter().setMemberId("member-1");
+        Bundle bundle = new Bundle();
+        BpLogDTO bpLog = new BpLogDTO();
+        bpLog.setWeight(70.0);
+        bpLog.setIsRegularSmoker(Boolean.FALSE);
+        NCDDTO ncdDTO = new NCDDTO();
+        ncdDTO.setBpLog(bpLog);
+        ncdDTO.setSymptomsLog(new SymptomsLogDTO());
+        Map<String, Double> heightResponse = new HashMap<>();
+        heightResponse.put(Constants.HEIGHT, 170.0);
+        when(tbMedicalReviewService.getPatientHeight(any(RequestDTO.class))).thenReturn(heightResponse);
+        stubCommunityNcdVitalMocks();
+
+        ReflectionTestUtils.invokeMethod(assessmentService, "createCommunityNCD", ncdDTO, assessmentDTO, bundle);
+
+        verify(tbMedicalReviewService).getPatientHeight(any(RequestDTO.class));
+        ArgumentCaptor<Double> bmiCaptor = ArgumentCaptor.forClass(Double.class);
+        verify(fhirAssessmentMapper, times(2)).createVitalObservation(any(), any(), eq(Constants.BMI),
+                bmiCaptor.capture(), nullable(String.class));
+        Assertions.assertEquals(24.22, bmiCaptor.getAllValues().get(1), 0.01);
+        verify(patientService, times(1)).createBMIObservation(any(ObservationDTO.class), eq(bundle));
+        verify(medicalReviewANCService, never()).getPatientWeight(any());
+    }
+
+    @Test
+    void normalizeNcdForCommunity_copiesBiometricToBpLog() {
+        NCDDTO ncd = new NCDDTO();
+        BiometricDTO biometric = new BiometricDTO();
+        biometric.setHeight(165.0);
+        biometric.setWeight(60.0);
+        biometric.setBmi(22.0);
+        ncd.setBiometric(biometric);
+
+        ReflectionTestUtils.invokeMethod(assessmentService, "normalizeNcdForCommunity", ncd);
+
+        Assertions.assertNotNull(ncd.getBpLog());
+        Assertions.assertEquals(165.0, ncd.getBpLog().getHeight());
+        Assertions.assertEquals(60.0, ncd.getBpLog().getWeight());
+        Assertions.assertEquals(22.0, ncd.getBpLog().getBmi());
+        Assertions.assertNotNull(ncd.getSymptomsLog());
+    }
+
+    @Test
+    void normalizeNcdForCommunity_nullNcd_doesNothing() {
+        Assertions.assertDoesNotThrow(() ->
+                ReflectionTestUtils.invokeMethod(assessmentService, "normalizeNcdForCommunity", new Object[]{null}));
+    }
+
+    @Test
+    void hasNcdNestedEyeCarePayload_detectsReferPlaceAndGlassFields() {
+        EyeCareDTO withRefer = new EyeCareDTO();
+        withRefer.setReferPlace("clinic");
+        Boolean hasRefer = ReflectionTestUtils.invokeMethod(assessmentService, "hasNcdNestedEyeCarePayload",
+                withRefer);
+        Assertions.assertTrue(hasRefer);
+
+        EyeCareDTO withFrame = new EyeCareDTO();
+        withFrame.setTypeOfFrame("metal");
+        Boolean hasFrame = ReflectionTestUtils.invokeMethod(assessmentService, "hasNcdNestedEyeCarePayload",
+                withFrame);
+        Assertions.assertTrue(hasFrame);
+
+        EyeCareDTO empty = new EyeCareDTO();
+        Boolean hasEmpty = ReflectionTestUtils.invokeMethod(assessmentService, "hasNcdNestedEyeCarePayload", empty);
+        Assertions.assertFalse(hasEmpty);
+    }
+
+    @Test
+    void createAssessmentWithNcd_communityPath_createsSignsWhenNcdSymptomsPresent() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.NCD);
+        AssessmentDetailsDTO details = new AssessmentDetailsDTO();
+        NCDDTO ncdDTO = buildCommunityNcdWithOptionalVitals();
+        ncdDTO.getSymptomsLog().setNcdSymptoms(List.of("blurryVision"));
+        details.setNcd(ncdDTO);
+        assessmentDTO.setAssessmentDetails(details);
+
+        stubCommonCommunityAssessmentMocks();
+        stubCommunityNcdVitalMocks();
+        Observation signsObservation = new Observation();
+        when(fhirAssessmentMapper.createSignsObservation(any(), any(), eq(Constants.SIGNS), any()))
+                .thenReturn(signsObservation);
+        when(fhirAssessmentMapper.addObservationToBundle(eq(signsObservation), any(Bundle.class), any()))
+                .thenReturn(TestConstants.BLANK_STRING);
+
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper).createSignsObservation(eq(List.of("blurryVision")), any(),
+                eq(Constants.SIGNS), any());
+    }
+
+    private NCDDTO buildCommunityNcdWithOptionalVitals() {
+        BpLogDTO bpLog = new BpLogDTO();
+        bpLog.setHeight(170.0);
+        bpLog.setWeight(70.0);
+        bpLog.setBmi(24.2);
+        bpLog.setIsRegularSmoker(Boolean.TRUE);
+        bpLog.setMedicationFrequencyBp("daily");
+        bpLog.setDiagnosedBP("yes");
+        bpLog.setDiagnosedBPMedication("metformin");
+
+        GlucoseLogDTO glucoseLog = new GlucoseLogDTO();
+        glucoseLog.setMedicationFrequencyBg("weekly");
+        glucoseLog.setDiagnosedGlucose("yes");
+        glucoseLog.setDiagnosedGlucoseMedication("insulin");
+
+        SymptomsLogDTO symptomsLog = new SymptomsLogDTO();
+        symptomsLog.setCompliance("good");
+        symptomsLog.setHasSymptoms("true");
+        symptomsLog.setNcdSymptomsMedication("aspirin");
+
+        NCDDTO ncdDTO = new NCDDTO();
+        ncdDTO.setBpLog(bpLog);
+        ncdDTO.setGlucoseLog(glucoseLog);
+        ncdDTO.setSymptomsLog(symptomsLog);
+        ncdDTO.setCvdRiskLevel("high");
+        ncdDTO.setCvdRiskScore(12);
+        ncdDTO.setReferralFacilityType("phc");
+        return ncdDTO;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void stubCommunityNcdVitalMocks() {
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class),
+                anyString());
+        doNothing().when(fhirAssessmentMapper).createObservationComponent(any(Boolean.class), anyString(),
+                any(List.class));
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class),
+                anyString(), any(Double.class), anyString());
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class),
+                anyString(), any(String.class), anyString());
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class),
+                anyString(), any(Integer.class), anyString());
+        doNothing().when(fhirAssessmentMapper).createBPVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class),
+                anyString(), any(BpLogDTO.class), anyString());
+        doNothing().when(fhirAssessmentMapper).createBGVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class),
+                anyString(), any(GlucoseLogDTO.class), anyString());
+        when(fhirAssessmentMapper.addObservationToBundle(any(Observation.class), any(Bundle.class), any()))
+                .thenReturn(TestConstants.BLANK_STRING);
+        doNothing().when(patientService).createBMIObservation(any(), any());
+    }
 
 }

@@ -54,9 +54,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncSummaryDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalHistoryPhysicalExaminationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentTreatmentPlanDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BiometricDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CBSDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -2126,10 +2128,12 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle       The FHIR bundle to which the observations will be added.
      */
     private void createCommunityNCDAssessment(NCDDTO ncddto, AssessmentDTO assessmentDTO, Bundle bundle) {
+        normalizeNcdForCommunity(ncddto);
         createCommunityNCD(ncddto, assessmentDTO, bundle);
-        SymptomsLogDTO symptomsLog = assessmentDTO.getAssessmentDetails().getNcd().getSymptomsLog();
-        if (!Objects.isNull(symptomsLog.getNcdSymptoms()) && !symptomsLog.getNcdSymptoms().isEmpty()) {
-                Observation observation = fhirAssessmentMapper.createSignsObservation(symptomsLog.getNcdSymptoms(),
+        SymptomsLogDTO symptomsLog = ncddto.getSymptomsLog();
+        if (Objects.nonNull(symptomsLog) && Objects.nonNull(symptomsLog.getNcdSymptoms())
+                && !symptomsLog.getNcdSymptoms().isEmpty()) {
+            Observation observation = fhirAssessmentMapper.createSignsObservation(symptomsLog.getNcdSymptoms(),
                     assessmentDTO.getEncounter(), Constants.SIGNS,
                     symptomsLog.getNewWorseningSymptoms());
             if (!Objects.isNull(observation)) {
@@ -2137,7 +2141,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                         assessmentDTO.getEncounter().getProvenance());
             }
         }
-
+        createNcdNestedEyeCareIfPresent(ncddto, assessmentDTO, bundle);
     }
 
     /**
@@ -2152,108 +2156,213 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void createCommunityNCD(NCDDTO ncddto, AssessmentDTO assessmentDTO, Bundle bundle) {
         Observation ncdObservation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
                 Constants.NCD, Constants.NCD);
-        List<ObservationComponentComponent> componentComponents = new ArrayList<>();
-        fhirAssessmentMapper.createObservationComponent(ncddto.getBpLog().getHeight(), Constants.HEIGHT, componentComponents, Constants.CM);
-        fhirAssessmentMapper.createObservationComponent(ncddto.getBpLog().getWeight(), Constants.WEIGHT, componentComponents, Constants.KG);
-        fhirAssessmentMapper.createObservationComponent(ncddto.getBpLog().getBmi(), Constants.BMI, componentComponents, Constants.KGM2);
-
-        fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                Constants.HEIGHT, ncddto.getBpLog().getHeight(),
-                assessmentDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                Constants.WEIGHT, ncddto.getBpLog().getWeight(),
-                assessmentDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                Constants.BMI, ncddto.getBpLog().getBmi(),
-                assessmentDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createBPVitalObservation(bundle, assessmentDTO.getEncounter(),
-                Constants.BP, ncddto.getBpLog(),
-                assessmentDTO.getEncounter().getPatientReference());
-        fhirAssessmentMapper.createBGVitalObservation(bundle, assessmentDTO.getEncounter(),
-                Constants.BG, ncddto.getGlucoseLog(),
-                assessmentDTO.getEncounter().getPatientReference());
-        if (Objects.nonNull(ncddto.getSymptomsLog())) {
-            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                Constants.COMPLIANCE, ncddto.getSymptomsLog().getCompliance(),
-                assessmentDTO.getEncounter().getPatientReference());
-        }
-        if (Objects.nonNull(ncddto.getBpLog())) {
-            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                Constants.MEDICATION_FREQUENCY_BP, ncddto.getBpLog().getMedicationFrequencyBp(),
-                assessmentDTO.getEncounter().getPatientReference());
-        }
-        if (Objects.nonNull(ncddto.getGlucoseLog())) {
-            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                Constants.MEDICATION_FREQUENCY_BG, ncddto.getGlucoseLog().getMedicationFrequencyBg(),
-                assessmentDTO.getEncounter().getPatientReference());
-        }
-        
-        
-        if(Objects.nonNull(ncddto.getCvdRiskLevel()) && !ncddto.getCvdRiskLevel().isEmpty()) {
-            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                    Constants.CVD_RISK_LEVEL, ncddto.getCvdRiskLevel(),
-                    assessmentDTO.getEncounter().getPatientReference());
-        }
-        if(Objects.nonNull(ncddto.getCvdRiskScore()) && ncddto.getCvdRiskScore() != 0) {
-            fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                    Constants.CVD_RISK_SCORE, ncddto.getCvdRiskScore(),
-                    assessmentDTO.getEncounter().getPatientReference());
-        }
-        
-                
-        if (!Objects.isNull(ncddto.getBpLog().getBmi())) {
-            ObservationDTO observationDTO = new ObservationDTO();
-            observationDTO.setHeight(ncddto.getBpLog().getHeight());
-            observationDTO.setWeight(ncddto.getBpLog().getWeight());
-            observationDTO.setBmi(ncddto.getBpLog().getBmi());
-            observationDTO.setEncounter(assessmentDTO.getEncounter());
-            patientService.createBMIObservation(observationDTO, bundle);
-        } else if (!Objects.isNull(ncddto.getBpLog().getHeight())) {
-            RequestDTO requestDTO = new RequestDTO();
-            requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
-            requestDTO.setType(Constants.WEIGHT);
-            Map<String, Double> weightResponse = medicalReviewANCService.getPatientWeight(requestDTO);
-            if (!weightResponse.isEmpty()) {
-                Double weight = weightResponse.get(Constants.WEIGHT);
-                Double bmi = CommonUtils.calculateBMI(ncddto.getBpLog().getHeight(), weight);
-                fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                        Constants.BMI, bmi,
-                        assessmentDTO.getEncounter().getPatientReference());
-                ObservationDTO observationDTO = new ObservationDTO();
-                observationDTO.setHeight(ncddto.getBpLog().getHeight());
-                observationDTO.setWeight(weight);
-                observationDTO.setBmi(bmi);
-                observationDTO.setEncounter(assessmentDTO.getEncounter());
-                patientService.createBMIObservation(observationDTO, bundle);
-            }
-        } else if (!Objects.isNull(ncddto.getBpLog().getWeight())) {
-            RequestDTO requestDTO = new RequestDTO();
-            requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
-            requestDTO.setType(Constants.HEIGHT);
-            Map<String, Double> heightResponse = tbMedicalReviewService.getPatientHeight(requestDTO);
-            if (!heightResponse.isEmpty()) {
-                Double height = heightResponse.get(Constants.HEIGHT);
-                Double bmi = CommonUtils.calculateBMI(height, ncddto.getBpLog().getWeight());
-                fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(),
-                        Constants.BMI, bmi,
-                        assessmentDTO.getEncounter().getPatientReference());
-                ObservationDTO observationDTO = new ObservationDTO();
-                observationDTO.setHeight(height);
-                observationDTO.setWeight(ncddto.getBpLog().getWeight());
-                observationDTO.setBmi(bmi);
-                observationDTO.setEncounter(assessmentDTO.getEncounter());
-                patientService.createBMIObservation(observationDTO, bundle);
-            }
-        }
-       
+        List<ObservationComponentComponent> componentComponents = buildNcdSummaryObservationComponents(ncddto);
+        addCommunityNcdVitalObservations(ncddto, assessmentDTO, bundle);
+        createCommunityNcdBmiObservations(ncddto, assessmentDTO, bundle);
         fhirAssessmentMapper.createObservationComponent(ncddto.getBpLog().getIsRegularSmoker(),
-                Constants.IS_SMOKER,
-                componentComponents);
-        
+                Constants.IS_SMOKER, componentComponents);
         ncdObservation.setComponent(componentComponents);
-
         fhirAssessmentMapper.addObservationToBundle(ncdObservation, bundle,
                 assessmentDTO.getEncounter().getProvenance());
+    }
+
+    private List<ObservationComponentComponent> buildNcdSummaryObservationComponents(NCDDTO ncddto) {
+        List<ObservationComponentComponent> componentComponents = new ArrayList<>();
+        BpLogDTO bpLog = ncddto.getBpLog();
+        fhirAssessmentMapper.createObservationComponent(bpLog.getHeight(), Constants.HEIGHT, componentComponents,
+                Constants.CM);
+        fhirAssessmentMapper.createObservationComponent(bpLog.getWeight(), Constants.WEIGHT, componentComponents,
+                Constants.KG);
+        fhirAssessmentMapper.createObservationComponent(bpLog.getBmi(), Constants.BMI, componentComponents,
+                Constants.KGM2);
+        return componentComponents;
+    }
+
+    private void addCommunityNcdVitalObservations(NCDDTO ncddto, AssessmentDTO assessmentDTO, Bundle bundle) {
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        String patientReference = encounter.getPatientReference();
+        BpLogDTO bpLog = ncddto.getBpLog();
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.HEIGHT, bpLog.getHeight(),
+                patientReference);
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.WEIGHT, bpLog.getWeight(),
+                patientReference);
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.BMI, bpLog.getBmi(), patientReference);
+        fhirAssessmentMapper.createBPVitalObservation(bundle, encounter, Constants.BP, bpLog, patientReference);
+        addCommunityNcdGlucoseVitals(ncddto, bundle, encounter, patientReference);
+        addCommunityNcdSymptomsVitals(ncddto, bundle, encounter, patientReference);
+        addCommunityNcdBpLogVitals(ncddto, bundle, encounter, patientReference);
+        addCommunityNcdRiskAndReferralVitals(ncddto, bundle, encounter, patientReference);
+    }
+
+    private void addCommunityNcdGlucoseVitals(NCDDTO ncddto, Bundle bundle, EncounterDetailsDTO encounter,
+                                              String patientReference) {
+        GlucoseLogDTO glucoseLog = ncddto.getGlucoseLog();
+        if (Objects.isNull(glucoseLog)) {
+            return;
+        }
+        fhirAssessmentMapper.createBGVitalObservation(bundle, encounter, Constants.BG, glucoseLog, patientReference);
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.MEDICATION_FREQUENCY_BG,
+                glucoseLog.getMedicationFrequencyBg(), patientReference);
+        addCommunityNcdStringVitalIfPresent(bundle, encounter, patientReference, Constants.DIAGNOSED_GLUCOSE,
+                glucoseLog.getDiagnosedGlucose());
+        addCommunityNcdStringVitalIfPresent(bundle, encounter, patientReference,
+                Constants.DIAGNOSED_GLUCOSE_MEDICATION, glucoseLog.getDiagnosedGlucoseMedication());
+    }
+
+    private void addCommunityNcdSymptomsVitals(NCDDTO ncddto, Bundle bundle, EncounterDetailsDTO encounter,
+                                                String patientReference) {
+        SymptomsLogDTO symptomsLog = ncddto.getSymptomsLog();
+        if (Objects.isNull(symptomsLog)) {
+            return;
+        }
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.COMPLIANCE,
+                symptomsLog.getCompliance(), patientReference);
+        addCommunityNcdStringVitalIfPresent(bundle, encounter, patientReference, Constants.HAS_SYMPTOMS,
+                symptomsLog.getHasSymptoms());
+        addCommunityNcdStringVitalIfPresent(bundle, encounter, patientReference, Constants.NCD_SYMPTOMS_MEDICATION,
+                symptomsLog.getNcdSymptomsMedication());
+    }
+
+    private void addCommunityNcdBpLogVitals(NCDDTO ncddto, Bundle bundle, EncounterDetailsDTO encounter,
+                                              String patientReference) {
+        BpLogDTO bpLog = ncddto.getBpLog();
+        if (Objects.isNull(bpLog)) {
+            return;
+        }
+        fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.MEDICATION_FREQUENCY_BP,
+                bpLog.getMedicationFrequencyBp(), patientReference);
+        addCommunityNcdStringVitalIfPresent(bundle, encounter, patientReference, Constants.DIAGNOSED_BP,
+                bpLog.getDiagnosedBP());
+        addCommunityNcdStringVitalIfPresent(bundle, encounter, patientReference, Constants.DIAGNOSED_BP_MEDICATION,
+                bpLog.getDiagnosedBPMedication());
+    }
+
+    private void addCommunityNcdRiskAndReferralVitals(NCDDTO ncddto, Bundle bundle, EncounterDetailsDTO encounter,
+                                                       String patientReference) {
+        if (Objects.nonNull(ncddto.getCvdRiskLevel()) && !ncddto.getCvdRiskLevel().isEmpty()) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.CVD_RISK_LEVEL,
+                    ncddto.getCvdRiskLevel(), patientReference);
+        }
+        if (Objects.nonNull(ncddto.getCvdRiskScore()) && ncddto.getCvdRiskScore() != 0) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, Constants.CVD_RISK_SCORE,
+                    ncddto.getCvdRiskScore(), patientReference);
+        }
+        addCommunityNcdStringVitalIfPresent(bundle, encounter, patientReference, Constants.NCD_REFERRAL_FACILITY_TYPE,
+                ncddto.getReferralFacilityType());
+    }
+
+    private void addCommunityNcdStringVitalIfPresent(Bundle bundle, EncounterDetailsDTO encounter,
+                                                      String patientReference, String vitalType, String value) {
+        if (StringUtils.isNotBlank(value)) {
+            fhirAssessmentMapper.createVitalObservation(bundle, encounter, vitalType, value, patientReference);
+        }
+    }
+
+    private void createCommunityNcdBmiObservations(NCDDTO ncddto, AssessmentDTO assessmentDTO, Bundle bundle) {
+        BpLogDTO bpLog = ncddto.getBpLog();
+        if (Objects.nonNull(bpLog.getBmi())) {
+            persistCommunityNcdBmiObservation(bpLog.getHeight(), bpLog.getWeight(), bpLog.getBmi(), assessmentDTO, bundle);
+            return;
+        }
+        if (Objects.nonNull(bpLog.getHeight())) {
+            createCommunityNcdBmiFromHeightAndFetchedWeight(bpLog, assessmentDTO, bundle);
+            return;
+        }
+        if (Objects.nonNull(bpLog.getWeight())) {
+            createCommunityNcdBmiFromWeightAndFetchedHeight(bpLog, assessmentDTO, bundle);
+        }
+    }
+
+    private void createCommunityNcdBmiFromHeightAndFetchedWeight(BpLogDTO bpLog, AssessmentDTO assessmentDTO,
+                                                                Bundle bundle) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+        requestDTO.setType(Constants.WEIGHT);
+        Map<String, Double> weightResponse = medicalReviewANCService.getPatientWeight(requestDTO);
+        if (weightResponse.isEmpty()) {
+            return;
+        }
+        Double weight = weightResponse.get(Constants.WEIGHT);
+        Double bmi = CommonUtils.calculateBMI(bpLog.getHeight(), weight);
+        fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(), Constants.BMI, bmi,
+                assessmentDTO.getEncounter().getPatientReference());
+        persistCommunityNcdBmiObservation(bpLog.getHeight(), weight, bmi, assessmentDTO, bundle);
+    }
+
+    private void createCommunityNcdBmiFromWeightAndFetchedHeight(BpLogDTO bpLog, AssessmentDTO assessmentDTO,
+                                                                 Bundle bundle) {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
+        requestDTO.setType(Constants.HEIGHT);
+        Map<String, Double> heightResponse = tbMedicalReviewService.getPatientHeight(requestDTO);
+        if (heightResponse.isEmpty()) {
+            return;
+        }
+        Double height = heightResponse.get(Constants.HEIGHT);
+        Double bmi = CommonUtils.calculateBMI(height, bpLog.getWeight());
+        fhirAssessmentMapper.createVitalObservation(bundle, assessmentDTO.getEncounter(), Constants.BMI, bmi,
+                assessmentDTO.getEncounter().getPatientReference());
+        persistCommunityNcdBmiObservation(height, bpLog.getWeight(), bmi, assessmentDTO, bundle);
+    }
+
+    private void persistCommunityNcdBmiObservation(Double height, Double weight, Double bmi,
+                                                     AssessmentDTO assessmentDTO, Bundle bundle) {
+        ObservationDTO observationDTO = new ObservationDTO();
+        observationDTO.setHeight(height);
+        observationDTO.setWeight(weight);
+        observationDTO.setBmi(bmi);
+        observationDTO.setEncounter(assessmentDTO.getEncounter());
+        patientService.createBMIObservation(observationDTO, bundle);
+    }
+
+    private void normalizeNcdForCommunity(NCDDTO ncd) {
+        if (Objects.isNull(ncd)) {
+            return;
+        }
+        if (Objects.isNull(ncd.getBpLog())) {
+            ncd.setBpLog(new BpLogDTO());
+        }
+        BiometricDTO biometric = ncd.getBiometric();
+        if (Objects.nonNull(biometric)) {
+            if (Objects.nonNull(biometric.getHeight())) {
+                ncd.getBpLog().setHeight(biometric.getHeight());
+            }
+            if (Objects.nonNull(biometric.getWeight())) {
+                ncd.getBpLog().setWeight(biometric.getWeight());
+            }
+            if (Objects.nonNull(biometric.getBmi())) {
+                ncd.getBpLog().setBmi(biometric.getBmi());
+            }
+        }
+        if (Objects.isNull(ncd.getSymptomsLog())) {
+            ncd.setSymptomsLog(new SymptomsLogDTO());
+        }
+    }
+
+    private void createNcdNestedEyeCareIfPresent(NCDDTO ncddto, AssessmentDTO assessmentDTO, Bundle bundle) {
+        if (Objects.isNull(ncddto) || Objects.isNull(ncddto.getEyeCare()) || !hasNcdNestedEyeCarePayload(ncddto.getEyeCare())) {
+            return;
+        }
+        AssessmentDetailsDTO details = assessmentDTO.getAssessmentDetails();
+        EyeCareDTO previous = details.getEyeCare();
+        details.setEyeCare(ncddto.getEyeCare());
+        try {
+            createEyeCareAssessment(assessmentDTO, bundle);
+        } finally {
+            details.setEyeCare(previous);
+        }
+    }
+
+    private boolean hasNcdNestedEyeCarePayload(EyeCareDTO eyeCare) {
+        if (StringUtils.isNotBlank(eyeCare.getReferPlace())) {
+            return true;
+        }
+        if (Objects.nonNull(eyeCare.getEyeTestOutcomes()) && !eyeCare.getEyeTestOutcomes().isEmpty()) {
+            return true;
+        }
+        return StringUtils.isNotBlank(eyeCare.getTypeOfFrame()) || StringUtils.isNotBlank(eyeCare.getTypeOfGlass())
+                || StringUtils.isNotBlank(eyeCare.getHaveTheGlassesBeenSold())
+                || StringUtils.isNotBlank(eyeCare.getFirstTimeUser()) || StringUtils.isNotBlank(eyeCare.getGlassPower());
     }
 
     /**

@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.converter;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
@@ -13,8 +14,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -32,6 +38,9 @@ class SearchPersonDetailsConverterTest {
 
     @Mock
     private SpiceConverter spiceConverter;
+
+    @Mock
+    private PregnancyConverter pregnancyConverter;
 
     @Mock
     private RestApiUtil restApiUtil;
@@ -88,5 +97,58 @@ class SearchPersonDetailsConverterTest {
 
         //then
         searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, patientDTO);
+    }
+    @Test
+    void setBpLogDetails_mapsBpLogFromObservation() {
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
+        Observation observation = TestDataProvider.getBloodPressureObservation();
+
+        doAnswer(invocation -> {
+            BpLogDTO bpLogDTO = invocation.getArgument(1);
+            bpLogDTO.setAvgSystolic(120d);
+            bpLogDTO.setAvgDiastolic(80d);
+            return null;
+        }).when(spiceConverter).setBpLogDTO(any(Observation.class), any(BpLogDTO.class));
+
+        ReflectionTestUtils.invokeMethod(searchPersonDetailsConverter, "setBpLogDetails",
+                patientDetailsDTO, observation);
+
+        Assertions.assertEquals(120d, patientDetailsDTO.getAvgSystolic());
+        Assertions.assertEquals(80d, patientDetailsDTO.getAvgDiastolic());
+        Assertions.assertEquals("120/80", patientDetailsDTO.getAvgBloodPressure());
+    }
+
+    @Test
+    void setBpLogDetails_zeroAverages_skipsAvgBloodPressure() {
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
+        Observation observation = TestDataProvider.getBloodPressureObservation();
+
+        doAnswer(invocation -> null).when(spiceConverter).setBpLogDTO(any(Observation.class), any(BpLogDTO.class));
+
+        ReflectionTestUtils.invokeMethod(searchPersonDetailsConverter, "setBpLogDetails",
+                patientDetailsDTO, observation);
+
+        Assertions.assertNull(patientDetailsDTO.getAvgSystolic());
+        Assertions.assertNull(patientDetailsDTO.getAvgDiastolic());
+        Assertions.assertNull(patientDetailsDTO.getAvgBloodPressure());
+    }
+
+    @Test
+    void setBpLogDetails_partialZeroAverages_skipsAvgBloodPressure() {
+        PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
+        Observation observation = TestDataProvider.getBloodPressureObservation();
+
+        doAnswer(invocation -> {
+            BpLogDTO bpLogDTO = invocation.getArgument(1);
+            bpLogDTO.setAvgSystolic(120d);
+            return null;
+        }).when(spiceConverter).setBpLogDTO(any(Observation.class), any(BpLogDTO.class));
+
+        ReflectionTestUtils.invokeMethod(searchPersonDetailsConverter, "setBpLogDetails",
+                patientDetailsDTO, observation);
+
+        Assertions.assertNull(patientDetailsDTO.getAvgSystolic());
+        Assertions.assertNull(patientDetailsDTO.getAvgDiastolic());
+        Assertions.assertNull(patientDetailsDTO.getAvgBloodPressure());
     }
 }

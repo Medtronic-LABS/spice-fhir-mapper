@@ -16,9 +16,11 @@ import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.Date;
 import java.util.Map;
 import java.util.Objects;
+
 
 /**
  * <p>
@@ -62,19 +64,19 @@ public class BloodPressureConverter {
             observation.setEffective(new DateTimeType(new Date()));
         }
 
-        if (Objects.nonNull(bpLogDTO.getAvgSystolic())) {
+        if (bpLogDTO.getAvgSystolic() != 0.0d) {
             Observation.ObservationComponentComponent systolicComponent = new Observation.ObservationComponentComponent();
             systolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE_KEY));
             systolicComponent.getCode().setText(MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE);
-            systolicComponent.setValue(new Quantity().setValue(bpLogDTO.getAvgSystolic()).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+            systolicComponent.setValue(new Quantity().setValue(BigDecimal.valueOf(bpLogDTO.getAvgSystolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
                     .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
             observation.addComponent(systolicComponent);
         }
-        if (Objects.nonNull(bpLogDTO.getAvgDiastolic())) {
+        if (bpLogDTO.getAvgDiastolic() != 0.0d) {
             Observation.ObservationComponentComponent diastolicComponent = new Observation.ObservationComponentComponent();
             diastolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE_KEY));
             diastolicComponent.getCode().setText(MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE);
-            diastolicComponent.setValue(new Quantity().setValue(bpLogDTO.getAvgDiastolic()).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+            diastolicComponent.setValue(new Quantity().setValue(BigDecimal.valueOf(bpLogDTO.getAvgDiastolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
                     .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
             observation.addComponent(diastolicComponent);
         }
@@ -110,22 +112,26 @@ public class BloodPressureConverter {
             Observation.ObservationComponentComponent systolicComponent = new Observation.ObservationComponentComponent();
             systolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE_KEY));
             systolicComponent.getCode().setText(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + " " + index);
-            systolicComponent.setValue(new Quantity().setValue(Long.parseLong(bpLogDetailsDTO.getSystolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
-                    .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
-            observation.addComponent(systolicComponent);
+            if (Objects.nonNull(bpLogDetailsDTO.getSystolic())) {
+                systolicComponent.setValue(new Quantity().setValue(BigDecimal.valueOf(bpLogDetailsDTO.getSystolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                        .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
+                observation.addComponent(systolicComponent);
+            }
 
             Observation.ObservationComponentComponent diastolicComponent = new Observation.ObservationComponentComponent();
             diastolicComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE_KEY));
             diastolicComponent.getCode().setText(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + " " + index);
-            diastolicComponent.setValue(new Quantity().setValue(Long.parseLong(bpLogDetailsDTO.getDiastolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
-                    .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
-            observation.addComponent(diastolicComponent);
-            
-            if (!Objects.isNull(bpLogDetailsDTO.getPulse())) {
+            if (Objects.nonNull(bpLogDetailsDTO.getDiastolic())) {
+                diastolicComponent.setValue(new Quantity().setValue(BigDecimal.valueOf(bpLogDetailsDTO.getDiastolic())).setUnit(FhirConstants.BLOOD_PRESSURE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                        .setCode(FhirConstants.BLOOD_PRESSURE_UNIT_CODE));
+                observation.addComponent(diastolicComponent);
+            }
+
+            if (Objects.nonNull(bpLogDetailsDTO.getPulse())) {
                 Observation.ObservationComponentComponent pulseComponent = new Observation.ObservationComponentComponent();
                 pulseComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.PULSE_KEY));
                 pulseComponent.getCode().setText(MetaCodeConstants.PULSE + " " + index);
-                pulseComponent.setValue(new Quantity().setValue(Long.parseLong(bpLogDetailsDTO.getPulse())).setUnit(FhirConstants.PULSE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
+                pulseComponent.setValue(new Quantity().setValue(BigDecimal.valueOf(bpLogDetailsDTO.getPulse())).setUnit(FhirConstants.PULSE_UNIT).setSystem(FhirConstants.UNIT_SOFT_MEASURE_ORG_URL)
                         .setCode(FhirConstants.PULSE_UNIT));
                 observation.addComponent(pulseComponent);
             }

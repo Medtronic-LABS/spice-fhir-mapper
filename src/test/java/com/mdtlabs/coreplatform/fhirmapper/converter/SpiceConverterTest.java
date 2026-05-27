@@ -141,7 +141,8 @@ class SpiceConverterTest {
         Date hba1cDate = new Date();
         Observation observation = new Observation();
         observation.getValueQuantity().setValue(7.5).setUnit("mmol/L");
-        observation.setEffective(new DateTimeType(new Date()));
+        // Use the same Date instance to avoid 1ms timing flakiness across environments.
+        observation.setEffective(new DateTimeType(hba1cDate));
 
         Observation.ObservationComponentComponent hba1c = new Observation.ObservationComponentComponent();
         hba1c.getCode().setText(MetaCodeConstants.HBA1c);

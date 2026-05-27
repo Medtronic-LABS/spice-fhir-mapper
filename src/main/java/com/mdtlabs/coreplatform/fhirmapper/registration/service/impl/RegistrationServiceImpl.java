@@ -7,8 +7,6 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-import javax.sql.DataSource;
-
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Condition;
@@ -24,10 +22,9 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.SqlParameterSource;
-import org.springframework.jdbc.core.simple.SimpleJdbcCall;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
@@ -86,7 +83,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final PregnancyConverter pregnancyConverter;
     private final VitalSignsConverter vitalSignsConverter;
     private final OrganizationRepository organizationRepository;
-    private final DataSource dataSource;
+    private final JdbcTemplate jdbcTemplate;
     private AdminServiceApiInterface adminServiceApiInterface;
     private final PatientStatusConverter  patientStatusConverter;
     private final ConditionConverter conditionConverter;
@@ -101,7 +98,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     public RegistrationServiceImpl(RestApiUtil restApiUtil, FhirUtils fhirUtils,
                                    CommonConverter commonConverter, PregnancyConverter pregnancyConverter,
                                    VitalSignsConverter vitalSignsConverter, PatientConverter patientConverter,
-                                   OrganizationRepository organizationRepository, DataSource dataSource,
+                                   OrganizationRepository organizationRepository, JdbcTemplate jdbcTemplate,
                                    AdminServiceApiInterface adminServiceApiInterface,
                                    PatientStatusConverter patientStatusConverter, ConditionConverter conditionConverter) {
         this.restApiUtil = restApiUtil;
@@ -111,7 +108,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         this.pregnancyConverter = pregnancyConverter;
         this.vitalSignsConverter = vitalSignsConverter;
         this.organizationRepository = organizationRepository;
-        this.dataSource = dataSource;
+        this.jdbcTemplate = jdbcTemplate;
         this.adminServiceApiInterface = adminServiceApiInterface;
         this.patientStatusConverter = patientStatusConverter;
         this.conditionConverter = conditionConverter;
@@ -725,7 +722,6 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @return Long - virtual Id
      */
     private void updateVirtualId(EnrollmentRequestDTO request) {
-        SimpleJdbcCall jdbcCall = new SimpleJdbcCall(dataSource).withFunctionName(Constants.UPDATE_VIRTUAL_ID);
         com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization organization =
                 organizationRepository.findByFormDataIdAndFormName(
                         Objects.nonNull(request.getBioData()) ? request.getBioData().getCountry().getId()
@@ -734,10 +730,16 @@ public class RegistrationServiceImpl implements RegistrationService {
         if (Objects.isNull(organization)) {
             throw new DataNotFoundException(20301);
         }
-        SqlParameterSource in = new MapSqlParameterSource().addValue(Constants.INPUT_TENANT_ID, organization.getId());
-        Long virtualId = jdbcCall.executeFunction(Long.class, in);
-        if (Constants.MINUS_ONE == virtualId) {
-        	throw new Validation(1205);
+        // Direct SQL avoids JDBC DatabaseMetaData introspection (fails behind poolers / under pool pressure).
+        Long virtualId;
+        try {
+            virtualId = jdbcTemplate.queryForObject(Constants.UPDATE_VIRTUAL_ID_SQL, Long.class, organization.getId());
+        } catch (DataAccessException exception) {
+            Logger.logError("Failed to generate virtual ID from DB function.", exception);
+            throw new Validation(1205);
+        }
+        if (Objects.isNull(virtualId) || Constants.MINUS_ONE == virtualId) {
+            throw new Validation(1205);
         }
         request.setVirtualId(virtualId.toString());
     }

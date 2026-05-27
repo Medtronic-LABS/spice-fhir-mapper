@@ -1323,7 +1323,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PSYCHOLOGICAL_REVIEW_STATUS = "psychologicalReviewStatus";
     public static final String FORM_NAME_COUNTRY = "country";
     public static final String UPDATE_VIRTUAL_ID = "update_virtual_id";
-    public static final String INPUT_TENANT_ID = "in_tenant_id";
+    public static final String UPDATE_VIRTUAL_ID_SQL = "SELECT " + UPDATE_VIRTUAL_ID + "(?)";
     public static final int MINUS_ONE = -1;
 
 

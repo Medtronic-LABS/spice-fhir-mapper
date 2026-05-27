@@ -3,8 +3,6 @@ package com.mdtlabs.coreplatform.fhirmapper.registration.service;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.sql.DataSource;
-
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import org.hl7.fhir.r4.model.Bundle;
@@ -15,25 +13,20 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.Resource;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.metadata.CallMetaDataProvider;
-import org.springframework.jdbc.core.metadata.CallMetaDataProviderFactory;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.SqlParameterSource;
-import org.springframework.jdbc.core.simple.SimpleJdbcCall;
-import org.springframework.jdbc.support.JdbcUtils;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
@@ -42,10 +35,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.repository.OrganizationRepository;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
@@ -95,16 +89,13 @@ public class RegistrationServiceTest {
     private RestApiUtil restApiUtil;
 
     @Mock
-    private DataSource dataSource;
-
-    @Mock
     private OrganizationRepository organizationRepository;
 
     @Mock
     private AdminServiceApiInterface adminServiceApiInterface;
 
     @Mock
-    private SimpleJdbcCall jdbcCall;
+    private JdbcTemplate jdbcTemplate;
 
     @Mock
     private PatientTreatmentPlanService patientTreatmentPlanService;
@@ -261,6 +252,73 @@ public class RegistrationServiceTest {
         assertThrows(Validation.class, () -> registrationService.isPatientPresentInRelatedPerson(request));
     }
 
+    @Test
+    void updateVirtualId_setsVirtualIdWhenOrganizationExistsAndFunctionSucceeds() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        Organization organization = TestDataProvider.getOrganization();
+        Long expectedVirtualId = 42L;
+
+        when(organizationRepository.findByFormDataIdAndFormName(
+                request.getBioData().getCountry().getId(), Constants.FORM_NAME_COUNTRY))
+                .thenReturn(organization);
+        when(jdbcTemplate.queryForObject(Constants.UPDATE_VIRTUAL_ID_SQL, Long.class, organization.getId()))
+                .thenReturn(expectedVirtualId);
+
+        ReflectionTestUtils.invokeMethod(registrationService, "updateVirtualId", request);
+
+        Assertions.assertEquals(expectedVirtualId.toString(), request.getVirtualId());
+        verify(jdbcTemplate).queryForObject(Constants.UPDATE_VIRTUAL_ID_SQL, Long.class, organization.getId());
+    }
+
+    @Test
+    void updateVirtualId_throwsDataNotFoundExceptionWhenCountryOrganizationMissing() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+
+        when(organizationRepository.findByFormDataIdAndFormName(any(), any())).thenReturn(null);
+
+        Assertions.assertThrows(DataNotFoundException.class,
+                () -> ReflectionTestUtils.invokeMethod(registrationService, "updateVirtualId", request));
+    }
+
+    @Test
+    void updateVirtualId_throwsValidationWhenFunctionReturnsMinusOne() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        Organization organization = TestDataProvider.getOrganization();
+
+        when(organizationRepository.findByFormDataIdAndFormName(any(), any())).thenReturn(organization);
+        when(jdbcTemplate.queryForObject(Constants.UPDATE_VIRTUAL_ID_SQL, Long.class, organization.getId()))
+                .thenReturn((long) Constants.MINUS_ONE);
+
+        Assertions.assertThrows(Validation.class,
+                () -> ReflectionTestUtils.invokeMethod(registrationService, "updateVirtualId", request));
+    }
+
+    @Test
+    void updateVirtualId_throwsValidationWhenFunctionReturnsNull() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        Organization organization = TestDataProvider.getOrganization();
+
+        when(organizationRepository.findByFormDataIdAndFormName(any(), any())).thenReturn(organization);
+        when(jdbcTemplate.queryForObject(Constants.UPDATE_VIRTUAL_ID_SQL, Long.class, organization.getId()))
+                .thenReturn(null);
+
+        Assertions.assertThrows(Validation.class,
+                () -> ReflectionTestUtils.invokeMethod(registrationService, "updateVirtualId", request));
+    }
+
+    @Test
+    void updateVirtualId_throwsValidationWhenDatabaseAccessFails() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        Organization organization = TestDataProvider.getOrganization();
+
+        when(organizationRepository.findByFormDataIdAndFormName(any(), any())).thenReturn(organization);
+        when(jdbcTemplate.queryForObject(Constants.UPDATE_VIRTUAL_ID_SQL, Long.class, organization.getId()))
+                .thenThrow(new DataAccessResourceFailureException("db unavailable"));
+
+        Assertions.assertThrows(Validation.class,
+                () -> ReflectionTestUtils.invokeMethod(registrationService, "updateVirtualId", request));
+    }
+
 //    @Test
     void registerPatientAndMember() {
         //given
@@ -275,12 +333,11 @@ public class RegistrationServiceTest {
                 .getRequest()
                 .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
                 .setMethod(Bundle.HTTPVerb.PUT);
-        SqlParameterSource in = new MapSqlParameterSource().addValue(Constants.INPUT_TENANT_ID, organization.getId());
-
         //when
         when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
         when(organizationRepository.findByFormDataIdAndFormName(any(), any())).thenReturn(organization);
-        when(jdbcCall.executeFunction(Long.class, in)).thenReturn(TestConstants.ONE);
+        when(jdbcTemplate.queryForObject(Constants.UPDATE_VIRTUAL_ID_SQL, Long.class, organization.getId()))
+                .thenReturn(TestConstants.ONE);
 
         //then
         registrationService.registerPatientAndMember(enrollmentRequestDTO);

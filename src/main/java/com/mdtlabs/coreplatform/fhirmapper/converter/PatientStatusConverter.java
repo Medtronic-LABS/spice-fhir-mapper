@@ -48,13 +48,13 @@ public class PatientStatusConverter {
      * @return - {@link Condition} - Saved patient condition details.
      */
     public Condition createDiabetesStatus(PatientStatusDTO patientStatusDto, Condition condition) {
-        if (Objects.nonNull(patientStatusDto.getNcdPatientStatus()) && Objects.nonNull(patientStatusDto.getNcdPatientStatus().getDiabetesStatus())) {
+        if (Objects.nonNull(patientStatusDto.getNcdPatientStatus()) &&
+                Objects.nonNull(patientStatusDto.getNcdPatientStatus().getDiabetesStatus())) {
+            String status = patientStatusDto.getNcdPatientStatus().getDiabetesStatus();
             condition = Objects.nonNull(condition) ? condition : new Condition();
-            condition.setVerificationStatus(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getDiabetesStatus()));
+            condition.setVerificationStatus(fhirUtils.setCodes(Constants.NA.equalsIgnoreCase(status) ? null : status));
             condition.setOnset(new StringType(patientStatusDto.getNcdPatientStatus().getDiabetesYearOfDiagnosis()));
-            if (patientStatusDto.getNcdPatientStatus().getDiabetesStatus().equals(Constants.KNOWN_PATIENT)) {
-                condition.setSeverity(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getDiabetesControlledType()));    
-            }
+            condition.setSeverity(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getDiabetesControlledType()));
             if (Objects.nonNull(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis())) {
                 condition.setCode(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis()));
             }
@@ -74,11 +74,12 @@ public class PatientStatusConverter {
      */
     public Condition createHypertensionStatus(PatientStatusDTO patientStatusDto, Condition condition) {
         if (Objects.nonNull(patientStatusDto.getNcdPatientStatus()) && Objects.nonNull(patientStatusDto.getNcdPatientStatus().getHypertensionStatus())) {
+            String status = patientStatusDto.getNcdPatientStatus().getHypertensionStatus();
             condition = Objects.nonNull(condition) ? condition : new Condition();
-            condition.setVerificationStatus(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getHypertensionStatus()));
+            condition.setVerificationStatus(fhirUtils.setCodes(Constants.NA.equalsIgnoreCase(status) ? null : status));
             condition.setOnset(new StringType(patientStatusDto.getNcdPatientStatus().getHypertensionYearOfDiagnosis()));
             condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.HYPERTENSION);
-            condition.setCode(fhirUtils.setCodes(Constants.HYPERTENSION));
+            condition.setCode(fhirUtils.setCodes(Constants.HYPERTENSION.toLowerCase()));
         }
         return condition;
     }

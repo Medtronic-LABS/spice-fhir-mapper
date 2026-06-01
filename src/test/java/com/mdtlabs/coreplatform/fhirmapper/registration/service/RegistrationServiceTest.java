@@ -1,21 +1,24 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.Chiefdom;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.HealthFacility;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.CarePlan;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
-import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -32,6 +35,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
@@ -40,6 +44,8 @@ import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization;
 import com.mdtlabs.coreplatform.commonservice.common.repository.OrganizationRepository;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
@@ -100,66 +106,107 @@ public class RegistrationServiceTest {
     @Mock
     private PatientTreatmentPlanService patientTreatmentPlanService;
 
-//    @Test
+    @Test
     void testRegisterPatientAndMember() {
-        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
-        Bundle memberbundle = new Bundle().setEntry(new ArrayList<>());
-        Bundle patientbundle = new Bundle().setEntry(new ArrayList<>());
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            stubRegistrationDependencies(request);
 
+            EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+            assertNotNull(response);
+
+            request.getBioData().setMiddleName("V");
+            request.getBioData().setInsuranceStatus(Boolean.FALSE);
+            response = registrationService.registerPatientAndMember(request);
+            assertNotNull(response);
+
+            request.getBioData().setInsuranceId(null);
+            response = registrationService.registerPatientAndMember(request);
+            assertNotNull(response);
+
+            RelatedPerson existingMember = new RelatedPerson();
+            existingMember.setId("existing-member");
+            Bundle memberBundleWithResource = new Bundle();
+            memberBundleWithResource.addEntry(new Bundle.BundleEntryComponent().setResource(existingMember));
+            when(restApiUtil.getBatchRequest(anyString())).thenReturn(memberBundleWithResource, new Bundle());
+
+            response = registrationService.registerPatientAndMember(request);
+            assertNotNull(response);
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    private EnrollmentRequestDTO buildEnrollmentRequest() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.getBioData().setNationalId(request.getBioData().getIdentityValue());
+        request.getProvenance().setSpiceUserId(TestConstants.ONE);
+
+        Chiefdom chiefdom = new Chiefdom();
+        chiefdom.setCode("12");
+        HealthFacility healthFacility = new HealthFacility();
+        healthFacility.setChiefdom(chiefdom);
+        request.setHealthFacility(healthFacility);
+        return request;
+    }
+
+    private void stubRegistrationDependencies(EnrollmentRequestDTO request) {
+        Bundle emptyBundle = new Bundle();
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
-        String uniqueId = fhirUtils.getUniqueId();
-        when(restApiUtil.getBatchRequest(any())).thenReturn(memberbundle);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(patientbundle);
-        when(fhirUtils.getUniqueId()).thenReturn(uniqueId);
-        when(restApiUtil.postBatchRequest(null, null)).thenReturn(responseEntity);
-        when(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(),
-                request.getBioData().getLastName(), null)).thenReturn(new HumanName());
-        when(converter.createPregnancyObservation(any(PregnancyDetailsDTO.class))).thenReturn(new Observation());
         Organization organization = TestDataProvider.getOrganization();
-        when(organizationRepository.findByFormDataIdAndFormName(any(),any())).thenReturn(organization);
+
+        when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
+        when(fhirUtils.getFhirBaseUrl()).thenReturn(Constants.LINK_FHIR_BASE);
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
+        when(restApiUtil.postBatchRequest(anyString(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(new HashMap<>());
+        when(fhirUtils.createCodeableConcept(anyString())).thenReturn(new CodeableConcept());
+
+        when(adminServiceApiInterface.getMemberSequenceByVillageId(
+                eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class)))
+                .thenReturn(1L);
+        when(adminServiceApiInterface.getVillageDetailsByVillageId(
+                eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class)))
+                .thenReturn(TestDataProvider.getVillageDTO());
+
+        when(organizationRepository.findByFormDataIdAndFormName(any(), any())).thenReturn(organization);
+        when(jdbcTemplate.queryForObject(Constants.UPDATE_VIRTUAL_ID_SQL, Long.class, organization.getId()))
+                .thenReturn(TestConstants.ONE);
+
+        when(commonConverter.createHumanName(
+                request.getBioData().getFirstName(),
+                request.getBioData().getMiddleName(),
+                request.getBioData().getLastName(),
+                null)).thenReturn(new HumanName());
+        doNothing().when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
+        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any());
+        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(), any());
+
         doAnswer(invocation -> {
             Patient patient = invocation.getArgument(0);
             patient.setName(List.of(new HumanName().setText("hey")));
             patient.setGender(Enumerations.AdministrativeGender.MALE);
-
+            patient.setId("patient-id");
             return null;
-        }).when(patientConverter).mapPatient(any(Patient.class), any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
+        }).when(patientConverter).mapPatient(any(Patient.class), any(RelatedPerson.class),
+                any(EnrollmentRequestDTO.class), anyString());
 
-        EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
-        assertNotNull(response);
-        
-        request.getBioData().setMiddleName("V");
-        request.getBioData().setInsuranceStatus(Boolean.FALSE);
-        when(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(),
-                request.getBioData().getLastName(), null)).thenReturn(new HumanName());
-        response = registrationService.registerPatientAndMember(request);
-        assertNotNull(response);
+        doAnswer(invocation -> {
+            RelatedPerson member = invocation.getArgument(0);
+            if (member.getId() == null) {
+                member.setId("member-id");
+            }
+            return null;
+        }).when(patientConverter).mapRelatedPerson(any(RelatedPerson.class),
+                any(EnrollmentRequestDTO.class), anyString());
 
-        request.getBioData().setInsuranceId(null);
-        response = registrationService.registerPatientAndMember(request);
-        assertNotNull(response);
-
-        memberbundle.addEntry(new Bundle.BundleEntryComponent().setResource(new RelatedPerson()));
-        Patient patient = new Patient();
-        patient.addIdentifier(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-        .setValue(Constants.ENROLLED));
-        patient.addName(new HumanName().setText(""));
-        when(restApiUtil.getBatchRequest(any())).thenReturn(memberbundle);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(patientbundle);
-        CarePlan careplan= getCarePlan();
-        when(patientTreatmentPlanService.getCarePlanForPatient(any())).thenReturn(careplan);
-        response = registrationService.registerPatientAndMember(request);
-        assertNotNull(response);
+        doNothing().when(patientConverter).convertToEnrollmentResponseDTO(any(Patient.class),
+                any(EnrollmentResponseDTO.class));
     }
-
-    private CarePlan getCarePlan() {
-
-        Bundle carePlanBundle = TestDataProvider.getCarePlanBundle();
-        CarePlan resource = (CarePlan) carePlanBundle.getEntry().getFirst().getResource();
-
-        return resource;
-    }
-
 
     @Test
     public void testIsPatientRegisteredInRelatedPerson() {
@@ -317,6 +364,55 @@ public class RegistrationServiceTest {
 
         Assertions.assertThrows(Validation.class,
                 () -> ReflectionTestUtils.invokeMethod(registrationService, "updateVirtualId", request));
+    }
+
+    @Test
+    void generatePatientId_returnsFormattedPatientId() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            when(adminServiceApiInterface.getMemberSequenceByVillageId(
+                    eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class)))
+                    .thenReturn(42L);
+            when(adminServiceApiInterface.getVillageDetailsByVillageId(
+                    eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class)))
+                    .thenReturn(TestDataProvider.getVillageDTO());
+
+            String patientId = ReflectionTestUtils.invokeMethod(
+                    registrationService, "generatePatientId", 12, 100, 5678L);
+
+            Assertions.assertEquals("012123456780042", patientId);
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void generatePatientId_passesVillageIdToAdminServiceAndPadsValues() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            VillageDTO villageDTO = new VillageDTO();
+            villageDTO.setCode("7");
+
+            ArgumentCaptor<SearchRequestDTO> searchRequestCaptor = ArgumentCaptor.forClass(SearchRequestDTO.class);
+            when(adminServiceApiInterface.getMemberSequenceByVillageId(
+                    eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), searchRequestCaptor.capture()))
+                    .thenReturn(3L);
+            when(adminServiceApiInterface.getVillageDetailsByVillageId(
+                    eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class)))
+                    .thenReturn(villageDTO);
+
+            String patientId = ReflectionTestUtils.invokeMethod(
+                    registrationService, "generatePatientId", 1, 50, 2L);
+
+            Assertions.assertEquals("001000720003", patientId);
+            Assertions.assertEquals(50L, searchRequestCaptor.getValue().getId());
+            verify(adminServiceApiInterface).getVillageDetailsByVillageId(
+                    eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class));
+        } finally {
+            TestDataProvider.cleanUp();
+        }
     }
 
 //    @Test

@@ -1,0 +1,13 @@
+{
+  "resourceType": "SearchParameter",
+  "url": "http://mdtlabs.com/fhir/SearchParameter/RelatedPerson-national-id",
+  "name": "Search RelatedPerson by Patient Unique ID (Publisher generated)",
+  "status": "active",
+  "publisher": "Medtronic LABS",
+  "description": "Search RelatedPerson by Patient Unique ID (Publisher generated)",
+  "purpose": "Need to search for RelatedPerson by Patient Unique ID (Publisher generated)",
+  "code": "national-id-search",
+  "base": ["RelatedPerson"],
+  "type": "string",
+  "expression": "RelatedPerson.identifier.where(system='http://mdtlabs.com/national-id').value"
+}

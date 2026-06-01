@@ -55,6 +55,8 @@ app:
   auth-token-time-limit-in-minutes: ${AUTH_TOKEN_TIME_LIMIT_IN_MINUTES:240}
   tb-confirmation-lab-test-id: ${TB_CONFIRMATION_LAB_TEST_ID}
   viral-test-interval: ${VIRAL_TEST_INTERVAL:6}
+  jobUserPassword: ${JOB_USER_PASSWORD}
+  jobUserName: ${JOB_USER_NAME}
 
 # fhir-mapper outbound HTTP client tuning. See RestApiUtil.inFlightLimiter.
 # Cap concurrent in-flight calls to fhir-server so a burst of N parallel users

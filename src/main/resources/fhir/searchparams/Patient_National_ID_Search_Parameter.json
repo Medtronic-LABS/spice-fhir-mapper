@@ -1,0 +1,13 @@
+{
+  "resourceType": "SearchParameter",
+  "url": "http://mdtlabs.com/fhir/SearchParameter/Patient-national-id",
+  "name": "Search Patient by Patient Unique ID (Publisher generated)",
+  "status": "active",
+  "publisher": "Medtronic LABS",
+  "description": "Search Patient by Patient Unique ID (Publisher generated)",
+  "purpose": "Need to search for Patient by Patient Unique ID (Publisher generated)",
+  "code": "national-id-search",
+  "base": ["Patient"],
+  "type": "string",
+  "expression": "Patient.identifier.where(system='http://mdtlabs.com/national-id').value"
+}

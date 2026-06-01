@@ -35,6 +35,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundExcep
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.repository.OrganizationRepository;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
@@ -88,8 +89,6 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final PatientStatusConverter  patientStatusConverter;
     private final ConditionConverter conditionConverter;
 
-    private final String GET_MEMBER_BY_IDENTITY_VALUE = "RelatedPerson?identifier=%s|%s&identifier=%s|%s";
-    private final String GET_PATIENT_BY_IDENTITY_VALUE = "Patient?identifier=%s|%s&identifier=%s|%s";
     private final String GET_PATIENT_BY_ID = "Patient?_id=%s";
     private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
     private final String GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE = "RelatedPerson?identifier=%s|%s";
@@ -123,6 +122,11 @@ public class RegistrationServiceImpl implements RegistrationService {
         request.setHealthFacilityFhirId(request.getProvenance().getOrganizationId());
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         EnrollmentResponseDTO response = new EnrollmentResponseDTO();
+        if (Objects.nonNull(request.getBioData()) && Objects.nonNull(request.getBioData().getVillage())) {
+            request.setPatientUniqueId(generatePatientId(Integer.parseInt(request.getHealthFacility().getChiefdom().getCode()),
+                    request.getBioData().getVillage().getId().intValue(),
+                    request.getProvenance().getSpiceUserId()));
+        }
         RelatedPerson member = createMember(request, bundle);
         Patient patient = createPatient(request, member,bundle);
         Encounter encounter = new Encounter();
@@ -242,10 +246,11 @@ public class RegistrationServiceImpl implements RegistrationService {
             NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
             if (Boolean.TRUE.equals(patientStatus.getIsDiabetesDiagnosis())) {
                 ncdPatientStatus.setDiabetesStatus(patientStatus.getDiabetesStatus());
-                ncdPatientStatus.setDiabetesDiagnosis(patientStatus.getDiabetesDiagnosis());
+                ncdPatientStatus.setDiabetesControlledType(patientStatus.getDiabetesDiagnosis());
+                ncdPatientStatus.setDiabetesDiagnosis(Constants.DIABETES_LOWERCASE);
             } else {
                 ncdPatientStatus.setDiabetesStatus(Constants.NA);
-                ncdPatientStatus.setDiabetesDiagnosis(Constants.DIABETES);
+                ncdPatientStatus.setDiabetesDiagnosis(Constants.DIABETES_LOWERCASE);
             }
             if (Boolean.TRUE.equals(patientStatus.getIsHtnDiagnosis())) {
                 ncdPatientStatus.setHypertensionStatus(patientStatus.getHypertensionStatus());
@@ -269,6 +274,25 @@ public class RegistrationServiceImpl implements RegistrationService {
                     FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL, Bundle.HTTPVerb.POST,
                     hypertentionCondition, bundle);
         }
+    }
+
+    /**
+     * Generate Patient Id
+     *
+     * @param chiefdomCode   Chiefdom Code
+     * @param villageId      VillageId
+     * @param userId         User Id
+     * @return Patient Id
+     */
+    private String generatePatientId(int chiefdomCode, int villageId, Long userId) {
+        Long count = adminServiceApiInterface.getMemberSequenceByVillageId(CommonUtil.getAuthToken(),
+                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageId)));
+        String villageCode = adminServiceApiInterface.getVillageDetailsByVillageId(CommonUtil.getAuthToken(),
+                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageId))).getCode();
+        return StringUtil.concatString(String.format(Constants.THREE_DIGIT_FORMAT_SPECIFIER, chiefdomCode),
+                String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, Long.valueOf(villageCode)),
+                String.valueOf(userId),
+                String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, count));
     }
 
     /**
@@ -570,8 +594,10 @@ public class RegistrationServiceImpl implements RegistrationService {
     private Patient createPatient(EnrollmentRequestDTO request, RelatedPerson member, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getPatientId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue(),
-                    FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
+            final String GET_PATIENT_BY_IDENTITY_TYPE_AND_VALUE = "Patient?identifier=%s|%s";
+            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_TYPE_AND_VALUE,
+                            FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue())
+                    .concat(Constants.PATIENT_ACTIVE_STATUS));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
@@ -616,9 +642,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private RelatedPerson createMember(EnrollmentRequestDTO request, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_VALUE,
-                    FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getNationalId(),
-                    FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, request.getBioData().getCountry().getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
+            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE,
+                    FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getNationalId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
@@ -724,9 +749,9 @@ public class RegistrationServiceImpl implements RegistrationService {
     private void updateVirtualId(EnrollmentRequestDTO request) {
         com.mdtlabs.coreplatform.commonservice.common.model.entity.Organization organization =
                 organizationRepository.findByFormDataIdAndFormName(
-                        Objects.nonNull(request.getBioData()) ? request.getBioData().getCountry().getId()
-                                : CommonUtil.getLoggedInUser().getCountry()
-                                        .getId(), Constants.FORM_NAME_COUNTRY);
+                        Objects.nonNull(request.getBioData()) && Objects.nonNull(request.getBioData().getCountry())
+                                ? request.getBioData().getCountry().getId()
+                                : CommonUtil.getLoggedInUser().getCountry().getId(), Constants.FORM_NAME_COUNTRY);
         if (Objects.isNull(organization)) {
             throw new DataNotFoundException(20301);
         }

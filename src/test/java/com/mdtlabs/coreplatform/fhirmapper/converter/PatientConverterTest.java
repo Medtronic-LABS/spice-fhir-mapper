@@ -110,6 +110,7 @@ class PatientConverterTest {
         Patient patient = TestDataProvider.getPatient();
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setPatientUniqueId(TestConstants.ONE_STR);
         String mapType = TestConstants.BLANK_STRING;
         HumanName humanName = new HumanName();
         humanName.setText(StringUtil.concatString(request.getBioData().getFirstName(), request.getBioData().getLastName()));

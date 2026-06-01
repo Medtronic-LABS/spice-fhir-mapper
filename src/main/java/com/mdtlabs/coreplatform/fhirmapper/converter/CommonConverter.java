@@ -1005,7 +1005,9 @@ public class CommonConverter {
         if (!Objects.isNull(middleName)) {
             givenNames.add(new StringType(middleName));
         }
-        givenNames.add(new StringType(lastName));
+        if (Objects.nonNull(lastName)) {
+            givenNames.add(new StringType(lastName));
+        }
         name.setGiven(givenNames);
         return name;
     }

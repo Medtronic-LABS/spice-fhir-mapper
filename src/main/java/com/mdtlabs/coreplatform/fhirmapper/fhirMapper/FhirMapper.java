@@ -698,6 +698,8 @@ public class FhirMapper {
                     patientDTO.setTbConfirmationStatus(identifier.getValue());
                 } else if (identifier.getSystem().contains(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL) && Constants.STRING_TRUE.equals(identifier.getValue())) {
                     patientDTO.setIsConfirmDiagnosis(Boolean.TRUE);
+                } else if (identifier.getSystem().contains(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
+                    patientDTO.setPatientStatus(identifier.getValue());
                 }
             });
         }
@@ -780,10 +782,14 @@ public class FhirMapper {
                     patientDTO.setHouseholdId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
                     patientDTO.setMotherPatientId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
+                    patientDTO.setNationalId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)) {
+                    patientDTO.setIsConfirmDiagnosis(Boolean.valueOf(identifier.getValue()));
                 }
             });
         }
-        if (null != relatedPerson.getAddress() && null != relatedPerson.getAddress().getFirst()
+        if (null != relatedPerson.getAddress() && !relatedPerson.getAddress().isEmpty() && null != relatedPerson.getAddress().getFirst()
                 && null != relatedPerson.getAddress().getFirst().getCity()) {
             patientDTO.setSubVillage(relatedPerson.getAddress().getFirst().getCity());
         }

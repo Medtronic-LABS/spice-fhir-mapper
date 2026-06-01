@@ -349,6 +349,15 @@ public class PatientConverter {
                         .setValue(request.getBioData().getNationalId())));
             }
         }
+        if (!StringUtils.isEmpty(request.getPatientUniqueId())) {
+            if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
+                identifierMap.get(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue(
+                        request.getPatientUniqueId());
+            } else {
+                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
+                        .setValue(request.getPatientUniqueId())));
+            }
+        }
         if (!Objects.isNull(request.getBioData().getVillage()) && !Objects.isNull(
                 request.getBioData().getVillage().getId())) {
             if (identifierMap.containsKey(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
@@ -529,13 +538,8 @@ public class PatientConverter {
         }
         List<StringType> givenNames = patient.getName().getFirst().getGiven();
         if (!givenNames.isEmpty()) {
-            if (givenNames.size() > Constants.TWO) {
-                enrollmentResponseDTO.setLastName(givenNames.get(Constants.TWO).getValue());
-                enrollmentResponseDTO.setMiddleName(givenNames.get(Constants.ONE).getValue());
-            } else {
-                enrollmentResponseDTO.setLastName(givenNames.get(Constants.ONE).getValue());
-            }
             enrollmentResponseDTO.setFirstName(givenNames.getFirst().getValue());
+            enrollmentResponseDTO.setName(patient.getName().getFirst().getText());
         } else {
             enrollmentResponseDTO.setName(patient.getName().getFirst().getText());
         }
@@ -559,6 +563,7 @@ public class PatientConverter {
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
                     enrollmentResponseDTO.setIdentityType(Constants.NATIONAL_ID);
                     enrollmentResponseDTO.setIdentityValue(identifier.getValue());
+                    enrollmentResponseDTO.setNationalId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
                     enrollmentResponseDTO.setProgramId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {

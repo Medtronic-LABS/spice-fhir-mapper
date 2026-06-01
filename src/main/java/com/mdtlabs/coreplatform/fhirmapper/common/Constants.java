@@ -615,6 +615,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SUMMARY = "summary";
     public static final String ATTRIBUTED_TO = "attributed-to";
     public static final String CLIENT = "client";
+    public static final String JOB_CLIENT = "job";
     public static final String RESPONSE = "response";
     public static final String URGENT = "urgent";
     public static final String ROUTINE = "routine";
@@ -742,13 +743,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ENCOUNTER_PARAM = "encounter=%s";
     public static final String COMPONENT_CODE_TEXT_PARAM = "component-code:text=%s";
 
-    public static final String PATIENT_LIST_PARAMS = "ServiceRequest?_include=ServiceRequest" +
-            ":subject&priority=urgent&_count=%s&_getpagesoffset=%s&requisition=%s&subject.active=true&_sort=-subject";
-    public static final String PATIENT_TOTAL_PARAMS = "ServiceRequest?priority=urgent&_elements=subject" +
-            "&_count=99999&requisition=%s&subject.active=true";
+    public static final String PATIENT_LIST_PARAMS = "Patient?_count=%s&_getpagesoffset=%s&active=true&_sort=-_lastUpdated";
+    public static final String PATIENT_TOTAL_PARAMS = "Patient?_count=99999&active=true";
+    public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?_count=99999&active=true";
     public static final String PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER = "Provenance?agent=%s&agent-role:text=POST&recorded=ge%s&recorded=le%s&_include=Provenance:target:RelatedPerson&_include=Provenance:target:Encounter&_include=Provenance:target:Observation&_include=Provenance:target:MedicationDispense&_count=999999";
     public static final String PROVENANCE_INCLUDES_DIAGNOSTIC_REPORT = "Provenance?agent=%s&agent-role:text=PUT&recorded=ge%s&recorded=le%s&_include=Provenance:target:DiagnosticReport&_include=Provenance:target:Observation&_count=999999";
-    public static final String PREGNANT_SEARCH_PARAM = "&subject.pregnancy-extension-search=NO,NA";
+    public static final String PREGNANT_SEARCH_PARAM = "&pregnancy-extension-search=NO,NA";
     public static final String PREGNANT_PATIENT_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&pregnancy-extension-search=YES";
     public static final String PREGNANT_TOTAL_PARAMS = "RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true";
     public static final String PATIENT_SUBJECT_IDENTIFIER = "&subject.identifier=%s";
@@ -757,7 +757,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_ACTIVE_STATUS = "&active=true";
     public static final String PATIENT_REFERENCE_FILTER_PARAM = "&_id:not=%s";
     public static final String PATIENT_NAME_SEARCH_PARAM = "&subject.name=%s";
-    public static final String PATIENT_PHONE_SEARCH_PARAM = "&subject.phone-search=%s";
+    public static final String PATIENT_PHONE_SEARCH_PARAM = "&phone-search:contains=%s";
     public static final String PATIENT_IDENTIFIER_SEARCH_PARAM = "&subject.patient-id-search=%s";
     public static final String PATIENT_VISIT_DATE_FILTER = "&occurrence=ge%s&occurrence=le%s";
     public static final Map<String, String> PATIENT_STATUS_FHIR_FILTER_MAPPING = Map.of(Constants.REFERRED, Constants.ACTIVE,
@@ -788,7 +788,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER = "Encounter?participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS_USING_ENCOUNTER_TYPE = "Encounter?identifier=type|%s&participant=Participant/%s&_sort=-_lastUpdated&_count=1&_include=Encounter:subject&_include=Encounter:participant&_include=Encounter:location&_revinclude=Observation:encounter&_revinclude=QuestionnaireResponse:encounter";
     public static final String SEARCH_RELATED_PERSON_DETAILS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_getpagesoffset=%s&_count=%s&_revinclude=Observation:performer&_count=1&_revinclude=QuestionnaireResponse:source&_revinclude=Patient:link";
-    public static final String IDENTIFIER_NOT_PARAM = "&identifier:not=%s|%s";
+    public static final String SUBJECT_IDENTIFIER_NOT_PARAM = "&subject.identifier:not=%s|%s";
     public static final String PATIENT_LIST_PARAMS_TOTAL_COUNT = "Patient?identifier=%s|%s&_count=%s&_has:ServiceRequest:subject:intent=order";
 
     public static final String SEARCH_VITAL_SIGNS_BY_RELATED_PERSON = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
@@ -800,8 +800,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SEARCH_RELATED_PERSON_DETAILS_NAME = "RelatedPerson?name:contains=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
     public static final String SEARCH_RELATED_PERSON_DETAILS_NO = "RelatedPerson?phone-search=%s&_sort=-_lastUpdated&&_count=%s&_getpagesoffset=%s";
     public static final String PATIENT_PARAMS_NAME = "&name:contains=%s";
-    public static final String PATIENT_PARAMS_TELECOM = "&phone-search=%s";
+    public static final String PATIENT_PARAMS_TELECOM = "&phone-search:contains=%s";
     public static final String PATIENT_PARAMS_PATIENT_ID = "&patient-id-search=%s";
+    public static final String PATIENT_PARAMS_NATIONAL_ID = "&national-id-search:contains=%s";
     public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
     public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
@@ -850,7 +851,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ID_WHERE = "&_id=%s";
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
     public static final String PRIORITY_QUERY_PARAMS = "&priority=%s";
-    public static final String IDNTIFIER_NOT = "&identifier:not=%s|%s";
+    public static final String IDENTIFIER_NOT = "&identifier:not=%s|%s";
     public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=9999" +
             "&_include=Encounter:diagnosis&_include=Encounter:subject";
     public static final String GET_LOCATION_PARAMS = "Location?_id=%s&_count=%s";
@@ -1158,8 +1159,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DIABETES_LOWERCASE = "diabetes";
 
     public static final String HAS_CONDITION_SUBJECT_IDENTIFIER = "&subject:Patient._has:Condition:subject:identifier=";
+    public static final String HAS_CONDITION_IDENTIFIER = "&_has:Condition:subject:identifier=";
+    public static final String HAS_CONDITION_VERIFICATION_STATUS = "&_has:Condition:subject:verification-status=";
 
     public static final String SUBJECT_PATIENT_ENROLLMENT_AT = "&subject:Patient.enrollment-at=";
+    public static final String PATIENT_ENROLLMENT_AT = "&enrollment-at=";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");
@@ -1204,7 +1208,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HYPERTENSION_LOWERCASE = "hypertension";
     public static final String BOTH_LOWERCASE = "both";
     public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes,Substance Disorder,Mental Health Status";
-
+    public static final String HYPERTENSION_SNOMED_CODES = "38341003,161501007";
+    public static final String DIABETES_SNOMED_CODES = "405749004,161445009";
 
     public static final Map<String, List<Integer>> PREGNANCY_TREATMENT_PLANS = Map.of(EVERY_ONE_WEEK,
             List.of(15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 29, 30, 31, 35, 36, 37, 38, 39, 40),

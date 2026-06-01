@@ -4,8 +4,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -79,6 +83,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -169,11 +174,11 @@ class PatientServiceImplTest {
         patientRequestDTO.setSearchText(TestConstants.DIAGNOSIS_TYPE);
         Bundle bundle = new Bundle();
         bundle.addEntry().setResource(TestDataProvider.getRelatedPerson());
-        String url = "ServiceRequest?priority=urgent&_elements=subject&_count=99999&requisition=medicalReview&subject.active=true&_id:not=null,abcd-efgh-ijkl-mnop&subject.pregnancy-extension-search=NO,NA&status=active,on-hold&subject.identifier=nullunion-id|1L&subject.name=malaria";
+        String url = "Patient?_count=99999&active=true&pregnancy-extension-search=NO,NA&identifier=nullunion-id|1L&name:contains=malaria";
         String urlList = "RelatedPerson?_count=10&_getpagesoffset=0&pregnancy-extension-search=YES&identifier=nullunion-id|1L&active=true";
 
         //when
-        when(restApiUtil.getBatchRequest("ServiceRequest?_count=9999&_sort=-_id&subject=Patient/patientId")).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequest("Patient?_count=9999&_sort=-_id&subject=Patient/patientId")).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.getBatchRequest(url)).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.getBatchRequest(urlList)).thenReturn(bundle);
         when(restApiUtil.getBatchRequest("RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true&identifier=nullunion-id|1L")).thenReturn(bundle);
@@ -618,27 +623,112 @@ class PatientServiceImplTest {
 
     @Test
     void searchPatient() {
-        //given
-        Bundle bundle = new Bundle();
+        PatientRequestDTO alphabeticRequest = buildSearchPatientRequest(TestConstants.TEXT, List.of("1"));
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.contains("_count=99999") && url.contains("name:contains=")) {
+                return bundleWithRelatedPersons("member-1", "member-2");
+            }
+            return new Bundle();
+        });
+
+        Map<String, Object> response = patientService.searchPatient(alphabeticRequest);
+
+        Assertions.assertNotNull(response);
+        Assertions.assertEquals(2, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertNotNull(response.get(Constants.PATIENT_LIST));
+
+        PatientRequestDTO numericRequest = buildSearchPatientRequest(TestConstants.ONE_TWO_THREE_FOUR, List.of("1"));
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.contains("_count=99999") && url.contains("national-id-search")) {
+                return bundleWithRelatedPersons("member-1");
+            }
+            if (url.contains("_count=99999") && url.contains("phone-search")) {
+                return bundleWithRelatedPersons("member-1", "member-2");
+            }
+            return new Bundle();
+        });
+
+        response = patientService.searchPatient(numericRequest);
+
+        Assertions.assertNotNull(response);
+        Assertions.assertEquals(2, response.get(Constants.TOTAL_COUNT));
+    }
+
+    @Test
+    void searchPatient_returnsTotalCountAcrossVillagesForAlphabeticSearch() {
+        PatientRequestDTO request = buildSearchPatientRequest("John", List.of("10", "20"));
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (!url.contains("_count=99999") || !url.contains("name:contains=")) {
+                return new Bundle();
+            }
+            if (url.contains("|10")) {
+                return bundleWithRelatedPersons("village-ten-member");
+            }
+            if (url.contains("|20")) {
+                return bundleWithRelatedPersons("village-twenty-member");
+            }
+            return new Bundle();
+        });
+
+        Map<String, Object> response = patientService.searchPatient(request);
+
+        Assertions.assertEquals(2, response.get(Constants.TOTAL_COUNT));
+        verify(restApiUtil, times(2)).getBatchRequest(argThat(url ->
+                url.contains("_count=99999") && url.contains("name:contains=John")));
+    }
+
+    @Test
+    void searchPatient_doesNotIncludeTotalCountWhenSkipIsGreaterThanZero() {
+        PatientRequestDTO request = buildSearchPatientRequest(TestConstants.TEXT, List.of("1"));
+        request.setSkip(TestConstants.INT_ONE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        Map<String, Object> response = patientService.searchPatient(request);
+
+        Assertions.assertNotNull(response);
+        Assertions.assertFalse(response.containsKey(Constants.TOTAL_COUNT));
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.contains("_count=99999")));
+    }
+
+    @Test
+    void searchPatient_appliesNotEnrolledFilterWhenCalculatingTotalCount() {
+        PatientRequestDTO request = buildSearchPatientRequest("Mary", List.of("5"));
+        request.setStatus(Constants.NOT_ENROLLED);
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.contains("_count=99999")) {
+                Assertions.assertTrue(url.contains(String.format(Constants.IDENTIFIER_NOT,
+                        FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE)));
+                return bundleWithRelatedPersons("not-enrolled-member");
+            }
+            return new Bundle();
+        });
+
+        Map<String, Object> response = patientService.searchPatient(request);
+
+        Assertions.assertEquals(1, response.get(Constants.TOTAL_COUNT));
+    }
+
+    private PatientRequestDTO buildSearchPatientRequest(String searchText, List<String> villageIds) {
         PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
-        patientRequestDTO.setSearchText(TestConstants.TEXT);
+        patientRequestDTO.setSearchText(searchText);
+        patientRequestDTO.setVillageIds(villageIds);
+        patientRequestDTO.setSkip(Constants.ZERO);
+        patientRequestDTO.setLimit(10);
+        return patientRequestDTO;
+    }
 
-        //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
-
-        //then
-        Map<String, Object> response = patientService.searchPatient(patientRequestDTO);
-        Assertions.assertNotNull(response);
-
-        //given
-        patientRequestDTO.setSearchText(TestConstants.ONE_TWO_THREE_FOUR);
-
-        //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
-
-        //then
-        response = patientService.searchPatient(patientRequestDTO);
-        Assertions.assertNotNull(response);
+    private Bundle bundleWithRelatedPersons(String... memberIds) {
+        Bundle bundle = new Bundle();
+        for (String memberId : memberIds) {
+            RelatedPerson relatedPerson = new RelatedPerson();
+            relatedPerson.setId(memberId);
+            bundle.addEntry().setResource(relatedPerson);
+        }
+        return bundle;
     }
 
     @Test
@@ -2784,6 +2874,147 @@ class PatientServiceImplTest {
         Assertions.assertThrows(DataNotAcceptableException.class, () -> patientService.validateDuplicateNudge(null));
         Assertions.assertThrows(DataNotAcceptableException.class, () -> patientService.validateDuplicateNudge(bioData));
         verify(restApiUtil, never()).getBatchRequest(anyString());
+    }
+
+    @Test
+    void appendEnrollmentFilter_returnsUrlWhenFilterRequestIsNull() {
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendEnrollmentFilter", baseUrl, null);
+
+        Assertions.assertEquals(baseUrl, result);
+    }
+
+    @Test
+    void appendEnrollmentFilter_returnsUrlWhenRegistrationDateIsUnknown() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setRegistrationDate("invalid-range");
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendEnrollmentFilter", baseUrl, filterRequest);
+
+        Assertions.assertEquals(baseUrl, result);
+    }
+
+    @Test
+    void appendEnrollmentFilter_appendsTodayEnrollmentRange() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setRegistrationDate(Constants.TODAY);
+        String baseUrl = "RelatedPerson?active=true";
+        LocalDate today = OffsetDateTime.now(ZoneOffset.UTC).toLocalDate();
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendEnrollmentFilter", baseUrl, filterRequest);
+
+        Assertions.assertTrue(result.contains(Constants.PATIENT_ENROLLMENT_AT + "ge" + today));
+        Assertions.assertTrue(result.contains(Constants.PATIENT_ENROLLMENT_AT + "le" + today));
+    }
+
+    @Test
+    void appendEnrollmentFilter_appendsCustomRegistrationDateRange() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        Map<String, Date> customRegistrationDate = new HashMap<>();
+        customRegistrationDate.put(Constants.START_DATE,
+                Date.from(LocalDate.of(2024, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant()));
+        customRegistrationDate.put(Constants.END_DATE,
+                Date.from(LocalDate.of(2024, 1, 31).atStartOfDay(ZoneOffset.UTC).toInstant()));
+        filterRequest.setCustomRegistrationDate(customRegistrationDate);
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendEnrollmentFilter", baseUrl, filterRequest);
+
+        Assertions.assertTrue(result.contains(Constants.PATIENT_ENROLLMENT_AT + "ge2024-01-01"));
+        Assertions.assertTrue(result.contains(Constants.PATIENT_ENROLLMENT_AT + "le2024-01-31"));
+    }
+
+    @Test
+    void appendEnrollmentFilter_returnsUrlWhenCustomRegistrationDateIsIncomplete() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setCustomRegistrationDate(new HashMap<>());
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendEnrollmentFilter", baseUrl, filterRequest);
+
+        Assertions.assertEquals(baseUrl, result);
+    }
+
+    @Test
+    void appendHealthConditionFilter_returnsUrlWhenFilterRequestIsNull() {
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, null);
+
+        Assertions.assertEquals(baseUrl, result);
+    }
+
+    @Test
+    void appendHealthConditionFilter_returnsUrlWhenHealthConditionIsNull() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
+
+        Assertions.assertEquals(baseUrl, result);
+    }
+
+    @Test
+    void appendHealthConditionFilter_appendsDiabetesConditionFilter() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setHealthCondition(Constants.DIABETES_LOWERCASE);
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
+
+        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_IDENTIFIER
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.DIABETES
+                + Constants.HAS_CONDITION_VERIFICATION_STATUS
+                + Constants.DIABETES_SNOMED_CODES));
+    }
+
+    @Test
+    void appendHealthConditionFilter_appendsHypertensionConditionFilter() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setHealthCondition(Constants.HYPERTENSION_LOWERCASE);
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
+
+        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_IDENTIFIER
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.HYPERTENSION
+                + Constants.HAS_CONDITION_VERIFICATION_STATUS
+                + Constants.HYPERTENSION_SNOMED_CODES));
+    }
+
+    @Test
+    void appendHealthConditionFilter_appendsBothConditionFilters() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setHealthCondition(Constants.BOTH_LOWERCASE);
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
+
+        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_IDENTIFIER
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.DIABETES
+                + Constants.HAS_CONDITION_VERIFICATION_STATUS
+                + Constants.DIABETES_SNOMED_CODES));
+        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_IDENTIFIER
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.HYPERTENSION
+                + Constants.HAS_CONDITION_VERIFICATION_STATUS
+                + Constants.HYPERTENSION_SNOMED_CODES));
+    }
+
+    @Test
+    void appendHealthConditionFilter_returnsUrlWhenHealthConditionIsUnknown() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setHealthCondition("unknown");
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
+
+        Assertions.assertEquals(baseUrl, result);
     }
 }
 

@@ -986,4 +986,111 @@ public class HouseholdServiceImplTest {
         List<String> result = householdService.getHouseholdMemberByVillagesWithPatientVitals(villages, lastSyncTime, currentSyncTime, projections, skip, limit);
         Assertions.assertNotNull(result);
     }
+
+    /**
+     * Regression test for UHIS-1011: when a member's guardianId does not resolve in
+     * guardianRefMap, the resolver must NOT fall back to the member's own URL. The
+     * previous buggy fallback produced a self-referencing RelatedPerson and caused
+     * HAPI FHIR's validateChildReferenceTargetTypes to recurse infinitely
+     * (StackOverflowError -> OutOfMemoryError cascade in fhir-server).
+     */
+    @Test
+    void resolveGuardianFhirId_unresolvableGuardianId_leavesGuardianFhirIdNull() {
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setReferenceId("uuid-member-A");
+        member.setGuardianId(99999L); // no key in guardianRefMap matches this
+
+        // guardianRefMap is keyed by each member's own referenceId -> that member's own fullUrl
+        // (mirrors what buildFullUrlsAndGuardianRefMap produces).
+        Map<String, String> guardianRefMap = new HashMap<>();
+        guardianRefMap.put("uuid-member-A", "urn:uuid:relatedperson-A");
+
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", member, guardianRefMap);
+
+        Assertions.assertNull(member.getGuardianFhirId(),
+                "Unresolvable guardianId must not fall back to the member's own URL");
+    }
+
+    /**
+     * Positive-case companion to {@link #resolveGuardianFhirId_unresolvableGuardianId_leavesGuardianFhirIdNull()}:
+     * when guardianId matches another member's key in guardianRefMap, guardianFhirId is set to that
+     * other member's fullUrl (not the current member's).
+     */
+    @Test
+    void resolveGuardianFhirId_resolvableGuardianId_setsGuardianFhirIdToOtherMember() {
+        HouseholdMemberDTO child = new HouseholdMemberDTO();
+        child.setReferenceId("uuid-child");
+        child.setGuardianId(42L); // matches map key "42" (mother's id)
+
+        // The map keys are String.valueOf(member.getId()) when an id is present, or the
+        // member's referenceId. Either form is a valid lookup key for guardianId.
+        Map<String, String> guardianRefMap = new HashMap<>();
+        guardianRefMap.put("uuid-child", "urn:uuid:relatedperson-child");
+        guardianRefMap.put("42", "urn:uuid:relatedperson-mother");
+
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap);
+
+        Assertions.assertEquals("urn:uuid:relatedperson-mother", child.getGuardianFhirId(),
+                "Resolvable guardianId must set guardianFhirId to the resolved member's URL");
+    }
+
+    /**
+     * Data-migration path: members keep referenceId == baseEntityId (UUID) and the mother-child
+     * link is carried as guardianReferenceId (the mother's UUID). The resolver must match it
+     * against guardianRefMap (keyed by each member's referenceId) when the numeric guardianId
+     * is absent.
+     */
+    @Test
+    void resolveGuardianFhirId_migrationGuardianReferenceId_resolvesToMother() {
+        HouseholdMemberDTO child = new HouseholdMemberDTO();
+        child.setReferenceId("uuid-child-01313053880");
+        child.setGuardianReferenceId("uuid-mother-01313053880"); // mother's referenceId (UUID)
+
+        Map<String, String> guardianRefMap = new HashMap<>();
+        guardianRefMap.put("uuid-child-01313053880", "urn:uuid:relatedperson-child");
+        guardianRefMap.put("uuid-mother-01313053880", "urn:uuid:relatedperson-mother");
+
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap);
+
+        Assertions.assertEquals("urn:uuid:relatedperson-mother", child.getGuardianFhirId(),
+                "guardianReferenceId (UUID) must resolve to the mother's URL");
+    }
+
+    /**
+     * Self-reference guard for the migration path (UHIS-1011 invariant): a guardianReferenceId
+     * equal to the member's own referenceId must NOT resolve to the member's own URL.
+     */
+    @Test
+    void resolveGuardianFhirId_guardianReferenceIdEqualsOwnReferenceId_leavesNull() {
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setReferenceId("uuid-member-self");
+        member.setGuardianReferenceId("uuid-member-self"); // points at itself
+
+        Map<String, String> guardianRefMap = new HashMap<>();
+        guardianRefMap.put("uuid-member-self", "urn:uuid:relatedperson-self");
+
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", member, guardianRefMap);
+
+        Assertions.assertNull(member.getGuardianFhirId(),
+                "guardianReferenceId equal to own referenceId must not self-reference");
+    }
+
+    /**
+     * Migration path with an unresolvable guardianReferenceId (mother not in the same bundle):
+     * guardianFhirId is left unset (graceful degradation, no self-reference).
+     */
+    @Test
+    void resolveGuardianFhirId_unresolvableGuardianReferenceId_leavesNull() {
+        HouseholdMemberDTO child = new HouseholdMemberDTO();
+        child.setReferenceId("uuid-child");
+        child.setGuardianReferenceId("uuid-mother-not-in-bundle");
+
+        Map<String, String> guardianRefMap = new HashMap<>();
+        guardianRefMap.put("uuid-child", "urn:uuid:relatedperson-child");
+
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap);
+
+        Assertions.assertNull(child.getGuardianFhirId(),
+                "Unresolvable guardianReferenceId must leave guardianFhirId unset");
+    }
 }

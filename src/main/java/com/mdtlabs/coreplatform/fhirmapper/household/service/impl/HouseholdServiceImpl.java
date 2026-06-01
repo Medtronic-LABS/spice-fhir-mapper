@@ -463,17 +463,31 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
-     * Resolves guardianId to guardianFhirId using guardianRefMap when member has no guardianFhirId.
+     * Resolves a member's guardian to guardianFhirId using guardianRefMap when it has no
+     * guardianFhirId yet. Two namespaces are supported so the same resolver serves both flows:
+     * <ul>
+     *   <li>In-app: {@code guardianId} (the numeric local PK) matched against the map.</li>
+     *   <li>Data migration: {@code guardianReferenceId} (the guardian member's baseEntityId,
+     *       a UUID) matched against the map — members migrated keep referenceId == baseEntityId.</li>
+     * </ul>
+     * A guardian reference equal to the member's own referenceId is ignored to preserve the
+     * UHIS-1011 invariant that a member never self-references as its own guardian.
      */
     private void resolveGuardianFhirId(HouseholdMemberDTO member, Map<String, String> guardianRefMap) {
-        if (StringUtils.isBlank(member.getGuardianFhirId()) && member.getGuardianId() != null) {
-            String resolved = guardianRefMap.get(String.valueOf(member.getGuardianId()));
-            if (resolved == null && StringUtils.isNotBlank(member.getReferenceId())) {
-                resolved = guardianRefMap.get(member.getReferenceId());
-            }
-            if (resolved != null) {
-                member.setGuardianFhirId(resolved);
-            }
+        if (StringUtils.isNotBlank(member.getGuardianFhirId())) {
+            return;
+        }
+        String resolved = null;
+        if (member.getGuardianId() != null) {
+            resolved = guardianRefMap.get(String.valueOf(member.getGuardianId()));
+        }
+        if (resolved == null
+                && StringUtils.isNotBlank(member.getGuardianReferenceId())
+                && !member.getGuardianReferenceId().equals(member.getReferenceId())) {
+            resolved = guardianRefMap.get(member.getGuardianReferenceId());
+        }
+        if (resolved != null) {
+            member.setGuardianFhirId(resolved);
         }
     }
 

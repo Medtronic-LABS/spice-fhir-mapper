@@ -330,6 +330,10 @@ public class FhirMapper {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)
                         .setValue(member.getBaseEntityId());
             }
+            if (StringUtils.isNotBlank(member.getQrCode())) {
+                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)
+                        .setValue(member.getQrCode());
+            }
         } else {
             if (!relatedPerson.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL))) {
                 relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL).setValue(String.valueOf(new Date().getTime()));
@@ -360,6 +364,10 @@ public class FhirMapper {
             }
             if (member.getUpdatedAt() != null) {
                 setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL, String.valueOf(member.getUpdatedAt()));
+            }
+            if (StringUtils.isNotBlank(member.getQrCode())) {
+                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL,
+                        String.valueOf(member.getQrCode()));
             }
             setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, member.getBaseEntityId());
         }
@@ -700,6 +708,8 @@ public class FhirMapper {
                     patientDTO.setIsConfirmDiagnosis(Boolean.TRUE);
                 } else if (identifier.getSystem().contains(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
                     patientDTO.setPatientStatus(identifier.getValue());
+                } else if (identifier.getSystem().contains(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)) {
+                    patientDTO.setQrCode(identifier.getValue());
                 }
             });
         }
@@ -903,6 +913,8 @@ public class FhirMapper {
             parseLongSafely(value).ifPresent(member::setCreatedBySpiceUserId);
         } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)) {
             member.setCreatedByRoleName(value);
+        } else if (system.equals(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)) {
+            member.setQrCode(value);
         } else {
             applyRemainingIdentifiers(member, system, value);
         }

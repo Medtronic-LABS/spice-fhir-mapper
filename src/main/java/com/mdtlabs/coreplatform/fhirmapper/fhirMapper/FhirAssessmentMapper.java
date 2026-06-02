@@ -192,6 +192,10 @@ public class FhirAssessmentMapper {
                 .setValue(householdMemberDTO.getSubVillageId() != null ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
         patient.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
                 .setValue(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
+        if (StringUtils.isNotBlank(householdMemberDTO.getQrCode())) {
+            patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)
+                    .setValue(householdMemberDTO.getQrCode());
+        }
     }
 
     private void mergePatientIdentifierFromHouseholdMember(Identifier identifier, HouseholdMemberDTO householdMemberDTO) {
@@ -201,6 +205,8 @@ public class FhirAssessmentMapper {
             identifier.setValue(householdMemberDTO.getSubVillageId() != null ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
         } else if (FhirIdentifierConstants.UNION_SYSTEM_URL.equals(identifier.getSystem())) {
             identifier.setValue(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
+        } else if (FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL.equals(identifier.getSystem())) {
+            identifier.setValue(householdMemberDTO.getQrCode());
         }
     }
 

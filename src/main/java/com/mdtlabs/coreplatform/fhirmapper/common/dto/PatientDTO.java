@@ -84,4 +84,6 @@ public class PatientDTO {
     private String healthFacilityId;
 
     private String chiefdomId;
+
+    private String qrCode;
 }

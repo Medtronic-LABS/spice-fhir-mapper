@@ -2772,7 +2772,7 @@ class PatientServiceImplTest {
     void validateDuplicateNudge_whenNameAndNationalIdMatch_returnsPatientDetails() {
         BioDataDTO bioData = new BioDataDTO();
         bioData.setFullName("Tetrra Rao");
-        bioData.setNationalId("0231512034931");
+        bioData.setIdentityValue("0231512034931");
 
         RelatedPerson relatedPerson = new RelatedPerson();
         relatedPerson.addName().setText("Tetrra Rao");

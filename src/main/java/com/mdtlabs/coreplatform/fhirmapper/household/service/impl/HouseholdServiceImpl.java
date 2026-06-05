@@ -1263,4 +1263,16 @@ public class HouseholdServiceImpl implements HouseholdService {
         });
         return patientDTOS;
     }
+
+    /**
+     * Get Related Person by id
+     *
+     * @param id - Related Person id
+     * @return - Related Person Object
+     */
+    public RelatedPerson getRelatedPersonById(String id) {
+        String url = String.format(Constants.GET_MEMBER_ID, id);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        return bundle.getEntry().isEmpty() ? null : (RelatedPerson) bundle.getEntry().getFirst().getResource();
+    }
 }

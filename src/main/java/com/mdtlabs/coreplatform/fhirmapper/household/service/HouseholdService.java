@@ -170,4 +170,12 @@ public interface HouseholdService {
      * @return List<PatientDTO> list of PatientDTO Object is being returned.
      */
     List<PatientDTO> getMemberIdByHousehold(RequestDTO requestDTO);
+
+    /**
+     * Get Related Person by id
+     *
+     * @param id - Related Person id
+     * @return - Related Person Object
+     */
+    RelatedPerson getRelatedPersonById(String id);
 }

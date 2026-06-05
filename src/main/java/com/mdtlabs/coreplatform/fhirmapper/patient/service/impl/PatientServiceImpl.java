@@ -935,7 +935,7 @@ public class PatientServiceImpl implements PatientService {
         }
         String fullName = bioData.getFullName();
         String phoneNumber = StringUtils.trimToEmpty(bioData.getPhoneNumber());
-        String nationalId = StringUtils.trimToEmpty(bioData.getNationalId());
+        String nationalId = StringUtils.trimToEmpty(bioData.getIdentityValue());
 
         Bundle mergedBundle = new Bundle();
         if (StringUtils.isNotBlank(phoneNumber)) {
@@ -973,7 +973,7 @@ public class PatientServiceImpl implements PatientService {
     private boolean isValidDuplicateNudgeRequest(BioDataDTO bioData) {
         return Objects.nonNull(bioData)
                 && StringUtils.isNotBlank(bioData.getFullName())
-                && (StringUtils.isNotBlank(bioData.getPhoneNumber()) || StringUtils.isNotBlank(bioData.getNationalId()));
+                && (StringUtils.isNotBlank(bioData.getPhoneNumber()) || StringUtils.isNotBlank(bioData.getIdentityValue()));
     }
 
     /**
@@ -1103,6 +1103,16 @@ public class PatientServiceImpl implements PatientService {
             return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
         return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id));
+    }
+
+    /**
+     * Get Related Person details by member id
+     *
+     * @param id member Id value
+     * @return {@link RelatedPerson} Object
+     */
+    public RelatedPerson getRelatedPersonByMemberId(String id) {
+        return householdService.getRelatedPersonById(id);
     }
 
     /**

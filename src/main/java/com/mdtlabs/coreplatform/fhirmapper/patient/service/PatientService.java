@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.springframework.http.ResponseEntity;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
@@ -538,4 +539,12 @@ public interface PatientService {
      * @return flat list of assessment history items tagged with householdMemberId
      */
     List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request);
+
+    /**
+     * Get Related Person details by member id
+     *
+     * @param id member Id value
+     * @return {@link RelatedPerson} Object
+     */
+    RelatedPerson getRelatedPersonByMemberId(String id);
 }

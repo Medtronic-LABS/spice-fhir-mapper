@@ -1,11 +1,14 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.service.impl;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
@@ -491,9 +494,9 @@ public class RegistrationServiceImpl implements RegistrationService {
         patientDetail.setLastName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getLast()));
         patientDetail.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
         patientDetail.setGender(String.valueOf(relatedPerson.getGender()));
-        patientDetail.setNationalId(relatedPerson.getIdentifier().stream()
+        patientDetail.setIdentityValue(relatedPerson.getIdentifier().stream()
                 .filter(identifier -> identifier.getSystem()
-                        .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
+                        .equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)).map(Identifier::getValue)
                 .findFirst().orElse(null));
         patientDetail.setIdentityValue(relatedPerson.getIdentifier().stream()
                 .filter(identifier -> identifier.getSystem()
@@ -614,7 +617,6 @@ public class RegistrationServiceImpl implements RegistrationService {
                             patient.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
                         Bundle.HTTPVerb.PUT, patient, transcationBundle, request.getProvenance());
-            member.setIdentifier(patient.getIdentifier());
             request.setPatientId(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
             request.setPatientReference(patient.getIdPart());
         } else {
@@ -628,7 +630,10 @@ public class RegistrationServiceImpl implements RegistrationService {
             request.setPatientId(url);
             request.setPatientReference(fullUrl);
         }
-        member.setIdentifier(patient.getIdentifier());
+        Set<String> seen = new HashSet<>();
+        member.setIdentifier(Stream.concat(member.getIdentifier().stream(), patient.getIdentifier().stream())
+                .filter(id -> seen.add(id.getSystem())).toList()
+        );
         return patient;
     }
 
@@ -643,7 +648,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         Bundle bundle = null;
         if (Objects.isNull(request.getId())) {
             bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE,
-                    FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getNationalId()).concat(Constants.PATIENT_ACTIVE_STATUS));
+                    FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue()).concat(Constants.PATIENT_ACTIVE_STATUS));
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }

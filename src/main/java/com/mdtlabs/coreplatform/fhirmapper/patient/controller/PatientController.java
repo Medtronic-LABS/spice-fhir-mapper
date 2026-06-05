@@ -432,8 +432,17 @@ public class PatientController {
         Logger.logInfo("In Patient controller, getting a patient's pregnancy details");
         PatientDTO patientDTO = new PatientDTO();
         Bundle bundle = patientService.getPatientDetailsByPatientReference(requestData.getPatientId(), Boolean.FALSE);
-        Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
-        return fhirMapper.toPatient(patient, patientDTO);
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+            return fhirMapper.toPatient(patient, patientDTO);
+        } else {
+            // Handling Non-Patient Records Using Related Person Details.
+            patientDTO = fhirMapper.relatedPersonToPatient(
+                    patientService.getRelatedPersonByMemberId(requestData.getPatientId()), patientDTO);
+            patientDTO.setMemberReference(patientDTO.getId());
+            patientDTO.setId(null);
+            return patientDTO;
+        }
     }
 
     /**

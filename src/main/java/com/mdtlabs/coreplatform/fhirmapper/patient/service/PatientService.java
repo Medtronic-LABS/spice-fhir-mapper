@@ -533,12 +533,20 @@ public interface PatientService {
     PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData);
 
     /**
-     * Gets member assessment history for all members in the given villages.
+     * Gets member assessment history for all members in the given villages, or for a single member when memberId is set.
      *
-     * @param request request containing villageIds, optional lastSyncTime, currentSyncTime, skip, limit
+     * @param request request containing memberId or villageIds, optional lastSyncTime, currentSyncTime, skip, limit
      * @return flat list of assessment history items tagged with householdMemberId
      */
     List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request);
+
+    /**
+     * Gets pregnancy information for a single household member (all episodes).
+     *
+     * @param request request containing memberId
+     * @return list of PregnancyInfo for the member
+     */
+    List<PregnancyInfo> getPregnancyInfoByMember(RequestDTO request);
 
     /**
      * Get Related Person details by member id

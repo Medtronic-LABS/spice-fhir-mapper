@@ -5526,19 +5526,15 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request) {
-        Logger.logInfo("[getMemberAssessmentHistory] fhir-mapper called: villageIds=" + request.getVillageIds()
+        Logger.logInfo("[getMemberAssessmentHistory] fhir-mapper called: memberId=" + request.getMemberId()
+                + ", villageIds=" + request.getVillageIds()
                 + ", skip=" + request.getSkip() + ", limit=" + request.getLimit()
                 + ", lastSyncTime=" + request.getLastSyncTime() + ", currentSyncTime=" + request.getCurrentSyncTime());
-        if (Objects.isNull(request.getVillageIds()) || request.getVillageIds().isEmpty()) {
-            Logger.logInfo("[getMemberAssessmentHistory] villageIds is null or empty, returning []");
+        String url = buildMemberAssessmentHistoryUrl(request);
+        if (Objects.isNull(url)) {
+            Logger.logInfo("[getMemberAssessmentHistory] no memberId or villageIds, returning []");
             return List.of();
         }
-        String villageIdentifiers = request.getVillageIds().stream()
-                .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(v)))
-                .collect(Collectors.joining(Constants.COMMA));
-        String url = String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
-                villageIdentifiers, request.getLimit(), request.getSkip());
-        url = appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
         Logger.logInfo("[getMemberAssessmentHistory] built FHIR url: " + url);
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {
@@ -5552,6 +5548,38 @@ public class PatientServiceImpl implements PatientService {
         List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
         Logger.logInfo("[getMemberAssessmentHistory] returning " + result.size() + " items for skip=" + request.getSkip());
         return result;
+    }
+
+    private String buildMemberAssessmentHistoryUrl(RequestDTO request) {
+        if (StringUtils.isNotBlank(request.getMemberId())) {
+            return appendSyncTimeFilters(
+                    String.format(Constants.ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY,
+                            request.getMemberId(), request.getLimit(), request.getSkip()),
+                    request.getLastSyncTime(), request.getCurrentSyncTime());
+        }
+        if (Objects.isNull(request.getVillageIds()) || request.getVillageIds().isEmpty()) {
+            return null;
+        }
+        String villageIdentifiers = request.getVillageIds().stream()
+                .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(v)))
+                .collect(Collectors.joining(Constants.COMMA));
+        return appendSyncTimeFilters(
+                String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
+                        villageIdentifiers, request.getLimit(), request.getSkip()),
+                request.getLastSyncTime(), request.getCurrentSyncTime());
+    }
+
+    @Override
+    public List<PregnancyInfo> getPregnancyInfoByMember(RequestDTO request) {
+        if (StringUtils.isBlank(request.getMemberId())) {
+            return List.of();
+        }
+        Map<String, List<PregnancyInfo>> byMember =
+                getPregnancyInfoFromPatientVitals(List.of(request.getMemberId()));
+        List<PregnancyInfo> pregnancyInfos = new ArrayList<>(
+                byMember.getOrDefault(request.getMemberId(), List.of()));
+        pregnancyInfos.forEach(info -> info.setHouseholdMemberId(request.getMemberId()));
+        return pregnancyInfos;
     }
 
     private String appendSyncTimeFilters(String url, Date lastSyncTime, Date currentSyncTime) {

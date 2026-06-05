@@ -265,9 +265,20 @@ public class PatientController {
     }
 
     /**
-     * Gets member assessment history for all members in the given villages.
+     * Gets pregnancy information for a single household member (all episodes).
      *
-     * @param request request containing villageIds, optional skip, limit, lastSyncTime, currentSyncTime
+     * @param request request containing memberId
+     * @return list of PregnancyInfo for the member
+     */
+    @PostMapping("/pregnancy/info-by-member")
+    public List<PregnancyInfo> getPregnancyInfoByMember(@RequestBody RequestDTO request) {
+        return patientService.getPregnancyInfoByMember(request);
+    }
+
+    /**
+     * Gets member assessment history for all members in the given villages, or for one member when memberId is set.
+     *
+     * @param request request containing memberId or villageIds, optional skip, limit, lastSyncTime, currentSyncTime
      * @return flat list of assessment history items tagged with householdMemberId
      */
     @PostMapping("/member-assessment-history")

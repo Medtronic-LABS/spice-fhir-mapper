@@ -276,9 +276,11 @@ public class PatientController {
     }
 
     /**
-     * Gets member assessment history for all members in the given villages, or for one member when memberId is set.
+     * Gets member assessment history for villages, a single member, and/or a practitioner participant.
      *
-     * @param request request containing memberId or villageIds, optional skip, limit, lastSyncTime, currentSyncTime
+     * @param request request containing at least one of memberId, villageIds, or practitionerId; optional
+     *                practitionerId as an additional filter with member/village scope; optional skip, limit,
+     *                lastSyncTime, currentSyncTime
      * @return flat list of assessment history items tagged with householdMemberId
      */
     @PostMapping("/member-assessment-history")

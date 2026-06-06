@@ -62,6 +62,8 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.argThat;
 
+import org.mockito.ArgumentCaptor;
+
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
@@ -71,6 +73,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -3015,6 +3018,77 @@ class PatientServiceImplTest {
         String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
 
         Assertions.assertEquals(baseUrl, result);
+    }
+
+    @Test
+    void getMemberAssessmentHistory_byVillageIdsAndPractitionerId_includesPractitionerParticipantInUrl() {
+        RequestDTO request = new RequestDTO();
+        request.setVillageIds(List.of("312"));
+        request.setPractitionerId("496426");
+        request.setSkip(0);
+        request.setLimit(10);
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+
+        patientService.getMemberAssessmentHistory(request);
+
+        String url = urlCaptor.getValue();
+        Assertions.assertTrue(url.contains("identifier="));
+        Assertions.assertTrue(url.contains("village-id"));
+        Assertions.assertTrue(url.contains("312"));
+        Assertions.assertTrue(url.contains("participant=Practitioner/496426"));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_practitionerIdOnly_usesPractitionerBaseQuery() {
+        RequestDTO request = new RequestDTO();
+        request.setPractitionerId("496426");
+        request.setSkip(0);
+        request.setLimit(10);
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+
+        patientService.getMemberAssessmentHistory(request);
+
+        String url = urlCaptor.getValue();
+        Assertions.assertTrue(url.startsWith("Encounter?participant=Practitioner/496426"));
+        Assertions.assertFalse(url.contains("RelatedPerson/"));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_noScopeKeys_returnsEmptyWithoutFhirCall() {
+        List<?> result = patientService.getMemberAssessmentHistory(new RequestDTO());
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil, never()).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getMemberAssessmentHistory_mapsPractitionerIdFromEncounterParticipant() {
+        RequestDTO request = new RequestDTO();
+        request.setVillageIds(List.of("35"));
+        request.setSkip(0);
+        request.setLimit(10);
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500562");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue("CATARACT");
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500556"));
+        encounter.addParticipant().setIndividual(new Reference("Practitioner/496426"));
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(encounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500556")).thenReturn("500556");
+        when(fhirUtils.getIdFromReference("Practitioner/496426")).thenReturn("496426");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals("500556", result.get(0).getHouseholdMemberId());
+        Assertions.assertEquals("496426", result.get(0).getPractitionerId());
     }
 }
 

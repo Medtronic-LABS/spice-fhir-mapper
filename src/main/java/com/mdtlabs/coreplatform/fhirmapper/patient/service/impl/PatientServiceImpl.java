@@ -5528,11 +5528,12 @@ public class PatientServiceImpl implements PatientService {
     public List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request) {
         Logger.logInfo("[getMemberAssessmentHistory] fhir-mapper called: memberId=" + request.getMemberId()
                 + ", villageIds=" + request.getVillageIds()
+                + ", practitionerId=" + request.getPractitionerId()
                 + ", skip=" + request.getSkip() + ", limit=" + request.getLimit()
                 + ", lastSyncTime=" + request.getLastSyncTime() + ", currentSyncTime=" + request.getCurrentSyncTime());
         String url = buildMemberAssessmentHistoryUrl(request);
         if (Objects.isNull(url)) {
-            Logger.logInfo("[getMemberAssessmentHistory] no memberId or villageIds, returning []");
+            Logger.logInfo("[getMemberAssessmentHistory] no memberId, villageIds, or practitionerId — returning []");
             return List.of();
         }
         Logger.logInfo("[getMemberAssessmentHistory] built FHIR url: " + url);
@@ -5551,22 +5552,38 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private String buildMemberAssessmentHistoryUrl(RequestDTO request) {
+        String url = null;
+
         if (StringUtils.isNotBlank(request.getMemberId())) {
-            return appendSyncTimeFilters(
-                    String.format(Constants.ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY,
-                            request.getMemberId(), request.getLimit(), request.getSkip()),
-                    request.getLastSyncTime(), request.getCurrentSyncTime());
+            url = String.format(Constants.ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY,
+                    request.getMemberId(), request.getLimit(), request.getSkip());
+        } else if (Objects.nonNull(request.getVillageIds()) && !request.getVillageIds().isEmpty()) {
+            String villageIdentifiers = request.getVillageIds().stream()
+                    .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                            Constants.VERTICAL_BAR, String.valueOf(v)))
+                    .collect(Collectors.joining(Constants.COMMA));
+            url = String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
+                    villageIdentifiers, request.getLimit(), request.getSkip());
         }
-        if (Objects.isNull(request.getVillageIds()) || request.getVillageIds().isEmpty()) {
+
+        if (StringUtils.isNotBlank(request.getPractitionerId())) {
+            if (Objects.nonNull(url)) {
+                url = appendPractitionerParticipantFilter(url, request.getPractitionerId());
+            } else {
+                url = String.format(Constants.ENCOUNTER_BY_PRACTITIONER_PARTICIPANT_QUERY,
+                        request.getPractitionerId().trim(), request.getLimit(), request.getSkip());
+            }
+        }
+
+        if (Objects.isNull(url)) {
             return null;
         }
-        String villageIdentifiers = request.getVillageIds().stream()
-                .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(v)))
-                .collect(Collectors.joining(Constants.COMMA));
-        return appendSyncTimeFilters(
-                String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
-                        villageIdentifiers, request.getLimit(), request.getSkip()),
-                request.getLastSyncTime(), request.getCurrentSyncTime());
+        return appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
+    }
+
+    private String appendPractitionerParticipantFilter(String url, String practitionerId) {
+        return StringUtil.concatString(url, Constants.AND,
+                String.format(Constants.ENCOUNTER_PARTICIPANT_PRACTITIONER_PARAM, practitionerId.trim()));
     }
 
     @Override
@@ -5617,6 +5634,7 @@ public class PatientServiceImpl implements PatientService {
             List<ServiceRequest> serviceRequests = encounterIdToServiceRequests.getOrDefault(encounterId, List.of());
             AssessmentHistoryItemDTO item = new AssessmentHistoryItemDTO();
             item.setHouseholdMemberId(memberId);
+            item.setPractitionerId(extractPractitionerId(encounter));
             item.setVisitDate(encounter.hasPeriod() && encounter.getPeriod().hasStart()
                     ? encounter.getPeriod().getStart() : null);
             item.setServiceProvided(extractEncounterType(encounter));
@@ -5637,6 +5655,18 @@ public class PatientServiceImpl implements PatientService {
         return encounter.getParticipant().stream()
                 .filter(p -> Objects.nonNull(p.getIndividual()) && Objects.nonNull(p.getIndividual().getReference())
                         && p.getIndividual().getReference().contains(String.valueOf(ResourceType.RelatedPerson)))
+                .map(p -> fhirUtils.getIdFromReference(p.getIndividual().getReference()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String extractPractitionerId(Encounter encounter) {
+        if (!encounter.hasParticipant()) {
+            return null;
+        }
+        return encounter.getParticipant().stream()
+                .filter(p -> Objects.nonNull(p.getIndividual()) && Objects.nonNull(p.getIndividual().getReference())
+                        && p.getIndividual().getReference().contains(String.valueOf(ResourceType.Practitioner)))
                 .map(p -> fhirUtils.getIdFromReference(p.getIndividual().getReference()))
                 .findFirst()
                 .orElse(null);

@@ -951,6 +951,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     /** Encounters where the household member is a RelatedPerson participant (single member). */
     public static final String ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY =
             "Encounter?participant=RelatedPerson/%s&_sort=-date&_count=%s&_getpagesoffset=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
+    /** Encounters where the given Practitioner participated (assessor / CHW). */
+    public static final String ENCOUNTER_BY_PRACTITIONER_PARTICIPANT_QUERY =
+            "Encounter?participant=Practitioner/%s&_sort=-date&_count=%s&_getpagesoffset=%s"
+                    + "&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
+    public static final String ENCOUNTER_PARTICIPANT_PRACTITIONER_PARAM = "participant=Practitioner/%s";
     public static final String PATIENT_HIV_CARE_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";
     public static final String PATIENT_CD4_HISTORY = "Observation?identifier=%s&subject=Patient/%s&_sort=-_lastUpdated";
 

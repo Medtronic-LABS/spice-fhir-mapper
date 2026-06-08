@@ -1,4 +1,7 @@
 FROM eclipse-temurin:21-jdk-jammy
+ARG GIT_SHA=unknown
+LABEL org.opencontainers.image.revision=$GIT_SHA
+ENV GIT_COMMIT=$GIT_SHA
 ADD target/*.jar fhir-mapper
 # JVM memory & failure-handling flags. Same rationale as fhir-server/Dockerfile:
 #   - MaxRAMPercentage=75 lets the heap grow into the container memory budget instead of

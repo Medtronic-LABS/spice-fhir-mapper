@@ -1176,22 +1176,68 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private Map<String, Object> searchByQRCode(PatientRequestDTO patientRequestDTO) {
-        String url = StringUtil.concatString(Constants.PATIENT_TOTAL_PARAMS, String.format(Constants.IDENTIFIER_QUERY,
-                        StringUtil.concatString(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL,
-                                Constants.VERTICAL_BAR, patientRequestDTO.getSearchQRValue())));
-        Bundle bundle = getPatientListByUrl(url);
-        List<PatientDTO> patient = new ArrayList<>();
-        bundle.getEntry().forEach(entry -> {
-            PatientDTO patientDTO = new PatientDTO();
-            Patient relatedPerson = (Patient) entry.getResource();
-            fhirMapper.toPatient(relatedPerson, patientDTO);
-            patient.add(patientDTO);
-        });
+        List<PatientDTO> patients = isCommunityAppType(patientRequestDTO)
+                ? searchRelatedPersonByQrCode(patientRequestDTO)
+                : searchPatientByQrCode(patientRequestDTO);
         Map<String, Object> responseMap = new HashMap<>();
-
-        responseMap.put(Constants.PATIENT_LIST, patient);
-        responseMap.put(Constants.TOTAL_COUNT, patient.size());
+        responseMap.put(Constants.PATIENT_LIST, patients);
+        responseMap.put(Constants.TOTAL_COUNT, patients.size());
         return responseMap;
+    }
+
+    private boolean isCommunityAppType(PatientRequestDTO patientRequestDTO) {
+        return !Constants.NON_COMMUNITY.equalsIgnoreCase(patientRequestDTO.getAppType());
+    }
+
+    private List<PatientDTO> searchRelatedPersonByQrCode(PatientRequestDTO patientRequestDTO) {
+        String url = String.format(Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
+                FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL, patientRequestDTO.getSearchQRValue());
+        if (Objects.nonNull(patientRequestDTO.getVillageIds()) && !patientRequestDTO.getVillageIds().isEmpty()) {
+            List<String> villageIdentifiers = patientRequestDTO.getVillageIds().stream()
+                    .map(v -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
+                            Constants.VERTICAL_BAR, String.valueOf(v)))
+                    .toList();
+            url = StringUtil.concatString(url,
+                    String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, villageIdentifiers)));
+        }
+        return mapRelatedPersonSearchResults(getPatientListByUrl(url));
+    }
+
+    private List<PatientDTO> searchPatientByQrCode(PatientRequestDTO patientRequestDTO) {
+        String url = StringUtil.concatString(Constants.PATIENT_TOTAL_PARAMS, String.format(Constants.IDENTIFIER_QUERY,
+                StringUtil.concatString(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, patientRequestDTO.getSearchQRValue())));
+        return mapPatientSearchResults(getPatientListByUrl(url));
+    }
+
+    private List<PatientDTO> mapRelatedPersonSearchResults(Bundle bundle) {
+        List<PatientDTO> patients = new ArrayList<>();
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
+            return patients;
+        }
+        bundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof RelatedPerson relatedPerson) {
+                PatientDTO patientDTO = new PatientDTO();
+                fhirMapper.relatedPersonToPatient(relatedPerson, patientDTO);
+                patients.add(patientDTO);
+            }
+        });
+        return patients;
+    }
+
+    private List<PatientDTO> mapPatientSearchResults(Bundle bundle) {
+        List<PatientDTO> patients = new ArrayList<>();
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
+            return patients;
+        }
+        bundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof Patient patient) {
+                PatientDTO patientDTO = new PatientDTO();
+                fhirMapper.toPatient(patient, patientDTO);
+                patients.add(patientDTO);
+            }
+        });
+        return patients;
     }
 
     /**

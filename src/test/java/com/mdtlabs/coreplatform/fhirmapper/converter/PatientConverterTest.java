@@ -9,6 +9,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.junit.jupiter.api.Assertions;
@@ -26,13 +27,13 @@ import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
@@ -122,6 +123,35 @@ class PatientConverterTest {
 
         //then
         patientConverter.mapPatient(patient, relatedPerson, request, mapType);
+    }
+
+    @Test
+    void mapPatientInheritsQrCodeFromRelatedPersonWhenRequestHasNone() {
+        //given
+        Patient patient = TestDataProvider.getPatient();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)
+                .setValue(TestConstants.UNIQUE_ID);
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setPatientUniqueId(TestConstants.ONE_STR);
+        request.setQrCode(null);
+        String mapType = TestConstants.BLANK_STRING;
+        HumanName humanName = new HumanName();
+        humanName.setText(StringUtil.concatString(request.getBioData().getFirstName(), request.getBioData().getLastName()));
+
+        //when
+        when(commonConverter.createHumanName(request.getBioData().getFirstName(),
+                request.getBioData().getMiddleName(), request.getBioData().getLastName(),
+                request.getBioData().getInitial())).thenReturn(humanName);
+
+        //then
+        patientConverter.mapPatient(patient, relatedPerson, request, mapType);
+        Assertions.assertEquals(TestConstants.UNIQUE_ID, request.getQrCode());
+        boolean hasQrIdentifier = patient.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .anyMatch(TestConstants.UNIQUE_ID::equals);
+        Assertions.assertTrue(hasQrIdentifier);
     }
 
     @Test

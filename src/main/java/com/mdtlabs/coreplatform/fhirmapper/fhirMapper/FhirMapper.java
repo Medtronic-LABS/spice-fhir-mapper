@@ -770,7 +770,9 @@ public class FhirMapper {
         }
         patientDTO.setIsActive(relatedPerson.getActive());
         if (!StringUtils.isBlank(relatedPerson.getId())) {
-            patientDTO.setId(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
+            String memberId = fhirUtils.getIdFromHistoryUrl(relatedPerson.getId());
+            patientDTO.setId(memberId);
+            patientDTO.setMemberReference(memberId);
         }
         if (null != relatedPerson.getGender()) {
             patientDTO.setGender(relatedPerson.getGender().toString());

@@ -735,6 +735,66 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void searchPatient_byQrCode_usesRelatedPersonForCommunityAppType() {
+        PatientRequestDTO request = buildSearchPatientRequest(null, List.of("1"));
+        request.setSearchText(null);
+        request.setSearchQRValue("QR-COMMUNITY-1");
+        request.setAppType("COMMUNITY");
+
+        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class))).thenAnswer(invocation -> {
+            RelatedPerson relatedPerson = invocation.getArgument(0);
+            PatientDTO patientDTO = invocation.getArgument(1);
+            patientDTO.setId(relatedPerson.getIdElement().getIdPart());
+            patientDTO.setMemberReference(relatedPerson.getIdElement().getIdPart());
+            return patientDTO;
+        });
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson") && url.contains("patient-qr-code|QR-COMMUNITY-1")) {
+                return bundleWithRelatedPersons("505314");
+            }
+            return new Bundle();
+        });
+
+        Map<String, Object> response = patientService.searchPatient(request);
+        List<PatientDTO> patients = (List<PatientDTO>) response.get(Constants.PATIENT_LIST);
+
+        Assertions.assertEquals(1, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(1, patients.size());
+        Assertions.assertEquals("505314", patients.get(0).getId());
+        Assertions.assertEquals("505314", patients.get(0).getMemberReference());
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("Patient")));
+    }
+
+    @Test
+    void searchPatient_byQrCode_usesPatientForNonCommunityAppType() {
+        PatientRequestDTO request = buildSearchPatientRequest(null, List.of("1"));
+        request.setSearchText(null);
+        request.setSearchQRValue("QR-NON-COMMUNITY-1");
+        request.setAppType(Constants.NON_COMMUNITY);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("Patient") && url.contains("patient-qr-code|QR-NON-COMMUNITY-1")) {
+                Bundle bundle = new Bundle();
+                Patient patient = new Patient();
+                patient.setId("505434");
+                bundle.addEntry().setResource(patient);
+                return bundle;
+            }
+            return new Bundle();
+        });
+
+        Map<String, Object> response = patientService.searchPatient(request);
+        List<PatientDTO> patients = (List<PatientDTO>) response.get(Constants.PATIENT_LIST);
+
+        Assertions.assertEquals(1, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(1, patients.size());
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
+    }
+
+    @Test
     void getPatientPregnancyDetails() {
         //given
         Bundle bundle = new Bundle();

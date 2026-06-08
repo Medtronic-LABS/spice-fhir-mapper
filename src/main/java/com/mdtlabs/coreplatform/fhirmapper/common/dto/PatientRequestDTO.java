@@ -65,4 +65,6 @@ public class PatientRequestDTO {
     private PatientSortRequestDTO patientSort;
 
     private String searchQRValue;
+
+    private String appType;
 }

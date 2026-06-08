@@ -246,60 +246,8 @@ public class PatientConverter {
     public void mapPatient(Patient patient, RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifersFromRelatePerson(patient, relatedPerson, request);
         updateIdentifiers(patient.getIdentifier(), request, mapType);
-        if (Objects.nonNull(request.getBioData())) {
-            patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
-                    request.getBioData().getMiddleName(),
-                    request.getBioData().getLastName(),
-                    request.getBioData().getInitial())));
-            if (Constants.PATIENT_UPDATION_TYPE.equals(mapType) &&
-                    Objects.nonNull(request.getBioData().getLandmark())) {
-                patient.getAddress().forEach(address -> {
-                    if (Address.AddressUse.TEMP.equals(address.getUse())) {
-                        address.setText(request.getBioData().getLandmark());
-                    }
-                });
-            } else {
-                patient.setAddress(new ArrayList<>());
-                patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(),
-                        request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
-                        request.getBioData().getVillage(), request.getBioData().getOtherVillage()));
-                patient.addAddress(new Address().setUse(Address.AddressUse.TEMP)
-                        .setText(request.getBioData().getLandmark()));
-            }
-            patient.setTelecom(List.of(createContactPoint(request.getBioData().getPhoneNumber(),
-                    request.getBioData().getPhoneNumberCategory())));
-
-            Extension educationextension = patient.getExtensionByUrl(Constants.EXTENSION_EDUCATION_URL);
-            Extension occupationExtension = patient.getExtensionByUrl(Constants.EXTENSION_OCCUPATION_URL);
-            if (Objects.isNull(educationextension)) {
-                educationextension = new Extension();
-                educationextension.setUrl(Constants.EXTENSION_EDUCATION_URL);
-                educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
-                patient.addExtension(educationextension);
-            } else {
-                educationextension.setValue(new CodeableConcept().setText(request.getBioData().getLevelOfEducation()));
-            }
-            if (Objects.isNull(occupationExtension)) {
-                occupationExtension = new Extension();
-                occupationExtension.setUrl(Constants.EXTENSION_OCCUPATION_URL);
-                occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
-                patient.addExtension(occupationExtension);
-            } else {
-                occupationExtension.setValue(new CodeableConcept().setText(request.getBioData().getOccupation()));
-            }
-        }
-        if (Objects.nonNull(relatedPerson)) {
-            if (patient.getName().isEmpty()) {
-                patient.setName(relatedPerson.getName());
-            }
-            if (Objects.nonNull(patient.getAddress()) && patient.getAddress().isEmpty()) {
-                patient.setAddress(relatedPerson.getAddress());
-            }
-            if (Objects.nonNull(patient.getTelecom()) && patient.getTelecom().isEmpty()) {
-                patient.setTelecom(relatedPerson.getTelecom());
-            }
-        }
-
+        applyBioData(patient, request, mapType);
+        applyRelatedPersonDefaults(patient, relatedPerson);
         patient.setActive(true);
         setBioMetricAndEnrollmentDetails(patient, request, relatedPerson);
         patient.setLink(List.of(
@@ -311,6 +259,77 @@ public class PatientConverter {
                 new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                         Constants.FORWARD_SLASH,
                         request.getHealthFacilityFhirId())));
+    }
+
+    /**
+     * Populates name, address, telecom and education/occupation extensions on the patient
+     * from the request bio data.
+     */
+    private void applyBioData(Patient patient, EnrollmentRequestDTO request, String mapType) {
+        if (Objects.isNull(request.getBioData())) {
+            return;
+        }
+        patient.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),
+                request.getBioData().getMiddleName(),
+                request.getBioData().getLastName(),
+                request.getBioData().getInitial())));
+        applyAddress(patient, request, mapType);
+        patient.setTelecom(List.of(createContactPoint(request.getBioData().getPhoneNumber(),
+                request.getBioData().getPhoneNumberCategory())));
+        upsertTextExtension(patient, Constants.EXTENSION_EDUCATION_URL, request.getBioData().getLevelOfEducation());
+        upsertTextExtension(patient, Constants.EXTENSION_OCCUPATION_URL, request.getBioData().getOccupation());
+    }
+
+    /**
+     * Updates the landmark on an existing temp address (update flow) or rebuilds the address list.
+     */
+    private void applyAddress(Patient patient, EnrollmentRequestDTO request, String mapType) {
+        if (Constants.PATIENT_UPDATION_TYPE.equals(mapType) &&
+                Objects.nonNull(request.getBioData().getLandmark())) {
+            patient.getAddress().forEach(address -> {
+                if (Address.AddressUse.TEMP.equals(address.getUse())) {
+                    address.setText(request.getBioData().getLandmark());
+                }
+            });
+        } else {
+            patient.setAddress(new ArrayList<>());
+            patient.addAddress(commonConverter.createAddress(request.getBioData().getCountry(),
+                    request.getBioData().getDistrict(), request.getBioData().getChiefdom(),
+                    request.getBioData().getVillage(), request.getBioData().getOtherVillage()));
+            patient.addAddress(new Address().setUse(Address.AddressUse.TEMP)
+                    .setText(request.getBioData().getLandmark()));
+        }
+    }
+
+    /**
+     * Creates or updates a text-valued extension on the patient for the given url.
+     */
+    private static void upsertTextExtension(Patient patient, String url, String text) {
+        Extension extension = patient.getExtensionByUrl(url);
+        if (Objects.isNull(extension)) {
+            extension = new Extension();
+            extension.setUrl(url);
+            patient.addExtension(extension);
+        }
+        extension.setValue(new CodeableConcept().setText(text));
+    }
+
+    /**
+     * Falls back to the related person's name/address/telecom when the patient has none.
+     */
+    private static void applyRelatedPersonDefaults(Patient patient, RelatedPerson relatedPerson) {
+        if (Objects.isNull(relatedPerson)) {
+            return;
+        }
+        if (patient.getName().isEmpty()) {
+            patient.setName(relatedPerson.getName());
+        }
+        if (Objects.nonNull(patient.getAddress()) && patient.getAddress().isEmpty()) {
+            patient.setAddress(relatedPerson.getAddress());
+        }
+        if (Objects.nonNull(patient.getTelecom()) && patient.getTelecom().isEmpty()) {
+            patient.setTelecom(relatedPerson.getTelecom());
+        }
     }
 
     private static void updateIdentifersFromRelatePerson(Patient patient, RelatedPerson relatedPerson, EnrollmentRequestDTO request) {
@@ -342,6 +361,28 @@ public class PatientConverter {
                                 .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID))
                         .findFirst().orElse(null));
             }
+            inheritQrCodeFromRelatedPerson(relatedPerson, request);
+        }
+    }
+
+    /**
+     * When the enrollment request did not carry a QR code, inherit it from the RelatedPerson
+     * so the Patient resource keeps the patient-qr-code identifier (and QR photo) created at
+     * member registration. An explicit request QR wins.
+     */
+    private static void inheritQrCodeFromRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request) {
+        if (!StringUtils.isEmpty(request.getQrCode())) {
+            return;
+        }
+        String relatedPersonQrCode = relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL
+                        .equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(value -> !StringUtils.isEmpty(value))
+                .findFirst()
+                .orElse(null);
+        if (!StringUtils.isEmpty(relatedPersonQrCode)) {
+            request.setQrCode(relatedPersonQrCode);
         }
     }
 

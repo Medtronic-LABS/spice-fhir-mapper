@@ -170,6 +170,7 @@ class FhirMapperTest {
     void relatedPersonToPatient() {
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         PatientDTO patientDTO = underTest.relatedPersonToPatient(relatedPerson, new PatientDTO());
+        Assertions.assertEquals(patientDTO.getId(), patientDTO.getMemberReference());
         HumanName humanName = new HumanName();
         humanName.setText(null);
         relatedPerson.setName(List.of(humanName));

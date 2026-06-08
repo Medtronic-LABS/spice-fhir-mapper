@@ -1,5 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.service;
 
+import java.util.List;
+import java.util.Map;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -77,6 +80,14 @@ public interface AssessmentService {
      * @return {@link GlucoseLogDTO} Latest glucose log details
      */
     public GlucoseLogDTO getLatestGlucoseLog(@RequestBody AssessmentDTO assessmentDTO);
+
+    /**
+     * Returns referral facility type per encounter id from FHIR summary / NCD vital observations.
+     *
+     * @param encounterIds encounter id list
+     * @return map of encounter id to referral facility type display text
+     */
+    Map<String, String> getReferralFacilityTypesByEncounterIds(List<String> encounterIds);
 
     /**
      * Process and create FHIR substance abuse observation based on given

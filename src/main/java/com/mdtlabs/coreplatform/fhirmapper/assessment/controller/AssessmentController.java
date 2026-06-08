@@ -1,6 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.controller;
 
 
+import java.util.List;
+import java.util.Map;
+
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,5 +73,16 @@ public class AssessmentController {
     @PostMapping("/glucose-log/latest")
     public GlucoseLogDTO getLatestGlucoseLog(@RequestBody AssessmentDTO assessmentDTO) {
         return assessmentService.getLatestGlucoseLog(assessmentDTO);
+    }
+
+    /**
+     * Batch-reads referral facility type from FHIR observations for the given encounter ids.
+     *
+     * @param encounterIds encounter id list
+     * @return map of encounter id to referral facility type
+     */
+    @PostMapping("/referral-facility-types")
+    public Map<String, String> getReferralFacilityTypesByEncounterIds(@RequestBody List<String> encounterIds) {
+        return assessmentService.getReferralFacilityTypesByEncounterIds(encounterIds);
     }
 }

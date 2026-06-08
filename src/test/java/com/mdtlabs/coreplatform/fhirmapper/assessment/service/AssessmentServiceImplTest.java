@@ -3,16 +3,21 @@ package com.mdtlabs.coreplatform.fhirmapper.assessment.service;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +32,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyDouble;
@@ -48,6 +54,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDeliveryDT
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeMaternalDeathDTO;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.impl.AssessmentServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -1948,5 +1955,240 @@ public class AssessmentServiceImplTest {
                 .thenReturn(TestConstants.BLANK_STRING);
         doNothing().when(patientService).createBMIObservation(any(), any());
     }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_returnsEmptyMap_whenNull() {
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(null);
+
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil, never()).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_returnsEmptyMap_whenEmpty() {
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(Collections.emptyList());
+
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil, never()).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_returnsNcdVitalFromValueString() {
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+                observationBundle(ncdReferralFacilityObservation("499013", "Upazila Health Complex")));
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499013"));
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals("Upazila Health Complex", result.get("499013"));
+        verify(restApiUtil).getBatchRequest(argThat(url ->
+                url.startsWith("Observation?identifier=")
+                        && url.contains(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + Constants.VERTICAL_BAR + Constants.NCD_REFERRAL_FACILITY_TYPE)
+                        && url.contains(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + Constants.VERTICAL_BAR + Constants.SUMMARY)
+                        && url.contains("Encounter/499013")));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_returnsSummaryReferralFacilityType() {
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+                observationBundle(summaryReferralFacilityObservation("499014", Constants.REFERRAL_FACILITY_TYPE,
+                        "District Hospital")));
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499014"));
+
+        Assertions.assertEquals("District Hospital", result.get("499014"));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_ncdVitalTakesPrecedenceOverSummary() {
+        Bundle bundle = observationBundle(
+                summaryReferralFacilityObservation("499015", Constants.REFERRAL_FACILITY_TYPE, "Summary Facility"),
+                ncdReferralFacilityObservation("499015", "NCD Facility"));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499015"));
+
+        Assertions.assertEquals("NCD Facility", result.get("499015"));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_summaryDoesNotOverrideExistingNcdValue() {
+        Bundle bundle = observationBundle(
+                ncdReferralFacilityObservation("499016", "NCD Facility"),
+                summaryReferralFacilityObservation("499016", Constants.REFERRAL_FACILITY_TYPE, "Summary Facility"));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499016"));
+
+        Assertions.assertEquals("NCD Facility", result.get("499016"));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_ignoresMinusOneAndBlankValues() {
+        Bundle bundle = observationBundle(
+                ncdReferralFacilityObservation("499017", String.valueOf(Constants.MINUS_ONE)),
+                ncdReferralFacilityObservation("499018", "  "));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499017", "499018"));
+
+        Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_skipsBlankEncounterIdsAndDeduplicates() {
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+                observationBundle(ncdReferralFacilityObservation("499019", "PHC")));
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(
+                List.of("499019", "", "499019", "   "));
+
+        Assertions.assertEquals("PHC", result.get("499019"));
+        verify(restApiUtil, times(1)).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_returnsChildReferralFacilityTypeFromSummary() {
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+                observationBundle(summaryReferralFacilityObservation("499020", Constants.CHILD_REFERRAL_FACILITY_TYPE,
+                        "Child Welfare Centre")));
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499020"));
+
+        Assertions.assertEquals("Child Welfare Centre", result.get("499020"));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_extractsNcdVitalFromCodeableConceptText() {
+        Observation observation = baseObservationWithEncounter("499021");
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.NCD_REFERRAL_FACILITY_TYPE);
+        CodeableConcept value = new CodeableConcept();
+        value.setText("Upazila Health Complex");
+        observation.setValue(value);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(observationBundle(observation));
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499021"));
+
+        Assertions.assertEquals("Upazila Health Complex", result.get("499021"));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_extractsSummaryComponentFromCodeableConceptCoding() {
+        Observation observation = summaryReferralFacilityObservation("499022", Constants.REFERRAL_FACILITY_TYPE, null);
+        observation.getComponent().clear();
+        Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+        component.getCode().setText(Constants.REFERRAL_FACILITY_TYPE);
+        CodeableConcept value = new CodeableConcept();
+        value.addCoding().setCode("uhc").setDisplay("Upazila Health Complex");
+        component.setValue(value);
+        observation.addComponent(component);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(observationBundle(observation));
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499022"));
+
+        Assertions.assertEquals("Upazila Health Complex", result.get("499022"));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_queriesOnlyReferralFacilityObservationTypes() {
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499027"));
+
+        verify(restApiUtil).getBatchRequest(argThat(url ->
+                url.startsWith("Observation?identifier=")
+                        && url.contains(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + Constants.VERTICAL_BAR + Constants.NCD_REFERRAL_FACILITY_TYPE)
+                        && url.contains(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + Constants.VERTICAL_BAR + Constants.SUMMARY)
+                        && url.contains("encounter=Encounter/499027")
+                        && !url.startsWith("Observation?encounter=")));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_handlesNullBundleEntries() {
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499023"));
+
+        Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_skipsObservationsWithoutEncounter() {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.NCD_REFERRAL_FACILITY_TYPE);
+        observation.getValueStringType().setValue("Should Not Map");
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(observationBundle(observation));
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499024"));
+
+        Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_mapsMultipleEncountersInOneBatch() {
+        Bundle bundle = observationBundle(
+                ncdReferralFacilityObservation("499025", "Facility A"),
+                summaryReferralFacilityObservation("499026", Constants.REFERRAL_FACILITY_TYPE, "Facility B"));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499025", "499026"));
+
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertEquals("Facility A", result.get("499025"));
+        Assertions.assertEquals("Facility B", result.get("499026"));
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_batchesWhenExceedingBatchSize() {
+        List<String> encounterIds = IntStream.range(0, Constants.REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE + 1)
+                .mapToObj(i -> "enc-" + i)
+                .toList();
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        assessmentService.getReferralFacilityTypesByEncounterIds(encounterIds);
+
+        verify(restApiUtil, times(2)).getBatchRequest(anyString());
+    }
+
+    private static Bundle observationBundle(Observation... observations) {
+        Bundle bundle = new Bundle();
+        for (Observation observation : observations) {
+            bundle.addEntry().setResource(observation);
+        }
+        return bundle;
+    }
+
+    private static Observation baseObservationWithEncounter(String encounterId) {
+        Observation observation = new Observation();
+        observation.setEncounter(new Reference(String.valueOf(ResourceType.Encounter) + Constants.FORWARD_SLASH + encounterId));
+        return observation;
+    }
+
+    private static Observation ncdReferralFacilityObservation(String encounterId, String facilityType) {
+        Observation observation = baseObservationWithEncounter(encounterId);
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.NCD_REFERRAL_FACILITY_TYPE);
+        observation.getValueStringType().setValue(facilityType);
+        return observation;
+    }
+
+    private static Observation summaryReferralFacilityObservation(String encounterId, String componentCode,
+                                                                  String facilityType) {
+        Observation observation = baseObservationWithEncounter(encounterId);
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.SUMMARY);
+        Observation.ObservationComponentComponent component = new Observation.ObservationComponentComponent();
+        component.getCode().setText(componentCode);
+        component.getValueStringType().setValue(facilityType);
+        observation.addComponent(component);
+        return observation;
+    }
+
 
 }

@@ -912,7 +912,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * Comma-separated Encounter/{id} values (OR). Used to batch-fetch observations for many encounters in one request.
      */
     public static final String GET_OBSERVATION_BY_ENCOUNTER_REFS = "Observation?encounter=%s&_count=9999";
-
+    /**
+     * Comma-separated identifier tokens (OR) plus comma-separated Encounter/{id} refs.
+     * Used to fetch only referral-facility-related observations instead of all encounter observations.
+     */
+    public static final String GET_REFERRAL_FACILITY_OBSERVATIONS_BY_ENCOUNTER_REFS =
+            "Observation?identifier=%s&encounter=%s&_count=9999";
+    /** Max encounter refs per Observation batch GET to avoid oversized query URLs. */
+    public static final int REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE = 25;
 
     public static final String GET_PRESCRIPTION_VISIT_ENCOUNTER_QUERY = "Encounter?_sort=date&subject=Patient/%s&identifier=%s";
     public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";

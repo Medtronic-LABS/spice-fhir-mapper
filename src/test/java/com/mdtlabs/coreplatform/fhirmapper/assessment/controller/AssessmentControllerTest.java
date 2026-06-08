@@ -1,5 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.assessment.controller;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -8,9 +12,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
@@ -66,5 +69,44 @@ class AssessmentControllerTest {
         GlucoseLogDTO response = assessmentController.getLatestGlucoseLog(assessmentDTO);
         Assertions.assertNotNull(response);
     }
-    
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_returnsMapFromService() {
+        List<String> encounterIds = List.of("499013", "499014");
+        Map<String, String> expected = Map.of(
+                "499013", "Upazila Health Complex",
+                "499014", "District Hospital");
+        when(assessmentService.getReferralFacilityTypesByEncounterIds(encounterIds)).thenReturn(expected);
+
+        Map<String, String> response = assessmentController.getReferralFacilityTypesByEncounterIds(encounterIds);
+
+        Assertions.assertEquals(expected, response);
+        verify(assessmentService).getReferralFacilityTypesByEncounterIds(encounterIds);
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_returnsEmptyMap_whenServiceReturnsEmpty() {
+        List<String> encounterIds = List.of("499020");
+        when(assessmentService.getReferralFacilityTypesByEncounterIds(encounterIds))
+                .thenReturn(Collections.emptyMap());
+
+        Map<String, String> response = assessmentController.getReferralFacilityTypesByEncounterIds(encounterIds);
+
+        Assertions.assertNotNull(response);
+        Assertions.assertTrue(response.isEmpty());
+        verify(assessmentService).getReferralFacilityTypesByEncounterIds(encounterIds);
+    }
+
+    @Test
+    void getReferralFacilityTypesByEncounterIds_delegatesEmptyListToService() {
+        List<String> encounterIds = Collections.emptyList();
+        when(assessmentService.getReferralFacilityTypesByEncounterIds(encounterIds))
+                .thenReturn(Collections.emptyMap());
+
+        Map<String, String> response = assessmentController.getReferralFacilityTypesByEncounterIds(encounterIds);
+
+        Assertions.assertTrue(response.isEmpty());
+        verify(assessmentService).getReferralFacilityTypesByEncounterIds(encounterIds);
+    }
+
 }

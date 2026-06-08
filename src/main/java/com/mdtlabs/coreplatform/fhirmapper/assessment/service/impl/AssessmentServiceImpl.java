@@ -9,6 +9,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
@@ -28,6 +30,7 @@ import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -124,8 +127,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
  */
 @Service
 public class AssessmentServiceImpl implements AssessmentService {
-
-
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
@@ -3177,5 +3178,167 @@ public class AssessmentServiceImpl implements AssessmentService {
                     fhirAssessmentMapper.createValueProcedure(observationDTO, bundle, operationName, Constants.OBSERVATION_CATARACT);
             }
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, String> getReferralFacilityTypesByEncounterIds(List<String> encounterIds) {
+        Map<String, String> result = new HashMap<>();
+        if (encounterIds == null || encounterIds.isEmpty()) {
+            return result;
+        }
+        List<String> distinctIds = encounterIds.stream()
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        for (int i = 0; i < distinctIds.size(); i += Constants.REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE) {
+            int end = Math.min(i + Constants.REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE, distinctIds.size());
+            mergeReferralFacilityTypesFromChunk(distinctIds.subList(i, end), result);
+        }
+        return result;
+    }
+
+    private void mergeReferralFacilityTypesFromChunk(List<String> chunk, Map<String, String> result) {
+        String encounterRefs = chunk.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
+        String url = String.format(Constants.GET_REFERRAL_FACILITY_OBSERVATIONS_BY_ENCOUNTER_REFS,
+                buildReferralFacilityObservationIdentifierTokens(), encounterRefs);
+        Bundle obsBundle = restApiUtil.getBatchRequest(url);
+        if (obsBundle == null || obsBundle.getEntry() == null) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : obsBundle.getEntry()) {
+            if (!(entry.getResource() instanceof Observation observation)) {
+                continue;
+            }
+            applyReferralFacilityTypeFromObservation(observation, result);
+        }
+    }
+
+    private String buildReferralFacilityObservationIdentifierTokens() {
+        String ncdReferralType = StringUtil.concatString(
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.VERTICAL_BAR,
+                Constants.NCD_REFERRAL_FACILITY_TYPE);
+        String summaryType = StringUtil.concatString(
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.VERTICAL_BAR,
+                Constants.SUMMARY);
+        return String.join(Constants.COMMA, ncdReferralType, summaryType);
+    }
+
+    private void applyReferralFacilityTypeFromObservation(Observation observation, Map<String, String> result) {
+        if (!observation.hasEncounter() || !observation.getEncounter().hasReference()) {
+            return;
+        }
+        String encounterId = observation.getEncounter().getReferenceElement().getIdPart();
+        if (StringUtils.isBlank(encounterId)) {
+            return;
+        }
+        String ncdReferralType = extractNcdReferralFacilityType(observation);
+        if (StringUtils.isNotBlank(ncdReferralType)) {
+            putReferralFacilityType(result, encounterId, ncdReferralType, true);
+            return;
+        }
+        if (isSummaryObservation(observation)) {
+            String summaryReferralType = extractReferralFacilityTypeFromSummary(observation);
+            putReferralFacilityType(result, encounterId, summaryReferralType, false);
+        }
+    }
+
+    private void putReferralFacilityType(Map<String, String> result, String encounterId, String value, boolean fromNcdVital) {
+        if (StringUtils.isBlank(value) || String.valueOf(Constants.MINUS_ONE).equals(value)) {
+            return;
+        }
+        if (fromNcdVital) {
+            result.put(encounterId, value);
+            return;
+        }
+        result.putIfAbsent(encounterId, value);
+    }
+
+    private String extractNcdReferralFacilityType(Observation observation) {
+        if (!Constants.NCD_REFERRAL_FACILITY_TYPE.equals(getObservationTypeIdentifier(observation).orElse(null))) {
+            return null;
+        }
+        if (observation.hasValueStringType()) {
+            String value = observation.getValueStringType().getValue();
+            return StringUtils.isNotBlank(value) ? value : null;
+        }
+        if (observation.hasValueCodeableConcept()) {
+            return extractCodeableConceptDisplay(observation.getValueCodeableConcept());
+        }
+        return null;
+    }
+
+    private String extractReferralFacilityTypeFromSummary(Observation observation) {
+        if (!observation.hasComponent()) {
+            return null;
+        }
+        for (ObservationComponentComponent component : observation.getComponent()) {
+            if (component == null || !component.hasCode()) {
+                continue;
+            }
+            String componentCode = component.getCode().getText();
+            if (Constants.REFERRAL_FACILITY_TYPE.equals(componentCode)
+                    || Constants.CHILD_REFERRAL_FACILITY_TYPE.equals(componentCode)) {
+                String value = getObservationComponentRawValue(component);
+                if (StringUtils.isNotBlank(value)) {
+                    return value;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String getObservationComponentRawValue(ObservationComponentComponent component) {
+        if (!component.hasValue()) {
+            return null;
+        }
+        if (component.hasValueStringType()) {
+            return component.getValueStringType().getValue();
+        }
+        if (component.hasValueCodeableConcept()) {
+            return extractCodeableConceptDisplay(component.getValueCodeableConcept());
+        }
+        return null;
+    }
+
+    private String extractCodeableConceptDisplay(CodeableConcept codeableConcept) {
+        if (codeableConcept == null) {
+            return null;
+        }
+        if (codeableConcept.hasText() && StringUtils.isNotBlank(codeableConcept.getText())) {
+            return codeableConcept.getText();
+        }
+        if (codeableConcept.hasCoding()) {
+            for (Coding coding : codeableConcept.getCoding()) {
+                if (coding.hasDisplay() && StringUtils.isNotBlank(coding.getDisplay())) {
+                    return coding.getDisplay();
+                }
+                if (coding.hasCode() && StringUtils.isNotBlank(coding.getCode())) {
+                    return coding.getCode();
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isSummaryObservation(Observation observation) {
+        if (Constants.SUMMARY.equals(getObservationTypeIdentifier(observation).orElse(null))) {
+            return true;
+        }
+        return observation.hasCode() && Constants.SUMMARY.equals(observation.getCode().getText());
+    }
+
+    private Optional<String> getObservationTypeIdentifier(Observation observation) {
+        return observation.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .findFirst();
     }
 }

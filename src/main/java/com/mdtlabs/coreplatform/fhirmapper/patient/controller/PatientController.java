@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.Patient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -443,19 +442,7 @@ public class PatientController {
     @PostMapping("/get-by-id")
     public PatientDTO getPatientById(@RequestBody RequestDTO requestData) {
         Logger.logInfo("In Patient controller, getting a patient's pregnancy details");
-        PatientDTO patientDTO = new PatientDTO();
-        Bundle bundle = patientService.getPatientDetailsByPatientReference(requestData.getPatientId(), Boolean.FALSE);
-        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
-            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
-            return fhirMapper.toPatient(patient, patientDTO);
-        } else {
-            // Handling Non-Patient Records Using Related Person Details.
-            patientDTO = fhirMapper.relatedPersonToPatient(
-                    patientService.getRelatedPersonByMemberId(requestData.getPatientId()), patientDTO);
-            patientDTO.setMemberReference(patientDTO.getId());
-            patientDTO.setId(null);
-            return patientDTO;
-        }
+        return patientService.getPatientOrRelatedPersonById(requestData);
     }
 
     /**

@@ -49,10 +49,13 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientHealthHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
@@ -68,6 +71,8 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationService;
 
 /**
@@ -91,6 +96,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     private AdminServiceApiInterface adminServiceApiInterface;
     private final PatientStatusConverter  patientStatusConverter;
     private final ConditionConverter conditionConverter;
+    private final PatientService patientService;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final String GET_PATIENT_BY_ID = "Patient?_id=%s";
     private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
@@ -102,7 +109,8 @@ public class RegistrationServiceImpl implements RegistrationService {
                                    VitalSignsConverter vitalSignsConverter, PatientConverter patientConverter,
                                    OrganizationRepository organizationRepository, JdbcTemplate jdbcTemplate,
                                    AdminServiceApiInterface adminServiceApiInterface,
-                                   PatientStatusConverter patientStatusConverter, ConditionConverter conditionConverter) {
+                                   PatientStatusConverter patientStatusConverter, ConditionConverter conditionConverter,
+                                   PatientService patientService, FhirAssessmentMapper fhirAssessmentMapper) {
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
         this.commonConverter = commonConverter;
@@ -114,6 +122,8 @@ public class RegistrationServiceImpl implements RegistrationService {
         this.adminServiceApiInterface = adminServiceApiInterface;
         this.patientStatusConverter = patientStatusConverter;
         this.conditionConverter = conditionConverter;
+        this.patientService = patientService;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
     }
 
     /**
@@ -176,12 +186,109 @@ public class RegistrationServiceImpl implements RegistrationService {
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, request.getProvenance());
         createPatientStatusCondition(request, bundle);
         createPatientHealthHistoryCondition(request, bundle);
+        createBioMetricObservations(request, bundle, encounter);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(
                 fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
 
         request.setPatientReference(null); // Reset the patient reference to set the patient Id.
         setPatientId(request, responseEntity, response);
         return constructResponse(patient, request, response);
+    }
+
+    /**
+     * Creates biometric observations for an enrollment encounter and adds them to
+     * the provided FHIR bundle.
+     *
+     * <p>The method generates observations for available biometric data including:
+     * <ul>
+     *   <li>Height</li>
+     *   <li>Weight</li>
+     *   <li>Body Mass Index (BMI)</li>
+     *   <li>Regular smoker status</li>
+     * </ul>
+     * </p>
+     *
+     * <p>All observations are associated with the supplied encounter and patient
+     * context before being added to the bundle for persistence.</p>
+     *
+     * @param request enrollment request containing biometric and patient details
+     * @param bundle FHIR bundle to which the generated observations are added
+     * @param encounter encounter associated with the biometric observations
+     */
+    private void createBioMetricObservations(EnrollmentRequestDTO request, Bundle bundle, Encounter encounter) {
+        BioMetricsDTO bioMetricsDTO = request.getBioMetrics();
+        if (Objects.nonNull(bioMetricsDTO)) {
+            EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+            encounterDetailsDTO.setProvenance(request.getProvenance());
+            encounterDetailsDTO.setMemberId(request.getMemberId());
+            encounterDetailsDTO.setPatientReference(request.getPatientReference());
+            encounterDetailsDTO.setId(FhirConstants.ENCOUNTER_IDENTIFIER_URL);
+            if ((Objects.nonNull(bioMetricsDTO.getHeight()) || Objects.nonNull(bioMetricsDTO.getWeight()))) {
+                persistBmiObservation(bioMetricsDTO.getHeight(), bioMetricsDTO.getWeight(), bioMetricsDTO.getBmi(), encounterDetailsDTO, bundle);
+            }
+
+            if (Objects.nonNull(bioMetricsDTO.getHeight())) {
+                fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, MetaCodeConstants.HEIGHT_KEY, bioMetricsDTO.getHeight(), request.getPatientReference());
+            }
+            if (Objects.nonNull(bioMetricsDTO.getWeight())) {
+                fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, MetaCodeConstants.WEIGHT_KEY, bioMetricsDTO.getWeight(), request.getPatientReference());
+            }
+            if (Objects.nonNull(bioMetricsDTO.getBmi())) {
+                fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, MetaCodeConstants.BMI_KEY, bioMetricsDTO.getBmi(), request.getPatientReference());
+            }
+
+            if (Objects.nonNull(bioMetricsDTO.getIsRegularSmoker())) {
+                Observation observation = commonConverter.createRegularSmokerObservation(bioMetricsDTO.getIsRegularSmoker(),
+                        request.getDateOfEnrollment());
+                Organization organization = new Organization();
+                organization.setId(request.getProvenance().getOrganizationId());
+                commonConverter.setObservationEncounterAndOrganization(observation, organization, encounter);
+                commonConverter.setObservationText(observation, FhirConstants.REGULAR_SMOKER);
+                setObservationReference(observation, request.getPatientReference(), request.getMemberReference());
+                commonConverter.setObservationDetailsInBundle(bundle, observation,
+                        FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL, request.getProvenance());
+            }
+        }
+    }
+
+    /**
+     * Creates and persists a BMI observation by populating the required observation
+     * details and adding the generated resource to the provided FHIR bundle.
+     *
+     * @param height               patient's height used for BMI calculation
+     * @param weight               patient's weight used for BMI calculation
+     * @param bmi                  calculated Body Mass Index value
+     * @param encounterDetailsDTO  encounter details associated with the observation
+     * @param bundle               FHIR bundle to which the BMI observation resource is added
+     */
+    private void persistBmiObservation(Double height, Double weight, Double bmi,
+            EncounterDetailsDTO encounterDetailsDTO, Bundle bundle) {
+        ObservationDTO observationDTO = new ObservationDTO();
+        observationDTO.setHeight(height);
+        observationDTO.setWeight(weight);
+        observationDTO.setBmi(bmi);
+        observationDTO.setEncounter(encounterDetailsDTO);
+        patientService.createBMIObservation(observationDTO, bundle);
+    }
+
+    /**
+     * Sets Observation reference details based on given patient
+     * & related person details
+     *
+     * @param observation    The FHIR Observation entity.
+     * @param patient        The FHIR Patient entity.
+     * @param relatedPerson  The FHIR Related Person entity.
+     *
+     */
+    private void setObservationReference(Observation observation, String patient,
+            String relatedPerson) {
+        if (Objects.nonNull(patient)) {
+            observation.setSubject(new Reference(String.format(FhirConstants.PATIENT_ID, patient)));
+            observation.addPerformer(new Reference(String.format(FhirConstants.PATIENT_ID, patient)));
+        }
+        if (Objects.nonNull(relatedPerson)) {
+            observation.addPerformer(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson)));
+        }
     }
 
     private void createPatientHealthHistoryCondition(EnrollmentRequestDTO request, Bundle bundle) {

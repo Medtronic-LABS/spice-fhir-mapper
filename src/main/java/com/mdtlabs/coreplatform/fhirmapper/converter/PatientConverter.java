@@ -459,6 +459,25 @@ public class PatientConverter {
                             .setValue(request.getBioData().getSubVillage().getId().toString())));
                 }
             }
+            if (!Objects.isNull(request.getBioData().getChiefdom()) && !Objects.isNull(
+                    request.getBioData().getChiefdom().getId())) {
+                if (identifierMap.containsKey(FhirIdentifierConstants.UPAZILA_SYSTEM_URL)) {
+                    identifierMap.get(FhirIdentifierConstants.UPAZILA_SYSTEM_URL).setValue(
+                            request.getBioData().getChiefdom().getId().toString());
+                } else {
+                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.UPAZILA_SYSTEM_URL)
+                            .setValue(request.getBioData().getChiefdom().getId().toString())));
+                }
+            }
+            if (!Objects.isNull(request.getBioData().getHouseNumber())) {
+                if (identifierMap.containsKey(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL)) {
+                    identifierMap.get(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL).setValue(
+                            request.getBioData().getHouseNumber());
+                } else {
+                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL)
+                            .setValue(request.getBioData().getHouseNumber())));
+                }
+            }
             if (Objects.nonNull(request.getBioData().getProgram())) {
                 if (identifierMap.containsKey(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)) {
                     identifierMap.get(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL).setValue(

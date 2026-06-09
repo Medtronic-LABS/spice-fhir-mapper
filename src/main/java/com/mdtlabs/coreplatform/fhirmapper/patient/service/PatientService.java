@@ -15,6 +15,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
@@ -555,4 +556,12 @@ public interface PatientService {
      * @return {@link RelatedPerson} Object
      */
     RelatedPerson getRelatedPersonByMemberId(String id);
+
+    /**
+     * Get Patient Details or Related Person details by id
+     *
+     * @param request It contains ID value of the patient or related person
+     * @return {@link PatientDTO} Object
+     */
+    PatientDTO getPatientOrRelatedPersonById(RequestDTO request);
 }

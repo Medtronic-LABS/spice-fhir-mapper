@@ -7,6 +7,10 @@ import java.util.List;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Chiefdom;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.HealthFacility;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -106,6 +110,12 @@ public class RegistrationServiceTest {
     @Mock
     private PatientTreatmentPlanService patientTreatmentPlanService;
 
+    @Mock
+    private PatientService patientService;
+
+    @Mock
+    private FhirAssessmentMapper fhirAssessmentMapper;
+
     @Test
     void testRegisterPatientAndMember() {
         TestDataProvider.init();
@@ -113,6 +123,9 @@ public class RegistrationServiceTest {
         try {
             EnrollmentRequestDTO request = buildEnrollmentRequest();
             stubRegistrationDependencies(request);
+            doNothing().when(patientService).createBMIObservation(any(ObservationDTO.class), any(Bundle.class));
+            doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), anyString(), anyString());
+            when(commonConverter.createRegularSmokerObservation(request.getBioMetrics().getIsRegularSmoker(), request.getDateOfEnrollment())).thenReturn(new Observation());
 
             EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
             assertNotNull(response);

@@ -27,6 +27,10 @@ import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.instance.model.api.IIdType;
@@ -191,6 +195,9 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private PatientVisitService patientVisitService;
+
+    @Autowired
+    private AdminServiceApiInterface adminServiceApiInterface;
 
     @Value("${app.smart-anc}")
     private Boolean isSmartAnc;
@@ -1113,6 +1120,44 @@ public class PatientServiceImpl implements PatientService {
      */
     public RelatedPerson getRelatedPersonByMemberId(String id) {
         return householdService.getRelatedPersonById(id);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public PatientDTO getPatientOrRelatedPersonById(RequestDTO requestData) {
+        PatientDTO patientDTO = new PatientDTO();
+        Bundle bundle = getPatientDetailsByPatientReference(requestData.getPatientId(), Boolean.FALSE);
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+            patientDTO = fhirMapper.toPatient(patient, patientDTO);
+        } else {
+            // Handling Non-Patient Records Using Related Person Details.
+            patientDTO = fhirMapper.relatedPersonToPatient(
+                    getRelatedPersonByMemberId(requestData.getPatientId()), patientDTO);
+            patientDTO.setMemberReference(patientDTO.getId());
+            patientDTO.setId(null);
+        }
+        if (Objects.nonNull(patientDTO.getVillageId())) {
+            VillageDTO villageDTO = adminServiceApiInterface.getVillageDetailsByVillageId(CommonUtil.getAuthToken(),
+                    CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(patientDTO.getVillageId())));
+            patientDTO.setChiefdomId(String.valueOf(villageDTO.getChiefdomId()));
+        }
+        Bundle vitalResponsBundle = fhirAssessmentMapper.getPatientBasicDetails(patientDTO.getMemberReference(),
+                List.of(Constants.HEIGHT, Constants.WEIGHT, Constants.BMI));
+        spiceConverter.addBundleEntries(vitalResponsBundle, bundle);
+        BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+        SearchPersonDetailsDTO searchPersonDetailsDTO;
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            searchPersonDetailsDTO = processSearchPatientDetails(bundle);
+            spiceConverter.setBmiDetails(searchPersonDetailsDTO.getBmiObservation(), bioMetricsDTO);
+            spiceConverter.setHeightDetails(searchPersonDetailsDTO.getHeightObservation(), bioMetricsDTO);
+            spiceConverter.setWeightDetails(searchPersonDetailsDTO.getWeightObservation(), bioMetricsDTO);
+        }
+        patientDTO.setWeight(bioMetricsDTO.getWeight());
+        patientDTO.setBmi(bioMetricsDTO.getBmi());
+        patientDTO.setHeight(bioMetricsDTO.getHeight());
+        return patientDTO;
     }
 
     /**
@@ -5070,8 +5115,8 @@ public class PatientServiceImpl implements PatientService {
         AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
         AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
         resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource instanceof Condition)
-                .map(resource -> (Condition) resource)
+                .filter(Condition.class::isInstance)
+                .map(Condition.class::cast)
                 .forEach(condition -> {
                     if (condition.getIdentifier().getFirst().getValue().equals(Constants.DIABETES)) {
                         diabetesCondition.set(condition);

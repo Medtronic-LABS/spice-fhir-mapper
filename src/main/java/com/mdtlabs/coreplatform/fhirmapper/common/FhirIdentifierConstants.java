@@ -19,6 +19,7 @@ public class FhirIdentifierConstants {
     public static final String MOTHER_PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mother-patient-id");
     public static final String VILLAGE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "village-id");
     public static final String UNION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "union-id");
+    public static final String UPAZILA_SYSTEM_URL = StringUtil.concatString(BASE_URL, "upazila-id");
     public static final String DECEASED_REASON_URL = StringUtil.concatString(BASE_URL, "deceased-reason");
     public static final String OTHER_VILLAGE_NAME_URL = StringUtil.concatString(BASE_URL, "other-village-name");
     public static final String OBSERVATION_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "observation-type");
@@ -66,6 +67,7 @@ public class FhirIdentifierConstants {
     public static final String DEVICE_REQUEST_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "device-request-type");
     public static final String PROCEDURE_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "procedure-type");
     public static final String PATIENT_QR_CODE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-qr-code");
+    public static final String HOUSE_NUMBER_SYSTEM_URL = StringUtil.concatString(BASE_URL, "house-number");
 
     //Extension URL
     public static final String IS_PREGNANT_EXTENSION_URL = StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/pregnant-status");

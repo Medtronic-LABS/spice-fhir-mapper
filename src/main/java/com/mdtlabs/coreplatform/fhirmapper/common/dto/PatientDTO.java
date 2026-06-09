@@ -86,4 +86,10 @@ public class PatientDTO {
     private String chiefdomId;
 
     private String qrCode;
+
+    private Double height;
+
+    private Double weight;
+
+    private Double bmi;
 }

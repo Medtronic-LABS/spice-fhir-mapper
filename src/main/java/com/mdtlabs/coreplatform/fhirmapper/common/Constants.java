@@ -838,6 +838,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PATIENT_BY_IDENTIFIER_COUNT_ONE = "Patient?identifier=%s|%s&_count=1";
     public static final String GET_RELATED_PERSON_BY_PHONE_COUNT = "RelatedPerson?phone-search=%s&active=true&_count=50";
     public static final String GET_RELATED_PERSON_BY_IDENTIFIER_COUNT = "RelatedPerson?identifier=%s|%s&active=true&_count=50";
+    public static final String GET_MEMBERS_BY_NATIONAL_IDS =
+            "RelatedPerson?identifier=%s&active=true&_sort=-_lastUpdated&_count=%s&_revinclude=Patient:link";
+    public static final int NATIONAL_ID_LOOKUP_BATCH_SIZE = 50;
     public static final String GET_ACTIVE_STATUS_SERVICE_REQUEST = "ServiceRequest?performer=%s&status=%s&_count=0&identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_LATEST_EMTCT_ENCOUNTER = StringUtil.concatString("Encounter?identifier=",

@@ -8,6 +8,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MemberFhirLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 
@@ -178,4 +179,12 @@ public interface HouseholdService {
      * @return - Related Person Object
      */
     RelatedPerson getRelatedPersonById(String id);
+
+    /**
+     * Resolves RelatedPerson and optional Patient FHIR ids for the given national ids.
+     *
+     * @param request request containing nationalIds
+     * @return map of nationalId to memberId/patientId; only matched ids are returned
+     */
+    Map<String, MemberFhirLookupDTO> getMemberFhirIdsByNationalIds(RequestDTO request);
 }

@@ -15,6 +15,7 @@ import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
@@ -39,6 +40,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -57,6 +59,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MemberFhirLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -1106,5 +1109,114 @@ public class HouseholdServiceImplTest {
 
         Assertions.assertNull(child.getGuardianFhirId(),
                 "Unresolvable guardianReferenceId must leave guardianFhirId unset");
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_emptyOrNullNationalIds_returnsEmptyMapAndSkipsFhir() {
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(null);
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil, never()).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_enrolledMember_returnsMemberAndPatientFhirIds() {
+        String nationalId = "1234567890";
+        String memberFhirId = "505314";
+        String patientFhirId = "126288";
+
+        RelatedPerson relatedPerson = buildRelatedPersonWithNationalId(memberFhirId, nationalId);
+        relatedPerson.setPatient(new Reference("Patient/" + patientFhirId));
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId())).thenReturn(memberFhirId);
+        when(fhirUtils.getIdFromReference("Patient/" + patientFhirId)).thenReturn(patientFhirId);
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(List.of(nationalId));
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals(memberFhirId, result.get(nationalId).getMemberId());
+        Assertions.assertEquals(patientFhirId, result.get(nationalId).getPatientId());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_notEnrolledMember_returnsNullPatientId() {
+        String nationalId = "9876543210";
+        String memberFhirId = "505315";
+
+        RelatedPerson relatedPerson = buildRelatedPersonWithNationalId(memberFhirId, nationalId);
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId())).thenReturn(memberFhirId);
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(List.of(nationalId));
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertEquals(memberFhirId, result.get(nationalId).getMemberId());
+        Assertions.assertNull(result.get(nationalId).getPatientId());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_unmatchedNationalId_omittedFromResult() {
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(List.of("0000000000"));
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_patientResolvedViaPatientLinkRevinclude() {
+        String nationalId = "1111111111";
+        String memberFhirId = "505316";
+        String patientFhirId = "126289";
+
+        RelatedPerson relatedPerson = buildRelatedPersonWithNationalId(memberFhirId, nationalId);
+
+        Patient patient = new Patient();
+        patient.setId("Patient/" + patientFhirId);
+        patient.addLink().setOther(new Reference("RelatedPerson/" + memberFhirId));
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(relatedPerson);
+        bundle.addEntry().setResource(patient);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId())).thenReturn(memberFhirId);
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(List.of(nationalId));
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertEquals(memberFhirId, result.get(nationalId).getMemberId());
+        Assertions.assertEquals(patientFhirId, result.get(nationalId).getPatientId());
+    }
+
+    private RelatedPerson buildRelatedPersonWithNationalId(String memberFhirId, String nationalId) {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId("RelatedPerson/" + memberFhirId);
+        relatedPerson.setActive(true);
+        relatedPerson.addIdentifier()
+                .setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
+                .setValue(nationalId);
+        return relatedPerson;
     }
 }

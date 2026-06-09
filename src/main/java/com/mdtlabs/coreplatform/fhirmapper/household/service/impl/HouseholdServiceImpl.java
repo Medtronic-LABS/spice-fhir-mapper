@@ -27,6 +27,7 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
@@ -42,6 +43,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdReferenceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MemberFhirLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -1279,5 +1281,106 @@ public class HouseholdServiceImpl implements HouseholdService {
         String url = String.format(Constants.GET_MEMBER_ID, id);
         Bundle bundle = restApiUtil.getBatchRequest(url);
         return bundle.getEntry().isEmpty() ? null : (RelatedPerson) bundle.getEntry().getFirst().getResource();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Map<String, MemberFhirLookupDTO> getMemberFhirIdsByNationalIds(RequestDTO request) {
+        if (Objects.isNull(request) || CollectionUtils.isEmpty(request.getNationalIds())) {
+            return Map.of();
+        }
+
+        List<String> nationalIds = request.getNationalIds().stream()
+                .filter(StringUtils::isNotBlank)
+                .map(String::trim)
+                .distinct()
+                .toList();
+
+        if (nationalIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<String, MemberFhirLookupDTO> result = new HashMap<>();
+
+        for (int i = 0; i < nationalIds.size(); i += Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE) {
+            int end = Math.min(i + Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE, nationalIds.size());
+            List<String> chunk = nationalIds.subList(i, end);
+            mergeMemberFhirIdsFromNationalIdChunk(chunk, result);
+        }
+
+        return result;
+    }
+
+    private void mergeMemberFhirIdsFromNationalIdChunk(List<String> nationalIds,
+            Map<String, MemberFhirLookupDTO> result) {
+        String identifierTokens = nationalIds.stream()
+                .map(nationalId -> StringUtil.concatString(
+                        FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID,
+                        Constants.VERTICAL_BAR,
+                        nationalId))
+                .collect(Collectors.joining(Constants.COMMA));
+
+        String url = String.format(Constants.GET_MEMBERS_BY_NATIONAL_IDS, identifierTokens, nationalIds.size());
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+
+        if (Objects.isNull(bundle) || !bundle.hasEntry()) {
+            return;
+        }
+
+        Map<String, Patient> patientByMemberId = buildPatientByMemberIdMap(bundle);
+        Set<String> requestedNationalIds = new HashSet<>(nationalIds);
+
+        bundle.getEntry().forEach(entry -> {
+            if (!(entry.getResource() instanceof RelatedPerson relatedPerson)) {
+                return;
+            }
+
+            String nationalId = extractNationalId(relatedPerson);
+            if (StringUtils.isBlank(nationalId) || !requestedNationalIds.contains(nationalId)
+                    || result.containsKey(nationalId)) {
+                return;
+            }
+
+            String memberId = fhirUtils.getIdFromHistoryUrl(relatedPerson.getId());
+            String patientId = extractPatientFhirId(relatedPerson, patientByMemberId);
+            result.put(nationalId, new MemberFhirLookupDTO(memberId, patientId));
+        });
+    }
+
+    private Map<String, Patient> buildPatientByMemberIdMap(Bundle bundle) {
+        Map<String, Patient> patientByMemberId = new HashMap<>();
+        bundle.getEntry().forEach(entry -> {
+            if (!(entry.getResource() instanceof Patient patient)) {
+                return;
+            }
+            patient.getLink().forEach(link -> {
+                if (!link.hasOther() || StringUtils.isBlank(link.getOther().getReference())
+                        || !link.getOther().getReference().contains(ResourceType.RelatedPerson.name())) {
+                    return;
+                }
+                String memberId = link.getOther().getReference().split(Constants.FORWARD_SLASH)[1];
+                patientByMemberId.putIfAbsent(memberId, patient);
+            });
+        });
+        return patientByMemberId;
+    }
+
+    private String extractNationalId(RelatedPerson relatedPerson) {
+        return relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String extractPatientFhirId(RelatedPerson relatedPerson, Map<String, Patient> patientByMemberId) {
+        if (relatedPerson.hasPatient() && relatedPerson.getPatient().hasReference()) {
+            return fhirUtils.getIdFromReference(relatedPerson.getPatient().getReference());
+        }
+        Patient patient = patientByMemberId.get(relatedPerson.getIdPart());
+        return Objects.nonNull(patient) ? patient.getIdPart() : null;
     }
 }

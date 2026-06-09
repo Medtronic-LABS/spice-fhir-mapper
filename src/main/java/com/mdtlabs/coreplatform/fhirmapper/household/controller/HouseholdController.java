@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.MemberFhirLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
@@ -206,5 +207,16 @@ public class HouseholdController {
     @PostMapping("/patient/list")
     public List<PatientDTO> getMemberIdByHousehold(@RequestBody RequestDTO requestDTO) {
         return householdService.getMemberIdByHousehold(requestDTO);
+    }
+
+    /**
+     * Resolves member and patient FHIR ids for the given national ids.
+     *
+     * @param request request containing nationalIds
+     * @return map of nationalId to memberId/patientId
+     */
+    @PostMapping("/member/fhir-ids-by-national-ids")
+    public Map<String, MemberFhirLookupDTO> getMemberFhirIdsByNationalIds(@RequestBody RequestDTO request) {
+        return householdService.getMemberFhirIdsByNationalIds(request);
     }
 }

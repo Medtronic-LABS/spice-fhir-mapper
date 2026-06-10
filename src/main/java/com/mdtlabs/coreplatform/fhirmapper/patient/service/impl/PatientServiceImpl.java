@@ -124,7 +124,8 @@ public class PatientServiceImpl implements PatientService {
     private static final Set<String> OBSERVATION_ENRICHMENT_ENCOUNTER_TYPES = Set.of(
             Constants.NCD,
             Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
-            Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE);
+            Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE,
+            Constants.CATARACT);
 
     private static final Set<String> COMMUNITY_VITAL_RESPONSE_KEYS =
             Set.of(Constants.BP, Constants.BG, Constants.HEIGHT, Constants.WEIGHT);

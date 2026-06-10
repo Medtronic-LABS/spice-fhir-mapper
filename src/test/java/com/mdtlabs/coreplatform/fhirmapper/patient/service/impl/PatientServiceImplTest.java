@@ -3201,6 +3201,53 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getMemberAssessmentHistory_populatesObservationsForCataractEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+        request.setSkip(0);
+        request.setLimit(10);
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500190");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.CATARACT);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+        encounter.addParticipant().setIndividual(new Reference("Practitioner/201675"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("500190", 120, 80));
+        observationBundle.addEntry().setResource(buildBgObservation("500190", 92));
+        observationBundle.addEntry().setResource(
+                buildQuantityVitalObservation("500190", Constants.OBSERVATION_HEIGHT, 162));
+        observationBundle.addEntry().setResource(
+                buildQuantityVitalObservation("500190", Constants.OBSERVATION_WEIGHT, 68));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?identifier="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Practitioner/201675")).thenReturn("201675");
+        when(fhirUtils.getIdFromReference(argThat(ref -> ref != null && ref.contains("Encounter/500190"))))
+                .thenReturn("500190");
+        stubSpiceConverterForVitals();
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertNotNull(observations);
+        Assertions.assertEquals("120/80", observations.get(Constants.BP));
+        Assertions.assertEquals("92", observations.get(Constants.BG));
+        Assertions.assertEquals("162", observations.get(Constants.HEIGHT));
+        Assertions.assertEquals("68", observations.get(Constants.WEIGHT));
+        verify(restApiUtil, times(2)).getBatchRequest(anyString());
+    }
+
+    @Test
     void getMemberAssessmentHistory_populatesObservationsForNcdMedicalReviewEncounter() {
         RequestDTO request = new RequestDTO();
         request.setMemberId("500160");

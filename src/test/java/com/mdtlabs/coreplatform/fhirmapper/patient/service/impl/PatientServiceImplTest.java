@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -73,7 +74,10 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -3149,6 +3153,268 @@ class PatientServiceImplTest {
         Assertions.assertEquals(1, result.size());
         Assertions.assertEquals("500556", result.get(0).getHouseholdMemberId());
         Assertions.assertEquals("496426", result.get(0).getPractitionerId());
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForNcdEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+        request.setSkip(0);
+        request.setLimit(10);
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.NCD);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+        encounter.addParticipant().setIndividual(new Reference("Practitioner/201675"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("500175", 190, 90));
+        observationBundle.addEntry().setResource(buildBgObservation("500175", 89));
+        observationBundle.addEntry().setResource(
+                buildQuantityVitalObservation("500175", Constants.OBSERVATION_HEIGHT, 155));
+        observationBundle.addEntry().setResource(
+                buildQuantityVitalObservation("500175", Constants.OBSERVATION_WEIGHT, 76));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?identifier="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Practitioner/201675")).thenReturn("201675");
+        when(fhirUtils.getIdFromReference(argThat(ref -> ref != null && ref.contains("Encounter/500175")))).thenReturn("500175");
+        stubSpiceConverterForVitals();
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertNotNull(observations);
+        Assertions.assertEquals("190/90", observations.get(Constants.BP));
+        Assertions.assertEquals("89", observations.get(Constants.BG));
+        Assertions.assertEquals("155", observations.get(Constants.HEIGHT));
+        Assertions.assertEquals("76", observations.get(Constants.WEIGHT));
+        verify(restApiUtil, times(2)).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForNcdMedicalReviewEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500180");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("500180", 140, 90));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?identifier="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500180")).thenReturn("500180");
+        stubSpiceConverterForVitals();
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals("140/90", result.get(0).getObservations().get(Constants.BP));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsFromVitalsTypeIdentifiers() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.NCD);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Observation bpObs = new Observation();
+        bpObs.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(Constants.BP);
+        bpObs.setEncounter(new Reference("Encounter/500175"));
+        Observation.ObservationComponentComponent sys = bpObs.addComponent();
+        sys.getCode().setText(MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE);
+        sys.setValue(new Quantity().setValue(BigDecimal.valueOf(120)));
+        Observation.ObservationComponentComponent dia = bpObs.addComponent();
+        dia.getCode().setText(MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE);
+        dia.setValue(new Quantity().setValue(BigDecimal.valueOf(80)));
+
+        Observation heightObs = new Observation();
+        heightObs.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(Constants.HEIGHT);
+        heightObs.setEncounter(new Reference("Encounter/500175"));
+        heightObs.setValue(new Quantity().setValue(BigDecimal.valueOf(160)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(bpObs);
+        observationBundle.addEntry().setResource(heightObs);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?identifier=")
+                && url.contains(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+        stubSpiceConverterForVitals();
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals("120/80", result.get(0).getObservations().get(Constants.BP));
+        Assertions.assertEquals("160", result.get(0).getObservations().get(Constants.HEIGHT));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForMixedCommunityAndNonCommunityEncounters() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter communityEncounter = new Encounter();
+        communityEncounter.setId("Encounter/500175");
+        communityEncounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.NCD);
+        communityEncounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Encounter nonCommunityEncounter = new Encounter();
+        nonCommunityEncounter.setId("Encounter/500176");
+        nonCommunityEncounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.NCD);
+        nonCommunityEncounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(communityEncounter);
+        encounterBundle.addEntry().setResource(nonCommunityEncounter);
+
+        Observation communityBp = new Observation();
+        communityBp.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(Constants.BP);
+        communityBp.setEncounter(new Reference("Encounter/500175"));
+        Observation.ObservationComponentComponent communitySys = communityBp.addComponent();
+        communitySys.getCode().setText(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE + " 1");
+        communitySys.setValue(new Quantity().setValue(BigDecimal.valueOf(118)));
+        Observation.ObservationComponentComponent communityDia = communityBp.addComponent();
+        communityDia.getCode().setText(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE + " 1");
+        communityDia.setValue(new Quantity().setValue(BigDecimal.valueOf(78)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(communityBp);
+        observationBundle.addEntry().setResource(buildBpObservation("500176", 130, 85));
+        observationBundle.addEntry().setResource(buildBgObservation("500176", 95));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?identifier="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+        when(fhirUtils.getIdFromReference("Encounter/500176")).thenReturn("500176");
+        stubSpiceConverterForVitals();
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(2, result.size());
+        Map<String, String> communityObs = result.stream()
+                .filter(item -> "500175".equals(item.getEncounterId()))
+                .findFirst().orElseThrow().getObservations();
+        Map<String, String> nonCommunityObs = result.stream()
+                .filter(item -> "500176".equals(item.getEncounterId()))
+                .findFirst().orElseThrow().getObservations();
+        Assertions.assertEquals("118/78", communityObs.get(Constants.BP));
+        Assertions.assertEquals("130/85", nonCommunityObs.get(Constants.BP));
+        Assertions.assertEquals("95", nonCommunityObs.get(Constants.BG));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_doesNotFetchObservationsForAncEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ANC);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(encounterBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertNull(result.get(0).getObservations());
+        verify(restApiUtil, times(1)).getBatchRequest(anyString());
+    }
+
+    private void stubSpiceConverterForVitals() {
+        doAnswer(invocation -> {
+            BpLogDTO dto = invocation.getArgument(1);
+            Observation observation = invocation.getArgument(0);
+            observation.getComponent().forEach(component -> {
+                if (MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText())
+                        && component.hasValueQuantity()) {
+                    dto.setAvgSystolic(component.getValueQuantity().getValue().doubleValue());
+                }
+                if (MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText())
+                        && component.hasValueQuantity()) {
+                    dto.setAvgDiastolic(component.getValueQuantity().getValue().doubleValue());
+                }
+            });
+            return null;
+        }).when(spiceConverter).setBpLogDTO(any(Observation.class), any(BpLogDTO.class));
+
+        doAnswer(invocation -> {
+            GlucoseLogDTO dto = invocation.getArgument(1);
+            Observation observation = invocation.getArgument(0);
+            if (observation.hasValueQuantity() && observation.getValueQuantity().hasValue()) {
+                dto.setGlucoseValue(observation.getValueQuantity().getValue().doubleValue());
+            }
+            return null;
+        }).when(spiceConverter).setGlucoseLogDTO(any(Observation.class), any(GlucoseLogDTO.class));
+    }
+
+    private Observation buildBpObservation(String encounterId, int systolic, int diastolic) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_BLOOD_PRESSURE);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        Observation.ObservationComponentComponent sys = observation.addComponent();
+        sys.getCode().setText(MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE);
+        sys.setValue(new Quantity().setValue(BigDecimal.valueOf(systolic)));
+        Observation.ObservationComponentComponent dia = observation.addComponent();
+        dia.getCode().setText(MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE);
+        dia.setValue(new Quantity().setValue(BigDecimal.valueOf(diastolic)));
+        return observation;
+    }
+
+    private Observation buildBgObservation(String encounterId, int glucose) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OBSERVATION_BLOOD_GLUCOSE);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        observation.setValue(new Quantity().setValue(BigDecimal.valueOf(glucose)));
+        return observation;
+    }
+
+    private Observation buildQuantityVitalObservation(String encounterId, String type, int value) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(type);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        observation.setValue(new Quantity().setValue(BigDecimal.valueOf(value)));
+        return observation;
     }
 }
 

@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -7,11 +8,14 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,6 +28,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -115,6 +120,16 @@ public class PatientServiceImpl implements PatientService {
      * Max Encounter references per {@code Observation?encounter=Encounter/a,Encounter/b} request to limit URL length.
      */
     private static final int PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE = 25;
+
+    private static final Set<String> OBSERVATION_ENRICHMENT_ENCOUNTER_TYPES = Set.of(
+            Constants.NCD,
+            Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
+            Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE);
+
+    private static final Set<String> COMMUNITY_VITAL_RESPONSE_KEYS =
+            Set.of(Constants.BP, Constants.BG, Constants.HEIGHT, Constants.WEIGHT);
+
+    private static final String VITAL_OBSERVATION_IDENTIFIER_TOKENS = buildVitalObservationIdentifierTokens();
 
     /**
      * Max RelatedPerson participants per batched PNC fallback {@link Constants#PNC_MOTHER_ENCOUNTERS_BY_MEMBERS_QUERY}
@@ -5638,8 +5653,229 @@ public class PatientServiceImpl implements PatientService {
         List<Encounter> encounters = new ArrayList<>();
         classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
         List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
+        enrichAssessmentHistoryObservations(result);
         Logger.logInfo("[getMemberAssessmentHistory] returning " + result.size() + " items for skip=" + request.getSkip());
         return result;
+    }
+
+    private void enrichAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> items) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        List<AssessmentHistoryItemDTO> enrichableItems = new ArrayList<>();
+        Set<String> encounterIds = new LinkedHashSet<>();
+        for (AssessmentHistoryItemDTO item : items) {
+            if (!shouldEnrichObservations(item.getServiceProvided())
+                    || StringUtils.isBlank(item.getEncounterId())) {
+                continue;
+            }
+            enrichableItems.add(item);
+            encounterIds.add(item.getEncounterId());
+        }
+        if (enrichableItems.isEmpty()) {
+            return;
+        }
+        Map<String, List<Observation>> observationsByEncounter =
+                fetchVitalObservationsGroupedByEncounterId(encounterIds);
+        for (AssessmentHistoryItemDTO item : enrichableItems) {
+            List<Observation> observations =
+                    observationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
+            Map<String, String> vitals = buildVitalsMapFromObservations(observations);
+            if (!vitals.isEmpty()) {
+                item.setObservations(vitals);
+            }
+        }
+    }
+
+    private boolean shouldEnrichObservations(String serviceProvided) {
+        return serviceProvided != null && OBSERVATION_ENRICHMENT_ENCOUNTER_TYPES.contains(serviceProvided);
+    }
+
+    private Map<String, List<Observation>> fetchVitalObservationsGroupedByEncounterId(
+            Collection<String> encounterIdParts) {
+        Map<String, List<Observation>> result = new HashMap<>();
+        if (encounterIdParts == null || encounterIdParts.isEmpty()) {
+            return result;
+        }
+        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
+        for (String encounterId : encounterIdParts) {
+            if (StringUtils.isBlank(encounterId)) {
+                continue;
+            }
+            batch.add(encounterId);
+            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+                mergeVitalObservationsFromChunk(batch, result);
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            mergeVitalObservationsFromChunk(batch, result);
+        }
+        return result;
+    }
+
+    private void mergeVitalObservationsFromChunk(List<String> chunk, Map<String, List<Observation>> result) {
+        String encounterRefs = chunk.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                        Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
+        String url = String.format(Constants.GET_VITAL_OBSERVATIONS_BY_ENCOUNTER_REFS,
+                VITAL_OBSERVATION_IDENTIFIER_TOKENS, encounterRefs);
+        Bundle obsBundle = restApiUtil.getBatchRequest(url);
+        if (obsBundle == null || obsBundle.getEntry() == null) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : obsBundle.getEntry()) {
+            if (entry.getResource() instanceof Observation observation
+                    && observation.hasEncounter()
+                    && observation.getEncounter().hasReference()) {
+                String encId = fhirUtils.getIdFromReference(observation.getEncounter().getReference());
+                if (StringUtils.isNotBlank(encId)) {
+                    result.computeIfAbsent(encId, k -> new ArrayList<>()).add(observation);
+                }
+            }
+        }
+    }
+
+    /**
+     * FHIR identifier tokens for vital observations across app types:
+     * non-community uses observation-type (bloodPressure, bloodGlucose, …);
+     * community (SK) uses vitals-type (bp, bg, height, weight).
+     */
+    private static String buildVitalObservationIdentifierTokens() {
+        List<String> tokens = new ArrayList<>(8);
+        Stream.of(
+                Constants.OBSERVATION_BLOOD_PRESSURE,
+                Constants.OBSERVATION_BLOOD_GLUCOSE,
+                Constants.OBSERVATION_HEIGHT,
+                Constants.OBSERVATION_WEIGHT)
+                .forEach(type -> tokens.add(StringUtil.concatString(
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR,
+                        type)));
+        COMMUNITY_VITAL_RESPONSE_KEYS.forEach(type -> tokens.add(StringUtil.concatString(
+                FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
+                Constants.VERTICAL_BAR,
+                type)));
+        return String.join(Constants.COMMA, tokens);
+    }
+
+    private Map<String, String> buildVitalsMapFromObservations(List<Observation> observations) {
+        Map<String, String> vitals = new LinkedHashMap<>();
+        for (Observation observation : observations) {
+            resolveVitalResponseKey(observation).ifPresent(key -> {
+                String formatted = formatVitalObservationValue(observation, key);
+                putIfPresent(vitals, key, formatted);
+            });
+        }
+        return vitals;
+    }
+
+    private Optional<String> resolveVitalResponseKey(Observation observation) {
+        Optional<String> communityKey = Optional.empty();
+        for (Identifier identifier : observation.getIdentifier()) {
+            if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+                Optional<String> observationTypeKey = mapObservationTypeToVitalKey(identifier.getValue());
+                if (observationTypeKey.isPresent()) {
+                    return observationTypeKey;
+                }
+            } else if (communityKey.isEmpty()
+                    && FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL.equals(identifier.getSystem())
+                    && COMMUNITY_VITAL_RESPONSE_KEYS.contains(identifier.getValue())) {
+                communityKey = Optional.of(identifier.getValue());
+            }
+        }
+        return communityKey;
+    }
+
+    private Optional<String> mapObservationTypeToVitalKey(String observationType) {
+        if (observationType == null) {
+            return Optional.empty();
+        }
+        return switch (observationType) {
+            case Constants.OBSERVATION_BLOOD_PRESSURE -> Optional.of(Constants.BP);
+            case Constants.OBSERVATION_BLOOD_GLUCOSE -> Optional.of(Constants.BG);
+            case Constants.OBSERVATION_HEIGHT -> Optional.of(Constants.HEIGHT);
+            case Constants.OBSERVATION_WEIGHT -> Optional.of(Constants.WEIGHT);
+            default -> Optional.empty();
+        };
+    }
+
+    private String formatVitalObservationValue(Observation observation, String vitalKey) {
+        return switch (vitalKey) {
+            case Constants.BP -> formatBloodPressure(observation);
+            case Constants.BG -> formatBloodGlucose(observation);
+            case Constants.HEIGHT, Constants.WEIGHT -> formatQuantityObservationValue(observation);
+            default -> null;
+        };
+    }
+
+    private String formatBloodPressure(Observation observation) {
+        BpLogDTO bpLogDTO = new BpLogDTO();
+        spiceConverter.setBpLogDTO(observation, bpLogDTO);
+        double systolic = bpLogDTO.getAvgSystolic();
+        double diastolic = bpLogDTO.getAvgDiastolic();
+        if (systolic > 0 && diastolic > 0) {
+            return (int) systolic + Constants.FORWARD_SLASH + (int) diastolic;
+        }
+        if (systolic > 0) {
+            return String.valueOf((int) systolic);
+        }
+        return formatIndividualBloodPressureReading(observation);
+    }
+
+    private String formatIndividualBloodPressureReading(Observation observation) {
+        int systolic = 0;
+        int diastolic = 0;
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            if (!component.hasCode() || !component.hasValueQuantity()
+                    || component.getValueQuantity().getValue() == null) {
+                continue;
+            }
+            String text = component.getCode().getText();
+            if (text != null && text.startsWith(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE)) {
+                systolic = component.getValueQuantity().getValue().intValue();
+            }
+            if (text != null && text.startsWith(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE)) {
+                diastolic = component.getValueQuantity().getValue().intValue();
+            }
+            if (systolic > 0 && diastolic > 0) {
+                return systolic + Constants.FORWARD_SLASH + diastolic;
+            }
+        }
+        return null;
+    }
+
+    private String formatBloodGlucose(Observation observation) {
+        if (observation.hasValueQuantity() && observation.getValueQuantity().getValue() != null) {
+            return formatNumericValue(observation.getValueQuantity().getValue().doubleValue());
+        }
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        spiceConverter.setGlucoseLogDTO(observation, glucoseLogDTO);
+        if (glucoseLogDTO.getGlucoseValue() == null) {
+            return null;
+        }
+        return formatNumericValue(glucoseLogDTO.getGlucoseValue());
+    }
+
+    private String formatQuantityObservationValue(Observation observation) {
+        if (!observation.hasValueQuantity() || observation.getValueQuantity().getValue() == null) {
+            return null;
+        }
+        return formatNumericValue(observation.getValueQuantity().getValue().doubleValue());
+    }
+
+    private String formatNumericValue(double value) {
+        if (value == Math.rint(value)) {
+            return String.valueOf((long) value);
+        }
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+    }
+
+    private void putIfPresent(Map<String, String> map, String key, String value) {
+        if (StringUtils.isNotBlank(value)) {
+            map.put(key, value);
+        }
     }
 
     private String buildMemberAssessmentHistoryUrl(RequestDTO request) {

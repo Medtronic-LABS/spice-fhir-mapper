@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 import java.io.Serializable;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import lombok.Data;
 
@@ -16,6 +17,8 @@ public class AssessmentHistoryItemDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String householdMemberId;
+    /** NCD / medical-review vitals (bp, bg, height, weight). Null for other encounter types. */
+    private Map<String, String> observations;
     private String practitionerId;
     private String serviceProvidedByName;
     private String serviceProvidedByRole;

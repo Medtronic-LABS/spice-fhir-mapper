@@ -921,6 +921,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      */
     public static final String GET_REFERRAL_FACILITY_OBSERVATIONS_BY_ENCOUNTER_REFS =
             "Observation?identifier=%s&encounter=%s&_count=9999";
+    /**
+     * Batched vitals fetch (bloodPressure, bloodGlucose, height, weight) for member assessment history.
+     */
+    public static final String GET_VITAL_OBSERVATIONS_BY_ENCOUNTER_REFS =
+            "Observation?identifier=%s&encounter=%s&_count=9999";
     /** Max encounter refs per Observation batch GET to avoid oversized query URLs. */
     public static final int REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE = 25;
 

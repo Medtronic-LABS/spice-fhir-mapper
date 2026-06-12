@@ -40,6 +40,7 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -50,7 +51,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
-import org.springframework.util.CollectionUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelatedPersonIdentifiers;
 
 /**
  * <p>
@@ -110,42 +111,6 @@ public class FhirMapper {
             }
         }
         return null;
-    }
-
-    /**
-     * Updates an existing RelatedPerson identifier for the given system, or adds one if missing and value is present.
-     */
-    private void setOrAddRelatedPersonIdentifier(RelatedPerson relatedPerson, String system, String value) {
-        if (value == null) {
-            return;
-        }
-        relatedPerson.getIdentifier().stream()
-                .filter(identifier -> system.equals(identifier.getSystem()))
-                .findFirst()
-                .ifPresentOrElse(identifier -> identifier.setValue(value),
-                        () -> {
-                            if (StringUtils.isNotBlank(value)) {
-                                relatedPerson.addIdentifier().setSystem(system).setValue(value);
-                            }
-                        });
-    }
-
-    /**
-     * Adds creator Spice user id and role identifiers only if absent (immutable after first persist).
-     */
-    private void mergeRelatedPersonCreatorIdentifiersIfAbsent(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
-        if (member.getCreatedBySpiceUserId() != null
-                && relatedPerson.getIdentifier().stream()
-                        .noneMatch(i -> FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL.equals(i.getSystem()))) {
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL)
-                    .setValue(String.valueOf(member.getCreatedBySpiceUserId()));
-        }
-        if (StringUtils.isNotBlank(member.getCreatedByRoleName())
-                && relatedPerson.getIdentifier().stream()
-                        .noneMatch(i -> FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL.equals(i.getSystem()))) {
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)
-                    .setValue(member.getCreatedByRoleName());
-        }
     }
 
     /**
@@ -268,109 +233,8 @@ public class FhirMapper {
             relatedPerson.getTelecom().getFirst().setUse(contactPointUse);
         }
 
-        if (relatedPerson.getIdentifier().isEmpty()) {
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
-                    .setValue(member.getPatientId());
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                    .setValue(member.getSubVillageId() != null ? String.valueOf(member.getSubVillageId()) : null);
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
-                    .setValue(member.getVillageId() != null ? String.valueOf(member.getVillageId()) : null);
-            if (StringUtils.isNotBlank(member.getVillage())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL)
-                        .setValue(member.getVillage());
-            }
-            if (StringUtils.isNotBlank(member.getHouseholdReferenceId())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL)
-                        .setValue(member.getHouseholdReferenceId());
-            }
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)
-                    .setValue(String.valueOf(new Date().getTime()));
-            if (Boolean.TRUE.equals(member.getIsChild())
-                    && Objects.nonNull(member.getMotherPatientId())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)
-                        .setValue(member.getMotherPatientId());
-            }
-            if (StringUtils.isNotBlank(member.getIdType())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
-                        .setValue(member.getIdType());
-            }
-            if (StringUtils.isNotBlank(member.getNationalId())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
-                        .setValue(member.getNationalId());
-            }
-            if (member.getIsHouseholdHead() != null) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)
-                        .setValue(String.valueOf(member.getIsHouseholdHead()));
-            }
-            if (StringUtils.isNotBlank(member.getMaritalStatus())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL)
-                        .setValue(member.getMaritalStatus());
-            }
-            if (StringUtils.isNotBlank(member.getDisability())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DISABILITY_SYSTEM_URL)
-                        .setValue(member.getDisability());
-            }
-            if (member.getShasthyaShebikaId() != null) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)
-                        .setValue(String.valueOf(member.getShasthyaShebikaId()));
-            }
-            if (member.getShasthyaKormiId() != null) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL)
-                        .setValue(String.valueOf(member.getShasthyaKormiId()));
-            }
-            if (member.getCreatedAt() != null) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)
-                        .setValue(String.valueOf(member.getCreatedAt()));
-            }
-            if (member.getUpdatedAt() != null) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL)
-                        .setValue(String.valueOf(member.getUpdatedAt()));
-            }
-            if (StringUtils.isNotBlank(member.getBaseEntityId())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)
-                        .setValue(member.getBaseEntityId());
-            }
-            if (StringUtils.isNotBlank(member.getQrCode())) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)
-                        .setValue(member.getQrCode());
-            }
-        } else {
-            if (!relatedPerson.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL))) {
-                relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL).setValue(String.valueOf(new Date().getTime()));
-            }
-            relatedPerson.getIdentifier().stream().forEach(identifier -> {
-                if (identifier.getSystem()
-                        .equals(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL)) {
-                    identifier.setValue(String.valueOf(new Date().getTime()));
-                }
-            });
-            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL, member.getIdType());
-            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, member.getNationalId());
-            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL, member.getVillage());
-            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL, member.getHouseholdReferenceId());
-            if (member.getIsHouseholdHead() != null) {
-                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL, String.valueOf(member.getIsHouseholdHead()));
-            }
-            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL, member.getMaritalStatus());
-            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.DISABILITY_SYSTEM_URL, member.getDisability());
-            if (member.getShasthyaShebikaId() != null) {
-                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL, String.valueOf(member.getShasthyaShebikaId()));
-            }
-            if (member.getShasthyaKormiId() != null) {
-                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL, String.valueOf(member.getShasthyaKormiId()));
-            }
-            if (member.getCreatedAt() != null) {
-                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL, String.valueOf(member.getCreatedAt()));
-            }
-            if (member.getUpdatedAt() != null) {
-                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL, String.valueOf(member.getUpdatedAt()));
-            }
-            if (StringUtils.isNotBlank(member.getQrCode())) {
-                setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL,
-                        String.valueOf(member.getQrCode()));
-            }
-            setOrAddRelatedPersonIdentifier(relatedPerson, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, member.getBaseEntityId());
-        }
+        applyMemberLifecycleIdentifiers(relatedPerson, member);
+        applyCommunityMemberIdentifiers(relatedPerson, member);
 
         if (!Objects.isNull(member.getDeceasedReason())) {
             relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DECEASED_REASON_URL)
@@ -411,10 +275,56 @@ public class FhirMapper {
             setOrAddGuardianExtension(relatedPerson, ref);
         }
 
-        mergeRelatedPersonCreatorIdentifiersIfAbsent(relatedPerson, member);
+        RelatedPersonIdentifiers.applySharedCrossPathIdentifiers(relatedPerson, member);
 
         setGeoLocation(member, relatedPerson);
         return relatedPerson;
+    }
+
+    private void applyMemberLifecycleIdentifiers(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
+        boolean isNewMember = relatedPerson.getIdentifier().isEmpty();
+        touchModifiedDate(relatedPerson);
+        if (isNewMember && Boolean.TRUE.equals(member.getIsChild()) && Objects.nonNull(member.getMotherPatientId())) {
+            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL,
+                    member.getMotherPatientId());
+        }
+    }
+
+    private void touchModifiedDate(RelatedPerson relatedPerson) {
+        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL,
+                String.valueOf(new Date().getTime()));
+    }
+
+    private void applyCommunityMemberIdentifiers(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
+        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL,
+                member.getVillage());
+        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL,
+                member.getHouseholdReferenceId());
+        if (member.getIsHouseholdHead() != null) {
+            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL,
+                    String.valueOf(member.getIsHouseholdHead()));
+        }
+        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL,
+                member.getMaritalStatus());
+        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.DISABILITY_SYSTEM_URL,
+                member.getDisability());
+        if (member.getShasthyaShebikaId() != null) {
+            RelatedPersonIdentifiers.setOrAdd(relatedPerson,
+                    FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
+                    String.valueOf(member.getShasthyaShebikaId()));
+        }
+        if (member.getShasthyaKormiId() != null) {
+            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL,
+                    String.valueOf(member.getShasthyaKormiId()));
+        }
+        if (member.getCreatedAt() != null) {
+            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
+                    String.valueOf(member.getCreatedAt()));
+        }
+        if (member.getUpdatedAt() != null) {
+            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL,
+                    String.valueOf(member.getUpdatedAt()));
+        }
     }
 
     /**

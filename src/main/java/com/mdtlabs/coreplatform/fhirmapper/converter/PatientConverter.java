@@ -4,10 +4,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
-import java.util.HashMap;
-import java.util.Map;
 
-import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.ContactPoint;
@@ -21,10 +19,9 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -36,6 +33,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.MaritalStatusMapper;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelatedPersonIdentifiers;
 
 /**
  * <p>
@@ -51,7 +49,6 @@ public class PatientConverter {
     private final CommonConverter commonConverter;
     private final FhirUtils fhirUtils;
 
-    @Autowired
     public PatientConverter(CommonConverter commonConverter, FhirUtils fhirUtils) {
         this.commonConverter = commonConverter;
         this.fhirUtils = fhirUtils;
@@ -418,158 +415,43 @@ public class PatientConverter {
      * @param request
      */
     private void updateIdentifiers(List<Identifier> identifiers, EnrollmentRequestDTO request, String mapType) {
-        Map<String, Identifier> identifierMap = new HashMap<>();
-        identifiers.forEach(identifier -> identifierMap.put(identifier.getSystem(), identifier));
+        RelatedPersonIdentifiers.applyDemographicIdentifiersFromEnrollment(identifiers, request);
         if (Objects.nonNull(request.getBioData())) {
-            if (!StringUtils.isEmpty(request.getBioData().getIdentityType())) {
-                if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
-                    identifierMap.get(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL).setValue(
-                            request.getBioData().getIdentityType());
-                } else {
-                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
-                            .setValue(request.getBioData().getIdentityType())));
-                }
-            }
-            if (!StringUtils.isEmpty(request.getBioData().getIdentityValue())) {
-                if (identifierMap.containsKey(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
-                    identifierMap.get(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID).setValue(
-                            request.getBioData().getIdentityValue());
-                } else {
-                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
-                            .setValue(request.getBioData().getIdentityValue())));
-                }
-            }
-            if (!Objects.isNull(request.getBioData().getVillage()) && !Objects.isNull(
-                    request.getBioData().getVillage().getId())) {
-                if (identifierMap.containsKey(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
-                    identifierMap.get(FhirIdentifierConstants.UNION_SYSTEM_URL).setValue(
-                            request.getBioData().getVillage().getId().toString());
-                } else {
-                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL)
-                            .setValue(request.getBioData().getVillage().getId().toString())));
-                }
-            }
-            if (!Objects.isNull(request.getBioData().getSubVillage()) && !Objects.isNull(
-                    request.getBioData().getSubVillage().getId())) {
-                if (identifierMap.containsKey(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                    identifierMap.get(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(
-                            request.getBioData().getSubVillage().getId().toString());
-                } else {
-                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
-                            .setValue(request.getBioData().getSubVillage().getId().toString())));
-                }
-            }
             if (!Objects.isNull(request.getBioData().getChiefdom()) && !Objects.isNull(
                     request.getBioData().getChiefdom().getId())) {
-                if (identifierMap.containsKey(FhirIdentifierConstants.UPAZILA_SYSTEM_URL)) {
-                    identifierMap.get(FhirIdentifierConstants.UPAZILA_SYSTEM_URL).setValue(
-                            request.getBioData().getChiefdom().getId().toString());
-                } else {
-                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.UPAZILA_SYSTEM_URL)
-                            .setValue(request.getBioData().getChiefdom().getId().toString())));
-                }
+                RelatedPersonIdentifiers.setOrAdd(identifiers, FhirIdentifierConstants.UPAZILA_SYSTEM_URL,
+                        request.getBioData().getChiefdom().getId().toString());
             }
             if (!Objects.isNull(request.getBioData().getHouseNumber())) {
-                if (identifierMap.containsKey(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL)) {
-                    identifierMap.get(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL).setValue(
-                            request.getBioData().getHouseNumber());
-                } else {
-                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL)
-                            .setValue(request.getBioData().getHouseNumber())));
-                }
+                RelatedPersonIdentifiers.setOrAdd(identifiers, FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL,
+                        request.getBioData().getHouseNumber());
             }
             if (Objects.nonNull(request.getBioData().getProgram())) {
-                if (identifierMap.containsKey(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)) {
-                    identifierMap.get(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL).setValue(
-                            String.valueOf(request.getBioData().getProgram().getId()));
-                } else {
-                    identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL)
-                            .setValue(String.valueOf(request.getBioData().getProgram().getId()))));
-                }
+                RelatedPersonIdentifiers.setOrAdd(identifiers, FhirIdentifierConstants.PROGRAM_ID_SYSTEM_URL,
+                        String.valueOf(request.getBioData().getProgram().getId()));
             }
-        }
-        if (!StringUtils.isEmpty(request.getPatientUniqueId())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue(
-                        request.getPatientUniqueId());
-            } else {
-                identifiers.add((new Identifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)
-                        .setValue(request.getPatientUniqueId())));
-            }
-        }
-        if (Objects.nonNull(request.getQrCode())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL).setValue(request.getQrCode());
-            } else {
-                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)
-                        .setValue(request.getQrCode()));
+            if (Objects.nonNull(request.getBioData().getCountry())
+                    && Objects.nonNull(request.getBioData().getCountry().getId())) {
+                RelatedPersonIdentifiers.setOrAdd(identifiers, FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL,
+                        request.getBioData().getCountry().getId().toString());
             }
         }
         if (Objects.nonNull(request.getVirtualId())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL).setValue(request.getVirtualId());
-            } else {
-                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
-                        .setValue(request.getVirtualId()));
-            }
+            RelatedPersonIdentifiers.setOrAdd(identifiers, FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL,
+                    request.getVirtualId());
         }
-        if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
-            identifierMap.get(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(Constants.ENROLLED);
-        } else {
-            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                    .setValue(Constants.ENROLLED));
-        }
-        if (identifierMap.containsKey(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)) {
-            identifierMap.get(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue(Constants.STRING_TRUE);
-        } else {
-            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)
-                    .setValue(Constants.STRING_TRUE));
-        }
-        if (!identifierMap.containsKey(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)) {
-            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
-                    .setValue(Constants.NA));
-        }
-        if (!identifierMap.containsKey(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
-            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)
-                    .setValue(Constants.NO));
-        }
-        if (Objects.nonNull(request.getBioData())
-                && Objects.nonNull(request.getBioData().getCountry())
-                && Objects.nonNull(request.getBioData().getCountry().getId())) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL).setValue(
-                        request.getBioData().getCountry().getId().toString());
-            } else {
-                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)
-                        .setValue(request.getBioData().getCountry().getId().toString()));
-            }
-        }
+        RelatedPersonIdentifiers.setOrAdd(identifiers, FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL,
+                Constants.ENROLLED);
+        RelatedPersonIdentifiers.setOrAdd(identifiers, FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL,
+                Constants.STRING_TRUE);
+        RelatedPersonIdentifiers.addIfAbsent(identifiers, FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL, Constants.NA);
+        RelatedPersonIdentifiers.addIfAbsent(identifiers, FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL,
+                Constants.NO);
         if (Objects.nonNull(request.getHealthFacilityFhirId()) && !Constants.PATIENT_UPDATION_TYPE.equals(mapType)) {
-            if (identifierMap.containsKey(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)) {
-                identifierMap.get(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL).setValue(
-                        request.getHealthFacilityFhirId());
-            } else {
-                identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)
-                        .setValue(request.getHealthFacilityFhirId()));
-            }
+            RelatedPersonIdentifiers.setOrAdd(identifiers, FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
+                    request.getHealthFacilityFhirId());
         }
     }
-    /**
-     * Stores {@code baseEntityId} on RelatedPerson only (not Patient), matching {@code FhirMapper#setOrAddRelatedPersonIdentifier}.
-     */
-    private void applyBaseEntityIdIdentifier(RelatedPerson relatedPerson, String baseEntityId) {
-        if (StringUtils.isBlank(baseEntityId)) {
-            return;
-        }
-        relatedPerson.getIdentifier().stream()
-                .filter(identifier -> FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL.equals(identifier.getSystem()))
-                .findFirst()
-                .ifPresentOrElse(identifier -> identifier.setValue(baseEntityId),
-                        () -> relatedPerson.addIdentifier()
-                                .setSystem(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)
-                                .setValue(baseEntityId));
-    }
-
     /**
      * Creates Contact point where patients telecom details added.
      *
@@ -592,7 +474,8 @@ public class PatientConverter {
      */
     public void mapRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(relatedPerson.getIdentifier(), request, mapType);
-        applyBaseEntityIdIdentifier(relatedPerson, request.getBaseEntityId());
+        RelatedPersonIdentifiers.applySharedCrossPathIdentifiersFromProvenance(relatedPerson, request.getBaseEntityId(),
+                request.getProvenance());
         relatedPerson.setActive(true);
         if (Objects.nonNull(request.getBioData())) {
         relatedPerson.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),

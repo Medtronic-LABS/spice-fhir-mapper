@@ -35,6 +35,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioMetricsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -208,6 +209,60 @@ class PatientConverterTest {
                 .count());
         Assertions.assertEquals("new-uuid", relatedPerson.getIdentifier().stream()
                 .filter(id -> FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null));
+    }
+
+    @Test
+    void mapRelatedPerson_setsCreatorIdentifiersFromProvenance() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        ProvenanceDTO provenance = request.getProvenance();
+        provenance.setSpiceUserId(163L);
+        provenance.setSpiceRole("NURSE");
+        HumanName humanName = new HumanName();
+        humanName.setText("Test Patient");
+        when(commonConverter.createHumanName(any(), any(), any(), any())).thenReturn(humanName);
+
+        patientConverter.mapRelatedPerson(relatedPerson, request, TestConstants.BLANK_STRING);
+
+        Assertions.assertTrue(relatedPerson.getIdentifier().stream()
+                .anyMatch(id -> FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL.equals(id.getSystem())
+                        && "163".equals(id.getValue())));
+        Assertions.assertTrue(relatedPerson.getIdentifier().stream()
+                .anyMatch(id -> FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL.equals(id.getSystem())
+                        && "NURSE".equals(id.getValue())));
+    }
+
+    @Test
+    void mapRelatedPerson_doesNotOverwriteExistingCreatorIdentifiers() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.addIdentifier()
+                .setSystem(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL)
+                .setValue("99");
+        relatedPerson.addIdentifier()
+                .setSystem(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)
+                .setValue("PO");
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.getProvenance().setSpiceUserId(163L);
+        request.getProvenance().setSpiceRole("NURSE");
+        HumanName humanName = new HumanName();
+        humanName.setText("Test Patient");
+        when(commonConverter.createHumanName(any(), any(), any(), any())).thenReturn(humanName);
+
+        patientConverter.mapRelatedPerson(relatedPerson, request, TestConstants.BLANK_STRING);
+
+        Assertions.assertEquals(1, relatedPerson.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL.equals(id.getSystem()))
+                .count());
+        Assertions.assertEquals("99", relatedPerson.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null));
+        Assertions.assertEquals("PO", relatedPerson.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL.equals(id.getSystem()))
                 .map(Identifier::getValue)
                 .findFirst()
                 .orElse(null));

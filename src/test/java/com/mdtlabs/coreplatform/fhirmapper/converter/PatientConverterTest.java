@@ -173,6 +173,47 @@ class PatientConverterTest {
     }
 
     @Test
+    void mapRelatedPerson_setsBaseEntityIdIdentifierWhenPresent() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setBaseEntityId("ee4f78f8-f7e3-441e-bb35-b8e8dfa3ad92-01313053888");
+        HumanName humanName = new HumanName();
+        humanName.setText("Test Patient");
+        when(commonConverter.createHumanName(any(), any(), any(), any())).thenReturn(humanName);
+
+        patientConverter.mapRelatedPerson(relatedPerson, request, TestConstants.BLANK_STRING);
+
+        boolean hasBaseEntityId = relatedPerson.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .anyMatch("ee4f78f8-f7e3-441e-bb35-b8e8dfa3ad92-01313053888"::equals);
+        Assertions.assertTrue(hasBaseEntityId);
+    }
+
+    @Test
+    void mapRelatedPerson_updatesExistingBaseEntityIdIdentifier() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)
+                .setValue("old-uuid");
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setBaseEntityId("new-uuid");
+        HumanName humanName = new HumanName();
+        humanName.setText("Test Patient");
+        when(commonConverter.createHumanName(any(), any(), any(), any())).thenReturn(humanName);
+
+        patientConverter.mapRelatedPerson(relatedPerson, request, TestConstants.BLANK_STRING);
+
+        Assertions.assertEquals(1, relatedPerson.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL.equals(id.getSystem()))
+                .count());
+        Assertions.assertEquals("new-uuid", relatedPerson.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null));
+    }
+
+    @Test
     void convertToEnrollmentResponseDTO() {
         //given
         Patient patient = TestDataProvider.getPatient();

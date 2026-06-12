@@ -44,6 +44,9 @@ public class EnrollmentRequestDTO {
 
     private String patientUniqueId;
 
+    /** Stable offline/mobile entity id; stored on RelatedPerson as base-entity-id. */
+    private String baseEntityId;
+
     private NcdPatientStatus patientDiagnosisStatus;
 
     private PatientHealthHistoryDTO patientHealthHistory;

@@ -555,6 +555,22 @@ public class PatientConverter {
         }
     }
     /**
+     * Stores {@code baseEntityId} on RelatedPerson only (not Patient), matching {@code FhirMapper#setOrAddRelatedPersonIdentifier}.
+     */
+    private void applyBaseEntityIdIdentifier(RelatedPerson relatedPerson, String baseEntityId) {
+        if (StringUtils.isBlank(baseEntityId)) {
+            return;
+        }
+        relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL.equals(identifier.getSystem()))
+                .findFirst()
+                .ifPresentOrElse(identifier -> identifier.setValue(baseEntityId),
+                        () -> relatedPerson.addIdentifier()
+                                .setSystem(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)
+                                .setValue(baseEntityId));
+    }
+
+    /**
      * Creates Contact point where patients telecom details added.
      *
      * @param phoneNumber          Contact Information
@@ -576,6 +592,7 @@ public class PatientConverter {
      */
     public void mapRelatedPerson(RelatedPerson relatedPerson, EnrollmentRequestDTO request, String mapType) {
         updateIdentifiers(relatedPerson.getIdentifier(), request, mapType);
+        applyBaseEntityIdIdentifier(relatedPerson, request.getBaseEntityId());
         relatedPerson.setActive(true);
         if (Objects.nonNull(request.getBioData())) {
         relatedPerson.setName(List.of(commonConverter.createHumanName(request.getBioData().getFirstName(),

@@ -1115,6 +1115,7 @@ public class HouseholdServiceImplTest {
     void getMemberFhirIdsByNationalIds_emptyOrNullNationalIds_returnsEmptyMapAndSkipsFhir() {
         RequestDTO request = new RequestDTO();
         request.setNationalIds(null);
+        request.setBaseEntityIds(null);
 
         Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
 
@@ -1208,6 +1209,75 @@ public class HouseholdServiceImplTest {
 
         Assertions.assertEquals(memberFhirId, result.get(nationalId).getMemberId());
         Assertions.assertEquals(patientFhirId, result.get(nationalId).getPatientId());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_baseEntityId_returnsMemberAndPatientFhirIds() {
+        String baseEntityId = "ee4f78f8-f7e3-441e-bb35-b8e8dfa3ad92-01313053888";
+        String memberFhirId = "505320";
+        String patientFhirId = "126290";
+
+        RelatedPerson relatedPerson = buildRelatedPersonWithBaseEntityId(memberFhirId, baseEntityId);
+        relatedPerson.setPatient(new Reference("Patient/" + patientFhirId));
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId())).thenReturn(memberFhirId);
+        when(fhirUtils.getIdFromReference("Patient/" + patientFhirId)).thenReturn(patientFhirId);
+
+        RequestDTO request = new RequestDTO();
+        request.setBaseEntityIds(List.of(baseEntityId));
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals(memberFhirId, result.get(baseEntityId).getMemberId());
+        Assertions.assertEquals(patientFhirId, result.get(baseEntityId).getPatientId());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_mixedNationalIdAndBaseEntityId_returnsBothKeys() {
+        String nationalId = "2222222222";
+        String baseEntityId = "uuid-member-002";
+        String nationalMemberId = "505321";
+        String baseEntityMemberId = "505322";
+
+        RelatedPerson byNationalId = buildRelatedPersonWithNationalId(nationalMemberId, nationalId);
+        RelatedPerson byBaseEntityId = buildRelatedPersonWithBaseEntityId(baseEntityMemberId, baseEntityId);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+                bundleWithRelatedPerson(byNationalId),
+                bundleWithRelatedPerson(byBaseEntityId));
+        when(fhirUtils.getIdFromHistoryUrl(byNationalId.getId())).thenReturn(nationalMemberId);
+        when(fhirUtils.getIdFromHistoryUrl(byBaseEntityId.getId())).thenReturn(baseEntityMemberId);
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(List.of(nationalId));
+        request.setBaseEntityIds(List.of(baseEntityId));
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertEquals(2, result.size());
+        Assertions.assertEquals(nationalMemberId, result.get(nationalId).getMemberId());
+        Assertions.assertEquals(baseEntityMemberId, result.get(baseEntityId).getMemberId());
+    }
+
+    private Bundle bundleWithRelatedPerson(RelatedPerson relatedPerson) {
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(relatedPerson);
+        return bundle;
+    }
+
+    private RelatedPerson buildRelatedPersonWithBaseEntityId(String memberFhirId, String baseEntityId) {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId("RelatedPerson/" + memberFhirId);
+        relatedPerson.setActive(true);
+        relatedPerson.addIdentifier()
+                .setSystem(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)
+                .setValue(baseEntityId);
+        return relatedPerson;
     }
 
     private RelatedPerson buildRelatedPersonWithNationalId(String memberFhirId, String nationalId) {

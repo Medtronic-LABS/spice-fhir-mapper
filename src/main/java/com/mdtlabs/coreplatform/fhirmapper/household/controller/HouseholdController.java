@@ -210,10 +210,10 @@ public class HouseholdController {
     }
 
     /**
-     * Resolves member and patient FHIR ids for the given national ids.
+     * Resolves member and patient FHIR ids for the given national ids and/or base entity ids.
      *
-     * @param request request containing nationalIds
-     * @return map of nationalId to memberId/patientId
+     * @param request request containing nationalIds and/or baseEntityIds
+     * @return map of lookup key to memberId/patientId
      */
     @PostMapping("/member/fhir-ids-by-national-ids")
     public Map<String, MemberFhirLookupDTO> getMemberFhirIdsByNationalIds(@RequestBody RequestDTO request) {

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
@@ -1288,41 +1289,54 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     @Override
     public Map<String, MemberFhirLookupDTO> getMemberFhirIdsByNationalIds(RequestDTO request) {
-        if (Objects.isNull(request) || CollectionUtils.isEmpty(request.getNationalIds())) {
+        if (Objects.isNull(request)) {
             return Map.of();
         }
 
-        List<String> nationalIds = request.getNationalIds().stream()
+        Map<String, MemberFhirLookupDTO> result = new HashMap<>();
+        mergeMemberFhirIdsByIdentifierSystem(request.getNationalIds(),
+                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID,
+                relatedPerson -> extractIdentifierValue(relatedPerson,
+                        FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID),
+                result);
+        mergeMemberFhirIdsByIdentifierSystem(request.getBaseEntityIds(),
+                FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL,
+                relatedPerson -> extractIdentifierValue(relatedPerson,
+                        FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL),
+                result);
+        return result;
+    }
+
+    private void mergeMemberFhirIdsByIdentifierSystem(List<String> lookupIds, String identifierSystem,
+            Function<RelatedPerson, String> lookupKeyExtractor, Map<String, MemberFhirLookupDTO> result) {
+        if (CollectionUtils.isEmpty(lookupIds)) {
+            return;
+        }
+
+        List<String> normalizedIds = lookupIds.stream()
                 .filter(StringUtils::isNotBlank)
                 .map(String::trim)
                 .distinct()
                 .toList();
 
-        if (nationalIds.isEmpty()) {
-            return Map.of();
+        if (normalizedIds.isEmpty()) {
+            return;
         }
 
-        Map<String, MemberFhirLookupDTO> result = new HashMap<>();
-
-        for (int i = 0; i < nationalIds.size(); i += Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE) {
-            int end = Math.min(i + Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE, nationalIds.size());
-            List<String> chunk = nationalIds.subList(i, end);
-            mergeMemberFhirIdsFromNationalIdChunk(chunk, result);
+        for (int i = 0; i < normalizedIds.size(); i += Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE) {
+            int end = Math.min(i + Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE, normalizedIds.size());
+            List<String> chunk = normalizedIds.subList(i, end);
+            mergeMemberFhirIdsFromIdentifierChunk(chunk, identifierSystem, lookupKeyExtractor, result);
         }
-
-        return result;
     }
 
-    private void mergeMemberFhirIdsFromNationalIdChunk(List<String> nationalIds,
-            Map<String, MemberFhirLookupDTO> result) {
-        String identifierTokens = nationalIds.stream()
-                .map(nationalId -> StringUtil.concatString(
-                        FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID,
-                        Constants.VERTICAL_BAR,
-                        nationalId))
+    private void mergeMemberFhirIdsFromIdentifierChunk(List<String> lookupIds, String identifierSystem,
+            Function<RelatedPerson, String> lookupKeyExtractor, Map<String, MemberFhirLookupDTO> result) {
+        String identifierTokens = lookupIds.stream()
+                .map(lookupId -> StringUtil.concatString(identifierSystem, Constants.VERTICAL_BAR, lookupId))
                 .collect(Collectors.joining(Constants.COMMA));
 
-        String url = String.format(Constants.GET_MEMBERS_BY_NATIONAL_IDS, identifierTokens, nationalIds.size());
+        String url = String.format(Constants.GET_MEMBERS_BY_NATIONAL_IDS, identifierTokens, lookupIds.size());
         Bundle bundle = restApiUtil.getBatchRequest(url);
 
         if (Objects.isNull(bundle) || !bundle.hasEntry()) {
@@ -1330,22 +1344,22 @@ public class HouseholdServiceImpl implements HouseholdService {
         }
 
         Map<String, Patient> patientByMemberId = buildPatientByMemberIdMap(bundle);
-        Set<String> requestedNationalIds = new HashSet<>(nationalIds);
+        Set<String> requestedLookupIds = new HashSet<>(lookupIds);
 
         bundle.getEntry().forEach(entry -> {
             if (!(entry.getResource() instanceof RelatedPerson relatedPerson)) {
                 return;
             }
 
-            String nationalId = extractNationalId(relatedPerson);
-            if (StringUtils.isBlank(nationalId) || !requestedNationalIds.contains(nationalId)
-                    || result.containsKey(nationalId)) {
+            String lookupKey = lookupKeyExtractor.apply(relatedPerson);
+            if (StringUtils.isBlank(lookupKey) || !requestedLookupIds.contains(lookupKey)
+                    || result.containsKey(lookupKey)) {
                 return;
             }
 
             String memberId = fhirUtils.getIdFromHistoryUrl(relatedPerson.getId());
             String patientId = extractPatientFhirId(relatedPerson, patientByMemberId);
-            result.put(nationalId, new MemberFhirLookupDTO(memberId, patientId));
+            result.put(lookupKey, new MemberFhirLookupDTO(memberId, patientId));
         });
     }
 
@@ -1367,9 +1381,9 @@ public class HouseholdServiceImpl implements HouseholdService {
         return patientByMemberId;
     }
 
-    private String extractNationalId(RelatedPerson relatedPerson) {
+    private String extractIdentifierValue(RelatedPerson relatedPerson, String identifierSystem) {
         return relatedPerson.getIdentifier().stream()
-                .filter(identifier -> FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem()))
+                .filter(identifier -> identifierSystem.equals(identifier.getSystem()))
                 .map(Identifier::getValue)
                 .filter(StringUtils::isNotBlank)
                 .findFirst()

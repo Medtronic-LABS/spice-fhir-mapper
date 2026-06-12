@@ -181,10 +181,10 @@ public interface HouseholdService {
     RelatedPerson getRelatedPersonById(String id);
 
     /**
-     * Resolves RelatedPerson and optional Patient FHIR ids for the given national ids.
+     * Resolves RelatedPerson and optional Patient FHIR ids for the given national ids and/or base entity ids.
      *
-     * @param request request containing nationalIds
-     * @return map of nationalId to memberId/patientId; only matched ids are returned
+     * @param request request containing nationalIds and/or baseEntityIds
+     * @return map of lookup key (nationalId or baseEntityId) to memberId/patientId; only matched ids are returned
      */
     Map<String, MemberFhirLookupDTO> getMemberFhirIdsByNationalIds(RequestDTO request);
 }

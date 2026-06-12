@@ -17,7 +17,10 @@ public class AssessmentHistoryItemDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String householdMemberId;
-    /** NCD / medical-review vitals (bp, bg, height, weight). Null for other encounter types. */
+    /**
+     * Service-specific observation details. NCD types: bp, bg, height, weight.
+     * RMNCH types: gravida/parity, ANC vitals, PNC vitals, FP methods, delivery mode, etc.
+     */
     private Map<String, String> observations;
     private String practitionerId;
     private String serviceProvidedByName;

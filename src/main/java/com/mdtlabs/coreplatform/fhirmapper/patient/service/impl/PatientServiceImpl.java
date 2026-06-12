@@ -121,11 +121,18 @@ public class PatientServiceImpl implements PatientService {
      */
     private static final int PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE = 25;
 
-    private static final Set<String> OBSERVATION_ENRICHMENT_ENCOUNTER_TYPES = Set.of(
+    private static final Set<String> VITAL_OBSERVATION_ENRICHMENT_TYPES = Set.of(
             Constants.NCD,
             Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
             Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE,
             Constants.CATARACT);
+
+    private static final Set<String> RMNCH_OBSERVATION_ENRICHMENT_TYPES = Set.of(
+            Constants.PWPROFILE,
+            Constants.PREGNANCYOUTCOME,
+            Constants.ANC,
+            Constants.PNC_MOTHER,
+            Constants.FAMILY_PLANNING);
 
     private static final Set<String> COMMUNITY_VITAL_RESPONSE_KEYS =
             Set.of(Constants.BP, Constants.BG, Constants.HEIGHT, Constants.WEIGHT);
@@ -197,7 +204,6 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private PregnancyConverter pregnancyConverter;
 
-    @Autowired
     private EncounterConverter encounterConverter;
 
     @Autowired
@@ -223,6 +229,11 @@ public class PatientServiceImpl implements PatientService {
 
     @Value("${app.tb-confirmation-lab-test-id}")
     private String tbConfirmationLabTestId;
+
+    @Autowired
+    public void setEncounterConverter(EncounterConverter encounterConverter) {
+        this.encounterConverter = encounterConverter;
+    }
 
     /**
      * Search Patient
@@ -5664,32 +5675,63 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
         List<AssessmentHistoryItemDTO> enrichableItems = new ArrayList<>();
-        Set<String> encounterIds = new LinkedHashSet<>();
+        Set<String> vitalEncounterIds = new LinkedHashSet<>();
+        Set<String> rmnchEncounterIds = new LinkedHashSet<>();
+        collectAssessmentHistoryEnrichmentTargets(items, enrichableItems, vitalEncounterIds, rmnchEncounterIds);
+        if (enrichableItems.isEmpty()) {
+            return;
+        }
+        Map<String, List<Observation>> vitalObservationsByEncounter =
+                fetchVitalObservationsGroupedByEncounterId(vitalEncounterIds);
+        Map<String, List<Observation>> rmnchObservationsByEncounter =
+                fetchEncounterObservationsGroupedByEncounterId(rmnchEncounterIds);
+        applyAssessmentHistoryObservations(enrichableItems, vitalObservationsByEncounter, rmnchObservationsByEncounter);
+    }
+
+    private void collectAssessmentHistoryEnrichmentTargets(List<AssessmentHistoryItemDTO> items,
+            List<AssessmentHistoryItemDTO> enrichableItems, Set<String> vitalEncounterIds,
+            Set<String> rmnchEncounterIds) {
         for (AssessmentHistoryItemDTO item : items) {
             if (!shouldEnrichObservations(item.getServiceProvided())
                     || StringUtils.isBlank(item.getEncounterId())) {
                 continue;
             }
             enrichableItems.add(item);
-            encounterIds.add(item.getEncounterId());
+            if (isVitalObservationEnrichment(item.getServiceProvided())) {
+                vitalEncounterIds.add(item.getEncounterId());
+            } else {
+                rmnchEncounterIds.add(item.getEncounterId());
+            }
         }
-        if (enrichableItems.isEmpty()) {
-            return;
-        }
-        Map<String, List<Observation>> observationsByEncounter =
-                fetchVitalObservationsGroupedByEncounterId(encounterIds);
+    }
+
+    private void applyAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> enrichableItems,
+            Map<String, List<Observation>> vitalObservationsByEncounter,
+            Map<String, List<Observation>> rmnchObservationsByEncounter) {
         for (AssessmentHistoryItemDTO item : enrichableItems) {
-            List<Observation> observations =
-                    observationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
-            Map<String, String> vitals = buildVitalsMapFromObservations(observations);
-            if (!vitals.isEmpty()) {
-                item.setObservations(vitals);
+            boolean isVital = isVitalObservationEnrichment(item.getServiceProvided());
+            List<Observation> observations = isVital
+                    ? vitalObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of())
+                    : rmnchObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
+            Map<String, String> observationMap = isVital
+                    ? buildVitalsMapFromObservations(observations)
+                    : buildRmnchObservationsMap(item.getServiceProvided(), observations);
+            if (!observationMap.isEmpty()) {
+                item.setObservations(observationMap);
             }
         }
     }
 
     private boolean shouldEnrichObservations(String serviceProvided) {
-        return serviceProvided != null && OBSERVATION_ENRICHMENT_ENCOUNTER_TYPES.contains(serviceProvided);
+        return isVitalObservationEnrichment(serviceProvided) || isRmnchObservationEnrichment(serviceProvided);
+    }
+
+    private boolean isVitalObservationEnrichment(String serviceProvided) {
+        return serviceProvided != null && VITAL_OBSERVATION_ENRICHMENT_TYPES.contains(serviceProvided);
+    }
+
+    private boolean isRmnchObservationEnrichment(String serviceProvided) {
+        return serviceProvided != null && RMNCH_OBSERVATION_ENRICHMENT_TYPES.contains(serviceProvided);
     }
 
     private Map<String, List<Observation>> fetchVitalObservationsGroupedByEncounterId(
@@ -5716,13 +5758,49 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void mergeVitalObservationsFromChunk(List<String> chunk, Map<String, List<Observation>> result) {
-        String encounterRefs = chunk.stream()
+        String encounterRefs = buildEncounterRefs(chunk);
+        String url = String.format(Constants.GET_VITAL_OBSERVATIONS_BY_ENCOUNTER_REFS,
+                VITAL_OBSERVATION_IDENTIFIER_TOKENS, encounterRefs);
+        mergeObservationsFromBundle(restApiUtil.getBatchRequest(url), result);
+    }
+
+    private Map<String, List<Observation>> fetchEncounterObservationsGroupedByEncounterId(
+            Collection<String> encounterIdParts) {
+        Map<String, List<Observation>> result = new HashMap<>();
+        if (encounterIdParts == null || encounterIdParts.isEmpty()) {
+            return result;
+        }
+        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
+        for (String encounterId : encounterIdParts) {
+            if (StringUtils.isBlank(encounterId)) {
+                continue;
+            }
+            batch.add(encounterId);
+            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+                mergeEncounterObservationsFromChunk(batch, result);
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            mergeEncounterObservationsFromChunk(batch, result);
+        }
+        return result;
+    }
+
+    private void mergeEncounterObservationsFromChunk(List<String> chunk, Map<String, List<Observation>> result) {
+        String encounterRefs = buildEncounterRefs(chunk);
+        String url = String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs);
+        mergeObservationsFromBundle(restApiUtil.getBatchRequest(url), result);
+    }
+
+    private String buildEncounterRefs(List<String> encounterIds) {
+        return encounterIds.stream()
                 .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                         Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
-        String url = String.format(Constants.GET_VITAL_OBSERVATIONS_BY_ENCOUNTER_REFS,
-                VITAL_OBSERVATION_IDENTIFIER_TOKENS, encounterRefs);
-        Bundle obsBundle = restApiUtil.getBatchRequest(url);
+    }
+
+    private void mergeObservationsFromBundle(Bundle obsBundle, Map<String, List<Observation>> result) {
         if (obsBundle == null || obsBundle.getEntry() == null) {
             return;
         }
@@ -5877,6 +5955,166 @@ public class PatientServiceImpl implements PatientService {
         if (StringUtils.isNotBlank(value)) {
             map.put(key, value);
         }
+    }
+
+    private Map<String, String> buildRmnchObservationsMap(String serviceProvided, List<Observation> observations) {
+        if (observations == null || observations.isEmpty() || StringUtils.isBlank(serviceProvided)) {
+            return Map.of();
+        }
+        Map<String, String> result = new LinkedHashMap<>();
+        switch (serviceProvided) {
+            case Constants.PWPROFILE -> populatePwProfileObservations(result, observations);
+            case Constants.PREGNANCYOUTCOME -> populatePregnancyOutcomeObservations(result, observations);
+            case Constants.ANC -> populateAncObservations(result, observations);
+            case Constants.PNC_MOTHER -> populatePncMotherObservations(result, observations);
+            case Constants.FAMILY_PLANNING -> populateFamilyPlanningObservations(result, observations);
+            default -> { /* no RMNCH observation mapping for this service type */ }
+        }
+        return result;
+    }
+
+    private void populatePwProfileObservations(Map<String, String> result, List<Observation> observations) {
+        putIfPresent(result, Constants.GRAVIDA, findObservationValueByCodeText(observations, Constants.GRAVIDA));
+        putIfPresent(result, Constants.PARITY, findObservationValueByCodeText(observations, Constants.PARITY));
+    }
+
+    private void populatePregnancyOutcomeObservations(Map<String, String> result, List<Observation> observations) {
+        putIfPresent(result, Constants.MODE_OF_DELIVERY,
+                findComponentValueAcrossObservations(observations, Constants.MODE_OF_DELIVERY));
+        putIfPresent(result, Constants.ANY_COMPLICATIONS_DURING_DELIVERY,
+                findComponentValueAcrossObservations(observations, Constants.ANY_COMPLICATIONS_DURING_DELIVERY));
+        putIfPresent(result, Constants.COMPLICATIONS_DURING_DELIVERY,
+                findComponentValueAcrossObservations(observations, Constants.COMPLICATIONS_DURING_DELIVERY));
+    }
+
+    private void populateAncObservations(Map<String, String> result, List<Observation> observations) {
+        putIfPresent(result, Constants.ANC_VISIT_NUMBER,
+                findObservationValueByCodeText(observations, Constants.ANC_VISIT_NUMBER));
+        putIfPresent(result, Constants.WEIGHT,
+                findComponentValueOnObservation(observations, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
+                        Constants.WEIGHT));
+        putIfPresent(result, Constants.FUNDAL_HEIGHT,
+                findComponentValueOnObservation(observations, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
+                        Constants.FUNDAL_HEIGHT));
+        putIfPresent(result, Constants.HEMOGLOBIN,
+                findComponentValueOnObservation(observations, Constants.ANC_POINT_OF_CARE_INVESTIGATIONS,
+                        Constants.HEMOGLOBIN));
+    }
+
+    private void populatePncMotherObservations(Map<String, String> result, List<Observation> observations) {
+        putIfPresent(result, Constants.PNC_VISIT_NUMBER,
+                findObservationValueByCodeText(observations, Constants.PNC_VISIT_NUMBER));
+        putIfPresent(result, Constants.HEMOGLOBIN,
+                findComponentValueAcrossObservations(observations, Constants.HEMOGLOBIN));
+    }
+
+    private void populateFamilyPlanningObservations(Map<String, String> result, List<Observation> observations) {
+        String methods = findObservationValueByCodeText(observations, Constants.FAMILY_PLANNING_METHODS);
+        if (StringUtils.isBlank(methods)) {
+            methods = findComponentValueOnObservation(observations, Constants.FAMILY_PLANNING,
+                    Constants.FAMILY_PLANNING_METHODS);
+        }
+        putIfPresent(result, Constants.FAMILY_PLANNING_METHODS, methods);
+        putIfPresent(result, Constants.DESIRE_FOR_CHILDREN_IN_FUTURE,
+                findComponentValueOnObservation(observations, Constants.FAMILY_PLANNING,
+                        Constants.DESIRE_FOR_CHILDREN_IN_FUTURE));
+        putIfPresent(result, Constants.NUMBER_OF_LIVING_CHILDREN,
+                findComponentValueOnObservation(observations, Constants.FAMILY_PLANNING,
+                        Constants.NUMBER_OF_LIVING_CHILDREN));
+    }
+
+    private String findObservationValueByCodeText(List<Observation> observations, String codeText) {
+        for (Observation observation : observations) {
+            if (!observation.hasCode() || !codeText.equals(observation.getCode().getText())) {
+                continue;
+            }
+            Integer integerValue = getIntegerFromObservation(observation);
+            if (integerValue != null) {
+                return String.valueOf(integerValue);
+            }
+            String quantityValue = formatQuantityObservationValue(observation);
+            if (StringUtils.isNotBlank(quantityValue)) {
+                return quantityValue;
+            }
+            if (observation.hasValueStringType()) {
+                return observation.getValueStringType().getValue();
+            }
+            if (observation.hasValueCodeableConcept()) {
+                return formatCodeableConceptValue(observation.getValueCodeableConcept());
+            }
+        }
+        return null;
+    }
+
+    private String findComponentValueOnObservation(List<Observation> observations, String observationCodeText,
+            String componentCode) {
+        for (Observation observation : observations) {
+            if (!observation.hasCode() || !observationCodeText.equals(observation.getCode().getText())) {
+                continue;
+            }
+            String value = findComponentValue(observation, componentCode);
+            if (StringUtils.isNotBlank(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String findComponentValueAcrossObservations(List<Observation> observations, String componentCode) {
+        for (Observation observation : observations) {
+            String value = findComponentValue(observation, componentCode);
+            if (StringUtils.isNotBlank(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String findComponentValue(Observation observation, String componentCode) {
+        if (observation == null || !observation.hasComponent()) {
+            return null;
+        }
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            if (component.hasCode() && componentCode.equals(component.getCode().getText())) {
+                return extractComponentValue(component);
+            }
+        }
+        return null;
+    }
+
+    private String extractComponentValue(Observation.ObservationComponentComponent component) {
+        if (component == null || !component.hasValue()) {
+            return null;
+        }
+        if (component.hasValueQuantity() && component.getValueQuantity().getValue() != null) {
+            return formatNumericValue(component.getValueQuantity().getValue().doubleValue());
+        }
+        if (component.hasValueIntegerType()) {
+            return String.valueOf(component.getValueIntegerType().getValue());
+        }
+        if (component.hasValueStringType()) {
+            return component.getValueStringType().getValue();
+        }
+        if (component.hasValueCodeableConcept()) {
+            return formatCodeableConceptValue(component.getValueCodeableConcept());
+        }
+        return null;
+    }
+
+    private String formatCodeableConceptValue(CodeableConcept codeableConcept) {
+        if (codeableConcept == null) {
+            return null;
+        }
+        if (codeableConcept.hasText()) {
+            return codeableConcept.getText();
+        }
+        if (codeableConcept.hasCoding()) {
+            return codeableConcept.getCoding().stream()
+                    .map(coding -> StringUtils.isNotBlank(coding.getDisplay()) ? coding.getDisplay() : coding.getCode())
+                    .filter(StringUtils::isNotBlank)
+                    .collect(Collectors.joining(Constants.COMMA));
+        }
+        return null;
     }
 
     private String buildMemberAssessmentHistoryUrl(RequestDTO request) {

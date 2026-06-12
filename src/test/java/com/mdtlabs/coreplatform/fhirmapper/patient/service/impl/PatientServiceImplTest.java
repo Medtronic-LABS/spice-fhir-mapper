@@ -3384,7 +3384,7 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getMemberAssessmentHistory_doesNotFetchObservationsForAncEncounter() {
+    void getMemberAssessmentHistory_populatesObservationsForAncEncounter() {
         RequestDTO request = new RequestDTO();
         request.setMemberId("500160");
 
@@ -3396,14 +3396,183 @@ class PatientServiceImplTest {
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(encounter);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(encounterBundle);
+        Observation visitNumber = buildCodeTextVitalObservation("500175", Constants.ANC_VISIT_NUMBER, "3");
+        Observation medicalHistory = buildComponentObservation("500175", Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
+                Constants.WEIGHT, "58");
+        Observation.ObservationComponentComponent fundalHeight = medicalHistory.addComponent();
+        fundalHeight.getCode().setText(Constants.FUNDAL_HEIGHT);
+        fundalHeight.setValue(new Quantity().setValue(BigDecimal.valueOf(24)));
+        Observation pointOfCare = buildComponentObservation("500175", Constants.ANC_POINT_OF_CARE_INVESTIGATIONS,
+                Constants.HEMOGLOBIN, "11.2");
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(visitNumber);
+        observationBundle.addEntry().setResource(medicalHistory);
+        observationBundle.addEntry().setResource(pointOfCare);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter="))))
+                .thenReturn(observationBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
 
         List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
 
         Assertions.assertEquals(1, result.size());
-        Assertions.assertNull(result.get(0).getObservations());
-        verify(restApiUtil, times(1)).getBatchRequest(anyString());
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertNotNull(observations);
+        Assertions.assertEquals("3", observations.get(Constants.ANC_VISIT_NUMBER));
+        Assertions.assertEquals("58", observations.get(Constants.WEIGHT));
+        Assertions.assertEquals("24", observations.get(Constants.FUNDAL_HEIGHT));
+        Assertions.assertEquals("11.2", observations.get(Constants.HEMOGLOBIN));
+        verify(restApiUtil, times(2)).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForPwProfileEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.PWPROFILE);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildCodeTextVitalObservation("500175", Constants.GRAVIDA, "2"));
+        observationBundle.addEntry().setResource(buildCodeTextVitalObservation("500175", Constants.PARITY, "1"));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("2", observations.get(Constants.GRAVIDA));
+        Assertions.assertEquals("1", observations.get(Constants.PARITY));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForPregnancyOutcomeEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.PREGNANCYOUTCOME);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Observation delivery = buildComponentObservation("500175", Constants.PREGNANCY_OUTCOME_DELIVERY,
+                Constants.MODE_OF_DELIVERY, "normalDelivery");
+        Observation.ObservationComponentComponent complicationsFlag = delivery.addComponent();
+        complicationsFlag.getCode().setText(Constants.ANY_COMPLICATIONS_DURING_DELIVERY);
+        complicationsFlag.setValue(new CodeableConcept().setText("No"));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(delivery);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("normalDelivery", observations.get(Constants.MODE_OF_DELIVERY));
+        Assertions.assertEquals("No", observations.get(Constants.ANY_COMPLICATIONS_DURING_DELIVERY));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForPncMotherEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.PNC_MOTHER);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Observation visitNumber = buildCodeTextVitalObservation("500175", Constants.PNC_VISIT_NUMBER, "2");
+        Observation maternalHealth = buildComponentObservation("500175", Constants.PNC_MOTHER_MEDICAL_REVIEW,
+                Constants.HEMOGLOBIN, "10.5");
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(visitNumber);
+        observationBundle.addEntry().setResource(maternalHealth);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("2", observations.get(Constants.PNC_VISIT_NUMBER));
+        Assertions.assertEquals("10.5", observations.get(Constants.HEMOGLOBIN));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForFamilyPlanningEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.FAMILY_PLANNING);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Observation familyPlanning = buildComponentObservation("500175", Constants.FAMILY_PLANNING,
+                Constants.FAMILY_PLANNING_METHODS, "Pills");
+        Observation.ObservationComponentComponent desire = familyPlanning.addComponent();
+        desire.getCode().setText(Constants.DESIRE_FOR_CHILDREN_IN_FUTURE);
+        desire.setValue(new CodeableConcept().setText("yesWithin2Yrs"));
+        Observation.ObservationComponentComponent children = familyPlanning.addComponent();
+        children.getCode().setText(Constants.NUMBER_OF_LIVING_CHILDREN);
+        children.setValue(new CodeableConcept().setText("2"));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(familyPlanning);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("Pills", observations.get(Constants.FAMILY_PLANNING_METHODS));
+        Assertions.assertEquals("yesWithin2Yrs", observations.get(Constants.DESIRE_FOR_CHILDREN_IN_FUTURE));
+        Assertions.assertEquals("2", observations.get(Constants.NUMBER_OF_LIVING_CHILDREN));
     }
 
     private void stubSpiceConverterForVitals() {
@@ -3461,6 +3630,25 @@ class PatientServiceImplTest {
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(type);
         observation.setEncounter(new Reference("Encounter/" + encounterId));
         observation.setValue(new Quantity().setValue(BigDecimal.valueOf(value)));
+        return observation;
+    }
+
+    private Observation buildCodeTextVitalObservation(String encounterId, String codeText, String value) {
+        Observation observation = new Observation();
+        observation.getCode().setText(codeText);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        observation.setValue(new StringType(value));
+        return observation;
+    }
+
+    private Observation buildComponentObservation(String encounterId, String observationCodeText,
+            String componentCode, String componentValue) {
+        Observation observation = new Observation();
+        observation.getCode().setText(observationCodeText);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        Observation.ObservationComponentComponent component = observation.addComponent();
+        component.getCode().setText(componentCode);
+        component.setValue(new CodeableConcept().setText(componentValue));
         return observation;
     }
 }

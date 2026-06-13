@@ -146,6 +146,15 @@ public class PatientServiceImpl implements PatientService {
     private static final int PNC_FALLBACK_MEMBER_BATCH_SIZE = 25;
 
     /**
+     * Max RelatedPerson participants per member-assessment-history FHIR request to bound URL length.
+     * Larger {@code memberIds} lists are chunked and merged before in-memory pagination.
+     */
+    private static final int MEMBER_ASSESSMENT_MEMBER_BATCH_SIZE = PNC_FALLBACK_MEMBER_BATCH_SIZE;
+
+    /** Matches spice-service offline sync page size when callers omit {@code limit}. */
+    private static final int DEFAULT_ASSESSMENT_HISTORY_PAGE_LIMIT = 1000;
+
+    /**
      * Max RelatedPerson performers per batched FINAL ANC_VISIT_NUMBER backfill request to bound URL length
      * while eliminating the previous one-request-per-member pattern.
      */
@@ -2323,10 +2332,7 @@ public class PatientServiceImpl implements PatientService {
 
     private void accumulateLatestPncMotherEncountersForChunk(List<String> chunk,
                                                              Map<String, Encounter> latestByMember) {
-        String participantRefs = chunk.stream()
-                .map(id -> StringUtil.concatString(
-                        String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, id))
-                .collect(Collectors.joining(Constants.COMMA));
+        String participantRefs = buildRelatedPersonParticipantRefs(chunk);
         String url = String.format(Constants.PNC_MOTHER_ENCOUNTERS_BY_MEMBERS_QUERY,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.PNC_MOTHER,
@@ -5645,20 +5651,33 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request) {
         Logger.logInfo("[getMemberAssessmentHistory] fhir-mapper called: memberId=" + request.getMemberId()
+                + ", memberIds=" + request.getMemberIds()
                 + ", villageIds=" + request.getVillageIds()
                 + ", practitionerId=" + request.getPractitionerId()
                 + ", skip=" + request.getSkip() + ", limit=" + request.getLimit()
                 + ", lastSyncTime=" + request.getLastSyncTime() + ", currentSyncTime=" + request.getCurrentSyncTime());
+        List<String> scopedMemberIds = resolveAssessmentHistoryMemberIds(request);
+        if (scopedMemberIds.size() > MEMBER_ASSESSMENT_MEMBER_BATCH_SIZE) {
+            List<AssessmentHistoryItemDTO> result =
+                    getMemberAssessmentHistoryPaginatedAcrossMemberIdChunks(request, scopedMemberIds);
+            Logger.logInfo("[getMemberAssessmentHistory] returning " + result.size()
+                    + " items (chunked memberIds) for skip=" + request.getSkip());
+            return result;
+        }
         String url = buildMemberAssessmentHistoryUrl(request);
         if (Objects.isNull(url)) {
-            Logger.logInfo("[getMemberAssessmentHistory] no memberId, villageIds, or practitionerId — returning []");
+            Logger.logInfo("[getMemberAssessmentHistory] no memberId, memberIds, villageIds, or practitionerId — returning []");
             return List.of();
         }
         Logger.logInfo("[getMemberAssessmentHistory] built FHIR url: " + url);
+        List<AssessmentHistoryItemDTO> result = fetchAssessmentHistoryFromUrl(url);
+        Logger.logInfo("[getMemberAssessmentHistory] returning " + result.size() + " items for skip=" + request.getSkip());
+        return result;
+    }
+
+    private List<AssessmentHistoryItemDTO> fetchAssessmentHistoryFromUrl(String url) {
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {
-            Logger.logInfo("[getMemberAssessmentHistory] bundle empty, returning [] for villageIds=" + request.getVillageIds()
-                    + ", skip=" + request.getSkip());
             return List.of();
         }
         Map<String, List<ServiceRequest>> encounterIdToServiceRequests = new HashMap<>();
@@ -5666,8 +5685,97 @@ public class PatientServiceImpl implements PatientService {
         classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
         List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
         enrichAssessmentHistoryObservations(result);
-        Logger.logInfo("[getMemberAssessmentHistory] returning " + result.size() + " items for skip=" + request.getSkip());
         return result;
+    }
+
+    private List<AssessmentHistoryItemDTO> getMemberAssessmentHistoryPaginatedAcrossMemberIdChunks(
+            RequestDTO request, List<String> memberIds) {
+        Map<String, AssessmentHistoryItemDTO> itemsByEncounterId = new LinkedHashMap<>();
+        for (int i = 0; i < memberIds.size(); i += MEMBER_ASSESSMENT_MEMBER_BATCH_SIZE) {
+            int end = Math.min(i + MEMBER_ASSESSMENT_MEMBER_BATCH_SIZE, memberIds.size());
+            mergeAssessmentHistoryByEncounterId(itemsByEncounterId,
+                    fetchAllAssessmentHistoryPagesForParticipants(memberIds.subList(i, end), request));
+        }
+        List<AssessmentHistoryItemDTO> merged = new ArrayList<>(itemsByEncounterId.values());
+        merged.sort(assessmentHistoryVisitDateDescending());
+        return paginateAssessmentHistory(merged, request.getSkip(), request.getLimit());
+    }
+
+    private static void mergeAssessmentHistoryByEncounterId(
+            Map<String, AssessmentHistoryItemDTO> itemsByEncounterId,
+            List<AssessmentHistoryItemDTO> chunkItems) {
+        for (AssessmentHistoryItemDTO item : chunkItems) {
+            if (item != null && StringUtils.isNotBlank(item.getEncounterId())) {
+                itemsByEncounterId.putIfAbsent(item.getEncounterId(), item);
+            }
+        }
+    }
+
+    private List<AssessmentHistoryItemDTO> fetchAllAssessmentHistoryPagesForParticipants(
+            List<String> memberIds, RequestDTO request) {
+        String participantRefs = buildRelatedPersonParticipantRefs(memberIds);
+        int pageLimit = resolveAssessmentHistoryPageLimit(request.getLimit());
+        List<AssessmentHistoryItemDTO> allItems = new ArrayList<>();
+        int skip = 0;
+        List<AssessmentHistoryItemDTO> pageItems = fetchAssessmentHistoryPageForParticipants(
+                participantRefs, request, skip, pageLimit);
+        while (!pageItems.isEmpty()) {
+            allItems.addAll(pageItems);
+            skip += pageLimit;
+            pageItems = fetchAssessmentHistoryPageForParticipants(participantRefs, request, skip, pageLimit);
+        }
+        return allItems;
+    }
+
+    private List<AssessmentHistoryItemDTO> fetchAssessmentHistoryPageForParticipants(
+            String participantRefs, RequestDTO request, int skip, int pageLimit) {
+        String url = finalizeMemberAssessmentHistoryUrl(
+                buildMembersParticipantBaseUrl(participantRefs, skip, pageLimit), request);
+        return fetchAssessmentHistoryFromUrl(url);
+    }
+
+    private static int resolveAssessmentHistoryPageLimit(int limit) {
+        return limit > 0 ? limit : DEFAULT_ASSESSMENT_HISTORY_PAGE_LIMIT;
+    }
+
+    private static List<AssessmentHistoryItemDTO> paginateAssessmentHistory(
+            List<AssessmentHistoryItemDTO> items, int skip, int limit) {
+        int pageLimit = resolveAssessmentHistoryPageLimit(limit);
+        if (skip >= items.size()) {
+            return List.of();
+        }
+        int end = Math.min(skip + pageLimit, items.size());
+        return new ArrayList<>(items.subList(skip, end));
+    }
+
+    private static Comparator<AssessmentHistoryItemDTO> assessmentHistoryVisitDateDescending() {
+        return Comparator.comparing(AssessmentHistoryItemDTO::getVisitDate,
+                Comparator.nullsLast(Comparator.reverseOrder()));
+    }
+
+    private List<String> resolveAssessmentHistoryMemberIds(RequestDTO request) {
+        if (StringUtils.isNotBlank(request.getMemberId())) {
+            return List.of(request.getMemberId().trim());
+        }
+        return normalizeMemberIds(request.getMemberIds());
+    }
+
+    private static List<String> normalizeMemberIds(List<String> memberIds) {
+        if (Objects.isNull(memberIds) || memberIds.isEmpty()) {
+            return List.of();
+        }
+        return memberIds.stream()
+                .filter(StringUtils::isNotBlank)
+                .map(String::trim)
+                .distinct()
+                .toList();
+    }
+
+    private String buildRelatedPersonParticipantRefs(List<String> memberIds) {
+        return memberIds.stream()
+                .map(id -> StringUtil.concatString(
+                        String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
     }
 
     private void enrichAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> items) {
@@ -6118,20 +6226,36 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private String buildMemberAssessmentHistoryUrl(RequestDTO request) {
-        String url = null;
+        return finalizeMemberAssessmentHistoryUrl(buildMemberAssessmentHistoryBaseUrl(request), request);
+    }
 
+    private String buildMemberAssessmentHistoryBaseUrl(RequestDTO request) {
         if (StringUtils.isNotBlank(request.getMemberId())) {
-            url = String.format(Constants.ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY,
+            return String.format(Constants.ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY,
                     request.getMemberId(), request.getLimit(), request.getSkip());
-        } else if (Objects.nonNull(request.getVillageIds()) && !request.getVillageIds().isEmpty()) {
+        }
+        List<String> memberIds = normalizeMemberIds(request.getMemberIds());
+        if (!memberIds.isEmpty()) {
+            return buildMembersParticipantBaseUrl(
+                    buildRelatedPersonParticipantRefs(memberIds), request.getSkip(), request.getLimit());
+        }
+        if (Objects.nonNull(request.getVillageIds()) && !request.getVillageIds().isEmpty()) {
             String villageIdentifiers = request.getVillageIds().stream()
                     .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                             Constants.VERTICAL_BAR, String.valueOf(v)))
                     .collect(Collectors.joining(Constants.COMMA));
-            url = String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
+            return String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY,
                     villageIdentifiers, request.getLimit(), request.getSkip());
         }
+        return null;
+    }
 
+    private String buildMembersParticipantBaseUrl(String participantRefs, int skip, int limit) {
+        return String.format(Constants.ENCOUNTER_BY_MEMBERS_PARTICIPANT_QUERY,
+                participantRefs, resolveAssessmentHistoryPageLimit(limit), skip);
+    }
+
+    private String finalizeMemberAssessmentHistoryUrl(String url, RequestDTO request) {
         if (StringUtils.isNotBlank(request.getPractitionerId())) {
             if (Objects.nonNull(url)) {
                 url = appendPractitionerParticipantFilter(url, request.getPractitionerId());
@@ -6140,7 +6264,6 @@ public class PatientServiceImpl implements PatientService {
                         request.getPractitionerId().trim(), request.getLimit(), request.getSkip());
             }
         }
-
         if (Objects.isNull(url)) {
             return null;
         }

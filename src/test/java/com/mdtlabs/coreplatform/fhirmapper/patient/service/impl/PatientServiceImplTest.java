@@ -3122,6 +3122,59 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getMemberAssessmentHistory_byMemberIds_buildsMultiParticipantUrl() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberIds(List.of("1001", "1002"));
+        request.setSkip(0);
+        request.setLimit(10);
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+
+        patientService.getMemberAssessmentHistory(request);
+
+        String url = urlCaptor.getValue();
+        Assertions.assertTrue(url.contains("participant=RelatedPerson/1001,RelatedPerson/1002"));
+        Assertions.assertFalse(url.contains("identifier="));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_memberIdsTakesPrecedenceOverVillageIds() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberIds(List.of("2001"));
+        request.setVillageIds(List.of("312"));
+        request.setSkip(0);
+        request.setLimit(10);
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+
+        patientService.getMemberAssessmentHistory(request);
+
+        String url = urlCaptor.getValue();
+        Assertions.assertTrue(url.contains("RelatedPerson/2001"));
+        Assertions.assertFalse(url.contains("village-id"));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_memberIdTakesPrecedenceOverMemberIds() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("3001");
+        request.setMemberIds(List.of("3002", "3003"));
+        request.setSkip(0);
+        request.setLimit(10);
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+
+        patientService.getMemberAssessmentHistory(request);
+
+        String url = urlCaptor.getValue();
+        Assertions.assertTrue(url.contains("participant=RelatedPerson/3001"));
+        Assertions.assertFalse(url.contains("RelatedPerson/3002"));
+    }
+
+    @Test
     void getMemberAssessmentHistory_noScopeKeys_returnsEmptyWithoutFhirCall() {
         List<?> result = patientService.getMemberAssessmentHistory(new RequestDTO());
         Assertions.assertTrue(result.isEmpty());

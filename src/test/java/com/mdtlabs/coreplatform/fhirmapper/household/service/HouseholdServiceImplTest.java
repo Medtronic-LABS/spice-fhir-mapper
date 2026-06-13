@@ -923,20 +923,6 @@ public class HouseholdServiceImplTest {
         Assertions.assertNotNull(result);
     }
 
-    @Test
-    void getHouseholdList_forProgramOrFieldOrganizer_returnsEmptyAndSkipsLookup() {
-        //given
-        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
-        requestDTO.setRoleName(com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER);
-        requestDTO.setVillageIds(List.of(TestConstants.ONE_STR, TestConstants.TWO_STR));
-
-        //then
-        List<HouseholdDTO> result = householdService.getHouseholdList(requestDTO);
-        Assertions.assertNotNull(result);
-        Assertions.assertTrue(result.isEmpty());
-        verify(restApiUtil, times(0)).getBatchRequest(anyString());
-    }
-
     /**
      * Regression: offline sync passes sub-village ids in {@code villageIds}. Searching Group by union-id too
      * returned households under the same parent village but a different sub-village.

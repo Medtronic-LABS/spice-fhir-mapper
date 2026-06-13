@@ -866,11 +866,6 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public List<HouseholdDTO> getHouseholdList(RequestDTO requestDTO) {
         List<HouseholdDTO> householdList = new ArrayList<>();
-        // PO/FO sync members they created (see getHouseholdMemberList); households are not
-        // needed for these roles, so skip the lookup entirely.
-        if (isProgramOrganizerOrFieldOrganizerRole(requestDTO.getRoleName())) {
-            return householdList;
-        }
         HouseholdReferenceDTO householdReference = mapGroupsToHouseholds(requestDTO, householdList);
         if (householdList.isEmpty()) {
             return householdList;

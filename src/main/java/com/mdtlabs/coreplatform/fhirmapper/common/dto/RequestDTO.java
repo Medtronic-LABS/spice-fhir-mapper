@@ -86,6 +86,9 @@ public class RequestDTO {
 
     private String memberId;
 
+    /** Household member IDs (RelatedPerson). When set, assessment history is scoped to these members only. */
+    private List<String> memberIds;
+
     private String memberReference;
 
     private String childId;

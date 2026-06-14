@@ -2,7 +2,7 @@
   "resourceType": "SearchParameter",
   "version": "1.0.0",
   "name": "PatientEnrollmentAt",
-  "url": "http://mdtlabs.com/fhir/SearchParameter/enrollment-at",
+  "url": "${app.fhir-identifier-url}fhir/SearchParameter/enrollment-at",
   "status": "active",
   "description": "Search patients by enrollment date extension",
   "code": "enrollment-at",

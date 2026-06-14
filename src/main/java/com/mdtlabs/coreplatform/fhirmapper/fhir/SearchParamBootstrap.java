@@ -22,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.util.PropertyPlaceholderHelper;
 
 import com.mdtlabs.coreplatform.commonservice.apiinterface.AuthServiceApiInterface;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
@@ -35,6 +36,15 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 @Component
 @RequiredArgsConstructor
 public class SearchParamBootstrap {
+
+    /**
+     * Config property holding the environment-specific FHIR identifier base (backed by the
+     * HAPI_IDENTIFIER_URL env var). Search-param templates reference it as a ${...} placeholder.
+     */
+    private static final String FHIR_IDENTIFIER_URL_PROPERTY = "app.fhir-identifier-url";
+
+    private static final PropertyPlaceholderHelper PLACEHOLDER_HELPER =
+            new PropertyPlaceholderHelper("${", "}");
 
     private final RestApiUtil restApiUtil;
 
@@ -97,9 +107,24 @@ public class SearchParamBootstrap {
      */
     private String processSearchParameter(Resource resource) throws IOException {
 
-        final String MDT_LABS_IDENTIFIER = "http://mdtlabs.com/";
+        // Search-param templates carry the ${app.fhir-identifier-url} placeholder for the identifier
+        // base so they line up with the system URLs resources are actually stored under (see
+        // FhirIdentifierConstants). Resolve it from the same source the rest of the app uses, and
+        // refuse to run with a blank base, which would otherwise silently strip the identifier system.
+        String baseUrl = FhirUtils.getFhirIdentifierUrl();
+        if (StringUtil.isBlank(baseUrl)) {
+            throw new IllegalStateException("Property '" + FHIR_IDENTIFIER_URL_PROPERTY
+                    + "' (env HAPI_IDENTIFIER_URL) is not set; refusing to bootstrap SearchParameters"
+                    + " with a blank identifier base");
+        }
 
         String json = new String(resource.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        // Resolve placeholders on the raw document so every field (url, expression, xpath, ...) is
+        // rewritten uniformly. Unknown placeholders resolve to null, which makes the helper throw -
+        // a deliberate fail-fast against typos in the templates.
+        json = PLACEHOLDER_HELPER.replacePlaceholders(json, placeholderName ->
+                FHIR_IDENTIFIER_URL_PROPERTY.equals(placeholderName) ? baseUrl : null);
+
         IParser parser = fhirContext.newJsonParser();
         SearchParameter sp = parser.parseResource(SearchParameter.class, json);
         String code = sp.getCode();
@@ -110,17 +135,6 @@ public class SearchParamBootstrap {
             Logger.logInfo("SearchParameter already exists:" + code);
             return null;
         }
-
-        // Dynamic URL
-        String baseUrl = FhirUtils.getFhirIdentifierUrl();
-        sp.setUrl(sp.getUrl().replace(MDT_LABS_IDENTIFIER, baseUrl));
-        if (sp.getExpression().contains(MDT_LABS_IDENTIFIER)) {
-            sp.setExpression(sp.getExpression().replace(MDT_LABS_IDENTIFIER, baseUrl));
-        }
-        if (Objects.nonNull(sp.getXpath()) && sp.getXpath().contains(MDT_LABS_IDENTIFIER)) {
-            sp.setXpath(sp.getXpath().replace(MDT_LABS_IDENTIFIER, baseUrl));
-        }
-
 
         Logger.logInfo("Creating SearchParameter: " + code);
 

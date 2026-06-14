@@ -1,11 +1,15 @@
 package com.mdtlabs.coreplatform.fhirmapper.fhir;
 
+import java.util.List;
+
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.SearchParameter;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -145,6 +149,55 @@ class SearchParamBootstrapTest {
         searchParamBootstrap.init();
 
         verify(restApiUtil, never()).getBatchRequest(anyString());
+    }
+
+    @Test
+    void init_doesNotCreateSearchParametersWhenIdentifierBaseIsBlank() {
+        ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", "");
+
+        searchParamBootstrap.init();
+
+        // The blank-base guard trips before the existence check, so nothing is queried, created,
+        // or reindexed - rather than silently stripping the identifier and creating broken params.
+        verify(restApiUtil, never()).getBatchRequest(anyString());
+        verify(restApiUtil, never()).constructRequestEntity(any());
+        verify(restApiUtil, never()).postBatchRequest(anyString(), any());
+        verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
+    }
+
+    @Test
+    void init_resolvesIdentifierPlaceholderWithEnvironmentSpecificBase() {
+        String bracBase = "http://uhis.brac.net/";
+        ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", bracBase);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
+        when(restApiUtil.constructRequestEntityWithoutBundle()).thenReturn(new HttpEntity<>(""));
+        when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))
+                .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
+
+        searchParamBootstrap.init();
+
+        ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+        verify(restApiUtil, times(3)).constructRequestEntity(bundleCaptor.capture());
+        List<SearchParameter> created = bundleCaptor.getAllValues().stream()
+                .map(bundle -> (SearchParameter) bundle.getEntryFirstRep().getResource())
+                .toList();
+
+        // Every rewritten field uses the env base; the disguised mdtlabs.com placeholder is gone.
+        for (SearchParameter sp : created) {
+            Assertions.assertTrue(sp.getUrl().startsWith(bracBase), "url should use env base: " + sp.getUrl());
+            Assertions.assertFalse(sp.getUrl().contains("mdtlabs.com"));
+            Assertions.assertFalse(sp.getExpression().contains("mdtlabs.com"));
+            Assertions.assertFalse(sp.getExpression().contains("${"), "placeholder must be resolved");
+        }
+
+        SearchParameter patientNationalId = created.stream()
+                .filter(sp -> "national-id-search".equals(sp.getCode())
+                        && "Patient".equals(sp.getBase().getFirst().getCode()))
+                .findFirst().orElseThrow();
+        Assertions.assertEquals(
+                "Patient.identifier.where(system='" + bracBase + "national-id').value",
+                patientNationalId.getExpression());
     }
 
     private void mockSuccessfulLogin() {

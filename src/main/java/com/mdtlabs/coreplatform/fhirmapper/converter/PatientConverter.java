@@ -522,7 +522,7 @@ public class PatientConverter {
         address.setDistrict(district.getName());
         address.setCity(chiefdom.getName());
         if (!Objects.isNull(village)) {
-            address.setText(Objects.nonNull(otherVillage) && village.getName().equals(Constants.OTHER) ? otherVillage :
+            address.setText(Objects.nonNull(otherVillage) && Constants.OTHER.equals(village.getName()) ? otherVillage :
                     village.getName());
         }
         return address;

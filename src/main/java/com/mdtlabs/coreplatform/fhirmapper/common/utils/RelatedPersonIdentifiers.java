@@ -136,6 +136,10 @@ public final class RelatedPersonIdentifiers {
         String patientId = StringUtils.isNotEmpty(request.getPatientUniqueId()) ? request.getPatientUniqueId() : null;
         applyDemographicIdentifiers(identifiers, new DemographicValues(idType, nationalId, unionVillageId, subVillageId,
                 patientId, request.getQrCode()));
+        if (Objects.nonNull(request.getBioData())
+                && StringUtils.isNotBlank(request.getBioData().getOtherVillage())) {
+            setOrAdd(identifiers, FhirIdentifierConstants.OTHER_VILLAGE_NAME_URL, request.getBioData().getOtherVillage());
+        }
     }
 
     /**
@@ -152,6 +156,9 @@ public final class RelatedPersonIdentifiers {
                 member.getSubVillageId() != null ? String.valueOf(member.getSubVillageId()) : null,
                 member.getPatientId(),
                 member.getQrCode()));
+        if (StringUtils.isNotBlank(member.getOtherVillage())) {
+            setOrAdd(relatedPerson.getIdentifier(), FhirIdentifierConstants.OTHER_VILLAGE_NAME_URL, member.getOtherVillage());
+        }
     }
 
     /**

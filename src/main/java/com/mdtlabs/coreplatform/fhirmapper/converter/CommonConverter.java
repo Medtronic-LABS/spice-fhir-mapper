@@ -1070,7 +1070,7 @@ public class CommonConverter {
             address.setCity(chiefdom.getName());
         }
         if (!Objects.isNull(village)) {
-            address.setText(Objects.nonNull(otherVillage) && village.getName().equals(Constants.OTHER) ? otherVillage :
+            address.setText(Objects.nonNull(otherVillage) && Constants.OTHER.equals(village.getName()) ? otherVillage :
                     village.getName());
         }
         return address;
@@ -1097,7 +1097,7 @@ public class CommonConverter {
             address.setCity(chiefdom.getName());
         }
         if (!Objects.isNull(village)) {
-            address.setText(Objects.nonNull(otherVillage) && village.getName().equals(Constants.OTHER) ? otherVillage :
+            address.setText(Objects.nonNull(otherVillage) && Constants.OTHER.equals(village.getName()) ? otherVillage :
                     village.getName());
         }
         return address;

@@ -40,6 +40,8 @@ public class HouseholdMemberDTO {
 
     private Long villageId;
 
+    private String otherVillage;
+
     /** Relationship to household head (e.g. head, son, daughter). Used for FHIR RelatedPerson.relationship. */
     private String relationship;
 

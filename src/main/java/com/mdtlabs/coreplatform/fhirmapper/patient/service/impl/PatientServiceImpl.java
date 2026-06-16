@@ -6391,6 +6391,11 @@ public class PatientServiceImpl implements PatientService {
                     && Objects.nonNull(sr.getOccurrenceDateTimeType().getValue())) {
                 item.setNextFollowUpDate(sr.getOccurrenceDateTimeType().getValue());
             }
+            sr.getIdentifier().stream()
+                    .filter(id -> FhirIdentifierConstants.REFERRAL_FACILITY_TYPE_SYSTEM_URL.equals(id.getSystem()))
+                    .map(Identifier::getValue)
+                    .findFirst()
+                    .ifPresent(item::setReferralFacilityType);
         }
     }
 

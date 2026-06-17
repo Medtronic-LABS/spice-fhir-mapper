@@ -500,6 +500,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PREGNANCY_HISTORY = "pregnancyHistory";
     public static final String BP = "bp";
     public static final String BG = "bg";
+    /** Blood glucose measurement type from Observation component: {@code fbs} or {@code rbs}. */
+    public static final String BG_TYPE = "bgType";
     public static final String FETAL_HEART_RATE = "fetalHeartRate";
     public static final String DOES_MOTHER_HAVE_A_DELIVERY_KIT = "doesMotherHaveADeliveryKit";
 

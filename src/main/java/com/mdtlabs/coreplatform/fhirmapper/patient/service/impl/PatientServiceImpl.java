@@ -5951,11 +5951,25 @@ public class PatientServiceImpl implements PatientService {
         Map<String, String> vitals = new LinkedHashMap<>();
         for (Observation observation : observations) {
             resolveVitalResponseKey(observation).ifPresent(key -> {
-                String formatted = formatVitalObservationValue(observation, key);
-                putIfPresent(vitals, key, formatted);
+                if (Constants.BG.equals(key)) {
+                    appendBloodGlucoseVital(vitals, observation);
+                } else {
+                    putIfPresent(vitals, key, formatVitalObservationValue(observation, key));
+                }
             });
         }
         return vitals;
+    }
+
+    private void appendBloodGlucoseVital(Map<String, String> vitals, Observation observation) {
+        putIfPresent(vitals, Constants.BG, formatBloodGlucose(observation));
+        putIfPresent(vitals, Constants.BG_TYPE, extractBloodGlucoseType(observation));
+    }
+
+    private String extractBloodGlucoseType(Observation observation) {
+        GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
+        spiceConverter.setGlucoseLogDTO(observation, glucoseLogDTO);
+        return glucoseLogDTO.getGlucoseType();
     }
 
     private Optional<String> resolveVitalResponseKey(Observation observation) {
@@ -6117,18 +6131,61 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void populateFamilyPlanningObservations(Map<String, String> result, List<Observation> observations) {
-        String methods = findObservationValueByCodeText(observations, Constants.FAMILY_PLANNING_METHODS);
-        if (StringUtils.isBlank(methods)) {
-            methods = findComponentValueOnObservation(observations, Constants.FAMILY_PLANNING,
-                    Constants.FAMILY_PLANNING_METHODS);
-        }
-        putIfPresent(result, Constants.FAMILY_PLANNING_METHODS, methods);
+        putIfPresent(result, Constants.FAMILY_PLANNING_METHODS, resolveFamilyPlanningMethods(observations));
         putIfPresent(result, Constants.DESIRE_FOR_CHILDREN_IN_FUTURE,
                 findComponentValueOnObservation(observations, Constants.FAMILY_PLANNING,
                         Constants.DESIRE_FOR_CHILDREN_IN_FUTURE));
         putIfPresent(result, Constants.NUMBER_OF_LIVING_CHILDREN,
                 findComponentValueOnObservation(observations, Constants.FAMILY_PLANNING,
                         Constants.NUMBER_OF_LIVING_CHILDREN));
+    }
+
+    /**
+     * FP methods are stored on a separate Observation ({@code identifier/code = familyPlanningMethods})
+     * with one component per selected method. Legacy data may still attach a single method component
+     * to the main {@code FAMILY_PLANNING} observation.
+     */
+    private String resolveFamilyPlanningMethods(List<Observation> observations) {
+        List<String> methods = new ArrayList<>();
+        for (Observation observation : observations) {
+            if (!isFamilyPlanningMethodsObservation(observation)) {
+                continue;
+            }
+            collectComponentValues(observation, Constants.FAMILY_PLANNING_METHODS, methods);
+        }
+        if (methods.isEmpty()) {
+            return findComponentValueOnObservation(observations, Constants.FAMILY_PLANNING,
+                    Constants.FAMILY_PLANNING_METHODS);
+        }
+        return String.join(Constants.COMMA, methods);
+    }
+
+    private boolean isFamilyPlanningMethodsObservation(Observation observation) {
+        if (observation.hasCode()
+                && Constants.FAMILY_PLANNING_METHODS.equals(observation.getCode().getText())) {
+            return true;
+        }
+        for (Identifier identifier : observation.getIdentifier()) {
+            if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())
+                    && Constants.FAMILY_PLANNING_METHODS.equals(identifier.getValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void collectComponentValues(Observation observation, String componentCode, List<String> target) {
+        if (observation == null || !observation.hasComponent()) {
+            return;
+        }
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            if (component.hasCode() && componentCode.equals(component.getCode().getText())) {
+                String value = extractComponentValue(component);
+                if (StringUtils.isNotBlank(value)) {
+                    target.add(value);
+                }
+            }
+        }
     }
 
     private String findObservationValueByCodeText(List<Observation> observations, String codeText) {

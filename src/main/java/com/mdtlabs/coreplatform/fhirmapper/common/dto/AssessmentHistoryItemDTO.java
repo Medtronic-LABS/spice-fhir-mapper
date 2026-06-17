@@ -18,8 +18,8 @@ public class AssessmentHistoryItemDTO implements Serializable {
 
     private String householdMemberId;
     /**
-     * Service-specific observation details. NCD types: bp, bg, height, weight.
-     * RMNCH types: gravida/parity, ANC vitals, PNC vitals, FP methods, delivery mode, etc.
+     * Service-specific observation details. NCD types: bp, bg, bgType (fbs|rbs), height, weight.
+     * RMNCH types: gravida/parity, ANC vitals, PNC vitals, familyPlanningMethods, delivery mode, etc.
      */
     private Map<String, String> observations;
     private String practitionerId;

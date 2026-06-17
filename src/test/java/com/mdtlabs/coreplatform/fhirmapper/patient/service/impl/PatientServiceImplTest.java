@@ -3226,7 +3226,7 @@ class PatientServiceImplTest {
 
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(buildBpObservation("500175", 190, 90));
-        observationBundle.addEntry().setResource(buildBgObservation("500175", 89));
+        observationBundle.addEntry().setResource(buildBgObservation("500175", 89, MetaCodeConstants.FBS));
         observationBundle.addEntry().setResource(
                 buildQuantityVitalObservation("500175", Constants.OBSERVATION_HEIGHT, 155));
         observationBundle.addEntry().setResource(
@@ -3248,6 +3248,7 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(observations);
         Assertions.assertEquals("190/90", observations.get(Constants.BP));
         Assertions.assertEquals("89", observations.get(Constants.BG));
+        Assertions.assertEquals(MetaCodeConstants.FBS, observations.get(Constants.BG_TYPE));
         Assertions.assertEquals("155", observations.get(Constants.HEIGHT));
         Assertions.assertEquals("76", observations.get(Constants.WEIGHT));
         verify(restApiUtil, times(2)).getBatchRequest(anyString());
@@ -3601,14 +3602,44 @@ class PatientServiceImplTest {
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(encounter);
 
+        Observation familyPlanning = buildFamilyPlanningMainObservation("500175");
+        Observation familyPlanningMethods = buildFamilyPlanningMethodsObservation("500175", "pills", "condoms");
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(familyPlanning);
+        observationBundle.addEntry().setResource(familyPlanningMethods);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("pills,condoms", observations.get(Constants.FAMILY_PLANNING_METHODS));
+        Assertions.assertEquals("yesWithin2Yrs", observations.get(Constants.DESIRE_FOR_CHILDREN_IN_FUTURE));
+        Assertions.assertEquals("2", observations.get(Constants.NUMBER_OF_LIVING_CHILDREN));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForFamilyPlanningEncounter_legacyMethodOnMainObservation() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.FAMILY_PLANNING);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
         Observation familyPlanning = buildComponentObservation("500175", Constants.FAMILY_PLANNING,
-                Constants.FAMILY_PLANNING_METHODS, "Pills");
-        Observation.ObservationComponentComponent desire = familyPlanning.addComponent();
-        desire.getCode().setText(Constants.DESIRE_FOR_CHILDREN_IN_FUTURE);
-        desire.setValue(new CodeableConcept().setText("yesWithin2Yrs"));
-        Observation.ObservationComponentComponent children = familyPlanning.addComponent();
-        children.getCode().setText(Constants.NUMBER_OF_LIVING_CHILDREN);
-        children.setValue(new CodeableConcept().setText("2"));
+                Constants.FAMILY_PLANNING_METHODS, "pills");
 
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(familyPlanning);
@@ -3622,10 +3653,7 @@ class PatientServiceImplTest {
 
         List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
 
-        Map<String, String> observations = result.get(0).getObservations();
-        Assertions.assertEquals("Pills", observations.get(Constants.FAMILY_PLANNING_METHODS));
-        Assertions.assertEquals("yesWithin2Yrs", observations.get(Constants.DESIRE_FOR_CHILDREN_IN_FUTURE));
-        Assertions.assertEquals("2", observations.get(Constants.NUMBER_OF_LIVING_CHILDREN));
+        Assertions.assertEquals("pills", result.get(0).getObservations().get(Constants.FAMILY_PLANNING_METHODS));
     }
 
     private void stubSpiceConverterForVitals() {
@@ -3651,6 +3679,13 @@ class PatientServiceImplTest {
             if (observation.hasValueQuantity() && observation.getValueQuantity().hasValue()) {
                 dto.setGlucoseValue(observation.getValueQuantity().getValue().doubleValue());
             }
+            observation.getComponent().forEach(component -> {
+                if (component.hasCode()
+                        && (MetaCodeConstants.FBS.equalsIgnoreCase(component.getCode().getText())
+                        || MetaCodeConstants.RBS.equalsIgnoreCase(component.getCode().getText()))) {
+                    dto.setGlucoseType(component.getCode().getText());
+                }
+            });
             return null;
         }).when(spiceConverter).setGlucoseLogDTO(any(Observation.class), any(GlucoseLogDTO.class));
     }
@@ -3670,11 +3705,46 @@ class PatientServiceImplTest {
     }
 
     private Observation buildBgObservation(String encounterId, int glucose) {
+        return buildBgObservation(encounterId, glucose, null);
+    }
+
+    private Observation buildBgObservation(String encounterId, int glucose, String glucoseType) {
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
                 .setValue(Constants.OBSERVATION_BLOOD_GLUCOSE);
         observation.setEncounter(new Reference("Encounter/" + encounterId));
         observation.setValue(new Quantity().setValue(BigDecimal.valueOf(glucose)));
+        if (glucoseType != null && !glucoseType.isBlank()) {
+            Observation.ObservationComponentComponent typeComponent = observation.addComponent();
+            typeComponent.getCode().setText(glucoseType);
+        }
+        return observation;
+    }
+
+    private Observation buildFamilyPlanningMainObservation(String encounterId) {
+        Observation observation = new Observation();
+        observation.getCode().setText(Constants.FAMILY_PLANNING);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        Observation.ObservationComponentComponent desire = observation.addComponent();
+        desire.getCode().setText(Constants.DESIRE_FOR_CHILDREN_IN_FUTURE);
+        desire.setValue(new CodeableConcept().setText("yesWithin2Yrs"));
+        Observation.ObservationComponentComponent children = observation.addComponent();
+        children.getCode().setText(Constants.NUMBER_OF_LIVING_CHILDREN);
+        children.setValue(new CodeableConcept().setText("2"));
+        return observation;
+    }
+
+    private Observation buildFamilyPlanningMethodsObservation(String encounterId, String... methods) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.FAMILY_PLANNING_METHODS);
+        observation.getCode().setText(Constants.FAMILY_PLANNING_METHODS);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        for (String method : methods) {
+            Observation.ObservationComponentComponent component = observation.addComponent();
+            component.getCode().setText(Constants.FAMILY_PLANNING_METHODS);
+            component.setValue(new CodeableConcept().setText(method));
+        }
         return observation;
     }
 

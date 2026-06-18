@@ -48,6 +48,7 @@ import static org.mockito.Mockito.when;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncServicesBirthPreparednessDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeAbortionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDeliveryDTO;
@@ -1515,6 +1516,35 @@ public class AssessmentServiceImplTest {
 
         Assertions.assertNotNull(result);
         verify(patientService, never()).createReferralTicket(any(), any(), anyBoolean(), anyBoolean(), any());
+    }
+
+    @Test
+    void createAssessmentWithPregnancyOutcome_WithAncServicesBirthPreparedness() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.PREGNANCYOUTCOME);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        PregnancyOutcomeDTO po = new PregnancyOutcomeDTO();
+        AncServicesBirthPreparednessDTO ancServices = new AncServicesBirthPreparednessDTO();
+        ancServices.setAncVisitsOtherProviders("1");
+        po.setAncServicesBirthPreparedness(ancServices);
+        assessmentDetailsDTO.setPregnancyOutcome(po);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> response = new HashMap<>();
+        response.put("Encounter", List.of(TestConstants.BLANK_STRING));
+
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
+        when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
+        when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
+        when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(fhirAssessmentMapper, times(1)).createAncBirthPreparednessObservation(any(), any(), any(), any());
     }
 
     @Test

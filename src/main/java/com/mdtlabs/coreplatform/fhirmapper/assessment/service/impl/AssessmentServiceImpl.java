@@ -2508,6 +2508,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         fhirAssessmentMapper.createPregnancyOutcomeDeliveryObservation(encounter, po.getDeliveryOutcomes(), bundle, provenance);
         fhirAssessmentMapper.createPregnancyOutcomeMaternalDeathObservation(encounter, po.getMaternalDeath(), bundle, provenance);
         fhirAssessmentMapper.createPregnancyOutcomeNewbornObservations(encounter, po.getNewbornDetails(), bundle, provenance);
+        if (po.getAncServicesBirthPreparedness() != null) {
+            fhirAssessmentMapper.createAncBirthPreparednessObservation(encounter, po.getAncServicesBirthPreparedness(), bundle, provenance);
+        }
     }
 
     /**

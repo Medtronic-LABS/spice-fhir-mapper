@@ -240,6 +240,10 @@ public class PatientDetailsDTO {
 
     private String pregnancyBreastFeedStatus;
 
+    private PatientHealthHistoryDTO patientHealthHistory;
+
+    private List<String> patientConfirmDiagnosis;
+
     public String getRiskColorCode() {
         if (!StringUtils.isBlank(this.riskLevel) && Objects.equals(Constants.HIGH, this.riskLevel)) {
             return Constants.RISK_COLOR_CODE.get(this.riskLevel);

@@ -17,6 +17,7 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Device;
 import org.hl7.fhir.r4.model.DomainResource;
@@ -622,6 +623,8 @@ public class FhirMapper {
                     patientDTO.setPatientStatus(identifier.getValue());
                 } else if (identifier.getSystem().contains(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)) {
                     patientDTO.setQrCode(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
+                    patientDTO.setProgramId(identifier.getValue());
                 }
             });
         }
@@ -659,6 +662,9 @@ public class FhirMapper {
                 resource.getExtension().forEach(extension -> {
                     if (extension.getUrl().equals(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL)) {
                         ((PatientDTO) object).setIsPregnant(convertPregnancyType(((StringType) extension.getValue()).getValue()));
+                    } else if (extension.getUrl().equals(Constants.EXTENSION_ENROLLMENT_URL)
+                            && extension.getValue() instanceof DateTimeType enrollmentAt) {
+                        ((PatientDTO) object).setEnrollmentAt(DateUtil.ConvertDateToString(enrollmentAt.getValue()));
                     }
                 });
             }

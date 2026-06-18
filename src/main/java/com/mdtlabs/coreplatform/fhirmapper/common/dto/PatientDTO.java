@@ -92,4 +92,8 @@ public class PatientDTO {
     private Double weight;
 
     private Double bmi;
+
+    private String enrollmentAt;
+
+    private String programId;
 }

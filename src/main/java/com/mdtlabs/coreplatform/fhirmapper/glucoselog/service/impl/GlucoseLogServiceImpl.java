@@ -188,7 +188,11 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      * @return the glucose log observation url.
      */
     private String constructGlucoseLogObservationUrl(RequestDTO patientGlucoseLogRequestData) {
-        String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
+        String limit = Constants.EMPTY_STRING;
+        if (Constants.ZERO != patientGlucoseLogRequestData.getLimit()) {
+            limit = StringUtil.concatString(Constants.AND, String.format(Constants.COUNT_PARAM, patientGlucoseLogRequestData.getLimit()));
+        }
+        return StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
                 String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR,
@@ -196,11 +200,10 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientGlucoseLogRequestData.getMemberId()),
                 Constants.AND, patientGlucoseLogRequestData.getSortOrder() == -1 ? Constants.PARAM_SORT_DESC : Constants.PARAM_SORT_ASC,
                 Constants.EQUAL_SYMBOL, Observation.SP_DATE, Constants.AND,
-                String.format(Constants.COUNT_PARAM, patientGlucoseLogRequestData.getLimit()),
+                limit,
                 Constants.AND, String.format(Constants.OFFSET_PARAM, patientGlucoseLogRequestData.getSkip()),
                 Constants.AND, String.format(Constants.COMPONENT_CODE_TEXT_PARAM,String.join(Constants.COMMA,
                         MetaCodeConstants.HBA1c, FhirConstants.FBS, FhirConstants.RBS)));
-        return url;
     }
 
     /**

@@ -170,7 +170,12 @@ public class BpLogServiceImpl implements BpLogService {
      * @return the bp log observation url.
      */
     private String constructBpLogObservationUrl(RequestDTO patientBpLogRequestData) {
-        String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
+        String limit = Constants.EMPTY_STRING;
+        if (Constants.ZERO != patientBpLogRequestData.getLimit()) {
+            limit = StringUtil.concatString(Constants.AND,
+                    String.format(Constants.COUNT_PARAM, patientBpLogRequestData.getLimit()));
+        }
+        return StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
                 String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR,
@@ -178,9 +183,8 @@ public class BpLogServiceImpl implements BpLogService {
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientBpLogRequestData.getMemberId()), Constants.AND,
                 patientBpLogRequestData.getSortOrder() == -1 ? Constants.PARAM_SORT_DESC : Constants.PARAM_SORT_ASC,
                 Constants.EQUAL_SYMBOL, Observation.SP_DATE,
-                Constants.AND, String.format(Constants.COUNT_PARAM, patientBpLogRequestData.getLimit()),
+                limit,
                 Constants.AND, String.format(Constants.OFFSET_PARAM, patientBpLogRequestData.getSkip()));
-        return url;
     }
 
     /**

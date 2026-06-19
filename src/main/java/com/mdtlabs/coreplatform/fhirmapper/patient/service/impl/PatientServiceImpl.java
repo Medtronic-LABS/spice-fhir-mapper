@@ -685,6 +685,11 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setId(patientDTO.getId());
             patientDetailsDTO.setMemberId(householdMemberDTO.getId());
             patientDetailsDTO.setIsPregnant(patientDTO.getIsPregnant());
+            patientDetailsDTO.setIdentityType(patientDTO.getIdentityType());
+            patientDetailsDTO.setIdentityValue(patientDTO.getIdentityValue());
+            patientDetailsDTO.setEnrollmentAt(patientDTO.getEnrollmentAt());
+            patientDetailsDTO.setProgramId(patientDTO.getProgramId());
+            patientDetailsDTO.setPatientStatus(patientDTO.getPatientStatus());
             patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
             patientDetailsDTO.setSubVillageId(householdMemberDTO.getSubVillageId() != null ?
                     String.valueOf(householdMemberDTO.getSubVillageId()) : null);
@@ -692,6 +697,7 @@ public class PatientServiceImpl implements PatientService {
             requestDTO.setPatientReference(patientDTO.getId());
             requestDTO.setType(null);
             patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
+            setPatientHealthHistoryAndConfirmDiagnosis(requestDTO, patientDetailsDTO);
             getTbPatientVitals(patientDetailsDTO);
             getHIVPatientVitals(patientDetailsDTO);
         }
@@ -710,6 +716,120 @@ public class PatientServiceImpl implements PatientService {
                 patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
         patientDetailsDTO.setIsEmtctFlow(shallShowEMTCT(patientDetailsDTO.getPregnancyDetails().getLastMenstrualPeriod(), patientDetailsDTO.getMemberId()));
         return patientDetailsDTO;
+    }
+
+    /**
+     * Retrieves patient conditions and populates health history and confirmed
+     * diagnosis details in the patient details DTO.
+     *
+     * @param requestDTO request containing the patient reference
+     * @param patientDetailsDTO target DTO to be populated
+     */
+    private void setPatientHealthHistoryAndConfirmDiagnosis(RequestDTO requestDTO,
+            PatientDetailsDTO patientDetailsDTO) {
+        Bundle bundle = restApiUtil.getBatchRequest(
+                String.format(Constants.PATIENT_CONDITION_QUERY, requestDTO.getPatientReference()));
+
+        List<String> confirmDiagnosis = new ArrayList<>();
+        PatientHealthHistoryDTO patientHealthHistoryDTO = new PatientHealthHistoryDTO();
+
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Condition.class::isInstance)
+                .map(Condition.class::cast)
+                .forEach(condition -> processCondition(condition, patientHealthHistoryDTO, confirmDiagnosis));
+
+        patientDetailsDTO.setPatientHealthHistory(patientHealthHistoryDTO);
+        patientDetailsDTO.setPatientConfirmDiagnosis(confirmDiagnosis);
+    }
+
+    /**
+     * Processes a condition resource and updates either patient health history
+     * or confirmed diagnosis information based on the condition identifier.
+     *
+     * @param condition FHIR condition resource
+     * @param patientHealthHistoryDTO patient health history DTO
+     * @param confirmDiagnosis collection of confirmed diagnoses
+     */
+    private void processCondition(Condition condition, PatientHealthHistoryDTO patientHealthHistoryDTO,
+            List<String> confirmDiagnosis) {
+
+        Identifier identifier = condition.getIdentifier().getFirst();
+
+        String system = identifier.getSystem();
+        String value = identifier.getValue();
+
+        if (FhirIdentifierConstants.PATIENT_HEALTH_HISTORY_SYSTEM_URL.equals(system)) {
+            updateHealthHistory(condition, patientHealthHistoryDTO, value);
+            return;
+        }
+
+        if (FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL.equals(system)) {
+            updateDiagnosis(condition, confirmDiagnosis, value);
+        }
+    }
+
+    /**
+     * Updates the patient health history DTO based on the supplied condition type
+     * and clinical status.
+     *
+     * @param condition FHIR condition resource
+     * @param healthHistoryDTO patient health history DTO to update
+     * @param conditionType health history condition identifier
+     */
+    private void updateHealthHistory(Condition condition, PatientHealthHistoryDTO healthHistoryDTO,
+            String conditionType) {
+
+        String status = getConditionStatus(condition);
+
+        if (status == null) {
+            return;
+        }
+
+        switch (conditionType) {
+            case MetaCodeConstants.HEART_ATTACK -> healthHistoryDTO.setHeartAttack(status);
+            case MetaCodeConstants.KIDNEY_DISEASE -> healthHistoryDTO.setKidneyDisease(status);
+            case MetaCodeConstants.STROKE -> healthHistoryDTO.setStroke(status);
+            case MetaCodeConstants.COPD -> healthHistoryDTO.setCopd(status);
+            default -> {
+                // No action required
+            }
+        }
+    }
+
+    /**
+     * Converts a condition's clinical status into a YES/NO value.
+     *
+     * @param condition FHIR condition resource
+     * @return YES for active conditions, NO for inactive conditions,
+     * otherwise null
+     */
+    private String getConditionStatus(Condition condition) {
+
+        return switch (condition.getClinicalStatus().getText()) {
+            case FhirConstants.ACTIVE -> FhirConstants.YES;
+            case FhirConstants.INACTIVE -> FhirConstants.NO;
+            default -> null;
+        };
+    }
+
+    /**
+     * Extracts confirmed diagnosis information from the supplied condition and
+     * adds it to the diagnosis collection.
+     *
+     * @param condition FHIR condition resource
+     * @param confirmDiagnosis collection of confirmed diagnoses
+     * @param diagnosisType diagnosis identifier
+     */
+    private void updateDiagnosis(Condition condition, List<String> confirmDiagnosis, String diagnosisType) {
+
+        switch (diagnosisType) {
+            case Constants.HYPERTENSION -> confirmDiagnosis.add(diagnosisType);
+            case Constants.DIABETES -> confirmDiagnosis.add(fhirUtils.getText(condition.getSeverity().getText()));
+            default -> {
+                // No action required
+            }
+        }
     }
 
     /**

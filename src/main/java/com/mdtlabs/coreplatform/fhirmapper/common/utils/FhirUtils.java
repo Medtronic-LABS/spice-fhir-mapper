@@ -17,7 +17,6 @@ import ca.uhn.fhir.rest.client.api.IGenericClient;
 import ca.uhn.fhir.rest.client.interceptor.SimpleRequestHeaderInterceptor;
 import ca.uhn.fhir.validation.FhirValidator;
 import ca.uhn.fhir.validation.ValidationResult;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -73,15 +72,52 @@ public class FhirUtils {
     @Autowired
     private SpiceServiceApiInterface spiceServiceApiInterface;
 
-    @Getter
-    private static String fhirIdentifierUrl;
+    /** System property / env var backing the FHIR identifier base URL. {@code app.fhir-identifier-url}
+     *  is mapped from {@code HAPI_IDENTIFIER_URL} in application.yml. */
+    private static final String FHIR_IDENTIFIER_URL_PROPERTY = "app.fhir-identifier-url";
+    private static final String FHIR_IDENTIFIER_URL_ENV = "HAPI_IDENTIFIER_URL";
 
     /**
-     * This setter is used to set job username
+     * FHIR identifier base URL used to build every identifier system in
+     * {@link com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants}.
+     *
+     * <p>Seeded from the system property / environment at class-load so it is correct even when
+     * {@code FhirIdentifierConstants} initializes before Spring injects the value (static-init
+     * ordering). Without this, {@code BASE_URL} could freeze to {@code null} and corrupt every system
+     * as {@code null<name>} (e.g. {@code nullvillage-id}) for the life of the JVM. Spring's injected
+     * value overrides this default when present (see {@link #setFhirIdentifierUrl(String)}).</p>
+     */
+    private static String fhirIdentifierUrl = resolveConfiguredIdentifierUrl();
+
+    /**
+     * Resolves the identifier base URL from the JVM system property, then the environment variable -
+     * both available at class-load time, independent of Spring bean-initialization order.
+     * Package-private for testing.
+     */
+    static String resolveConfiguredIdentifierUrl() {
+        String fromProperty = System.getProperty(FHIR_IDENTIFIER_URL_PROPERTY);
+        if (!StringUtil.isBlank(fromProperty)) {
+            return fromProperty;
+        }
+        return System.getenv(FHIR_IDENTIFIER_URL_ENV);
+    }
+
+    /**
+     * Injects the FHIR identifier base URL from configuration. A blank value is ignored so it never
+     * clears the class-load default resolved from the environment.
      */
     @Value("${app.fhir-identifier-url:}")
     private void setFhirIdentifierUrl(String url) {
-        fhirIdentifierUrl = url;
+        if (!StringUtil.isBlank(url)) {
+            fhirIdentifierUrl = url;
+        }
+    }
+
+    /**
+     * @return the configured FHIR identifier base URL, or {@code null} if it is genuinely unset.
+     */
+    public static String getFhirIdentifierUrl() {
+        return fhirIdentifierUrl;
     }
 
     @Value("${app.fhir-server-url}")

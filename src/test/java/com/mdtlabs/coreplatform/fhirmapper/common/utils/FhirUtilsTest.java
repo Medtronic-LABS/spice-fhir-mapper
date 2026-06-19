@@ -7,12 +7,14 @@ import java.util.Map;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
@@ -137,5 +139,39 @@ class FhirUtilsTest {
 
     @Test
     void getFhirIdentifierUrl() {
+        String originalField = (String) ReflectionTestUtils.getField(FhirUtils.class, "fhirIdentifierUrl");
+        try {
+            // Seeded/injected value present -> returned as-is.
+            ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", "http://mdtlabs.com/");
+            Assertions.assertEquals("http://mdtlabs.com/", FhirUtils.getFhirIdentifierUrl());
+
+            // A blank injection must NOT clear an already-resolved value (regression guard for the
+            // null-identifier bug: empty config should never wipe the env-resolved base).
+            ReflectionTestUtils.invokeMethod(fhirUtils, "setFhirIdentifierUrl", "");
+            Assertions.assertEquals("http://mdtlabs.com/", FhirUtils.getFhirIdentifierUrl());
+
+            // A non-blank injection overrides.
+            ReflectionTestUtils.invokeMethod(fhirUtils, "setFhirIdentifierUrl", "http://override/");
+            Assertions.assertEquals("http://override/", FhirUtils.getFhirIdentifierUrl());
+        } finally {
+            ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", originalField);
+        }
+    }
+
+    @Test
+    void resolveConfiguredIdentifierUrl_prefersSystemPropertyOverEnv() {
+        String originalProperty = System.getProperty("app.fhir-identifier-url");
+        try {
+            System.setProperty("app.fhir-identifier-url", "http://from-property/");
+            // Resolves from a source available at class-load (independent of Spring bean-init order),
+            // which is what keeps FhirIdentifierConstants.BASE_URL from freezing to null.
+            Assertions.assertEquals("http://from-property/", FhirUtils.resolveConfiguredIdentifierUrl());
+        } finally {
+            if (originalProperty == null) {
+                System.clearProperty("app.fhir-identifier-url");
+            } else {
+                System.setProperty("app.fhir-identifier-url", originalProperty);
+            }
+        }
     }
 }

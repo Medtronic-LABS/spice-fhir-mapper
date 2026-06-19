@@ -152,17 +152,26 @@ class SearchParamBootstrapTest {
     }
 
     @Test
-    void init_doesNotCreateSearchParametersWhenIdentifierBaseIsBlank() {
+    void init_failsFastWhenIdentifierBaseIsBlank() {
         ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", "");
 
-        searchParamBootstrap.init();
+        // A blank identifier base would corrupt every system as "null<name>" (e.g. nullvillage-id),
+        // so startup must fail loudly rather than register broken params or serve broken lookups.
+        Assertions.assertThrows(IllegalStateException.class, () -> searchParamBootstrap.init());
 
-        // The blank-base guard trips before the existence check, so nothing is queried, created,
-        // or reindexed - rather than silently stripping the identifier and creating broken params.
         verify(restApiUtil, never()).getBatchRequest(anyString());
         verify(restApiUtil, never()).constructRequestEntity(any());
         verify(restApiUtil, never()).postBatchRequest(anyString(), any());
         verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
+    }
+
+    @Test
+    void init_failsFastWhenIdentifierBaseIsLiterallyNull() {
+        ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", "null");
+
+        Assertions.assertThrows(IllegalStateException.class, () -> searchParamBootstrap.init());
+
+        verify(restApiUtil, never()).getBatchRequest(anyString());
     }
 
     @Test

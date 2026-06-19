@@ -62,6 +62,15 @@ public class SearchParamBootstrap {
 
     @EventListener(ApplicationReadyEvent.class)
     public void init() {
+        // Fail fast if the identifier base is missing/blank - otherwise every identifier system is
+        // silently corrupted as "null<name>" (e.g. nullvillage-id) and all lookups by identifier
+        // return nothing. Better to refuse startup than to write/query broken systems.
+        String identifierBase = FhirUtils.getFhirIdentifierUrl();
+        if (StringUtil.isBlank(identifierBase) || "null".equalsIgnoreCase(identifierBase)) {
+            throw new IllegalStateException("FHIR identifier base URL is not configured ("
+                    + FHIR_IDENTIFIER_URL_PROPERTY + " / env HAPI_IDENTIFIER_URL); refusing to start - "
+                    + "identifier systems would resolve to 'null<name>'.");
+        }
         boolean reindexRequired = false;
         try {
             Resource[] resources =

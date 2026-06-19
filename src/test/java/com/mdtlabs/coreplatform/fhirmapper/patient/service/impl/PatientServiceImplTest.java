@@ -3524,6 +3524,8 @@ class PatientServiceImplTest {
         encounter.setId("Encounter/500175");
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
                 .setValue(Constants.PREGNANCYOUTCOME);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                .setValue("episode-po-1");
         encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
 
         Bundle encounterBundle = new Bundle();
@@ -3534,9 +3536,25 @@ class PatientServiceImplTest {
         Observation.ObservationComponentComponent complicationsFlag = delivery.addComponent();
         complicationsFlag.getCode().setText(Constants.ANY_COMPLICATIONS_DURING_DELIVERY);
         complicationsFlag.setValue(new CodeableConcept().setText("No"));
+        Observation.ObservationComponentComponent liveBirths = delivery.addComponent();
+        liveBirths.getCode().setText(Constants.LIVE_BIRTH_NUMBERS);
+        liveBirths.setValue(new IntegerType(2));
+        Observation.ObservationComponentComponent stillBirths = delivery.addComponent();
+        stillBirths.getCode().setText(Constants.STILL_BIRTH_NUMBERS);
+        stillBirths.setValue(new IntegerType(1));
+
+        Observation newbornAlive = buildComponentObservation("500175", Constants.PREGNANCY_OUTCOME_NEWBORN,
+                Constants.IS_BABY_ALIVE, "Yes");
+        Observation newbornDead = buildComponentObservation("500175", Constants.PREGNANCY_OUTCOME_NEWBORN,
+                Constants.IS_BABY_ALIVE, "No");
+        Observation birthPreparedness = buildComponentObservation("500175", Constants.ANC_SERVICES_BIRTH_PREPAREDNESS,
+                Constants.ANC_VISITS_OTHER_PROVIDERS, "3");
 
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(delivery);
+        observationBundle.addEntry().setResource(newbornAlive);
+        observationBundle.addEntry().setResource(newbornDead);
+        observationBundle.addEntry().setResource(birthPreparedness);
 
         when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
@@ -3547,9 +3565,56 @@ class PatientServiceImplTest {
 
         List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
 
-        Map<String, String> observations = result.get(0).getObservations();
+        AssessmentHistoryItemDTO item = result.get(0);
+        Map<String, String> observations = item.getObservations();
         Assertions.assertEquals("normalDelivery", observations.get(Constants.MODE_OF_DELIVERY));
         Assertions.assertEquals("No", observations.get(Constants.ANY_COMPLICATIONS_DURING_DELIVERY));
+        Assertions.assertEquals("2", observations.get(Constants.LIVE_BIRTH_NUMBERS));
+        Assertions.assertEquals("1", observations.get(Constants.STILL_BIRTH_NUMBERS));
+        Assertions.assertEquals(Constants.NO, observations.get(Constants.MATERNAL_DEATH));
+        Assertions.assertEquals(Constants.NO, observations.get(Constants.ABORTION));
+        Assertions.assertEquals("1", observations.get(Constants.NEWBORN_DEATH_NUMBERS));
+        Assertions.assertEquals("episode-po-1", observations.get(Constants.PREGNANCY_EPISODE_ID));
+        Assertions.assertEquals("3", observations.get(Constants.ANC_VISITS_OTHER_PROVIDERS));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForPregnancyOutcomeAbortionAndMaternalDeath() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500176");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.PREGNANCYOUTCOME);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Observation abortion = buildComponentObservation("500176", Constants.PREGNANCY_OUTCOME_ABORTION,
+                Constants.TYPE_OF_ABORTION, "spontaneous");
+        Observation maternalDeath = buildComponentObservation("500176", Constants.PREGNANCY_OUTCOME_MATERNAL_DEATH,
+                Constants.TIME_OF_DEATH, "duringLabour");
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(abortion);
+        observationBundle.addEntry().setResource(maternalDeath);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter="))))
+                .thenReturn(observationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500176")).thenReturn("500176");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals(Constants.YES, observations.get(Constants.ABORTION));
+        Assertions.assertEquals("spontaneous", observations.get(Constants.TYPE_OF_ABORTION));
+        Assertions.assertEquals(Constants.YES, observations.get(Constants.MATERNAL_DEATH));
+        Assertions.assertEquals("0", observations.get(Constants.NEWBORN_DEATH_NUMBERS));
     }
 
     @Test

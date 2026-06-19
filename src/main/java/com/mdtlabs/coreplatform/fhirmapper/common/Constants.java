@@ -279,6 +279,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CAUSE_OF_NEONATAL_DEATH = "causeOfNeonatalDeath";
     public static final String STILL_BIRTH_NUMBERS = "stillbirthNumbers";
     public static final String LIVE_BIRTH_NUMBERS = "liveBirthNumbers";
+    public static final String MATERNAL_DEATH = "maternalDeath";
+    public static final String ABORTION = "abortion";
+    public static final String NEWBORN_DEATH_NUMBERS = "newbornDeathNumbers";
+    public static final String PREGNANCY_EPISODE_ID = "pregnancyEpisodeId";
 
     //PNC
     public static final String NO_OF_NEONATES = "noOfNeonates";

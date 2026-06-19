@@ -5803,8 +5803,10 @@ public class PatientServiceImpl implements PatientService {
         Map<String, List<ServiceRequest>> encounterIdToServiceRequests = new HashMap<>();
         List<Encounter> encounters = new ArrayList<>();
         classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
-        List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests);
-        enrichAssessmentHistoryObservations(result);
+        Map<String, String> pregnancyEpisodeIdByEncounterId = new HashMap<>();
+        List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests,
+                pregnancyEpisodeIdByEncounterId);
+        enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId);
         return result;
     }
 
@@ -5898,7 +5900,8 @@ public class PatientServiceImpl implements PatientService {
                 .collect(Collectors.joining(Constants.COMMA));
     }
 
-    private void enrichAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> items) {
+    private void enrichAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> items,
+            Map<String, String> pregnancyEpisodeIdByEncounterId) {
         if (items == null || items.isEmpty()) {
             return;
         }
@@ -5913,7 +5916,8 @@ public class PatientServiceImpl implements PatientService {
                 fetchVitalObservationsGroupedByEncounterId(vitalEncounterIds);
         Map<String, List<Observation>> rmnchObservationsByEncounter =
                 fetchEncounterObservationsGroupedByEncounterId(rmnchEncounterIds);
-        applyAssessmentHistoryObservations(enrichableItems, vitalObservationsByEncounter, rmnchObservationsByEncounter);
+        applyAssessmentHistoryObservations(enrichableItems, vitalObservationsByEncounter, rmnchObservationsByEncounter,
+                pregnancyEpisodeIdByEncounterId);
     }
 
     private void collectAssessmentHistoryEnrichmentTargets(List<AssessmentHistoryItemDTO> items,
@@ -5935,7 +5939,8 @@ public class PatientServiceImpl implements PatientService {
 
     private void applyAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> enrichableItems,
             Map<String, List<Observation>> vitalObservationsByEncounter,
-            Map<String, List<Observation>> rmnchObservationsByEncounter) {
+            Map<String, List<Observation>> rmnchObservationsByEncounter,
+            Map<String, String> pregnancyEpisodeIdByEncounterId) {
         for (AssessmentHistoryItemDTO item : enrichableItems) {
             boolean isVital = isVitalObservationEnrichment(item.getServiceProvided());
             List<Observation> observations = isVital
@@ -5943,7 +5948,7 @@ public class PatientServiceImpl implements PatientService {
                     : rmnchObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
             Map<String, String> observationMap = isVital
                     ? buildVitalsMapFromObservations(observations)
-                    : buildRmnchObservationsMap(item.getServiceProvided(), observations);
+                    : buildRmnchObservationsMap(item, observations, pregnancyEpisodeIdByEncounterId);
             if (!observationMap.isEmpty()) {
                 item.setObservations(observationMap);
             }
@@ -6199,17 +6204,20 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
-    private Map<String, String> buildRmnchObservationsMap(String serviceProvided, List<Observation> observations) {
-        if (observations == null || observations.isEmpty() || StringUtils.isBlank(serviceProvided)) {
+    private Map<String, String> buildRmnchObservationsMap(AssessmentHistoryItemDTO item, List<Observation> observations,
+            Map<String, String> pregnancyEpisodeIdByEncounterId) {
+        if (StringUtils.isBlank(item.getServiceProvided())) {
             return Map.of();
         }
+        List<Observation> safeObservations = observations == null ? List.of() : observations;
         Map<String, String> result = new LinkedHashMap<>();
-        switch (serviceProvided) {
-            case Constants.PWPROFILE -> populatePwProfileObservations(result, observations);
-            case Constants.PREGNANCYOUTCOME -> populatePregnancyOutcomeObservations(result, observations);
-            case Constants.ANC -> populateAncObservations(result, observations);
-            case Constants.PNC_MOTHER -> populatePncMotherObservations(result, observations);
-            case Constants.FAMILY_PLANNING -> populateFamilyPlanningObservations(result, observations);
+        switch (item.getServiceProvided()) {
+            case Constants.PWPROFILE -> populatePwProfileObservations(result, safeObservations);
+            case Constants.PREGNANCYOUTCOME -> populatePregnancyOutcomeObservations(result, safeObservations,
+                    pregnancyEpisodeIdByEncounterId.get(item.getEncounterId()));
+            case Constants.ANC -> populateAncObservations(result, safeObservations);
+            case Constants.PNC_MOTHER -> populatePncMotherObservations(result, safeObservations);
+            case Constants.FAMILY_PLANNING -> populateFamilyPlanningObservations(result, safeObservations);
             default -> { /* no RMNCH observation mapping for this service type */ }
         }
         return result;
@@ -6220,13 +6228,65 @@ public class PatientServiceImpl implements PatientService {
         putIfPresent(result, Constants.PARITY, findObservationValueByCodeText(observations, Constants.PARITY));
     }
 
-    private void populatePregnancyOutcomeObservations(Map<String, String> result, List<Observation> observations) {
+    private void populatePregnancyOutcomeObservations(Map<String, String> result, List<Observation> observations,
+            String pregnancyEpisodeId) {
         putIfPresent(result, Constants.MODE_OF_DELIVERY,
-                findComponentValueAcrossObservations(observations, Constants.MODE_OF_DELIVERY));
+                findComponentValueOnObservation(observations, Constants.PREGNANCY_OUTCOME_DELIVERY,
+                        Constants.MODE_OF_DELIVERY));
+        putIfPresent(result, Constants.ANC_VISITS_OTHER_PROVIDERS,
+                findComponentValueOnObservation(observations, Constants.ANC_SERVICES_BIRTH_PREPAREDNESS,
+                        Constants.ANC_VISITS_OTHER_PROVIDERS));
         putIfPresent(result, Constants.ANY_COMPLICATIONS_DURING_DELIVERY,
-                findComponentValueAcrossObservations(observations, Constants.ANY_COMPLICATIONS_DURING_DELIVERY));
+                findComponentValueOnObservation(observations, Constants.PREGNANCY_OUTCOME_DELIVERY,
+                        Constants.ANY_COMPLICATIONS_DURING_DELIVERY));
         putIfPresent(result, Constants.COMPLICATIONS_DURING_DELIVERY,
-                findComponentValueAcrossObservations(observations, Constants.COMPLICATIONS_DURING_DELIVERY));
+                findComponentValueOnObservation(observations, Constants.PREGNANCY_OUTCOME_DELIVERY,
+                        Constants.COMPLICATIONS_DURING_DELIVERY));
+        putIfPresent(result, Constants.LIVE_BIRTH_NUMBERS,
+                findComponentValueOnObservation(observations, Constants.PREGNANCY_OUTCOME_DELIVERY,
+                        Constants.LIVE_BIRTH_NUMBERS));
+        putIfPresent(result, Constants.STILL_BIRTH_NUMBERS,
+                findComponentValueOnObservation(observations, Constants.PREGNANCY_OUTCOME_DELIVERY,
+                        Constants.STILL_BIRTH_NUMBERS));
+        result.put(Constants.MATERNAL_DEATH,
+                hasObservationWithCode(observations, Constants.PREGNANCY_OUTCOME_MATERNAL_DEATH)
+                        ? Constants.YES : Constants.NO);
+        result.put(Constants.ABORTION,
+                hasObservationWithCode(observations, Constants.PREGNANCY_OUTCOME_ABORTION)
+                        ? Constants.YES : Constants.NO);
+        putIfPresent(result, Constants.TYPE_OF_ABORTION,
+                findComponentValueOnObservation(observations, Constants.PREGNANCY_OUTCOME_ABORTION,
+                        Constants.TYPE_OF_ABORTION));
+        result.put(Constants.NEWBORN_DEATH_NUMBERS, String.valueOf(countNewbornDeaths(observations)));
+        putIfPresent(result, Constants.PREGNANCY_EPISODE_ID, pregnancyEpisodeId);
+    }
+
+    private boolean hasObservationWithCode(List<Observation> observations, String observationCodeText) {
+        for (Observation observation : observations) {
+            if (observation.hasCode() && observationCodeText.equals(observation.getCode().getText())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int countNewbornDeaths(List<Observation> observations) {
+        int count = 0;
+        for (Observation observation : observations) {
+            if (!observation.hasCode()
+                    || !Constants.PREGNANCY_OUTCOME_NEWBORN.equals(observation.getCode().getText())) {
+                continue;
+            }
+            if (!isAffirmativeYes(findComponentValue(observation, Constants.IS_BABY_ALIVE))) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private boolean isAffirmativeYes(String value) {
+        return StringUtils.isNotBlank(value)
+                && (Constants.YES.equalsIgnoreCase(value) || Constants.YES_CODE.equalsIgnoreCase(value));
     }
 
     private void populateAncObservations(Map<String, String> result, List<Observation> observations) {
@@ -6491,7 +6551,8 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private List<AssessmentHistoryItemDTO> buildAssessmentHistoryItems(
-            List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests) {
+            List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
+            Map<String, String> pregnancyEpisodeIdByEncounterId) {
         List<AssessmentHistoryItemDTO> history = new ArrayList<>();
         Set<String> seenMembers = new HashSet<>();
         for (Encounter encounter : encounters) {
@@ -6505,6 +6566,10 @@ public class PatientServiceImpl implements PatientService {
                     ? encounter.getPeriod().getStart() : null);
             item.setServiceProvided(extractEncounterType(encounter));
             item.setEncounterId(encounterId);
+            String pregnancyEpisodeId = extractEpisodeId(encounter);
+            if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
+                pregnancyEpisodeIdByEncounterId.put(encounterId, pregnancyEpisodeId);
+            }
             item.setCustomStatus(extractAssessmentCustomStatus(encounter));
             applyReferralAndFollowUp(item, serviceRequests);
             boolean isLatest = Objects.nonNull(memberId) && seenMembers.add(memberId);

@@ -754,7 +754,13 @@ public class PatientServiceImpl implements PatientService {
     private void processCondition(Condition condition, PatientHealthHistoryDTO patientHealthHistoryDTO,
             List<String> confirmDiagnosis) {
 
+        if (condition.getIdentifier() == null || condition.getIdentifier().isEmpty()) {
+            return;
+        }
         Identifier identifier = condition.getIdentifier().getFirst();
+        if (identifier == null || StringUtils.isBlank(identifier.getSystem())) {
+            return;
+        }
 
         String system = identifier.getSystem();
         String value = identifier.getValue();

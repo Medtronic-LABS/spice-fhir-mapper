@@ -186,6 +186,8 @@ public class PatientDetailsDTO {
 
     private Date nextMedicalReviewDate;
 
+    private Date lastReviewDate;
+
     private Boolean isReferred;
 
     private boolean isInitialReviewed;

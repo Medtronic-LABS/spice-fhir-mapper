@@ -703,6 +703,7 @@ public class PatientServiceImpl implements PatientService {
             setLastReviewDate(patientDetailsDTO, householdMemberDTO.getId());
             getTbPatientVitals(patientDetailsDTO);
             getHIVPatientVitals(patientDetailsDTO);
+            setPatientBioMetrics(patientDetailsDTO, householdMemberDTO.getId());
         }
         patientDetailsDTO.setVillage(householdMemberDTO.getSubVillage());
         patientDetailsDTO.setRelationship(householdMemberDTO.getRelationship());
@@ -1038,6 +1039,36 @@ public class PatientServiceImpl implements PatientService {
                         patientDetailsDTO.setPatientReference(fhirUtils.getIdFromReference(observation.getSubject().getReference()));
                     }
                 });
+    }
+
+    private void setPatientBioMetrics(PatientDetailsDTO patientDetailsDTO, String memberId) {
+        // Height and weight: identifier=PatientVitals, status=preliminary
+        Bundle heightWeightBundle = fhirAssessmentMapper.getPatientBasicDetails(memberId,
+                List.of(Constants.HEIGHT, Constants.WEIGHT));
+        // Regular smoker: identifier=regularSmoker, status=final
+        String smokerUrl = String.format(Constants.PATIENT_BASIC_DETAILS_FINAL_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.OBSERVATION_REGULAR_SMOKER,
+                MetaCodeConstants.REGULAR_SMOKER_KEY,
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
+        Bundle smokerBundle = restApiUtil.getBatchRequest(smokerUrl);
+        SearchPersonDetailsDTO tempDTO = new SearchPersonDetailsDTO();
+        heightWeightBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Observation.class::isInstance)
+                .map(r -> (Observation) r)
+                .forEach(obs -> spiceConverter.setObservationDetails(obs, tempDTO));
+        smokerBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Observation.class::isInstance)
+                .map(r -> (Observation) r)
+                .forEach(obs -> spiceConverter.setObservationDetails(obs, tempDTO));
+        BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+        spiceConverter.setHeightDetails(tempDTO.getHeightObservation(), bioMetricsDTO);
+        spiceConverter.setWeightDetails(tempDTO.getWeightObservation(), bioMetricsDTO);
+        spiceConverter.setRegularSmokerDetails(tempDTO.getRegularSmokerObservation(), bioMetricsDTO);
+        patientDetailsDTO.setHeight(bioMetricsDTO.getHeight());
+        patientDetailsDTO.setWeight(bioMetricsDTO.getWeight());
+        patientDetailsDTO.setIsRegularSmoker(bioMetricsDTO.getIsRegularSmoker());
     }
 
     @Override

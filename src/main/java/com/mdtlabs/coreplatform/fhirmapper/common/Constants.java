@@ -1339,6 +1339,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String ZONED_UTC_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSSxxx";
     public static final String TIMEZONE_UTC = "UTC";
+    public static final String UTC_OFFSET = "+00:00";
     public static final String MEDICAL_REVIEW_START_DATE = "medicalReviewStartDate";
     public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
     public static final String ASSESSMENT_START_DATE = "assessmentStartDate";

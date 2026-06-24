@@ -102,7 +102,7 @@ public class CommonUtils {
     public static Map<String, String> getDatesUsingUserTimezone() {
         Map<String, String> dateFilter = new HashMap<>();
         TimezoneDTO timezone = UserContextHolder.getUserDto().getTimezone();
-        String userTimezone = Objects.nonNull(timezone) ? timezone.getOffset() : Constants.UTC_OFFSET;
+        String userTimezone = Objects.nonNull(timezone) ? timezone.getOffset() : Constants.BD_TIMEZONE_OFFSET;
         dateFilter.put(Constants.TODAY_START_DATE,
                 DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.FALSE));
         dateFilter.put(Constants.TODAY_END_DATE,

@@ -434,18 +434,26 @@ public class PatientServiceImpl implements PatientService {
      */
     private void patientSearchWithFilter(String url, PatientRequestDTO patientRequestDTO, Bundle bundle) {
         if (!Objects.isNull(patientRequestDTO.getSearchText())) {
-            if (CommonUtil.isAllAlphabetic(patientRequestDTO.getSearchText())) {
-                url = StringUtil.concatString(url,
-                        String.format(Constants.PATIENT_PARAMS_NAME, patientRequestDTO.getSearchText()));
-                getMergedBundle(getPatientListByUrl(url), bundle);
-            } else if (CommonUtil.isAllNumeric(patientRequestDTO.getSearchText())) {
-                String phoneUrl = url;
-                url = StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID,
-                        patientRequestDTO.getSearchText()));
-                phoneUrl = StringUtil.concatString(phoneUrl, String.format(Constants.PATIENT_PHONE_SEARCH_PARAM,
-                        patientRequestDTO.getSearchText()));
-                getMergedBundle(getPatientListByUrl(url), bundle);
+            String searchText = patientRequestDTO.getSearchText();
+            if (CommonUtil.isAllNumeric(searchText)) {
+                String nationalIdUrl =
+                        StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
+                String phoneUrl =
+                        StringUtil.concatString(url, String.format(Constants.PATIENT_PHONE_SEARCH_PARAM, searchText));
+                getMergedBundle(getPatientListByUrl(nationalIdUrl), bundle);
                 getMergedBundle(getPatientListByUrl(phoneUrl), bundle);
+            } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
+                String nationalIdUrl = StringUtil.concatString(url,
+                        String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
+                getMergedBundle(getPatientListByUrl(nationalIdUrl), bundle);
+            } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
+                String nameUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NAME, searchText));
+                getMergedBundle(getPatientListByUrl(nameUrl), bundle);
+                if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
+                    String nationalIdUrl = StringUtil.concatString(url,
+                            String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
+                    getMergedBundle(getPatientListByUrl(nationalIdUrl), bundle);
+                }
             }
         } else {
             getMergedBundle(getPatientListByUrl(url), bundle);
@@ -1424,21 +1432,33 @@ public class PatientServiceImpl implements PatientService {
                     FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE);
             villageUrl = StringUtil.concatString(villageUrl, filterUrl);
         }
-        if (CommonUtil.isAllAlphabetic(patientRequestDTO.getSearchText())) {
-            String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, patientRequestDTO.getSearchText());
-            String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS,
-                    patientRequestDTO.getLimit(), patientRequestDTO.getSkip());
-            url = StringUtil.concatString(url, nameUrl, villageUrl);
-            getMergedBundle(getPatientListByUrl(url), groupValue);
-        } else if (CommonUtil.isAllNumeric(patientRequestDTO.getSearchText())) {
-            String nationalIdParam = StringUtil.concatString(String.format(Constants.RELATED_PERSON_LIST_PARAMS,
-                            patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
-                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, patientRequestDTO.getSearchText()), villageUrl);
-            String telecomParam = StringUtil.concatString(String.format(Constants.RELATED_PERSON_LIST_PARAMS,
-                            patientRequestDTO.getLimit(), patientRequestDTO.getSkip()),
-                    String.format(Constants.PATIENT_PARAMS_TELECOM, patientRequestDTO.getSearchText()), villageUrl);
-            getMergedBundle(getPatientListByUrl(nationalIdParam), groupValue);
-            getMergedBundle(getPatientListByUrl(telecomParam), groupValue);
+        String searchText = patientRequestDTO.getSearchText();
+        String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, patientRequestDTO.getLimit(),
+                patientRequestDTO.getSkip());
+        if (CommonUtil.isAllNumeric(searchText)) {
+            String nationalIdUrl =
+                    StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText),
+                            villageUrl);
+            String telecomUrl =
+                    StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_TELECOM, searchText),
+                            villageUrl);
+            getMergedBundle(getPatientListByUrl(nationalIdUrl), groupValue);
+            getMergedBundle(getPatientListByUrl(telecomUrl), groupValue);
+        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
+            String nationalIdUrl =
+                    StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText),
+                            villageUrl);
+            getMergedBundle(getPatientListByUrl(nationalIdUrl), groupValue);
+        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
+            String nameUrl =
+                    StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NAME, searchText), villageUrl);
+            getMergedBundle(getPatientListByUrl(nameUrl), groupValue);
+            if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
+                String nationalIdUrl =
+                        StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText),
+                                villageUrl);
+                getMergedBundle(getPatientListByUrl(nationalIdUrl), groupValue);
+            }
         }
         Map<String, Object> responseMap = new HashMap<>();
         if (Constants.ZERO == patientRequestDTO.getSkip()) {

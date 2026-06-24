@@ -182,11 +182,13 @@ class PatientServiceImplTest {
         Bundle bundle = new Bundle();
         bundle.addEntry().setResource(TestDataProvider.getRelatedPerson());
         String url = "Patient?_count=99999&active=true&pregnancy-extension-search=NO,NA&identifier=nullunion-id|1L&name:contains=malaria";
+        String nationalUrl = "Patient?_count=99999&active=true&pregnancy-extension-search=NO,NA&identifier=nullunion-id|1L&national-id-search:contains=malaria";
         String urlList = "RelatedPerson?_count=10&_getpagesoffset=0&pregnancy-extension-search=YES&identifier=nullunion-id|1L&active=true";
 
         //when
         when(restApiUtil.getBatchRequest("Patient?_count=9999&_sort=-_id&subject=Patient/patientId")).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.getBatchRequest(url)).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequest(nationalUrl)).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.getBatchRequest(urlList)).thenReturn(bundle);
         when(restApiUtil.getBatchRequest("RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true&identifier=nullunion-id|1L")).thenReturn(bundle);
 

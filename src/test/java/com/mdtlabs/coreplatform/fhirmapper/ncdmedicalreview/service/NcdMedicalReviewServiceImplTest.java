@@ -38,6 +38,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -227,8 +229,8 @@ class NcdMedicalReviewServiceImplTest {
         //when
         when(restApiUtil.getBatchRequest(patientUrl)).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.getBatchRequest(resultBundleUrl)).thenReturn(resultBundle);
-        when(encounterConverter.createEncounter(ncdMedicalReviewDTO.getPatientReference(), ncdMedicalReviewDTO.getMemberReference(), FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, ncdMedicalReviewDTO.getProvenance())).thenReturn(new Encounter());
+        when(encounterConverter.createEncounter(eq(ncdMedicalReviewDTO.getPatientReference()), eq(ncdMedicalReviewDTO.getMemberReference()), eq(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL),
+                eq(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE), eq(ncdMedicalReviewDTO.getProvenance()), nullable(String.class))).thenReturn(new Encounter());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);

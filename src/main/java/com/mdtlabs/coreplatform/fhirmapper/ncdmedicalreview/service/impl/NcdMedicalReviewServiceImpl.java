@@ -166,6 +166,12 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             throw new SpiceValidation(1000);
         }
         String visitId = request.getEncounterReference();
+        if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdentifier())) {
+            relatedPerson.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(id.getSystem()))
+                .findFirst()
+                .ifPresent(id -> request.setVillageId(id.getValue()));
+        }
         if (Objects.isNull(request.getPatientReference()) && Objects.isNull(patient)) {
             patient = createPatient(request, patient, relatedPerson, transactionBundle);
         }
@@ -246,8 +252,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @return encounter fullUrl
      */
     private String createEncounter(NCDMedicalReviewDTO request, Bundle transcationBundle){
-        Encounter encounter = encounterConverter.createEncounter(request.getPatientReference(), request.getMemberReference(), FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, 
-            Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, request.getProvenance());
+        Encounter encounter = encounterConverter.createEncounter(request.getPatientReference(), request.getMemberReference(), FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+            Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, request.getProvenance(), request.getVillageId());
         encounter.setPartOf(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
         String uuid = fhirUtils.getUniqueId();
         String id = StringUtil.concatString(String.valueOf(ResourceType.Encounter),

@@ -834,6 +834,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         response.setPatientDiagnosisStatus(request.getPatientDiagnosisStatus());
         response.setPatientHealthHistory(request.getPatientHealthHistory());
         response.setBmi(request.getBioMetrics().getBmi());
+        response.setPatientUniqueId(request.getPatientUniqueId());
         return response;
     }
 

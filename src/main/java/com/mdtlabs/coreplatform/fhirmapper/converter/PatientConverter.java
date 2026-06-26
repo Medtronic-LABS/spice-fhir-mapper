@@ -384,28 +384,52 @@ public class PatientConverter {
     }
 
     private void setBioMetricAndEnrollmentDetails(Patient patient, EnrollmentRequestDTO request, RelatedPerson relatedPerson) {
-        if (!Objects.isNull(request.getBioMetrics())) {
-            if (Objects.nonNull(request.getBioMetrics().getGender())) {
-                patient.setGender(Enumerations.AdministrativeGender.fromCode(request.getBioMetrics().getGender().toLowerCase()));
-            } else {
-                patient.setGender(Objects.nonNull(relatedPerson) ? relatedPerson.getGender() : null);
-            }
-            if (Objects.nonNull(request.getBioMetrics().getDateOfBirth())) {
-                patient.setBirthDate(request.getBioMetrics().getDateOfBirth());
-            } else {
-                patient.setBirthDate(Objects.nonNull(relatedPerson) ? relatedPerson.getBirthDate() : null);
-            }
-        }
+        applyBioMetricsToPatient(patient, request, relatedPerson);
         if (!StringUtils.isEmpty(request.getQrCode())) {
             patient.addPhoto(commonConverter.createAttachment(request.getQrCode()));
         }
-        Extension enrollmentAtExtension = patient.getExtensionByUrl(Constants.EXTENSION_ENROLLMENT_URL);
-        if (Objects.isNull(enrollmentAtExtension)) {
-            enrollmentAtExtension = new Extension();
-            enrollmentAtExtension.setUrl(Constants.EXTENSION_ENROLLMENT_URL);
-            enrollmentAtExtension.setValue(new DateTimeType(request.getDateOfEnrollment()));
-            patient.addExtension(enrollmentAtExtension);
+        addEnrollmentExtensionIfAbsent(patient, request);
+    }
+
+    private void applyBioMetricsToPatient(Patient patient, EnrollmentRequestDTO request, RelatedPerson relatedPerson) {
+        if (Objects.isNull(request.getBioMetrics())) {
+            return;
         }
+        applyGenderFromBioMetricsOrRelatedPerson(patient, request, relatedPerson);
+        applyBirthDateFromBioMetricsOrRelatedPerson(patient, request, relatedPerson);
+    }
+
+    private void applyGenderFromBioMetricsOrRelatedPerson(Patient patient, EnrollmentRequestDTO request,
+            RelatedPerson relatedPerson) {
+        if (Objects.nonNull(request.getBioMetrics().getGender())) {
+            patient.setGender(Enumerations.AdministrativeGender.fromCode(
+                    request.getBioMetrics().getGender().toLowerCase()));
+            return;
+        }
+        patient.setGender(Objects.nonNull(relatedPerson) ? relatedPerson.getGender() : null);
+    }
+
+    private void applyBirthDateFromBioMetricsOrRelatedPerson(Patient patient, EnrollmentRequestDTO request,
+            RelatedPerson relatedPerson) {
+        if (Objects.nonNull(request.getBioMetrics().getDateOfBirth())) {
+            patient.setBirthDate(request.getBioMetrics().getDateOfBirth());
+            return;
+        }
+        patient.setBirthDate(Objects.nonNull(relatedPerson) ? relatedPerson.getBirthDate() : null);
+    }
+
+    private void addEnrollmentExtensionIfAbsent(Patient patient, EnrollmentRequestDTO request) {
+        if (Objects.nonNull(patient.getExtensionByUrl(Constants.EXTENSION_ENROLLMENT_URL))) {
+            return;
+        }
+        Date enrollmentDate = (Objects.nonNull(request.getProvenance())
+                && Objects.nonNull(request.getProvenance().getModifiedDate()))
+            ? request.getProvenance().getModifiedDate()
+            : request.getDateOfEnrollment();
+        Extension enrollmentAtExtension = new Extension();
+        enrollmentAtExtension.setUrl(Constants.EXTENSION_ENROLLMENT_URL);
+        enrollmentAtExtension.setValue(new DateTimeType(enrollmentDate));
+        patient.addExtension(enrollmentAtExtension);
     }
 
     /**

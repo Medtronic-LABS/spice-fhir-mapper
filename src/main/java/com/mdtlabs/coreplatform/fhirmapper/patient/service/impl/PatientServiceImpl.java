@@ -265,7 +265,7 @@ public class PatientServiceImpl implements PatientService {
         List<String> excludedServiceRequestList = new ArrayList<>();
         String filterUrl = constructUrlWithFilter(patientRequestDTO);
         if (Constants.ZERO == patientRequestDTO.getSkip()) {
-            responseMap.put(Constants.TOTAL_COUNT, getPatientCount(patientRequestDTO, excludedServiceRequestList, filterUrl));
+            responseMap.put(Constants.TOTAL_COUNT, getPatientCount(patientRequestDTO, excludedServiceRequestList, filterUrl, villageIdentifiers));
         }
         if (Objects.isNull(patientRequestDTO.getFilter()) && Objects.isNull(patientRequestDTO.getPatientFilter())) {
             String pregnancyUrl = String.format(Constants.PREGNANT_PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
@@ -321,9 +321,10 @@ public class PatientServiceImpl implements PatientService {
 
     private String buildBasePatientUrl(PatientRequestDTO request, List<String> villageIdentifiers) {
         String url = String.format(Constants.PATIENT_LIST_PARAMS, request.getLimit(), request.getSkip());
-        url = StringUtil.concatString(url,
-                String.format(Constants.PATIENT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
-
+        if (!villageIdentifiers.isEmpty()) {
+            url = StringUtil.concatString(url,
+                    String.format(Constants.PATIENT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
+        }
         if (Objects.nonNull(request.getPatientFilter())
                 && Objects.nonNull(request.getPatientFilter().getSubVillageId())) {
             String subVillageIdentifier =
@@ -339,14 +340,19 @@ public class PatientServiceImpl implements PatientService {
     /**
      * <p>
      * This method retrieves the total count of patients based on the given criteria.
+     * Uses the same villageIdentifiers already built by the list path to guarantee
+     * the count query is structurally identical to the list query.
      * </p>
      *
-     * @param patientRequestDTO Contains the request parameters for filtering patients.
-     * @param existsIds         A list of existing patient IDs to exclude from the count.
-     * @param filterUrl         An optional URL for additional filtering of patients.
+     * @param patientRequestDTO  Contains the request parameters for filtering patients.
+     * @param existsIds          A list of existing patient IDs to exclude from the count.
+     * @param filterUrl          An optional URL for additional filtering of patients.
+     * @param villageIdentifiers Pre-built list of UNION_SYSTEM_URL|villageId strings
+     *                           (already computed by buildVillageIdentifiers in the calling method).
      * @return The total count of patients based on the given criteria.
      */
-    private Integer getPatientCount(PatientRequestDTO patientRequestDTO, List<String> existsIds, String filterUrl) {
+    private Integer getPatientCount(PatientRequestDTO patientRequestDTO, List<String> existsIds, String filterUrl,
+            List<String> villageIdentifiers) {
         String url = Constants.PATIENT_TOTAL_PARAMS;
         if (!existsIds.isEmpty()) {
             url = StringUtil.concatString(url, String.format(Constants.PATIENT_REFERENCE_FILTER_PARAM,
@@ -355,36 +361,27 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(patientRequestDTO.getFilter()) && Objects.isNull(patientRequestDTO.getPatientFilter())) {
             url = StringUtil.concatString(url, Constants.PREGNANT_SEARCH_PARAM);
         }
+        if (!villageIdentifiers.isEmpty()) {
+            url = StringUtil.concatString(url,
+                    String.format(Constants.PATIENT_IDENTIFIER, String.join(Constants.COMMA, villageIdentifiers)));
+        }
+        if (Objects.nonNull(patientRequestDTO.getPatientFilter())
+                && Objects.nonNull(patientRequestDTO.getPatientFilter().getSubVillageId())) {
+            String subVillageIdentifier =
+                    StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                            String.valueOf(patientRequestDTO.getPatientFilter().getSubVillageId()));
+            url = StringUtil.concatString(url, String.format(Constants.PATIENT_IDENTIFIER, subVillageIdentifier));
+        }
         url = StringUtil.concatString(url, filterUrl);
         Bundle bundle = new Bundle();
-        if (Objects.nonNull(patientRequestDTO.getPatientFilter())
-                && Objects.nonNull(patientRequestDTO.getPatientFilter().getVillageId())) {
-            String finalUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_IDENTIFIER,
-                    StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR,
-                            String.valueOf(patientRequestDTO.getPatientFilter().getVillageId()))));
-            if (Objects.nonNull(patientRequestDTO.getPatientFilter().getSubVillageId())) {
-                String subVillageIdentifier =
-                        StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR,
-                                String.valueOf(patientRequestDTO.getPatientFilter().getSubVillageId()));
-                finalUrl = StringUtil.concatString(finalUrl, String.format(Constants.PATIENT_IDENTIFIER,
-                        subVillageIdentifier));
-            }
-            patientSearchWithFilter(finalUrl, patientRequestDTO, bundle);
-        } else {
-            for (String village : patientRequestDTO.getVillageIds()) {
-                String finalUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_IDENTIFIER,
-                        StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR,
-                                village)));
-                patientSearchWithFilter(finalUrl, patientRequestDTO, bundle);
-            }
-        }
-        Set<String> patientList = new HashSet<>();
+        patientSearchWithFilter(url, patientRequestDTO, bundle);
+        Set<String> patientIds = new HashSet<>();
         bundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof Patient patient) {
-                patientList.add(patient.getIdPart());
+                patientIds.add(patient.getIdPart());
             }
         });
-        return patientList.size();
+        return patientIds.size();
     }
 
     /**
@@ -399,15 +396,16 @@ public class PatientServiceImpl implements PatientService {
     private Integer getRelatedPersonCount(PatientRequestDTO patientRequestDTO, String filterUrl) {
         String url = Constants.RELATED_PERSON_TOTAL_PARAMS;
         Bundle bundle = new Bundle();
-        if (CommonUtil.isAllAlphabetic(patientRequestDTO.getSearchText())) {
-            String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, patientRequestDTO.getSearchText());
+        String searchText = patientRequestDTO.getSearchText();
+        if (Objects.nonNull(searchText) && CommonUtil.isAllAlphabetic(searchText)) {
+            String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, searchText);
             url = StringUtil.concatString(url, nameUrl, filterUrl);
             searchPatientsWithFilter(patientRequestDTO, url, bundle);
-        } else if (CommonUtil.isAllNumeric(patientRequestDTO.getSearchText())) {
+        } else if (Objects.nonNull(searchText) && CommonUtil.isAllNumeric(searchText)) {
             String nationalIdParam = StringUtil.concatString(url,
-                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, patientRequestDTO.getSearchText()), filterUrl);
+                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText), filterUrl);
             String telecomParam = StringUtil.concatString(url,
-                    String.format(Constants.PATIENT_PARAMS_TELECOM, patientRequestDTO.getSearchText()), filterUrl);
+                    String.format(Constants.PATIENT_PARAMS_TELECOM, searchText), filterUrl);
             searchPatientsWithFilter(patientRequestDTO, nationalIdParam, bundle);
             searchPatientsWithFilter(patientRequestDTO, telecomParam, bundle);
         }

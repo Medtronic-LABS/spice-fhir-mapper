@@ -113,29 +113,29 @@ public final class RelatedPersonIdentifiers {
         if (identifiers == null || request == null) {
             return;
         }
-        String idType = null;
-        String nationalId = null;
-        String unionVillageId = null;
-        String subVillageId = null;
-        if (Objects.nonNull(request.getBioData())) {
-            if (StringUtils.isNotEmpty(request.getBioData().getIdentityType())) {
-                idType = request.getBioData().getIdentityType();
-            }
-            if (StringUtils.isNotEmpty(request.getBioData().getIdentityValue())) {
-                nationalId = request.getBioData().getIdentityValue();
-            }
-            if (Objects.nonNull(request.getBioData().getVillage())
-                    && Objects.nonNull(request.getBioData().getVillage().getId())) {
-                unionVillageId = request.getBioData().getVillage().getId().toString();
-            }
-            if (Objects.nonNull(request.getBioData().getSubVillage())
-                    && Objects.nonNull(request.getBioData().getSubVillage().getId())) {
-                subVillageId = request.getBioData().getSubVillage().getId().toString();
-            }
-        }
+        applyDemographicIdentifiers(identifiers, demographicValuesFromEnrollment(request));
+        applyOtherVillageFromEnrollment(identifiers, request);
+    }
+
+    private static DemographicValues demographicValuesFromEnrollment(EnrollmentRequestDTO request) {
         String patientId = StringUtils.isNotEmpty(request.getPatientUniqueId()) ? request.getPatientUniqueId() : null;
-        applyDemographicIdentifiers(identifiers, new DemographicValues(idType, nationalId, unionVillageId, subVillageId,
-                patientId, request.getQrCode()));
+        if (Objects.isNull(request.getBioData())) {
+            return new DemographicValues(null, null, null, null, patientId, request.getQrCode());
+        }
+        String idType = StringUtils.isNotEmpty(request.getBioData().getIdentityType())
+                ? request.getBioData().getIdentityType() : null;
+        String nationalId = StringUtils.isNotEmpty(request.getBioData().getIdentityValue())
+                ? request.getBioData().getIdentityValue() : null;
+        String unionVillageId = Objects.nonNull(request.getBioData().getVillage())
+                && Objects.nonNull(request.getBioData().getVillage().getId())
+                ? request.getBioData().getVillage().getId().toString() : null;
+        String subVillageId = Objects.nonNull(request.getBioData().getSubVillage())
+                && Objects.nonNull(request.getBioData().getSubVillage().getId())
+                ? request.getBioData().getSubVillage().getId().toString() : null;
+        return new DemographicValues(idType, nationalId, unionVillageId, subVillageId, patientId, request.getQrCode());
+    }
+
+    private static void applyOtherVillageFromEnrollment(List<Identifier> identifiers, EnrollmentRequestDTO request) {
         if (Objects.nonNull(request.getBioData())
                 && StringUtils.isNotBlank(request.getBioData().getOtherVillage())) {
             setOrAdd(identifiers, FhirIdentifierConstants.OTHER_VILLAGE_NAME_URL, request.getBioData().getOtherVillage());

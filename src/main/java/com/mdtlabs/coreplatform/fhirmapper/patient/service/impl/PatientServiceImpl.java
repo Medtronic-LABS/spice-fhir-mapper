@@ -30,9 +30,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import ca.uhn.fhir.context.FhirContext;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
@@ -48,6 +52,7 @@ import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Coverage;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
@@ -6743,6 +6748,382 @@ public class PatientServiceImpl implements PatientService {
                     .map(Identifier::getValue)
                     .findFirst()
                     .ifPresent(item::setReferralFacilityType);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(PatientRequestDTO patientRequestDTO) {
+        if (Objects.isNull(patientRequestDTO.getUnionId()) || patientRequestDTO.getUnionId().isEmpty()) {
+            throw new BadRequestException(1010);
+        }
+        int limit = patientRequestDTO.getLimit() > Constants.ZERO ? patientRequestDTO.getLimit() : 15;
+        int skip = Math.max(patientRequestDTO.getSkip(), Constants.ZERO);
+
+        List<String> unionIdentifiers = patientRequestDTO.getUnionId().stream()
+                .map(unionId -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, String.valueOf(unionId)))
+                .toList();
+
+        String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, limit, skip);
+        url = StringUtil.concatString(url,
+                String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, unionIdentifiers)));
+        url = StringUtil.concatString(url, Constants.LAST_UPDATED_DESC_SORT);
+
+        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ", url));
+
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        FhirContext fhirContext = FhirContext.forR4();
+        Map<String, FollowUpListDTO> followUpByMemberId = new LinkedHashMap<>();
+
+        if (Objects.nonNull(relatedPersonBundle.getEntry())) {
+            relatedPersonBundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(RelatedPerson.class::isInstance)
+                    .map(RelatedPerson.class::cast)
+                    .forEach(relatedPerson -> {
+                        FollowUpListDTO followUp = mapRelatedPersonToFollowUpList(relatedPerson);
+                        followUpByMemberId.put(relatedPerson.getIdElement().getIdPart(), followUp);
+                        String relatedPersonJson = fhirContext.newJsonParser().encodeResourceToString(relatedPerson);
+                        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson id=",
+                                relatedPerson.getIdElement().getIdPart(), " json=", relatedPersonJson));
+                    });
+        }
+
+        if (!followUpByMemberId.isEmpty()) {
+            enrichFollowUpListWithServiceRequests(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
+            enrichFollowUpListWithPatients(followUpByMemberId);
+        }
+
+        List<FollowUpListDTO> followUpList = new ArrayList<>(followUpByMemberId.values());
+        Long totalCount = relatedPersonBundle.hasTotal()
+                ? (long) relatedPersonBundle.getTotal()
+                : (long) followUpList.size();
+        return new ResponseListDTO<>(followUpList, totalCount);
+    }
+
+    private FollowUpListDTO mapRelatedPersonToFollowUpList(RelatedPerson relatedPerson) {
+        FollowUpListDTO followUp = new FollowUpListDTO();
+        String memberId = relatedPerson.getIdElement().getIdPart();
+        followUp.setId(parseLongSafely(memberId));
+        followUp.setMemberId(memberId);
+        applyRelatedPersonName(relatedPerson, followUp);
+        applyRelatedPersonDemographics(relatedPerson, followUp);
+        String village = applyRelatedPersonIdentifiers(relatedPerson, followUp);
+        followUp.setAddress(buildAddress(extractSubVillage(relatedPerson), village));
+        return followUp;
+    }
+
+    private void applyRelatedPersonName(RelatedPerson relatedPerson, FollowUpListDTO followUp) {
+        if (Objects.isNull(relatedPerson.getName()) || relatedPerson.getName().isEmpty()
+                || Objects.isNull(relatedPerson.getName().getFirst())) {
+            return;
+        }
+        String fullName = relatedPerson.getName().getFirst().getText();
+        followUp.setFirstName(fullName);
+        if (Objects.isNull(fullName) || !fullName.contains(Constants.EMPTY_SPACE)) {
+            return;
+        }
+        String[] nameParts = fullName.split(Constants.EMPTY_SPACE, Constants.TWO);
+        followUp.setFirstName(nameParts[Constants.ZERO]);
+        if (nameParts.length > Constants.ONE) {
+            followUp.setLastName(nameParts[Constants.ONE]);
+        }
+    }
+
+    private void applyRelatedPersonDemographics(RelatedPerson relatedPerson, FollowUpListDTO followUp) {
+        if (Objects.nonNull(relatedPerson.getGender())) {
+            followUp.setGender(relatedPerson.getGender().toCode());
+        }
+        if (Objects.nonNull(relatedPerson.getBirthDate())) {
+            followUp.setAge(((Number) DateUtil.yearsSincePast(relatedPerson.getBirthDate())).intValue());
+        }
+        if (Objects.nonNull(relatedPerson.getTelecom()) && !relatedPerson.getTelecom().isEmpty()) {
+            followUp.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+        }
+    }
+
+    private String extractSubVillage(RelatedPerson relatedPerson) {
+        if (Objects.isNull(relatedPerson.getAddress()) || relatedPerson.getAddress().isEmpty()
+                || Objects.isNull(relatedPerson.getAddress().getFirst().getCity())) {
+            return null;
+        }
+        return relatedPerson.getAddress().getFirst().getCity();
+    }
+
+    private String applyRelatedPersonIdentifiers(RelatedPerson relatedPerson, FollowUpListDTO followUp) {
+        if (Objects.isNull(relatedPerson.getIdentifier())) {
+            return null;
+        }
+        String village = null;
+        for (Identifier identifier : relatedPerson.getIdentifier()) {
+            village = applyRelatedPersonIdentifier(identifier, followUp, village);
+        }
+        return village;
+    }
+
+    private String applyRelatedPersonIdentifier(Identifier identifier, FollowUpListDTO followUp, String village) {
+        if (FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+            followUp.setPatientId(identifier.getValue());
+        } else if (FhirIdentifierConstants.UNION_SYSTEM_URL.equals(identifier.getSystem())) {
+            followUp.setUnionId(parseLongSafely(identifier.getValue()));
+        } else if (FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem())) {
+            followUp.setVillageId(parseLongSafely(identifier.getValue()));
+        } else if (FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem())) {
+            followUp.setNationalId(identifier.getValue());
+        } else if (FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL.equals(identifier.getSystem())) {
+            village = identifier.getValue();
+        }
+        return village;
+    }
+
+    private void enrichFollowUpListWithServiceRequests(Map<String, FollowUpListDTO> followUpByMemberId,
+            String followUpType, FhirContext fhirContext) {
+        List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
+        int chunkSize = 25;
+        for (int index = 0; index < memberIds.size(); index += chunkSize) {
+            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
+            String performers = chunk.stream()
+                    .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                            Constants.FORWARD_SLASH, memberId))
+                    .collect(Collectors.joining(Constants.COMMA));
+            String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
+            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
+                    serviceRequestUrl));
+            Bundle serviceRequestBundle = restApiUtil.getBatchRequest(serviceRequestUrl);
+            if (Objects.isNull(serviceRequestBundle.getEntry())) {
+                continue;
+            }
+
+            Map<String, ServiceRequest> bestServiceRequestByMember = new HashMap<>();
+            serviceRequestBundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(ServiceRequest.class::isInstance)
+                    .map(ServiceRequest.class::cast)
+                    .forEach(serviceRequest -> {
+                        String memberId = extractMemberIdFromServiceRequest(serviceRequest);
+                        if (Objects.isNull(memberId) || !followUpByMemberId.containsKey(memberId)) {
+                            return;
+                        }
+                        ServiceRequest existing = bestServiceRequestByMember.get(memberId);
+                        if (Objects.isNull(existing)
+                                || isPreferredServiceRequest(serviceRequest, existing, followUpType)) {
+                            bestServiceRequestByMember.put(memberId, serviceRequest);
+                        }
+                    });
+
+            bestServiceRequestByMember.forEach((memberId, serviceRequest) ->
+                    applyServiceRequestToFollowUp(serviceRequest, followUpByMemberId.get(memberId), fhirContext));
+        }
+        enrichReferralSiteNames(followUpByMemberId);
+    }
+
+    private void enrichReferralSiteNames(Map<String, FollowUpListDTO> followUpByMemberId) {
+        List<String> organizationIds = followUpByMemberId.values().stream()
+                .map(FollowUpListDTO::getReferredSite)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        if (organizationIds.isEmpty()) {
+            return;
+        }
+
+        Bundle organizationBundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS,
+                String.join(Constants.COMMA, organizationIds)));
+        if (Objects.isNull(organizationBundle.getEntry()) || organizationBundle.getEntry().isEmpty()) {
+            return;
+        }
+
+        Map<String, String> organizationNameById = new HashMap<>();
+        organizationBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Organization.class::isInstance)
+                .map(Organization.class::cast)
+                .forEach(organization -> {
+                    if (StringUtils.isNotBlank(organization.getName())) {
+                        organizationNameById.put(organization.getIdElement().getIdPart(), organization.getName());
+                    }
+                });
+
+        followUpByMemberId.values().forEach(followUp -> {
+            if (StringUtils.isNotBlank(followUp.getReferredSite())) {
+                String organizationName = organizationNameById.get(followUp.getReferredSite());
+                if (StringUtils.isNotBlank(organizationName)) {
+                    followUp.setReferredSite(organizationName);
+                }
+            }
+        });
+    }
+
+    private boolean isPreferredServiceRequest(ServiceRequest candidate, ServiceRequest current, String followUpType) {
+        if (StringUtils.isBlank(followUpType)) {
+            return true;
+        }
+        boolean candidateMatches = isServiceRequestMatchingFollowUpType(candidate, followUpType);
+        boolean currentMatches = isServiceRequestMatchingFollowUpType(current, followUpType);
+        if (candidateMatches && !currentMatches) {
+            return true;
+        }
+        if (!candidateMatches && currentMatches) {
+            return false;
+        }
+        Date candidateDate = candidate.getAuthoredOn();
+        Date currentDate = current.getAuthoredOn();
+        if (Objects.nonNull(candidateDate) && Objects.nonNull(currentDate)) {
+            return candidateDate.after(currentDate);
+        }
+        return Objects.isNull(currentDate);
+    }
+
+    private void applyServiceRequestToFollowUp(ServiceRequest serviceRequest, FollowUpListDTO followUp,
+            FhirContext fhirContext) {
+        if (Objects.isNull(followUp)) {
+            return;
+        }
+
+        followUp.setServiceRequestId(serviceRequest.getIdElement().getIdPart());
+        followUp.setScreeningDateTime(serviceRequest.getAuthoredOn());
+        followUp.setCreatedAt(serviceRequest.getAuthoredOn());
+        if (serviceRequest.hasOccurrenceDateTimeType()) {
+            followUp.setNextMedicalReviewDate(serviceRequest.getOccurrenceDateTimeType().getValue());
+            followUp.setAssessmentDate(serviceRequest.getOccurrenceDateTimeType().getValue());
+        }
+        if (StringUtils.isNotBlank(serviceRequest.getPatientInstruction())) {
+            followUp.setReferredReasons(Arrays.stream(serviceRequest.getPatientInstruction()
+                            .split(Constants.FORWARD_SLASH))
+                    .filter(StringUtils::isNotBlank)
+                    .toList());
+        }
+        followUp.setReferAssessment(ServiceRequest.ServiceRequestStatus.ACTIVE.equals(serviceRequest.getStatus()));
+        followUp.setReferredSite(extractReferredSiteId(serviceRequest));
+        String encounterId = extractEncounterIdFromServiceRequest(serviceRequest);
+        if (StringUtils.isNotBlank(encounterId)) {
+            followUp.setEncounterId(encounterId);
+            followUp.setScreeningLogId(parseLongSafely(encounterId));
+        }
+
+        String serviceRequestJson = fhirContext.newJsonParser().encodeResourceToString(serviceRequest);
+        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest id=",
+                serviceRequest.getIdElement().getIdPart(), " memberId=", followUp.getMemberId(), " json=",
+                serviceRequestJson));
+    }
+
+    private void enrichFollowUpListWithPatients(Map<String, FollowUpListDTO> followUpByMemberId) {
+        followUpByMemberId.values().stream()
+                .filter(dto -> Objects.nonNull(dto.getPatientId()))
+                .forEach(dto -> {
+                    Bundle patientBundle = getPatientDetailsByPatientId(dto.getPatientId());
+                    if (Objects.isNull(patientBundle.getEntry()) || patientBundle.getEntry().isEmpty()) {
+                        return;
+                    }
+                    patientBundle.getEntry().stream()
+                            .map(Bundle.BundleEntryComponent::getResource)
+                            .filter(Patient.class::isInstance)
+                            .map(Patient.class::cast)
+                            .findFirst()
+                            .ifPresent(patient -> {
+                                PatientDetailsDTO patientDetails = patientConverter.convertToPatientDetails(patient,
+                                        new PatientDetailsDTO());
+                                applyPatientDetailsToFollowUp(dto, patientDetails, patient);
+                            });
+                });
+    }
+
+    private void applyPatientDetailsToFollowUp(FollowUpListDTO followUp, PatientDetailsDTO patientDetails,
+            Patient patient) {
+        if (Objects.nonNull(patientDetails.getRiskLevel())) {
+            followUp.setCvdRiskLevel(patientDetails.getRiskLevel());
+        }
+        if (Objects.nonNull(patientDetails.getIsReferred())) {
+            followUp.setReferAssessment(patientDetails.getIsReferred());
+        }
+        if (Objects.nonNull(patientDetails.getPatientConfirmDiagnosis())
+                && !patientDetails.getPatientConfirmDiagnosis().isEmpty()) {
+            followUp.setComorbidities(patientDetails.getPatientConfirmDiagnosis());
+        }
+        if (Objects.nonNull(patient.getExtension())) {
+            patient.getExtension().stream()
+                    .filter(extension -> Constants.EXTENSION_ENROLLMENT_URL.equals(extension.getUrl()))
+                    .filter(extension -> extension.getValue() instanceof DateTimeType)
+                    .map(extension -> ((DateTimeType) extension.getValue()).getValue())
+                    .findFirst()
+                    .ifPresent(followUp::setEnrollmentAt);
+        }
+        if (Objects.nonNull(patientDetails.getIdentityValue()) && Objects.isNull(followUp.getNationalId())) {
+            followUp.setNationalId(patientDetails.getIdentityValue());
+        }
+    }
+
+    private boolean isServiceRequestMatchingFollowUpType(ServiceRequest serviceRequest, String followUpType) {
+        if (StringUtils.isBlank(followUpType)) {
+            return true;
+        }
+        String patientStatus = serviceRequest.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null);
+        if (FhirConstants.SCREENED.equalsIgnoreCase(followUpType)) {
+            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] patientStatus=", patientStatus,
+                    " screened=", String.valueOf(FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)),
+                    " referred=", String.valueOf(Constants.REFERRED.equalsIgnoreCase(patientStatus))));
+            return StringUtils.isNotBlank(patientStatus)
+                    && (FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)
+                    || Constants.REFERRED.equalsIgnoreCase(patientStatus));
+        }
+        return StringUtils.isNotBlank(patientStatus) && followUpType.equalsIgnoreCase(patientStatus);
+    }
+
+    private String extractMemberIdFromServiceRequest(ServiceRequest serviceRequest) {
+        if (Objects.isNull(serviceRequest.getPerformer())) {
+            return null;
+        }
+        return serviceRequest.getPerformer().stream()
+                .map(Reference::getReference)
+                .filter(Objects::nonNull)
+                .filter(reference -> reference.contains(String.valueOf(ResourceType.RelatedPerson)))
+                .map(reference -> reference.split(Constants.FORWARD_SLASH)[Constants.ONE])
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String extractReferredSiteId(ServiceRequest serviceRequest) {
+        if (Objects.isNull(serviceRequest.getPerformer())) {
+            return null;
+        }
+        return serviceRequest.getPerformer().stream()
+                .map(Reference::getReference)
+                .filter(Objects::nonNull)
+                .filter(reference -> reference.contains(String.valueOf(ResourceType.Organization)))
+                .map(reference -> reference.split(Constants.FORWARD_SLASH)[Constants.ONE])
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String extractEncounterIdFromServiceRequest(ServiceRequest serviceRequest) {
+        if (serviceRequest.hasEncounter() && serviceRequest.getEncounter().hasReference()) {
+            return fhirUtils.getIdFromReference(serviceRequest.getEncounter().getReference());
+        }
+        return null;
+    }
+
+    private String buildAddress(String subVillage, String village) {
+        if (StringUtils.isNotBlank(subVillage) && StringUtils.isNotBlank(village)) {
+            return StringUtil.concatString(subVillage, Constants.COMMA, Constants.EMPTY_SPACE, village);
+        }
+        if (StringUtils.isNotBlank(subVillage)) {
+            return subVillage;
+        }
+        return village;
+    }
+
+    private Long parseLongSafely(String value) {
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException exception) {
+            return null;
         }
     }
 

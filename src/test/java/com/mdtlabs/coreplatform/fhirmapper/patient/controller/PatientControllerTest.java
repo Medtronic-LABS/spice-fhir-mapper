@@ -24,6 +24,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
@@ -34,6 +35,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpListDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
@@ -422,6 +424,23 @@ class PatientControllerTest {
         //then
         Boolean result = patientController.updatePregnancyANCRisk(pregnancyDetailsDTO);
         Assertions.assertNotNull(result);
+    }
+
+    @Test
+    void getFollowUpListByUnionIds() {
+        PatientRequestDTO request = new PatientRequestDTO();
+        request.setUnionId(List.of(41L));
+        FollowUpListDTO followUp = new FollowUpListDTO();
+        followUp.setMemberId("498764");
+        ResponseListDTO<FollowUpListDTO> serviceResponse = new ResponseListDTO<>(List.of(followUp), 1L);
+
+        when(patientService.getFollowUpListByUnionIds(request)).thenReturn(serviceResponse);
+
+        ResponseListDTO<FollowUpListDTO> response = patientController.getFollowUpListByUnionIds(request);
+
+        Assertions.assertNotNull(response);
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals("498764", response.getData().get(0).getMemberId());
     }
 
 }

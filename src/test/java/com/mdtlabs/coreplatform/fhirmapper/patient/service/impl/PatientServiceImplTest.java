@@ -21,6 +21,11 @@ import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.IntegerType;
+import org.hl7.fhir.r4.model.HumanName;
+import org.hl7.fhir.r4.model.Address;
+import org.hl7.fhir.r4.model.ContactPoint;
+import org.hl7.fhir.r4.model.Enumerations;
+import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
@@ -65,8 +70,10 @@ import static org.mockito.ArgumentMatchers.argThat;
 
 import org.mockito.ArgumentCaptor;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -84,6 +91,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpListDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
@@ -3840,6 +3848,185 @@ class PatientServiceImplTest {
         component.getCode().setText(componentCode);
         component.setValue(new CodeableConcept().setText(componentValue));
         return observation;
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_throwsBadRequestWhenUnionIdIsMissing() {
+        PatientRequestDTO request = new PatientRequestDTO();
+
+        Assertions.assertThrows(BadRequestException.class,
+                () -> patientService.getFollowUpListByUnionIds(request));
+
+        request.setUnionId(Collections.emptyList());
+        Assertions.assertThrows(BadRequestException.class,
+                () -> patientService.getFollowUpListByUnionIds(request));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_returnsEmptyListWhenNoRelatedPersonsFound() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), "REFERRED");
+        Bundle emptyBundle = new Bundle();
+        emptyBundle.setTotal(0);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertNotNull(response);
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("ServiceRequest")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_mapsRelatedPersonAndEnrichesReferralData() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                Constants.REFERRED, "High risk pregnant woman, Gaps in ANC - ANC Visit  1");
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+
+        Organization organization = new Organization();
+        organization.setId("14");
+        organization.setName("NCD Upazila");
+        Bundle organizationBundle = new Bundle();
+        organizationBundle.addEntry().setResource(organization);
+
+        Patient patient = new Patient();
+        patient.setId("patient-resource");
+        Bundle patientBundle = new Bundle();
+        patientBundle.addEntry().setResource(patient);
+
+        PatientDetailsDTO patientDetails = new PatientDetailsDTO();
+        patientDetails.setRiskLevel("High");
+        patientDetails.setIsReferred(true);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Organization")) {
+                return organizationBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/498779")).thenReturn("498779");
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(patientDetails);
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        FollowUpListDTO followUp = response.getData().get(0);
+        Assertions.assertEquals(498764L, followUp.getId());
+        Assertions.assertEquals("498764", followUp.getMemberId());
+        Assertions.assertEquals("Tia", followUp.getFirstName());
+        Assertions.assertEquals("0550008870029", followUp.getPatientId());
+        Assertions.assertEquals("498807", followUp.getServiceRequestId());
+        Assertions.assertEquals("498779", followUp.getEncounterId());
+        Assertions.assertEquals(498779L, followUp.getScreeningLogId());
+        Assertions.assertEquals("NCD Upazila", followUp.getReferredSite());
+        Assertions.assertEquals(List.of("High risk pregnant woman, Gaps in ANC - ANC Visit  1"),
+                followUp.getReferredReasons());
+        Assertions.assertTrue(followUp.getReferAssessment());
+        Assertions.assertEquals("High", followUp.getCvdRiskLevel());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_prefersServiceRequestMatchingFollowUpType() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest screenedRequest = buildFollowUpServiceRequest("100", "498764", "111", "14",
+                FhirConstants.SCREENED, "Screened reason");
+        screenedRequest.setAuthoredOn(new Date(System.currentTimeMillis() - 86_400_000L));
+
+        ServiceRequest referredRequest = buildFollowUpServiceRequest("200", "498764", "222", "14",
+                Constants.REFERRED, "Referred reason");
+        referredRequest.setAuthoredOn(new Date());
+
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(screenedRequest);
+        serviceRequestBundle.addEntry().setResource(referredRequest);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/222")).thenReturn("222");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        FollowUpListDTO followUp = response.getData().get(0);
+        Assertions.assertEquals("200", followUp.getServiceRequestId());
+        Assertions.assertEquals("222", followUp.getEncounterId());
+    }
+
+    private PatientRequestDTO buildFollowUpListRequest(List<Long> unionIds, String followUpType) {
+        PatientRequestDTO request = new PatientRequestDTO();
+        request.setUnionId(unionIds);
+        request.setLimit(15);
+        request.setSkip(0);
+        request.setFollowUpType(followUpType);
+        return request;
+    }
+
+    private RelatedPerson buildFollowUpRelatedPerson(String memberId, String firstName, String patientId) {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId(memberId);
+        HumanName name = new HumanName();
+        name.setText(firstName);
+        relatedPerson.setName(List.of(name));
+        relatedPerson.setGender(Enumerations.AdministrativeGender.FEMALE);
+        relatedPerson.setBirthDate(new Date());
+        ContactPoint contactPoint = new ContactPoint();
+        contactPoint.setValue(TestConstants.PHONE_NUMBER);
+        relatedPerson.addTelecom(contactPoint);
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue(patientId);
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL).setValue("41");
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue("269");
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
+                .setValue(TestConstants.NATIONAL_ID);
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL)
+                .setValue("WARD NO. 08");
+        relatedPerson.setAddress(List.of(new Address().setCity("GUARDPARA-00")));
+        return relatedPerson;
+    }
+
+    private ServiceRequest buildFollowUpServiceRequest(String serviceRequestId, String memberId, String encounterId,
+            String organizationId, String patientStatus, String patientInstruction) {
+        ServiceRequest serviceRequest = new ServiceRequest();
+        serviceRequest.setId(serviceRequestId);
+        serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
+        serviceRequest.setAuthoredOn(new Date());
+        serviceRequest.addPerformer().setReference("RelatedPerson/" + memberId);
+        serviceRequest.addPerformer().setReference("Organization/" + organizationId);
+        serviceRequest.setEncounter(new Reference("Encounter/" + encounterId));
+        serviceRequest.setPatientInstruction(patientInstruction);
+        serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(patientStatus);
+        return serviceRequest;
     }
 }
 

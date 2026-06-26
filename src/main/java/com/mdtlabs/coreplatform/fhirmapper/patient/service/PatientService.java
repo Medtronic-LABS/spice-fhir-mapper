@@ -17,6 +17,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDetailsDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpListDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
@@ -564,4 +566,12 @@ public interface PatientService {
      * @return {@link PatientDTO} Object
      */
     PatientDTO getPatientOrRelatedPersonById(RequestDTO request);
+
+    /**
+     * Fetches RelatedPerson resources from FHIR for the given union ids.
+     *
+     * @param patientRequestDTO request containing unionId list, skip, and limit
+     * @return paginated household members mapped from RelatedPerson
+     */
+    ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(PatientRequestDTO patientRequestDTO);
 }

@@ -6811,20 +6811,31 @@ public class PatientServiceImpl implements PatientService {
         String memberId = relatedPerson.getIdElement().getIdPart();
         followUp.setId(parseLongSafely(memberId));
         followUp.setMemberId(memberId);
+        applyRelatedPersonName(relatedPerson, followUp);
+        applyRelatedPersonDemographics(relatedPerson, followUp);
+        String village = applyRelatedPersonIdentifiers(relatedPerson, followUp);
+        followUp.setAddress(buildAddress(extractSubVillage(relatedPerson), village));
+        return followUp;
+    }
 
-        if (Objects.nonNull(relatedPerson.getName()) && !relatedPerson.getName().isEmpty()
-                && Objects.nonNull(relatedPerson.getName().getFirst())) {
-            String fullName = relatedPerson.getName().getFirst().getText();
-            followUp.setFirstName(fullName);
-            if (Objects.nonNull(fullName) && fullName.contains(Constants.EMPTY_SPACE)) {
-                String[] nameParts = fullName.split(Constants.EMPTY_SPACE, Constants.TWO);
-                followUp.setFirstName(nameParts[Constants.ZERO]);
-                if (nameParts.length > Constants.ONE) {
-                    followUp.setLastName(nameParts[Constants.ONE]);
-                }
-            }
+    private void applyRelatedPersonName(RelatedPerson relatedPerson, FollowUpListDTO followUp) {
+        if (Objects.isNull(relatedPerson.getName()) || relatedPerson.getName().isEmpty()
+                || Objects.isNull(relatedPerson.getName().getFirst())) {
+            return;
         }
+        String fullName = relatedPerson.getName().getFirst().getText();
+        followUp.setFirstName(fullName);
+        if (Objects.isNull(fullName) || !fullName.contains(Constants.EMPTY_SPACE)) {
+            return;
+        }
+        String[] nameParts = fullName.split(Constants.EMPTY_SPACE, Constants.TWO);
+        followUp.setFirstName(nameParts[Constants.ZERO]);
+        if (nameParts.length > Constants.ONE) {
+            followUp.setLastName(nameParts[Constants.ONE]);
+        }
+    }
 
+    private void applyRelatedPersonDemographics(RelatedPerson relatedPerson, FollowUpListDTO followUp) {
         if (Objects.nonNull(relatedPerson.getGender())) {
             followUp.setGender(relatedPerson.getGender().toCode());
         }
@@ -6834,32 +6845,40 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.nonNull(relatedPerson.getTelecom()) && !relatedPerson.getTelecom().isEmpty()) {
             followUp.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
         }
+    }
 
-        String subVillage = null;
+    private String extractSubVillage(RelatedPerson relatedPerson) {
+        if (Objects.isNull(relatedPerson.getAddress()) || relatedPerson.getAddress().isEmpty()
+                || Objects.isNull(relatedPerson.getAddress().getFirst().getCity())) {
+            return null;
+        }
+        return relatedPerson.getAddress().getFirst().getCity();
+    }
+
+    private String applyRelatedPersonIdentifiers(RelatedPerson relatedPerson, FollowUpListDTO followUp) {
+        if (Objects.isNull(relatedPerson.getIdentifier())) {
+            return null;
+        }
         String village = null;
-        if (Objects.nonNull(relatedPerson.getAddress()) && !relatedPerson.getAddress().isEmpty()
-                && Objects.nonNull(relatedPerson.getAddress().getFirst().getCity())) {
-            subVillage = relatedPerson.getAddress().getFirst().getCity();
+        for (Identifier identifier : relatedPerson.getIdentifier()) {
+            village = applyRelatedPersonIdentifier(identifier, followUp, village);
         }
+        return village;
+    }
 
-        if (Objects.nonNull(relatedPerson.getIdentifier())) {
-            for (Identifier identifier : relatedPerson.getIdentifier()) {
-                if (FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem())) {
-                    followUp.setPatientId(identifier.getValue());
-                } else if (FhirIdentifierConstants.UNION_SYSTEM_URL.equals(identifier.getSystem())) {
-                    followUp.setUnionId(parseLongSafely(identifier.getValue()));
-                } else if (FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem())) {
-                    followUp.setVillageId(parseLongSafely(identifier.getValue()));
-                } else if (FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem())) {
-                    followUp.setNationalId(identifier.getValue());
-                } else if (FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL.equals(identifier.getSystem())) {
-                    village = identifier.getValue();
-                }
-            }
+    private String applyRelatedPersonIdentifier(Identifier identifier, FollowUpListDTO followUp, String village) {
+        if (FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+            followUp.setPatientId(identifier.getValue());
+        } else if (FhirIdentifierConstants.UNION_SYSTEM_URL.equals(identifier.getSystem())) {
+            followUp.setUnionId(parseLongSafely(identifier.getValue()));
+        } else if (FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem())) {
+            followUp.setVillageId(parseLongSafely(identifier.getValue()));
+        } else if (FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem())) {
+            followUp.setNationalId(identifier.getValue());
+        } else if (FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL.equals(identifier.getSystem())) {
+            village = identifier.getValue();
         }
-
-        followUp.setAddress(buildAddress(subVillage, village));
-        return followUp;
+        return village;
     }
 
     private void enrichFollowUpListWithServiceRequests(Map<String, FollowUpListDTO> followUpByMemberId,
@@ -7049,9 +7068,9 @@ public class PatientServiceImpl implements PatientService {
                 .findFirst()
                 .orElse(null);
         if (FhirConstants.SCREENED.equalsIgnoreCase(followUpType)) {
-            System.out.println("patientStatus: " + patientStatus);
-            System.out.println("FhirConstants.SCREENED.equalsIgnoreCase(patientStatus): " + FhirConstants.SCREENED.equalsIgnoreCase(patientStatus));
-            System.out.println("Constants.REFERRED.equalsIgnoreCase(patientStatus): " + Constants.REFERRED.equalsIgnoreCase(patientStatus));
+            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] patientStatus=", patientStatus,
+                    " screened=", String.valueOf(FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)),
+                    " referred=", String.valueOf(Constants.REFERRED.equalsIgnoreCase(patientStatus))));
             return StringUtils.isNotBlank(patientStatus)
                     && (FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)
                     || Constants.REFERRED.equalsIgnoreCase(patientStatus));

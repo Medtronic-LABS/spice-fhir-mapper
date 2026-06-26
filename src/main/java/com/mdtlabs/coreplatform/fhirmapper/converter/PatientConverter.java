@@ -403,7 +403,11 @@ public class PatientConverter {
         if (Objects.isNull(enrollmentAtExtension)) {
             enrollmentAtExtension = new Extension();
             enrollmentAtExtension.setUrl(Constants.EXTENSION_ENROLLMENT_URL);
-            enrollmentAtExtension.setValue(new DateTimeType(request.getDateOfEnrollment()));
+            Date enrollmentDate = (Objects.nonNull(request.getProvenance())
+                    && Objects.nonNull(request.getProvenance().getModifiedDate()))
+                ? request.getProvenance().getModifiedDate()
+                : request.getDateOfEnrollment();
+            enrollmentAtExtension.setValue(new DateTimeType(enrollmentDate));
             patient.addExtension(enrollmentAtExtension);
         }
     }

@@ -303,7 +303,7 @@ public class PatientServiceImpl implements PatientService {
                     Patient patient = (Patient) entry.getResource();
                     return fhirMapper.toPatient(patient, patientDTO);
                 })
-                .collect(Collectors.toList());
+                .toList();
         responseMap.put(Constants.PATIENT_LIST, patientList);
         responseMap.put(Constants.REFERENCE_PATIENT_ID, patientList.isEmpty() ? null : patientList.getLast().getId());
         return responseMap;

@@ -745,25 +745,9 @@ public class FhirMapper {
      */
     public HouseholdMemberDTO toHouseholdMember(RelatedPerson relatedPerson) {
         HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
-        householdMemberDTO.setIsActive(relatedPerson.getActive());
-        HumanName name = relatedPerson.getName().getFirst();
-        householdMemberDTO.setName(Objects.nonNull(name) ? name.getText() : null);
-        householdMemberDTO.setVersion(relatedPerson.getMeta().getVersionId());
-        householdMemberDTO.setLastUpdated(relatedPerson.getMeta().getLastUpdated());
-        householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
-        householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
-        householdMemberDTO.setRelationship(!CollectionUtils.isEmpty(relatedPerson.getRelationship())
-                ? relatedPerson.getRelationship().getFirst().getText() : null);
-        if (!CollectionUtils.isEmpty(relatedPerson.getTelecom())) {
-            householdMemberDTO.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
-            if (relatedPerson.getTelecom().getFirst().getUse() != null) {
-                householdMemberDTO.setPhoneNumberCategory(
-                        getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()));
-            }
-        }
-        householdMemberDTO.setId(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
-        householdMemberDTO.setSubVillage(!CollectionUtils.isEmpty(relatedPerson.getAddress())
-                ? relatedPerson.getAddress().getFirst().getCity() : null);
+        mapMemberCoreFields(relatedPerson, householdMemberDTO);
+        mapMemberNameFields(relatedPerson, householdMemberDTO);
+        mapMemberContactAndLocation(relatedPerson, householdMemberDTO);
         if (!CollectionUtils.isEmpty(relatedPerson.getIdentifier())) {
             relatedPerson.getIdentifier().forEach(id -> applyIdentifierToMember(householdMemberDTO, id));
         }
@@ -776,6 +760,68 @@ public class FhirMapper {
         }
         setPregnancyExtension(relatedPerson, householdMemberDTO);
         return householdMemberDTO;
+    }
+
+    private void mapMemberCoreFields(RelatedPerson relatedPerson, HouseholdMemberDTO householdMemberDTO) {
+        householdMemberDTO.setIsActive(relatedPerson.getActive());
+        householdMemberDTO.setVersion(relatedPerson.getMeta().getVersionId());
+        householdMemberDTO.setLastUpdated(relatedPerson.getMeta().getLastUpdated());
+        householdMemberDTO.setGender(relatedPerson.getGender().toString().toLowerCase());
+        householdMemberDTO.setDateOfBirth(relatedPerson.getBirthDate());
+        householdMemberDTO.setRelationship(!CollectionUtils.isEmpty(relatedPerson.getRelationship())
+                ? relatedPerson.getRelationship().getFirst().getText() : null);
+        householdMemberDTO.setId(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId()));
+    }
+
+    private void mapMemberNameFields(RelatedPerson relatedPerson, HouseholdMemberDTO householdMemberDTO) {
+        HumanName name = relatedPerson.getName().getFirst();
+        householdMemberDTO.setName(Objects.nonNull(name) ? name.getText() : null);
+        if (Objects.isNull(name)) {
+            return;
+        }
+        List<StringType> givenParts = name.getGiven();
+        if (!CollectionUtils.isEmpty(givenParts)) {
+            applyMemberNameFromGivenParts(householdMemberDTO, givenParts);
+            return;
+        }
+        if (StringUtils.isNotBlank(householdMemberDTO.getName())) {
+            applyMemberNameFromFullName(householdMemberDTO);
+        }
+    }
+
+    private void applyMemberNameFromGivenParts(HouseholdMemberDTO householdMemberDTO, List<StringType> givenParts) {
+        householdMemberDTO.setFirstName(givenParts.get(0).getValue());
+        if (givenParts.size() >= 2) {
+            householdMemberDTO.setLastName(givenParts.get(givenParts.size() - 1).getValue());
+        }
+        if (givenParts.size() >= 3) {
+            householdMemberDTO.setMiddleName(givenParts.get(1).getValue());
+        }
+    }
+
+    private void applyMemberNameFromFullName(HouseholdMemberDTO householdMemberDTO) {
+        String[] parts = householdMemberDTO.getName().trim().split("\\s+");
+        if (parts.length > 0) {
+            householdMemberDTO.setFirstName(parts[0]);
+        }
+        if (parts.length >= 2) {
+            householdMemberDTO.setLastName(parts[parts.length - 1]);
+        }
+        if (parts.length >= 3) {
+            householdMemberDTO.setMiddleName(parts[1]);
+        }
+    }
+
+    private void mapMemberContactAndLocation(RelatedPerson relatedPerson, HouseholdMemberDTO householdMemberDTO) {
+        if (!CollectionUtils.isEmpty(relatedPerson.getTelecom())) {
+            householdMemberDTO.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
+            if (relatedPerson.getTelecom().getFirst().getUse() != null) {
+                householdMemberDTO.setPhoneNumberCategory(
+                        getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()));
+            }
+        }
+        householdMemberDTO.setSubVillage(!CollectionUtils.isEmpty(relatedPerson.getAddress())
+                ? relatedPerson.getAddress().getFirst().getCity() : null);
     }
 
     /**

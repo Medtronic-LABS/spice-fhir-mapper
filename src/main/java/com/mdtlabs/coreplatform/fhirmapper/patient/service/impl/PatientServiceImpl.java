@@ -664,58 +664,85 @@ public class PatientServiceImpl implements PatientService {
             throw new DataNotFoundException(1007);
         }
         if (Constants.ZERO == bundle.getTotal()) {
-            //Set patient Details
-            patientDetailsDTO.setPatientId(householdMemberDTO.getPatientId());
-            patientDetailsDTO.setName(householdMemberDTO.getName());
-            patientDetailsDTO.setBirthDate(householdMemberDTO.getDateOfBirth());
-            patientDetailsDTO.setPhoneNumber(householdMemberDTO.getPhoneNumber());
-            patientDetailsDTO.setGender(householdMemberDTO.getGender().toLowerCase());
-            patientDetailsDTO.setMemberId(householdMemberDTO.getId());
-            patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
-            patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
+            populatePatientDetailsFromHouseholdOnly(patientDetailsDTO, householdMemberDTO);
         } else {
-            PatientDTO patientDTO = new PatientDTO();
-            bundle.getEntry().forEach(entry -> {
-                Patient patient = (Patient) entry.getResource();
-                Identifier identifier = patient.getIdentifier().stream()
-                        .filter(value -> value.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))
-                        .findFirst().orElse(null);
-                fhirMapper.toPatient(patient, patientDTO);
-                if (Objects.nonNull(identifier) && Objects.nonNull(identifier.getValue())) {
-                    patientDetailsDTO.setPregnancyStatus(fhirAssessmentMapper.extractStatus(identifier.getValue(),
-                            List.of(Constants.REFERRED, Constants.ON_TREATMENT, Constants.RECOVERED)));
-                }
-            });
-            //Set patient Details
-            patientDetailsDTO.setPatientId(patientDTO.getPatientId());
-            patientDetailsDTO.setName(patientDTO.getName());
-            patientDetailsDTO.setBirthDate(patientDTO.getBirthDate());
-            patientDetailsDTO.setAge(patientDTO.getAge().intValue());
-            patientDetailsDTO.setPhoneNumber(patientDTO.getPhoneNumber());
-            patientDetailsDTO.setPhoneNumberCategory(patientDTO.getPhoneNumberCategory());
-            patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
-            patientDetailsDTO.setId(patientDTO.getId());
-            patientDetailsDTO.setMemberId(householdMemberDTO.getId());
-            patientDetailsDTO.setIsPregnant(patientDTO.getIsPregnant());
-            patientDetailsDTO.setIdentityType(patientDTO.getIdentityType());
-            patientDetailsDTO.setIdentityValue(patientDTO.getIdentityValue());
-            patientDetailsDTO.setEnrollmentAt(patientDTO.getEnrollmentAt());
-            patientDetailsDTO.setProgramId(patientDTO.getProgramId());
-            patientDetailsDTO.setPatientStatus(patientDTO.getPatientStatus());
-            patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
-            patientDetailsDTO.setSubVillageId(householdMemberDTO.getSubVillageId() != null ?
-                    String.valueOf(householdMemberDTO.getSubVillageId()) : null);
-            patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
-            requestDTO.setPatientReference(patientDTO.getId());
-            requestDTO.setType(null);
-            patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
-            setPatientHealthHistoryAndConfirmDiagnosis(requestDTO, patientDetailsDTO);
-            setNextMedicalReviewDate(patientDetailsDTO, householdMemberDTO.getId());
-            setLastReviewDate(patientDetailsDTO, householdMemberDTO.getId());
-            getTbPatientVitals(patientDetailsDTO);
-            getHIVPatientVitals(patientDetailsDTO);
-            setPatientBioMetrics(patientDetailsDTO, householdMemberDTO.getId());
+            populatePatientDetailsFromPatient(patientDetailsDTO, requestDTO, householdMemberDTO, bundle);
         }
+        applyHouseholdContextToPatientDetails(patientDetailsDTO, householdMemberDTO);
+        return patientDetailsDTO;
+    }
+
+    private void populatePatientDetailsFromHouseholdOnly(PatientDetailsDTO patientDetailsDTO,
+            HouseholdMemberDTO householdMemberDTO) {
+        patientDetailsDTO.setPatientId(householdMemberDTO.getPatientId());
+        patientDetailsDTO.setName(householdMemberDTO.getName());
+        patientDetailsDTO.setFirstName(householdMemberDTO.getFirstName());
+        patientDetailsDTO.setMiddleName(householdMemberDTO.getMiddleName());
+        patientDetailsDTO.setLastName(householdMemberDTO.getLastName());
+        patientDetailsDTO.setBirthDate(householdMemberDTO.getDateOfBirth());
+        patientDetailsDTO.setPhoneNumber(householdMemberDTO.getPhoneNumber());
+        patientDetailsDTO.setGender(householdMemberDTO.getGender().toLowerCase());
+        patientDetailsDTO.setMemberId(householdMemberDTO.getId());
+        patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId() != null
+                ? String.valueOf(householdMemberDTO.getVillageId()) : null);
+        patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
+    }
+
+    private void populatePatientDetailsFromPatient(PatientDetailsDTO patientDetailsDTO, RequestDTO requestDTO,
+            HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
+        PatientDTO patientDTO = new PatientDTO();
+        Patient[] patientHolder = new Patient[1];
+        bundle.getEntry().forEach(entry -> {
+            Patient patient = (Patient) entry.getResource();
+            patientHolder[0] = patient;
+            Identifier identifier = patient.getIdentifier().stream()
+                    .filter(value -> value.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))
+                    .findFirst().orElse(null);
+            fhirMapper.toPatient(patient, patientDTO);
+            if (Objects.nonNull(identifier) && Objects.nonNull(identifier.getValue())) {
+                patientDetailsDTO.setPregnancyStatus(fhirAssessmentMapper.extractStatus(identifier.getValue(),
+                        List.of(Constants.REFERRED, Constants.ON_TREATMENT, Constants.RECOVERED)));
+            }
+        });
+        patientDetailsDTO.setPatientId(patientDTO.getPatientId());
+        patientDetailsDTO.setName(patientDTO.getName());
+        patientDetailsDTO.setFirstName(householdMemberDTO.getFirstName());
+        patientDetailsDTO.setMiddleName(householdMemberDTO.getMiddleName());
+        patientDetailsDTO.setLastName(householdMemberDTO.getLastName());
+        patientDetailsDTO.setBirthDate(patientDTO.getBirthDate());
+        patientDetailsDTO.setAge(patientDTO.getAge().intValue());
+        patientDetailsDTO.setPhoneNumber(patientDTO.getPhoneNumber());
+        patientDetailsDTO.setPhoneNumberCategory(patientDTO.getPhoneNumberCategory());
+        patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
+        patientDetailsDTO.setId(patientDTO.getId());
+        patientDetailsDTO.setMemberId(householdMemberDTO.getId());
+        patientDetailsDTO.setIsPregnant(patientDTO.getIsPregnant());
+        patientDetailsDTO.setIdentityType(patientDTO.getIdentityType());
+        patientDetailsDTO.setIdentityValue(patientDTO.getIdentityValue());
+        patientDetailsDTO.setEnrollmentAt(patientDTO.getEnrollmentAt());
+        patientDetailsDTO.setProgramId(patientDTO.getProgramId());
+        patientDetailsDTO.setPatientStatus(patientDTO.getPatientStatus());
+        patientDetailsDTO.setVillageId(householdMemberDTO.getVillageId() != null
+                ? String.valueOf(householdMemberDTO.getVillageId()) : null);
+        patientDetailsDTO.setSubVillageId(householdMemberDTO.getSubVillageId() != null
+                ? String.valueOf(householdMemberDTO.getSubVillageId()) : null);
+        patientDetailsDTO.setIsActive(householdMemberDTO.getIsActive());
+        requestDTO.setPatientReference(patientDTO.getId());
+        requestDTO.setType(null);
+        patientDetailsDTO.setDiagnosis(getPatientDiagnosis(requestDTO, Boolean.TRUE, Boolean.FALSE));
+        setPatientHealthHistoryAndConfirmDiagnosis(requestDTO, patientDetailsDTO);
+        setNextMedicalReviewDate(patientDetailsDTO, householdMemberDTO.getId());
+        setLastReviewDate(patientDetailsDTO, householdMemberDTO.getId());
+        getTbPatientVitals(patientDetailsDTO);
+        getHIVPatientVitals(patientDetailsDTO);
+        setPatientBioMetrics(patientDetailsDTO, householdMemberDTO.getId());
+        if (patientHolder[0] != null) {
+            searchPersonDetailsConverter.setLastRefillDetails(patientDetailsDTO, patientHolder[0]);
+        }
+    }
+
+    private void applyHouseholdContextToPatientDetails(PatientDetailsDTO patientDetailsDTO,
+            HouseholdMemberDTO householdMemberDTO) {
         patientDetailsDTO.setVillage(householdMemberDTO.getSubVillage());
         patientDetailsDTO.setRelationship(householdMemberDTO.getRelationship());
         patientDetailsDTO.setMotherPatientId(householdMemberDTO.getMotherPatientId());
@@ -729,8 +756,8 @@ public class PatientServiceImpl implements PatientService {
         }
         patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
                 patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
-        patientDetailsDTO.setIsEmtctFlow(shallShowEMTCT(patientDetailsDTO.getPregnancyDetails().getLastMenstrualPeriod(), patientDetailsDTO.getMemberId()));
-        return patientDetailsDTO;
+        patientDetailsDTO.setIsEmtctFlow(shallShowEMTCT(patientDetailsDTO.getPregnancyDetails().getLastMenstrualPeriod(),
+                patientDetailsDTO.getMemberId()));
     }
 
     /**

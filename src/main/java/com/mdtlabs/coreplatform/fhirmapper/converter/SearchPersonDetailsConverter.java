@@ -416,7 +416,7 @@ public class SearchPersonDetailsConverter {
      * @param patientDetailsDTO  The PatientDetailsDTO entity
      * @param patient            FHIR Patient entity
      */
-    private void setLastRefillDetails(PatientDetailsDTO patientDetailsDTO, Patient patient) {
+    public void setLastRefillDetails(PatientDetailsDTO patientDetailsDTO, Patient patient) {
         String latestDispenseUrl = String.format(Constants.GET_MEDICAL_DISPENSE_ENCOUNTER_BY_PATIENT,
                 ResourceType.Patient.name().concat(Constants.FORWARD_SLASH).concat(patient.getIdPart()));
         Bundle latestDispenseBundle = restApiUtil.getBatchRequest(latestDispenseUrl);

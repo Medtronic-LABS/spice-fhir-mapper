@@ -23,6 +23,12 @@ public class HouseholdMemberDTO {
 
     private String name;
 
+    private String firstName;
+
+    private String middleName;
+
+    private String lastName;
+
     private String householdId;
 
     private String phoneNumber;

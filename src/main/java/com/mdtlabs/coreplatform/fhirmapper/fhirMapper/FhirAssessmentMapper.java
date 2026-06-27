@@ -1962,69 +1962,107 @@ public class FhirAssessmentMapper {
      * @param bundle         Bundle Value
      */
     public Boolean createValueObservation(ObservationDTO observationDto, Bundle bundle) {
-        // Create a new bundle for transaction
-        Bundle.HTTPVerb verb = Bundle.HTTPVerb.PUT;
-        Observation observation;
-        // Generate a unique identifier for the observation
         String id = fhirUtils.getUniqueId();
-        String url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
-                Constants.FHIR_BASE_URL, id);
-
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
-        List<String> types = new ArrayList<>();
-        types.add(observationDto.getType());
+        List<String> types = List.of(observationDto.getType());
         String pregnancyEpisodeId = observationDto.getEncounter().getPregnancyEpisodeId();
         Bundle basicDetails = getPatientBasicDetails(observationDto.getEncounter().getMemberId(),
                 types, pregnancyEpisodeId);
+
+        Bundle.HTTPVerb verb;
+        Observation observation;
+        String url;
         if (basicDetails.getTotal() > Constants.ZERO) {
             observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             id = fhirUtils.getIdFromHistoryUrl(observation.getId());
             url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, id);
-            if (Constants.BIRTH_HISTORY.equalsIgnoreCase(observationDto.getType())) {
-                for (Identifier identifier : observation.getIdentifier()) {
-                    if (identifier.getSystem().equals(FhirIdentifierConstants.TYPE_SYSTEM_URL)) {
-                        if (identifier.getValue().equals(Constants.MEDICAL_REVIEW)) {
-                            return Boolean.FALSE;
-                        } else if (observationDto.getEncounter().getType().equalsIgnoreCase(Constants.MEDICAL_REVIEW) &&
-                                identifier.getValue().equals(Constants.ASSESSMENT)) {
-                            identifier.setValue(Constants.MEDICAL_REVIEW);
-                        }
-                    }
-                }
+            verb = Bundle.HTTPVerb.PUT;
+            if (shouldSkipBirthHistoryObservation(observation, observationDto)) {
+                return Boolean.FALSE;
             }
-            if (StringUtils.isNotBlank(observationDto.getEncounter().getId())) {
-                observation.setEncounter(new Reference(observationDto.getEncounter().getId().contains(Constants.FORWARD_SLASH)
-                        ? observationDto.getEncounter().getId()
-                        : String.format(FhirConstants.ENCOUNTER_ID, observationDto.getEncounter().getId())));
-            }
-            if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
-                boolean found = false;
-                for (Identifier identifier : observation.getIdentifier()) {
-                    if (FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(identifier.getSystem())) {
-                        identifier.setValue(pregnancyEpisodeId);
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
-                            .setValue(pregnancyEpisodeId);
-                }
-            }
+            updateExistingValueObservation(observation, observationDto, pregnancyEpisodeId);
         } else {
             verb = Bundle.HTTPVerb.POST;
-            observation = setObservation(observationDto.getEncounter(), observationDto.getType(),
-                    Constants.PATIENT_VITAL_INFORMATION);
-            observation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL).setValue(observationDto.getType());
-            observation.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL).setValue(observationDto.getEncounter().getType());
-            if (StringUtils.isNotBlank(observationDto.getEncounter().getPregnancyEpisodeId())) {
-                observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
-                        .setValue(observationDto.getEncounter().getPregnancyEpisodeId());
-            }
+            url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                    Constants.FHIR_BASE_URL, id);
+            observation = buildNewValueObservation(observationDto);
         }
         setValuesToObservation(observationDto, observation);
         fhirUtils.setBundle(url, fullUrl, verb, observation, bundle, observationDto.getEncounter().getProvenance());
         return Boolean.TRUE;
+    }
+
+    private boolean shouldSkipBirthHistoryObservation(Observation observation, ObservationDTO observationDto) {
+        if (!Constants.BIRTH_HISTORY.equalsIgnoreCase(observationDto.getType())) {
+            return false;
+        }
+        for (Identifier identifier : observation.getIdentifier()) {
+            if (!identifier.getSystem().equals(FhirIdentifierConstants.TYPE_SYSTEM_URL)) {
+                continue;
+            }
+            if (identifier.getValue().equals(Constants.MEDICAL_REVIEW)) {
+                return true;
+            }
+            if (observationDto.getEncounter().getType().equalsIgnoreCase(Constants.MEDICAL_REVIEW)
+                    && identifier.getValue().equals(Constants.ASSESSMENT)) {
+                identifier.setValue(Constants.MEDICAL_REVIEW);
+            }
+        }
+        return false;
+    }
+
+    private void updateExistingValueObservation(Observation observation, ObservationDTO observationDto,
+            String pregnancyEpisodeId) {
+        linkObservationToEncounter(observation, observationDto.getEncounter().getId());
+        syncPregnancyEpisodeIdentifier(observation, pregnancyEpisodeId);
+        syncObservationEffectiveDate(observation, observationDto);
+    }
+
+    private void linkObservationToEncounter(Observation observation, String encounterId) {
+        if (StringUtils.isNotBlank(encounterId)) {
+            String reference = encounterId.contains(Constants.FORWARD_SLASH)
+                    ? encounterId
+                    : String.format(FhirConstants.ENCOUNTER_ID, encounterId);
+            observation.setEncounter(new Reference(reference));
+        }
+    }
+
+    private void syncPregnancyEpisodeIdentifier(Observation observation, String pregnancyEpisodeId) {
+        if (StringUtils.isBlank(pregnancyEpisodeId)) {
+            return;
+        }
+        for (Identifier identifier : observation.getIdentifier()) {
+            if (FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                identifier.setValue(pregnancyEpisodeId);
+                return;
+            }
+        }
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                .setValue(pregnancyEpisodeId);
+    }
+
+    private void syncObservationEffectiveDate(Observation observation, ObservationDTO observationDto) {
+        ProvenanceDTO provenance = observationDto.getEncounter().getProvenance();
+        Date assessmentDate = (provenance != null && provenance.getModifiedDate() != null)
+                ? provenance.getModifiedDate()
+                : observationDto.getEncounter().getStartTime();
+        if (assessmentDate != null) {
+            observation.getEffectiveDateTimeType().setValue(assessmentDate);
+        }
+    }
+
+    private Observation buildNewValueObservation(ObservationDTO observationDto) {
+        Observation observation = setObservation(observationDto.getEncounter(), observationDto.getType(),
+                Constants.PATIENT_VITAL_INFORMATION);
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL)
+                .setValue(observationDto.getType());
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL)
+                .setValue(observationDto.getEncounter().getType());
+        if (StringUtils.isNotBlank(observationDto.getEncounter().getPregnancyEpisodeId())) {
+            observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                    .setValue(observationDto.getEncounter().getPregnancyEpisodeId());
+        }
+        return observation;
     }
 
     /**

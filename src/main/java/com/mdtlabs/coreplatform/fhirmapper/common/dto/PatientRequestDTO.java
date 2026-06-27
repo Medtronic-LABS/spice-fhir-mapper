@@ -67,4 +67,8 @@ public class PatientRequestDTO {
     private String searchQRValue;
 
     private String appType;
+
+    private List<Long> unionId;
+
+    private String followUpType;
 }

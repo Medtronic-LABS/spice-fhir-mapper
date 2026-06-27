@@ -86,6 +86,9 @@ class FhirMapperTest {
         Assertions.assertEquals(String.valueOf(householdDTO.getMonthlyIncome()), group.getIdentifier().stream()
                 .filter(i -> FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL.equals(i.getSystem()))
                 .findFirst().map(Identifier::getValue).orElse(null));
+        Assertions.assertEquals(householdDTO.getMonthlyIncomeRange(), group.getIdentifier().stream()
+                .filter(i -> FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL.equals(i.getSystem()))
+                .findFirst().map(Identifier::getValue).orElse(null));
         Assertions.assertEquals(String.valueOf(householdDTO.getShasthyaShebikaId()), group.getIdentifier().stream()
                 .filter(i -> FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(i.getSystem()))
                 .findFirst().map(Identifier::getValue).orElse(null));
@@ -242,6 +245,7 @@ class FhirMapperTest {
         Assertions.assertEquals(TestDataProvider.getHouseholdData().getName(), householdDTO.getName());
         Assertions.assertEquals("Rural", householdDTO.getHouseholdType());
         Assertions.assertEquals(1500.0, householdDTO.getMonthlyIncome());
+        Assertions.assertEquals("1-5000", householdDTO.getMonthlyIncomeRange());
         Assertions.assertEquals(10L, householdDTO.getShasthyaShebikaId());
     }
 

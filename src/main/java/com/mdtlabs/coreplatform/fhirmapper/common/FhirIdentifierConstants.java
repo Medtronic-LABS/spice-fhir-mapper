@@ -45,6 +45,7 @@ public class FhirIdentifierConstants {
     public static final String HOUSEHOLD_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-id");
     public static final String HOUSEHOLD_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "household-type");
     public static final String MONTHLY_INCOME_SYSTEM_URL = StringUtil.concatString(BASE_URL, "monthly-income");
+    public static final String MONTHLY_INCOME_RANGE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "monthly-income-range");
     public static final String SHASTHYA_SHEBIKA_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "shasthya-shebika-id");
     public static final String IS_HOUSEHOLD_HEAD_SYSTEM_URL = StringUtil.concatString(BASE_URL, "is-household-head");
     public static final String TICKET_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "ticket-type");

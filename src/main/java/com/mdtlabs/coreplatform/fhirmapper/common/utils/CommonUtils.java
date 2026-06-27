@@ -11,6 +11,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.TimezoneDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
@@ -100,7 +101,8 @@ public class CommonUtils {
      */
     public static Map<String, String> getDatesUsingUserTimezone() {
         Map<String, String> dateFilter = new HashMap<>();
-        String userTimezone = UserContextHolder.getUserDto().getTimezone().getOffset();
+        TimezoneDTO timezone = UserContextHolder.getUserDto().getTimezone();
+        String userTimezone = Objects.nonNull(timezone) ? timezone.getOffset() : Constants.BD_TIMEZONE_OFFSET;
         dateFilter.put(Constants.TODAY_START_DATE,
                 DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.FALSE));
         dateFilter.put(Constants.TODAY_END_DATE,

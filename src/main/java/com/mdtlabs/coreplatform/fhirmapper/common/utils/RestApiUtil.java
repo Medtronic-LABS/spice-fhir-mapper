@@ -85,8 +85,7 @@ public class RestApiUtil {
      * @return A {@link Bundle} object containing the response from the FHIR server.
      */
     public Bundle getBatchRequest(String url) {
-        String requestUri = StringUtil.concatString(fhirServerUrl, url.trim())
-                .replace(" ", "%20");
+        String requestUri = StringUtil.concatString(fhirServerUrl, url.trim());
         log.info("[getBatchRequest] FHIR GET -> {}", requestUri);
         HttpEntity<?> requestEntity = constructRequestEntityWithoutBundle();
         try {

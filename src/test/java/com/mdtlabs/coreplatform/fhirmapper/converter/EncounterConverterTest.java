@@ -87,7 +87,7 @@ class EncounterConverterTest {
         ProvenanceDTO provenance = TestDataProvider.getProvenance();
 
         //then
-        Encounter response = encounterConverter.createEncounter(patientReference, memberReference, systemeUrl, value, provenance);
+        Encounter response = encounterConverter.createEncounter(patientReference, memberReference, systemeUrl, value, provenance, null);
         Assertions.assertNotNull(response);
     }
 }

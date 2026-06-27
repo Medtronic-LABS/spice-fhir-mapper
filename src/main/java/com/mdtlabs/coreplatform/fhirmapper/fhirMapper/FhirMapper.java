@@ -140,6 +140,7 @@ public class FhirMapper {
             addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL, householdDTO.getHouseholdType());
             addGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL,
                     householdDTO.getMonthlyIncome() != null ? String.valueOf(householdDTO.getMonthlyIncome()) : null);
+            addGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL, householdDTO.getMonthlyIncomeRange());
             addGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
                     householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
             addGroupIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
@@ -162,6 +163,7 @@ public class FhirMapper {
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL, householdDTO.getHouseholdType());
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL,
                     householdDTO.getMonthlyIncome() != null ? String.valueOf(householdDTO.getMonthlyIncome()) : null);
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL, householdDTO.getMonthlyIncomeRange());
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
                     householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
@@ -985,6 +987,10 @@ public class FhirMapper {
             } catch (NumberFormatException ignored) {
                 // leave monthlyIncome null
             }
+        }
+        String monthlyIncomeRangeValue = getGroupIdentifierValue(group, FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL);
+        if (StringUtils.isNotBlank(monthlyIncomeRangeValue)) {
+            householdDTO.setMonthlyIncomeRange(monthlyIncomeRangeValue);
         }
         householdDTO.setShasthyaShebikaId(parseLongIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL));
         householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));

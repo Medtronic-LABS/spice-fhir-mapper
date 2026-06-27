@@ -43,6 +43,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String TT_DOSE = "ttDose";
     public static final String RISK_FACTORS = "riskFactors";
     public static final int INT_SEVEN = 7;
+    public static final String ALPHA_AND_NUMERIC = "^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]+$";
+    public static final String ALPHA_NUMERIC_WITH_SPACE = "^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$";
 
     //BirthHistory
     public static final String BIRTHWEIGHT = "birthWeight";
@@ -836,6 +838,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PATIENT_APPOINTMENT = "Appointment?actor=RelatedPerson/%s&identifier=%s|%s&_sort=-_lastUpdated";
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
+    public static final String GET_LATEST_MEDICAL_REVIEW_VISIT = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ANC_MEDICAL_REVIEW_DETAILS = "Encounter?identifier=%s|%s&identifier=%s|%s" +
             "&subject=Patient/%s&_sort=-date&_count=1&_revinclude=Observation:encounter";
     public static final String GET_MEDICAL_DISPENSE_ENCOUNTER_BY_PATIENT = "MedicationDispense?subject=%s" +
@@ -1338,6 +1341,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String ZONED_UTC_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSSxxx";
     public static final String TIMEZONE_UTC = "UTC";
+    public static final String BD_TIMEZONE_OFFSET = "+06:00";
     public static final String MEDICAL_REVIEW_START_DATE = "medicalReviewStartDate";
     public static final String MEDICAL_REVIEW_END_DATE = "medicalReviewEndDate";
     public static final String ASSESSMENT_START_DATE = "assessmentStartDate";

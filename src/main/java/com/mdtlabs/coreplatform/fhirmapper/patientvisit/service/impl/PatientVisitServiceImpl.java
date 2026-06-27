@@ -71,8 +71,8 @@ public class PatientVisitServiceImpl implements PatientVisitService {
                     Constants.FHIR_BASE_URL,
                     uuid);
             
-            Encounter encounter = encounterConverter.createEncounter(patientVisit.getPatientReference(), patientVisit.getMemberReference(), 
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, patientVisit.getProvenance());
+            Encounter encounter = encounterConverter.createEncounter(patientVisit.getPatientReference(), patientVisit.getMemberReference(),
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, patientVisit.getProvenance(), null);
             
             fhirUtils.setBundle(id,
                     StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),

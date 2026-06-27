@@ -363,6 +363,7 @@ public class TestDataProvider {
         householdDTO.setLongitude(17.803379331688296);
         householdDTO.setHouseholdType("Rural");
         householdDTO.setMonthlyIncome(1500.0);
+        householdDTO.setMonthlyIncomeRange("1-5000");
         householdDTO.setShasthyaShebikaId(10L);
         householdDTO.setHouseholdMembers(List.of(getHouseHoldMember()));
         return householdDTO;
@@ -731,6 +732,10 @@ public class TestDataProvider {
         if (householdData.getMonthlyIncome() != null) {
             group.addIdentifier().setSystem(FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL)
                     .setValue(String.valueOf(householdData.getMonthlyIncome()));
+        }
+        if (householdData.getMonthlyIncomeRange() != null) {
+            group.addIdentifier().setSystem(FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL)
+                    .setValue(householdData.getMonthlyIncomeRange());
         }
         if (householdData.getShasthyaShebikaId() != null) {
             group.addIdentifier().setSystem(FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL)

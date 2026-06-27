@@ -144,9 +144,15 @@ public class RegistrationServiceImpl implements RegistrationService {
         Patient patient = createPatient(request, member,bundle);
         Encounter encounter = new Encounter();
         encounter.setStatus(Encounter.EncounterStatus.FINISHED);
-        encounter.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(PatientStatusConstants.ENROLLMENT)));
+        List<Identifier> encounterIdentifiers = new ArrayList<>();
+        encounterIdentifiers.add(new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(PatientStatusConstants.ENROLLMENT));
+        if (Objects.nonNull(request.getBioData()) && Objects.nonNull(request.getBioData().getSubVillage())
+                && Objects.nonNull(request.getBioData().getSubVillage().getId())) {
+            encounterIdentifiers.add(new Identifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)
+                    .setValue(String.valueOf(request.getBioData().getSubVillage().getId())));
+        }
+        encounter.setIdentifier(encounterIdentifiers);
         encounter.setPeriod(new Period().setStartElement(new DateTimeType(request.getProvenance().getModifiedDate())));
-        encounter.setStatus(Encounter.EncounterStatus.FINISHED);
         encounter.setServiceProvider(new Reference(
                 StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                         request.getProvenance().getOrganizationId())));
@@ -463,10 +469,14 @@ public class RegistrationServiceImpl implements RegistrationService {
      */
     private void linkPatientAndRelatedPersonToEncounter(Encounter encounter, EnrollmentRequestDTO request) {
         encounter.setSubject(new Reference(request.getPatientId()));
-        Encounter.EncounterParticipantComponent
-                participantComponent = new Encounter.EncounterParticipantComponent();
+        Encounter.EncounterParticipantComponent participantComponent = new Encounter.EncounterParticipantComponent();
         participantComponent.setIndividual(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, request.getMemberId())));
         encounter.addParticipant(participantComponent);
+        if (Objects.nonNull(request.getProvenance()) && Objects.nonNull(request.getProvenance().getUserId())) {
+            Encounter.EncounterParticipantComponent practitionerComponent = new Encounter.EncounterParticipantComponent();
+            practitionerComponent.setIndividual(new Reference(String.format(FhirConstants.PRACTITIONER_ID, request.getProvenance().getUserId())));
+            encounter.addParticipant(practitionerComponent);
+        }
     }
 
     /**
@@ -824,6 +834,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         response.setPatientDiagnosisStatus(request.getPatientDiagnosisStatus());
         response.setPatientHealthHistory(request.getPatientHealthHistory());
         response.setBmi(request.getBioMetrics().getBmi());
+        response.setPatientUniqueId(request.getPatientUniqueId());
         return response;
     }
 

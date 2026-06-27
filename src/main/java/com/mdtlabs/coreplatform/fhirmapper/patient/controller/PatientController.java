@@ -15,12 +15,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpListDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
@@ -114,6 +116,18 @@ public class PatientController {
     @PostMapping("/list")
     public Map<String, Object> getPatient(@RequestBody PatientRequestDTO patientRequestDTO) {
         return patientService.getPatientList(patientRequestDTO);
+    }
+
+    /**
+     * Retrieves RelatedPerson resources for the given union ids.
+     *
+     * @param patientRequestDTO request containing unionId list, skip, and limit
+     * @return paginated household members mapped from RelatedPerson
+     */
+    @PostMapping("/followup-list")
+    public ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(
+            @RequestBody PatientRequestDTO patientRequestDTO) {
+        return patientService.getFollowUpListByUnionIds(patientRequestDTO);
     }
 
     /**

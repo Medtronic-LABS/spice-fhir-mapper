@@ -1196,7 +1196,9 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     private Map<String, String> getDateFilter(DashboardDetailsRequestDTO requestDTO) {
         Map<String, String> dateFilter = new HashMap<>();
-        String userTimezone = UserContextHolder.getUserDto().getTimezone().getOffset();
+        String userTimezone =
+                Objects.isNull(UserContextHolder.getUserDto().getTimezone()) ? Constants.BD_TIMEZONE_OFFSET
+                        : UserContextHolder.getUserDto().getTimezone().getOffset();
         if (!Objects.isNull(requestDTO.getSortField())) {
             if (Constants.TODAY.equals(requestDTO.getSortField())) {
                 dateFilter.put(Constants.START_DATE, DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.FALSE));

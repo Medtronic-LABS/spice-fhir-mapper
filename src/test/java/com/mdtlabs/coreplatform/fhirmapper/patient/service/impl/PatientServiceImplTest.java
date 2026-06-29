@@ -1461,14 +1461,18 @@ class PatientServiceImplTest {
     void updatePatient(){
         // given
         EnrollmentRequestDTO enrollmentRequestDTO = TestDataProvider.getEnrollmentRequestDTO();
-        Bundle bundle = new Bundle();
-        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
-        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
-        bundleEntryComponent.setResource(TestDataProvider.getPatient());
-        entry.add(bundleEntryComponent);
-        bundle.setEntry(entry);
-        // when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        enrollmentRequestDTO.setPatientReference("patient-ref");
+        Bundle patientBundle = new Bundle();
+        Bundle.BundleEntryComponent patientEntry = new Bundle.BundleEntryComponent();
+        patientEntry.setResource(TestDataProvider.getPatient());
+        patientBundle.setEntry(new ArrayList<>(List.of(patientEntry)));
+
+        Bundle relatedPersonBundle = new Bundle();
+        Bundle.BundleEntryComponent relatedPersonEntry = new Bundle.BundleEntryComponent();
+        relatedPersonEntry.setResource(TestDataProvider.getRelatedPerson());
+        relatedPersonBundle.setEntry(new ArrayList<>(List.of(relatedPersonEntry)));
+        // when — call order: patient lookup, coverage lookup (updateCoverage), relatedPerson lookup
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(patientBundle, new Bundle(), relatedPersonBundle);
         // then
         EnrollmentResponseDTO enrollmentResponseDto = patientService.updatePatient(enrollmentRequestDTO);
         Assertions.assertNotNull(enrollmentResponseDto);
@@ -1479,9 +1483,8 @@ class PatientServiceImplTest {
         EnrollmentRequestDTO enrollmentRequestDTO = TestDataProvider.getEnrollmentRequestDTO();
         enrollmentRequestDTO.setPatientReference(null);
 
-        EnrollmentResponseDTO response = patientService.updatePatient(enrollmentRequestDTO);
-
-        Assertions.assertNotNull(response);
+        Assertions.assertThrows(DataNotFoundException.class,
+                () -> patientService.updatePatient(enrollmentRequestDTO));
         verify(restApiUtil, never()).postBatchRequest(anyString(), any());
     }
 

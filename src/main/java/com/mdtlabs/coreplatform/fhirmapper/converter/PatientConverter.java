@@ -247,11 +247,13 @@ public class PatientConverter {
         applyRelatedPersonDefaults(patient, relatedPerson);
         patient.setActive(true);
         setBioMetricAndEnrollmentDetails(patient, request, relatedPerson);
-        patient.setLink(List.of(
-                new Patient.PatientLinkComponent().setOther(
-                        new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                                Constants.FORWARD_SLASH,
-                                request.getMemberReference())))));
+        if (Objects.nonNull(request.getMemberReference()) && !request.getMemberReference().isBlank()) {
+            patient.setLink(List.of(
+                    new Patient.PatientLinkComponent().setOther(
+                            new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                                    Constants.FORWARD_SLASH,
+                                    request.getMemberReference())))));
+        }
         patient.setManagingOrganization(
                 new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
                         Constants.FORWARD_SLASH,

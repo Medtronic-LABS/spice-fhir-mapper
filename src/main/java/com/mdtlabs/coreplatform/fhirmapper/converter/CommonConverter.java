@@ -993,7 +993,7 @@ public class CommonConverter {
     public HumanName createHumanName(String firstName, String middleName, String lastName, String initial) {
         HumanName name = new HumanName();
         if (Objects.nonNull(lastName)) {
-            name.setText(StringUtil.concatString(firstName, lastName));
+            name.setText(StringUtil.concatString(firstName, Constants.EMPTY_SPACE, lastName));
         } else {
             name.setText(firstName);
         }

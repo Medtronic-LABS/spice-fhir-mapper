@@ -1783,31 +1783,35 @@ public class PatientServiceImpl implements PatientService {
             bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE,
                     enrollmentRequestDto.getPatientReference()));
         }
-        if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
-            Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
-            patientConverter.mapPatient(patient, null, enrollmentRequestDto,Constants.PATIENT_UPDATION_TYPE);
-            updateCoverage(patient, enrollmentRequestDto, transcationBundle);
-            fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
-                            patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
-                    Bundle.HTTPVerb.PUT, patient, transcationBundle, enrollmentRequestDto.getProvenance()
-            );
-            if (patient.getIdentifier().stream().anyMatch(patientIdentifier -> Objects.equals(patientIdentifier.getValue(),
-                    Constants.ENROLLED))) {
-                bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID,
-                        fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference())));
-                RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
-                patientConverter.mapRelatedPerson(relatedPerson, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
-                fhirUtils.setBundle(
-                        StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH,
-                                relatedPerson.getIdPart()),
-                        StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
-                        Bundle.HTTPVerb.PUT, relatedPerson, transcationBundle, enrollmentRequestDto.getProvenance()
-                );
-            }
-            ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                    restApiUtil.constructRequestEntity(transcationBundle));
-            patientConverter.convertToEnrollmentResponseDTO(patient, enrollmentResponseDTO);
+        if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            throw new DataNotFoundException(1007);
         }
+        Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
+        patientConverter.mapPatient(patient, null, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
+        updateCoverage(patient, enrollmentRequestDto, transcationBundle);
+        fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
+                        patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
+                Bundle.HTTPVerb.PUT, patient, transcationBundle, enrollmentRequestDto.getProvenance()
+        );
+        if (patient.getIdentifier().stream().anyMatch(patientIdentifier -> Objects.equals(patientIdentifier.getValue(),
+                Constants.ENROLLED))) {
+            bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID,
+                    fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference())));
+            if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+                throw new DataNotFoundException(1007);
+            }
+            RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
+            patientConverter.mapRelatedPerson(relatedPerson, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
+            fhirUtils.setBundle(
+                    StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH,
+                            relatedPerson.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart()),
+                    Bundle.HTTPVerb.PUT, relatedPerson, transcationBundle, enrollmentRequestDto.getProvenance()
+            );
+        }
+        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
+                restApiUtil.constructRequestEntity(transcationBundle));
+        patientConverter.convertToEnrollmentResponseDTO(patient, enrollmentResponseDTO);
         return enrollmentResponseDTO;
     }
 

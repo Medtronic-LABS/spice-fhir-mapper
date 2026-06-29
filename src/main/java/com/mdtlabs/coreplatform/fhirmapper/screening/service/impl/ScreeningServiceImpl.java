@@ -1247,6 +1247,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         AtomicLong dispensed = new AtomicLong();
         AtomicLong lifestyleCount = new AtomicLong();
         AtomicLong notesCount = new AtomicLong();
+        AtomicLong medicalReviewCount = new AtomicLong();
 
         if (!putBundle.getEntry().isEmpty()) {
             Map<ResourceType, List<Resource>> resources = putBundle.getEntry().stream()
@@ -1320,6 +1321,9 @@ public class ScreeningServiceImpl implements ScreeningService {
                     } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
                             PatientStatusConstants.ENROLLMENT.equals(identifier.getValue())) {
                         enrolled.addAndGet(1);
+                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
+                            Constants.MEDICAL_REVIEW.equals(identifier.getValue())) {
+                        medicalReviewCount.addAndGet(1);
                     }
                 });
             });
@@ -1333,6 +1337,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         dashboardDetails.setInvestigated(investigated);
         dashboardDetails.setNutritionistLifestyleCount(lifestyleCount.get());
         dashboardDetails.setPsychologicalNotesCount(notesCount.get());
+        dashboardDetails.setMedicalReview(medicalReviewCount.get());
         return dashboardDetails;
     }
 }

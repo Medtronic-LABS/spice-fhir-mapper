@@ -159,6 +159,8 @@ public class RegistrationServiceImpl implements RegistrationService {
         linkPatientToRelatedPerson(member, request);
         linkPatientAndRelatedPersonToEncounter(encounter, request);
         if (Objects.nonNull(request.getBioMetrics()) && Objects.nonNull(request.getBioMetrics().getIsPregnant())) {
+            fhirAssessmentMapper.setPregnancyStatus(request.getBioMetrics().getIsPregnant(), patient);
+            fhirAssessmentMapper.setPregnancyStatus(request.getBioMetrics().getIsPregnant(), member);
             PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
             pregnancyDetailsDTO.setProvenance(request.getProvenance());
             pregnancyDetailsDTO.setIsPregnant(request.getBioMetrics().getIsPregnant());

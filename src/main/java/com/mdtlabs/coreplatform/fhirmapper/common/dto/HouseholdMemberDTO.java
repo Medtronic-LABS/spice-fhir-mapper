@@ -139,5 +139,9 @@ public class HouseholdMemberDTO {
     private List<AssessmentDTO> assessments;
 
     private String qrCode;
+
+    private Boolean isPregnant;
+
+    private String houseNumber;
 }
 

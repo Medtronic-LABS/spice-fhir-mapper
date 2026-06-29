@@ -853,6 +853,8 @@ public class FhirMapper {
             member.setHouseholdReferenceId(value);
         } else if (system.equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
             member.setHouseholdId(value);
+        } else if (system.equals(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL)) {
+            member.setHouseNumber(value);
         } else if (system.equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
             member.setMotherPatientId(value);
         } else if (system.equals(FhirIdentifierConstants.DECEASED_REASON_URL)) {
@@ -935,6 +937,9 @@ public class FhirMapper {
                 && extension.getValue() instanceof Reference guardianRef && guardianRef.getReference() != null) {
             String ref = guardianRef.getReference();
             member.setGuardianFhirId(ref.contains("/") ? ref.substring(ref.lastIndexOf('/') + 1) : ref);
+        } else if (extension.getUrl().equals(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL)
+                && extension.getValue() instanceof StringType pregnantValue) {
+            member.setIsPregnant(convertPregnancyType(pregnantValue.getValue()));
         }
     }
 

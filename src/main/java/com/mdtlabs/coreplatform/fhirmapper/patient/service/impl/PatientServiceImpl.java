@@ -716,7 +716,11 @@ public class PatientServiceImpl implements PatientService {
         patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
         patientDetailsDTO.setId(patientDTO.getId());
         patientDetailsDTO.setMemberId(householdMemberDTO.getId());
-        patientDetailsDTO.setIsPregnant(patientDTO.getIsPregnant());
+        Boolean isPregnant = patientDTO.getIsPregnant();
+        if (isPregnant == null) {
+            isPregnant = householdMemberDTO.getIsPregnant();
+        }
+        patientDetailsDTO.setIsPregnant(isPregnant);
         patientDetailsDTO.setIdentityType(patientDTO.getIdentityType());
         patientDetailsDTO.setIdentityValue(patientDTO.getIdentityValue());
         patientDetailsDTO.setEnrollmentAt(patientDTO.getEnrollmentAt());
@@ -752,7 +756,10 @@ public class PatientServiceImpl implements PatientService {
             HouseholdDTO householdDTO =
                     householdService.getHouseholdList(householdRequestDTO).stream().findFirst().orElse(null);
             patientDetailsDTO.setHouseHoldId(householdMemberDTO.getHouseholdId());
-            patientDetailsDTO.setHouseHoldNumber(householdDTO.getHouseholdNo());
+            patientDetailsDTO.setHouseHoldNumber(Objects.nonNull(householdDTO) ? householdDTO.getHouseholdNo() : null);
+        }
+        if (patientDetailsDTO.getHouseHoldNumber() == null) {
+            patientDetailsDTO.setHouseHoldNumber(householdMemberDTO.getHouseNumber());
         }
         patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
                 patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));

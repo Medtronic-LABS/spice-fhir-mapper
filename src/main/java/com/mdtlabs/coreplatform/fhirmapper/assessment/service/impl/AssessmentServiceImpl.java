@@ -114,6 +114,7 @@ import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPr
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareSectionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 
@@ -206,6 +207,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         } else {
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
             fhirUtils.initiateCodesMap();
+            normalizeEyeCareAssessmentDetails(assessmentDTO);
             
             if (Boolean.TRUE.equals(assessmentDTO.getEncounter().isReferred())) {
                 patientService.setPatientReferenceInEncounterDetails(assessmentDTO.getEncounter(), bundle);
@@ -285,6 +287,11 @@ public class AssessmentServiceImpl implements AssessmentService {
                 && !assessmentDTO.getAssessmentDetails().getCataract().getGeneralInformation().isEmpty()) {
             generalInformation = normalizeCataractGeneralInformation(
                     assessmentDTO.getAssessmentDetails().getCataract().getGeneralInformation());
+        } else if (Constants.EYE_CARE.equals(assessmentType)
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getEyeCareSection())
+                && Objects.nonNull(assessmentDTO.getAssessmentDetails().getEyeCareSection().getGeneralInformation())
+                && !assessmentDTO.getAssessmentDetails().getEyeCareSection().getGeneralInformation().isEmpty()) {
+            generalInformation = assessmentDTO.getAssessmentDetails().getEyeCareSection().getGeneralInformation();
         }
         if (Objects.nonNull(generalInformation) && !generalInformation.isEmpty()) {
             fhirAssessmentMapper.applyGeneralInformationExtension(bundle, encounterId, generalInformation);
@@ -1260,7 +1267,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 }
                 break;
             case Constants.EYE_CARE:
-                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getEyeCare())) {
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails())
+                        && hasEyeCarePayload(assessmentDTO.getAssessmentDetails().getEyeCare())) {
                     createEyeCareAssessment(assessmentDTO, bundle);
                     createSummary(assessmentDTO, bundle);
                     assessmentDTO.setReferralTicketType(Constants.EYE_CARE);
@@ -2354,7 +2362,29 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
     }
 
-    private boolean hasNcdNestedEyeCarePayload(EyeCareDTO eyeCare) {
+    private void normalizeEyeCareAssessmentDetails(AssessmentDTO assessmentDTO) {
+        if (Objects.isNull(assessmentDTO) || Objects.isNull(assessmentDTO.getAssessmentDetails())) {
+            return;
+        }
+        AssessmentDetailsDTO details = assessmentDTO.getAssessmentDetails();
+        EyeCareSectionDTO eyeCareSection = details.getEyeCareSection();
+        if (Objects.isNull(eyeCareSection)) {
+            return;
+        }
+        if (Objects.isNull(details.getEyeCare()) && Objects.nonNull(eyeCareSection.getEyeCare())) {
+            details.setEyeCare(eyeCareSection.getEyeCare());
+        }
+        if ((Objects.isNull(details.getGeneralInformation()) || details.getGeneralInformation().isEmpty())
+                && Objects.nonNull(eyeCareSection.getGeneralInformation())
+                && !eyeCareSection.getGeneralInformation().isEmpty()) {
+            details.setGeneralInformation(eyeCareSection.getGeneralInformation());
+        }
+    }
+
+    private boolean hasEyeCarePayload(EyeCareDTO eyeCare) {
+        if (Objects.isNull(eyeCare)) {
+            return false;
+        }
         if (StringUtils.isNotBlank(eyeCare.getReferPlace())) {
             return true;
         }
@@ -2364,6 +2394,10 @@ public class AssessmentServiceImpl implements AssessmentService {
         return StringUtils.isNotBlank(eyeCare.getTypeOfFrame()) || StringUtils.isNotBlank(eyeCare.getTypeOfGlass())
                 || StringUtils.isNotBlank(eyeCare.getHaveTheGlassesBeenSold())
                 || StringUtils.isNotBlank(eyeCare.getFirstTimeUser()) || StringUtils.isNotBlank(eyeCare.getGlassPower());
+    }
+
+    private boolean hasNcdNestedEyeCarePayload(EyeCareDTO eyeCare) {
+        return hasEyeCarePayload(eyeCare);
     }
 
     /**

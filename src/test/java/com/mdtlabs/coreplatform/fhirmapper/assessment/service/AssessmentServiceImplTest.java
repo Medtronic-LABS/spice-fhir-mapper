@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
@@ -88,6 +89,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareSectionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -1085,6 +1087,87 @@ public class AssessmentServiceImplTest {
         Assertions.assertNotNull(result);
         verify(fhirAssessmentMapper, times(1)).createEyeCareObservation(any(), any(), any(), any(), any());
         verify(fhirAssessmentMapper, never()).createEyeCareDeviceRequest(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithEyeCare_shouldMapMobileEyeCareSectionPayload() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.EYE_CARE);
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setEyeTestOutcomes(List.of("presbyopia"));
+        eyeCareDTO.setTypeOfFrame("Metal");
+        eyeCareDTO.setHaveTheGlassesBeenSold(Constants.YES);
+        eyeCareDTO.setFirstTimeUser(Constants.YES);
+        eyeCareDTO.setGlassPower("+1.50");
+        eyeCareDTO.setTypeOfGlass("biFocal");
+        EyeCareSectionDTO eyeCareSection = new EyeCareSectionDTO();
+        eyeCareSection.setEyeCare(eyeCareDTO);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setEyeCareSection(eyeCareSection);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        ArgumentCaptor<EyeCareDTO> eyeCareCaptor = ArgumentCaptor.forClass(EyeCareDTO.class);
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper).createEyeCareObservation(any(), any(),
+                eq(Constants.EYE_CARE_VITALS), eyeCareCaptor.capture(), nullable(String.class));
+        EyeCareDTO mapped = eyeCareCaptor.getValue();
+        Assertions.assertEquals(List.of("presbyopia"), mapped.getEyeTestOutcomes());
+        Assertions.assertEquals("Metal", mapped.getTypeOfFrame());
+        Assertions.assertEquals(Constants.YES, mapped.getHaveTheGlassesBeenSold());
+        Assertions.assertEquals(Constants.YES, mapped.getFirstTimeUser());
+        Assertions.assertEquals("+1.50", mapped.getGlassPower());
+        Assertions.assertEquals("biFocal", mapped.getTypeOfGlass());
+        verify(fhirAssessmentMapper, times(1)).createEyeCareDeviceRequest(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithEyeCare_shouldStoreReferPlaceFromMobileEyeCareSection() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.EYE_CARE);
+        EyeCareDTO eyeCareDTO = new EyeCareDTO();
+        eyeCareDTO.setReferPlace("PSP Camp");
+        EyeCareSectionDTO eyeCareSection = new EyeCareSectionDTO();
+        eyeCareSection.setEyeCare(eyeCareDTO);
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setEyeCareSection(eyeCareSection);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        ArgumentCaptor<EyeCareDTO> eyeCareCaptor = ArgumentCaptor.forClass(EyeCareDTO.class);
+        assessmentService.createAssessment(assessmentDTO);
+
+        verify(fhirAssessmentMapper).createEyeCareObservation(any(), any(),
+                eq(Constants.EYE_CARE_VITALS), eyeCareCaptor.capture(), nullable(String.class));
+        Assertions.assertEquals("PSP Camp", eyeCareCaptor.getValue().getReferPlace());
+    }
+
+    @Test
+    void assessmentDetails_shouldDeserializeMobileEyeCareSectionJson() throws Exception {
+        String json = """
+                {
+                  "eye_care": {
+                    "generalInformation": {"camp": "village"},
+                    "eyeCare": {
+                      "typeOfFrame": "Metal",
+                      "haveTheGlassesBeenSold": "Yes",
+                      "firstTimeUser": "Yes",
+                      "glassPower": "+1.00",
+                      "typeOfGlass": "biFocal",
+                      "eyeTestOutcomes": ["presbyopia"],
+                      "referPlace": "PSP Camp"
+                    }
+                  }
+                }
+                """;
+        AssessmentDetailsDTO details = new ObjectMapper().readValue(json, AssessmentDetailsDTO.class);
+        Assertions.assertNotNull(details.getEyeCareSection());
+        Assertions.assertNotNull(details.getEyeCareSection().getEyeCare());
+        Assertions.assertEquals("Metal", details.getEyeCareSection().getEyeCare().getTypeOfFrame());
+        Assertions.assertEquals("PSP Camp", details.getEyeCareSection().getEyeCare().getReferPlace());
     }
 
     private void stubCommonCommunityAssessmentMocks() {

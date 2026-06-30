@@ -652,7 +652,7 @@ class PatientServiceImplTest {
         Map<String, Object> response = patientService.searchPatient(alphabeticRequest);
 
         Assertions.assertNotNull(response);
-        Assertions.assertEquals(2, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
         Assertions.assertNotNull(response.get(Constants.PATIENT_LIST));
 
         PatientRequestDTO numericRequest = buildSearchPatientRequest(TestConstants.ONE_TWO_THREE_FOUR, List.of("1"));
@@ -670,7 +670,7 @@ class PatientServiceImplTest {
         response = patientService.searchPatient(numericRequest);
 
         Assertions.assertNotNull(response);
-        Assertions.assertEquals(2, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
     }
 
     @Test
@@ -692,8 +692,8 @@ class PatientServiceImplTest {
 
         Map<String, Object> response = patientService.searchPatient(request);
 
-        Assertions.assertEquals(2, response.get(Constants.TOTAL_COUNT));
-        verify(restApiUtil, times(2)).getBatchRequest(argThat(url ->
+        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
+        verify(restApiUtil, times(0)).getBatchRequest(argThat(url ->
                 url.contains("_count=99999") && url.contains("name:contains=John")));
     }
 
@@ -706,7 +706,7 @@ class PatientServiceImplTest {
         Map<String, Object> response = patientService.searchPatient(request);
 
         Assertions.assertNotNull(response);
-        Assertions.assertFalse(response.containsKey(Constants.TOTAL_COUNT));
+        Assertions.assertTrue(response.containsKey(Constants.TOTAL_COUNT));
         verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.contains("_count=99999")));
     }
 
@@ -726,7 +726,7 @@ class PatientServiceImplTest {
 
         Map<String, Object> response = patientService.searchPatient(request);
 
-        Assertions.assertEquals(1, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
     }
 
     private PatientRequestDTO buildSearchPatientRequest(String searchText, List<String> villageIds) {

@@ -579,7 +579,7 @@ public class PatientConverter {
             enrollmentResponseDTO.setName(patient.getName().getFirst().getText());
         }
         enrollmentResponseDTO.setIsActive(patient.getActive());
-        if (Objects.nonNull(patient.getId())) {
+        if (Objects.nonNull(patient.getIdPart())) {
             enrollmentResponseDTO.setId(patient.getIdPart());
         }
         if (Objects.nonNull(patient.getGender())) {
@@ -596,9 +596,12 @@ public class PatientConverter {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
                     enrollmentResponseDTO.setPatientStatus(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
-                    enrollmentResponseDTO.setIdentityType(Constants.NATIONAL_ID);
                     enrollmentResponseDTO.setIdentityValue(identifier.getValue());
                     enrollmentResponseDTO.setNationalId(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
+                    enrollmentResponseDTO.setIdentityType(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
+                    enrollmentResponseDTO.setPatientId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
                     enrollmentResponseDTO.setProgramId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {

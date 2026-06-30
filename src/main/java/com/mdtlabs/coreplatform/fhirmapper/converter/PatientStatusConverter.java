@@ -60,6 +60,7 @@ public class PatientStatusConverter {
                 condition.setCode(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis()));
             }
             condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.DIABETES);
+            condition.setIdentifier(condition.getIdentifier().stream().distinct().toList());
         }
         return condition;
     }
@@ -82,6 +83,7 @@ public class PatientStatusConverter {
             condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.HYPERTENSION);
             condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
             condition.setCode(fhirUtils.setCodes(Constants.HYPERTENSION.toLowerCase()));
+            condition.setIdentifier(condition.getIdentifier().stream().distinct().toList());
         }
         return condition;
     }

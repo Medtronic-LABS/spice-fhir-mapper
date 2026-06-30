@@ -680,8 +680,11 @@ public class SearchPersonDetailsConverter {
                 if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)) {
                     patientDTO.setPatientStatus(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
-                    patientDTO.setIdentityType(Constants.NATIONAL_ID);
                     patientDTO.setIdentityValue(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
+                    patientDTO.setIdentityType(identifier.getValue());
+                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
+                    patientDTO.setPatientId(identifier.getValue());
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)) {
                     patientDTO.setIsReferred(Constants.YES.equals(identifier.getValue()));
                 } else if (identifier.getSystem().equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)) {
@@ -709,7 +712,7 @@ public class SearchPersonDetailsConverter {
             patientDTO.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
         }
         if (Objects.nonNull(relatedPerson.getPatient())) {
-            patientDTO.setPatientId(fhirUtils.getIdFromReference(relatedPerson.getPatient().getReference()));
+            patientDTO.setPatientReference(fhirUtils.getIdFromReference(relatedPerson.getPatient().getReference()));
         }
         return patientDTO;
     }

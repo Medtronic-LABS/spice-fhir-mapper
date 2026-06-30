@@ -69,6 +69,7 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.codesystems.SearchComparator;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -264,19 +265,14 @@ public class PatientServiceImpl implements PatientService {
         String url = buildBasePatientUrl(patientRequestDTO, villageIdentifiers);
         List<String> excludedServiceRequestList = new ArrayList<>();
         String filterUrl = constructUrlWithFilter(patientRequestDTO);
-        if (Constants.ZERO == patientRequestDTO.getSkip()) {
-            responseMap.put(Constants.TOTAL_COUNT, getPatientCount(patientRequestDTO, excludedServiceRequestList, filterUrl, villageIdentifiers));
-        }
         if (Objects.isNull(patientRequestDTO.getFilter()) && Objects.isNull(patientRequestDTO.getPatientFilter())) {
             String pregnancyUrl = String.format(Constants.PREGNANT_PATIENT_LIST_PARAMS, patientRequestDTO.getLimit(),
                     patientRequestDTO.getSkip());
             pregnancyUrl = StringUtil.concatString(pregnancyUrl, String.format(Constants.PATIENT_IDENTIFIER,
                     String.join(Constants.COMMA, villageIdentifiers)), Constants.PATIENT_ACTIVE_STATUS);
             List<PatientDTO> pregnantPatientList = getPregnantPatients(pregnancyUrl);
-            Integer pregnantCount = getPregnantPatientCount(villageIdentifiers);
-            if (Constants.ZERO == patientRequestDTO.getSkip()) {
-                responseMap.put(Constants.TOTAL_COUNT, (Integer)responseMap.get(Constants.TOTAL_COUNT) + pregnantCount);
-            }
+            Integer pregnantCount = getPregnantCount(patientRequestDTO, villageIdentifiers, pregnantPatientList,
+                    responseMap, excludedServiceRequestList, filterUrl);
             if (pregnantPatientList.size() > Constants.ZERO) {
                 responseMap.put(Constants.PATIENT_LIST, pregnantPatientList);
                 responseMap.put(Constants.REFERENCE_PATIENT_ID, null);
@@ -304,9 +300,29 @@ public class PatientServiceImpl implements PatientService {
                     return fhirMapper.toPatient(patient, patientDTO);
                 })
                 .toList();
+        if (Constants.ZERO == patientRequestDTO.getSkip() && patientList.size() > 14) {
+            responseMap.put(Constants.TOTAL_COUNT, getPatientCount(patientRequestDTO, excludedServiceRequestList,
+                    filterUrl, villageIdentifiers));
+        } else {
+            responseMap.put(Constants.TOTAL_COUNT, patientList.size());
+        }
         responseMap.put(Constants.PATIENT_LIST, patientList);
         responseMap.put(Constants.REFERENCE_PATIENT_ID, patientList.isEmpty() ? null : patientList.getLast().getId());
         return responseMap;
+    }
+
+    @NotNull
+    private Integer getPregnantCount(PatientRequestDTO patientRequestDTO, List<String> villageIdentifiers,
+            List<PatientDTO> pregnantPatientList, Map<String, Object> responseMap,
+            List<String> excludedServiceRequestList, String filterUrl) {
+        Integer pregnantCount = getPregnantPatientCount(villageIdentifiers);
+        if (Constants.ZERO == patientRequestDTO.getSkip() && pregnantPatientList.size() > 14) {
+            responseMap.put(Constants.TOTAL_COUNT,
+                    getPatientCount(patientRequestDTO, excludedServiceRequestList, filterUrl, villageIdentifiers) + pregnantCount);
+        } else {
+            responseMap.put(Constants.TOTAL_COUNT, pregnantPatientList.size() + pregnantCount);
+        }
+        return pregnantCount;
     }
 
     private List<String> buildVillageIdentifiers(PatientRequestDTO request) {
@@ -1309,16 +1325,15 @@ public class PatientServiceImpl implements PatientService {
      * @return true if the related person matches the duplicate nudge criteria, otherwise false
      */
     private boolean isMatchingDuplicate(RelatedPerson relatedPerson, String fullName, String phoneNumber, String nationalId) {
-        if (!Boolean.TRUE.equals(relatedPerson.getActive())) {
+        if (!relatedPerson.getActive()) {
             return false;
         }
         if (isNonRegisteredRelatedPerson(relatedPerson)) {
             return false;
         }
         String relatedPersonName = extractRelatedPersonName(relatedPerson);
-        if (!StringUtils.equalsIgnoreCase(StringUtils.normalizeSpace(relatedPersonName), StringUtils.normalizeSpace(fullName))) {
-            return false;
-        }
+        boolean nameMatch = StringUtils.equalsIgnoreCase(StringUtils.normalizeSpace(relatedPersonName),
+                StringUtils.normalizeSpace(fullName));
         boolean phoneMatch = StringUtils.isNotBlank(phoneNumber) && relatedPerson.getTelecom().stream()
                 .filter(telecom -> Objects.nonNull(telecom.getValue()))
                 .anyMatch(telecom -> StringUtils.equals(StringUtils.trim(telecom.getValue()), phoneNumber));
@@ -1326,7 +1341,7 @@ public class PatientServiceImpl implements PatientService {
                 .filter(identifier -> Objects.nonNull(identifier.getSystem()) && Objects.nonNull(identifier.getValue()))
                 .anyMatch(identifier -> isNationalIdSystem(identifier.getSystem())
                         && StringUtils.equals(StringUtils.trim(identifier.getValue()), nationalId));
-        return phoneMatch || nationalIdMatch;
+        return (nameMatch && phoneMatch) || nationalIdMatch;
     }
 
     /**
@@ -1498,10 +1513,6 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         Map<String, Object> responseMap = new HashMap<>();
-        if (Constants.ZERO == patientRequestDTO.getSkip()) {
-            responseMap.put(Constants.TOTAL_COUNT, getRelatedPersonCount(patientRequestDTO, filterUrl));
-        }
-
         List<PatientDTO> patient = new ArrayList<>();
         groupValue.getEntry().forEach(entry -> {
             PatientDTO patientDTO = new PatientDTO();
@@ -1515,6 +1526,11 @@ public class PatientServiceImpl implements PatientService {
                 filteredPatient.add(myPatient);
             }
         });
+        if (Constants.ZERO == patientRequestDTO.getSkip() && filteredPatient.size() > 14) {
+            responseMap.put(Constants.TOTAL_COUNT, getRelatedPersonCount(patientRequestDTO, filterUrl));
+        } else {
+            responseMap.put(Constants.TOTAL_COUNT, filteredPatient.size());
+        }
         responseMap.put(Constants.PATIENT_LIST, filteredPatient);
         responseMap.put(Constants.REFERENCE_PATIENT_ID, filteredPatient.isEmpty() ? null : filteredPatient.getLast().getMemberId());
         return responseMap;

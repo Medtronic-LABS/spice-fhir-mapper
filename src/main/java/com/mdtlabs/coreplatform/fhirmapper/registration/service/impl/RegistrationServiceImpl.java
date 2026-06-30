@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.service.impl;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +31,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.ErrorConstants;
@@ -192,8 +195,13 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, request.getProvenance());
-        createPatientStatusCondition(request, bundle);
-        createPatientHealthHistoryCondition(request, bundle);
+
+        Map<String, Condition> conditionMap = new HashMap<>();
+        if (Boolean.TRUE.equals(request.getIsDuplicateNudge())) {
+            conditionMap = getConditionsForPatient(request.getPatientReference());
+        }
+        createPatientStatusCondition(request, bundle, conditionMap);
+        createPatientHealthHistoryCondition(request, bundle, conditionMap);
         createBioMetricObservations(request, bundle, encounter);
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(
                 fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
@@ -201,6 +209,32 @@ public class RegistrationServiceImpl implements RegistrationService {
         request.setPatientReference(null); // Reset the patient reference to set the patient Id.
         setPatientId(request, responseEntity, response);
         return constructResponse(patient, request, response);
+    }
+
+    /**
+     * Retrieves all condition resources associated with the specified patient and
+     * maps them by identifier value.
+     *
+     * <p>If a condition contains multiple identifiers, each identifier value is
+     * mapped to the same condition resource.</p>
+     *
+     * @param patientId unique patient identifier
+     * @return a map where the key is the condition identifier value and the value
+     *         is the corresponding FHIR condition resource
+     */
+    private Map<String, Condition> getConditionsForPatient(String patientId) {
+        Bundle bundle = restApiUtil.getBatchRequest(
+                String.format(FhirConstants.CONDITION_BY_PATIENT_ID, patientId));
+        if (CollectionUtils.isEmpty(bundle.getEntry())) {
+            return Collections.emptyMap();
+        }
+        return bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Condition.class::isInstance)
+                .map(Condition.class::cast)
+                .flatMap(condition -> condition.getIdentifier().stream()
+                        .map(identifier -> Map.entry(identifier.getValue(), condition)))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (existing, replacement) -> existing));
     }
 
     /**
@@ -299,65 +333,78 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
     }
 
-    private void createPatientHealthHistoryCondition(EnrollmentRequestDTO request, Bundle bundle) {
+    private void createPatientHealthHistoryCondition(EnrollmentRequestDTO request, Bundle bundle,
+            Map<String, Condition> conditionMap) {
         PatientHealthHistoryDTO patientHealthHistoryDTO = request.getPatientHealthHistory();
         if (Objects.nonNull(patientHealthHistoryDTO)) {
             String url;
             if (Objects.nonNull(patientHealthHistoryDTO.getHeartAttack())) {
-                Condition heartAttackCondition = conditionConverter.convertHealthHistoryToCondition(null,
+                Condition heartAttackCondition =
+                        conditionConverter.convertHealthHistoryToCondition(conditionMap.get(MetaCodeConstants.HEART_ATTACK),
                         MetaCodeConstants.HEART_ATTACK, patientHealthHistoryDTO.getHeartAttack(),
                         null, request.getDateOfEnrollment());
                 url = StringUtil.concatString(FhirConstants.CONDITION_IDENTIFIER_URL, Constants.HYPHEN,
                         MetaCodeConstants.HEART_ATTACK);
                 patientStatusConverter.setReference(heartAttackCondition, request.getPatientReference(),
                         null, request.getMemberReference());
-                fhirUtils.setBundle(
-                        StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
-                                url), url, Bundle.HTTPVerb.POST, heartAttackCondition, bundle);
+                setConditionInBundle(bundle, url, heartAttackCondition, request);
             }
 
             if (Objects.nonNull(patientHealthHistoryDTO.getKidneyDisease())) {
-                Condition kidneyDiseaseCondition = conditionConverter.convertHealthHistoryToCondition(null,
+                Condition kidneyDiseaseCondition =
+                        conditionConverter.convertHealthHistoryToCondition(conditionMap.get(MetaCodeConstants.KIDNEY_DISEASE),
                         MetaCodeConstants.KIDNEY_DISEASE, patientHealthHistoryDTO.getKidneyDisease(),
                         null, request.getDateOfEnrollment());
                 patientStatusConverter.setReference(kidneyDiseaseCondition, request.getPatientReference(),
                         null, request.getMemberReference());
                 url = StringUtil.concatString(FhirConstants.CONDITION_IDENTIFIER_URL, Constants.HYPHEN,
                         MetaCodeConstants.KIDNEY_DISEASE);
-                fhirUtils.setBundle(
-                        StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
-                                url), url, Bundle.HTTPVerb.POST, kidneyDiseaseCondition, bundle);
+                setConditionInBundle(bundle, url, kidneyDiseaseCondition, request);
             }
 
             if (Objects.nonNull(patientHealthHistoryDTO.getStroke())) {
-                Condition strokeCondition = conditionConverter.convertHealthHistoryToCondition(null,
+                Condition strokeCondition =
+                        conditionConverter.convertHealthHistoryToCondition(conditionMap.get(MetaCodeConstants.STROKE),
                         MetaCodeConstants.STROKE, patientHealthHistoryDTO.getStroke(),
                         null, request.getDateOfEnrollment());
                 patientStatusConverter.setReference(strokeCondition, request.getPatientReference(),
                         null, request.getMemberReference());
                 url = StringUtil.concatString(FhirConstants.CONDITION_IDENTIFIER_URL, Constants.HYPHEN,
                         MetaCodeConstants.STROKE);
-                fhirUtils.setBundle(
-                        StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
-                                url), url, Bundle.HTTPVerb.POST, strokeCondition, bundle);
+                setConditionInBundle(bundle, url, strokeCondition, request);
             }
 
             if (Objects.nonNull(patientHealthHistoryDTO.getCopd())) {
-                Condition copdCondition = conditionConverter.convertHealthHistoryToCondition(null,
+                Condition copdCondition = conditionConverter.convertHealthHistoryToCondition(conditionMap.get(MetaCodeConstants.COPD),
                         MetaCodeConstants.COPD, patientHealthHistoryDTO.getCopd(),
                         null, request.getDateOfEnrollment());
                 patientStatusConverter.setReference(copdCondition, request.getPatientReference(),
                         null, request.getMemberReference());
                 url = StringUtil.concatString(FhirConstants.CONDITION_IDENTIFIER_URL, Constants.HYPHEN,
                         MetaCodeConstants.COPD);
-                fhirUtils.setBundle(
-                        StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
-                                url), url, Bundle.HTTPVerb.POST, copdCondition, bundle);
+                setConditionInBundle(bundle, url, copdCondition, request);
             }
         }
     }
 
-    private void createPatientStatusCondition(EnrollmentRequestDTO request, Bundle bundle) {
+    private void setConditionInBundle(Bundle bundle, String url, Condition condition, EnrollmentRequestDTO request) {
+        String resourceUrl;
+        String requestUrl;
+        boolean isDuplicateNudge = Boolean.TRUE.equals(request.getIsDuplicateNudge());
+        Bundle.HTTPVerb httpVerb = isDuplicateNudge ? Bundle.HTTPVerb.PUT : Bundle.HTTPVerb.POST;
+        if (isDuplicateNudge) {
+            resourceUrl = StringUtil.concatString(ResourceType.Condition.toString(), Constants.FORWARD_SLASH,
+                    condition.getIdPart());
+            requestUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, condition.getIdPart());
+            fhirUtils.setBundle(resourceUrl, requestUrl, httpVerb, condition, bundle, request.getProvenance());
+        } else {
+            resourceUrl = StringUtil.concatString(ResourceType.Condition.toString(), Constants.FORWARD_SLASH, url);
+            fhirUtils.setBundle(resourceUrl, url, httpVerb, condition, bundle);
+        }
+    }
+
+    private void createPatientStatusCondition(EnrollmentRequestDTO request, Bundle bundle,
+            Map<String, Condition> conditionMap) {
         NcdPatientStatus patientStatus = request.getPatientDiagnosisStatus();
         if (Objects.nonNull(patientStatus)) {
             PatientStatusDTO patientStatusDTO = new PatientStatusDTO();
@@ -376,21 +423,17 @@ public class RegistrationServiceImpl implements RegistrationService {
                 ncdPatientStatus.setHypertensionStatus(Constants.NA);
             }
             patientStatusDTO.setNcdPatientStatus(ncdPatientStatus);
-            Condition diabetesCondition = patientStatusConverter.createDiabetesStatus(patientStatusDTO, null);
-            Condition hypertentionCondition = patientStatusConverter.createHypertensionStatus(patientStatusDTO, null);
+            Condition diabetesCondition = patientStatusConverter.createDiabetesStatus(patientStatusDTO,
+                    conditionMap.get(Constants.DIABETES));
+            Condition hypertentionCondition = patientStatusConverter.createHypertensionStatus(patientStatusDTO,
+                    conditionMap.get(Constants.HYPERTENSION));
             patientStatusConverter.setReference(diabetesCondition, request.getPatientReference(), null,
                     request.getMemberReference());
             patientStatusConverter.setReference(hypertentionCondition, request.getPatientReference(), null,
                     request.getMemberReference());
 
-            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
-                    FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL),
-                    FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, Bundle.HTTPVerb.POST, diabetesCondition,
-                    bundle);
-            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
-                    FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL),
-                    FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL, Bundle.HTTPVerb.POST,
-                    hypertentionCondition, bundle);
+            setConditionInBundle(bundle, FhirConstants.PATIENT_STATUS_DIABETES_IDENTIFIER_URL, diabetesCondition, request);
+            setConditionInBundle(bundle, FhirConstants.PATIENT_STATUS_HYPERTENSION_IDENTIFIER_URL, hypertentionCondition, request);
         }
     }
 
@@ -723,11 +766,14 @@ public class RegistrationServiceImpl implements RegistrationService {
         } else {
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
-        updateVirtualId(request);
+        boolean isDuplicateNudge = Boolean.TRUE.equals(request.getIsDuplicateNudge());
+        if (!isDuplicateNudge) {
+            updateVirtualId(request);
+        }
         Patient patient;
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             patient = (Patient) bundle.getEntry().getFirst().getResource();
-            if(patient.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
+            if(patient.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED)) && !isDuplicateNudge) {
                 throw new Validation(4000);
             }
             patientConverter.mapPatient(patient, member, request, Constants.PATIENT_CREATION_TYPE);
@@ -773,7 +819,9 @@ public class RegistrationServiceImpl implements RegistrationService {
         }
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             RelatedPerson member = (RelatedPerson) bundle.getEntry().getFirst().getResource();
-            validateEnrollmentStatus(member);
+            if (Boolean.FALSE.equals(request.getIsDuplicateNudge())) {
+                validateEnrollmentStatus(member);
+            }
             patientConverter.mapRelatedPerson(member, request, Constants.PATIENT_CREATION_TYPE);
             fhirUtils.setBundle(StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH, member.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, member.getIdPart()),
@@ -862,6 +910,8 @@ public class RegistrationServiceImpl implements RegistrationService {
                             fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.Patient),new ArrayList<>())
                                     .stream().findFirst().orElse(null)
             );
+            response.setId(response.getPatientId());
+            response.setMemberReference(response.getMemberId());
         }
     }
 

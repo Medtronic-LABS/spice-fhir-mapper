@@ -7,9 +7,11 @@ import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,9 +72,23 @@ public class PatientVisitServiceImpl implements PatientVisitService {
                     Constants.FORWARD_SLASH,
                     Constants.FHIR_BASE_URL,
                     uuid);
-            
+
+            String villageId = null;
+            Bundle relatedPersonBundle = restApiUtil.getBatchRequest(
+                    String.format(Constants.GET_MEMBER_ID, patientVisit.getMemberReference()));
+            if (!relatedPersonBundle.getEntry().isEmpty()) {
+                RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
+                if (Objects.nonNull(relatedPerson.getIdentifier())) {
+                    villageId = relatedPerson.getIdentifier().stream()
+                            .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
+                            .findFirst()
+                            .map(Identifier::getValue)
+                            .orElse(null);
+                }
+            }
+
             Encounter encounter = encounterConverter.createEncounter(patientVisit.getPatientReference(), patientVisit.getMemberReference(),
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, patientVisit.getProvenance(), null);
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, patientVisit.getProvenance(), villageId);
             
             fhirUtils.setBundle(id,
                     StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),

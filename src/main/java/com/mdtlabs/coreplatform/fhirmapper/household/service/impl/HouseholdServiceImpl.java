@@ -801,9 +801,10 @@ public class HouseholdServiceImpl implements HouseholdService {
         return restApiUtil.getBatchRequest(url);
     }
 
-    private boolean isProgramOrganizerOrFieldOrganizerRole(String roleName) {
+    private boolean isVillageScopeSkipRole(String roleName) {
         return com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_PROGRAM_ORGANIZER.equals(roleName)
-                || com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_FIELD_ORGANIZER.equals(roleName);
+                || com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_FIELD_ORGANIZER.equals(roleName)
+                || com.mdtlabs.coreplatform.commonservice.common.Constants.ROLE_CHCP.equals(roleName);
     }
 
     /**
@@ -917,7 +918,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         List<HouseholdMemberDTO> householdMemberList = new ArrayList<>();
         Bundle bundle;
         LoggerFactory.getLogger(HouseholdServiceImpl.class).info("roleName  =========: {}", request.getRoleName());
-        if (isProgramOrganizerOrFieldOrganizerRole(request.getRoleName())) {
+        if (isVillageScopeSkipRole(request.getRoleName())) {
             Long spiceUserId = Objects.isNull(request.getUserId()) ? null : request.getUserId();
             bundle = getHouseholdMemberByUserId(spiceUserId, request.getLastSyncTime(),
                     request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());

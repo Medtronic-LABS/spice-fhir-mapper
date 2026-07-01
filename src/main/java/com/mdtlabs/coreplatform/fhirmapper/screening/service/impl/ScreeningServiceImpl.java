@@ -14,11 +14,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseD
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
-import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
-import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
@@ -71,15 +69,9 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 
-import org.hl7.fhir.r4.model.Resource;
-
-import java.util.concurrent.atomic.AtomicLong;
-
 import static java.util.Objects.isNull;
-import static java.util.stream.Collectors.groupingBy;
 
 import java.util.Date;
-import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -1176,15 +1168,29 @@ public class ScreeningServiceImpl implements ScreeningService {
             throw new BadRequestException(1016);
         }
         Map<String, String> dateRange = getDateFilter(requestDTO);
-        String url = String.format(Constants.PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER, Constants.USER_PRACTIONER.concat(requestDTO.getUserId()),
-                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
-        Logger.logInfo("The url to fetch dashboard count is: " + url);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
-        String investigationUrl = String.format(Constants.PROVENANCE_INCLUDES_DIAGNOSTIC_REPORT, Constants.USER_PRACTIONER.concat(requestDTO.getUserId()),
-                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
-        Logger.logInfo("The url to fetch investigation dashboard count is: " + investigationUrl);
-        Bundle putBundle = restApiUtil.getBatchRequest(investigationUrl);
-        return getCountOfPatients(bundle, putBundle);
+        String userRef = Constants.USER_PRACTIONER.concat(requestDTO.getUserId());
+        DashboardDetails dashboardDetails = new DashboardDetails();
+        dashboardDetails.setRegistered(getEncounterTypeCount(userRef, dateRange, PatientStatusConstants.ENROLLMENT));
+        dashboardDetails.setMedicalReview(getEncounterTypeCount(userRef, dateRange, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));
+        return dashboardDetails;
+    }
+
+    /**
+     * <p>
+     *  Method to fetch the count of Encounters of a given type created by a user within a date range,
+     *  without fetching the Encounter resources themselves.
+     * </p>
+     * @param userRef - Practitioner reference of the user.
+     * @param dateRange - Map contains start and end date.
+     * @param encounterType - Encounter type identifier value to count.
+     * @return - Returns the matching Encounter count.
+     */
+    private long getEncounterTypeCount(String userRef, Map<String, String> dateRange, String encounterType) {
+        String url = String.format(Constants.ENCOUNTER_TYPE_COUNT, userRef,
+                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, encounterType);
+        Logger.logInfo("The url to fetch " + encounterType + " count is: " + url);
+        return restApiUtil.getBatchRequest(url).getTotal();
     }
 
     /**
@@ -1228,116 +1234,5 @@ public class ScreeningServiceImpl implements ScreeningService {
             throw new BadRequestException(1015);
         }
         return dateFilter;
-    }
-
-    /**
-     * Get the patient count details from FHIR bundle resource
-     *
-     * @param bundle          The FHIR bundle resource
-     *
-     * @return patient count details entity.
-     */
-    public DashboardDetails getCountOfPatients(Bundle bundle, Bundle putBundle) {
-        DashboardDetails dashboardDetails = new DashboardDetails();
-        AtomicLong screened = new AtomicLong();
-        AtomicLong assessed = new AtomicLong();
-        AtomicLong enrolled = new AtomicLong();
-        AtomicLong referred = new AtomicLong();
-        long investigated = 0L;
-        AtomicLong dispensed = new AtomicLong();
-        AtomicLong lifestyleCount = new AtomicLong();
-        AtomicLong notesCount = new AtomicLong();
-        AtomicLong medicalReviewCount = new AtomicLong();
-
-        if (!putBundle.getEntry().isEmpty()) {
-            Map<ResourceType, List<Resource>> resources = putBundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
-            List<DiagnosticReport> diagnosticReports = resources.getOrDefault(ResourceType.DiagnosticReport, List.of()).stream().map(resource -> (DiagnosticReport) resource).toList();
-            investigated = Long.parseLong(String.valueOf(diagnosticReports.size()));
-            List<Observation> observations = resources.getOrDefault(ResourceType.Observation, List.of()).stream().map(resource -> (Observation) resource).toList();
-            observations.forEach(observation -> {
-                observation.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
-                        lifestyleCount.addAndGet(1);
-                    }
-                });
-            });
-        }
-        if (!bundle.getEntry().isEmpty()) {
-            Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
-            List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
-            List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
-            List<Observation> observations = resources.getOrDefault(ResourceType.Observation, List.of()).stream().map(resource -> (Observation) resource).toList();
-            List<MedicationDispense> medicationDispenses = resources.getOrDefault(ResourceType.MedicationDispense, List.of()).stream().map(resource -> (MedicationDispense) resource).toList();
-            medicationDispenses.forEach(medicationDispense -> {
-                medicationDispense.getIdentifier().forEach(identifier -> {
-                    if(identifier.getSystem().contains(Constants.PRESCRIPTION_FILLED_DAYS) && !identifier.getValue().equals(String.valueOf(Constants.ZERO))) {
-                        dispensed.addAndGet(1);
-                    }
-                });
-            });
-            List<RelatedPerson> uniqueRelatedPersons = relatedPersons.stream()
-                    .collect(Collectors.toMap(
-                            RelatedPerson::getIdPart,
-                            person -> person,
-                            (existing, replacement) -> existing))
-                    .values()
-                    .stream()
-                    .collect(Collectors.toList());
-
-            uniqueRelatedPersons.forEach(relatedPerson -> {
-                relatedPerson.getIdentifier().forEach(identifier -> {
-                    if (identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED) &&
-                            Constants.YES.equalsIgnoreCase(identifier.getValue())) {
-                        referred.addAndGet(1);
-                    }
-                });
-
-            });
-
-            observations.forEach(observation -> {
-                observation.getIdentifier().forEach(identifier -> {
-                        if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.PSYCHOLOGY_ASSESSMENT.equals(identifier.getValue())) {
-                        notesCount.addAndGet(1);
-                    }
-                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
-                        lifestyleCount.addAndGet(1);
-                    }
-                });
-            });
-
-            encounters.forEach(encounter -> {
-                encounter.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            FhirConstants.SCREENING.equals(identifier.getValue())) {
-                        screened.addAndGet(1);
-                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            PatientStatusConstants.ASSESSMENT.equals(identifier.getValue())) {
-                        assessed.addAndGet(1);
-                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            PatientStatusConstants.ENROLLMENT.equals(identifier.getValue())) {
-                        enrolled.addAndGet(1);
-                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.MEDICAL_REVIEW.equals(identifier.getValue())) {
-                        medicalReviewCount.addAndGet(1);
-                    }
-                });
-            });
-
-        }
-        dashboardDetails.setScreened(screened.get());
-        dashboardDetails.setAssessed(assessed.get());
-        dashboardDetails.setRegistered(enrolled.get());
-        dashboardDetails.setReferred(referred.get());
-        dashboardDetails.setDispensed(dispensed.get());
-        dashboardDetails.setInvestigated(investigated);
-        dashboardDetails.setNutritionistLifestyleCount(lifestyleCount.get());
-        dashboardDetails.setPsychologicalNotesCount(notesCount.get());
-        dashboardDetails.setMedicalReview(medicalReviewCount.get());
-        return dashboardDetails;
     }
 }

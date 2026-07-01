@@ -918,26 +918,68 @@ public class FhirMapper {
      * @param extension - FHIR Extension
      */
     private void applyExtensionToMember(HouseholdMemberDTO member, Extension extension) {
-        if (extension.getUrl().equals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL)) {
-            extension.getExtension().forEach(loc -> {
-                if (loc.getUrl().equals(Constants.LATITUDE)) {
-                    member.setLatitude(((DecimalType) loc.getValue()).getValue().doubleValue());
-                }
-                if (loc.getUrl().equals(Constants.LONGITUDE)) {
-                    member.setLongitude(((DecimalType) loc.getValue()).getValue().doubleValue());
-                }
-            });
-        } else if (extension.getUrl().equals(FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL)
-                && extension.getValue() instanceof StringType maritalStatusValue) {
-            member.setMaritalStatus(maritalStatusValue.getValue());
-        } else if (extension.getUrl().equals(FhirIdentifierConstants.DISABILITY_EXTENSION_URL)
-                && extension.getValue() instanceof StringType disabilityValue) {
-            member.setDisability(disabilityValue.getValue());
-        } else if (extension.getUrl().equals(FhirIdentifierConstants.GUARDIAN_EXTENSION_URL)
-                && extension.getValue() instanceof Reference guardianRef && guardianRef.getReference() != null) {
-            String ref = guardianRef.getReference();
-            member.setGuardianFhirId(ref.contains("/") ? ref.substring(ref.lastIndexOf('/') + 1) : ref);
-        } else if (extension.getUrl().equals(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL)
+        if (applyGeolocationExtension(member, extension)) {
+            return;
+        }
+        if (applyMaritalStatusExtension(member, extension)) {
+            return;
+        }
+        if (applyDisabilityExtension(member, extension)) {
+            return;
+        }
+        if (applyGuardianExtension(member, extension)) {
+            return;
+        }
+        applyPregnancyExtension(member, extension);
+    }
+
+    private boolean applyGeolocationExtension(HouseholdMemberDTO member, Extension extension) {
+        if (!extension.getUrl().equals(FhirIdentifierConstants.GEOLOCATION_EXTENSION_URL)) {
+            return false;
+        }
+        extension.getExtension().forEach(loc -> applyGeolocationCoordinate(member, loc));
+        return true;
+    }
+
+    private void applyGeolocationCoordinate(HouseholdMemberDTO member, Extension loc) {
+        if (loc.getUrl().equals(Constants.LATITUDE)) {
+            member.setLatitude(((DecimalType) loc.getValue()).getValue().doubleValue());
+        } else if (loc.getUrl().equals(Constants.LONGITUDE)) {
+            member.setLongitude(((DecimalType) loc.getValue()).getValue().doubleValue());
+        }
+    }
+
+    private boolean applyMaritalStatusExtension(HouseholdMemberDTO member, Extension extension) {
+        if (!extension.getUrl().equals(FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL)
+                || !(extension.getValue() instanceof StringType maritalStatusValue)) {
+            return false;
+        }
+        member.setMaritalStatus(maritalStatusValue.getValue());
+        return true;
+    }
+
+    private boolean applyDisabilityExtension(HouseholdMemberDTO member, Extension extension) {
+        if (!extension.getUrl().equals(FhirIdentifierConstants.DISABILITY_EXTENSION_URL)
+                || !(extension.getValue() instanceof StringType disabilityValue)) {
+            return false;
+        }
+        member.setDisability(disabilityValue.getValue());
+        return true;
+    }
+
+    private boolean applyGuardianExtension(HouseholdMemberDTO member, Extension extension) {
+        if (!extension.getUrl().equals(FhirIdentifierConstants.GUARDIAN_EXTENSION_URL)
+                || !(extension.getValue() instanceof Reference guardianRef)
+                || guardianRef.getReference() == null) {
+            return false;
+        }
+        String ref = guardianRef.getReference();
+        member.setGuardianFhirId(ref.contains("/") ? ref.substring(ref.lastIndexOf('/') + 1) : ref);
+        return true;
+    }
+
+    private void applyPregnancyExtension(HouseholdMemberDTO member, Extension extension) {
+        if (extension.getUrl().equals(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL)
                 && extension.getValue() instanceof StringType pregnantValue) {
             member.setIsPregnant(convertPregnancyType(pregnantValue.getValue()));
         }

@@ -754,8 +754,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_LIST_PARAMS = "Patient?_count=%s&_getpagesoffset=%s&active=true&_sort=-_lastUpdated";
     public static final String PATIENT_TOTAL_PARAMS = "Patient?_count=99999&active=true";
     public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?_count=99999&active=true";
-    public static final String PROVENANCE_INCLUDES_RELATED_PERSON_AND_ENCOUNTER = "Provenance?agent=%s&agent-role:text=POST&recorded=ge%s&recorded=le%s&_include=Provenance:target:RelatedPerson&_include=Provenance:target:Encounter&_include=Provenance:target:Observation&_include=Provenance:target:MedicationDispense&_count=999999";
-    public static final String PROVENANCE_INCLUDES_DIAGNOSTIC_REPORT = "Provenance?agent=%s&agent-role:text=PUT&recorded=ge%s&recorded=le%s&_include=Provenance:target:DiagnosticReport&_include=Provenance:target:Observation&_count=999999";
+    public static final String ENCOUNTER_TYPE_COUNT = "Provenance?agent=%s&agent-role=TRANS&recorded=ge%s&recorded=le%s&target:Encounter.identifier=%s|%s&_summary=count";
     public static final String PREGNANT_SEARCH_PARAM = "&pregnancy-extension-search=NO,NA";
     public static final String PREGNANT_PATIENT_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&pregnancy-extension-search=YES";
     public static final String PREGNANT_TOTAL_PARAMS = "RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true";

@@ -12,7 +12,6 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Location;
-import org.hl7.fhir.r4.model.MedicationDispense;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
@@ -447,54 +446,6 @@ class ScreeningServiceTest {
         entryComponents.add(entry);
         bundle.setEntry(entryComponents);
         return bundle;
-    }
-
-    @Test
-    void testGetCountOfPatientsWithEntries() {
-        Bundle bundle = getSampleBundle();
-        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
-        Encounter encounter = TestDataProvider.getEncounter();
-        Observation observation = TestDataProvider.getHeightObservation();
-        MedicationDispense medicationDispense = new MedicationDispense();
-        medicationDispense.setIdentifier(List.of(new Identifier().setSystem("prescription-filled-days").setValue(TestConstants.TWO_STR)));
-        relatedPerson.setIdentifier(List.of(new Identifier().setSystem(Constants.PATIENT_STATUS_TYPE).setValue(PatientStatusConstants.SCREENING), new Identifier().setSystem("is-patient-referred").setValue("YES")));
-        observation.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue("psychologyAssessment"), new Identifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue("nutritionLifestyle")));
-        encounter.setIdentifier(List.of(new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(FhirConstants.SCREENING), new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue("assessment"), new Identifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue("enrollment")));
-        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(relatedPerson));
-        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(encounter));
-        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(observation));
-        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(medicationDispense));
-        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle, bundle);
-
-        Assertions.assertEquals(1, result.getAssessed());
-        Assertions.assertEquals(1, result.getScreened());
-        Assertions.assertEquals(1, result.getRegistered());
-    }
-
-    @Test
-    void testGetCountOfPatientsEmptyBundle() {
-        Bundle bundle = new Bundle();
-
-        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle, bundle);
-
-        Assertions.assertEquals(0, result.getScreened());
-        Assertions.assertEquals(0, result.getAssessed());
-        Assertions.assertEquals(0, result.getRegistered());
-    }
-
-    @Test
-    void testGetCountOfPatientsWithNullIdentifier() {
-        Bundle bundle = new Bundle();
-        Bundle.BundleEntryComponent entry = new Bundle.BundleEntryComponent();
-        RelatedPerson relatedPerson = new RelatedPerson();
-        entry.setResource(relatedPerson);
-        bundle.setEntry(List.of(entry));
-
-        DashboardDetails result = screeningServiceImpl.getCountOfPatients(bundle, bundle);
-
-        Assertions.assertEquals(0, result.getScreened());
-        Assertions.assertEquals(0, result.getAssessed());
-        Assertions.assertEquals(0, result.getRegistered());
     }
 
     @Test

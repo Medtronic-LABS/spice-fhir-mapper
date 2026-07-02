@@ -3177,6 +3177,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                 && !cataractDetails.getTypeOfGlass().isEmpty()) {
             eyeCareDTO.setTypeOfGlass(cataractDetails.getTypeOfGlass());
         }
+        if (Objects.nonNull(cataractDetails.getReferPlace())
+                && !cataractDetails.getReferPlace().isEmpty()) {
+            eyeCareDTO.setReferPlace(cataractDetails.getReferPlace());
+        }
 
         return eyeCareDTO;
     }

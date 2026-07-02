@@ -1219,6 +1219,7 @@ public class AssessmentServiceImplTest {
         details.setFirstTimeUser(Constants.NO);
         details.setGlassPower("+1.5");
         details.setTypeOfGlass("bifocal");
+        details.setReferPlace("medicalCollegeHospital");
         CataractDTO cataractDTO = new CataractDTO();
         cataractDTO.setCataract(details);
         AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
@@ -1239,6 +1240,7 @@ public class AssessmentServiceImplTest {
         Assertions.assertEquals(Constants.NO, mapped.getFirstTimeUser());
         Assertions.assertEquals("+1.5", mapped.getGlassPower());
         Assertions.assertEquals("bifocal", mapped.getTypeOfGlass());
+        Assertions.assertEquals("medicalCollegeHospital", mapped.getReferPlace());
     }
 
     @Test

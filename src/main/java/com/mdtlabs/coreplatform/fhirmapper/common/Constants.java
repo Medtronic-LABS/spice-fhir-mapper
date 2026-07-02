@@ -1489,6 +1489,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String NCD_SERVICE_PROVIDED = "ncdServiceProvided";
     public static final String WHO_REFFERED_THIS_PERSON = "whoReferredThisPerson";      
     public static final String PATIENT_REFERRED_FOR_OPERATION = "patientReferredForOperation";
+    public static final String OPERATION_NAME = "operationName";
     public static final String IS_BEFORE_DIABETES_DIAGNOSIS = "isBeforeDiabetesDiagnosis";
     public static final String IS_BEFORE_HTN_DIAGNOSIS = "isBeforeHtnDiagnosis";
     public static final String MEDICATION_FREQUENCY_BP = "medicationFrequencyBp";

@@ -75,10 +75,12 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -1242,6 +1244,28 @@ class FhirAssessmentMapperTest {
         String result = fhirAssessmentMapper.extractGeneralInformationFromEncounter(encounter);
 
         Assertions.assertNull(result);
+    }
+
+    @Test
+    void setCataractValues_mapsOperationNameToObservationComponents() {
+        configureEyeCareObservationMocks();
+        ObservationDTO observationDTO = new ObservationDTO();
+        CataractDetailsDTO cataractDetails = new CataractDetailsDTO();
+        cataractDetails.setOperationName(List.of("dcr", "dct"));
+        CataractDTO cataractDTO = new CataractDTO();
+        cataractDTO.setCataract(cataractDetails);
+        observationDTO.setCataract(cataractDTO);
+        Observation observation = new Observation();
+        ReflectionTestUtils.invokeMethod(fhirAssessmentMapper, "setCataractValues", observationDTO, observation);
+        long operationNameComponents = observation.getComponent().stream()
+                .filter(c -> Constants.OPERATION_NAME.equals(c.getCode().getText()))
+                .count();
+        Assertions.assertEquals(2, operationNameComponents);
+        List<String> operationCodes = observation.getComponent().stream()
+                .filter(c -> Constants.OPERATION_NAME.equals(c.getCode().getText()))
+                .map(c -> c.getValueCodeableConcept().getCodingFirstRep().getCode())
+                .toList();
+        Assertions.assertEquals(List.of("dcr", "dct"), operationCodes);
     }
 
     private void configureEyeCareObservationMocks() {

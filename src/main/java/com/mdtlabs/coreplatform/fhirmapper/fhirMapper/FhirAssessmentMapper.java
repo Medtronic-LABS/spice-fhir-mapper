@@ -3188,6 +3188,8 @@ public class FhirAssessmentMapper {
                                            List<Observation.ObservationComponentComponent> components) {
         addStringListComponents(cataractDTO.getCataract().getHistoryOfOtherDiseases(),
                 Constants.EYE_TEST_OUTCOME, components);
+        addStringListComponents(cataractDTO.getCataract().getOperationName(),
+                Constants.OPERATION_NAME, components);
         addStringListComponents(cataractDTO.getCataract().getReason(),
                 Constants.REASON, components);
     }

@@ -1243,88 +1243,23 @@ public class ScreeningServiceImpl implements ScreeningService {
         AtomicLong assessed = new AtomicLong();
         AtomicLong enrolled = new AtomicLong();
         AtomicLong referred = new AtomicLong();
-        long investigated = 0L;
         AtomicLong dispensed = new AtomicLong();
         AtomicLong lifestyleCount = new AtomicLong();
         AtomicLong notesCount = new AtomicLong();
+        long investigated = countInvestigatedFromPutBundle(putBundle, lifestyleCount);
 
-        if (!putBundle.getEntry().isEmpty()) {
-            Map<ResourceType, List<Resource>> resources = putBundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
-            List<DiagnosticReport> diagnosticReports = resources.getOrDefault(ResourceType.DiagnosticReport, List.of()).stream().map(resource -> (DiagnosticReport) resource).toList();
-            investigated = Long.parseLong(String.valueOf(diagnosticReports.size()));
-            List<Observation> observations = resources.getOrDefault(ResourceType.Observation, List.of()).stream().map(resource -> (Observation) resource).toList();
-            observations.forEach(observation -> {
-                observation.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
-                        lifestyleCount.addAndGet(1);
-                    }
-                });
-            });
-        }
         if (!bundle.getEntry().isEmpty()) {
-            Map<ResourceType, List<Resource>> resources = bundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource).collect(groupingBy(Resource::getResourceType));
-            List<RelatedPerson> relatedPersons =  resources.getOrDefault(ResourceType.RelatedPerson, List.of()).stream().map(resource -> (RelatedPerson) resource).toList();
-            List<Encounter> encounters = resources.getOrDefault(ResourceType.Encounter, List.of()).stream().map(resource -> (Encounter) resource).toList();
-            List<Observation> observations = resources.getOrDefault(ResourceType.Observation, List.of()).stream().map(resource -> (Observation) resource).toList();
-            List<MedicationDispense> medicationDispenses = resources.getOrDefault(ResourceType.MedicationDispense, List.of()).stream().map(resource -> (MedicationDispense) resource).toList();
-            medicationDispenses.forEach(medicationDispense -> {
-                medicationDispense.getIdentifier().forEach(identifier -> {
-                    if(identifier.getSystem().contains(Constants.PRESCRIPTION_FILLED_DAYS) && !identifier.getValue().equals(String.valueOf(Constants.ZERO))) {
-                        dispensed.addAndGet(1);
-                    }
-                });
-            });
-            List<RelatedPerson> uniqueRelatedPersons = relatedPersons.stream()
-                    .collect(Collectors.toMap(
-                            RelatedPerson::getIdPart,
-                            person -> person,
-                            (existing, replacement) -> existing))
-                    .values()
-                    .stream()
-                    .collect(Collectors.toList());
-
-            uniqueRelatedPersons.forEach(relatedPerson -> {
-                relatedPerson.getIdentifier().forEach(identifier -> {
-                    if (identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED) &&
-                            Constants.YES.equalsIgnoreCase(identifier.getValue())) {
-                        referred.addAndGet(1);
-                    }
-                });
-
-            });
-
-            observations.forEach(observation -> {
-                observation.getIdentifier().forEach(identifier -> {
-                        if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.PSYCHOLOGY_ASSESSMENT.equals(identifier.getValue())) {
-                        notesCount.addAndGet(1);
-                    }
-                    if (FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
-                        lifestyleCount.addAndGet(1);
-                    }
-                });
-            });
-
-            encounters.forEach(encounter -> {
-                encounter.getIdentifier().forEach(identifier -> {
-                    if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            FhirConstants.SCREENING.equals(identifier.getValue())) {
-                        screened.addAndGet(1);
-                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            PatientStatusConstants.ASSESSMENT.equals(identifier.getValue())) {
-                        assessed.addAndGet(1);
-                    } else if (FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()) &&
-                            PatientStatusConstants.ENROLLMENT.equals(identifier.getValue())) {
-                        enrolled.addAndGet(1);
-                    }
-                });
-            });
-
+            Map<ResourceType, List<Resource>> resources = groupResourcesByType(bundle);
+            dispensed.addAndGet(countDispensedMedications(
+                    castResources(resources, ResourceType.MedicationDispense, MedicationDispense.class)));
+            referred.addAndGet(countReferredPatients(
+                    castResources(resources, ResourceType.RelatedPerson, RelatedPerson.class)));
+            applyObservationCounts(
+                    castResources(resources, ResourceType.Observation, Observation.class), lifestyleCount, notesCount);
+            applyEncounterCounts(
+                    castResources(resources, ResourceType.Encounter, Encounter.class), screened, assessed, enrolled);
         }
+
         dashboardDetails.setScreened(screened.get());
         dashboardDetails.setAssessed(assessed.get());
         dashboardDetails.setRegistered(enrolled.get());
@@ -1334,5 +1269,108 @@ public class ScreeningServiceImpl implements ScreeningService {
         dashboardDetails.setNutritionistLifestyleCount(lifestyleCount.get());
         dashboardDetails.setPsychologicalNotesCount(notesCount.get());
         return dashboardDetails;
+    }
+
+    private long countInvestigatedFromPutBundle(Bundle putBundle, AtomicLong lifestyleCount) {
+        if (putBundle.getEntry().isEmpty()) {
+            return 0L;
+        }
+        Map<ResourceType, List<Resource>> resources = groupResourcesByType(putBundle);
+        lifestyleCount.addAndGet(countLifestyleObservations(
+                castResources(resources, ResourceType.Observation, Observation.class)));
+        return castResources(resources, ResourceType.DiagnosticReport, DiagnosticReport.class).size();
+    }
+
+    private Map<ResourceType, List<Resource>> groupResourcesByType(Bundle bundle) {
+        return bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .collect(groupingBy(Resource::getResourceType));
+    }
+
+    private <T extends Resource> List<T> castResources(Map<ResourceType, List<Resource>> resources,
+                                                       ResourceType resourceType, Class<T> resourceClass) {
+        return resources.getOrDefault(resourceType, List.of()).stream()
+                .map(resourceClass::cast)
+                .toList();
+    }
+
+    private long countLifestyleObservations(List<Observation> observations) {
+        return observations.stream().filter(this::hasNutritionLifestyleIdentifier).count();
+    }
+
+    private boolean hasNutritionLifestyleIdentifier(Observation observation) {
+        return observation.getIdentifier().stream()
+                .anyMatch(identifier -> FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())
+                        && Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue()));
+    }
+
+    private long countDispensedMedications(List<MedicationDispense> medicationDispenses) {
+        return medicationDispenses.stream().filter(this::hasFilledPrescription).count();
+    }
+
+    private boolean hasFilledPrescription(MedicationDispense medicationDispense) {
+        return medicationDispense.getIdentifier().stream()
+                .anyMatch(identifier -> identifier.getSystem().contains(Constants.PRESCRIPTION_FILLED_DAYS)
+                        && !String.valueOf(Constants.ZERO).equals(identifier.getValue()));
+    }
+
+    private long countReferredPatients(List<RelatedPerson> relatedPersons) {
+        return relatedPersons.stream()
+                .collect(Collectors.toMap(RelatedPerson::getIdPart, person -> person, (existing, replacement) -> existing))
+                .values()
+                .stream()
+                .filter(this::isReferredPatient)
+                .count();
+    }
+
+    private boolean isReferredPatient(RelatedPerson relatedPerson) {
+        return relatedPerson.getIdentifier().stream()
+                .anyMatch(identifier -> identifier.getSystem().contains(Constants.IS_PATIENT_REFERRED)
+                        && Constants.YES.equalsIgnoreCase(identifier.getValue()));
+    }
+
+    private void applyObservationCounts(List<Observation> observations, AtomicLong lifestyleCount,
+                                        AtomicLong notesCount) {
+        for (Observation observation : observations) {
+            for (Identifier identifier : observation.getIdentifier()) {
+                applyObservationIdentifierCount(identifier, lifestyleCount, notesCount);
+            }
+        }
+    }
+
+    private void applyObservationIdentifierCount(Identifier identifier, AtomicLong lifestyleCount,
+                                                 AtomicLong notesCount) {
+        if (!FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+            return;
+        }
+        if (Constants.PSYCHOLOGY_ASSESSMENT.equals(identifier.getValue())) {
+            notesCount.incrementAndGet();
+        } else if (Constants.NUTRITION_LIFESTYLE.equals(identifier.getValue())) {
+            lifestyleCount.incrementAndGet();
+        }
+    }
+
+    private void applyEncounterCounts(List<Encounter> encounters, AtomicLong screened, AtomicLong assessed,
+                                      AtomicLong enrolled) {
+        for (Encounter encounter : encounters) {
+            for (Identifier identifier : encounter.getIdentifier()) {
+                applyEncounterIdentifierCount(identifier, screened, assessed, enrolled);
+            }
+        }
+    }
+
+    private void applyEncounterIdentifierCount(Identifier identifier, AtomicLong screened, AtomicLong assessed,
+                                               AtomicLong enrolled) {
+        if (!FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+            return;
+        }
+        String encounterType = identifier.getValue();
+        if (FhirConstants.SCREENING.equals(encounterType)) {
+            screened.incrementAndGet();
+        } else if (PatientStatusConstants.ASSESSMENT.equals(encounterType)) {
+            assessed.incrementAndGet();
+        } else if (PatientStatusConstants.ENROLLMENT.equals(encounterType)) {
+            enrolled.incrementAndGet();
+        }
     }
 }

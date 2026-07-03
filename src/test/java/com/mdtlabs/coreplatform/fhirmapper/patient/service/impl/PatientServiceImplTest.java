@@ -641,9 +641,10 @@ class PatientServiceImplTest {
     @Test
     void searchPatient() {
         PatientRequestDTO alphabeticRequest = buildSearchPatientRequest(TestConstants.TEXT, List.of("1"));
+        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class))).thenAnswer(this::mapRelatedPersonId);
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
-            if (url.contains("_count=99999") && url.contains("name:contains=")) {
+            if (url.contains("name:contains=")) {
                 return bundleWithRelatedPersons("member-1", "member-2");
             }
             return new Bundle();
@@ -652,16 +653,16 @@ class PatientServiceImplTest {
         Map<String, Object> response = patientService.searchPatient(alphabeticRequest);
 
         Assertions.assertNotNull(response);
-        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(2L, response.get(Constants.TOTAL_COUNT));
         Assertions.assertNotNull(response.get(Constants.PATIENT_LIST));
 
         PatientRequestDTO numericRequest = buildSearchPatientRequest(TestConstants.ONE_TWO_THREE_FOUR, List.of("1"));
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
-            if (url.contains("_count=99999") && url.contains("national-id-search")) {
+            if (url.contains("national-id-search")) {
                 return bundleWithRelatedPersons("member-1");
             }
-            if (url.contains("_count=99999") && url.contains("phone-search")) {
+            if (url.contains("phone-search")) {
                 return bundleWithRelatedPersons("member-1", "member-2");
             }
             return new Bundle();
@@ -670,35 +671,32 @@ class PatientServiceImplTest {
         response = patientService.searchPatient(numericRequest);
 
         Assertions.assertNotNull(response);
-        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
+        // national-id count (1) + phone count (2); the paged results dedup to 2 distinct members.
+        Assertions.assertEquals(3L, response.get(Constants.TOTAL_COUNT));
     }
 
     @Test
-    void searchPatient_returnsTotalCountAcrossVillagesForAlphabeticSearch() {
+    void searchPatient_returnsTotalCountAcrossVillagesInSingleQuery() {
         PatientRequestDTO request = buildSearchPatientRequest("John", List.of("10", "20"));
+        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class))).thenAnswer(this::mapRelatedPersonId);
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
-            if (!url.contains("_count=99999") || !url.contains("name:contains=")) {
-                return new Bundle();
-            }
-            if (url.contains("|10")) {
-                return bundleWithRelatedPersons("village-ten-member");
-            }
-            if (url.contains("|20")) {
-                return bundleWithRelatedPersons("village-twenty-member");
+            if (url.contains("name:contains=John")) {
+                return bundleWithRelatedPersons("member-a", "member-b");
             }
             return new Bundle();
         });
 
         Map<String, Object> response = patientService.searchPatient(request);
 
-        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
-        verify(restApiUtil, times(0)).getBatchRequest(argThat(url ->
-                url.contains("_count=99999") && url.contains("name:contains=John")));
+        Assertions.assertEquals(2L, response.get(Constants.TOTAL_COUNT));
+        // Villages are scoped in one comma-joined identifier clause rather than one query per village.
+        verify(restApiUtil, atLeastOnce()).getBatchRequest(argThat(url ->
+                url.contains("|10") && url.contains("|20")));
     }
 
     @Test
-    void searchPatient_doesNotIncludeTotalCountWhenSkipIsGreaterThanZero() {
+    void searchPatient_includesTotalCountWhenSkipIsGreaterThanZero() {
         PatientRequestDTO request = buildSearchPatientRequest(TestConstants.TEXT, List.of("1"));
         request.setSkip(TestConstants.INT_ONE);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
@@ -707,18 +705,20 @@ class PatientServiceImplTest {
 
         Assertions.assertNotNull(response);
         Assertions.assertTrue(response.containsKey(Constants.TOTAL_COUNT));
-        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.contains("_count=99999")));
+        // The count is always resolved from FHIR via _summary=count, even beyond the first page.
+        verify(restApiUtil, atLeastOnce()).getBatchRequest(argThat(url -> url.contains(Constants.TOTAL_COUNT_PARAM)));
     }
 
     @Test
-    void searchPatient_appliesNotEnrolledFilterWhenCalculatingTotalCount() {
+    void searchPatient_appliesNotEnrolledStatusFilter() {
         PatientRequestDTO request = buildSearchPatientRequest("Mary", List.of("5"));
         request.setStatus(Constants.NOT_ENROLLED);
+        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class))).thenAnswer(this::mapRelatedPersonId);
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
-            if (url.contains("_count=99999")) {
-                Assertions.assertTrue(url.contains(String.format(Constants.IDENTIFIER_NOT,
-                        FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE)));
+            Assertions.assertTrue(url.contains(String.format(Constants.IDENTIFIER_NOT,
+                    FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED)));
+            if (url.contains(Constants.TOTAL_COUNT_PARAM) && url.contains("name:contains=")) {
                 return bundleWithRelatedPersons("not-enrolled-member");
             }
             return new Bundle();
@@ -726,7 +726,40 @@ class PatientServiceImplTest {
 
         Map<String, Object> response = patientService.searchPatient(request);
 
-        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(1L, response.get(Constants.TOTAL_COUNT));
+    }
+
+    @Test
+    void searchPatient_appliesEnrolledStatusFilter() {
+        PatientRequestDTO request = buildSearchPatientRequest("Mary", List.of("5"));
+        request.setStatus(Constants.ENROLLED);
+        String expectedEnrolledClause = String.format(Constants.IDENTIFIER_QUERY, StringUtil.concatString(
+                FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.ENROLLED));
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            Assertions.assertTrue(url.contains(expectedEnrolledClause));
+            return new Bundle();
+        });
+
+        Map<String, Object> response = patientService.searchPatient(request);
+
+        Assertions.assertNotNull(response);
+        Assertions.assertTrue(response.containsKey(Constants.TOTAL_COUNT));
+    }
+
+    @Test
+    void searchPatient_nullStatusRequiresLinkedPatient() {
+        PatientRequestDTO request = buildSearchPatientRequest("Mary", List.of("5"));
+        request.setStatus(null);
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            Assertions.assertTrue(url.contains(Constants.PATIENT_LINK_MISSING_FALSE));
+            return new Bundle();
+        });
+
+        Map<String, Object> response = patientService.searchPatient(request);
+
+        Assertions.assertNotNull(response);
     }
 
     private PatientRequestDTO buildSearchPatientRequest(String searchText, List<String> villageIds) {
@@ -745,23 +778,26 @@ class PatientServiceImplTest {
             relatedPerson.setId(memberId);
             bundle.addEntry().setResource(relatedPerson);
         }
+        bundle.setTotal(memberIds.length);
         return bundle;
     }
 
+    private PatientDTO mapRelatedPersonId(org.mockito.invocation.InvocationOnMock invocation) {
+        RelatedPerson relatedPerson = invocation.getArgument(0);
+        PatientDTO patientDTO = invocation.getArgument(1);
+        patientDTO.setId(relatedPerson.getIdElement().getIdPart());
+        patientDTO.setMemberReference(relatedPerson.getIdElement().getIdPart());
+        return patientDTO;
+    }
+
     @Test
-    void searchPatient_byQrCode_usesRelatedPersonForCommunityAppType() {
+    void searchPatient_byQrCode_composesAsFilterForCommunityAppType() {
         PatientRequestDTO request = buildSearchPatientRequest(null, List.of("1"));
         request.setSearchText(null);
         request.setSearchQRValue("QR-COMMUNITY-1");
         request.setAppType("COMMUNITY");
 
-        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class))).thenAnswer(invocation -> {
-            RelatedPerson relatedPerson = invocation.getArgument(0);
-            PatientDTO patientDTO = invocation.getArgument(1);
-            patientDTO.setId(relatedPerson.getIdElement().getIdPart());
-            patientDTO.setMemberReference(relatedPerson.getIdElement().getIdPart());
-            return patientDTO;
-        });
+        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class))).thenAnswer(this::mapRelatedPersonId);
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
@@ -774,7 +810,7 @@ class PatientServiceImplTest {
         Map<String, Object> response = patientService.searchPatient(request);
         List<PatientDTO> patients = (List<PatientDTO>) response.get(Constants.PATIENT_LIST);
 
-        Assertions.assertEquals(1, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(1L, response.get(Constants.TOTAL_COUNT));
         Assertions.assertEquals(1, patients.size());
         Assertions.assertEquals("505314", patients.get(0).getId());
         Assertions.assertEquals("505314", patients.get(0).getMemberReference());
@@ -782,20 +818,18 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void searchPatient_byQrCode_usesPatientForNonCommunityAppType() {
+    void searchPatient_byQrCode_composesAsFilterForNonCommunityAppType() {
         PatientRequestDTO request = buildSearchPatientRequest(null, List.of("1"));
         request.setSearchText(null);
         request.setSearchQRValue("QR-NON-COMMUNITY-1");
         request.setAppType(Constants.NON_COMMUNITY);
 
+        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class))).thenAnswer(this::mapRelatedPersonId);
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
-            if (url.startsWith("Patient") && url.contains("patient-qr-code|QR-NON-COMMUNITY-1")) {
-                Bundle bundle = new Bundle();
-                Patient patient = new Patient();
-                patient.setId("505434");
-                bundle.addEntry().setResource(patient);
-                return bundle;
+            if (url.startsWith("RelatedPerson") && url.contains("patient-qr-code|QR-NON-COMMUNITY-1")) {
+                return bundleWithRelatedPersons("505434");
             }
             return new Bundle();
         });
@@ -803,9 +837,10 @@ class PatientServiceImplTest {
         Map<String, Object> response = patientService.searchPatient(request);
         List<PatientDTO> patients = (List<PatientDTO>) response.get(Constants.PATIENT_LIST);
 
-        Assertions.assertEquals(1, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals(1L, response.get(Constants.TOTAL_COUNT));
         Assertions.assertEquals(1, patients.size());
-        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
+        // QR is now RelatedPerson-centric for all app types; it never queries the Patient resource.
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("Patient")));
     }
 
     @Test

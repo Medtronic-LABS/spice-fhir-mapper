@@ -760,6 +760,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PREGNANT_TOTAL_PARAMS = "RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true";
     public static final String PATIENT_SUBJECT_IDENTIFIER = "&subject.identifier=%s";
     public static final String PATIENT_IDENTIFIER = "&identifier=%s";
+    public static final String PATIENT_LINK_MISSING_FALSE = "&patient:missing=false";
     public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
     public static final String PATIENT_ACTIVE_STATUS = "&active=true";
     public static final String PATIENT_REFERENCE_FILTER_PARAM = "&_id:not=%s";

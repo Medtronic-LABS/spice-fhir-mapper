@@ -402,46 +402,28 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * <p>
-     * This method retrieves the total count of RelatedPerson based on the given criteria.
+     * Resolves the total match count from FHIR using {@code _summary=count} on the same filter
+     * set as the paged search, rather than counting the fetched page. Counts across the text
+     * sub-queries are summed; the sum can marginally over-count a person who matches two
+     * different text params (e.g. national-id and phone), which is an acceptable trade-off for
+     * avoiding a full unpaged fetch.
      * </p>
      *
      * @param patientRequestDTO Contains the request parameters for filtering patients.
-     * @param filterUrl        A URL for additional filtering of patients.
-     * @return The total count of patients based on the given criteria.
+     * @param searchFilters     The shared village/status/QR filter clause.
+     * @return The total count of matching RelatedPersons.
      */
-    private Integer getRelatedPersonCount(PatientRequestDTO patientRequestDTO, String filterUrl) {
-        String url = Constants.RELATED_PERSON_TOTAL_PARAMS;
-        Bundle bundle = new Bundle();
-        String searchText = patientRequestDTO.getSearchText();
-        if (Objects.nonNull(searchText) && CommonUtil.isAllAlphabetic(searchText)) {
-            String nameUrl = String.format(Constants.PATIENT_PARAMS_NAME, searchText);
-            url = StringUtil.concatString(url, nameUrl, filterUrl);
-            searchPatientsWithFilter(patientRequestDTO, url, bundle);
-        } else if (Objects.nonNull(searchText) && CommonUtil.isAllNumeric(searchText)) {
-            String nationalIdParam = StringUtil.concatString(url,
-                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText), filterUrl);
-            String telecomParam = StringUtil.concatString(url,
-                    String.format(Constants.PATIENT_PARAMS_TELECOM, searchText), filterUrl);
-            searchPatientsWithFilter(patientRequestDTO, nationalIdParam, bundle);
-            searchPatientsWithFilter(patientRequestDTO, telecomParam, bundle);
-        }
-
-        Set<String> patientList = new HashSet<>();
-        bundle.getEntry().forEach(entry -> {
-            if (entry.getResource() instanceof RelatedPerson relatedPerson) {
-                patientList.add(relatedPerson.getIdPart());
+    private long getRelatedPersonTotalCount(PatientRequestDTO patientRequestDTO, String searchFilters) {
+        long total = 0L;
+        for (String queryUrl : buildSearchQueryUrls(patientRequestDTO, Constants.RELATED_PERSON_TOTAL_PARAMS,
+                searchFilters)) {
+            String countUrl = StringUtil.concatString(queryUrl, Constants.AND, Constants.TOTAL_COUNT_PARAM);
+            Bundle bundle = getPatientListByUrl(countUrl);
+            if (Objects.nonNull(bundle)) {
+                total += bundle.getTotal();
             }
-        });
-        return patientList.size();
-    }
-
-    private void searchPatientsWithFilter(PatientRequestDTO patientRequestDTO, String url, Bundle bundle) {
-        for (String village : patientRequestDTO.getVillageIds()) {
-            String finalUrl = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
-                    StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR,
-                            village)));
-            getMergedBundle(getPatientListByUrl(finalUrl), bundle);
         }
+        return total;
     }
 
     /**
@@ -1470,105 +1452,133 @@ public class PatientServiceImpl implements PatientService {
      * @return List<PatientDTO>
      */
     public Map<String, Object> searchPatient(PatientRequestDTO patientRequestDTO) {
+        // Village scope + status + QR are ANDed together and shared by both the page and count queries.
+        String searchFilters = buildSearchFilters(patientRequestDTO);
+
         Bundle groupValue = new Bundle();
-        if (Objects.nonNull(patientRequestDTO.getSearchQRValue())) {
-            return searchByQRCode(patientRequestDTO);
-        }
-
-        List<String> villageIdentifiers = patientRequestDTO.getVillageIds().stream().map(village ->
-                StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
-        String villageUrl = String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, villageIdentifiers));
-        String filterUrl = "";
-        if (Constants.NOT_ENROLLED.equalsIgnoreCase(patientRequestDTO.getStatus())) {
-            filterUrl = String.format(Constants.IDENTIFIER_NOT,
-                    FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE);
-            villageUrl = StringUtil.concatString(villageUrl, filterUrl);
-        }
-        String searchText = patientRequestDTO.getSearchText();
-        String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, patientRequestDTO.getLimit(),
+        String listUrl = String.format(Constants.RELATED_PERSON_LIST_PARAMS, patientRequestDTO.getLimit(),
                 patientRequestDTO.getSkip());
-        if (CommonUtil.isAllNumeric(searchText)) {
-            String nationalIdUrl =
-                    StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText),
-                            villageUrl);
-            String telecomUrl =
-                    StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_TELECOM, searchText),
-                            villageUrl);
-            getMergedBundle(getPatientListByUrl(nationalIdUrl), groupValue);
-            getMergedBundle(getPatientListByUrl(telecomUrl), groupValue);
-        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
-            String nationalIdUrl =
-                    StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText),
-                            villageUrl);
-            getMergedBundle(getPatientListByUrl(nationalIdUrl), groupValue);
-        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
-            String nameUrl =
-                    StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NAME, searchText), villageUrl);
-            getMergedBundle(getPatientListByUrl(nameUrl), groupValue);
-            if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
-                String nationalIdUrl =
-                        StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText),
-                                villageUrl);
-                getMergedBundle(getPatientListByUrl(nationalIdUrl), groupValue);
-            }
+        for (String queryUrl : buildSearchQueryUrls(patientRequestDTO, listUrl, searchFilters)) {
+            getMergedBundle(getPatientListByUrl(queryUrl), groupValue);
         }
+
+        List<PatientDTO> filteredPatient = deduplicate(mapRelatedPersonSearchResults(groupValue));
+
         Map<String, Object> responseMap = new HashMap<>();
-        List<PatientDTO> patient = new ArrayList<>();
-        groupValue.getEntry().forEach(entry -> {
-            PatientDTO patientDTO = new PatientDTO();
-            RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
-            fhirMapper.relatedPersonToPatient(relatedPerson, patientDTO);
-            patient.add(patientDTO);
-        });
-        List<PatientDTO> filteredPatient = new ArrayList<>();
-        patient.forEach(myPatient -> {
-            if (!filteredPatient.contains(myPatient)) {
-                filteredPatient.add(myPatient);
-            }
-        });
-        if (Constants.ZERO == patientRequestDTO.getSkip() && filteredPatient.size() > 14) {
-            responseMap.put(Constants.TOTAL_COUNT, getRelatedPersonCount(patientRequestDTO, filterUrl));
-        } else {
-            responseMap.put(Constants.TOTAL_COUNT, filteredPatient.size());
-        }
+        responseMap.put(Constants.TOTAL_COUNT, getRelatedPersonTotalCount(patientRequestDTO, searchFilters));
         responseMap.put(Constants.PATIENT_LIST, filteredPatient);
-        responseMap.put(Constants.REFERENCE_PATIENT_ID, filteredPatient.isEmpty() ? null : filteredPatient.getLast().getMemberId());
+        responseMap.put(Constants.REFERENCE_PATIENT_ID,
+                filteredPatient.isEmpty() ? null : filteredPatient.getLast().getMemberId());
         return responseMap;
     }
 
-    private Map<String, Object> searchByQRCode(PatientRequestDTO patientRequestDTO) {
-        List<PatientDTO> patients = isCommunityAppType(patientRequestDTO)
-                ? searchRelatedPersonByQrCode(patientRequestDTO)
-                : searchPatientByQrCode(patientRequestDTO);
-        Map<String, Object> responseMap = new HashMap<>();
-        responseMap.put(Constants.PATIENT_LIST, patients);
-        responseMap.put(Constants.TOTAL_COUNT, patients.size());
-        return responseMap;
+    /**
+     * Builds the shared filter clause (village scope + enrollment status + QR code) that is ANDed
+     * onto both the paged search and the count query. QR is treated as a normal composable filter
+     * rather than a mutually exclusive search mode.
+     *
+     * @param patientRequestDTO the search request
+     * @return the concatenated FHIR filter clause (may be empty)
+     */
+    private String buildSearchFilters(PatientRequestDTO patientRequestDTO) {
+        return StringUtil.concatString(
+                buildVillageFilter(patientRequestDTO.getVillageIds()),
+                buildStatusFilter(patientRequestDTO.getStatus()),
+                buildQrFilter(patientRequestDTO.getSearchQRValue()));
     }
 
-    private boolean isCommunityAppType(PatientRequestDTO patientRequestDTO) {
-        return !Constants.NON_COMMUNITY.equalsIgnoreCase(patientRequestDTO.getAppType());
-    }
-
-    private List<PatientDTO> searchRelatedPersonByQrCode(PatientRequestDTO patientRequestDTO) {
-        String url = String.format(Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
-                FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL, patientRequestDTO.getSearchQRValue());
-        if (Objects.nonNull(patientRequestDTO.getVillageIds()) && !patientRequestDTO.getVillageIds().isEmpty()) {
-            List<String> villageIdentifiers = patientRequestDTO.getVillageIds().stream()
-                    .map(v -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
-                            Constants.VERTICAL_BAR, String.valueOf(v)))
-                    .toList();
-            url = StringUtil.concatString(url,
-                    String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, villageIdentifiers)));
+    private String buildVillageFilter(List<String> villageIds) {
+        if (Objects.isNull(villageIds) || villageIds.isEmpty()) {
+            return Constants.EMPTY_STRING;
         }
-        return mapRelatedPersonSearchResults(getPatientListByUrl(url));
+        List<String> villageIdentifiers = villageIds.stream()
+                .map(village -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, String.valueOf(village)))
+                .toList();
+        return String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, villageIdentifiers));
     }
 
-    private List<PatientDTO> searchPatientByQrCode(PatientRequestDTO patientRequestDTO) {
-        String url = StringUtil.concatString(Constants.PATIENT_TOTAL_PARAMS, String.format(Constants.IDENTIFIER_QUERY,
-                StringUtil.concatString(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL,
-                        Constants.VERTICAL_BAR, patientRequestDTO.getSearchQRValue())));
-        return mapPatientSearchResults(getPatientListByUrl(url));
+    /**
+     * Maps the requested enrollment status onto the RelatedPerson's mirrored {@code patient-status}
+     * identifier:
+     * <ul>
+     *     <li>{@code ENROLLED} - members whose status is ENROLLED.</li>
+     *     <li>{@code NOT_ENROLLED} - members whose status is not ENROLLED (also matches members with
+     *     no status / no Patient resource, via the token {@code :not} modifier).</li>
+     *     <li>{@code null}/blank - members that have a linked Patient resource, any status.</li>
+     * </ul>
+     *
+     * @param status the requested status filter
+     * @return the FHIR filter clause for the status
+     */
+    private String buildStatusFilter(String status) {
+        if (Constants.ENROLLED.equalsIgnoreCase(status)) {
+            return String.format(Constants.IDENTIFIER_QUERY, StringUtil.concatString(
+                    FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.ENROLLED));
+        }
+        if (Constants.NOT_ENROLLED.equalsIgnoreCase(status)) {
+            return String.format(Constants.IDENTIFIER_NOT,
+                    FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED);
+        }
+        return Constants.PATIENT_LINK_MISSING_FALSE;
+    }
+
+    private String buildQrFilter(String searchQRValue) {
+        if (StringUtils.isBlank(searchQRValue)) {
+            return Constants.EMPTY_STRING;
+        }
+        return String.format(Constants.IDENTIFIER_QUERY, StringUtil.concatString(
+                FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL, Constants.VERTICAL_BAR, searchQRValue));
+    }
+
+    /**
+     * Expands the free-text search into the concrete FHIR query URLs, appending the shared filter
+     * clause. When no search text is supplied a single query is returned so village/status/QR-only
+     * searches work. The classification (numeric, alphanumeric, name) mirrors the previous behaviour
+     * to keep results consistent for existing clients.
+     *
+     * @param patientRequestDTO the search request
+     * @param baseUrl           the RelatedPerson base URL (list or count)
+     * @param searchFilters     the shared village/status/QR filter clause
+     * @return the list of fully-built query URLs to execute
+     */
+    private List<String> buildSearchQueryUrls(PatientRequestDTO patientRequestDTO, String baseUrl,
+            String searchFilters) {
+        List<String> urls = new ArrayList<>();
+        String searchText = patientRequestDTO.getSearchText();
+        if (StringUtils.isBlank(searchText)) {
+            // No free text: only run a query when a QR value is present, matching the previous
+            // behaviour where a text-less, QR-less request returned no results.
+            if (StringUtils.isNotBlank(patientRequestDTO.getSearchQRValue())) {
+                urls.add(StringUtil.concatString(baseUrl, searchFilters));
+            }
+        } else if (CommonUtil.isAllNumeric(searchText)) {
+            urls.add(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText), searchFilters));
+            urls.add(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_TELECOM, searchText), searchFilters));
+        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
+            urls.add(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText), searchFilters));
+        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
+            urls.add(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_NAME, searchText), searchFilters));
+            if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
+                urls.add(StringUtil.concatString(baseUrl,
+                        String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText), searchFilters));
+            }
+        }
+        return urls;
+    }
+
+    private List<PatientDTO> deduplicate(List<PatientDTO> patients) {
+        List<PatientDTO> distinct = new ArrayList<>();
+        patients.forEach(patient -> {
+            if (!distinct.contains(patient)) {
+                distinct.add(patient);
+            }
+        });
+        return distinct;
     }
 
     private List<PatientDTO> mapRelatedPersonSearchResults(Bundle bundle) {
@@ -1580,21 +1590,6 @@ public class PatientServiceImpl implements PatientService {
             if (entry.getResource() instanceof RelatedPerson relatedPerson) {
                 PatientDTO patientDTO = new PatientDTO();
                 fhirMapper.relatedPersonToPatient(relatedPerson, patientDTO);
-                patients.add(patientDTO);
-            }
-        });
-        return patients;
-    }
-
-    private List<PatientDTO> mapPatientSearchResults(Bundle bundle) {
-        List<PatientDTO> patients = new ArrayList<>();
-        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
-            return patients;
-        }
-        bundle.getEntry().forEach(entry -> {
-            if (entry.getResource() instanceof Patient patient) {
-                PatientDTO patientDTO = new PatientDTO();
-                fhirMapper.toPatient(patient, patientDTO);
                 patients.add(patientDTO);
             }
         });

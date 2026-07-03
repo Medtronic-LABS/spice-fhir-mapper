@@ -875,9 +875,6 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         for (DiagnosisDTO diagnosis : confirmDiagnosisDTO.getConfirmDiagnosis()) {
             requestDiagnosis.add(diagnosis.getType());
             diagnosisCategories = getDiagnosisCategoryByValue(diagnosis, diagnosisMap);
-            if (diagnosis.getType().equals(Constants.OTHER)) {
-                diagnosisCategories.put(Constants.OTHER, List.of(Constants.OTHER_LOWER_CASE));
-            }
         }
 
         if (diagnosisCategories.isEmpty() || (diagnosisCategories.size() == Constants.ONE
@@ -908,7 +905,43 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         confirmDiagnosisDTO.getProvenanceDTO());
             }
         }
+        requestDiagnosis.stream().distinct()
+                .filter(type -> Constants.HYPERTENSION.equals(type) || Constants.DIABETES.equals(type))
+                .forEach(type -> retireLegacyPatientStatusCondition(confirmDiagnosisDTO, type, bundle, uuid));
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+    }
+
+    /**
+     * <p>
+     * Confirming a Hypertension/Diabetes diagnosis here supersedes the older
+     * self-reported patient-status Condition created at enrollment/patient-status
+     * screens (identifier system {@code patient-diagnosis-status}) - without this,
+     * both the stale status (e.g. "Hypertension") and the newly confirmed diagnosis
+     * (e.g. "Prehypertension") would surface together as contradictory entries in
+     * confirmed-diagnosis reads. Retire the stale Condition by marking it inactive.
+     * </p>
+     *
+     * @param confirmDiagnosisDTO the confirm-diagnosis request
+     * @param type                {@code Constants.HYPERTENSION} or {@code Constants.DIABETES}
+     * @param bundle              transaction bundle to append the retirement update to
+     * @param uuid                shared uuid holder (unused on the update path, kept for
+     *                            parity with {@link CommonConverter#setConditionInBundle})
+     */
+    private void retireLegacyPatientStatusCondition(ConfirmDiagnosisDTO confirmDiagnosisDTO, String type,
+            Bundle bundle, AtomicReference<String> uuid) {
+        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(
+                Constants.PATIENT_STATUS_CONDITION_QUERY, confirmDiagnosisDTO.getPatientReference(), type));
+        resultBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Condition.class::isInstance)
+                .map(Condition.class::cast)
+                .filter(condition -> FhirConstants.ACTIVE.equals(condition.getClinicalStatus().getText()))
+                .forEach(condition -> {
+                    condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.INACTIVE));
+                    commonConverter.setConditionInBundle(bundle, condition,
+                            FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(uuid.get()), true,
+                            confirmDiagnosisDTO.getProvenanceDTO());
+                });
     }
 
     /**
@@ -921,6 +954,14 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @return {@link Map} containing diagnosis categories mapped to a list of diagnosis values.
      */
     private Map<String, List<String>> getDiagnosisCategoryByValue(DiagnosisDTO diagnosisDTO, Map<String, List<String>> diagnosisMap) {
+        if (Objects.isNull(diagnosisDTO.getType())) {
+            // The diagnosis master's "Other" (and "None") options have no type
+            // group (see the `diagnosis` table's type column) - route these into
+            // the catch-all Other bucket instead of the Hypertension/Diabetes/
+            // Mental Health/Maternal Health/HIV category matching below.
+            diagnosisMap.put(Constants.OTHER, List.of(diagnosisDTO.getValue()));
+            return diagnosisMap;
+        }
         List<String> list = new ArrayList<>();
         for (Map.Entry<String, List<String>> category : FhirConstants.CONFIRM_DIAGNOSIS_CATEGORY.entrySet()) {
             if (category.getValue().contains(diagnosisDTO.getType())) {

@@ -786,8 +786,38 @@ public class PatientServiceImpl implements PatientService {
                 .map(Condition.class::cast)
                 .forEach(condition -> processCondition(condition, patientHealthHistoryDTO, confirmDiagnosis));
 
+        ConfirmDiagnosisDTO diagnosisUpdateDTO = getConfirmDiagnosisFromDiagnosisUpdate(requestDTO.getPatientReference());
+        Optional.ofNullable(diagnosisUpdateDTO.getDiagnosis()).stream().flatMap(List::stream)
+                .filter(entry -> !Constants.OTHER_LOWER_CASE.equals(entry.get(Constants.VALUE)))
+                .map(entry -> entry.get(Constants.NAME))
+                .filter(StringUtils::isNotBlank)
+                .forEach(confirmDiagnosis::add);
+
         patientDetailsDTO.setPatientHealthHistory(patientHealthHistoryDTO);
         patientDetailsDTO.setPatientConfirmDiagnosis(confirmDiagnosis);
+        patientDetailsDTO.setConfirmDiagnosis(diagnosisUpdateDTO);
+    }
+
+    /**
+     * Reads diagnoses confirmed via the confirm-diagnosis/update flow (NCD, Mental
+     * Health, Maternal Health, HIV, Other Conditions - {@link FhirConstants#CONFIRM_DIAGNOSIS_TYPE_MAP}),
+     * reusing the same name-resolution logic as {@link FhirAssessmentMapper#mapToDiagnosis} so
+     * display names stay consistent with the confirm-diagnosis read endpoint. Each returned
+     * entry keeps its raw category value (e.g. "dmType2", "prehypertension") alongside the
+     * resolved name, letting callers match against the diagnosis master's own {@code value}
+     * column instead of fragile display-text matching.
+     *
+     * @param patientReference patient FHIR id
+     * @return confirmed diagnosis details for the patient
+     */
+    private ConfirmDiagnosisDTO getConfirmDiagnosisFromDiagnosisUpdate(String patientReference) {
+        String identifiers = String.join(Constants.COMMA, FhirConstants.CONFIRM_DIAGNOSIS_TYPE_MAP.values());
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(
+                Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER, patientReference, identifiers));
+        if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            return new ConfirmDiagnosisDTO();
+        }
+        return fhirAssessmentMapper.mapToDiagnosis(bundle);
     }
 
     /**
@@ -922,12 +952,19 @@ public class PatientServiceImpl implements PatientService {
      * @param diagnosisType diagnosis identifier
      */
     private void updateDiagnosis(Condition condition, List<String> confirmDiagnosis, String diagnosisType) {
-
+        if (!FhirConstants.ACTIVE.equals(condition.getClinicalStatus().getText())) {
+            return;
+        }
         switch (diagnosisType) {
             case Constants.HYPERTENSION -> confirmDiagnosis.add(diagnosisType);
-            case Constants.DIABETES -> confirmDiagnosis.add(fhirUtils.getText(condition.getSeverity().getText()));
+            case Constants.DIABETES -> {
+                String diabetesLabel = fhirUtils.getText(condition.getSeverity().getText());
+                if (StringUtils.isNotBlank(diabetesLabel)) {
+                    confirmDiagnosis.add(diabetesLabel);
+                }
+            }
             default -> {
-                // No action required
+                confirmDiagnosis.add(diagnosisType);
             }
         }
     }

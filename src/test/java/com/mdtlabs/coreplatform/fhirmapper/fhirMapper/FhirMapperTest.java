@@ -300,6 +300,36 @@ class FhirMapperTest {
     }
 
     @Test
+    void mapPrescriptionDTO_FallsBackToAuthoredOnWhenValidityStartAbsent() {
+        MedicationRequest medicationRequest = TestDataProvider.getMedicationRequest();
+        Date authoredOn = new Date(174_000_000_000L);
+        medicationRequest.setAuthoredOn(authoredOn);
+        MedicationRequest.MedicationRequestDispenseRequestComponent component =
+                new MedicationRequest.MedicationRequestDispenseRequestComponent();
+        component.setValidityPeriod(new Period());
+        component.getValidityPeriod().setEnd(new Date());
+        medicationRequest.setDispenseRequest(component);
+        medicationRequest.setStatus(MedicationRequest.MedicationRequestStatus.ACTIVE);
+        Reference reference = new Reference(TestConstants.PATIENT_REFERENCE);
+        medicationRequest.setEncounter(reference);
+        medicationRequest.setMedication(reference);
+        Dosage dosage = new Dosage();
+        Timing timing = new Timing();
+        Timing.TimingRepeatComponent timingRepeatComponent = new Timing.TimingRepeatComponent();
+        timingRepeatComponent.setPeriod(1L);
+        timing.setRepeat(timingRepeatComponent);
+        dosage.setTiming(timing);
+        dosage.setText(TestConstants.TEXT);
+        medicationRequest.setDosageInstruction(List.of(dosage));
+
+        when(fhirUtils.getIdFromReference(medicationRequest.getEncounter().getReference()))
+                .thenReturn(TestConstants.PATIENT_REFERENCE);
+
+        PrescriptionDTO response = underTest.mapPrescriptionDTO(medicationRequest);
+        Assertions.assertEquals(authoredOn, response.getPrescribedSince());
+    }
+
+    @Test
     void mapDispensePrescriptionDTO() {
         //given
         MedicationDispense medicationDispense = new MedicationDispense();

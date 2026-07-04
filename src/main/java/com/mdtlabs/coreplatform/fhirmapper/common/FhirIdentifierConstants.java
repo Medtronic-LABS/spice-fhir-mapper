@@ -136,6 +136,7 @@ public class FhirIdentifierConstants {
             Constants.OTHER, PATIENT_DIAGNOSIS_OTHER_IDENTIFIER_URL);
     // dispense identifiers
     public static final String PRESCRIBED_ID_URL = StringUtil.concatString(BASE_URL, "prescription-id");
+    public static final String SPICE_PRESCRIPTION_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "spice-prescription-id");
     public static final String PRESCRIBED_DAYS_URL = StringUtil.concatString(BASE_URL, "prescribed-days");
     public static final String PRESCRIPTION_ALL_READY_FILLED_DAYS_URL = StringUtil.concatString(BASE_URL, "already-filled-days");
     public static final String PRESCRIPTION_FILLED_DAYS_URL = StringUtil.concatString(BASE_URL, "prescription-filled-days");

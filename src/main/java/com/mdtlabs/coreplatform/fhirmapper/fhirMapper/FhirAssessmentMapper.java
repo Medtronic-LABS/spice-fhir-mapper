@@ -1762,8 +1762,9 @@ public class FhirAssessmentMapper {
         dosages.add(dosage);
         medicationRequest.setDosageInstruction(dosages);
         medicationRequest.getDispenseRequest().getValidityPeriod().setStart(prescriptionRequest.getPrescribedSince());
-        medicationRequest.getDispenseRequest().getValidityPeriod().setEnd(DateUtil.addDate(DateUtil.subtractDates(DateUtil.getCurrentDay(),
-                Constants.ONE), Math.toIntExact(prescriptionRequest.getPrescribedDays())));
+        medicationRequest.getDispenseRequest().getValidityPeriod().setEnd(DateUtil.addDate(
+                prescriptionRequest.getPrescribedSince(),
+                Math.toIntExact(prescriptionRequest.getPrescribedDays())));
         medicationRequest.setIntent(MedicationRequest.MedicationRequestIntent.PROPOSAL);
         CodeableConcept medicationCodeableConcept = new CodeableConcept();
         medicationCodeableConcept.setText(prescriptionRequest.getMedicationName());
@@ -1892,6 +1893,10 @@ public class FhirAssessmentMapper {
         if (Objects.nonNull(prescriptionRequest.getRegimenLine())) {
             updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.MEDICATION_REGIMEN_LINE,
                     String.valueOf(prescriptionRequest.getRegimenLine()));
+        }
+        if (StringUtil.isNotBlank(prescriptionRequest.getSpicePrescriptionId())) {
+            updateMedicationIdentifier(medicationRequest, FhirIdentifierConstants.SPICE_PRESCRIPTION_ID_SYSTEM_URL,
+                    prescriptionRequest.getSpicePrescriptionId());
         }
     }
 

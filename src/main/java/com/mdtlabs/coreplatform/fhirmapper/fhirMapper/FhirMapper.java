@@ -1121,6 +1121,9 @@ public class FhirMapper {
             if (identifier.getSystem().equals(FhirIdentifierConstants.MEDICATION_REGIMEN_LINE) && !Objects.isNull(identifier.getValue())) {
                 prescriptionDTO.setRegimenLine(Integer.valueOf(identifier.getValue()));
             }
+            if (identifier.getSystem().equals(FhirIdentifierConstants.SPICE_PRESCRIPTION_ID_SYSTEM_URL)) {
+                prescriptionDTO.setSpicePrescriptionId(identifier.getValue());
+            }
         });
         prescriptionDTO.setIsActive(medicationRequest.getStatus().equals(MedicationRequest.MedicationRequestStatus.ACTIVE));
         if (!medicationRequest.getNote().isEmpty()) {
@@ -1131,8 +1134,11 @@ public class FhirMapper {
         prescriptionDTO.setEncounterId(fhirUtils.getIdFromReference(medicationRequest.getEncounter().getReference()));
         prescriptionDTO.setMedicationName(medicationRequest.getMedication() instanceof Reference ?
                 medicationRequest.getMedicationReference().getDisplay() : medicationRequest.getMedicationCodeableConcept().getText());
-        prescriptionDTO.setPrescribedSince(medicationRequest.getDispenseRequest().getValidityPeriod().getStart());
-        prescriptionDTO.setEndDate(medicationRequest.getDispenseRequest().getValidityPeriod().getEnd());
+        prescriptionDTO.setPrescribedSince(resolvePrescribedSinceFromMedicationRequest(medicationRequest));
+        if (Objects.nonNull(medicationRequest.getDispenseRequest())
+                && Objects.nonNull(medicationRequest.getDispenseRequest().getValidityPeriod())) {
+            prescriptionDTO.setEndDate(medicationRequest.getDispenseRequest().getValidityPeriod().getEnd());
+        }
         prescriptionDTO.setFrequency(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getFrequency());
         prescriptionDTO.setFrequencyName(medicationRequest.getDosageInstructionFirstRep().getText());
         prescriptionDTO.setPrescribedDays(medicationRequest.getDosageInstructionFirstRep().getTiming().getRepeat().getPeriod().longValue());
@@ -1308,5 +1314,18 @@ public class FhirMapper {
         int prescriedDays = medicationRequest.getDosageInstructionFirstRep()
                 .getTiming().getRepeat().getPeriod().intValue();
         prescriptionDTO.setDispenseRemainingDays(prescriedDays - dispensedDays);
+    }
+
+    /**
+     * Reads the prescribed date from validity period start, falling back to authoredOn
+     * when the start was not persisted (e.g. legacy resources).
+     */
+    private Date resolvePrescribedSinceFromMedicationRequest(MedicationRequest medicationRequest) {
+        if (Objects.nonNull(medicationRequest.getDispenseRequest())
+                && Objects.nonNull(medicationRequest.getDispenseRequest().getValidityPeriod())
+                && Objects.nonNull(medicationRequest.getDispenseRequest().getValidityPeriod().getStart())) {
+            return medicationRequest.getDispenseRequest().getValidityPeriod().getStart();
+        }
+        return medicationRequest.getAuthoredOn();
     }
 }

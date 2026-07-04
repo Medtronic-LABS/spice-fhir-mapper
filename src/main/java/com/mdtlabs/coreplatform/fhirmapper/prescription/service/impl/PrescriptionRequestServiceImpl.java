@@ -285,6 +285,28 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         return restApiUtil.getBatchRequest(url);
     }
 
+    /**
+     * Resolves the prescription start date. Explicit {@code prescribedSince} wins;
+     * otherwise falls back to encounter or request provenance (historical visit date
+     * during migration), then current time for live prescribing.
+     */
+    private Date resolvePrescribedSince(PrescriptionDTO prescriptionDTO,
+                                        PrescriptionRequestDTO prescriptionRequestDTO) {
+        if (Objects.nonNull(prescriptionDTO.getPrescribedSince())) {
+            return prescriptionDTO.getPrescribedSince();
+        }
+        EncounterDetailsDTO encounter = prescriptionRequestDTO.getEncounter();
+        if (Objects.nonNull(encounter) && Objects.nonNull(encounter.getProvenance())
+                && Objects.nonNull(encounter.getProvenance().getModifiedDate())) {
+            return encounter.getProvenance().getModifiedDate();
+        }
+        if (Objects.nonNull(prescriptionRequestDTO.getProvenance())
+                && Objects.nonNull(prescriptionRequestDTO.getProvenance().getModifiedDate())) {
+            return prescriptionRequestDTO.getProvenance().getModifiedDate();
+        }
+        return new Date();
+    }
+
     private PrescriptionDTO convertToPrescription(List<PrescriptionDTO> prescriptions) {
         PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
         String medicationName = Constants.EMPTY_STRING;
@@ -948,9 +970,8 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             if (prescriptionDTO.getPrescribedDays() < Constants.ZERO) {
                 throw new DataNotAcceptableException(5002);
             }
-            if (Objects.isNull(prescriptionDTO.getPrescribedSince())) {
-                prescriptionDTO.setPrescribedSince(new Date());
-            }
+            prescriptionDTO.setPrescribedSince(
+                    resolvePrescribedSince(prescriptionDTO, prescriptionRequestDTO));
             if (Objects.isNull(prescriptionDTO.getPrescriptionId())) {
                 prescriptionToSave.add(prescriptionDTO);
             } else {

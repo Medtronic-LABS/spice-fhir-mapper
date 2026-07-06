@@ -129,7 +129,9 @@ public class EncounterConverter {
     */
    public Encounter createEncounter(String patientReference, String memberReference, String systemeUrl, String value, ProvenanceDTO provenance, String villageId) {
         Encounter encounter = new Encounter();
-        Date visitDate = new Date();
+        Date visitDate = Objects.nonNull(provenance) && Objects.nonNull(provenance.getModifiedDate())
+                ? provenance.getModifiedDate()
+                : new Date();
         Period period = new Period();
         period.setStart(visitDate);
         period.setEnd(visitDate);

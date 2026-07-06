@@ -1,9 +1,12 @@
 package com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.impl;
 
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
@@ -25,12 +28,19 @@ import org.springframework.http.ResponseEntity;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.mockito.ArgumentCaptor;
+
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientVisitDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
@@ -93,6 +103,31 @@ class PatientVisitServiceImplTest {
         //then
         Map<String, Object> response = patientVisitService.createPatientVisit(patientVisit);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createPatientVisitUsesProvenanceDateForEncounterLookup() {
+        PatientVisitDTO patientVisit = new PatientVisitDTO();
+        patientVisit.setMemberReference(TestConstants.STRING_THREE);
+        ProvenanceDTO provenance = TestDataProvider.getProvenance();
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        calendar.set(2022, Calendar.MARCH, 10, 14, 30, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
+        Date visitDate = calendar.getTime();
+        provenance.setModifiedDate(visitDate);
+        patientVisit.setProvenance(provenance);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        patientVisitService.createPatientVisit(patientVisit);
+
+        String expectedStart = DateUtil.getStartOfDay(visitDate).toInstant().toString();
+        String expectedEnd = DateUtil.getEndOfDay(visitDate).toInstant().toString();
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(restApiUtil, atLeastOnce()).getBatchRequest(urlCaptor.capture());
+        String encounterLookupUrl = urlCaptor.getAllValues().getFirst();
+        assertTrue(encounterLookupUrl.contains("date=ge" + expectedStart));
+        assertTrue(encounterLookupUrl.contains("date=le" + expectedEnd));
     }
 
     @Test

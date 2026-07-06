@@ -963,9 +963,7 @@ public class PatientServiceImpl implements PatientService {
                     confirmDiagnosis.add(diabetesLabel);
                 }
             }
-            default -> {
-                confirmDiagnosis.add(diagnosisType);
-            }
+            default -> confirmDiagnosis.add(diagnosisType);
         }
     }
 

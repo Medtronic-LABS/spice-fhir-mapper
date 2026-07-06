@@ -38,14 +38,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CurrentMedicationDetailsDTO;
@@ -60,7 +57,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -94,9 +90,6 @@ class NcdMedicalReviewServiceImplTest {
     private PatientStatusConverter patientStatusConverter;
 
     @Mock
-    private EncounterConverter encounterConverter;;
-
-    @Mock
     private PatientConverter patientConverter;
 
     @Mock
@@ -110,6 +103,9 @@ class NcdMedicalReviewServiceImplTest {
 
     @Mock
     private PrescriptionRequestService prescriptionRequestService;
+
+    @Mock
+    private NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
 
     @Test
     void getPatientLifestyleAndResultBundleEmpty() {
@@ -229,11 +225,11 @@ class NcdMedicalReviewServiceImplTest {
         //when
         when(restApiUtil.getBatchRequest(patientUrl)).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.getBatchRequest(resultBundleUrl)).thenReturn(resultBundle);
-        when(encounterConverter.createEncounter(eq(ncdMedicalReviewDTO.getPatientReference()), eq(ncdMedicalReviewDTO.getMemberReference()), eq(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL),
-                eq(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE), eq(ncdMedicalReviewDTO.getProvenance()), nullable(String.class))).thenReturn(new Encounter());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
 
         //then
         Map<String, String> response = ncdMedicalReviewService.createNcdMedicalReview(ncdMedicalReviewDTO);

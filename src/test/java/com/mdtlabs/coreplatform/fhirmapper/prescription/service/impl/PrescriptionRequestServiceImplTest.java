@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
@@ -24,7 +23,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
-import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -62,8 +60,8 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewEncounterResolver;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
-import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -91,7 +89,7 @@ class PrescriptionRequestServiceImplTest {
     private AdminServiceApiInterface adminServiceApiInterface;
 
     @Mock
-    private PatientVisitService patientVisitService;
+    private NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
 
     @Mock
     private CommonConverter commonConverter;
@@ -511,6 +509,8 @@ class PrescriptionRequestServiceImplTest {
         when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
 
         //then
         Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
@@ -556,6 +556,8 @@ class PrescriptionRequestServiceImplTest {
                 .thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
 
         prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
 
@@ -826,6 +828,8 @@ class PrescriptionRequestServiceImplTest {
         when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
 
         //then
         Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
@@ -892,6 +896,8 @@ class PrescriptionRequestServiceImplTest {
         when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
 
 
 

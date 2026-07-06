@@ -62,11 +62,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewEncounterResolver;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
@@ -97,8 +97,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
     private final PatientStatusConverter patientStatusConverter;
 
-    private final EncounterConverter encounterConverter;
-
     private final PatientVisitService patientVisitService;
 
     private final VitalSignsConverter vitalSignsConverter;
@@ -111,12 +109,15 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
     private final FhirMapper fhirMapper;
 
+    private final NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
+
     @Autowired
     public NcdMedicalReviewServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, FhirAssessmentMapper fhirAssessmentMapper, RedRiskService redRiskService,
                                        PatientConverter patientConverter, CommonConverter commonConverter, PatientStatusConverter patientStatusConverter,
-                                       EncounterConverter encounterConverter, PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter,
+                                       PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter,
                                        PatientTreatmentPlanService patientTreatmentPlanService, PatientService patientService,
-                                       PrescriptionRequestService prescriptionRequestService, FhirMapper fhirMapper) {
+                                       PrescriptionRequestService prescriptionRequestService, FhirMapper fhirMapper,
+                                       NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver) {
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
@@ -124,13 +125,13 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         this.patientConverter = patientConverter;
         this.commonConverter = commonConverter;
         this.patientStatusConverter = patientStatusConverter;
-        this.encounterConverter = encounterConverter;
         this.patientVisitService = patientVisitService;
         this.vitalSignsConverter = vitalSignsConverter;
         this.patientTreatmentPlanService = patientTreatmentPlanService;
         this.patientService = patientService;
         this.prescriptionRequestService = prescriptionRequestService;
         this.fhirMapper = fhirMapper;
+        this.ncdMedicalReviewEncounterResolver = ncdMedicalReviewEncounterResolver;
     }
 
     private static final String GET_PATIENT_BY_ID = "Patient?_id=%s";
@@ -209,11 +210,23 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         }
     }
 
+    /**
+     * Resolves the single shared {@code ncdmedicalreview} Encounter for this visit, reusing one already
+     * created (by this or an earlier BP/glucose/lab-test/prescription call for the same visit) when
+     * present, or creating it exactly as before otherwise.
+     *
+     * @param request
+     * @param transactionBundle
+     */
     private void addNcdEncounterToBundle(NCDMedicalReviewDTO request, Bundle transactionBundle) {
-        Encounter ncdEncounter = encounterConverter.createEncounter(request.getPatientReference(), request.getMemberReference(),
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
-                request.getProvenance(), request.getVillageId());
-        ncdEncounter.setPartOf(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
+        NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver.resolveOrBuild(
+                request.getEncounterReference(), request.getPatientReference(), request.getMemberReference(),
+                request.getVillageId(), request.getProvenance());
+        if (!resolvedEncounter.isNew()) {
+            request.setEncounterReference(resolvedEncounter.encounter().getIdPart());
+            return;
+        }
+        Encounter ncdEncounter = resolvedEncounter.encounter();
         String ncdEncounterUuid = fhirUtils.getUniqueId();
         String ncdEncounterId = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                 Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, ncdEncounterUuid);

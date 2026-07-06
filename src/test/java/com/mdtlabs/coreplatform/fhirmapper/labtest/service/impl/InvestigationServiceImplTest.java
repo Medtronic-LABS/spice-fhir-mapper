@@ -75,8 +75,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewEncounterResolver;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
-import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -87,7 +87,7 @@ class InvestigationServiceImplTest {
     private InvestigationServiceImpl investigationService;
 
     @Mock
-    private PatientVisitService patientVisitService;
+    private NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
 
     @Mock
     private PatientConverter patientConverter;
@@ -445,6 +445,8 @@ class InvestigationServiceImplTest {
         when(restApiUtil.getBatchRequest("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
 
         //then
         Map<String, String> response = investigationService.createOrUpdateNcdInvestigation(labTestRequestDTO);
@@ -493,6 +495,8 @@ class InvestigationServiceImplTest {
         when(restApiUtil.getBatchRequest("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
 
         //then
         Map<String, String> response = investigationService.createOrUpdateNcdInvestigation(labTestRequestDTO);
@@ -556,6 +560,8 @@ class InvestigationServiceImplTest {
         when(patientConverter.createPatient(any(), any(), any(),any())).thenReturn(TestDataProvider.getPatient());
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
 
         //then
         Map<String, String> response = investigationService.createOrUpdateNcdInvestigation(labTestRequestDTO);

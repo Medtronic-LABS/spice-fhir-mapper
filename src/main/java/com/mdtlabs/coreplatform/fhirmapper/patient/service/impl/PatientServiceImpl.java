@@ -1540,7 +1540,8 @@ public class PatientServiceImpl implements PatientService {
      *     <li>{@code ENROLLED} - members whose status is ENROLLED.</li>
      *     <li>{@code NOT_ENROLLED} - members whose status is not ENROLLED (also matches members with
      *     no status / no Patient resource, via the token {@code :not} modifier).</li>
-     *     <li>{@code null}/blank - members that have a linked Patient resource, any status.</li>
+     *     <li>{@code null}/blank - no status filter; a plain RelatedPerson search regardless of
+     *     whether a Patient resource exists.</li>
      * </ul>
      *
      * @param status the requested status filter
@@ -1555,7 +1556,7 @@ public class PatientServiceImpl implements PatientService {
             return String.format(Constants.IDENTIFIER_NOT,
                     FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL, Constants.ENROLLED);
         }
-        return Constants.PATIENT_LINK_MISSING_FALSE;
+        return Constants.EMPTY_STRING;
     }
 
     private String buildQrFilter(String searchQRValue) {

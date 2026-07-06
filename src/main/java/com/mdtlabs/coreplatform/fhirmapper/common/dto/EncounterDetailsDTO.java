@@ -61,6 +61,9 @@ public class EncounterDetailsDTO {
 
     private String visitId;
 
+    /** Real, persisted id of the single shared {@code ncdmedicalreview} Encounter for this visit. */
+    private String ncdMedicalReviewEncounterId;
+
     /** Pregnancy episode ID from mobile; groups ANC, PNC, PW Profile, Pregnancy Outcome for same pregnancy. */
     private String pregnancyEpisodeId;
 

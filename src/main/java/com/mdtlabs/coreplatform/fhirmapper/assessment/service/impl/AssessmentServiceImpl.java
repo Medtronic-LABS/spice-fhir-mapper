@@ -112,6 +112,7 @@ import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientT
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewEncounterResolver;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareSectionDTO;
@@ -166,6 +167,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final PatientTreatmentPlanService patientTreatmentPlanService;
     private final SpiceServiceApiInterface spiceServiceApiInterface;
     private final TbMedicalReviewService tbMedicalReviewService;
+    private final NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
 
     public AssessmentServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, RestApiUtil restApiUtil, MentalHealthService mentalHealthService, PatientService patientService, HouseholdService householdService, BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                  EncounterConverter encounterConverter,
@@ -175,7 +177,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                                  SymptomConverter symptomConverter, ComplianceConverter complianceConverter,
                                  PatientTreatmentPlanService patientTreatmentPlanService,
                                  SpiceServiceApiInterface spiceServiceApiInterface, SpiceConverter spiceConverter,
-                                 MedicalReviewPregnancyANCService medicalReviewANCService, TbMedicalReviewService tbMedicalReviewService) {
+                                 MedicalReviewPregnancyANCService medicalReviewANCService, TbMedicalReviewService tbMedicalReviewService,
+                                 NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver) {
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -197,6 +200,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         this.spiceConverter = spiceConverter;
         this.medicalReviewANCService = medicalReviewANCService;
         this.tbMedicalReviewService = tbMedicalReviewService;
+        this.ncdMedicalReviewEncounterResolver = ncdMedicalReviewEncounterResolver;
     }
 
 
@@ -358,25 +362,43 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         Location location = createLocation(assessmentDTO);
 
-        Encounter encounter = encounterConverter.createEncounter(patient, relatedPerson, location,
-                Objects.isNull(assessmentDTO.getAssessmentLocation())
-                        ? null
-                        : assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_CATEGORY),
-                assessmentDTO.getAssessmentTakenOn());
-        if (Objects.nonNull(assessmentDTO.getAssessmentLocation())
-                && Objects.nonNull(assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_LOCATION_TYPE))) {
-            encounterConverter.setEncounterClassHistory(encounter,
-                    assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_LOCATION_TYPE));
-        }
-        encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
-        encounter.setServiceProvider(new Reference(
-                StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
-                        assessmentDTO.getAssessmentOrganizationId())));   //orgId
-        if ((Objects.nonNull(assessmentDTO.getType()) && assessmentDTO.getType().equals(Constants.MEDICAL_REVIEW))) {
-            encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW);
+        String ncdVisitId = Objects.nonNull(assessmentDTO.getEncounter())
+                ? assessmentDTO.getEncounter().getVisitId() : null;
+        Encounter encounter;
+        boolean encounterNeedsPersisting;
+        if (StringUtils.isNotBlank(ncdVisitId)) {
+            NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver
+                    .resolveOrBuild(ncdVisitId, assessmentDTO.getPatientReference(), assessmentDTO.getMemberReference(),
+                            assessmentDTO.getVillageId(), provenanceDTO);
+            encounter = resolvedEncounter.encounter();
+            encounterNeedsPersisting = resolvedEncounter.isNew();
+            if (encounterNeedsPersisting && Objects.isNull(encounter.getSubject())) {
+                encounter.setSubject(Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())
+                        ? new Reference(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()))
+                        : new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
+            }
         } else {
-            encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ASSESSMENT);
-            assessmentDTO.setType(Constants.ASSESSMENT);
+            encounter = encounterConverter.createEncounter(patient, relatedPerson, location,
+                    Objects.isNull(assessmentDTO.getAssessmentLocation())
+                            ? null
+                            : assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_CATEGORY),
+                    assessmentDTO.getAssessmentTakenOn());
+            if (Objects.nonNull(assessmentDTO.getAssessmentLocation())
+                    && Objects.nonNull(assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_LOCATION_TYPE))) {
+                encounterConverter.setEncounterClassHistory(encounter,
+                        assessmentDTO.getAssessmentLocation().get(Constants.ASSESSMENT_LOCATION_TYPE));
+            }
+            encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
+            encounter.setServiceProvider(new Reference(
+                    StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
+                            assessmentDTO.getAssessmentOrganizationId())));   //orgId
+            if ((Objects.nonNull(assessmentDTO.getType()) && assessmentDTO.getType().equals(Constants.MEDICAL_REVIEW))) {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.MEDICAL_REVIEW);
+            } else {
+                encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ASSESSMENT);
+                assessmentDTO.setType(Constants.ASSESSMENT);
+            }
+            encounterNeedsPersisting = true;
         }
 
         Observation bpLogObservation = createBpLogObservation(assessmentDTO, encounter);
@@ -398,8 +420,10 @@ public class AssessmentServiceImpl implements AssessmentService {
 
         commonConverter.setPatientDetailsInBundle(bundle, patient,
                 FhirConstants.PATIENT_IDENTIFIER_URL, provenanceDTO);
-        commonConverter.setEncounterDetailsInBundle(bundle, encounter,
-                FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
+        if (encounterNeedsPersisting) {
+            commonConverter.setEncounterDetailsInBundle(bundle, encounter,
+                    FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
+        }
         setObservationDetails(bundle, bpLogObservation, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, glucoseLogObservation, FhirConstants.BLOOD_SUGAR_IDENTIFIER_URL,

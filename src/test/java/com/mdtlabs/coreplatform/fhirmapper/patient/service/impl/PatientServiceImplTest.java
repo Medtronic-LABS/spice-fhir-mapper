@@ -748,12 +748,14 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void searchPatient_nullStatusRequiresLinkedPatient() {
+    void searchPatient_nullStatusAppliesNoStatusFilter() {
         PatientRequestDTO request = buildSearchPatientRequest("Mary", List.of("5"));
         request.setStatus(null);
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
-            Assertions.assertTrue(url.contains(Constants.PATIENT_LINK_MISSING_FALSE));
+            // Null status is a plain RelatedPerson search: no patient-existence or status clause.
+            Assertions.assertFalse(url.contains("patient:missing"));
+            Assertions.assertFalse(url.contains(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL));
             return new Bundle();
         });
 

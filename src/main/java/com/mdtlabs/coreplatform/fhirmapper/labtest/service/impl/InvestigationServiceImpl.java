@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -58,8 +59,8 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewEncounterResolver;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
-import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
 /**
  * <p>
@@ -86,30 +87,31 @@ public class InvestigationServiceImpl implements InvestigationService {
 
     private final CommonConverter commonConverter;
 
-    private final PatientVisitService patientVisitService;
-
     private final PatientConverter patientConverter;
 
     private final FhirUtils fhirUtils;
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
+    private final NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
+
     public InvestigationServiceImpl(CommonConverter commonConverter, PatientConverter patientConverter,
-                                    PatientVisitService patientVisitService, FhirUtils fhirUtils,
-                                    FhirAssessmentMapper fhirAssessmentMapper, RestApiUtil restApiUtil,
-                                    PatientService patientService, AdminServiceApiInterface adminServiceApiInterface) {
+                                    FhirUtils fhirUtils, FhirAssessmentMapper fhirAssessmentMapper, RestApiUtil restApiUtil,
+                                    PatientService patientService, AdminServiceApiInterface adminServiceApiInterface,
+                                    NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver) {
         this.commonConverter = commonConverter;
         this.patientConverter = patientConverter;
-        this.patientVisitService = patientVisitService;
         this.fhirUtils = fhirUtils;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.restApiUtil = restApiUtil;
         this.patientService = patientService;
         this.adminServiceApiInterface = adminServiceApiInterface;
+        this.ncdMedicalReviewEncounterResolver = ncdMedicalReviewEncounterResolver;
     }
 
     /**
-     * Creates an Encounter.
+     * Creates or updates the (non-medical-review) Encounter for a standalone lab-test call — i.e. when
+     * no {@code visitId} is present, so there is no shared {@code ncdmedicalreview} Encounter to attach to.
      *
      * @param encounterDetails Encounter Details dto
      * @param bundle           bundle object
@@ -130,6 +132,40 @@ public class InvestigationServiceImpl implements InvestigationService {
         }
     }
 
+    /**
+     * Resolves the single shared {@code ncdmedicalreview} Encounter for the given visit and tags it
+     * {@code investigation-status: Investigated}, adding it to {@code bundle} when newly built.
+     *
+     * @param encounterDetails Encounter Details dto
+     * @param bundle           bundle object
+     * @return the encounter reference to attach lab-test resources to (a real {@code Encounter/<id>} when
+     *         reused, or the bundle-local placeholder when newly built in this same bundle)
+     */
+    private String resolveNcdMedicalReviewEncounterId(EncounterDetailsDTO encounterDetails, Bundle bundle) {
+        String patientReference = fhirUtils.getIdFromReference(encounterDetails.getPatientReference());
+        NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver.resolveOrBuild(
+                encounterDetails.getVisitId(), patientReference, encounterDetails.getMemberId(),
+                encounterDetails.getVillageId(), encounterDetails.getProvenance());
+        Encounter encounter = resolvedEncounter.encounter();
+        boolean hasInvestigationStatus = encounter.getIdentifier().stream()
+                .anyMatch(identifier -> FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL.equals(identifier.getSystem()));
+        if (!hasInvestigationStatus) {
+            encounter.addIdentifier().setSystem(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL).setValue(Constants.INVESTIGATED);
+        }
+        if (resolvedEncounter.isNew()) {
+            commonConverter.setEncounterDetailsInBundle(bundle, encounter, FhirConstants.ENCOUNTER_IDENTIFIER_URL,
+                    encounterDetails.getProvenance());
+            encounterDetails.setId(FhirConstants.ENCOUNTER_IDENTIFIER_URL);
+            return FhirConstants.ENCOUNTER_IDENTIFIER_URL;
+        }
+        if (!hasInvestigationStatus) {
+            fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounter.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, encounter.getIdPart()),
+                    Bundle.HTTPVerb.PUT, encounter, bundle, encounterDetails.getProvenance());
+        }
+        encounterDetails.setId(encounter.getIdPart());
+        return String.format(FhirConstants.ENCOUNTER_ID, encounter.getIdPart());
+    }
 
     /**
      * <p>
@@ -148,8 +184,13 @@ public class InvestigationServiceImpl implements InvestigationService {
         }
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         patientService.setPatientReferenceInEncounterDetails(labTestRequest.getEncounter(), bundle);
-        createEncounter(labTestRequest.getEncounter(), bundle);
-        String encounterId = labTestRequest.getEncounter().getId();
+        String encounterId;
+        if (StringUtils.isNotBlank(labTestRequest.getEncounter().getVisitId())) {
+            encounterId = resolveNcdMedicalReviewEncounterId(labTestRequest.getEncounter(), bundle);
+        } else {
+            createEncounter(labTestRequest.getEncounter(), bundle);
+            encounterId = labTestRequest.getEncounter().getId();
+        }
         Map<String, String> response = new HashMap<>();
         for (LabTestDTO labTest : labTests) {
             labTest.setPatientId(labTestRequest.getEncounter().getPatientReference());
@@ -193,8 +234,6 @@ public class InvestigationServiceImpl implements InvestigationService {
         Bundle resultBundle = restApiUtil.getBatchRequest(url);
         RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
         Patient patient = null;
-        String visitId = labTestRequest.getEncounter().getVisitId();
-        String patientReference = labTestRequest.getEncounter().getPatientReference();
         if (Objects.isNull(labTestRequest.getEncounter().getPatientReference())) {
             ScreeningLogRequestDTO screeningLogRequestDTO = commonConverter.setPatientDetails(relatedPerson,
                     labTestRequest.getEncounter().getProvenance().getOrganizationId());
@@ -227,22 +266,26 @@ public class InvestigationServiceImpl implements InvestigationService {
                     labTestRequest.getEncounter().getPatientReference()));
         }
         Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, false, false, true, patientReference);
-        fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
-                StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
-                Bundle.HTTPVerb.PUT, encounter, transactionBundle, labTestRequest.getEncounter().getProvenance());
+        String resolvedEncounterId = resolveNcdMedicalReviewEncounterId(labTestRequest.getEncounter(), transactionBundle);
         ResponseEntity<FhirResponseDTO> responseData = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
         if (Objects.isNull(responseData.getBody())) {
             throw new Validation(1006);
+        }
+        Map<String, List<String>> resolvedFhirResponse = fhirUtils.getFhirIdsFromResponse(responseData.getBody());
+        if (Objects.nonNull(resolvedFhirResponse.get(String.valueOf(ResourceType.Encounter)))
+                && !resolvedFhirResponse.get(String.valueOf(ResourceType.Encounter)).isEmpty()) {
+            resolvedEncounterId = String.format(FhirConstants.ENCOUNTER_ID,
+                    resolvedFhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst());
+            labTestRequest.getEncounter().setId(fhirUtils.getIdFromReference(resolvedEncounterId));
         }
 
         for (LabTestDTO labTest : labTests) {
             labTest.setPatientId(labTestRequest.getEncounter().getPatientReference());
             bundle = Objects.isNull(labTest.getId())
                     ? createInvestigation(labTest, bundle,
-                    labTestRequest.getEncounter().getProvenance(), labTestRequest.getEncounter().getVisitId(), response)
+                    labTestRequest.getEncounter().getProvenance(), resolvedEncounterId, response)
                     : updateInvestigationRequest(labTest, bundle,
-                    labTestRequest.getEncounter().getVisitId(), labTestRequest.getEncounter().getProvenance(), response);
+                    resolvedEncounterId, labTestRequest.getEncounter().getProvenance(), response);
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
                 restApiUtil.constructRequestEntity(bundle));
@@ -760,9 +803,15 @@ public class InvestigationServiceImpl implements InvestigationService {
                 Objects.isNull(request.getPatientVisitId())) {
             throw new SpiceValidation(2003);
         }
+        labTestHistoryDTO.setPatientReference(request.getPatientReference());
+        labTestHistoryDTO.setEncounterId(request.getPatientVisitId());
+        Optional<String> ncdMedicalReviewEncounterId = ncdMedicalReviewEncounterResolver.findExistingEncounterId(request.getPatientVisitId());
+        if (ncdMedicalReviewEncounterId.isEmpty()) {
+            return labTestHistoryDTO;
+        }
         List<LabTestDTO> labTests = new ArrayList<>();
         String investigationHistoryUrl = String.format(Constants.INVESTIGATION_BY_ENCOUNTER,
-                ResourceType.Encounter.name().concat(Constants.FORWARD_SLASH).concat(request.getPatientVisitId()))
+                ResourceType.Encounter.name().concat(Constants.FORWARD_SLASH).concat(ncdMedicalReviewEncounterId.get()))
                 .concat(Constants.STATUS_NOT_CANCELLED);
         Bundle investigationHistoryBundle = restApiUtil.getBatchRequest(investigationHistoryUrl);
         investigationHistoryBundle.getEntry().forEach(resource -> {
@@ -772,8 +821,6 @@ public class InvestigationServiceImpl implements InvestigationService {
             }
         });
         labTestHistoryDTO.setInvestigations(labTests);
-        labTestHistoryDTO.setPatientReference(request.getPatientReference());
-        labTestHistoryDTO.setEncounterId(request.getPatientVisitId());
         return labTestHistoryDTO;
     }
 

@@ -24,6 +24,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientVisitDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
@@ -61,9 +62,10 @@ public class PatientVisitServiceImpl implements PatientVisitService {
      * {@inheritDoc}
      */
     public Map<String, Object> createPatientVisit(PatientVisitDTO patientVisit) {
-        
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(VISIT_ENCOUNTER, patientVisit.getMemberReference(), 
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, DateUtil.getStartOfDay().toInstant().toString(), DateUtil.getEndOfDay().toInstant().toString()));
+        Date visitDate = resolveVisitDate(patientVisit.getProvenance());
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(VISIT_ENCOUNTER, patientVisit.getMemberReference(),
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE,
+                DateUtil.getStartOfDay(visitDate).toInstant().toString(), DateUtil.getEndOfDay(visitDate).toInstant().toString()));
 
         if (bundle.getEntry().isEmpty()) {
             Bundle transcationBundle = new Bundle().setType(BundleType.TRANSACTION);
@@ -106,7 +108,14 @@ public class PatientVisitServiceImpl implements PatientVisitService {
             return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, encounter.getIdPart(),
                     Constants.INITIAL_REVIEWED, getPatientMedicalReviewStatus(patientVisit.getMemberReference()));
         }   
-    } 
+    }
+
+    private Date resolveVisitDate(ProvenanceDTO provenance) {
+        if (Objects.nonNull(provenance) && Objects.nonNull(provenance.getModifiedDate())) {
+            return provenance.getModifiedDate();
+        }
+        return new Date();
+    }
 
     /**
      * {@inheritDoc}

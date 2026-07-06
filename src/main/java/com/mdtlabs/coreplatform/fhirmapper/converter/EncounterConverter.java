@@ -129,7 +129,9 @@ public class EncounterConverter {
     */
    public Encounter createEncounter(String patientReference, String memberReference, String systemeUrl, String value, ProvenanceDTO provenance, String villageId) {
         Encounter encounter = new Encounter();
-        Date visitDate = new Date();
+        Date visitDate = Objects.nonNull(provenance) && Objects.nonNull(provenance.getModifiedDate())
+                ? provenance.getModifiedDate()
+                : new Date();
         Period period = new Period();
         period.setStart(visitDate);
         period.setEnd(visitDate);
@@ -140,19 +142,20 @@ public class EncounterConverter {
             encounter.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(villageId);
         }
 
-        encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-            Constants.FORWARD_SLASH, provenance.getOrganizationId())));
+        if (Objects.nonNull(provenance)) {
+            encounter.setServiceProvider(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                Constants.FORWARD_SLASH, provenance.getOrganizationId())));
+            if (!Objects.isNull(provenance.getUserId())) {
+                Encounter.EncounterParticipantComponent practitionerComponent = new Encounter.EncounterParticipantComponent();
+                practitionerComponent.setIndividual(new Reference(String.format(FhirConstants.PRACTITIONER_ID, provenance.getUserId())));
+                encounter.addParticipant(practitionerComponent);
+            }
+        }
         encounter.setStatus(Encounter.EncounterStatus.INPROGRESS);
 
         Encounter.EncounterParticipantComponent encounterParticipantPerson = new Encounter.EncounterParticipantComponent();
         encounterParticipantPerson.setIndividual(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
         encounter.addParticipant(encounterParticipantPerson);
-
-        if (!Objects.isNull(provenance.getUserId())) {
-            Encounter.EncounterParticipantComponent practitionerComponent = new Encounter.EncounterParticipantComponent();
-            practitionerComponent.setIndividual(new Reference(String.format(FhirConstants.PRACTITIONER_ID, provenance.getUserId())));
-            encounter.addParticipant(practitionerComponent);
-        }
 
         if (!Objects.isNull(patientReference)) {
             encounter.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));

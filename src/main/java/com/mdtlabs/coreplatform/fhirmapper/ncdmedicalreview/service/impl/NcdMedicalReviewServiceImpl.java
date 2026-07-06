@@ -166,16 +166,11 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             throw new SpiceValidation(1000);
         }
         String visitId = request.getEncounterReference();
-        if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdentifier())) {
-            relatedPerson.getIdentifier().stream()
-                .filter(id -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(id.getSystem()))
-                .findFirst()
-                .ifPresent(id -> request.setVillageId(id.getValue()));
-        }
+        populateVillageId(request, relatedPerson);
         if (Objects.isNull(request.getPatientReference()) && Objects.isNull(patient)) {
             patient = createPatient(request, patient, relatedPerson, transactionBundle);
         }
-        createEncounter(request, transactionBundle);
+        addNcdEncounterToBundle(request, transactionBundle);
         if (!Objects.isNull(request.getInitialMedicalReview())) {
             createInitialEncounter(request, transactionBundle, patient, relatedPerson);
         } 
@@ -203,6 +198,28 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         fhirUtils.getIdFromReference(request.getPatientReference()));
         return response;
 
+    }
+
+    private void populateVillageId(NCDMedicalReviewDTO request, RelatedPerson relatedPerson) {
+        if (Objects.nonNull(relatedPerson) && Objects.nonNull(relatedPerson.getIdentifier())) {
+            relatedPerson.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(id.getSystem()))
+                .findFirst()
+                .ifPresent(id -> request.setVillageId(id.getValue()));
+        }
+    }
+
+    private void addNcdEncounterToBundle(NCDMedicalReviewDTO request, Bundle transactionBundle) {
+        Encounter ncdEncounter = encounterConverter.createEncounter(request.getPatientReference(), request.getMemberReference(),
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
+                request.getProvenance(), request.getVillageId());
+        ncdEncounter.setPartOf(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
+        String ncdEncounterUuid = fhirUtils.getUniqueId();
+        String ncdEncounterId = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, ncdEncounterUuid);
+        request.setEncounterReference(StringUtil.concatString(Constants.FHIR_BASE_URL, ncdEncounterUuid));
+        fhirUtils.setBundle(ncdEncounterId, StringUtil.concatString(Constants.FHIR_BASE_URL, ncdEncounterUuid),
+                Bundle.HTTPVerb.POST, ncdEncounter, transactionBundle, request.getProvenance());
     }
 
     /**
@@ -242,31 +259,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                             Constants.EMPTY_SPACE,
                             Bundle.HTTPVerb.PUT, relatedPerson, transactionBundle, provenance);
 
-    }
-
-    /**
-     * Creates encounter for medical review.
-     * 
-     * @param request
-     * @param transcationBundle
-     * @return encounter fullUrl
-     */
-    private String createEncounter(NCDMedicalReviewDTO request, Bundle transcationBundle){
-        Encounter encounter = encounterConverter.createEncounter(request.getPatientReference(), request.getMemberReference(), FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-            Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, request.getProvenance(), request.getVillageId());
-        encounter.setPartOf(fhirUtils.getReferenceUrl(ResourceType.Encounter, request.getEncounterReference()));
-        String uuid = fhirUtils.getUniqueId();
-        String id = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
-                    Constants.FORWARD_SLASH,
-                    Constants.FHIR_BASE_URL,
-                    uuid);
-        request.setEncounterReference(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid));
-        fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),Bundle.HTTPVerb.POST,
-                encounter,
-                transcationBundle,
-                request.getProvenance());
-        return StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);
-        
     }
 
     /**

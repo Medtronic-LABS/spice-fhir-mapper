@@ -89,5 +89,22 @@ class EncounterConverterTest {
         //then
         Encounter response = encounterConverter.createEncounter(patientReference, memberReference, systemeUrl, value, provenance, null);
         Assertions.assertNotNull(response);
+        Assertions.assertEquals(provenance.getModifiedDate(), response.getPeriod().getStart());
+        Assertions.assertEquals(provenance.getModifiedDate(), response.getPeriod().getEnd());
+    }
+
+    @Test
+    void createEncounterUsesCurrentDateWhenProvenanceDateMissing() {
+        ProvenanceDTO provenance = TestDataProvider.getProvenance();
+        provenance.setModifiedDate(null);
+        Date before = new Date();
+
+        Encounter response = encounterConverter.createEncounter(TestConstants.PATIENT_REFERENCE, TestConstants.PATIENT_REFERENCE,
+                TestConstants.URL, TestConstants.STRING_VALUE, provenance, null);
+        Date after = new Date();
+
+        Assertions.assertNotNull(response.getPeriod().getStart());
+        Assertions.assertFalse(response.getPeriod().getStart().before(before));
+        Assertions.assertFalse(response.getPeriod().getStart().after(after));
     }
 }

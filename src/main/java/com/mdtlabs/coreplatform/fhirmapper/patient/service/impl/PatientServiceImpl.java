@@ -5999,9 +5999,10 @@ public class PatientServiceImpl implements PatientService {
         List<Encounter> encounters = new ArrayList<>();
         classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
         Map<String, String> pregnancyEpisodeIdByEncounterId = new HashMap<>();
+        Map<String, String> patientReferenceByEncounterId = new HashMap<>();
         List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests,
-                pregnancyEpisodeIdByEncounterId);
-        enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId);
+                pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId);
+        enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId);
         return result;
     }
 
@@ -6096,14 +6097,16 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void enrichAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> items,
-            Map<String, String> pregnancyEpisodeIdByEncounterId) {
+            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId) {
         if (items == null || items.isEmpty()) {
             return;
         }
         List<AssessmentHistoryItemDTO> enrichableItems = new ArrayList<>();
         Set<String> vitalEncounterIds = new LinkedHashSet<>();
         Set<String> rmnchEncounterIds = new LinkedHashSet<>();
-        collectAssessmentHistoryEnrichmentTargets(items, enrichableItems, vitalEncounterIds, rmnchEncounterIds);
+        Set<String> enrollmentPatientReferences = new LinkedHashSet<>();
+        collectAssessmentHistoryEnrichmentTargets(items, enrichableItems, vitalEncounterIds, rmnchEncounterIds,
+                enrollmentPatientReferences, patientReferenceByEncounterId);
         if (enrichableItems.isEmpty()) {
             return;
         }
@@ -6111,14 +6114,26 @@ public class PatientServiceImpl implements PatientService {
                 fetchVitalObservationsGroupedByEncounterId(vitalEncounterIds);
         Map<String, List<Observation>> rmnchObservationsByEncounter =
                 fetchEncounterObservationsGroupedByEncounterId(rmnchEncounterIds);
+        Map<String, List<Condition>> conditionsByPatientReference =
+                fetchConditionsGroupedByPatientReference(enrollmentPatientReferences);
         applyAssessmentHistoryObservations(enrichableItems, vitalObservationsByEncounter, rmnchObservationsByEncounter,
-                pregnancyEpisodeIdByEncounterId);
+                conditionsByPatientReference, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId);
     }
 
     private void collectAssessmentHistoryEnrichmentTargets(List<AssessmentHistoryItemDTO> items,
             List<AssessmentHistoryItemDTO> enrichableItems, Set<String> vitalEncounterIds,
-            Set<String> rmnchEncounterIds) {
+            Set<String> rmnchEncounterIds, Set<String> enrollmentPatientReferences,
+            Map<String, String> patientReferenceByEncounterId) {
         for (AssessmentHistoryItemDTO item : items) {
+            if (isEnrollmentEnrichment(item.getServiceProvided())) {
+                String patientReference = patientReferenceByEncounterId.get(item.getEncounterId());
+                if (StringUtils.isBlank(patientReference)) {
+                    continue;
+                }
+                enrichableItems.add(item);
+                enrollmentPatientReferences.add(patientReference);
+                continue;
+            }
             if (!shouldEnrichObservations(item.getServiceProvided())
                     || StringUtils.isBlank(item.getEncounterId())) {
                 continue;
@@ -6135,15 +6150,23 @@ public class PatientServiceImpl implements PatientService {
     private void applyAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> enrichableItems,
             Map<String, List<Observation>> vitalObservationsByEncounter,
             Map<String, List<Observation>> rmnchObservationsByEncounter,
-            Map<String, String> pregnancyEpisodeIdByEncounterId) {
+            Map<String, List<Condition>> conditionsByPatientReference,
+            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId) {
         for (AssessmentHistoryItemDTO item : enrichableItems) {
-            boolean isVital = isVitalObservationEnrichment(item.getServiceProvided());
-            List<Observation> observations = isVital
-                    ? vitalObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of())
-                    : rmnchObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
-            Map<String, String> observationMap = isVital
-                    ? buildVitalsMapFromObservations(observations)
-                    : buildRmnchObservationsMap(item, observations, pregnancyEpisodeIdByEncounterId);
+            Map<String, String> observationMap;
+            if (isEnrollmentEnrichment(item.getServiceProvided())) {
+                String patientReference = patientReferenceByEncounterId.get(item.getEncounterId());
+                List<Condition> conditions = conditionsByPatientReference.getOrDefault(patientReference, List.of());
+                observationMap = buildEnrollmentHealthHistoryMap(conditions);
+            } else {
+                boolean isVital = isVitalObservationEnrichment(item.getServiceProvided());
+                List<Observation> observations = isVital
+                        ? vitalObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of())
+                        : rmnchObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
+                observationMap = isVital
+                        ? buildVitalsMapFromObservations(observations)
+                        : buildRmnchObservationsMap(item, observations, pregnancyEpisodeIdByEncounterId);
+            }
             if (!observationMap.isEmpty()) {
                 item.setObservations(observationMap);
             }
@@ -6160,6 +6183,10 @@ public class PatientServiceImpl implements PatientService {
 
     private boolean isRmnchObservationEnrichment(String serviceProvided) {
         return serviceProvided != null && RMNCH_OBSERVATION_ENRICHMENT_TYPES.contains(serviceProvided);
+    }
+
+    private boolean isEnrollmentEnrichment(String serviceProvided) {
+        return Constants.ENROLLMENT.equals(serviceProvided);
     }
 
     private Map<String, List<Observation>> fetchVitalObservationsGroupedByEncounterId(
@@ -6228,6 +6255,63 @@ public class PatientServiceImpl implements PatientService {
                 .collect(Collectors.joining(Constants.COMMA));
     }
 
+    /**
+     * Batch-fetches health-history/confirm-diagnosis {@link Condition}s for enrollment entries in
+     * member assessment history, grouped by patient id. Conditions are linked to the Patient (set at
+     * enrollment), not to a specific Encounter, so this batches by patient reference rather than by
+     * encounter id like the vitals/RMNCH enrichment above.
+     */
+    private Map<String, List<Condition>> fetchConditionsGroupedByPatientReference(
+            Collection<String> patientReferences) {
+        Map<String, List<Condition>> result = new HashMap<>();
+        if (patientReferences == null || patientReferences.isEmpty()) {
+            return result;
+        }
+        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
+        for (String patientReference : patientReferences) {
+            if (StringUtils.isBlank(patientReference)) {
+                continue;
+            }
+            batch.add(patientReference);
+            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+                mergeConditionsFromChunk(batch, result);
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            mergeConditionsFromChunk(batch, result);
+        }
+        return result;
+    }
+
+    private void mergeConditionsFromChunk(List<String> chunk, Map<String, List<Condition>> result) {
+        String patientRefs = buildPatientRefs(chunk);
+        String url = String.format(Constants.GET_CONDITIONS_BY_PATIENT_REFS, patientRefs);
+        mergeConditionsFromBundle(restApiUtil.getBatchRequest(url), result);
+    }
+
+    private String buildPatientRefs(List<String> patientIds) {
+        return patientIds.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                        Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
+    }
+
+    private void mergeConditionsFromBundle(Bundle conditionBundle, Map<String, List<Condition>> result) {
+        if (conditionBundle == null || conditionBundle.getEntry() == null) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : conditionBundle.getEntry()) {
+            if (entry.getResource() instanceof Condition condition
+                    && condition.hasSubject() && condition.getSubject().hasReference()) {
+                String patientId = fhirUtils.getIdFromReference(condition.getSubject().getReference());
+                if (StringUtils.isNotBlank(patientId)) {
+                    result.computeIfAbsent(patientId, k -> new ArrayList<>()).add(condition);
+                }
+            }
+        }
+    }
+
     private void mergeObservationsFromBundle(Bundle obsBundle, Map<String, List<Observation>> result) {
         if (obsBundle == null || obsBundle.getEntry() == null) {
             return;
@@ -6265,6 +6349,38 @@ public class PatientServiceImpl implements PatientService {
                 Constants.VERTICAL_BAR,
                 type)));
         return String.join(Constants.COMMA, tokens);
+    }
+
+    /**
+     * Flattens an enrollment patient's health-history/confirm-diagnosis {@link Condition}s into the
+     * generic {@code observations} map, reusing the same {@link #processCondition} routing already
+     * used by {@code patient/patientDetails}.
+     */
+    private Map<String, String> buildEnrollmentHealthHistoryMap(List<Condition> conditions) {
+        Map<String, String> observationMap = new LinkedHashMap<>();
+        if (conditions == null || conditions.isEmpty()) {
+            return observationMap;
+        }
+        PatientHealthHistoryDTO healthHistory = new PatientHealthHistoryDTO();
+        List<String> confirmDiagnosis = new ArrayList<>();
+        conditions.forEach(condition -> processCondition(condition, healthHistory, confirmDiagnosis));
+        if (StringUtils.isNotBlank(healthHistory.getHeartAttack())) {
+            observationMap.put(MetaCodeConstants.HEART_ATTACK, healthHistory.getHeartAttack());
+        }
+        if (StringUtils.isNotBlank(healthHistory.getStroke())) {
+            observationMap.put(MetaCodeConstants.STROKE, healthHistory.getStroke());
+        }
+        if (StringUtils.isNotBlank(healthHistory.getKidneyDisease())) {
+            observationMap.put(MetaCodeConstants.KIDNEY_DISEASE, healthHistory.getKidneyDisease());
+        }
+        if (StringUtils.isNotBlank(healthHistory.getCopd())) {
+            observationMap.put(MetaCodeConstants.COPD, healthHistory.getCopd());
+        }
+        if (!confirmDiagnosis.isEmpty()) {
+            observationMap.put(Constants.CONFIRM_DIAGNOSIS,
+                    String.join(StringUtil.concatString(Constants.COMMA, Constants.EMPTY_SPACE), confirmDiagnosis));
+        }
+        return observationMap;
     }
 
     private Map<String, String> buildVitalsMapFromObservations(List<Observation> observations) {
@@ -6747,7 +6863,7 @@ public class PatientServiceImpl implements PatientService {
 
     private List<AssessmentHistoryItemDTO> buildAssessmentHistoryItems(
             List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
-            Map<String, String> pregnancyEpisodeIdByEncounterId) {
+            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId) {
         List<AssessmentHistoryItemDTO> history = new ArrayList<>();
         Set<String> seenMembers = new HashSet<>();
         for (Encounter encounter : encounters) {
@@ -6764,6 +6880,10 @@ public class PatientServiceImpl implements PatientService {
             String pregnancyEpisodeId = extractEpisodeId(encounter);
             if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
                 pregnancyEpisodeIdByEncounterId.put(encounterId, pregnancyEpisodeId);
+            }
+            String patientId = extractPatientId(encounter);
+            if (StringUtils.isNotBlank(patientId)) {
+                patientReferenceByEncounterId.put(encounterId, patientId);
             }
             item.setCustomStatus(extractAssessmentCustomStatus(encounter));
             applyReferralAndFollowUp(item, serviceRequests);
@@ -6796,6 +6916,13 @@ public class PatientServiceImpl implements PatientService {
                 .map(p -> fhirUtils.getIdFromReference(p.getIndividual().getReference()))
                 .findFirst()
                 .orElse(null);
+    }
+
+    private String extractPatientId(Encounter encounter) {
+        if (!encounter.hasSubject() || !encounter.getSubject().hasReference()) {
+            return null;
+        }
+        return fhirUtils.getIdFromReference(encounter.getSubject().getReference());
     }
 
     private String extractEncounterType(Encounter encounter) {

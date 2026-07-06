@@ -934,6 +934,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      */
     public static final String GET_VITAL_OBSERVATIONS_BY_ENCOUNTER_REFS =
             "Observation?identifier=%s&encounter=%s&_count=9999";
+    /**
+     * Comma-separated Patient/{id} values (OR). Used to batch-fetch health-history/confirm-diagnosis
+     * Conditions for many patients in one request (enrollment entries in member assessment history).
+     */
+    public static final String GET_CONDITIONS_BY_PATIENT_REFS = "Condition?subject=%s&_count=9999";
     /** Max encounter refs per Observation batch GET to avoid oversized query URLs. */
     public static final int REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE = 25;
 

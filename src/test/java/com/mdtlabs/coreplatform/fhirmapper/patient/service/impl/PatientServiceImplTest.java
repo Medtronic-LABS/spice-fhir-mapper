@@ -3771,6 +3771,89 @@ class PatientServiceImplTest {
         Assertions.assertEquals("pills", result.get(0).getObservations().get(Constants.FAMILY_PLANNING_METHODS));
     }
 
+    @Test
+    void getMemberAssessmentHistory_populatesHealthHistoryAndDiagnosisForEnrollmentEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.ENROLLMENT);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+        encounter.setSubject(new Reference("Patient/500180"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Condition heartAttack = new Condition();
+        heartAttack.setSubject(new Reference("Patient/500180"));
+        heartAttack.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_HEALTH_HISTORY_SYSTEM_URL)
+                .setValue(MetaCodeConstants.HEART_ATTACK);
+        heartAttack.setClinicalStatus(new CodeableConcept().setText(FhirConstants.ACTIVE));
+
+        Condition stroke = new Condition();
+        stroke.setSubject(new Reference("Patient/500180"));
+        stroke.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_HEALTH_HISTORY_SYSTEM_URL)
+                .setValue(MetaCodeConstants.STROKE);
+        stroke.setClinicalStatus(new CodeableConcept().setText(FhirConstants.INACTIVE));
+
+        Condition diagnosis = new Condition();
+        diagnosis.setSubject(new Reference("Patient/500180"));
+        diagnosis.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL)
+                .setValue(Constants.HYPERTENSION);
+        diagnosis.setClinicalStatus(new CodeableConcept().setText(FhirConstants.ACTIVE));
+
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry().setResource(heartAttack);
+        conditionBundle.addEntry().setResource(stroke);
+        conditionBundle.addEntry().setResource(diagnosis);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Condition?"))))
+                .thenReturn(conditionBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Patient/500180")).thenReturn("500180");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertNotNull(observations);
+        Assertions.assertEquals(FhirConstants.YES, observations.get(MetaCodeConstants.HEART_ATTACK));
+        Assertions.assertEquals(FhirConstants.NO, observations.get(MetaCodeConstants.STROKE));
+        Assertions.assertEquals(Constants.HYPERTENSION, observations.get(Constants.CONFIRM_DIAGNOSIS));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_enrollmentEncounterWithNoConditions_leavesObservationsUnset() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.ENROLLMENT);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+        encounter.setSubject(new Reference("Patient/500180"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Condition?"))))
+                .thenReturn(new Bundle());
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Patient/500180")).thenReturn("500180");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertNull(result.get(0).getObservations());
+    }
+
     private void stubSpiceConverterForVitals() {
         doAnswer(invocation -> {
             BpLogDTO dto = invocation.getArgument(1);

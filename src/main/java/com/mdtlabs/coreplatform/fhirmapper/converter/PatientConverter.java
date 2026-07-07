@@ -66,24 +66,7 @@ public class PatientConverter {
      */
     public Patient createPatient(Patient patient, BioDataDTO bioDataDTO,
                                  BioMetricsDTO bioMetricsDTO, Date dateOfBirth) {
-        if (Objects.isNull(patient)) {
-            String userCountryId = String.valueOf(UserContextHolder.getUserDto().getCountry().getId());
-            patient = new Patient();
-            patient.addIdentifier()
-                    .setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
-                    .setValue(bioDataDTO.getIdentityValue());
-            patient.setActive(true);
-            patient.addIdentifier()
-                    .setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)
-                    .setValue(Constants.NO);
-            patient.addIdentifier()
-                    .setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
-                    .setValue(Constants.NA);
-            if (Objects.nonNull(userCountryId)) {
-                patient.addIdentifier().setSystem(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)
-                        .setValue(userCountryId);
-            }
-        }
+        patient = initializePatientIfAbsent(patient, bioDataDTO);
         patient.setName(List.of(commonConverter.createHumanName(bioDataDTO.getFirstName(),
                 bioDataDTO.getMiddleName(), bioDataDTO.getLastName(), bioDataDTO.getInitial())));
         patient.setActive(true);
@@ -116,6 +99,36 @@ public class PatientConverter {
         }
         List<Address> addresses = commonConverter.createOrUpdateAddress(patient.getAddress(), bioDataDTO);
         patient.setAddress(addresses);
+        return patient;
+    }
+
+    private Patient initializePatientIfAbsent(Patient patient, BioDataDTO bioDataDTO) {
+        if (Objects.nonNull(patient)) {
+            return patient;
+        }
+        String userCountryId = String.valueOf(UserContextHolder.getUserDto().getCountry().getId());
+        patient = new Patient();
+        if (StringUtils.isNotBlank(bioDataDTO.getIdentityValue())) {
+            patient.addIdentifier()
+                    .setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
+                    .setValue(bioDataDTO.getIdentityValue());
+        }
+        if (StringUtils.isNotBlank(bioDataDTO.getIdentityType())) {
+            patient.addIdentifier()
+                    .setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
+                    .setValue(bioDataDTO.getIdentityType());
+        }
+        patient.setActive(true);
+        patient.addIdentifier()
+                .setSystem(FhirIdentifierConstants.PATIENT_REFERRAL_STATUS_SYSTEM_URL)
+                .setValue(Constants.NO);
+        patient.addIdentifier()
+                .setSystem(FhirIdentifierConstants.PATIENT_RISK_LEVEL_URL)
+                .setValue(Constants.NA);
+        if (Objects.nonNull(userCountryId)) {
+            patient.addIdentifier().setSystem(FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL)
+                    .setValue(userCountryId);
+        }
         return patient;
     }
 

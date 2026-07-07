@@ -914,9 +914,13 @@ public class CommonConverter {
         BioDataDTO bioDataDTO = new BioDataDTO();
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         relatedPerson.getIdentifier().stream()
-                .filter(identifier -> FhirConstants.STATUS.equals(identifier.getSystem()))
+                .filter(identifier -> FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem()))
                 .findFirst()
                 .ifPresent(identifier -> bioDataDTO.setIdentityValue(identifier.getValue()));
+        relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL.equals(identifier.getSystem()))
+                .findFirst()
+                .ifPresent(identifier -> bioDataDTO.setIdentityType(identifier.getValue()));
         List<StringType> names =  relatedPerson.getName().getFirst().getGiven();
         if (names.size() > Constants.TWO) {
             bioDataDTO.setFirstName(names.getFirst().getValue());

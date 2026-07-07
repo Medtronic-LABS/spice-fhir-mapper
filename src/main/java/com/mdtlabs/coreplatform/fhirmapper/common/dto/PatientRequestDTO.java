@@ -71,4 +71,6 @@ public class PatientRequestDTO {
     private List<Long> unionId;
 
     private String followUpType;
+
+    private Boolean medicineDispense;
 }

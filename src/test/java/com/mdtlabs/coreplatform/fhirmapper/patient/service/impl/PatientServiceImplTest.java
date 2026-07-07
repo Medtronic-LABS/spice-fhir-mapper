@@ -764,6 +764,50 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(response);
     }
 
+    @Test
+    void searchPatient_appliesMedicineDispenseFilter() {
+        PatientRequestDTO request = buildSearchPatientRequest("Mary", List.of("5"));
+        request.setMedicineDispense(Boolean.TRUE);
+        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class)))
+                .thenAnswer(this::mapRelatedPersonId);
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            Assertions.assertTrue(url.contains(Constants.HAS_ACTIVE_MEDICATION_REQUEST));
+            if (url.contains(Constants.TOTAL_COUNT_PARAM) && url.contains("name:contains=")) {
+                return bundleWithRelatedPersons("dispense-member");
+            }
+            return new Bundle();
+        });
+
+        Map<String, Object> response = patientService.searchPatient(request);
+
+        Assertions.assertEquals(1L, response.get(Constants.TOTAL_COUNT));
+    }
+
+    @Test
+    void searchPatient_medicineDispenseWithoutSearchTextListsMatchingMembers() {
+        PatientRequestDTO request = buildSearchPatientRequest(null, List.of("5"));
+        request.setSearchText(null);
+        request.setSearchQRValue(null);
+        request.setMedicineDispense(Boolean.TRUE);
+        when(fhirMapper.relatedPersonToPatient(any(RelatedPerson.class), any(PatientDTO.class)))
+                .thenAnswer(this::mapRelatedPersonId);
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            Assertions.assertTrue(url.startsWith("RelatedPerson"));
+            Assertions.assertTrue(url.contains(Constants.HAS_ACTIVE_MEDICATION_REQUEST));
+            return bundleWithRelatedPersons("dispense-member");
+        });
+
+        Map<String, Object> response = patientService.searchPatient(request);
+        List<PatientDTO> patients = (List<PatientDTO>) response.get(Constants.PATIENT_LIST);
+
+        Assertions.assertEquals(1, patients.size());
+        Assertions.assertEquals("dispense-member", patients.get(0).getId());
+        verify(restApiUtil, atLeastOnce()).getBatchRequest(
+                argThat(url -> url.contains(Constants.HAS_ACTIVE_MEDICATION_REQUEST)));
+    }
+
     private PatientRequestDTO buildSearchPatientRequest(String searchText, List<String> villageIds) {
         PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
         patientRequestDTO.setSearchText(searchText);

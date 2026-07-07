@@ -1519,7 +1519,24 @@ public class PatientServiceImpl implements PatientService {
         return StringUtil.concatString(
                 buildVillageFilter(patientRequestDTO.getVillageIds()),
                 buildStatusFilter(patientRequestDTO.getStatus()),
-                buildQrFilter(patientRequestDTO.getSearchQRValue()));
+                buildQrFilter(patientRequestDTO.getSearchQRValue()),
+                buildMedicineDispenseFilter(patientRequestDTO.getMedicineDispense()));
+    }
+
+    /**
+     * When {@code medicineDispense} is {@code true}, restricts the results to members who have an
+     * active prescription. This is an NCD-only filter: NCD prescriptions set
+     * {@code MedicationRequest.requester} to the member's {@code RelatedPerson}, so the members can
+     * be matched with a plain root-level reverse-chain ({@code _has}) - no chained {@code _has}
+     * (which HAPI does not support) is needed.
+     *
+     * @param medicineDispense the medicine-prescribed flag from the request
+     * @return the FHIR filter clause, or empty when the flag is not set/false
+     */
+    private String buildMedicineDispenseFilter(Boolean medicineDispense) {
+        return Boolean.TRUE.equals(medicineDispense)
+                ? Constants.HAS_ACTIVE_MEDICATION_REQUEST
+                : Constants.EMPTY_STRING;
     }
 
     private String buildVillageFilter(List<String> villageIds) {
@@ -1583,9 +1600,11 @@ public class PatientServiceImpl implements PatientService {
         List<String> urls = new ArrayList<>();
         String searchText = patientRequestDTO.getSearchText();
         if (StringUtils.isBlank(searchText)) {
-            // No free text: only run a query when a QR value is present, matching the previous
-            // behaviour where a text-less, QR-less request returned no results.
-            if (StringUtils.isNotBlank(patientRequestDTO.getSearchQRValue())) {
+            // No free text: run a query when a QR value is present, or when a standalone filter such
+            // as medicineDispense is applied, so those filters can list all matching members in
+            // scope. A text-less, QR-less, filter-less request still returns no results.
+            if (StringUtils.isNotBlank(patientRequestDTO.getSearchQRValue())
+                    || Boolean.TRUE.equals(patientRequestDTO.getMedicineDispense())) {
                 urls.add(StringUtil.concatString(baseUrl, searchFilters));
             }
         } else if (CommonUtil.isAllNumeric(searchText)) {

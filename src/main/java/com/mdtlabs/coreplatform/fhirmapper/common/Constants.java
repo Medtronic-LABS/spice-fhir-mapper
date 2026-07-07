@@ -754,6 +754,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_LIST_PARAMS = "Patient?_count=%s&_getpagesoffset=%s&active=true&_sort=-_lastUpdated";
     public static final String PATIENT_TOTAL_PARAMS = "Patient?_count=99999&active=true";
     public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?_count=99999&active=true";
+    public static final String HAS_ACTIVE_MEDICATION_REQUEST = "&_has:MedicationRequest:requester:status=active";
     public static final String ENCOUNTER_TYPE_COUNT = "Provenance?agent=%s&agent-role=TRANS&recorded=ge%s&recorded=le%s&target:Encounter.identifier=%s|%s&_summary=count";
     public static final String PREGNANT_SEARCH_PARAM = "&pregnancy-extension-search=NO,NA";
     public static final String PREGNANT_PATIENT_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&pregnancy-extension-search=YES";

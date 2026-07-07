@@ -3,12 +3,16 @@ package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -871,9 +875,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         Map<String, List<String>> diagnosisCategories = new HashMap<>();
         Map<String, List<String>> diagnosisMap = new HashMap<>();
         diagnosisMap.put(Constants.OTHER, null);
-        List<String> requestDiagnosis = new ArrayList<>();
+        Set<String> requestedNcdTypes = new HashSet<>();
         for (DiagnosisDTO diagnosis : confirmDiagnosisDTO.getConfirmDiagnosis()) {
-            requestDiagnosis.add(diagnosis.getType());
+            if (Constants.DIABETES.equals(diagnosis.getType()) || Constants.HYPERTENSION.equals(diagnosis.getType())) {
+                requestedNcdTypes.add(diagnosis.getType());
+                updateConfirmedNcdSubTypeCondition(confirmDiagnosisDTO, diagnosis, bundle);
+            }
             diagnosisCategories = getDiagnosisCategoryByValue(diagnosis, diagnosisMap);
         }
 
@@ -885,6 +892,11 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         diagnosisCategories.forEach(
                 (type, diagnosis) ->
                 {
+                    if (Constants.NCD.equals(type)) {
+                        // Diabetes/Hypertension are updated in place above, directly on their
+                        // existing patient-diagnosis-status Condition - no separate NCD bucket Condition.
+                        return;
+                    }
                     uuid.set(fhirUtils.getUniqueId());
                     Condition condition = commonConverter.getConfirmDiagnosis(confirmDiagnosisDTO.getPatientReference(), type);
                     Condition diagnosisCondition = patientStatusConverter.updateConfirmedDiagnosis(confirmDiagnosisDTO,
@@ -896,29 +908,62 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                             confirmDiagnosisDTO.getProvenanceDTO());
                 }
         );
-        if(!requestDiagnosis.contains(Constants.HIV.toUpperCase())) {
-            Condition condition = commonConverter.getConfirmDiagnosis(confirmDiagnosisDTO.getPatientReference(), Constants.HIV.toUpperCase());
-            if(Objects.nonNull(condition)) {
-                condition.setVerificationStatus(fhirUtils.setCodes(Constants.UNCONFIRMED));
-                commonConverter.setConditionInBundle(bundle, condition,
-                        FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(uuid.get()), Objects.nonNull(condition),
-                        confirmDiagnosisDTO.getProvenanceDTO());
-            }
+        if (diagnosisCategories.containsKey(Constants.NCD)) {
+            // The confirmDiagnosis payload for type=NCD represents the patient's complete current
+            // Hypertension/Diabetes status - whichever of the two isn't part of this request is no
+            // longer current, so retire its patient-diagnosis-status Condition. The ones present were
+            // already activated/updated in place above.
+            Stream.of(Constants.DIABETES, Constants.HYPERTENSION)
+                    .filter(type -> !requestedNcdTypes.contains(type))
+                    .forEach(type -> retireLegacyPatientStatusCondition(confirmDiagnosisDTO, type, bundle, uuid));
         }
-        requestDiagnosis.stream().distinct()
-                .filter(type -> Constants.HYPERTENSION.equals(type) || Constants.DIABETES.equals(type))
-                .forEach(type -> retireLegacyPatientStatusCondition(confirmDiagnosisDTO, type, bundle, uuid));
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
     }
 
     /**
      * <p>
-     * Confirming a Hypertension/Diabetes diagnosis here supersedes the older
+     * Confirming a Diabetes/Hypertension diagnosis updates the same
      * self-reported patient-status Condition created at enrollment/patient-status
-     * screens (identifier system {@code patient-diagnosis-status}) - without this,
-     * both the stale status (e.g. "Hypertension") and the newly confirmed diagnosis
-     * (e.g. "Prehypertension") would surface together as contradictory entries in
-     * confirmed-diagnosis reads. Retire the stale Condition by marking it inactive.
+     * screens (identifier system {@code patient-diagnosis-status}, e.g. the Diabetes
+     * or Hypertension Condition created by {@link PatientStatusConverter#createDiabetesStatus}
+     * / {@link PatientStatusConverter#createHypertensionStatus}) in place, rather than
+     * creating a separate confirmed-diagnosis Condition - this keeps a single resource
+     * per disease and matches what {@code PatientServiceImpl#updateDiagnosis} reads back
+     * (active clinicalStatus, {@code severity} for the Diabetes sub-type).
+     * </p>
+     *
+     * @param confirmDiagnosisDTO the confirm-diagnosis request
+     * @param diagnosisDTO        the Diabetes or Hypertension entry being confirmed
+     * @param bundle              transaction bundle to append the create/update to
+     */
+    private void updateConfirmedNcdSubTypeCondition(ConfirmDiagnosisDTO confirmDiagnosisDTO, DiagnosisDTO diagnosisDTO,
+            Bundle bundle) {
+        String type = diagnosisDTO.getType();
+        Condition existingCondition = getLegacyPatientStatusCondition(confirmDiagnosisDTO.getPatientReference(), type);
+        boolean isUpdate = Objects.nonNull(existingCondition);
+        Condition condition = isUpdate ? existingCondition : new Condition();
+        condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
+        condition.setVerificationStatus(fhirUtils.setCodes(Constants.CONFIRMED));
+        if (StringUtils.isNotBlank(diagnosisDTO.getValue())) {
+            condition.setSeverity(fhirUtils.createCodeableConcept(diagnosisDTO.getValue()));
+        }
+        if (!condition.hasIdentifier()) {
+            condition.setCode(fhirUtils.setCodes(type.toLowerCase()));
+            condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(type);
+        }
+        patientStatusConverter.setReference(condition, confirmDiagnosisDTO.getPatientReference(), null,
+                confirmDiagnosisDTO.getMemberReference());
+        commonConverter.setConditionInBundle(bundle, condition,
+                FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(fhirUtils.getUniqueId()), isUpdate,
+                confirmDiagnosisDTO.getProvenanceDTO());
+    }
+
+    /**
+     * <p>
+     * Confirming a Hypertension/Diabetes diagnosis for type=NCD represents the patient's
+     * complete current status - a sub-type left out of the request is no longer current,
+     * so its self-reported patient-status Condition (identifier system
+     * {@code patient-diagnosis-status}) gets retired by marking it inactive.
      * </p>
      *
      * @param confirmDiagnosisDTO the confirm-diagnosis request
@@ -942,6 +987,28 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                             FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(uuid.get()), true,
                             confirmDiagnosisDTO.getProvenanceDTO());
                 });
+    }
+
+    /**
+     * <p>
+     * Fetches the self-reported patient-status Condition (identifier system
+     * {@code patient-diagnosis-status}) for the given patient/type, regardless of its
+     * current clinical status, so a previously-retired Condition can be reactivated.
+     * </p>
+     *
+     * @param patientReference the patient FHIR id
+     * @param type             {@code Constants.HYPERTENSION} or {@code Constants.DIABETES}
+     * @return the existing Condition, or {@code null} if none exists yet
+     */
+    private Condition getLegacyPatientStatusCondition(String patientReference, String type) {
+        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(
+                Constants.PATIENT_STATUS_CONDITION_QUERY, patientReference, type));
+        return resultBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Condition.class::isInstance)
+                .map(Condition.class::cast)
+                .findFirst()
+                .orElse(null);
     }
 
     /**

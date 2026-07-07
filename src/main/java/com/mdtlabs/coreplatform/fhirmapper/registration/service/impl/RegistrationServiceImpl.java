@@ -105,6 +105,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final String GET_PATIENT_BY_ID = "Patient?_id=%s";
+    private static final String getPatientByRelatedPerson = "Patient?link=RelatedPerson/%s";
     private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
     private final String GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE = "RelatedPerson?identifier=%s|%s";
     private final String GET_MEMBER_BY_BASIC_DETAILS = "RelatedPerson?identifier=%s|%s&name=%s&telecom=%s";
@@ -760,14 +761,26 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @return Patient resource
      */
     private Patient createPatient(EnrollmentRequestDTO request, RelatedPerson member, Bundle transcationBundle) {
+        // Cascade through every available correlation key instead of trusting the first one exclusively -
+        // request.getPatientId() is client-supplied and has been observed to be stale/wrong (e.g. echoing the
+        // memberId instead of a real Patient id), which must not be taken as proof no Patient exists yet.
         Bundle bundle = null;
-        if (Objects.isNull(request.getPatientId())) {
+        if (Objects.nonNull(request.getPatientId())) {
+            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()).concat(Constants.PATIENT_ACTIVE_STATUS));
+        }
+        if ((Objects.isNull(bundle) || bundle.getEntry().isEmpty()) && StringUtil.isNotBlank(member.getIdPart())) {
+            // member already exists in FHIR (fetched, not freshly built) - a Patient may already be linked to it
+            // via Patient.link (see PatientConverter#mapPatient; RelatedPerson.patient is never populated here),
+            // e.g. created earlier by a referral flow or a retried/duplicate register call.
+            bundle = restApiUtil.getBatchRequest(String.format(getPatientByRelatedPerson, member.getIdPart())
+                    .concat(Constants.PATIENT_ACTIVE_STATUS));
+        }
+        if ((Objects.isNull(bundle) || bundle.getEntry().isEmpty()) && Objects.nonNull(request.getBioData())
+                && StringUtil.isNotBlank(request.getBioData().getIdentityValue())) {
             final String GET_PATIENT_BY_IDENTITY_TYPE_AND_VALUE = "Patient?identifier=%s|%s";
             bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_TYPE_AND_VALUE,
                             FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue())
                     .concat(Constants.PATIENT_ACTIVE_STATUS));
-        } else {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
         boolean isDuplicateNudge = Boolean.TRUE.equals(request.getIsDuplicateNudge());
         if (!isDuplicateNudge) {

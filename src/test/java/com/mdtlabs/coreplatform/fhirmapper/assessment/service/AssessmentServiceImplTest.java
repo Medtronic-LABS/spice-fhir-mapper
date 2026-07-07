@@ -8,6 +8,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,6 +41,7 @@ import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -103,6 +105,7 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewEncounterResolver;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.impl.PatientServiceImpl;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 
@@ -170,6 +173,9 @@ public class AssessmentServiceImplTest {
     @Mock
     private Bundle mockBundle;
 
+    @Mock
+    private NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
+
     @Test
     void createNcdAssessmentException() {
         //given
@@ -215,6 +221,57 @@ public class AssessmentServiceImplTest {
         //then
         AssessmentDTO response = assessmentService.createNcdAssessment(assessmentDTO);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createNcdAssessmentSetsIfNoneExistForNewSharedNcdEncounter() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentTakenOn(new Date());
+        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.setBioMetrics(TestDataProvider.getBioMetricsDTO());
+        assessmentDTO.setMemberReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.getEncounter().setVisitId(TestConstants.STRING_THREE);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(TestDataProvider.getCondition())
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Patient patient = TestDataProvider.getPatient();
+        String matchUrl = "part-of=3&identifier=system|ncdmedicalreview&status:not=cancelled";
+        AtomicReference<Bundle> capturedBundle = new AtomicReference<>();
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getPatientById(any())).thenReturn(patient);
+        when(patientConverter.createPatient(any(), any(), any(), any())).thenReturn(TestDataProvider.getPatient());
+        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(mentalHealthService.createQuestionnaireResponse(any(), any(), any(), any(), any(), any())).thenReturn(new HashMap<>());
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
+        when(ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(TestConstants.STRING_THREE)).thenReturn(matchUrl);
+        doAnswer(invocation -> {
+            Bundle target = invocation.getArgument(0);
+            Encounter enc = invocation.getArgument(1);
+            target.addEntry().setResource(enc).getRequest().setMethod(Bundle.HTTPVerb.POST);
+            capturedBundle.set(target);
+            return null;
+        }).when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
+
+        //then
+        AssessmentDTO response = assessmentService.createNcdAssessment(assessmentDTO);
+        Assertions.assertNotNull(response);
+        Assertions.assertEquals(matchUrl, capturedBundle.get().getEntry().getLast().getRequest().getIfNoneExist());
     }
 
     @Test

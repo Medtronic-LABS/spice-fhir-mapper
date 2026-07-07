@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
@@ -38,6 +39,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -229,10 +231,25 @@ class NcdMedicalReviewServiceImplTest {
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
+        String matchUrl = "part-of=1&identifier=system|ncdmedicalreview&status:not=cancelled";
+        when(ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(any())).thenReturn(matchUrl);
+        AtomicReference<Bundle> capturedBundle = new AtomicReference<>();
+        doAnswer(invocation -> {
+            Bundle target = invocation.getArgument(4);
+            org.hl7.fhir.r4.model.Resource resource = invocation.getArgument(3);
+            target.addEntry().setResource(resource).getRequest().setMethod(Bundle.HTTPVerb.POST);
+            if (resource instanceof Encounter) {
+                capturedBundle.set(target);
+            }
+            return null;
+        }).when(fhirUtils).setBundle(any(), any(), any(), any(), any(), any());
 
         //then
         Map<String, String> response = ncdMedicalReviewService.createNcdMedicalReview(ncdMedicalReviewDTO);
         Assertions.assertNotNull(response);
+        Assertions.assertEquals(matchUrl, capturedBundle.get().getEntry().stream()
+                .filter(entry -> entry.getResource() instanceof Encounter)
+                .findFirst().orElseThrow().getRequest().getIfNoneExist());
     }
 
     @Test

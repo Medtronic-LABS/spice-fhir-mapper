@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
@@ -511,10 +512,21 @@ class PrescriptionRequestServiceImplTest {
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
+        String matchUrl = "part-of=1&identifier=system|ncdmedicalreview&status:not=cancelled";
+        when(ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(any())).thenReturn(matchUrl);
+        AtomicReference<Bundle> capturedBundle = new AtomicReference<>();
+        doAnswer(invocation -> {
+            Bundle target = invocation.getArgument(0);
+            Encounter enc = invocation.getArgument(1);
+            target.addEntry().setResource(enc).getRequest().setMethod(Bundle.HTTPVerb.POST);
+            capturedBundle.set(target);
+            return null;
+        }).when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
 
         //then
         Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
         Assertions.assertNotNull(response);
+        Assertions.assertEquals(matchUrl, capturedBundle.get().getEntry().getLast().getRequest().getIfNoneExist());
     }
 
     @Test
@@ -558,6 +570,12 @@ class PrescriptionRequestServiceImplTest {
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
+        doAnswer(invocation -> {
+            Bundle target = invocation.getArgument(0);
+            Encounter enc = invocation.getArgument(1);
+            target.addEntry().setResource(enc).getRequest().setMethod(Bundle.HTTPVerb.POST);
+            return null;
+        }).when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
 
         prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
 
@@ -830,6 +848,12 @@ class PrescriptionRequestServiceImplTest {
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
+        doAnswer(invocation -> {
+            Bundle target = invocation.getArgument(0);
+            Encounter enc = invocation.getArgument(1);
+            target.addEntry().setResource(enc).getRequest().setMethod(Bundle.HTTPVerb.POST);
+            return null;
+        }).when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
 
         //then
         Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
@@ -898,6 +922,12 @@ class PrescriptionRequestServiceImplTest {
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
+        doAnswer(invocation -> {
+            Bundle target = invocation.getArgument(0);
+            Encounter enc = invocation.getArgument(1);
+            target.addEntry().setResource(enc).getRequest().setMethod(Bundle.HTTPVerb.POST);
+            return null;
+        }).when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
 
 
 

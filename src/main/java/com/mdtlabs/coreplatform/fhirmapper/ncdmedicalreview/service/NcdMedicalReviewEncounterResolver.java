@@ -44,6 +44,18 @@ public interface NcdMedicalReviewEncounterResolver {
     Optional<String> findExistingEncounterId(String visitId);
 
     /**
+     * Builds the FHIR conditional-create match-url (the same criteria {@link #resolveOrBuild}'s
+     * existence check searches on) for the given visit. Callers must set this as
+     * {@code Bundle.entry.request.ifNoneExist} on the POST entry when adding a newly built
+     * Encounter (from {@link ResolvedEncounter#isNew()}) to their bundle, so that two concurrent
+     * requests for the same visit converge on one Encounter server-side instead of racing.
+     *
+     * @param visitId the {@code medicalreviewvisit} Encounter id this review belongs to
+     * @return the conditional-create match-url (without the leading {@code Encounter?})
+     */
+    String getConditionalCreateMatchUrl(String visitId);
+
+    /**
      * Result of {@link #resolveOrBuild}.
      *
      * @param encounter the existing (persisted) or newly built (unpersisted) Encounter

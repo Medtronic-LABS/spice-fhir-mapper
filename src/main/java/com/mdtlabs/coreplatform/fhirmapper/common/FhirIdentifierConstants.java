@@ -121,8 +121,8 @@ public class FhirIdentifierConstants {
 
     //confirm-diagnosis
     public static final String PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-ncd");
+    // still used by PatientStatusConverter.createConfirmedMentalHealthStatus - unrelated to confirm-diagnosis.
     public static final String PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-mental-health");
-    public static final String PATIENT_DIAGNOSIS_HIV_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-hiv");
     public static final String PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-pregnancy");
     public static final String PATIENT_DIAGNOSIS_OTHER_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-other");
     public static final String PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-diagnosis-status");
@@ -130,9 +130,9 @@ public class FhirIdentifierConstants {
 
     public static final String PATIENT_DELETE_REASON_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "patient-delete-reason");
 
+    // HIV and Mental Health removed from confirm-diagnosis - see FhirConstants.CONFIRM_DIAGNOSIS_CATEGORY.
     public static final Map<String, String> CONFIRM_DIAGNOSIS_IDENTIFIER_MAP = Map.of(Constants.NCD, PATIENT_DIAGNOSIS_NCD_IDENTIFIER_SYSTEM_URL,
-            Constants.MENTAL_HEALTH, PATIENT_DIAGNOSIS_MENTAL_HEALTH_IDENTIFIER_URL, Constants.MATERNAL_HEALTH, PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL,
-            Constants.HIV.toUpperCase(), PATIENT_DIAGNOSIS_HIV_IDENTIFIER_URL,
+            Constants.MATERNAL_HEALTH, PATIENT_DIAGNOSIS_PREGNANCY_IDENTIFIER_URL,
             Constants.OTHER, PATIENT_DIAGNOSIS_OTHER_IDENTIFIER_URL);
     // dispense identifiers
     public static final String PRESCRIBED_ID_URL = StringUtil.concatString(BASE_URL, "prescription-id");

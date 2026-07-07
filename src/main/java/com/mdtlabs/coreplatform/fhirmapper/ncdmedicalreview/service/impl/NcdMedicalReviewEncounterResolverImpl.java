@@ -70,6 +70,15 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
         return findExisting(visitId).map(Encounter::getIdPart);
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String getConditionalCreateMatchUrl(String visitId) {
+        return String.format(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_MATCH_URL, visitId,
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
+    }
+
     private Optional<Encounter> findExisting(String visitId) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTER_BY_VISIT,
                 visitId, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));

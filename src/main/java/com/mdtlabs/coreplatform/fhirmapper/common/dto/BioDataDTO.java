@@ -1,7 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
-import java.util.Objects;
-
 import lombok.Data;
 
 /**
@@ -103,15 +101,15 @@ public class BioDataDTO {
     }
 
     public void setFirstName(String firstName) {
-        this.firstName = Objects.nonNull(firstName) ? firstName.toUpperCase() : null;
+        this.firstName =firstName;
     }
 
     public void setMiddleName(String middleName) {
-        this.middleName = Objects.nonNull(middleName) ? middleName.toUpperCase() : null;
+        this.middleName =middleName;
     }
 
     public void setLastName(String lastName) {
-        this.lastName = Objects.nonNull(lastName) ? lastName.toUpperCase() : null;
+        this.lastName =lastName;
     }
 }
 

@@ -366,12 +366,16 @@ public class AssessmentServiceImpl implements AssessmentService {
                 ? assessmentDTO.getEncounter().getVisitId() : null;
         Encounter encounter;
         boolean encounterNeedsPersisting;
+        String ncdEncounterConditionalCreateMatchUrl = null;
         if (StringUtils.isNotBlank(ncdVisitId)) {
             NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver
                     .resolveOrBuild(ncdVisitId, assessmentDTO.getPatientReference(), assessmentDTO.getMemberReference(),
                             assessmentDTO.getVillageId(), provenanceDTO);
             encounter = resolvedEncounter.encounter();
             encounterNeedsPersisting = resolvedEncounter.isNew();
+            if (encounterNeedsPersisting) {
+                ncdEncounterConditionalCreateMatchUrl = ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(ncdVisitId);
+            }
             if (encounterNeedsPersisting && Objects.isNull(encounter.getSubject())) {
                 encounter.setSubject(Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())
                         ? new Reference(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()))
@@ -423,6 +427,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (encounterNeedsPersisting) {
             commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                     FhirConstants.ENCOUNTER_IDENTIFIER_URL, provenanceDTO);
+            if (Objects.nonNull(ncdEncounterConditionalCreateMatchUrl)) {
+                bundle.getEntry().getLast().getRequest().setIfNoneExist(ncdEncounterConditionalCreateMatchUrl);
+            }
         }
         setObservationDetails(bundle, bpLogObservation, FhirConstants.BLOOD_PRESSURE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);

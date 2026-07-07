@@ -219,8 +219,9 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      * @param transactionBundle
      */
     private void addNcdEncounterToBundle(NCDMedicalReviewDTO request, Bundle transactionBundle) {
+        String visitId = request.getEncounterReference();
         NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver.resolveOrBuild(
-                request.getEncounterReference(), request.getPatientReference(), request.getMemberReference(),
+                visitId, request.getPatientReference(), request.getMemberReference(),
                 request.getVillageId(), request.getProvenance());
         if (!resolvedEncounter.isNew()) {
             request.setEncounterReference(resolvedEncounter.encounter().getIdPart());
@@ -233,6 +234,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         request.setEncounterReference(StringUtil.concatString(Constants.FHIR_BASE_URL, ncdEncounterUuid));
         fhirUtils.setBundle(ncdEncounterId, StringUtil.concatString(Constants.FHIR_BASE_URL, ncdEncounterUuid),
                 Bundle.HTTPVerb.POST, ncdEncounter, transactionBundle, request.getProvenance());
+        transactionBundle.getEntry().getLast().getRequest().setIfNoneExist(
+                ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(visitId));
     }
 
     /**

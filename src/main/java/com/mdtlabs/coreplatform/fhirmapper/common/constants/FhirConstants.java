@@ -138,13 +138,18 @@ public class FhirConstants {
     public static final String GAD7 = "GAD7";
     public static final String PHQ9 = "PHQ9";
 
+    /**
+     * HIV and Mental Health were removed from confirm-diagnosis (HIV was never a selectable
+     * option in the diagnosis master data; Mental Health options were soft-deleted from it) -
+     * see {@code V2026_07_03_000__UPDATE_DIAGNOSIS_MASTER_DATA.sql}. Both are tracked via their
+     * own dedicated Observation-based modules instead.
+     */
     public static final Map<String, String> CONFIRM_DIAGNOSIS_TYPE_MAP = Map.of(Constants.NCD, Constants.NCD,
-            Constants.MENTAL_HEALTH, Constants.MENTAL_HEALTH, Constants.MATERNAL_HEALTH, Constants.MATERNAL_HEALTH,
-            Constants.HIV.toUpperCase(), Constants.HIV.toUpperCase(),
+            Constants.MATERNAL_HEALTH, Constants.MATERNAL_HEALTH,
             Constants.OTHER, Constants.OTHER);
-    public static final Map<String, List<String>> CONFIRM_DIAGNOSIS_CATEGORY = Map.of(Constants.NCD, List.of(Constants.DIABETES, Constants.HYPERTENSION),
-            Constants.HIV.toUpperCase(), List.of(Constants.HIV.toUpperCase()),
-            Constants.MENTAL_HEALTH, List.of(Constants.MENTAL_HEALTH, Constants.SUBSTANCE_DISORDER), Constants.MATERNAL_HEALTH, List.of(Constants.PREGNANCY_TYPE));
+    public static final Map<String, List<String>> CONFIRM_DIAGNOSIS_CATEGORY = Map.of(
+            Constants.NCD, List.of(Constants.DIABETES, Constants.HYPERTENSION),
+            Constants.MATERNAL_HEALTH, List.of(Constants.PREGNANCY_TYPE));
 
     public static final String PREGNANCY_DETAILS = "pregnancy-details";
 

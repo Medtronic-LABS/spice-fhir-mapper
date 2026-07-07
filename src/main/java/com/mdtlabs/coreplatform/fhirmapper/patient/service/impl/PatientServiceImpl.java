@@ -956,11 +956,11 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
         switch (diagnosisType) {
-            case Constants.HYPERTENSION -> confirmDiagnosis.add(diagnosisType);
-            case Constants.DIABETES -> {
-                String diabetesLabel = fhirUtils.getText(condition.getSeverity().getText());
-                if (StringUtils.isNotBlank(diabetesLabel)) {
-                    confirmDiagnosis.add(diabetesLabel);
+            case Constants.HYPERTENSION, Constants.DIABETES ->{
+                if (condition.hasSeverity()&& condition.getSeverity().getText()!=null) {
+                    confirmDiagnosis.add(condition.getSeverity().getText());
+                } else {
+                    confirmDiagnosis.add(diagnosisType);
                 }
             }
             default -> confirmDiagnosis.add(diagnosisType);

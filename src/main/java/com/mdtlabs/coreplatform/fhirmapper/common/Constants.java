@@ -1381,7 +1381,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_LATEST_ENCOUNTER_BY_PERIOD = "Encounter?subject=%s&identifier=%s&identifier=%s&_sort=date&_count=999999999";
     public static final String GET_LATEST_ENCOUNTER_BY_IDENTIFIER = "Encounter?subject=%s&identifier=%s&_sort=-date&_count=99999999";
     public static final String GET_ENCOUNTER_BY_PART_OF = "Encounter?part-of=%s&_sort=part-of&status:not=cancelled";
-    public static final String GET_NCD_MEDICAL_REVIEW_ENCOUNTER_BY_VISIT = "Encounter?part-of=%s&identifier=%s|%s&status:not=cancelled";
+    public static final String NCD_MEDICAL_REVIEW_ENCOUNTER_MATCH_URL = "part-of=%s&identifier=%s|%s&status:not=cancelled";
+    public static final String GET_NCD_MEDICAL_REVIEW_ENCOUNTER_BY_VISIT = "Encounter?" + NCD_MEDICAL_REVIEW_ENCOUNTER_MATCH_URL;
     public static final String OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=Observation:encounter&_count=9999999";
     public static final String REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=%s:encounter&_revinclude=%s:encounter&_revinclude=%s:encounter&_count=9999999";
     public static final String USER_PRACTIONER = "Practitioner/";

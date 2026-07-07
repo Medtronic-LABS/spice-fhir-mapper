@@ -155,6 +155,8 @@ public class InvestigationServiceImpl implements InvestigationService {
         if (resolvedEncounter.isNew()) {
             commonConverter.setEncounterDetailsInBundle(bundle, encounter, FhirConstants.ENCOUNTER_IDENTIFIER_URL,
                     encounterDetails.getProvenance());
+            bundle.getEntry().getLast().getRequest().setIfNoneExist(
+                    ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(encounterDetails.getVisitId()));
             encounterDetails.setId(FhirConstants.ENCOUNTER_IDENTIFIER_URL);
             return FhirConstants.ENCOUNTER_IDENTIFIER_URL;
         }

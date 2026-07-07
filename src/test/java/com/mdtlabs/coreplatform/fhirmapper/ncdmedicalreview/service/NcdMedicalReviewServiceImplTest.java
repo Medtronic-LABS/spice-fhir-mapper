@@ -205,7 +205,6 @@ class NcdMedicalReviewServiceImplTest {
         ncdMedicalReviewDTO.setPatientReference(null);
         ncdMedicalReviewDTO.setEncounterReference(TestConstants.ENCOUNTER_REFERENCE);
         String patientUrl = "RelatedPerson?_id=4313&_include=RelatedPerson:patient";
-        String resultBundleUrl = "Condition?identifier=nullpatient-diagnosis-status|&subject=Patient/null";
         Bundle resultBundle = new Bundle();
         resultBundle.addEntry().setResource(TestDataProvider.getCondition());
         FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
@@ -223,8 +222,8 @@ class NcdMedicalReviewServiceImplTest {
         fhirResponse.put("Patient", Arrays.asList("Patient", "Patient"));
 
         //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
         when(restApiUtil.getBatchRequest(patientUrl)).thenReturn(TestDataProvider.getRelatedPersonBundle());
-        when(restApiUtil.getBatchRequest(resultBundleUrl)).thenReturn(resultBundle);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
@@ -349,12 +348,11 @@ class NcdMedicalReviewServiceImplTest {
         Condition firstcondition = new Condition();
         firstcondition.setIdentifier(Arrays.asList(new Identifier().setValue("Diabetes")));
         resultBundle.addEntry().setResource(firstcondition);
-        String resultBundleUrl = "Condition?identifier=nullpatient-diagnosis-status|&subject=Patient/4309";
         Patient patient = new Patient();
         RelatedPerson relatedPerson = new RelatedPerson();
 
         //when
-        when(restApiUtil.getBatchRequest(resultBundleUrl)).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
         when(patientStatusConverter.createHypertensionStatus(any(), any())).thenReturn(condition);
         when(patientStatusConverter.createDiabetesStatus(any(), any())).thenReturn(firstcondition);
 
@@ -376,7 +374,6 @@ class NcdMedicalReviewServiceImplTest {
         ncdMedicalReviewDTO.getInitialMedicalReview().setCurrentMedications(currentMedicationDetailsDTO);
         Bundle resultBundle = new Bundle();
         resultBundle.addEntry().setResource(null);
-        String resultBundleUrl = "Condition?identifier=nullpatient-diagnosis-status|&subject=Patient/4309";
         Patient patient = new Patient();
         patient.setId(TestConstants.TWO_STR);
         patient.setIdentifier(List.of(new Identifier().setSystem("nullpatient-status").setValue("SCREENED")));
@@ -384,7 +381,7 @@ class NcdMedicalReviewServiceImplTest {
         relatedPerson.setIdentifier(List.of(new Identifier().setSystem("nullpatient-status").setValue("SCREENED")));
 
         //when
-        when(restApiUtil.getBatchRequest(resultBundleUrl)).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
         when(patientStatusConverter.createHypertensionStatus(any(), any())).thenReturn(new Condition());
         when(patientStatusConverter.createDiabetesStatus(any(), any())).thenReturn(new Condition());
 

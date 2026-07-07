@@ -2,11 +2,13 @@ package com.mdtlabs.coreplatform.fhirmapper.registration.service.impl;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -135,6 +137,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     public EnrollmentResponseDTO registerPatientAndMember(EnrollmentRequestDTO request) {
         fhirUtils.initiateCodesMap();
+        request.setDateOfEnrollment(resolveEnrollmentDate(request));
         request.setHealthFacilityFhirId(request.getProvenance().getOrganizationId());
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         EnrollmentResponseDTO response = new EnrollmentResponseDTO();
@@ -869,6 +872,12 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
             fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, coverage, bundle, request.getProvenance());
         }
+    }
+
+    private Date resolveEnrollmentDate(EnrollmentRequestDTO request) {
+        return Optional.ofNullable(request.getProvenance())
+                .map(ProvenanceDTO::getModifiedDate)
+                .orElse(request.getDateOfEnrollment());
     }
 
     /**

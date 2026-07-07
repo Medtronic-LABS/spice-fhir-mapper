@@ -571,7 +571,9 @@ class FhirAssessmentMapperTest {
         //given
         Boolean status = Boolean.TRUE;
         DomainResource resource = new Patient();
-        resource.setExtension(List.of(new Extension("nullfhir/StructureDefinition/pregnant-status")));
+        Extension existingExtension = new Extension(FhirIdentifierConstants.IS_PREGNANT_EXTENSION_URL);
+        existingExtension.setValue(new StringType("false"));
+        resource.setExtension(new ArrayList<>(List.of(existingExtension)));
 
         //then
         DomainResource result = fhirAssessmentMapper.setPregnancyStatus(status, resource);

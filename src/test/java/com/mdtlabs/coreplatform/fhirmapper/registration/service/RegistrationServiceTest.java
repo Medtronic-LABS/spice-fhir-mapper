@@ -1,8 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.registration.service;
 
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.TimeZone;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Chiefdom;
@@ -219,6 +222,80 @@ public class RegistrationServiceTest {
 
         doNothing().when(patientConverter).convertToEnrollmentResponseDTO(any(Patient.class),
                 any(EnrollmentResponseDTO.class));
+    }
+
+    @Test
+    void resolveEnrollmentDate_returnsProvenanceModifiedDateWhenPresent() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        Date provenanceDate = fixedEnrollmentDate();
+        request.getProvenance().setModifiedDate(provenanceDate);
+        request.setDateOfEnrollment(new Date());
+
+        Date resolvedDate = ReflectionTestUtils.invokeMethod(
+                registrationService, "resolveEnrollmentDate", request);
+
+        Assertions.assertEquals(provenanceDate, resolvedDate);
+    }
+
+    @Test
+    void resolveEnrollmentDate_returnsRequestDateOfEnrollmentWhenProvenanceModifiedDateIsNull() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        Date requestEnrollmentDate = fixedEnrollmentDate();
+        request.getProvenance().setModifiedDate(null);
+        request.setDateOfEnrollment(requestEnrollmentDate);
+
+        Date resolvedDate = ReflectionTestUtils.invokeMethod(
+                registrationService, "resolveEnrollmentDate", request);
+
+        Assertions.assertEquals(requestEnrollmentDate, resolvedDate);
+    }
+
+    @Test
+    void resolveEnrollmentDate_returnsRequestDateOfEnrollmentWhenProvenanceIsNull() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        Date requestEnrollmentDate = fixedEnrollmentDate();
+        request.setProvenance(null);
+        request.setDateOfEnrollment(requestEnrollmentDate);
+
+        Date resolvedDate = ReflectionTestUtils.invokeMethod(
+                registrationService, "resolveEnrollmentDate", request);
+
+        Assertions.assertEquals(requestEnrollmentDate, resolvedDate);
+    }
+
+    @Test
+    void registerPatientAndMember_setsDateOfEnrollmentFromProvenanceModifiedDate() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            Date provenanceDate = fixedEnrollmentDate();
+            request.getProvenance().setModifiedDate(provenanceDate);
+            request.setDateOfEnrollment(new Date());
+            stubRegistrationDependencies(request);
+            doNothing().when(patientService).createBMIObservation(any(ObservationDTO.class), any(Bundle.class));
+            doNothing().when(fhirAssessmentMapper).createVitalObservation(
+                    any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), anyString(), anyString());
+            when(commonConverter.createRegularSmokerObservation(
+                    request.getBioMetrics().getIsRegularSmoker(), provenanceDate))
+                    .thenReturn(new Observation());
+
+            EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+
+            Assertions.assertEquals(provenanceDate, response.getDateOfEnrollment());
+            Assertions.assertEquals(provenanceDate, request.getDateOfEnrollment());
+            verify(commonConverter).createRegularSmokerObservation(
+                    request.getBioMetrics().getIsRegularSmoker(), provenanceDate);
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    private static Date fixedEnrollmentDate() {
+        Calendar calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        calendar.set(2025, Calendar.JUNE, 29, 4, 23, 54);
+        calendar.set(Calendar.MILLISECOND, 190);
+        return calendar.getTime();
     }
 
     @Test

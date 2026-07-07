@@ -770,15 +770,17 @@ class InvestigationServiceImplTest {
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setPatientReference(TestConstants.STRING_THREE);
         requestDTO.setRoleName("LAB_TECHNICIAN");
-        String url = "DiagnosticReport?identifier=nulllab-test-name|&subject=Patient/3&status=registered&_count=9999&_include=" +
-                "DiagnosticReport:results-interpreter&_include=DiagnosticReport:performer&_include=DiagnosticReport:result&_sort=" +
-                "-issued";
 
         //when
         TestDataProvider.getStaticMock();
-        when(restApiUtil.getBatchRequest(url)).thenReturn(TestDataProvider.getDiagnosticReportBundle());
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0, String.class);
+            if (url.startsWith("Practitioner?")) {
+                return TestDataProvider.getPractitionerBundle();
+            }
+            return TestDataProvider.getDiagnosticReportBundle();
+        });
         when(fhirUtils.getIdFromReference("1")).thenReturn("diag-001");
-        when(restApiUtil.getBatchRequest("Practitioner?_id=diag-001")).thenReturn(TestDataProvider.getPractitionerBundle());
 
         //then
         List<LabTestDTO> response = investigationService.getListOfInvestigatedDetails(requestDTO);

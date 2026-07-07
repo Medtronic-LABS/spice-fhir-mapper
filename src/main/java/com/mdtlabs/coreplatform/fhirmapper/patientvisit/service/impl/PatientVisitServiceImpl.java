@@ -8,9 +8,6 @@ import java.util.Objects;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
-import org.hl7.fhir.r4.model.Location;
-import org.hl7.fhir.r4.model.Period;
-import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
@@ -122,29 +119,21 @@ public class PatientVisitServiceImpl implements PatientVisitService {
      */
     public Encounter updatePatientVisitStatus(String encounterId, boolean isPrescription, boolean isMedicalReview, boolean isInvestication, String patientReference) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_ENCOUNTER_BY_ID, encounterId));
-        Encounter encounter = null;
-        if (!bundle.isEmpty()) {
-            encounter = (Encounter) bundle.getEntry().getFirst().getResource();
-
-            if (isPrescription) {
-                if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL))) {
-                    encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.PRESCRIBED);
-                }
-            }
-    
-            if (isInvestication) {
-                if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL))) {
-                    encounter.addIdentifier().setSystem(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL).setValue(Constants.INVESTIGATED);
-                }
-            }
-            if (isMedicalReview) {
-                if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL))) {
-                    encounter.addIdentifier().setSystem(FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL).setValue(Constants.NCD_MEDICAL_REVIEWED);
-                }
-            }
-            encounter.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
+        if (bundle.isEmpty()) {
+            return null;
         }
+        Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
+        addIdentifierIfMissing(encounter, isPrescription, FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL, Constants.PRESCRIBED);
+        addIdentifierIfMissing(encounter, isInvestication, FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL, Constants.INVESTIGATED);
+        addIdentifierIfMissing(encounter, isMedicalReview, FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEWED);
+        encounter.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
         return encounter;
+    }
+
+    private void addIdentifierIfMissing(Encounter encounter, boolean shouldAdd, String systemUrl, String value) {
+        if (shouldAdd && encounter.getIdentifier().stream().noneMatch(identifier -> identifier.getSystem().equals(systemUrl))) {
+            encounter.addIdentifier().setSystem(systemUrl).setValue(value);
+        }
     }
 
     /**
@@ -152,10 +141,6 @@ public class PatientVisitServiceImpl implements PatientVisitService {
      */
     public boolean getPatientMedicalReviewStatus(String memberReference) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(IS_INITIAL_REVIEWED, memberReference, FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEWED));
-        if (bundle.getEntry().isEmpty()) {
-            return false;
-        } else {
-            return true;
-        }
+        return !bundle.getEntry().isEmpty();
     }
 }

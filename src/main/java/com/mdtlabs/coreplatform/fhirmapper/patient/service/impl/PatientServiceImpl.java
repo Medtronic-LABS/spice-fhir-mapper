@@ -6146,22 +6146,18 @@ public class PatientServiceImpl implements PatientService {
         for (AssessmentHistoryItemDTO item : items) {
             if (isEnrollmentEnrichment(item.getServiceProvided())) {
                 String patientReference = patientReferenceByEncounterId.get(item.getEncounterId());
-                if (StringUtils.isBlank(patientReference)) {
-                    continue;
+                if (StringUtils.isNotBlank(patientReference)) {
+                    enrichableItems.add(item);
+                    enrollmentPatientReferences.add(patientReference);
                 }
+            } else if (shouldEnrichObservations(item.getServiceProvided())
+                    && StringUtils.isNotBlank(item.getEncounterId())) {
                 enrichableItems.add(item);
-                enrollmentPatientReferences.add(patientReference);
-                continue;
-            }
-            if (!shouldEnrichObservations(item.getServiceProvided())
-                    || StringUtils.isBlank(item.getEncounterId())) {
-                continue;
-            }
-            enrichableItems.add(item);
-            if (isVitalObservationEnrichment(item.getServiceProvided())) {
-                vitalEncounterIds.add(item.getEncounterId());
-            } else {
-                rmnchEncounterIds.add(item.getEncounterId());
+                if (isVitalObservationEnrichment(item.getServiceProvided())) {
+                    vitalEncounterIds.add(item.getEncounterId());
+                } else {
+                    rmnchEncounterIds.add(item.getEncounterId());
+                }
             }
         }
     }

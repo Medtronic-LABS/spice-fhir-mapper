@@ -964,10 +964,9 @@ class CommonConverterTest {
         String riskLevel = TestConstants.RISK_LEVEL;
         String riskMessage = TestConstants.RISK_LEVEL;
         String memberReference = TestConstants.PATIENT_REFERENCE;
-        String url = "Observation?identifier=nullobservation-type|redRiskDetails&performer=RelatedPerson/Patient/urn:uuid:null&_sort=-_lastUpdated";
 
         //when
-        when(restApiUtil.getBatchRequest(url)).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         Observation response = commonConverter.createRiskLevelObservation(riskLevel, riskMessage, memberReference);

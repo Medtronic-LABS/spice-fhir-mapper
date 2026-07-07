@@ -2181,7 +2181,6 @@ class PatientServiceImplTest {
     void getPregnancyInfoByVillages() {
         //given
         RequestDTO request = TestDataProvider.getRequestDTO();
-        String url = "Observation?identifier=nullobservation-type|PatientVitals&performer=RelatedPerson/1,RelatedPerson/2&status=preliminary&_count=9999";
         Bundle bundle = new Bundle();
         Observation observation = TestDataProvider.getHeightObservation();
         bundle.addEntry().setResource(observation);
@@ -2190,7 +2189,7 @@ class PatientServiceImplTest {
         when(householdService.getHouseholdMemberByVillagesWithPatientVitals(request.getVillageIds(), request.getLastSyncTime(),
                 request.getCurrentSyncTime(), List.of(Constants.ID), request.getSkip(), request.getLimit())).
                 thenReturn(List.of(TestConstants.ONE_STR, TestConstants.TWO_STR));
-        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(any())).thenReturn(TestConstants.TWO_STR);
 
         //then

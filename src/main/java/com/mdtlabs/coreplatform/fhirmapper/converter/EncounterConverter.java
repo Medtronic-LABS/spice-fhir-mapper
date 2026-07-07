@@ -157,12 +157,6 @@ public class EncounterConverter {
         encounterParticipantPerson.setIndividual(fhirUtils.getReferenceUrl(ResourceType.RelatedPerson, memberReference));
         encounter.addParticipant(encounterParticipantPerson);
 
-        if (!Objects.isNull(provenance.getUserId())) {
-            Encounter.EncounterParticipantComponent practitionerComponent = new Encounter.EncounterParticipantComponent();
-            practitionerComponent.setIndividual(new Reference(String.format(FhirConstants.PRACTITIONER_ID, provenance.getUserId())));
-            encounter.addParticipant(practitionerComponent);
-        }
-
         if (!Objects.isNull(patientReference)) {
             encounter.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient, patientReference));
         }

@@ -868,53 +868,6 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Populates the next medical review date from the latest scheduled
-     * medical-review {@link Appointment} for the member. The combined
-     * medical-review create flow schedules this appointment via
-     * {@code updateNCDAppointment}; this read path surfaces it back on the patient
-     * details (the legacy {@code getPatientDetails} path previously did not).
-     *
-     * @param patientDetailsDTO target DTO to be populated
-     * @param memberReference   the member (RelatedPerson) FHIR id
-     */
-    private void setNextMedicalReviewDate(PatientDetailsDTO patientDetailsDTO, String memberReference) {
-        if (Objects.isNull(memberReference)) {
-            return;
-        }
-        Bundle appointmentBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_APPOINTMENT,
-                memberReference, FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL,
-                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE));
-        if (Objects.nonNull(appointmentBundle) && !appointmentBundle.getEntry().isEmpty()) {
-            Appointment appointment = (Appointment) appointmentBundle.getEntry().getFirst().getResource();
-            patientDetailsDTO.setNextMedicalReviewDate(appointment.getStart());
-        }
-    }
-
-    /**
-     * Populates the last review date from the most recent medical-review visit
-     * {@link Encounter} for the member. Every medical review starts by creating
-     * (or reusing) a {@code medicalreviewvisit} encounter for the member, so its
-     * latest {@code period.start} represents the date of the last review.
-     *
-     * @param patientDetailsDTO target DTO to be populated
-     * @param memberReference   the member (RelatedPerson) FHIR id
-     */
-    private void setLastReviewDate(PatientDetailsDTO patientDetailsDTO, String memberReference) {
-        if (Objects.isNull(memberReference)) {
-            return;
-        }
-        Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_MEDICAL_REVIEW_VISIT,
-                memberReference, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE));
-        if (Objects.nonNull(encounterBundle) && !encounterBundle.getEntry().isEmpty()) {
-            Encounter encounter = (Encounter) encounterBundle.getEntry().getFirst().getResource();
-            if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {
-                patientDetailsDTO.setLastReviewDate(encounter.getPeriod().getStart());
-            }
-        }
-    }
-
-    /**
      * Processes a condition resource and updates either patient health history
      * or confirmed diagnosis information based on the condition identifier.
      *

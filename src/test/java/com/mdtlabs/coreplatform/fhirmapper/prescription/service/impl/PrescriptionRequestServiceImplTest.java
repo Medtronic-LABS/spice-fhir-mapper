@@ -35,6 +35,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
@@ -858,6 +859,55 @@ class PrescriptionRequestServiceImplTest {
         //then
         Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void createOrUpdateNcdPrescriptionSkipsPostWhenNothingToPersist() {
+        //given
+        PrescriptionRequestDTO prescriptionRequestDTO = TestDataProvider.getPrescriptionRequestDTO();
+        List<PrescriptionDTO> prescriptions = TestDataProvider.getPrescriptionDTOList();
+        prescriptionRequestDTO.setProvenance(TestDataProvider.getProvenance());
+        prescriptionRequestDTO.setPrescriptions(prescriptions);
+        prescriptionRequestDTO.setEncounter(TestDataProvider.getEncounterDTO());
+        prescriptionRequestDTO.getEncounter().setProvenance(TestDataProvider.getProvenance());
+        Bundle bundle = new Bundle();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        bundle.addEntry(getBundle().getEntry().getFirst());
+
+        Encounter existingEncounter = new Encounter();
+        existingEncounter.setId("456");
+        existingEncounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.PRESCRIBED);
+
+        FhirContext fhirContext = FhirContext.forR4();
+        IParser parser = fhirContext.newJsonParser();
+        String bundleDto = parser.encodeResourceToString(TestDataProvider.getEncounterBundle());
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId("12345");
+        fhirResponseDTO.setResourceType("Patient");
+        List<Object> entryList = new ArrayList<>();
+        entryList.add(new Object());
+        fhirResponseDTO.setEntry(entryList);
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(fhirAssessmentMapper.mapMedicationRequest(any(), any())).thenReturn(new MedicationRequest());
+        when(fhirUtils.getFhirBaseUrl()).thenReturn("fhirBaseUrl");
+        when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(existingEncounter, false));
+
+        //then
+        Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
+        Assertions.assertNotNull(response);
+        verify(restApiUtil, never()).postBatchRequest(eq("fhirBaseUrl"), any());
     }
 
     @Test

@@ -5,6 +5,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -54,7 +55,10 @@ public class PatientStatusConverter {
             condition = Objects.nonNull(condition) ? condition : new Condition();
             condition.setVerificationStatus(fhirUtils.setCodes(Constants.NA.equalsIgnoreCase(status) ? null : status));
             condition.setOnset(new StringType(patientStatusDto.getNcdPatientStatus().getDiabetesYearOfDiagnosis()));
-            condition.setSeverity(fhirUtils.setCodes(Constants.NA.equalsIgnoreCase(status) ? null : status));
+            String diabetesSubtype = patientStatusDto.getNcdPatientStatus().getDiabetesControlledType();
+            if (StringUtils.isNotBlank(diabetesSubtype)) {
+                condition.setSeverity(fhirUtils.setCodes(diabetesSubtype));
+            }
             condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
             if (Objects.nonNull(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis())) {
                 condition.setCode(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis()));

@@ -127,6 +127,11 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                     StringUtil.concatString(Constants.FHIR_BASE_URL, encounter.getIdPart()),
                     Bundle.HTTPVerb.PUT, encounter, transactionBundle, encounterDetails.getProvenance());
         }
+        if (!transactionBundle.hasEntry()) {
+            // The shared Encounter already exists and already carries prescription-status
+            // (e.g. a repeat submission for this visit) - nothing to persist here.
+            return encounter.getIdPart();
+        }
         ResponseEntity<FhirResponseDTO> responseData = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
                 restApiUtil.constructRequestEntity(transactionBundle));
         if (Objects.isNull(responseData.getBody())) {

@@ -943,7 +943,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         boolean isUpdate = Objects.nonNull(existingCondition);
         Condition condition = isUpdate ? existingCondition : new Condition();
         condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
-        condition.setVerificationStatus(fhirUtils.setCodes(Constants.CONFIRMED));
+        if (!isUpdate) {
+            // Only default verificationStatus on first creation - don't clobber the
+            // diagnosis-stage value (newlyDiagnosed.../knownPatient...) set at registration,
+            // which /patient-status/details reads back from this same field.
+            condition.setVerificationStatus(fhirUtils.setCodes(Constants.CONFIRMED));
+        }
         if (StringUtils.isNotBlank(diagnosisDTO.getValue())) {
             condition.setSeverity(fhirUtils.createCodeableConcept(diagnosisDTO.getValue()));
         }

@@ -416,6 +416,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             if (Boolean.TRUE.equals(patientStatus.getIsDiabetesDiagnosis())) {
                 ncdPatientStatus.setDiabetesStatus(patientStatus.getDiabetesStatus());
                 ncdPatientStatus.setDiabetesControlledType(patientStatus.getDiabetesDiagnosis());
+                ncdPatientStatus.setDiabetesYearOfDiagnosis(patientStatus.getDiabetesYearOfDiagnosis());
                 ncdPatientStatus.setDiabetesDiagnosis(Constants.DIABETES_LOWERCASE);
             } else {
                 ncdPatientStatus.setDiabetesStatus(Constants.NA);
@@ -423,6 +424,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
             if (Boolean.TRUE.equals(patientStatus.getIsHtnDiagnosis())) {
                 ncdPatientStatus.setHypertensionStatus(patientStatus.getHypertensionStatus());
+                ncdPatientStatus.setHypertensionYearOfDiagnosis(patientStatus.getHypertensionYearOfDiagnosis());
             } else {
                 ncdPatientStatus.setHypertensionStatus(Constants.NA);
             }

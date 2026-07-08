@@ -32,6 +32,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -1302,6 +1303,9 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         Map<Long, MedicationDTO> map = this.getMedicationDetails(prescriptionDTOList);
         for (PrescriptionDTO prescriptionDTO: prescriptionDTOList) {
             MedicationDTO medicationDTO = map.get(Long.valueOf(prescriptionDTO.getMedicationId()));
+            if (Objects.isNull(medicationDTO)) {
+                throw new DataNotFoundException(1017, "Medication", prescriptionDTO.getMedicationId());
+            }
             prescriptionDTO.setClassificationName(medicationDTO.getClassificationName());
             prescriptionDTO.setBrandName(medicationDTO.getBrandName());
         }

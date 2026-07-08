@@ -1862,6 +1862,9 @@ public class PatientServiceImpl implements PatientService {
         Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
         patientConverter.mapPatient(patient, null, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
         updateCoverage(patient, enrollmentRequestDto, transcationBundle);
+        updatePatientHealthHistoryConditions(patient, enrollmentRequestDto, transcationBundle);
+        updateRegularSmokerObservation(patient, enrollmentRequestDto, transcationBundle);
+        updateVitalObservations(patient, enrollmentRequestDto, transcationBundle);
         fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
                         patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
                 Bundle.HTTPVerb.PUT, patient, transcationBundle, enrollmentRequestDto.getProvenance()
@@ -1915,6 +1918,166 @@ public class PatientServiceImpl implements PatientService {
             } else {
                 createCoverage(enrollmentRequestDTO, patient.getIdPart(), transactionBundle);
             }
+        }
+    }
+
+    /**
+     * Updates (or creates, if absent) the heartAttack/kidneyDisease/stroke/copd
+     * health history Condition resources for a patient on the update path.
+     *
+     * @param patient               the FHIR patient being updated
+     * @param enrollmentRequestDto  the update request, may carry patientHealthHistory
+     * @param transactionBundle     the FHIR bundle to add Condition entries to
+     */
+    private void updatePatientHealthHistoryConditions(Patient patient, EnrollmentRequestDTO enrollmentRequestDto,
+            Bundle transactionBundle) {
+        PatientHealthHistoryDTO patientHealthHistoryDTO = enrollmentRequestDto.getPatientHealthHistory();
+        if (Objects.isNull(patientHealthHistoryDTO)) {
+            return;
+        }
+        Map<String, Condition> conditionMap = getConditionsForPatient(patient.getIdPart());
+        upsertHealthHistoryCondition(conditionMap, MetaCodeConstants.HEART_ATTACK,
+                patientHealthHistoryDTO.getHeartAttack(), patient, enrollmentRequestDto, transactionBundle);
+        upsertHealthHistoryCondition(conditionMap, MetaCodeConstants.KIDNEY_DISEASE,
+                patientHealthHistoryDTO.getKidneyDisease(), patient, enrollmentRequestDto, transactionBundle);
+        upsertHealthHistoryCondition(conditionMap, MetaCodeConstants.STROKE,
+                patientHealthHistoryDTO.getStroke(), patient, enrollmentRequestDto, transactionBundle);
+        upsertHealthHistoryCondition(conditionMap, MetaCodeConstants.COPD,
+                patientHealthHistoryDTO.getCopd(), patient, enrollmentRequestDto, transactionBundle);
+    }
+
+    /**
+     * Retrieves all Condition resources for the given patient, keyed by
+     * identifier value, so an existing health history Condition can be
+     * looked up and PUT-updated instead of always POST-created.
+     *
+     * @param patientId FHIR id of the patient
+     * @return map of identifier value to Condition resource
+     */
+    private Map<String, Condition> getConditionsForPatient(String patientId) {
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(FhirConstants.CONDITION_BY_PATIENT_ID, patientId));
+        if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Condition.class::isInstance)
+                .map(Condition.class::cast)
+                .flatMap(condition -> condition.getIdentifier().stream()
+                        .map(identifier -> Map.entry(identifier.getValue(), condition)))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (existing, replacement) -> existing));
+    }
+
+    /**
+     * Builds the Condition for a single health history flag and adds it to the
+     * bundle as a PUT (existing Condition found) or POST (no prior Condition).
+     * A null value means the field was not sent in the update request, so it is
+     * skipped rather than overwritten.
+     *
+     * @param conditionMap          existing Conditions for the patient, keyed by identifier value
+     * @param healthHistoryCode     one of the {@link MetaCodeConstants} health history codes
+     * @param value                 "Yes"/"No" value from the request, or null if not supplied
+     * @param patient               the FHIR patient being updated
+     * @param enrollmentRequestDto  the update request
+     * @param transactionBundle     the FHIR bundle to add the Condition entry to
+     */
+    private void upsertHealthHistoryCondition(Map<String, Condition> conditionMap, String healthHistoryCode,
+            String value, Patient patient, EnrollmentRequestDTO enrollmentRequestDto, Bundle transactionBundle) {
+        if (Objects.isNull(value)) {
+            return;
+        }
+        Condition existingCondition = conditionMap.get(healthHistoryCode);
+        Condition condition = conditionConverter.convertHealthHistoryToCondition(existingCondition, healthHistoryCode,
+                value, null, enrollmentRequestDto.getProvenance().getModifiedDate());
+        patientStatusConverter.setReference(condition, patient.getIdPart(), null,
+                enrollmentRequestDto.getMemberReference());
+        if (Objects.nonNull(existingCondition)) {
+            fhirUtils.setBundle(
+                    StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH,
+                            existingCondition.getIdPart()),
+                    StringUtil.concatString(Constants.FHIR_BASE_URL, existingCondition.getIdPart()),
+                    Bundle.HTTPVerb.PUT, condition, transactionBundle, enrollmentRequestDto.getProvenance());
+        } else {
+            String url = StringUtil.concatString(FhirConstants.CONDITION_IDENTIFIER_URL, Constants.HYPHEN,
+                    healthHistoryCode);
+            fhirUtils.setBundle(
+                    StringUtil.concatString(String.valueOf(ResourceType.Condition), Constants.FORWARD_SLASH, url),
+                    url, Bundle.HTTPVerb.POST, condition, transactionBundle, enrollmentRequestDto.getProvenance());
+        }
+    }
+
+    /**
+     * Updates (or creates, if absent) the regular-smoker Observation for a
+     * patient on the update path.
+     *
+     * @param patient               the FHIR patient being updated
+     * @param enrollmentRequestDto  the update request, may carry bioMetrics.isRegularSmoker
+     * @param transactionBundle     the FHIR bundle to add the Observation entry to
+     */
+    private void updateRegularSmokerObservation(Patient patient, EnrollmentRequestDTO enrollmentRequestDto,
+            Bundle transactionBundle) {
+        BioMetricsDTO bioMetricsDTO = enrollmentRequestDto.getBioMetrics();
+        if (Objects.isNull(bioMetricsDTO) || Objects.isNull(bioMetricsDTO.getIsRegularSmoker())) {
+            return;
+        }
+        String url = String.format(Constants.GET_OBSERVATION_BY_IDENTIFIER,
+                Observation.ObservationStatus.FINAL.name().toLowerCase(),
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
+                        + Constants.OBSERVATION_REGULAR_SMOKER,
+                String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
+        Bundle observationBundle = restApiUtil.getBatchRequest(url);
+        Observation observation = commonConverter.createRegularSmokerObservation(bioMetricsDTO.getIsRegularSmoker(),
+                enrollmentRequestDto.getProvenance().getModifiedDate());
+        commonConverter.setObservationText(observation, FhirConstants.REGULAR_SMOKER);
+        observation.setSubject(new Reference(String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+        observation.addPerformer(new Reference(String.format(FhirConstants.PATIENT_ID, patient.getIdPart())));
+        if (Objects.nonNull(enrollmentRequestDto.getMemberReference())) {
+            observation.addPerformer(new Reference(String.format(FhirConstants.RELATED_PERSON_ID,
+                    enrollmentRequestDto.getMemberReference())));
+        }
+        if (Objects.nonNull(observationBundle) && !observationBundle.getEntry().isEmpty()) {
+            Observation existingObservation = (Observation) observationBundle.getEntry().getFirst().getResource();
+            observation.setId(existingObservation.getIdPart());
+        }
+        commonConverter.setObservationDetailsInBundle(transactionBundle, observation,
+                FhirConstants.REGULAR_SMOKER_IDENTIFIER_URL, enrollmentRequestDto.getProvenance());
+    }
+
+    /**
+     * Updates (or creates, if absent) the height/weight/bmi vital Observations
+     * for a patient on the update path. Reuses {@code fhirAssessmentMapper.createVitalObservation}
+     * / {@code createValueObservation}, which already look up the existing Observation for the
+     * member + type and PUT-update it, so no separate lookup is needed here (unlike the
+     * health-history Conditions and regular-smoker Observation above, which have no such helper).
+     *
+     * @param patient               the FHIR patient being updated
+     * @param enrollmentRequestDto  the update request, may carry bioMetrics height/weight/bmi
+     * @param transactionBundle     the FHIR bundle to add the Observation entries to
+     */
+    private void updateVitalObservations(Patient patient, EnrollmentRequestDTO enrollmentRequestDto,
+            Bundle transactionBundle) {
+        BioMetricsDTO bioMetricsDTO = enrollmentRequestDto.getBioMetrics();
+        if (Objects.isNull(bioMetricsDTO)) {
+            return;
+        }
+        EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO();
+        encounterDetailsDTO.setProvenance(enrollmentRequestDto.getProvenance());
+        encounterDetailsDTO.setMemberId(enrollmentRequestDto.getMemberReference());
+        encounterDetailsDTO.setPatientReference(patient.getIdPart());
+        // No encounter is created in this transaction bundle (unlike registration), so leave the
+        // encounter id unset — setting a placeholder here made HAPI reject the whole bundle with
+        // HAPI-1094: Resource Encounter/... not found, specified in path: Observation.encounter.
+        if (Objects.nonNull(bioMetricsDTO.getHeight())) {
+            fhirAssessmentMapper.createVitalObservation(transactionBundle, encounterDetailsDTO,
+                    MetaCodeConstants.HEIGHT_KEY, bioMetricsDTO.getHeight(), patient.getIdPart());
+        }
+        if (Objects.nonNull(bioMetricsDTO.getWeight())) {
+            fhirAssessmentMapper.createVitalObservation(transactionBundle, encounterDetailsDTO,
+                    MetaCodeConstants.WEIGHT_KEY, bioMetricsDTO.getWeight(), patient.getIdPart());
+        }
+        if (Objects.nonNull(bioMetricsDTO.getBmi())) {
+            fhirAssessmentMapper.createVitalObservation(transactionBundle, encounterDetailsDTO,
+                    MetaCodeConstants.BMI_KEY, bioMetricsDTO.getBmi(), patient.getIdPart());
         }
     }
 

@@ -1552,8 +1552,11 @@ class PatientServiceImplTest {
         Bundle.BundleEntryComponent relatedPersonEntry = new Bundle.BundleEntryComponent();
         relatedPersonEntry.setResource(TestDataProvider.getRelatedPerson());
         relatedPersonBundle.setEntry(new ArrayList<>(List.of(relatedPersonEntry)));
-        // when — call order: patient lookup, coverage lookup (updateCoverage), relatedPerson lookup
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(patientBundle, new Bundle(), relatedPersonBundle);
+        // when — call order: patient lookup, coverage lookup (updateCoverage),
+        // regular-smoker observation lookup (updateRegularSmokerObservation), relatedPerson lookup
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(patientBundle, new Bundle(), new Bundle(),
+                relatedPersonBundle);
+        when(commonConverter.createRegularSmokerObservation(any(), any())).thenReturn(new Observation());
         // then
         EnrollmentResponseDTO enrollmentResponseDto = patientService.updatePatient(enrollmentRequestDTO);
         Assertions.assertNotNull(enrollmentResponseDto);

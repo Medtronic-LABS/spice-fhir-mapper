@@ -185,20 +185,21 @@ class PatientServiceImplTest {
     void getPatientListIsOne() {
         //given
         PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
-        patientRequestDTO.setReferencePatientId(TestConstants.PATIENT_ID);
         patientRequestDTO.setSearchText(TestConstants.DIAGNOSIS_TYPE);
         Bundle bundle = new Bundle();
-        bundle.addEntry().setResource(TestDataProvider.getRelatedPerson());
-        String url = "Patient?_count=99999&active=true&pregnancy-extension-search=NO,NA&identifier=nullunion-id|1L&name:contains=malaria";
-        String nationalUrl = "Patient?_count=99999&active=true&pregnancy-extension-search=NO,NA&identifier=nullunion-id|1L&national-id-search:contains=malaria";
-        String urlList = "RelatedPerson?_count=10&_getpagesoffset=0&pregnancy-extension-search=YES&identifier=nullunion-id|1L&active=true";
+        bundle.addEntry().setResource(TestDataProvider.getPatient());
+
+        String encounterTypeFilter = "&_has:Encounter:subject:identifier=nullencounter-type|enrollment,nullencounter-type|NCD";
+        String listBaseUrl = "Patient?_count=10&_getpagesoffset=0&active=true&_sort=-_lastUpdated&identifier=nullunion-id|1L"
+                + encounterTypeFilter;
+        String countBaseUrl = "Patient?_count=99999&active=true&identifier=nullunion-id|1L" + encounterTypeFilter;
 
         //when
-        when(restApiUtil.getBatchRequest("Patient?_count=9999&_sort=-_id&subject=Patient/patientId")).thenReturn(TestDataProvider.getRelatedPersonBundle());
-        when(restApiUtil.getBatchRequest(url)).thenReturn(TestDataProvider.getRelatedPersonBundle());
-        when(restApiUtil.getBatchRequest(nationalUrl)).thenReturn(TestDataProvider.getRelatedPersonBundle());
-        when(restApiUtil.getBatchRequest(urlList)).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true&identifier=nullunion-id|1L")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(listBaseUrl + "&name:contains=malaria")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(listBaseUrl + "&national-id-search:contains=malaria")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(countBaseUrl + "&name:contains=malaria")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(countBaseUrl + "&national-id-search:contains=malaria")).thenReturn(bundle);
+        when(fhirMapper.toPatient(any(), any())).thenReturn(TestDataProvider.getPatientDTO());
 
         //then
         Map<String, Object> response = patientService.getPatientList(patientRequestDTO);

@@ -756,10 +756,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?_count=99999&active=true";
     public static final String HAS_ACTIVE_MEDICATION_REQUEST = "&_has:MedicationRequest:requester:status=active";
     public static final String ENCOUNTER_TYPE_COUNT = "Provenance?agent=%s&agent-role=TRANS&recorded=ge%s&recorded=le%s&target:Encounter.identifier=%s|%s&_summary=count";
-    public static final String PREGNANT_SEARCH_PARAM = "&pregnancy-extension-search=NO,NA";
-    public static final String PREGNANT_PATIENT_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&pregnancy-extension-search=YES";
-    public static final String PREGNANT_TOTAL_PARAMS = "RelatedPerson?_count=0&pregnancy-extension-search=YES&active=true";
-    public static final String PATIENT_SUBJECT_IDENTIFIER = "&subject.identifier=%s";
     public static final String PATIENT_IDENTIFIER = "&identifier=%s";
     public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
     public static final String PATIENT_ACTIVE_STATUS = "&active=true";
@@ -1199,6 +1195,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HAS_CONDITION_SUBJECT_IDENTIFIER = "&subject:Patient._has:Condition:subject:identifier=";
     public static final String HAS_CONDITION_IDENTIFIER = "&_has:Condition:subject:identifier=";
     public static final String HAS_CONDITION_VERIFICATION_STATUS = "&_has:Condition:subject:verification-status=";
+    public static final String HAS_ENCOUNTER_TYPE_IDENTIFIER = "&_has:Encounter:subject:identifier=";
 
     public static final String SUBJECT_PATIENT_ENROLLMENT_AT = "&subject:Patient.enrollment-at=";
     public static final String PATIENT_ENROLLMENT_AT = "&enrollment-at=";

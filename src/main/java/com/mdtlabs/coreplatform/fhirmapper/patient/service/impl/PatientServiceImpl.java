@@ -688,6 +688,7 @@ public class PatientServiceImpl implements PatientService {
         patientDetailsDTO.setPhoneNumberCategory(patientDTO.getPhoneNumberCategory());
         patientDetailsDTO.setGender(patientDTO.getGender().toLowerCase());
         patientDetailsDTO.setId(patientDTO.getId());
+        patientDetailsDTO.setPatientReference(patientDTO.getId());
         patientDetailsDTO.setMemberId(householdMemberDTO.getId());
         Boolean isPregnant = patientDTO.getIsPregnant();
         if (isPregnant == null) {

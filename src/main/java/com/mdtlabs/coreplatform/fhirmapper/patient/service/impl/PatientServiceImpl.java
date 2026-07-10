@@ -141,6 +141,10 @@ public class PatientServiceImpl implements PatientService {
             Constants.PNC_MOTHER,
             Constants.FAMILY_PLANNING);
 
+    private static final Set<String> FACILITY_NAME_ENRICHMENT_TYPES = Set.of(
+            Constants.ENROLLMENT,
+            Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
+
     private static final Set<String> COMMUNITY_VITAL_RESPONSE_KEYS =
             Set.of(Constants.BP, Constants.BG, Constants.HEIGHT, Constants.WEIGHT);
 
@@ -6129,10 +6133,128 @@ public class PatientServiceImpl implements PatientService {
         classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
         Map<String, String> pregnancyEpisodeIdByEncounterId = new HashMap<>();
         Map<String, String> patientReferenceByEncounterId = new HashMap<>();
+        Map<String, String> facilityIdByEncounterId = new HashMap<>();
         List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests,
-                pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId);
+                pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId, facilityIdByEncounterId);
         enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId);
+        enrichAssessmentHistoryFacilities(result, facilityIdByEncounterId);
+        enrichAssessmentHistoryNextFollowUpDates(result);
         return result;
+    }
+
+    /**
+     * Fills {@code nextFollowUpDate} on ncdmedicalreview items from the scheduled medical-review
+     * {@link Appointment}'s {@code start} date (the same resource
+     * {@code updateNCDAppointment}/{@code addOrUpdateNextVisitDate} writes to and
+     * {@code setNextMedicalReviewDate} reads back on the patient-details path). Only fills items
+     * that don't already have a next-follow-up date from a referral {@link ServiceRequest}.
+     */
+    private void enrichAssessmentHistoryNextFollowUpDates(List<AssessmentHistoryItemDTO> items) {
+        List<AssessmentHistoryItemDTO> targets = items.stream()
+                .filter(item -> Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE.equals(item.getServiceProvided()))
+                .filter(item -> StringUtils.isNotBlank(item.getHouseholdMemberId()))
+                .filter(item -> Objects.isNull(item.getNextFollowUpDate()))
+                .toList();
+        if (targets.isEmpty()) {
+            return;
+        }
+        List<String> memberIds = targets.stream()
+                .map(AssessmentHistoryItemDTO::getHouseholdMemberId)
+                .distinct()
+                .toList();
+        Map<String, Date> nextFollowUpDateByMemberId = fetchMedicalReviewAppointmentStartsByMemberId(memberIds);
+        if (nextFollowUpDateByMemberId.isEmpty()) {
+            return;
+        }
+        for (AssessmentHistoryItemDTO item : targets) {
+            Date nextFollowUpDate = nextFollowUpDateByMemberId.get(item.getHouseholdMemberId());
+            if (Objects.nonNull(nextFollowUpDate)) {
+                item.setNextFollowUpDate(nextFollowUpDate);
+            }
+        }
+    }
+
+    private Map<String, Date> fetchMedicalReviewAppointmentStartsByMemberId(List<String> memberIds) {
+        Map<String, Date> result = new HashMap<>();
+        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
+        for (String memberId : memberIds) {
+            batch.add(memberId);
+            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+                mergeMedicalReviewAppointmentStarts(batch, result);
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            mergeMedicalReviewAppointmentStarts(batch, result);
+        }
+        return result;
+    }
+
+    private void mergeMedicalReviewAppointmentStarts(List<String> memberIds, Map<String, Date> result) {
+        String actorRefs = memberIds.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
+        String url = String.format(Constants.GET_MEDICAL_REVIEW_APPOINTMENTS_BY_ACTORS, actorRefs,
+                FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
+            return;
+        }
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Appointment.class::isInstance)
+                .map(Appointment.class::cast)
+                .forEach(appointment -> {
+                    String memberId = extractAppointmentRelatedPersonId(appointment);
+                    if (StringUtils.isNotBlank(memberId) && appointment.hasStart()) {
+                        result.putIfAbsent(memberId, appointment.getStart());
+                    }
+                });
+    }
+
+    private String extractAppointmentRelatedPersonId(Appointment appointment) {
+        return appointment.getParticipant().stream()
+                .filter(p -> Objects.nonNull(p.getActor()) && Objects.nonNull(p.getActor().getReference())
+                        && p.getActor().getReference().contains(String.valueOf(ResourceType.RelatedPerson)))
+                .map(p -> fhirUtils.getIdFromReference(p.getActor().getReference()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Batch-resolves the FHIR Organization referenced by each Encounter's serviceProvider into a
+     * facility name, mirroring the Organization lookup already used for referral site names in
+     * {@code enrichFollowUpListWithServiceRequests}.
+     */
+    private void enrichAssessmentHistoryFacilities(List<AssessmentHistoryItemDTO> items,
+            Map<String, String> facilityIdByEncounterId) {
+        if (items.isEmpty() || facilityIdByEncounterId.isEmpty()) {
+            return;
+        }
+        List<String> facilityIds = facilityIdByEncounterId.values().stream().distinct().toList();
+        Bundle organizationBundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS,
+                String.join(Constants.COMMA, facilityIds)));
+        if (Objects.isNull(organizationBundle) || Objects.isNull(organizationBundle.getEntry())
+                || organizationBundle.getEntry().isEmpty()) {
+            return;
+        }
+        Map<String, String> facilityNameById = new HashMap<>();
+        organizationBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Organization.class::isInstance)
+                .map(Organization.class::cast)
+                .forEach(organization -> {
+                    if (StringUtils.isNotBlank(organization.getName())) {
+                        facilityNameById.put(organization.getIdElement().getIdPart(), organization.getName());
+                    }
+                });
+        for (AssessmentHistoryItemDTO item : items) {
+            String facilityId = facilityIdByEncounterId.get(item.getEncounterId());
+            String facilityName = StringUtils.isNotBlank(facilityId) ? facilityNameById.get(facilityId) : null;
+            if (StringUtils.isNotBlank(facilityName)) {
+                item.setFacilityName(facilityName);
+            }
+        }
     }
 
     private List<AssessmentHistoryItemDTO> getMemberAssessmentHistoryPaginatedAcrossMemberIdChunks(
@@ -6988,7 +7110,8 @@ public class PatientServiceImpl implements PatientService {
 
     private List<AssessmentHistoryItemDTO> buildAssessmentHistoryItems(
             List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
-            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId) {
+            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId,
+            Map<String, String> facilityIdByEncounterId) {
         List<AssessmentHistoryItemDTO> history = new ArrayList<>();
         Set<String> seenMembers = new HashSet<>();
         for (Encounter encounter : encounters) {
@@ -7010,6 +7133,12 @@ public class PatientServiceImpl implements PatientService {
             if (StringUtils.isNotBlank(patientId)) {
                 patientReferenceByEncounterId.put(encounterId, patientId);
             }
+            if (FACILITY_NAME_ENRICHMENT_TYPES.contains(item.getServiceProvided())) {
+                String facilityId = extractFacilityId(encounter);
+                if (StringUtils.isNotBlank(facilityId)) {
+                    facilityIdByEncounterId.put(encounterId, facilityId);
+                }
+            }
             item.setCustomStatus(extractAssessmentCustomStatus(encounter));
             applyReferralAndFollowUp(item, serviceRequests);
             boolean isLatest = Objects.nonNull(memberId) && seenMembers.add(memberId);
@@ -7017,6 +7146,13 @@ public class PatientServiceImpl implements PatientService {
             history.add(item);
         }
         return history;
+    }
+
+    private String extractFacilityId(Encounter encounter) {
+        if (!encounter.hasServiceProvider() || !encounter.getServiceProvider().hasReference()) {
+            return null;
+        }
+        return fhirUtils.getIdFromReference(encounter.getServiceProvider().getReference());
     }
 
     private String extractRelatedPersonId(Encounter encounter) {

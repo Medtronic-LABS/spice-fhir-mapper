@@ -832,6 +832,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_MEMBER_ID = "RelatedPerson?_id=%s";
     public static final String GET_PATIENT_COVERAGE = "Coverage?beneficiary=Patient/%s";
     public static final String GET_PATIENT_APPOINTMENT = "Appointment?actor=RelatedPerson/%s&identifier=%s|%s&_sort=-_lastUpdated";
+    public static final String GET_MEDICAL_REVIEW_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&identifier=%s|%s&_sort=-_lastUpdated";
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_LATEST_MEDICAL_REVIEW_VISIT = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_sort=-date&_count=1";

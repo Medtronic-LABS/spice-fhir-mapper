@@ -25,6 +25,10 @@ public class AssessmentHistoryItemDTO implements Serializable {
     private String practitionerId;
     private String serviceProvidedByName;
     private String serviceProvidedByRole;
+    /**
+     * Name of the health facility (FHIR Organization) the encounter's serviceProvider points to.
+     */
+    private String facilityName;
     private Date visitDate;
     private String serviceProvided;
     private String referralStatus;

@@ -871,6 +871,17 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COVERAGE_BY_PATIENT_PARAMS = "Coverage?patient=%s";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
             "&status=preliminary&_count=9999";
+    /**
+     * Encounter search scoped to a set of RMNCH encounter-type identifier tokens (comma-OR'd
+     * {@code system|value} pairs) and a comma-separated {@code participant=RelatedPerson/a,...} list.
+     */
+    public static final String RMNCH_ENCOUNTER_QUERY_BY_PARTICIPANTS = "Encounter?identifier=%s&participant=%s&_count=9999";
+    /**
+     * PatientVitalInformation observations scoped to specific encounters (so only RMNCH-encounter vitals
+     * are returned, excluding NCD/registration vitals that share the same generic observation-type tag).
+     */
+    public static final String PATIENT_VITAL_OBSERVATION_BY_ENCOUNTERS_PARAMS =
+            "Observation?identifier=%s|%s&status=preliminary&encounter=%s&_count=9999";
     public static final String ANC_ENCOUNTER_QUERY = "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=9999";
     public static final String OBSERVATION_BY_ENCOUNTER_AND_TYPE = "Observation?identifier=%s|%s&encounter=%s";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +

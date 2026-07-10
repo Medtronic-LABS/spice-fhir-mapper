@@ -141,6 +141,28 @@ public class PatientServiceImpl implements PatientService {
             Constants.PNC_MOTHER,
             Constants.FAMILY_PLANNING);
 
+    /**
+     * {@code identifier=} query value (comma-OR'd {@code system|value} tokens) restricting Encounter
+     * lookups to RMNCH encounter types, keyed off the Encounter's own {@code ENCOUNTER_TYPE_SYSTEM_URL}
+     * identifier. Used to scope patient-vital Observations to RMNCH encounters only, since the
+     * Observation's own type identifier is a generic DTO-level category ("assessment") shared with
+     * NCD/registration flows and can't discriminate on its own.
+     */
+    private static final String RMNCH_ENCOUNTER_TYPE_QUERY_VALUE = RMNCH_OBSERVATION_ENRICHMENT_TYPES.stream()
+            .map(type -> StringUtil.concatString(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, type))
+            .collect(Collectors.joining(Constants.COMMA));
+
+    /**
+     * Max RelatedPerson references per {@code Encounter?participant=RelatedPerson/a,...} request.
+     */
+    private static final int RMNCH_ENCOUNTER_MEMBER_BATCH_SIZE = 25;
+
+    /**
+     * Max Encounter references per {@code Observation?encounter=Encounter/a,...} request when fetching
+     * patient-vital observations scoped to RMNCH encounters.
+     */
+    private static final int RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE = 25;
+
     private static final Set<String> FACILITY_NAME_ENRICHMENT_TYPES = Set.of(
             Constants.ENROLLMENT,
             Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
@@ -3142,11 +3164,7 @@ public class PatientServiceImpl implements PatientService {
     public Map<String, List<PregnancyInfo>> getPregnancyInfoFromPatientVitals(List<String> memberIds) {
         Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new HashMap<>();
         memberIds.forEach(memberId -> memberEpisodeMap.put(memberId, new HashMap<>()));
-        Bundle observationBundle = getPatientVitalObservations(memberIds);
-        observationBundle.getEntry().stream()
-                .map(Bundle.BundleEntryComponent::getResource)
-                .filter(Observation.class::isInstance)
-                .map(Observation.class::cast)
+        getRmnchPatientVitalObservations(memberIds)
                 .forEach(observation -> processObservationForPregnancyInfo(observation, memberEpisodeMap));
         applyAncWeightFromEncounters(toPerformerReferences(memberIds), memberEpisodeMap);
         fillMissingAncVisitNoFromFinalObservations(memberEpisodeMap);
@@ -3675,6 +3693,71 @@ public class PatientServiceImpl implements PatientService {
                 Constants.PATIENT_VITAL_INFORMATION,
                 String.join(Constants.COMMA, toPerformerReferences(memberIds)));
         return restApiUtil.getBatchRequest(url);
+    }
+
+    /**
+     * Get RMNCH-only patient vital observations by member Ids, for building {@link PregnancyInfo}.
+     * Resolves the members' RMNCH encounters first (by the Encounter's own encounter-type identifier),
+     * then fetches PatientVitalInformation observations scoped to just those encounters. This excludes
+     * NCD/registration/TB/HIV vitals, which carry the same generic PatientVitalInformation
+     * observation-type tag but belong to non-RMNCH encounters (e.g. "enrollment", "NCD").
+     *
+     * @param memberIds Member Ids
+     * @return List of matching Observations
+     */
+    private List<Observation> getRmnchPatientVitalObservations(List<String> memberIds) {
+        List<String> encounterIds = fetchRmnchEncounterIdsForMembers(memberIds);
+        if (encounterIds.isEmpty()) {
+            return List.of();
+        }
+        List<Observation> observations = new ArrayList<>();
+        for (int i = 0; i < encounterIds.size(); i += RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+            int end = Math.min(i + RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE, encounterIds.size());
+            observations.addAll(fetchPatientVitalObservationsForEncounterChunk(encounterIds.subList(i, end)));
+        }
+        return observations;
+    }
+
+    private List<String> fetchRmnchEncounterIdsForMembers(List<String> memberIds) {
+        List<String> performerRefs = toPerformerReferences(memberIds);
+        List<String> encounterIds = new ArrayList<>();
+        for (int i = 0; i < performerRefs.size(); i += RMNCH_ENCOUNTER_MEMBER_BATCH_SIZE) {
+            int end = Math.min(i + RMNCH_ENCOUNTER_MEMBER_BATCH_SIZE, performerRefs.size());
+            String url = String.format(Constants.RMNCH_ENCOUNTER_QUERY_BY_PARTICIPANTS,
+                    RMNCH_ENCOUNTER_TYPE_QUERY_VALUE,
+                    String.join(Constants.COMMA, performerRefs.subList(i, end)));
+            Bundle bundle = restApiUtil.getBatchRequest(url);
+            if (bundle == null || bundle.getEntry() == null) {
+                continue;
+            }
+            bundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(Encounter.class::isInstance)
+                    .map(Encounter.class::cast)
+                    .map(Encounter::getIdPart)
+                    .filter(StringUtils::isNotBlank)
+                    .forEach(encounterIds::add);
+        }
+        return encounterIds;
+    }
+
+    private List<Observation> fetchPatientVitalObservationsForEncounterChunk(List<String> encounterIdChunk) {
+        String encounterRefs = encounterIdChunk.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
+        String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_BY_ENCOUNTERS_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION,
+                encounterRefs);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (bundle == null || bundle.getEntry() == null) {
+            return List.of();
+        }
+        return bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Observation.class::isInstance)
+                .map(Observation.class::cast)
+                .toList();
     }
 
     /**
@@ -7133,7 +7216,8 @@ public class PatientServiceImpl implements PatientService {
             if (StringUtils.isNotBlank(patientId)) {
                 patientReferenceByEncounterId.put(encounterId, patientId);
             }
-            if (FACILITY_NAME_ENRICHMENT_TYPES.contains(item.getServiceProvided())) {
+            if (StringUtils.isNotBlank(item.getServiceProvided())
+                    && FACILITY_NAME_ENRICHMENT_TYPES.contains(item.getServiceProvided())) {
                 String facilityId = extractFacilityId(encounter);
                 if (StringUtils.isNotBlank(facilityId)) {
                     facilityIdByEncounterId.put(encounterId, facilityId);

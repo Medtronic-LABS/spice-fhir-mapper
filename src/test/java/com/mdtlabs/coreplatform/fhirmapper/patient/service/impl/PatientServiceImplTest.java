@@ -568,13 +568,21 @@ class PatientServiceImplTest {
     void getPatientPregnancyDetailsIfPart() {
         //given
         ReflectionTestUtils.setField(patientService, "isSmartAnc", Boolean.FALSE);
+        // Base pull is now two steps: resolve RMNCH encounters first, then fetch observations
+        // scoped to those encounters. Fall back to a matching Encounter for any other lookup.
+        Bundle encounterBundle = new Bundle();
+        Encounter rmnchEncounter = new Encounter();
+        rmnchEncounter.setId("Encounter/rmnch-enc-1");
+        encounterBundle.addEntry().setResource(rmnchEncounter);
+
         Bundle bundle = new Bundle();
         Observation observation = new Observation();
         observation.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
         observation.setValue(new IntegerType(TestConstants.TEN));
         observation.setPerformer(List.of(new Reference("RelatedPerson/" + TestConstants.STRING_THREE)));
         bundle.addEntry().setResource(observation);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.contains("encounter=")))).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn(TestConstants.STRING_THREE);
 
         //when
@@ -595,13 +603,22 @@ class PatientServiceImplTest {
         member.setGender(Constants.FEMALE);
         when(householdService.getHouseholdMemberById(TestConstants.STRING_THREE)).thenReturn(member);
 
+        // Base pull is now two steps: resolve RMNCH encounters first, then fetch observations
+        // scoped to those encounters. Fall back to a matching Encounter for any other lookup.
+        Bundle encounterBundle = new Bundle();
+        Encounter rmnchEncounter = new Encounter();
+        rmnchEncounter.setId("Encounter/rmnch-enc-1");
+        encounterBundle.addEntry().setResource(rmnchEncounter);
+
         Bundle observationBundle = new Bundle();
         Observation delivery = new Observation();
         delivery.setCode(new CodeableConcept().setText(Constants.DATE_OF_DELIVERY));
         delivery.setValue(new DateTimeType(new Date()));
         delivery.setPerformer(List.of(new Reference("RelatedPerson/" + TestConstants.STRING_THREE)));
         observationBundle.addEntry().setResource(delivery);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(observationBundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.contains("encounter="))))
+                .thenReturn(observationBundle);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn(TestConstants.STRING_THREE);
 
         //when
@@ -2797,14 +2814,35 @@ class PatientServiceImplTest {
         vitalBundle.addEntry().setResource(lmpM2b);
 
         String performers = "RelatedPerson/" + m1 + ",RelatedPerson/" + m2;
-        String vitalUrl = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS,
-                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
-                Constants.PATIENT_VITAL_INFORMATION,
-                performers);
         String encounterUrl = String.format(Constants.ANC_ENCOUNTER_QUERY,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.ANC,
                 performers);
+
+        // Base pull is now two steps: resolve the members' RMNCH encounters, then fetch
+        // PatientVitalInformation observations scoped to just those encounters.
+        String rmnchEncM1Id = "rmnch-enc-" + m1;
+        String rmnchEncM2Id = "rmnch-enc-" + m2;
+        Encounter rmnchEncM1 = new Encounter();
+        rmnchEncM1.setId("Encounter/" + rmnchEncM1Id);
+        Encounter rmnchEncM2 = new Encounter();
+        rmnchEncM2.setId("Encounter/" + rmnchEncM2Id);
+        Bundle rmnchEncounterBundle = new Bundle();
+        rmnchEncounterBundle.addEntry().setResource(rmnchEncM1);
+        rmnchEncounterBundle.addEntry().setResource(rmnchEncM2);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null
+                && url.startsWith("Encounter?identifier=")
+                && url.contains(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + "|" + Constants.ANC)
+                && url.contains("participant=" + performers))))
+                .thenReturn(rmnchEncounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null
+                && url.startsWith("Observation?identifier=" + FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + "|" + Constants.PATIENT_VITAL_INFORMATION)
+                && url.contains("encounter=")
+                && url.contains(rmnchEncM1Id)
+                && url.contains(rmnchEncM2Id))))
+                .thenReturn(vitalBundle);
 
         // Single batched FINAL backfill URL: performers list + _count = chunkSize(=2) * 10.
         // Iteration order over the internal HashMap of members is not insertion-order guaranteed, so
@@ -2853,7 +2891,6 @@ class PatientServiceImplTest {
         batchedFinalBundle.addEntry().setResource(finalM2a);
         batchedFinalBundle.addEntry().setResource(finalM2b);
 
-        when(restApiUtil.getBatchRequest(vitalUrl)).thenReturn(vitalBundle);
         when(restApiUtil.getBatchRequest(encounterUrl)).thenReturn(new Bundle());
         when(restApiUtil.getBatchRequest(argThat(url -> url != null
                 && url.contains("code:text=" + Constants.ANC_VISIT_NUMBER)

@@ -57,6 +57,11 @@ app:
   viral-test-interval: ${VIRAL_TEST_INTERVAL:6}
   jobUserPassword: ${JOB_USER_PASSWORD}
   jobUserName: ${JOB_USER_NAME}
+  # SearchParameter bootstrap retries while fhirserver/auth-service finish starting
+  # (~3 minutes total with exponential backoff capped at 30s between attempts).
+  search-param-bootstrap:
+    max-attempts: ${SEARCH_PARAM_BOOTSTRAP_MAX_ATTEMPTS:10}
+    initial-retry-delay-millis: ${SEARCH_PARAM_BOOTSTRAP_RETRY_DELAY_MILLIS:2000}
 
 # fhir-mapper outbound HTTP client tuning. See RestApiUtil.inFlightLimiter.
 # Cap concurrent in-flight calls to fhir-server so a burst of N parallel users

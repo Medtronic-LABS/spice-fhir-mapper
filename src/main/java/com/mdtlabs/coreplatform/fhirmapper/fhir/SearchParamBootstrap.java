@@ -20,6 +20,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.util.PropertyPlaceholderHelper;
@@ -46,6 +47,8 @@ public class SearchParamBootstrap {
     private static final PropertyPlaceholderHelper PLACEHOLDER_HELPER =
             new PropertyPlaceholderHelper("${", "}");
 
+    private static final long MAX_RETRY_DELAY_MILLIS = 30_000L;
+
     private final RestApiUtil restApiUtil;
 
     private final FhirUtils fhirUtils;
@@ -60,34 +63,97 @@ public class SearchParamBootstrap {
     @Value("${app.jobUserName}")
     private String username;
 
+    @Value("${app.search-param-bootstrap.max-attempts:10}")
+    private int maxAttempts;
+
+    @Value("${app.search-param-bootstrap.initial-retry-delay-millis:2000}")
+    private long initialRetryDelayMillis;
+
     @EventListener(ApplicationReadyEvent.class)
     public void init() {
         // Fail fast if the identifier base is missing/blank - otherwise every identifier system is
         // silently corrupted as "null<name>" (e.g. nullvillage-id) and all lookups by identifier
-        // return nothing. Better to refuse startup than to write/query broken systems.
+        // return nothing. Better to refuse startup than to write/query broken systems. This is a
+        // config error, so it stays outside the retry loop - retrying can never fix it.
         String identifierBase = FhirUtils.getFhirIdentifierUrl();
         if (StringUtil.isBlank(identifierBase) || "null".equalsIgnoreCase(identifierBase)) {
             throw new IllegalStateException("FHIR identifier base URL is not configured ("
                     + FHIR_IDENTIFIER_URL_PROPERTY + " / env HAPI_IDENTIFIER_URL); refusing to start - "
                     + "identifier systems would resolve to 'null<name>'.");
         }
-        boolean reindexRequired = false;
-        try {
-            Resource[] resources =
-                    new PathMatchingResourcePatternResolver().getResources("classpath:fhir/searchparams/*.json");
-            Logger.logInfo("Found " + resources.length + " SearchParameter files");
-            loginJobUser();
-
-            reindexRequired = isReindexRequired(resources, reindexRequired);
-
-            // Trigger reindex only once
-            if (reindexRequired) {
-                triggerReindexing();
-            } else {
-                Logger.logInfo("No new SearchParameters created. Reindex not required.");
+        // fhir-mapper often comes up before fhirserver (or auth-service) is ready to accept
+        // connections, and a bootstrap that fails then would leave custom SearchParameters like
+        // national-id-search unregistered until a manual restart. Retry the whole bootstrap with
+        // bounded exponential backoff so a slow dependency only delays registration instead of
+        // silently skipping it. Re-running is safe: existing params are detected and skipped.
+        long delay = initialRetryDelayMillis;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                bootstrapSearchParameters();
+                return;
+            } catch (Exception e) {
+                if (attempt == maxAttempts) {
+                    Logger.logError("SearchParameter bootstrap failed after " + maxAttempts
+                            + " attempts; custom SearchParameters may be unregistered until fhir-mapper"
+                            + " is restarted", e);
+                    return;
+                }
+                Logger.logError("SearchParameter bootstrap attempt " + attempt + "/" + maxAttempts
+                        + " failed; retrying in " + delay + " ms", e);
+                if (!sleepBeforeRetry(delay)) {
+                    return;
+                }
+                delay = Math.min(delay * 2, MAX_RETRY_DELAY_MILLIS);
             }
-        } catch (Exception e) {
-            Logger.logError("SearchParameter bootstrap failed", e);
+        }
+    }
+
+    /**
+     * Runs one full bootstrap pass: login, register missing SearchParameters, reindex if needed.
+     * Throws on failures that should abort the pass (so the caller can retry).
+     */
+    private void bootstrapSearchParameters() throws IOException {
+        Resource[] resources =
+                new PathMatchingResourcePatternResolver().getResources("classpath:fhir/searchparams/*.json");
+        Logger.logInfo("Found " + resources.length + " SearchParameter files");
+        loginJobUser();
+
+        boolean reindexRequired = isReindexRequired(resources, false);
+
+        // Trigger reindex only once
+        if (reindexRequired) {
+            triggerReindexing();
+        } else {
+            Logger.logInfo("No new SearchParameters created. Reindex not required.");
+        }
+    }
+
+    /**
+     * Waits between bootstrap attempts.
+     *
+     * @return false if the wait was interrupted (e.g. shutdown), in which case retrying must stop.
+     */
+    private boolean sleepBeforeRetry(long delayMillis) {
+        try {
+            Thread.sleep(delayMillis);
+            return true;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            Logger.logError("SearchParameter bootstrap retry interrupted; giving up", interrupted);
+            return false;
+        }
+    }
+
+    /**
+     * Rethrows connection-level failures (e.g. fhirserver not accepting connections yet) so they
+     * abort the current bootstrap pass and reach the retry loop, instead of being swallowed by the
+     * per-file/per-check handlers that exist for bad data in a single SearchParameter.
+     */
+    private static void rethrowIfConnectivityFailure(Exception e) {
+        for (Throwable cause = e; Objects.nonNull(cause); cause = cause.getCause()) {
+            if (cause instanceof ResourceAccessException) {
+                throw (ResourceAccessException) cause;
+            }
         }
     }
 
@@ -105,6 +171,7 @@ public class SearchParamBootstrap {
                     reindexRequired = true;
                 }
             } catch (Exception e) {
+                rethrowIfConnectivityFailure(e);
                 Logger.logError("Failed processing file: " + resource.getFilename(), e);
             }
         }
@@ -200,6 +267,7 @@ public class SearchParamBootstrap {
             }
             return false;
         } catch (Exception e) {
+            rethrowIfConnectivityFailure(e);
             Logger.logError("Error checking SearchParameter existence: " + code, e);
             return false;
         }

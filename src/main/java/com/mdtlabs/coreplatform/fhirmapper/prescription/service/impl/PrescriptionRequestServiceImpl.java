@@ -32,7 +32,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -1302,12 +1301,17 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     public void setMedicationDetails(List<PrescriptionDTO> prescriptionDTOList) {
         Map<Long, MedicationDTO> map = this.getMedicationDetails(prescriptionDTOList);
         for (PrescriptionDTO prescriptionDTO: prescriptionDTOList) {
-            MedicationDTO medicationDTO = map.get(Long.valueOf(prescriptionDTO.getMedicationId()));
-            if (Objects.isNull(medicationDTO)) {
-                throw new DataNotFoundException(1017, "Medication", prescriptionDTO.getMedicationId());
+            if (StringUtils.isBlank(prescriptionDTO.getMedicationId())) {
+                // free-text "other" medicine has no admin-service drugId; nothing to enrich
+                continue;
             }
-            prescriptionDTO.setClassificationName(medicationDTO.getClassificationName());
-            prescriptionDTO.setBrandName(medicationDTO.getBrandName());
+            // "other"/free-text medicine is sent by the client with the sentinel medicationId "-1",
+            // which has no admin-service row; skip enrichment instead of failing the whole list.
+            MedicationDTO medicationDTO = map.get(Long.valueOf(prescriptionDTO.getMedicationId()));
+            if (Objects.nonNull(medicationDTO)) {
+                prescriptionDTO.setClassificationName(medicationDTO.getClassificationName());
+                prescriptionDTO.setBrandName(medicationDTO.getBrandName());
+            }
         }
     }
 
@@ -1320,8 +1324,13 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      */
     public Map<Long, MedicationDTO> getMedicationDetails(List<PrescriptionDTO> prescriptionDTOList) {
         List<Long> medicationIds = prescriptionDTOList.stream()
-                .map(prescriptionDTO -> Long.valueOf(prescriptionDTO.getMedicationId()))
+                .map(PrescriptionDTO::getMedicationId)
+                .filter(StringUtils::isNotBlank)
+                .map(Long::valueOf)
                 .collect(Collectors.toList());
+        if (medicationIds.isEmpty()) {
+            return Map.of();
+        }
         List<MedicationDTO> medicationDTOList = adminServiceApiInterface
                 .getAllMedicationByIds(CommonUtil.getAuthToken(), CommonUtil.getClient(), medicationIds);
         return medicationDTOList.stream()

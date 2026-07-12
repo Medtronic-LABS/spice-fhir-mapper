@@ -151,8 +151,8 @@ public class SearchParamBootstrap {
      */
     private static void rethrowIfConnectivityFailure(Exception e) {
         for (Throwable cause = e; Objects.nonNull(cause); cause = cause.getCause()) {
-            if (cause instanceof ResourceAccessException) {
-                throw (ResourceAccessException) cause;
+            if (cause instanceof ResourceAccessException resourceAccessException) {
+                throw resourceAccessException;
             }
         }
     }

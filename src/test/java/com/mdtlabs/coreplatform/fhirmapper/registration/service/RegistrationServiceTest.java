@@ -128,7 +128,7 @@ public class RegistrationServiceTest {
             stubRegistrationDependencies(request);
             doNothing().when(patientService).createBMIObservation(any(ObservationDTO.class), any(Bundle.class));
             doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), anyString(), anyString());
-            when(commonConverter.createRegularSmokerObservation(request.getBioMetrics().getIsRegularSmoker(), request.getDateOfEnrollment())).thenReturn(new Observation());
+            when(commonConverter.createRegularSmokerObservation(eq(request.getBioMetrics().getIsRegularSmoker()), any(Date.class))).thenReturn(new Observation());
 
             EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
             assertNotNull(response);

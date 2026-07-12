@@ -845,10 +845,14 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Populates the last review date from the most recent medical-review visit
-     * {@link Encounter} for the member. Every medical review starts by creating
-     * (or reusing) a {@code medicalreviewvisit} encounter for the member, so its
-     * latest {@code period.start} represents the date of the last review.
+     * Populates the last review date from the most recent NCD medical-review
+     * {@link Encounter} for the member. This Encounter is the single one shared
+     * by every artifact (BP log, glucose log, lab test, prescription, finalize)
+     * created during an NCD review visit (see {@code NcdMedicalReviewEncounterResolver}),
+     * so its latest {@code period.start} represents the date of the last review
+     * without the duplicate-Encounter inflation that {@code medicalreviewvisit}
+     * has (see dashboard-count's {@code medicalReview} count, which switched to
+     * {@code ncdmedicalreview} for the same reason).
      *
      * @param patientDetailsDTO target DTO to be populated
      * @param memberReference   the member (RelatedPerson) FHIR id
@@ -859,7 +863,7 @@ public class PatientServiceImpl implements PatientService {
         }
         Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_MEDICAL_REVIEW_VISIT,
                 memberReference, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE));
+                Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));
         if (Objects.nonNull(encounterBundle) && !encounterBundle.getEntry().isEmpty()) {
             Encounter encounter = (Encounter) encounterBundle.getEntry().getFirst().getResource();
             if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {

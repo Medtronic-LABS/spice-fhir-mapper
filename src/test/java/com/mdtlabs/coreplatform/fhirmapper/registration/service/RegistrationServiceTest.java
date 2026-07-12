@@ -160,6 +160,14 @@ public class RegistrationServiceTest {
         request.getBioData().setNationalId(request.getBioData().getIdentityValue());
         request.getProvenance().setSpiceUserId(TestConstants.ONE);
 
+        // Pin both dates to the same instant: the service overwrites dateOfEnrollment with
+        // provenance.modifiedDate, and stubs matching on request.getDateOfEnrollment() only line
+        // up when the two live new Date() values from TestDataProvider land in the same
+        // millisecond - a timing flake under CI load.
+        Date enrollmentDate = fixedEnrollmentDate();
+        request.setDateOfEnrollment(enrollmentDate);
+        request.getProvenance().setModifiedDate(enrollmentDate);
+
         Chiefdom chiefdom = new Chiefdom();
         chiefdom.setCode("12");
         HealthFacility healthFacility = new HealthFacility();

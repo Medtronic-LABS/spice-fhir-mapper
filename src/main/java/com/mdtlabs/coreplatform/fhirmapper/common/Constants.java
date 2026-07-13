@@ -916,6 +916,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String KEY_CHILD_ENCOUNTER_ID = "childEncounterId";
     public static final String KEY_CHILD_PATIENT_REFERENCE = "childPatientReference";
     public static final String KEY_PATIENT_REFERENCE = "patientReference";
+    public static final String KEY_PRESCRIPTIONS = "prescriptions";
+    public static final String KEY_PRESCRIPTION_ID = "prescriptionId";
+    public static final String KEY_MEDICATION_NAME = "medicationName";
     public static final String CONDITION_CLINCAL_STATUS_SYSTEM = "http://terminology.hl7.org/CodeSystem/condition-clinical";
     public static final String CLINCAL_STATUS_CODE_ACTIVE = "active";
     public static final String CLINCAL_STATUS_DISPLAY_ACTIVE = "Active";

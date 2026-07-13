@@ -540,10 +540,11 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      *
      * @param prescriptionToUpdate The list of prescription review DTO containing the data for adding medication-request reference.
      * @param encounterDetails     encounter details
-     * @return ResponseEntity containing the response DTO indicating the result of the operation.
+     * @return the prescriptionId/medicationName pairs updated for each entry in {@code prescriptionToUpdate}.
      */
-    private void updateNcdMedicationRequest(Map<String, PrescriptionDTO> prescriptionToUpdate, EncounterDetailsDTO encounterDetails, Bundle bundle) {
+    private List<Map<String, String>> updateNcdMedicationRequest(Map<String, PrescriptionDTO> prescriptionToUpdate, EncounterDetailsDTO encounterDetails, Bundle bundle) {
         Bundle bundleRequest = getMedicationRequestById(prescriptionToUpdate.keySet());
+        List<Map<String, String>> updatedPrescriptions = new ArrayList<>();
         bundleRequest.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof MedicationRequest medicationRequest) {
                 PrescriptionDTO prescription = prescriptionToUpdate.get(medicationRequest.getIdPart());
@@ -560,8 +561,14 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                 fhirUtils.setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, medicationRequest.getIdPart()),
                         Bundle.HTTPVerb.PUT, medicationRequest, bundle, encounterDetails.getProvenance());
+                Map<String, String> updatedPrescription = new HashMap<>();
+                updatedPrescription.put(Constants.KEY_PRESCRIPTION_ID, medicationRequest.getIdPart());
+                updatedPrescription.put(Constants.KEY_MEDICATION_NAME,
+                        Objects.nonNull(prescription) ? prescription.getMedicationName() : null);
+                updatedPrescriptions.add(updatedPrescription);
             }
         });
+        return updatedPrescriptions;
     }
 
     /**
@@ -1001,7 +1008,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     /**
      * {@inheritDoc}
      */
-    public Map<String, String> createOrUpdateNcdPrescription(PrescriptionRequestDTO prescriptionRequestDTO) {
+    public Map<String, Object> createOrUpdateNcdPrescription(PrescriptionRequestDTO prescriptionRequestDTO) {
         List<PrescriptionDTO> prescriptionToSave = new ArrayList<>();
         Map<String, PrescriptionDTO> prescriptionToUpdate = new HashMap<>();
         List<PrescriptionDTO> prescriptions = Objects.nonNull(prescriptionRequestDTO.getPrescriptions()) ?
@@ -1026,24 +1033,53 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         });
         String ncdMedicalReviewEncounterId = resolveNcdMedicalReviewEncounterId(prescriptionRequestDTO.getEncounter());
         prescriptionRequestDTO.getEncounter().setNcdMedicalReviewEncounterId(ncdMedicalReviewEncounterId);
+        List<Map<String, String>> updatedPrescriptions = new ArrayList<>();
         if (!prescriptionToSave.isEmpty()) {
             createNcdMedicationRequest(prescriptionToSave, prescriptionRequestDTO.getEncounter(), bundle);
         }
         if (!prescriptionToUpdate.isEmpty()) {
-            updateNcdMedicationRequest(prescriptionToUpdate, prescriptionRequestDTO.getEncounter(), bundle);
+            updatedPrescriptions = updateNcdMedicationRequest(prescriptionToUpdate, prescriptionRequestDTO.getEncounter(), bundle);
         }
         ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
-        Map<String, String> response = new HashMap<>();
+        Map<String, Object> response = new HashMap<>();
         Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         response.put(Constants.KEY_ENCOUNTER_ID, ncdMedicalReviewEncounterId);
         response.put(Constants.KEY_PATIENT_REFERENCE, !Objects.isNull(fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT)) &&
                 !fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).isEmpty() ?
                 fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
                 fhirUtils.getIdFromReference(prescriptionRequestDTO.getEncounter().getPatientReference()));
+        List<Map<String, String>> savedPrescriptions = mapCreatedPrescriptions(prescriptionToSave,
+                fhirResponse.get(Constants.FHIR_RESOURCE_MEDICATION_REQUEST));
+        List<Map<String, String>> prescriptionResults = new ArrayList<>(savedPrescriptions);
+        prescriptionResults.addAll(updatedPrescriptions);
+        response.put(Constants.KEY_PRESCRIPTIONS, prescriptionResults);
         return response;
+    }
+
+    /**
+     * Pairs each newly created prescription with the actual FHIR id the server assigned to its
+     * {@code MedicationRequest}, in the order the transaction bundle created them.
+     *
+     * @param prescriptionToSave     the prescriptions submitted for creation, in bundle order.
+     * @param createdMedicationIds   the FHIR ids of the created {@code MedicationRequest} resources,
+     *                               as resolved from the transaction bundle response.
+     * @return the prescriptionId/medicationName entries for each created prescription.
+     */
+    private List<Map<String, String>> mapCreatedPrescriptions(List<PrescriptionDTO> prescriptionToSave,
+                                                                List<String> createdMedicationIds) {
+        List<String> resolvedIds = Objects.nonNull(createdMedicationIds) ? createdMedicationIds : new ArrayList<>();
+        List<Map<String, String>> savedPrescriptions = new ArrayList<>();
+        for (int i = 0; i < prescriptionToSave.size(); i++) {
+            String fhirId = i < resolvedIds.size() ? resolvedIds.get(i) : null;
+            Map<String, String> savedPrescription = new HashMap<>();
+            savedPrescription.put(Constants.KEY_PRESCRIPTION_ID, fhirId);
+            savedPrescription.put(Constants.KEY_MEDICATION_NAME, prescriptionToSave.get(i).getMedicationName());
+            savedPrescriptions.add(savedPrescription);
+        }
+        return savedPrescriptions;
     }
 
     /**

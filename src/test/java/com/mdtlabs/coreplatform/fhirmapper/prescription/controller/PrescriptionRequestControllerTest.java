@@ -130,7 +130,7 @@ class PrescriptionRequestControllerTest {
         when(prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO)).thenReturn(new HashMap<>());
 
         //then
-        Map<String, String> response = prescriptionRequestController.createOrUpdatePrescription(prescriptionRequestDTO);
+        Map<String, Object> response = prescriptionRequestController.createOrUpdatePrescription(prescriptionRequestDTO);
         Assertions.assertNotNull(response);
     }
 

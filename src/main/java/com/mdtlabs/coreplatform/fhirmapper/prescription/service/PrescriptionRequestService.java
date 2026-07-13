@@ -62,7 +62,7 @@ public interface PrescriptionRequestService {
      *
      * @param prescriptionRequestDTO The list of prescription DTO containing Prescription details to be saved.
      */
-    Map<String, String> createOrUpdateNcdPrescription(PrescriptionRequestDTO prescriptionRequestDTO);
+    Map<String, Object> createOrUpdateNcdPrescription(PrescriptionRequestDTO prescriptionRequestDTO);
 
     /**
      * Remove prescription by id

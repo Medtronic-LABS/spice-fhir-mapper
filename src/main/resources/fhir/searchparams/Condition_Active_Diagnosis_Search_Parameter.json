@@ -1,0 +1,14 @@
+{
+  "resourceType": "SearchParameter",
+  "version": "1.0.0",
+  "name": "ConditionActiveDiagnosis",
+  "url": "${app.fhir-identifier-url}fhir/SearchParameter/condition-active-diagnosis",
+  "status": "active",
+  "publisher": "Medtronic LABS",
+  "description": "Indexes the diagnosis identifier only when the same Condition is clinically active.",
+  "purpose": "Need to filter Patients by an active Hypertension/Diabetes diagnosis without two independent _has clauses matching different Condition resources",
+  "code": "active-diagnosis",
+  "base": ["Condition"],
+  "type": "token",
+  "expression": "Condition.where(clinicalStatus.coding.where(system='http://terminology.hl7.org/CodeSystem/condition-clinical' and code='active').exists()).identifier.where(system='${app.fhir-identifier-url}patient-diagnosis-status')"
+}

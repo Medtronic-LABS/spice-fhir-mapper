@@ -1186,9 +1186,10 @@ public class ScreeningServiceImpl implements ScreeningService {
      * @return - Returns the matching Encounter count.
      */
     private long getEncounterTypeCount(String userRef, Map<String, String> dateRange, String encounterType) {
-        String url = String.format(Constants.ENCOUNTER_TYPE_COUNT, userRef,
+        String url = String.format(Constants.ENCOUNTER_TYPE_COUNT,
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, encounterType,
                 dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, encounterType);
+                userRef);
         Logger.logInfo("The url to fetch " + encounterType + " count is: " + url);
         return restApiUtil.getBatchRequest(url).getTotal();
     }

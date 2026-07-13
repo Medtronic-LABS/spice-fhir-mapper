@@ -59,8 +59,7 @@ public class PatientStatusConverter {
             if (StringUtils.isNotBlank(diabetesSubtype)) {
                 condition.setSeverity(fhirUtils.setCodes(diabetesSubtype));
             }
-            condition.setClinicalStatus(fhirUtils.setCodes(
-                    Constants.NA.equalsIgnoreCase(status) ? FhirConstants.INACTIVE : FhirConstants.ACTIVE));
+            condition.setClinicalStatus(fhirUtils.buildClinicalStatus(!Constants.NA.equalsIgnoreCase(status)));
             if (Objects.nonNull(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis())) {
                 condition.setCode(fhirUtils.setCodes(patientStatusDto.getNcdPatientStatus().getDiabetesDiagnosis()));
             }
@@ -86,8 +85,7 @@ public class PatientStatusConverter {
             condition.setVerificationStatus(fhirUtils.setCodes(Constants.NA.equalsIgnoreCase(status) ? null : status));
             condition.setOnset(new StringType(patientStatusDto.getNcdPatientStatus().getHypertensionYearOfDiagnosis()));
             condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.HYPERTENSION);
-            condition.setClinicalStatus(fhirUtils.setCodes(
-                    Constants.NA.equalsIgnoreCase(status) ? FhirConstants.INACTIVE : FhirConstants.ACTIVE));
+            condition.setClinicalStatus(fhirUtils.buildClinicalStatus(!Constants.NA.equalsIgnoreCase(status)));
             condition.setCode(fhirUtils.setCodes(Constants.HYPERTENSION.toLowerCase()));
             condition.setIdentifier(condition.getIdentifier().stream().distinct().toList());
         }

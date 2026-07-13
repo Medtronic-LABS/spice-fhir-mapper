@@ -290,8 +290,7 @@ public class PatientServiceImpl implements PatientService {
         List<String> excludedServiceRequestList = new ArrayList<>();
         String url = buildBasePatientUrl(patientRequestDTO, villageIdentifiers, excludedServiceRequestList);
         String filterUrl = constructUrlWithFilter(patientRequestDTO);
-        url = StringUtil.concatString(url, filterUrl);
-        patientSearchWithFilter(url, patientRequestDTO, bundle);
+        patientSearchWithFilter(StringUtil.concatString(url, filterUrl), patientRequestDTO, bundle);
         List<PatientDTO> patientList = bundle.getEntry().stream()
                 .filter(entry -> ResourceType.Patient.equals(entry.getResource().getResourceType()))
                 .map(entry -> {
@@ -372,9 +371,8 @@ public class PatientServiceImpl implements PatientService {
                             String.valueOf(patientRequestDTO.getPatientFilter().getSubVillageId()));
             url = StringUtil.concatString(url, String.format(Constants.PATIENT_IDENTIFIER, subVillageIdentifier));
         }
-        url = StringUtil.concatString(url, filterUrl);
         Bundle bundle = new Bundle();
-        patientSearchWithFilter(url, patientRequestDTO, bundle);
+        patientSearchWithFilter(StringUtil.concatString(url, filterUrl), patientRequestDTO, bundle);
         Set<String> patientIds = new HashSet<>();
         bundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof Patient patient) {
@@ -464,8 +462,6 @@ public class PatientServiceImpl implements PatientService {
                         Constants.STRING_TRUE);
             }
             url = appendEnrollmentFilter(url, filterRequestDTO);
-            url = appendHealthConditionFilter(url, filterRequestDTO);
-
         }
         if (!Objects.isNull(patientRequestDTO.getFilter())) {
             PatientFilterDTO filterDTO = patientRequestDTO.getFilter();
@@ -487,7 +483,54 @@ public class PatientServiceImpl implements PatientService {
                         String.format(Constants.PATIENT_VISIT_DATE_FILTER, startDate, endDate));
             }
         }
+        url = appendHealthConditionFilter(url, filterRequestDTO);
         return appendEncounterTypeFilter(url);
+    }
+
+    /**
+     * Appends health condition search parameters to the FHIR query URL.
+     * <p>
+     * Adds a {@code _has:Condition} filter per requested disease (diabetes, hypertension, or
+     * both) using the custom {@code active-diagnosis} token SearchParameter
+     * (`fhir-mapper/.../resources/fhir/searchparams/Condition_Active_Diagnosis_Search_Parameter.json`),
+     * whose FHIRPath expression only emits the diagnosis identifier when that same Condition is
+     * clinically active. A single clause is therefore self-contained and correct - unlike
+     * combining separate {@code identifier}/{@code clinical-status} clauses, it doesn't rely on
+     * two independent {@code _has} checks landing on the same Condition instance. For "both",
+     * the two clauses are AND'd (FHIR's standard repeated-parameter semantics), each
+     * independently requiring its own active Condition to exist - correct for an intersection
+     * requirement since a patient can have separate Hypertension/Diabetes Conditions.
+     * </p>
+     *
+     * @param url           Base FHIR search URL.
+     * @param filterRequest Patient filter containing health condition criteria.
+     * @return URL with the active-diagnosis clause(s) appended when applicable.
+     */
+    private String appendHealthConditionFilter(String url, PatientFilterRequestDTO filterRequest) {
+        if (Objects.isNull(filterRequest) || Objects.isNull(filterRequest.getHealthCondition())) {
+            return url;
+        }
+        String healthCondition = filterRequest.getHealthCondition().toLowerCase();
+        switch (healthCondition) {
+            case Constants.DIABETES_LOWERCASE:
+                url = appendActiveDiagnosisClause(url, Constants.DIABETES);
+                break;
+            case Constants.HYPERTENSION_LOWERCASE:
+                url = appendActiveDiagnosisClause(url, Constants.HYPERTENSION);
+                break;
+            case Constants.BOTH_LOWERCASE:
+                url = appendActiveDiagnosisClause(url, Constants.DIABETES);
+                url = appendActiveDiagnosisClause(url, Constants.HYPERTENSION);
+                break;
+            default:
+                break;
+        }
+        return url;
+    }
+
+    private String appendActiveDiagnosisClause(String url, String disease) {
+        return StringUtil.concatString(url, Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS,
+                FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, Constants.VERTICAL_BAR, disease);
     }
 
     /**
@@ -586,53 +629,6 @@ public class PatientServiceImpl implements PatientService {
         url = StringUtil.concatString(url,
                 Constants.PATIENT_ENROLLMENT_AT,
                 "le" + endDate.toLocalDate());
-        return url;
-    }
-
-    /**
-     * Appends health condition search parameters to the FHIR query URL.
-     * <p>
-     * Adds {@code _has:Condition} filters for diabetes, hypertension, or both based on
-     * {@code healthCondition} on the filter request. When the condition is absent or unsupported,
-     * the URL is returned unchanged.
-     * </p>
-     *
-     * @param url           Base FHIR search URL.
-     * @param filterRequest Patient filter containing health condition criteria.
-     * @return URL with condition identifier and verification-status parameters when applicable.
-     */
-    private String appendHealthConditionFilter(String url, PatientFilterRequestDTO filterRequest) {
-        if (Objects.isNull(filterRequest) || Objects.isNull(filterRequest.getHealthCondition())) {
-            return url;
-        }
-        String healthCondition = filterRequest.getHealthCondition().toLowerCase();
-        switch (healthCondition) {
-            case Constants.DIABETES_LOWERCASE:
-                url = StringUtil.concatString(url, Constants.HAS_CONDITION_IDENTIFIER,
-                        FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL,
-                        Constants.VERTICAL_BAR, Constants.DIABETES, Constants.HAS_CONDITION_VERIFICATION_STATUS,
-                        Constants.DIABETES_SNOMED_CODES);
-                break;
-            case Constants.HYPERTENSION_LOWERCASE:
-                url = StringUtil.concatString(url, Constants.HAS_CONDITION_IDENTIFIER,
-                        FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, Constants.VERTICAL_BAR,
-                        Constants.HYPERTENSION, Constants.HAS_CONDITION_VERIFICATION_STATUS,
-                        Constants.HYPERTENSION_SNOMED_CODES);
-                break;
-            case Constants.BOTH_LOWERCASE:
-                url = StringUtil.concatString(url, Constants.HAS_CONDITION_IDENTIFIER,
-                        FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL,
-                        Constants.VERTICAL_BAR, Constants.DIABETES, Constants.HAS_CONDITION_VERIFICATION_STATUS,
-                        Constants.DIABETES_SNOMED_CODES);
-
-                url = StringUtil.concatString(url, Constants.HAS_CONDITION_IDENTIFIER,
-                        FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, Constants.VERTICAL_BAR,
-                        Constants.HYPERTENSION, Constants.HAS_CONDITION_VERIFICATION_STATUS,
-                        Constants.HYPERTENSION_SNOMED_CODES);
-                break;
-            default:
-                break;
-        }
         return url;
     }
 

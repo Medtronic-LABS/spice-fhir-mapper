@@ -41,6 +41,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.MetaCodeDetailsRepository;
@@ -493,6 +494,25 @@ public class FhirUtils {
             });
         }
         codeableConcept.setText(key);
+        return codeableConcept;
+    }
+
+    /**
+     * Builds a {@link CodeableConcept} for {@code Condition.clinicalStatus} with both a
+     * standard coded {@link Coding} (system {@code condition-clinical}, code
+     * {@code active}/{@code inactive}) and the plain {@code active}/{@code inactive} text,
+     * so it remains searchable via FHIR's {@code clinical-status} token parameter while
+     * staying compatible with existing {@code .getText()} readers.
+     *
+     * @param isActive whether the condition is currently active.
+     * @return A {@link CodeableConcept} populated with the coded and text clinical status.
+     */
+    public CodeableConcept buildClinicalStatus(boolean isActive) {
+        CodeableConcept codeableConcept = new CodeableConcept();
+        codeableConcept.addCoding(new Coding(Constants.CONDITION_CLINCAL_STATUS_SYSTEM,
+                isActive ? Constants.CLINCAL_STATUS_CODE_ACTIVE : Constants.CLINCAL_STATUS_CODE_INACTIVE,
+                isActive ? Constants.CLINCAL_STATUS_DISPLAY_ACTIVE : Constants.CLINCAL_STATUS_DISPLAY_INACTIVE));
+        codeableConcept.setText(isActive ? FhirConstants.ACTIVE : FhirConstants.INACTIVE);
         return codeableConcept;
     }
 

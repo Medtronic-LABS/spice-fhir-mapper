@@ -103,7 +103,7 @@ public class PrescriptionRequestController {
      * @return A {@link Map} indicating the result of the operation.
      */
     @PostMapping("/ncd-update")
-    public Map<String, String> createOrUpdatePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
+    public Map<String, Object> createOrUpdatePrescription(@RequestBody PrescriptionRequestDTO prescriptionRequestDTO) {
         return prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
     }
 

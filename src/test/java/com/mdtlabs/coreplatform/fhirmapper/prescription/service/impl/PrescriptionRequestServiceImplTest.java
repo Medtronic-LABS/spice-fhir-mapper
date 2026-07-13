@@ -525,7 +525,7 @@ class PrescriptionRequestServiceImplTest {
         }).when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
 
         //then
-        Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
+        Map<String, Object> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
         Assertions.assertNotNull(response);
         Assertions.assertEquals(matchUrl, capturedBundle.get().getEntry().getLast().getRequest().getIfNoneExist());
     }
@@ -857,7 +857,7 @@ class PrescriptionRequestServiceImplTest {
         }).when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
 
         //then
-        Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
+        Map<String, Object> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
         Assertions.assertNotNull(response);
     }
 
@@ -905,7 +905,7 @@ class PrescriptionRequestServiceImplTest {
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(existingEncounter, false));
 
         //then
-        Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
+        Map<String, Object> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
         Assertions.assertNotNull(response);
         verify(restApiUtil, never()).postBatchRequest(eq("fhirBaseUrl"), any());
     }
@@ -982,7 +982,7 @@ class PrescriptionRequestServiceImplTest {
 
 
         //then
-        Map<String, String> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
+        Map<String, Object> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
         Assertions.assertNotNull(response);
     }
 

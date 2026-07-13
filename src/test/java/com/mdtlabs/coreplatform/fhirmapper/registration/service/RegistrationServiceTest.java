@@ -128,7 +128,7 @@ public class RegistrationServiceTest {
             stubRegistrationDependencies(request);
             doNothing().when(patientService).createBMIObservation(any(ObservationDTO.class), any(Bundle.class));
             doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), anyString(), anyString());
-            when(commonConverter.createRegularSmokerObservation(eq(request.getBioMetrics().getIsRegularSmoker()), any(Date.class))).thenReturn(new Observation());
+            when(commonConverter.createRegularSmokerObservation(request.getBioMetrics().getIsRegularSmoker(), request.getDateOfEnrollment())).thenReturn(new Observation());
 
             EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
             assertNotNull(response);
@@ -159,6 +159,14 @@ public class RegistrationServiceTest {
         EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
         request.getBioData().setNationalId(request.getBioData().getIdentityValue());
         request.getProvenance().setSpiceUserId(TestConstants.ONE);
+
+        // Pin both dates to the same instant: the service overwrites dateOfEnrollment with
+        // provenance.modifiedDate, and stubs matching on request.getDateOfEnrollment() only line
+        // up when the two live new Date() values from TestDataProvider land in the same
+        // millisecond - a timing flake under CI load.
+        Date enrollmentDate = fixedEnrollmentDate();
+        request.setDateOfEnrollment(enrollmentDate);
+        request.getProvenance().setModifiedDate(enrollmentDate);
 
         Chiefdom chiefdom = new Chiefdom();
         chiefdom.setCode("12");

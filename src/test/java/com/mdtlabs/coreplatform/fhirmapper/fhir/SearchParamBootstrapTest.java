@@ -21,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.client.ResourceAccessException;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -64,6 +65,10 @@ class SearchParamBootstrapTest {
     void setUp() {
         ReflectionTestUtils.setField(searchParamBootstrap, "username", JOB_USERNAME);
         ReflectionTestUtils.setField(searchParamBootstrap, "encryptedPassword", JOB_PASSWORD);
+        // @Value defaults don't apply in unit tests; a single attempt with a negligible delay keeps
+        // the pre-retry tests exercising exactly one bootstrap pass. Retry tests override these.
+        ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 1);
+        ReflectionTestUtils.setField(searchParamBootstrap, "initialRetryDelayMillis", 1L);
         ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", FHIR_BASE_URL);
         when(fhirUtils.getFhirBaseUrl()).thenReturn(FHIR_BASE_URL);
         mockSuccessfulLogin();
@@ -162,6 +167,109 @@ class SearchParamBootstrapTest {
         verify(restApiUtil, never()).getBatchRequest(anyString());
         verify(restApiUtil, never()).constructRequestEntity(any());
         verify(restApiUtil, never()).postBatchRequest(anyString(), any());
+        verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
+    }
+
+    @Test
+    void init_retriesUntilFhirServerBecomesReachable() {
+        ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 5);
+        // Attempt 1 hits a fhirserver that is not accepting connections yet; attempt 2 finds all
+        // SearchParameters already registered.
+        when(restApiUtil.getBatchRequest(anyString()))
+                .thenThrow(new ResourceAccessException("Failed to connect to fhirserver:8091"))
+                .thenReturn(bundleWithAllExistingSearchParameters());
+
+        searchParamBootstrap.init();
+
+        // 1 failed existence check on attempt 1, then one successful check per SearchParameter
+        // file (4) on attempt 2.
+        verify(restApiUtil, times(5)).getBatchRequest(anyString());
+        verify(restApiUtil, never()).constructRequestEntity(any());
+        verify(restApiUtil, never()).postBatchRequest(anyString(), any());
+    }
+
+    @Test
+    void init_retriesWhenConnectionDropsDuringCreation() {
+        ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 5);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
+        when(restApiUtil.constructRequestEntityWithoutBundle()).thenReturn(new HttpEntity<>(""));
+        // The first creation POST fails at the connection level; the whole pass must be retried
+        // (not just skipped as a bad file), and the second pass completes with a reindex.
+        when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))
+                .thenThrow(new ResourceAccessException("Failed to connect to fhirserver:8091"))
+                .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
+
+        searchParamBootstrap.init();
+
+        // Attempt 1: 1 existence check + 1 failed create. Attempt 2: one check + one create per
+        // SearchParameter file (4 each) + reindex.
+        verify(restApiUtil, times(5)).getBatchRequest(anyString());
+        verify(restApiUtil, times(6)).postBatchRequest(anyString(), any(HttpEntity.class));
+        verify(restApiUtil).constructRequestEntityWithoutBundle();
+        verify(restApiUtil).postBatchRequest(eq(FHIR_BASE_URL + "$mark-all-resources-for-reindexing"), any(HttpEntity.class));
+    }
+
+    @Test
+    void init_retriesConnectivityFailureWrappedInAnotherException() {
+        ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 5);
+        when(restApiUtil.getBatchRequest(anyString()))
+                .thenThrow(new RuntimeException("wrapper",
+                        new ResourceAccessException("Failed to connect to fhirserver:8091")))
+                .thenReturn(bundleWithAllExistingSearchParameters());
+
+        searchParamBootstrap.init();
+
+        // 1 failed check on attempt 1, then one successful check per SearchParameter file (4).
+        verify(restApiUtil, times(5)).getBatchRequest(anyString());
+    }
+
+    @Test
+    void init_retriesWhenLoginDependencyIsNotUpYet() {
+        ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 5);
+        HttpHeaders headers = new HttpHeaders();
+        headers.add(HttpHeaders.AUTHORIZATION, "Bearer token");
+        when(authServiceApiInterface.login(any(LinkedMultiValueMap.class), eq(Constants.JOB_CLIENT)))
+                .thenThrow(new RuntimeException("auth-service not reachable"))
+                .thenReturn(ResponseEntity.ok().headers(headers).body(""));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundleWithAllExistingSearchParameters());
+
+        searchParamBootstrap.init();
+
+        verify(authServiceApiInterface, times(2)).login(any(LinkedMultiValueMap.class), eq(Constants.JOB_CLIENT));
+        // Login fails on attempt 1 before any check; attempt 2 checks each SearchParameter file (4).
+        verify(restApiUtil, times(4)).getBatchRequest(anyString());
+    }
+
+    @Test
+    void init_givesUpAfterMaxAttemptsWhenFhirServerStaysDown() {
+        ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 3);
+        when(restApiUtil.getBatchRequest(anyString()))
+                .thenThrow(new ResourceAccessException("Failed to connect to fhirserver:8091"));
+
+        // Bounded retry: after the last attempt the failure is logged, not thrown.
+        Assertions.assertDoesNotThrow(() -> searchParamBootstrap.init());
+
+        verify(restApiUtil, times(3)).getBatchRequest(anyString());
+        verify(restApiUtil, never()).constructRequestEntity(any());
+        verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
+    }
+
+    @Test
+    void init_doesNotRetryOnNonConnectivityFileErrors() {
+        ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 3);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
+        // A non-connectivity failure on a single file keeps today's lenient behavior: log, move on,
+        // finish in one pass - no retry loop.
+        when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))
+                .thenThrow(new IllegalArgumentException("bad payload"));
+
+        searchParamBootstrap.init();
+
+        // Single pass: one check + one create per SearchParameter file (4 each).
+        verify(restApiUtil, times(4)).getBatchRequest(anyString());
+        verify(restApiUtil, times(4)).postBatchRequest(anyString(), any(HttpEntity.class));
         verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
     }
 

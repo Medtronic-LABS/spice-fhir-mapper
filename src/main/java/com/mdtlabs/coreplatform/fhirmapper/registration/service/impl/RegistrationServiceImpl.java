@@ -159,7 +159,9 @@ public class RegistrationServiceImpl implements RegistrationService {
                     .setValue(String.valueOf(request.getBioData().getSubVillage().getId())));
         }
         encounter.setIdentifier(encounterIdentifiers);
-        encounter.setPeriod(new Period().setStartElement(new DateTimeType(request.getProvenance().getModifiedDate())));
+        encounter.setPeriod(new Period()
+                .setStartElement(new DateTimeType(request.getProvenance().getModifiedDate()))
+                .setEndElement(new DateTimeType(request.getProvenance().getModifiedDate())));
         encounter.setServiceProvider(new Reference(
                 StringUtil.concatString(String.valueOf(ResourceType.Organization), Constants.FORWARD_SLASH,
                         request.getProvenance().getOrganizationId())));

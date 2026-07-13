@@ -434,6 +434,7 @@ class GeneralMedicalReviewServiceImplTest {
         //then
         generalMedicalReviewService.updateConfirmDiagnosis(confirmDiagnosisDTO);
         verify(fhirUtils, atLeastOnce()).initiateCodesMap();
+        verify(fhirUtils).buildClinicalStatus(true);
     }
 
     @Test

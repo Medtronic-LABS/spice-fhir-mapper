@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 
@@ -115,6 +117,26 @@ class FhirUtilsTest {
 
     @Test
     void setCodes() {
+    }
+
+    @Test
+    void buildClinicalStatus_active() {
+        CodeableConcept result = fhirUtils.buildClinicalStatus(true);
+
+        Assertions.assertEquals(Constants.CLINCAL_STATUS_CODE_ACTIVE, result.getCodingFirstRep().getCode());
+        Assertions.assertEquals(Constants.CONDITION_CLINCAL_STATUS_SYSTEM, result.getCodingFirstRep().getSystem());
+        Assertions.assertEquals(Constants.CLINCAL_STATUS_DISPLAY_ACTIVE, result.getCodingFirstRep().getDisplay());
+        Assertions.assertEquals(FhirConstants.ACTIVE, result.getText());
+    }
+
+    @Test
+    void buildClinicalStatus_inactive() {
+        CodeableConcept result = fhirUtils.buildClinicalStatus(false);
+
+        Assertions.assertEquals(Constants.CLINCAL_STATUS_CODE_INACTIVE, result.getCodingFirstRep().getCode());
+        Assertions.assertEquals(Constants.CONDITION_CLINCAL_STATUS_SYSTEM, result.getCodingFirstRep().getSystem());
+        Assertions.assertEquals(Constants.CLINCAL_STATUS_DISPLAY_INACTIVE, result.getCodingFirstRep().getDisplay());
+        Assertions.assertEquals(FhirConstants.INACTIVE, result.getText());
     }
 
     @Test

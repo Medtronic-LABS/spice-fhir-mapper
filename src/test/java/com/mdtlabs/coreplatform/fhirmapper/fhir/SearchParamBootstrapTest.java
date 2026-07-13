@@ -105,7 +105,7 @@ class SearchParamBootstrapTest {
 
         searchParamBootstrap.init();
 
-        verify(restApiUtil, times(3)).getBatchRequest(anyString());
+        verify(restApiUtil, times(4)).getBatchRequest(anyString());
         verify(restApiUtil, never()).constructRequestEntity(any());
         verify(restApiUtil, never()).postBatchRequest(anyString(), any());
         verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
@@ -121,9 +121,9 @@ class SearchParamBootstrapTest {
 
         searchParamBootstrap.init();
 
-        verify(restApiUtil, times(3)).getBatchRequest(anyString());
-        verify(restApiUtil, times(3)).constructRequestEntity(any(Bundle.class));
-        verify(restApiUtil, times(4)).postBatchRequest(anyString(), any(HttpEntity.class));
+        verify(restApiUtil, times(4)).getBatchRequest(anyString());
+        verify(restApiUtil, times(4)).constructRequestEntity(any(Bundle.class));
+        verify(restApiUtil, times(5)).postBatchRequest(anyString(), any(HttpEntity.class));
         verify(restApiUtil).constructRequestEntityWithoutBundle();
         verify(restApiUtil).postBatchRequest(eq(FHIR_BASE_URL + "$mark-all-resources-for-reindexing"), any(HttpEntity.class));
     }
@@ -136,8 +136,8 @@ class SearchParamBootstrapTest {
 
         searchParamBootstrap.init();
 
-        verify(restApiUtil, times(3)).constructRequestEntity(any(Bundle.class));
-        verify(restApiUtil, times(3)).postBatchRequest(anyString(), any(HttpEntity.class));
+        verify(restApiUtil, times(4)).constructRequestEntity(any(Bundle.class));
+        verify(restApiUtil, times(4)).postBatchRequest(anyString(), any(HttpEntity.class));
         verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
     }
 
@@ -187,7 +187,7 @@ class SearchParamBootstrapTest {
         searchParamBootstrap.init();
 
         ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
-        verify(restApiUtil, times(3)).constructRequestEntity(bundleCaptor.capture());
+        verify(restApiUtil, times(4)).constructRequestEntity(bundleCaptor.capture());
         List<SearchParameter> created = bundleCaptor.getAllValues().stream()
                 .map(bundle -> (SearchParameter) bundle.getEntryFirstRep().getResource())
                 .toList();
@@ -227,6 +227,7 @@ class SearchParamBootstrapTest {
         bundle.addEntry().setResource(searchParameter("national-id-search", "Patient"));
         bundle.addEntry().setResource(searchParameter("national-id-search", "RelatedPerson"));
         bundle.addEntry().setResource(searchParameter("enrollment-at", "Patient"));
+        bundle.addEntry().setResource(searchParameter("active-diagnosis", "Condition"));
         return bundle;
     }
 

@@ -1205,9 +1205,17 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DIABETES_LOWERCASE = "diabetes";
 
     public static final String HAS_CONDITION_SUBJECT_IDENTIFIER = "&subject:Patient._has:Condition:subject:identifier=";
-    public static final String HAS_CONDITION_IDENTIFIER = "&_has:Condition:subject:identifier=";
-    public static final String HAS_CONDITION_VERIFICATION_STATUS = "&_has:Condition:subject:verification-status=";
     public static final String HAS_ENCOUNTER_TYPE_IDENTIFIER = "&_has:Encounter:subject:identifier=";
+
+    /**
+     * Reverse-chains to the custom {@code active-diagnosis} token SearchParameter on Condition
+     * (see `fhir-mapper/.../resources/fhir/searchparams/Condition_Active_Diagnosis_Search_Parameter.json`),
+     * whose FHIRPath expression only emits the diagnosis identifier when that same Condition is
+     * clinically active. A single clause is self-contained and correct, unlike combining separate
+     * {@code identifier}/{@code clinical-status} clauses, which independently check existence and
+     * can be satisfied by two different Condition resources on the same patient.
+     */
+    public static final String HAS_CONDITION_ACTIVE_DIAGNOSIS = "&_has:Condition:subject:active-diagnosis=";
 
     public static final String SUBJECT_PATIENT_ENROLLMENT_AT = "&subject:Patient.enrollment-at=";
     public static final String PATIENT_ENROLLMENT_AT = "&enrollment-at=";
@@ -1255,8 +1263,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HYPERTENSION_LOWERCASE = "hypertension";
     public static final String BOTH_LOWERCASE = "both";
     public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes,Substance Disorder,Mental Health Status";
-    public static final String HYPERTENSION_SNOMED_CODES = "38341003,161501007";
-    public static final String DIABETES_SNOMED_CODES = "405749004,161445009";
 
     public static final Map<String, List<Integer>> PREGNANCY_TREATMENT_PLANS = Map.of(EVERY_ONE_WEEK,
             List.of(15, 16, 17, 18, 19, 23, 24, 25, 26, 27, 29, 30, 31, 35, 36, 37, 38, 39, 40),

@@ -3158,56 +3158,6 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void appendHealthConditionFilter_appendsDiabetesConditionFilter() {
-        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
-        filterRequest.setHealthCondition(Constants.DIABETES_LOWERCASE);
-        String baseUrl = "RelatedPerson?active=true";
-
-        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
-
-        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_IDENTIFIER
-                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
-                + Constants.VERTICAL_BAR + Constants.DIABETES
-                + Constants.HAS_CONDITION_VERIFICATION_STATUS
-                + Constants.DIABETES_SNOMED_CODES));
-    }
-
-    @Test
-    void appendHealthConditionFilter_appendsHypertensionConditionFilter() {
-        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
-        filterRequest.setHealthCondition(Constants.HYPERTENSION_LOWERCASE);
-        String baseUrl = "RelatedPerson?active=true";
-
-        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
-
-        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_IDENTIFIER
-                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
-                + Constants.VERTICAL_BAR + Constants.HYPERTENSION
-                + Constants.HAS_CONDITION_VERIFICATION_STATUS
-                + Constants.HYPERTENSION_SNOMED_CODES));
-    }
-
-    @Test
-    void appendHealthConditionFilter_appendsBothConditionFilters() {
-        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
-        filterRequest.setHealthCondition(Constants.BOTH_LOWERCASE);
-        String baseUrl = "RelatedPerson?active=true";
-
-        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
-
-        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_IDENTIFIER
-                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
-                + Constants.VERTICAL_BAR + Constants.DIABETES
-                + Constants.HAS_CONDITION_VERIFICATION_STATUS
-                + Constants.DIABETES_SNOMED_CODES));
-        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_IDENTIFIER
-                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
-                + Constants.VERTICAL_BAR + Constants.HYPERTENSION
-                + Constants.HAS_CONDITION_VERIFICATION_STATUS
-                + Constants.HYPERTENSION_SNOMED_CODES));
-    }
-
-    @Test
     void appendHealthConditionFilter_returnsUrlWhenHealthConditionIsUnknown() {
         PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
         filterRequest.setHealthCondition("unknown");
@@ -3216,6 +3166,70 @@ class PatientServiceImplTest {
         String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
 
         Assertions.assertEquals(baseUrl, result);
+    }
+
+    @Test
+    void appendHealthConditionFilter_appendsDiabetesActiveDiagnosisClause() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setHealthCondition(Constants.DIABETES_LOWERCASE);
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
+
+        Assertions.assertEquals(baseUrl + Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.DIABETES, result);
+    }
+
+    @Test
+    void appendHealthConditionFilter_appendsHypertensionActiveDiagnosisClause() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setHealthCondition(Constants.HYPERTENSION_LOWERCASE);
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
+
+        Assertions.assertEquals(baseUrl + Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.HYPERTENSION, result);
+    }
+
+    @Test
+    void appendHealthConditionFilter_appendsBothActiveDiagnosisClauses() {
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setHealthCondition(Constants.BOTH_LOWERCASE);
+        String baseUrl = "RelatedPerson?active=true";
+
+        String result = ReflectionTestUtils.invokeMethod(patientService, "appendHealthConditionFilter", baseUrl, filterRequest);
+
+        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.DIABETES));
+        Assertions.assertTrue(result.contains(Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.HYPERTENSION));
+    }
+
+    @Test
+    void getPatientList_appliesActiveDiagnosisHasClauseForHealthCondition() {
+        PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+        PatientFilterRequestDTO filterRequest = new PatientFilterRequestDTO();
+        filterRequest.setHealthCondition(Constants.HYPERTENSION_LOWERCASE);
+        patientRequestDTO.setPatientFilter(filterRequest);
+
+        Patient patient = TestDataProvider.getPatient();
+        Bundle patientBundle = new Bundle();
+        patientBundle.addEntry().setResource(patient);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.contains(
+                Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                        + Constants.VERTICAL_BAR + Constants.HYPERTENSION))))
+                .thenReturn(patientBundle);
+        when(fhirMapper.toPatient(any(), any())).thenReturn(TestDataProvider.getPatientDTO());
+
+        Map<String, Object> response = patientService.getPatientList(patientRequestDTO);
+
+        List<PatientDTO> patientList = (List<PatientDTO>) response.get(Constants.PATIENT_LIST);
+        Assertions.assertEquals(1, patientList.size());
     }
 
     @Test

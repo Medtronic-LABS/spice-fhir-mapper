@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -47,6 +48,22 @@ class PatientStatusConverterTest {
         //then
         Condition response = patientStatusConverter.createDiabetesStatus(patientStatusDto, condition);
         Assertions.assertNotNull(response);
+        Mockito.verify(fhirUtils).buildClinicalStatus(true);
+    }
+
+    @Test
+    void createDiabetesStatus_whenStatusIsNA_setsInactiveClinicalStatus() {
+        //given
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
+        ncdPatientStatus.setDiabetesStatus(Constants.NA);
+        patientStatusDto.setNcdPatientStatus(ncdPatientStatus);
+        Condition condition = new Condition();
+
+        //then
+        Condition response = patientStatusConverter.createDiabetesStatus(patientStatusDto, condition);
+        Assertions.assertNotNull(response);
+        Mockito.verify(fhirUtils).buildClinicalStatus(false);
     }
 
     @Test
@@ -65,6 +82,22 @@ class PatientStatusConverterTest {
         //then
         Condition response = patientStatusConverter.createHypertensionStatus(patientStatusDto, condition);
         Assertions.assertNotNull(response);
+        Mockito.verify(fhirUtils).buildClinicalStatus(true);
+    }
+
+    @Test
+    void createHypertensionStatus_whenStatusIsNA_setsInactiveClinicalStatus() {
+        //given
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
+        ncdPatientStatus.setHypertensionStatus(Constants.NA);
+        patientStatusDto.setNcdPatientStatus(ncdPatientStatus);
+        Condition condition = new Condition();
+
+        //then
+        Condition response = patientStatusConverter.createHypertensionStatus(patientStatusDto, condition);
+        Assertions.assertNotNull(response);
+        Mockito.verify(fhirUtils).buildClinicalStatus(false);
     }
 
     @Test

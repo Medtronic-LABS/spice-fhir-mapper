@@ -942,12 +942,14 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         Condition existingCondition = getLegacyPatientStatusCondition(confirmDiagnosisDTO.getPatientReference(), type);
         boolean isUpdate = Objects.nonNull(existingCondition);
         Condition condition = isUpdate ? existingCondition : new Condition();
-        condition.setClinicalStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
+        condition.setClinicalStatus(fhirUtils.buildClinicalStatus(true));
         if (!isUpdate) {
             // Only default verificationStatus on first creation - don't clobber the
             // diagnosis-stage value (newlyDiagnosed.../knownPatient...) set at registration,
-            // which /patient-status/details reads back from this same field.
-            condition.setVerificationStatus(fhirUtils.setCodes(Constants.CONFIRMED));
+            // which /patient-status/details reads back from this same field. The system only
+            // tracks active/inactive status for this Condition, so default to active rather
+            // than a separate "confirmed" verification state.
+            condition.setVerificationStatus(fhirUtils.setCodes(FhirConstants.ACTIVE));
         }
         if (StringUtils.isNotBlank(diagnosisDTO.getValue())) {
             condition.setSeverity(fhirUtils.createCodeableConcept(diagnosisDTO.getValue()));

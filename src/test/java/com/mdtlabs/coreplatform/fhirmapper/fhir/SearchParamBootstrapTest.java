@@ -181,8 +181,9 @@ class SearchParamBootstrapTest {
 
         searchParamBootstrap.init();
 
-        // 1 failed existence check on attempt 1, then 3 successful checks on attempt 2.
-        verify(restApiUtil, times(4)).getBatchRequest(anyString());
+        // 1 failed existence check on attempt 1, then one successful check per SearchParameter
+        // file (4) on attempt 2.
+        verify(restApiUtil, times(5)).getBatchRequest(anyString());
         verify(restApiUtil, never()).constructRequestEntity(any());
         verify(restApiUtil, never()).postBatchRequest(anyString(), any());
     }
@@ -201,9 +202,10 @@ class SearchParamBootstrapTest {
 
         searchParamBootstrap.init();
 
-        // Attempt 1: 1 existence check + 1 failed create. Attempt 2: 3 checks + 3 creates + reindex.
-        verify(restApiUtil, times(4)).getBatchRequest(anyString());
-        verify(restApiUtil, times(5)).postBatchRequest(anyString(), any(HttpEntity.class));
+        // Attempt 1: 1 existence check + 1 failed create. Attempt 2: one check + one create per
+        // SearchParameter file (4 each) + reindex.
+        verify(restApiUtil, times(5)).getBatchRequest(anyString());
+        verify(restApiUtil, times(6)).postBatchRequest(anyString(), any(HttpEntity.class));
         verify(restApiUtil).constructRequestEntityWithoutBundle();
         verify(restApiUtil).postBatchRequest(eq(FHIR_BASE_URL + "$mark-all-resources-for-reindexing"), any(HttpEntity.class));
     }
@@ -218,7 +220,8 @@ class SearchParamBootstrapTest {
 
         searchParamBootstrap.init();
 
-        verify(restApiUtil, times(4)).getBatchRequest(anyString());
+        // 1 failed check on attempt 1, then one successful check per SearchParameter file (4).
+        verify(restApiUtil, times(5)).getBatchRequest(anyString());
     }
 
     @Test
@@ -234,7 +237,8 @@ class SearchParamBootstrapTest {
         searchParamBootstrap.init();
 
         verify(authServiceApiInterface, times(2)).login(any(LinkedMultiValueMap.class), eq(Constants.JOB_CLIENT));
-        verify(restApiUtil, times(3)).getBatchRequest(anyString());
+        // Login fails on attempt 1 before any check; attempt 2 checks each SearchParameter file (4).
+        verify(restApiUtil, times(4)).getBatchRequest(anyString());
     }
 
     @Test
@@ -263,8 +267,9 @@ class SearchParamBootstrapTest {
 
         searchParamBootstrap.init();
 
-        verify(restApiUtil, times(3)).getBatchRequest(anyString());
-        verify(restApiUtil, times(3)).postBatchRequest(anyString(), any(HttpEntity.class));
+        // Single pass: one check + one create per SearchParameter file (4 each).
+        verify(restApiUtil, times(4)).getBatchRequest(anyString());
+        verify(restApiUtil, times(4)).postBatchRequest(anyString(), any(HttpEntity.class));
         verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
     }
 

@@ -22,6 +22,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.MedicationStatement;
 
@@ -223,11 +224,26 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver.resolveOrBuild(
                 visitId, request.getPatientReference(), request.getMemberReference(),
                 request.getVillageId(), request.getProvenance());
+        Encounter ncdEncounter = resolvedEncounter.encounter();
+        boolean patientStatusApplied = applyStringExtension(ncdEncounter,
+                FhirIdentifierConstants.NCD_PATIENT_STATUS_EXTENSION_URL, request.getPatientStatus());
+        boolean complianceApplied = applyStringExtension(ncdEncounter,
+                FhirIdentifierConstants.NCD_COMPLIANCE_EXTENSION_URL, request.getCompliance());
+        boolean hasSymptomsApplied = applyStringExtension(ncdEncounter,
+                FhirIdentifierConstants.NCD_HAS_SYMPTOMS_EXTENSION_URL,
+                Objects.nonNull(request.getHasSymptoms()) ? String.valueOf(request.getHasSymptoms()) : null);
         if (!resolvedEncounter.isNew()) {
-            request.setEncounterReference(resolvedEncounter.encounter().getIdPart());
+            request.setEncounterReference(ncdEncounter.getIdPart());
+            // labTest/prescription sub-calls for this same visit can create this shared Encounter
+            // before this finalize step ever runs, so it's frequently "existing" rather than "new"
+            // here — PUT whenever one of these values was provided, so the latest call always wins.
+            if (patientStatusApplied || complianceApplied || hasSymptomsApplied) {
+                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, ncdEncounter.getIdPart()),
+                        StringUtil.concatString(Constants.FHIR_BASE_URL, ncdEncounter.getIdPart()),
+                        Bundle.HTTPVerb.PUT, ncdEncounter, transactionBundle, request.getProvenance());
+            }
             return;
         }
-        Encounter ncdEncounter = resolvedEncounter.encounter();
         String ncdEncounterUuid = fhirUtils.getUniqueId();
         String ncdEncounterId = StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                 Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, ncdEncounterUuid);
@@ -236,6 +252,25 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 Bundle.HTTPVerb.POST, ncdEncounter, transactionBundle, request.getProvenance());
         transactionBundle.getEntry().getLast().getRequest().setIfNoneExist(
                 ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(visitId));
+    }
+
+    /**
+     * Stamps/refreshes a single-value string extension (e.g. patientStatus, compliance, hasSymptoms)
+     * on the ncdmedicalreview Encounter, so the latest value from any /medical-review/create call for
+     * this visit always wins.
+     *
+     * @return true if value was present and the extension was applied, false otherwise
+     */
+    private boolean applyStringExtension(Encounter encounter, String extensionUrl, String value) {
+        if (Objects.isNull(value) || value.isBlank()) {
+            return false;
+        }
+        encounter.getExtension().removeIf(ext -> extensionUrl.equals(ext.getUrl()));
+        Extension extension = new Extension();
+        extension.setUrl(extensionUrl);
+        extension.setValue(new StringType(value));
+        encounter.addExtension(extension);
+        return true;
     }
 
     /**

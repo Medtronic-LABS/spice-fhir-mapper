@@ -1280,6 +1280,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String KEY_ENCOUNTER_REFERENCE = "encounterReference";
     public static final String NCD_MEDICAL_REVIEWED = "medicalReviewed";
     public static final String NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE = "ncdmedicalreview";
+    public static final String NCD_PATIENT_STATUS = "ncdPatientStatus";
 
     public static final String KNOWN_DIABETES_PATIENT = "known";
     public static final String HIGH = "High";

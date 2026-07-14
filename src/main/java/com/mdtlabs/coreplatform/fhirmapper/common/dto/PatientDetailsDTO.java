@@ -188,6 +188,10 @@ public class PatientDetailsDTO {
 
     private Date lastReviewDate;
 
+    private String compliance;
+
+    private Boolean hasSymptoms;
+
     private Boolean isReferred;
 
     private boolean isInitialReviewed;

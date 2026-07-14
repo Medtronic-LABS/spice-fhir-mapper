@@ -91,6 +91,15 @@ public class FhirIdentifierConstants {
     public static final String GENERAL_INFORMATION_CAMP_TYPE_IDENTIFIER_SYSTEM_URL =
             StringUtil.concatString(BASE_URL, "/camp_type");
     public static final String GEOLOCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/geolocation";
+    /** Patient's controlled/uncontrolled status stamped on the ncdmedicalreview Encounter. */
+    public static final String NCD_PATIENT_STATUS_EXTENSION_URL =
+            StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/ncd-patient-status");
+    /** symptomsLog.compliance stamped on the ncdmedicalreview Encounter. */
+    public static final String NCD_COMPLIANCE_EXTENSION_URL =
+            StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/ncd-compliance");
+    /** symptomsLog.hasSymptoms stamped on the ncdmedicalreview Encounter. */
+    public static final String NCD_HAS_SYMPTOMS_EXTENSION_URL =
+            StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/ncd-has-symptoms");
 
     public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");
     public static final String IDENTITY_TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "identity-type");

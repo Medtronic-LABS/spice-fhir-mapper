@@ -841,9 +841,9 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Populates the last review date from the most recent NCD medical-review
-     * {@link Encounter} for the member. This Encounter is the single one shared
-     * by every artifact (BP log, glucose log, lab test, prescription, finalize)
+     * Populates the last review date, and the latest symptomsLog.compliance/hasSymptoms values,
+     * from the most recent NCD medical-review {@link Encounter} for the member. This Encounter is
+     * the single one shared by every artifact (BP log, glucose log, lab test, prescription, finalize)
      * created during an NCD review visit (see {@code NcdMedicalReviewEncounterResolver}),
      * so its latest {@code period.start} represents the date of the last review
      * without the duplicate-Encounter inflation that {@code medicalreviewvisit}
@@ -865,6 +865,8 @@ public class PatientServiceImpl implements PatientService {
             if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {
                 patientDetailsDTO.setLastReviewDate(encounter.getPeriod().getStart());
             }
+            extractNcdCompliance(encounter).ifPresent(patientDetailsDTO::setCompliance);
+            extractNcdHasSymptoms(encounter).map(Boolean::parseBoolean).ifPresent(patientDetailsDTO::setHasSymptoms);
         }
     }
 
@@ -6216,9 +6218,12 @@ public class PatientServiceImpl implements PatientService {
         Map<String, String> pregnancyEpisodeIdByEncounterId = new HashMap<>();
         Map<String, String> patientReferenceByEncounterId = new HashMap<>();
         Map<String, String> facilityIdByEncounterId = new HashMap<>();
+        Map<String, String> ncdPatientStatusByEncounterId = new HashMap<>();
         List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests,
-                pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId, facilityIdByEncounterId);
-        enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId);
+                pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId, facilityIdByEncounterId,
+                ncdPatientStatusByEncounterId);
+        enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId,
+                ncdPatientStatusByEncounterId);
         enrichAssessmentHistoryFacilities(result, facilityIdByEncounterId);
         enrichAssessmentHistoryNextFollowUpDates(result);
         return result;
@@ -6430,7 +6435,8 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void enrichAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> items,
-            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId) {
+            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId,
+            Map<String, String> ncdPatientStatusByEncounterId) {
         if (items == null || items.isEmpty()) {
             return;
         }
@@ -6450,7 +6456,8 @@ public class PatientServiceImpl implements PatientService {
         Map<String, List<Condition>> conditionsByPatientReference =
                 fetchConditionsGroupedByPatientReference(enrollmentPatientReferences);
         applyAssessmentHistoryObservations(enrichableItems, vitalObservationsByEncounter, rmnchObservationsByEncounter,
-                conditionsByPatientReference, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId);
+                conditionsByPatientReference, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId,
+                ncdPatientStatusByEncounterId);
     }
 
     private void collectAssessmentHistoryEnrichmentTargets(List<AssessmentHistoryItemDTO> items,
@@ -6480,25 +6487,47 @@ public class PatientServiceImpl implements PatientService {
             Map<String, List<Observation>> vitalObservationsByEncounter,
             Map<String, List<Observation>> rmnchObservationsByEncounter,
             Map<String, List<Condition>> conditionsByPatientReference,
-            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId) {
+            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId,
+            Map<String, String> ncdPatientStatusByEncounterId) {
         for (AssessmentHistoryItemDTO item : enrichableItems) {
-            Map<String, String> observationMap;
-            if (isEnrollmentEnrichment(item.getServiceProvided())) {
-                String patientReference = patientReferenceByEncounterId.get(item.getEncounterId());
-                List<Condition> conditions = conditionsByPatientReference.getOrDefault(patientReference, List.of());
-                observationMap = buildEnrollmentHealthHistoryMap(conditions);
-            } else {
-                boolean isVital = isVitalObservationEnrichment(item.getServiceProvided());
-                List<Observation> observations = isVital
-                        ? vitalObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of())
-                        : rmnchObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
-                observationMap = isVital
-                        ? buildVitalsMapFromObservations(observations)
-                        : buildRmnchObservationsMap(item, observations, pregnancyEpisodeIdByEncounterId);
-            }
+            Map<String, String> observationMap = buildAssessmentHistoryObservationMap(item,
+                    vitalObservationsByEncounter, rmnchObservationsByEncounter, conditionsByPatientReference,
+                    pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId);
+            applyNcdPatientStatusToObservationMap(item, observationMap, ncdPatientStatusByEncounterId);
             if (!observationMap.isEmpty()) {
                 item.setObservations(observationMap);
             }
+        }
+    }
+
+    private Map<String, String> buildAssessmentHistoryObservationMap(AssessmentHistoryItemDTO item,
+            Map<String, List<Observation>> vitalObservationsByEncounter,
+            Map<String, List<Observation>> rmnchObservationsByEncounter,
+            Map<String, List<Condition>> conditionsByPatientReference,
+            Map<String, String> pregnancyEpisodeIdByEncounterId,
+            Map<String, String> patientReferenceByEncounterId) {
+        if (isEnrollmentEnrichment(item.getServiceProvided())) {
+            String patientReference = patientReferenceByEncounterId.get(item.getEncounterId());
+            List<Condition> conditions = conditionsByPatientReference.getOrDefault(patientReference, List.of());
+            return buildEnrollmentHealthHistoryMap(conditions);
+        }
+        boolean isVital = isVitalObservationEnrichment(item.getServiceProvided());
+        List<Observation> observations = isVital
+                ? vitalObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of())
+                : rmnchObservationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
+        return isVital
+                ? buildVitalsMapFromObservations(observations)
+                : buildRmnchObservationsMap(item, observations, pregnancyEpisodeIdByEncounterId);
+    }
+
+    private void applyNcdPatientStatusToObservationMap(AssessmentHistoryItemDTO item,
+            Map<String, String> observationMap, Map<String, String> ncdPatientStatusByEncounterId) {
+        if (!Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE.equals(item.getServiceProvided())) {
+            return;
+        }
+        String ncdPatientStatus = ncdPatientStatusByEncounterId.get(item.getEncounterId());
+        if (StringUtils.isNotBlank(ncdPatientStatus)) {
+            observationMap.put(Constants.NCD_PATIENT_STATUS, ncdPatientStatus);
         }
     }
 
@@ -7193,35 +7222,17 @@ public class PatientServiceImpl implements PatientService {
     private List<AssessmentHistoryItemDTO> buildAssessmentHistoryItems(
             List<Encounter> encounters, Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
             Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId,
-            Map<String, String> facilityIdByEncounterId) {
+            Map<String, String> facilityIdByEncounterId, Map<String, String> ncdPatientStatusByEncounterId) {
         List<AssessmentHistoryItemDTO> history = new ArrayList<>();
         Set<String> seenMembers = new HashSet<>();
         for (Encounter encounter : encounters) {
             String encounterId = encounter.getIdPart();
             String memberId = extractRelatedPersonId(encounter);
             List<ServiceRequest> serviceRequests = encounterIdToServiceRequests.getOrDefault(encounterId, List.of());
-            AssessmentHistoryItemDTO item = new AssessmentHistoryItemDTO();
-            item.setHouseholdMemberId(memberId);
-            item.setPractitionerId(extractPractitionerId(encounter));
-            item.setVisitDate(encounter.hasPeriod() && encounter.getPeriod().hasStart()
-                    ? encounter.getPeriod().getStart() : null);
-            item.setServiceProvided(extractEncounterType(encounter));
-            item.setEncounterId(encounterId);
-            String pregnancyEpisodeId = extractEpisodeId(encounter);
-            if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
-                pregnancyEpisodeIdByEncounterId.put(encounterId, pregnancyEpisodeId);
-            }
-            String patientId = extractPatientId(encounter);
-            if (StringUtils.isNotBlank(patientId)) {
-                patientReferenceByEncounterId.put(encounterId, patientId);
-            }
-            if (StringUtils.isNotBlank(item.getServiceProvided())
-                    && FACILITY_NAME_ENRICHMENT_TYPES.contains(item.getServiceProvided())) {
-                String facilityId = extractFacilityId(encounter);
-                if (StringUtils.isNotBlank(facilityId)) {
-                    facilityIdByEncounterId.put(encounterId, facilityId);
-                }
-            }
+            AssessmentHistoryItemDTO item = createAssessmentHistoryItem(encounter, encounterId, memberId);
+            collectAssessmentHistoryLookups(encounter, encounterId, item.getServiceProvided(),
+                    pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId, facilityIdByEncounterId,
+                    ncdPatientStatusByEncounterId);
             item.setCustomStatus(extractAssessmentCustomStatus(encounter));
             applyReferralAndFollowUp(item, serviceRequests);
             boolean isLatest = Objects.nonNull(memberId) && seenMembers.add(memberId);
@@ -7229,6 +7240,76 @@ public class PatientServiceImpl implements PatientService {
             history.add(item);
         }
         return history;
+    }
+
+    private AssessmentHistoryItemDTO createAssessmentHistoryItem(Encounter encounter, String encounterId,
+            String memberId) {
+        AssessmentHistoryItemDTO item = new AssessmentHistoryItemDTO();
+        item.setHouseholdMemberId(memberId);
+        item.setPractitionerId(extractPractitionerId(encounter));
+        item.setVisitDate(encounter.hasPeriod() && encounter.getPeriod().hasStart()
+                ? encounter.getPeriod().getStart() : null);
+        item.setServiceProvided(extractEncounterType(encounter));
+        item.setEncounterId(encounterId);
+        return item;
+    }
+
+    private void collectAssessmentHistoryLookups(Encounter encounter, String encounterId, String serviceProvided,
+            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId,
+            Map<String, String> facilityIdByEncounterId, Map<String, String> ncdPatientStatusByEncounterId) {
+        String pregnancyEpisodeId = extractEpisodeId(encounter);
+        if (StringUtils.isNotBlank(pregnancyEpisodeId)) {
+            pregnancyEpisodeIdByEncounterId.put(encounterId, pregnancyEpisodeId);
+        }
+        String patientId = extractPatientId(encounter);
+        if (StringUtils.isNotBlank(patientId)) {
+            patientReferenceByEncounterId.put(encounterId, patientId);
+        }
+        if (StringUtils.isNotBlank(serviceProvided) && FACILITY_NAME_ENRICHMENT_TYPES.contains(serviceProvided)) {
+            String facilityId = extractFacilityId(encounter);
+            if (StringUtils.isNotBlank(facilityId)) {
+                facilityIdByEncounterId.put(encounterId, facilityId);
+            }
+        }
+        if (Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE.equals(serviceProvided)) {
+            extractNcdPatientStatus(encounter)
+                    .ifPresent(patientStatus -> ncdPatientStatusByEncounterId.put(encounterId, patientStatus));
+        }
+    }
+
+    /**
+     * Reads the patientStatus (CONTROLLED/UNCONTROLLED) extension stamped on the ncdmedicalreview
+     * Encounter (see {@code NcdMedicalReviewServiceImpl#applyStringExtension}).
+     */
+    private Optional<String> extractNcdPatientStatus(Encounter encounter) {
+        return extractEncounterStringExtension(encounter, FhirIdentifierConstants.NCD_PATIENT_STATUS_EXTENSION_URL);
+    }
+
+    /**
+     * Reads the symptomsLog.compliance extension stamped on the ncdmedicalreview Encounter.
+     */
+    private Optional<String> extractNcdCompliance(Encounter encounter) {
+        return extractEncounterStringExtension(encounter, FhirIdentifierConstants.NCD_COMPLIANCE_EXTENSION_URL);
+    }
+
+    /**
+     * Reads the symptomsLog.hasSymptoms extension (stored as "true"/"false") stamped on the
+     * ncdmedicalreview Encounter.
+     */
+    private Optional<String> extractNcdHasSymptoms(Encounter encounter) {
+        return extractEncounterStringExtension(encounter, FhirIdentifierConstants.NCD_HAS_SYMPTOMS_EXTENSION_URL);
+    }
+
+    private Optional<String> extractEncounterStringExtension(Encounter encounter, String extensionUrl) {
+        if (!encounter.hasExtension()) {
+            return Optional.empty();
+        }
+        return encounter.getExtension().stream()
+                .filter(ext -> extensionUrl.equals(ext.getUrl()))
+                .filter(ext -> ext.getValue() instanceof StringType)
+                .map(ext -> ((StringType) ext.getValue()).getValue())
+                .filter(StringUtils::isNotBlank)
+                .findFirst();
     }
 
     private String extractFacilityId(Encounter encounter) {

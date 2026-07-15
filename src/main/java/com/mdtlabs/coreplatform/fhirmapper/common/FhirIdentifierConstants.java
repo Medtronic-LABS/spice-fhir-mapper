@@ -29,6 +29,8 @@ public class FhirIdentifierConstants {
     public static final String TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "type");
     public static final String PRESCRIPTION_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "prescription-status");
     public static final String INVESTIGATION_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "investigation-status");
+    /** Marks whether an ncdmedicalreview Encounter was the patient's first-ever one, set once at creation. */
+    public static final String NCD_IS_INITIAL_REVIEW_SYSTEM_URL = StringUtil.concatString(BASE_URL, "ncd-is-initial-review");
     public static final String FOLLOW_UP_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "follow-up-id");
     public static final String PREGNANCY_EPISODE_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "pregnancy-episode-id");
     public static final String MEDICATION_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "medication-id");

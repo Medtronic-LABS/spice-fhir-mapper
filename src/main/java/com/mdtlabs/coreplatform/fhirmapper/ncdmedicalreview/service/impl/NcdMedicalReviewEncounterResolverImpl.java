@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.impl;
 
+import java.util.Objects;
 import java.util.Optional;
 
 import org.hl7.fhir.r4.model.Bundle;
@@ -59,7 +60,30 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
                 provenance, villageId);
         encounter.setPartOf(fhirUtils.getReferenceUrl(ResourceType.Encounter, visitId));
+        // Centralized here, not in a specific caller: Assessment (BP/glucose log), Investigation,
+        // Prescription and NcdMedicalReview services can all be the one that first creates this
+        // shared Encounter for a visit, so this must be set wherever the Encounter is actually built.
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.NCD_IS_INITIAL_REVIEW_SYSTEM_URL)
+                .setValue(String.valueOf(isFirstNcdMedicalReviewForPatient(memberReference)));
         return new ResolvedEncounter(encounter, true);
+    }
+
+    /**
+     * True if the patient has no ncdmedicalreview Encounter yet — i.e. the Encounter being built here
+     * is their first-ever NCD medical review. Computed once, at creation time, since it's a historical
+     * fact about this Encounter that doesn't change later.
+     *
+     * @param memberReference the member (RelatedPerson) FHIR id
+     */
+    private boolean isFirstNcdMedicalReviewForPatient(String memberReference) {
+        if (Objects.isNull(memberReference)) {
+            return true;
+        }
+        Bundle countBundle = restApiUtil.getBatchRequest(String.format(
+                Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTER_COUNT_FOR_PATIENT,
+                memberReference, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));
+        return Objects.isNull(countBundle) || countBundle.getTotal() == Constants.ZERO;
     }
 
     /**

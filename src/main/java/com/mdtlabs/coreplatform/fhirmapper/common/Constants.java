@@ -756,6 +756,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?_count=99999&active=true";
     public static final String HAS_ACTIVE_MEDICATION_REQUEST = "&_has:MedicationRequest:requester:status=active";
     public static final String ENCOUNTER_TYPE_COUNT = "Encounter?identifier=%s|%s&date=ge%s&date=le%s&_has:Provenance:target:agent=%s&_summary=count";
+    // Excludes each patient's first-ever NCD medical review (ncd-is-initial-review=false) so the
+    // dashboard's medicalReview count reflects follow-up reviews only.
+    public static final String NCD_MEDICAL_REVIEW_COUNT = "Encounter?identifier=%s|%s&identifier=%s|false&date=ge%s&date=le%s&_has:Provenance:target:agent=%s&_summary=count";
     public static final String PATIENT_IDENTIFIER = "&identifier=%s";
     public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
     public static final String PATIENT_ACTIVE_STATUS = "&active=true";

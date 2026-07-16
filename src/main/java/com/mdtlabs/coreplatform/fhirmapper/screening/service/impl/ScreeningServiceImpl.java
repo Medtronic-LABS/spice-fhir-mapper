@@ -1171,7 +1171,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         String userRef = Constants.USER_PRACTIONER.concat(requestDTO.getUserId());
         DashboardDetails dashboardDetails = new DashboardDetails();
         dashboardDetails.setRegistered(getEncounterTypeCount(userRef, dateRange, PatientStatusConstants.ENROLLMENT));
-        dashboardDetails.setMedicalReview(getEncounterTypeCount(userRef, dateRange, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));
+        dashboardDetails.setMedicalReview(getNcdMedicalReviewCount(userRef, dateRange));
         return dashboardDetails;
     }
 
@@ -1191,6 +1191,26 @@ public class ScreeningServiceImpl implements ScreeningService {
                 dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
                 userRef);
         Logger.logInfo("The url to fetch " + encounterType + " count is: " + url);
+        return restApiUtil.getBatchRequest(url).getTotal();
+    }
+
+    /**
+     * <p>
+     *  Method to fetch the count of ncdmedicalreview Encounters created by a user within a date range,
+     *  excluding each patient's first-ever NCD medical review (ncd-is-initial-review=false), so the
+     *  dashboard's medicalReview count reflects follow-up reviews only.
+     * </p>
+     * @param userRef - Practitioner reference of the user.
+     * @param dateRange - Map contains start and end date.
+     * @return - Returns the matching Encounter count.
+     */
+    private long getNcdMedicalReviewCount(String userRef, Map<String, String> dateRange) {
+        String url = String.format(Constants.NCD_MEDICAL_REVIEW_COUNT,
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
+                FhirIdentifierConstants.NCD_IS_INITIAL_REVIEW_SYSTEM_URL,
+                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
+                userRef);
+        Logger.logInfo("The url to fetch ncdmedicalreview count is: " + url);
         return restApiUtil.getBatchRequest(url).getTotal();
     }
 

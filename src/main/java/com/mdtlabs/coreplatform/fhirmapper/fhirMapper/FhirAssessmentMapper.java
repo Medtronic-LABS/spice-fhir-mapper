@@ -1983,13 +1983,14 @@ public class FhirAssessmentMapper {
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, id);
         List<String> types = List.of(observationDto.getType());
         String pregnancyEpisodeId = observationDto.getEncounter().getPregnancyEpisodeId();
-        Bundle basicDetails = getPatientBasicDetails(observationDto.getEncounter().getMemberId(),
-                types, pregnancyEpisodeId);
+        boolean alwaysCreateNew = Constants.ALWAYS_CREATE_NEW_OBSERVATION_TYPES.contains(observationDto.getType());
+        Bundle basicDetails = alwaysCreateNew ? null
+                : getPatientBasicDetails(observationDto.getEncounter().getMemberId(), types, pregnancyEpisodeId);
 
         Bundle.HTTPVerb verb;
         Observation observation;
         String url;
-        if (basicDetails.getTotal() > Constants.ZERO) {
+        if (basicDetails != null && basicDetails.getTotal() > Constants.ZERO) {
             observation = (Observation) basicDetails.getEntry().getFirst().getResource();
             id = fhirUtils.getIdFromHistoryUrl(observation.getId());
             url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH, id);

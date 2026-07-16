@@ -1526,6 +1526,24 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String REFER_PLACE = "referPlace";
     public static final String STRING_TRUE = "true";
 
+    /**
+     * Vital observation types that must never be updated in place: once one of these Observations
+     * already exists for a member (+pregnancy episode), {@code createValueObservation} always creates a
+     * new Observation linked to the current encounter instead of overwriting the existing one. Every
+     * other vital type keeps the original find-and-overwrite (upsert) behavior.
+     */
+    public static final List<String> ALWAYS_CREATE_NEW_OBSERVATION_TYPES = List.of(
+            ANC_VISIT_NUMBER, PNC_VISIT_NUMBER,
+            // ANC
+            PREGNANCY_ANC_MEDICAL_REVIEW, WEIGHT, HEIGHT, BMI, BP, LAST_MENSTRUAL_PERIOD, ESTIMATED_DELIVERY_DATE,
+            PREGNANCY_TEST, PREVIOUS_PREGNANCY_COMPLICATIONS, PREGNANT_WOMAN_EXISTING_ILLNESS,
+            PREGNANT_WOMAN_ON_TREATMENT, HIGH_RISK_PREGNANT_WOMAN, GAPS_IN_ANC,
+            // Pregnancy outcome (bridges ANC to PNC)
+            DATE_OF_DELIVERY, IS_DELIVERY_AT_HOME, NO_OF_NEONATES, COMPLICATIONS_DURING_DELIVERY, TYPE_OF_ABORTION,
+            // PNC
+            PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW, NEONATE_OUTCOME, NEONATE_DEATH_RECORDED_BY_PHU,
+            PNC_CREATED_DATE, NEONATE_PATIENT_ID, GRAVIDA, PARITY, NUMBER_OF_LIVING_CHILDREN);
+
     private Constants() {
 
     }

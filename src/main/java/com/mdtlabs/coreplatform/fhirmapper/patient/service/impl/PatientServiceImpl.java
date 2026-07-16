@@ -104,6 +104,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SearchPersonDetailsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
@@ -232,6 +233,9 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private SearchPersonDetailsConverter searchPersonDetailsConverter;
+
+    @Autowired
+    private SymptomConverter symptomConverter;
 
     @Autowired
     private PatientConverter patientConverter;
@@ -867,7 +871,31 @@ public class PatientServiceImpl implements PatientService {
             }
             extractNcdCompliance(encounter).ifPresent(patientDetailsDTO::setCompliance);
             extractNcdHasSymptoms(encounter).map(Boolean::parseBoolean).ifPresent(patientDetailsDTO::setHasSymptoms);
+            patientDetailsDTO.setSymptoms(fetchNcdSymptoms(encounter.getIdPart()));
         }
+    }
+
+    /**
+     * Fetches all NCD symptom Observations (Hypertension- and Diabetes-type alike, see
+     * {@code SymptomConverter#createSymptomObservation}) recorded against the given
+     * ncdmedicalreview Encounter and resolves them to one combined list of display text.
+     *
+     * @param encounterId the ncdmedicalreview Encounter FHIR id
+     * @return the combined list of symptom display names for that visit
+     */
+    private List<String> fetchNcdSymptoms(String encounterId) {
+        String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                        Constants.OBSERVATION_PATIENT_SYMPTOM, Constants.NCD_SYMPTOM)),
+                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, encounterId));
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            return new ArrayList<>();
+        }
+        bundle.getEntry().removeIf(entry ->
+                Observation.ObservationStatus.CANCELLED.equals(((Observation) entry.getResource()).getStatus()));
+        return bundle.getEntry().isEmpty() ? new ArrayList<>() : symptomConverter.getSymptomListByBundle(bundle, true);
     }
 
     /**

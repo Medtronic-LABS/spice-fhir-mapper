@@ -10,7 +10,6 @@ import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.StringType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -52,6 +51,7 @@ public class SymptomConverter {
      */
     public Observation createSymptomObservation(List<SymptomDTO> symptoms, Date recorderDate, String type) {
         Observation symptomObservation = new Observation();
+        symptomObservation.setStatus(Observation.ObservationStatus.FINAL);
         if (Objects.nonNull(type)) {
             symptomObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
                     .setValue(Constants.OBSERVATION_PATIENT_SYMPTOM.concat(type));

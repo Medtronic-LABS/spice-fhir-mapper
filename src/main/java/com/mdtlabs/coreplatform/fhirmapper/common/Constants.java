@@ -1269,6 +1269,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String DIABETES = "Diabetes";
     public static final String HYPERTENSION = "Hypertension";
     public static final String HYPERTENSION_LOWERCASE = "hypertension";
+    public static final String NCD_SYMPTOM = "ncdSymptom";
     public static final String BOTH_LOWERCASE = "both";
     public static final String PATIENT_STATUS_FIELD = "Hypertension,Diabetes,Substance Disorder,Mental Health Status";
 

@@ -192,6 +192,8 @@ public class PatientDetailsDTO {
 
     private Boolean hasSymptoms;
 
+    private List<String> symptoms;
+
     private Boolean isReferred;
 
     private boolean isInitialReviewed;

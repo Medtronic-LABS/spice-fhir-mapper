@@ -413,8 +413,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation pregnancyObservation = createPregnancyObservation(assessmentDTO, encounter);
         Observation suicideScreener = createSuicideObservation(assessmentDTO, encounter);
         Observation substanceAbuse = createSubstanceAbuseObservation(assessmentDTO, encounter);
-        Observation bpSymptomObservation = createSymptomObservation(assessmentDTO, encounter, Constants.HYPERTENSION);
-        Observation bgSymptomObservation = createSymptomObservation(assessmentDTO, encounter, Constants.DIABETES);
+        Observation ncdSymptomObservation = createSymptomObservation(assessmentDTO, encounter, Constants.NCD_SYMPTOM);
+        cancelExistingSymptomObservations(bundle, encounter, Constants.NCD_SYMPTOM, ncdSymptomObservation, provenanceDTO);
         Observation complianceObservation = createComplianceObservation(assessmentDTO, encounter);
         Observation temperatureObservation = createTemperatureObservation(assessmentDTO, encounter);
         Map<String, QuestionnaireResponse> questionnaireResponses = mentalHealthService.createQuestionnaireResponse(assessmentDTO,
@@ -447,10 +447,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, pregnancyObservation, FhirConstants.PREGNANCY_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
-        setObservationDetails(bundle, bpSymptomObservation, FhirConstants.SYMPTOM_IDENTIFIER_URL.concat(Constants.HYPERTENSION),
-                assessmentDTO, patient, relatedPerson, provenanceDTO);
-        setObservationDetails(bundle, bgSymptomObservation,
-                FhirConstants.SYMPTOM_IDENTIFIER_URL.concat(Constants.DIABETES),
+        setObservationDetails(bundle, ncdSymptomObservation,
+                FhirConstants.SYMPTOM_IDENTIFIER_URL.concat(Constants.NCD_SYMPTOM),
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, complianceObservation, FhirConstants.COMPLIANCE_IDENTIFIER_URL,
                 assessmentDTO, patient, relatedPerson, provenanceDTO);
@@ -746,6 +744,41 @@ public class AssessmentServiceImpl implements AssessmentService {
             commonConverter.setObservationText(observation, FhirConstants.SYMPTOM);
         }
         return  observation;
+    }
+
+    /**
+     * Cancels any prior, still-active symptom Observation of the given type recorded against
+     * this visit's Encounter, so that resubmitting symptoms for the same visit replaces the
+     * previous set instead of accumulating alongside it. No-ops when this submission carries
+     * no symptoms of this type (nothing new to replace the old set with).
+     *
+     * @param bundle         the transaction bundle being built for this assessment
+     * @param encounter      the shared visit Encounter the symptom Observations are tied to
+     * @param type           the symptom type (Hypertension/Diabetes/ncdSymptom)
+     * @param newObservation the freshly-built replacement Observation, or null if none was built
+     * @param provenanceDTO  provenance to stamp on the cancellation update
+     */
+    private void cancelExistingSymptomObservations(Bundle bundle, Encounter encounter, String type,
+                                                    Observation newObservation, ProvenanceDTO provenanceDTO) {
+        if (Objects.isNull(newObservation)) {
+            return;
+        }
+        String url = StringUtil.concatString(Constants.OBSERVATION, Constants.QUESTION_MARK,
+                String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
+                        FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
+                        Constants.OBSERVATION_PATIENT_SYMPTOM, type)),
+                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, encounter.getIdPart()));
+        Bundle existingBundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(existingBundle) || existingBundle.getEntry().isEmpty()) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : existingBundle.getEntry()) {
+            Observation existing = (Observation) entry.getResource();
+            if (!Observation.ObservationStatus.CANCELLED.equals(existing.getStatus())) {
+                existing.setStatus(Observation.ObservationStatus.CANCELLED);
+                commonConverter.setObservationDetailsInBundle(bundle, existing, null, provenanceDTO);
+            }
+        }
     }
 
     /**

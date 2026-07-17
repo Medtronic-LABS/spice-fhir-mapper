@@ -8,9 +8,11 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -4205,6 +4207,226 @@ class PatientServiceImplTest {
         FollowUpListDTO followUp = response.getData().get(0);
         Assertions.assertEquals("200", followUp.getServiceRequestId());
         Assertions.assertEquals("222", followUp.getEncounterId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_screenedFollowUpType_excludesRegisteredMembersInFhirQuery() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        Bundle emptyBundle = new Bundle();
+        emptyBundle.setTotal(0);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+                && url.contains(String.format(Constants.IDENTIFIER_NOT,
+                        FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE))
+                && !url.contains(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL + Constants.VERTICAL_BAR
+                        + FhirConstants.SCREENED)
+                && !url.contains(Constants.SP_PATIENT_STATUS + Constants.EQUAL_SYMBOL)));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_nonScreenedFollowUpType_doesNotApplyRegistrationExclusionFilter() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        Bundle emptyBundle = new Bundle();
+        emptyBundle.setTotal(0);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+                && !url.contains(String.format(Constants.IDENTIFIER_NOT,
+                        FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE))));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_screenedFollowUpType_returnsUnregisteredAssessedMember() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(FhirConstants.ASSESSED);
+
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                FhirConstants.ASSESSED, "Assessment follow-up");
+        // Past grace period: eligible from day 6 onward
+        serviceRequest.setAuthoredOn(Date.from(Instant.now().minus(6, ChronoUnit.DAYS)));
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/498779")).thenReturn("498779");
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("498764", response.getData().get(0).getMemberId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_screenedFollowUpType_excludesWithinGracePeriod() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                FhirConstants.SCREENED, "Screened reason");
+        // Exactly 5 complete days elapsed — still within grace period
+        serviceRequest.setAuthoredOn(Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/498779")).thenReturn("498779");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("Patient?")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_screenedFollowUpType_excludesScreenedToday() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                FhirConstants.SCREENED, "Screened reason");
+        serviceRequest.setAuthoredOn(new Date());
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/498779")).thenReturn("498779");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_screenedFollowUpType_excludesWhenNoServiceRequestDate() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return new Bundle();
+            }
+            return new Bundle();
+        });
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_nonScreenedFollowUpType_doesNotApplyGracePeriodFilter() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                Constants.REFERRED, "Referred reason");
+        // Screened today — would be excluded for SCREENED, but REFERRED must still return
+        serviceRequest.setAuthoredOn(new Date());
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+
+        Organization organization = new Organization();
+        organization.setId("14");
+        organization.setName("Test Clinic");
+        Bundle organizationBundle = new Bundle();
+        organizationBundle.addEntry().setResource(organization);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Organization")) {
+                return organizationBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/498779")).thenReturn("498779");
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("498764", response.getData().get(0).getMemberId());
     }
 
     private PatientRequestDTO buildFollowUpListRequest(List<Long> unionIds, String followUpType) {

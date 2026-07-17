@@ -7435,6 +7435,7 @@ public class PatientServiceImpl implements PatientService {
         String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, limit, skip);
         url = StringUtil.concatString(url,
                 String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, unionIdentifiers)));
+        url = appendScreenedFollowUpFilters(url, patientRequestDTO.getFollowUpType());
         url = StringUtil.concatString(url, Constants.LAST_UPDATED_DESC_SORT);
 
         Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ", url));
@@ -7459,14 +7460,63 @@ public class PatientServiceImpl implements PatientService {
 
         if (!followUpByMemberId.isEmpty()) {
             enrichFollowUpListWithServiceRequests(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
+            applyScreenedGracePeriodFilter(followUpByMemberId, patientRequestDTO.getFollowUpType());
             enrichFollowUpListWithPatients(followUpByMemberId);
         }
 
         List<FollowUpListDTO> followUpList = new ArrayList<>(followUpByMemberId.values());
-        Long totalCount = relatedPersonBundle.hasTotal()
-                ? (long) relatedPersonBundle.getTotal()
-                : (long) followUpList.size();
+        Long totalCount;
+        if (FhirConstants.SCREENED.equalsIgnoreCase(patientRequestDTO.getFollowUpType())) {
+            // Grace-period filtering happens in Java after FHIR paging; use filtered size.
+            totalCount = (long) followUpList.size();
+        } else {
+            totalCount = relatedPersonBundle.hasTotal()
+                    ? (long) relatedPersonBundle.getTotal()
+                    : (long) followUpList.size();
+        }
         return new ResponseListDTO<>(followUpList, totalCount);
+    }
+
+    /**
+     * Restricts the SCREENED follow-up list to members who are not yet registered at a Health Facility.
+     * Registration sets {@code patient-registered|true} on RelatedPerson
+     * (see {@link com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter#updateIdentifiers}).
+     * <p>
+     * Status is intentionally not filtered here: RelatedPerson may lack a matching
+     * {@code patient-status} token for valid screened/assessed members, and this resource has no
+     * custom {@code patient-status} SearchParameter. Screening/assessment enrichment and the
+     * 5-day grace period remain in {@link #enrichFollowUpListWithServiceRequests} and
+     * {@link #applyScreenedGracePeriodFilter}.
+     * </p>
+     */
+    private String appendScreenedFollowUpFilters(String url, String followUpType) {
+        if (!FhirConstants.SCREENED.equalsIgnoreCase(followUpType)) {
+            return url;
+        }
+        return StringUtil.concatString(url, String.format(Constants.IDENTIFIER_NOT,
+                FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE));
+    }
+
+    /**
+     * Excludes SCREENED follow-up members until 5 complete calendar days have elapsed since
+     * {@link FollowUpListDTO#getScreeningDateTime()} ({@code ServiceRequest.authoredOn}).
+     * Patients become eligible from day 6 onward
+     * ({@code DateUtil.daysSincePast(screeningDateTime) > SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS}).
+     * Members without a screening/assessment ServiceRequest date are excluded.
+     */
+    private void applyScreenedGracePeriodFilter(Map<String, FollowUpListDTO> followUpByMemberId, String followUpType) {
+        if (!FhirConstants.SCREENED.equalsIgnoreCase(followUpType) || followUpByMemberId.isEmpty()) {
+            return;
+        }
+        followUpByMemberId.entrySet().removeIf(entry -> !isEligibleForScreenedFollowUp(entry.getValue()));
+    }
+
+    private boolean isEligibleForScreenedFollowUp(FollowUpListDTO followUp) {
+        if (Objects.isNull(followUp) || Objects.isNull(followUp.getScreeningDateTime())) {
+            return false;
+        }
+        return DateUtil.daysSincePast(followUp.getScreeningDateTime())
+                > Constants.SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS;
     }
 
     private FollowUpListDTO mapRelatedPersonToFollowUpList(RelatedPerson relatedPerson) {

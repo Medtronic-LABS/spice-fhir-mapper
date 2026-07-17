@@ -647,6 +647,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final int ONE = 1;
     public static final int NEGATIVE_ONE = -1;
     public static final int FIVE = 5;
+    /**
+     * Complete calendar days after screening/assessment before a patient appears in the SCREENED follow-up list.
+     * Eligible when {@code daysSincePast(screeningDateTime) > SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS} (day 6 onward).
+     */
+    public static final int SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS = FIVE;
     public static final int TEN = 10;
     public static final int NINE_NINE_NINE_NINE = 9999;
     public static final String NOT_APPLICABLE = "N/A";

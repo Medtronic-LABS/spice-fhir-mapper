@@ -4163,6 +4163,9 @@ class PatientServiceImplTest {
                 followUp.getReferredReasons());
         Assertions.assertTrue(followUp.getReferAssessment());
         Assertions.assertEquals("High", followUp.getCvdRiskLevel());
+        Assertions.assertEquals(FhirConstants.NATIONAL_ID, followUp.getIdentityType());
+        Assertions.assertEquals(TestConstants.NATIONAL_ID, followUp.getIdentityValue());
+        Assertions.assertEquals(TestConstants.NATIONAL_ID, followUp.getNationalId());
     }
 
     @Test
@@ -4227,6 +4230,8 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue(patientId);
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.UNION_SYSTEM_URL).setValue("41");
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue("269");
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)
+                .setValue(FhirConstants.NATIONAL_ID);
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
                 .setValue(TestConstants.NATIONAL_ID);
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL)

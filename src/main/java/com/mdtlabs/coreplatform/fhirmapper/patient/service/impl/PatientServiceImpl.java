@@ -7477,6 +7477,9 @@ public class PatientServiceImpl implements PatientService {
         applyRelatedPersonName(relatedPerson, followUp);
         applyRelatedPersonDemographics(relatedPerson, followUp);
         String village = applyRelatedPersonIdentifiers(relatedPerson, followUp);
+        if (StringUtils.isNotBlank(followUp.getIdentityValue()) && StringUtils.isBlank(followUp.getIdentityType())) {
+            followUp.setIdentityType(FhirConstants.NATIONAL_ID);
+        }
         followUp.setAddress(buildAddress(extractSubVillage(relatedPerson), village));
         return followUp;
     }
@@ -7536,7 +7539,10 @@ public class PatientServiceImpl implements PatientService {
             followUp.setUnionId(parseLongSafely(identifier.getValue()));
         } else if (FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem())) {
             followUp.setVillageId(parseLongSafely(identifier.getValue()));
+        } else if (FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+            followUp.setIdentityType(identifier.getValue());
         } else if (FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem())) {
+            followUp.setIdentityValue(identifier.getValue());
             followUp.setNationalId(identifier.getValue());
         } else if (FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL.equals(identifier.getSystem())) {
             village = identifier.getValue();
@@ -7716,8 +7722,19 @@ public class PatientServiceImpl implements PatientService {
                     .findFirst()
                     .ifPresent(followUp::setEnrollmentAt);
         }
-        if (Objects.nonNull(patientDetails.getIdentityValue()) && Objects.isNull(followUp.getNationalId())) {
-            followUp.setNationalId(patientDetails.getIdentityValue());
+        if (Objects.nonNull(patientDetails.getIdentityType()) && Objects.isNull(followUp.getIdentityType())) {
+            followUp.setIdentityType(patientDetails.getIdentityType());
+        }
+        if (Objects.nonNull(patientDetails.getIdentityValue())) {
+            if (Objects.isNull(followUp.getIdentityValue())) {
+                followUp.setIdentityValue(patientDetails.getIdentityValue());
+            }
+            if (Objects.isNull(followUp.getNationalId())) {
+                followUp.setNationalId(patientDetails.getIdentityValue());
+            }
+        }
+        if (StringUtils.isNotBlank(followUp.getIdentityValue()) && StringUtils.isBlank(followUp.getIdentityType())) {
+            followUp.setIdentityType(FhirConstants.NATIONAL_ID);
         }
     }
 

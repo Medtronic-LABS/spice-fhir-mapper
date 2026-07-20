@@ -88,6 +88,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.enums.FollowUpType;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
@@ -6332,6 +6333,7 @@ public class PatientServiceImpl implements PatientService {
                 .filter(p -> Objects.nonNull(p.getActor()) && Objects.nonNull(p.getActor().getReference())
                         && p.getActor().getReference().contains(String.valueOf(ResourceType.RelatedPerson)))
                 .map(p -> fhirUtils.getIdFromReference(p.getActor().getReference()))
+                .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
     }
@@ -7435,7 +7437,7 @@ public class PatientServiceImpl implements PatientService {
         String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, limit, skip);
         url = StringUtil.concatString(url,
                 String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, unionIdentifiers)));
-        url = appendScreenedFollowUpFilters(url, patientRequestDTO.getFollowUpType());
+        url = appendFollowUpTypeFilters(url, patientRequestDTO.getFollowUpType());
         url = StringUtil.concatString(url, Constants.LAST_UPDATED_DESC_SORT);
 
         Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ", url));
@@ -7459,15 +7461,20 @@ public class PatientServiceImpl implements PatientService {
         }
 
         if (!followUpByMemberId.isEmpty()) {
-            enrichFollowUpListWithServiceRequests(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
-            applyScreenedGracePeriodFilter(followUpByMemberId, patientRequestDTO.getFollowUpType());
+            String followUpType = patientRequestDTO.getFollowUpType();
+            if (isServiceRequestBasedFollowUpType(followUpType)) {
+                enrichFollowUpListWithServiceRequests(followUpByMemberId, followUpType, fhirContext);
+            }
+            if (isAppointmentBasedFollowUpType(followUpType)) {
+                enrichFollowUpListWithAppointments(followUpByMemberId);
+            }
+            applyFollowUpTypeEligibilityFilter(followUpByMemberId, followUpType);
             enrichFollowUpListWithPatients(followUpByMemberId);
         }
 
         List<FollowUpListDTO> followUpList = new ArrayList<>(followUpByMemberId.values());
         Long totalCount;
-        if (FhirConstants.SCREENED.equalsIgnoreCase(patientRequestDTO.getFollowUpType())) {
-            // Grace-period filtering happens in Java after FHIR paging; use filtered size.
+        if (requiresPostFetchTotalCount(patientRequestDTO.getFollowUpType())) {
             totalCount = (long) followUpList.size();
         } else {
             totalCount = relatedPersonBundle.hasTotal()
@@ -7477,38 +7484,54 @@ public class PatientServiceImpl implements PatientService {
         return new ResponseListDTO<>(followUpList, totalCount);
     }
 
-    /**
-     * Restricts the SCREENED follow-up list to members who are not yet registered at a Health Facility.
-     * Registration sets {@code patient-registered|true} on RelatedPerson
-     * (see {@link com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter#updateIdentifiers}).
-     * <p>
-     * Status is intentionally not filtered here: RelatedPerson may lack a matching
-     * {@code patient-status} token for valid screened/assessed members, and this resource has no
-     * custom {@code patient-status} SearchParameter. Screening/assessment enrichment and the
-     * 5-day grace period remain in {@link #enrichFollowUpListWithServiceRequests} and
-     * {@link #applyScreenedGracePeriodFilter}.
-     * </p>
-     */
-    private String appendScreenedFollowUpFilters(String url, String followUpType) {
-        if (!FhirConstants.SCREENED.equalsIgnoreCase(followUpType)) {
-            return url;
-        }
-        return StringUtil.concatString(url, String.format(Constants.IDENTIFIER_NOT,
-                FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE));
+    private boolean isServiceRequestBasedFollowUpType(String followUpType) {
+        FollowUpType type = FollowUpType.from(followUpType);
+        return type != null && type.isServiceRequestBased();
+    }
+
+    private boolean isAppointmentBasedFollowUpType(String followUpType) {
+        FollowUpType type = FollowUpType.from(followUpType);
+        return type != null && type.isTeleSupport();
+    }
+
+    private boolean requiresPostFetchTotalCount(String followUpType) {
+        FollowUpType type = FollowUpType.from(followUpType);
+        return type != null && type.requiresPostFetchTotalCount();
     }
 
     /**
-     * Excludes SCREENED follow-up members until 5 complete calendar days have elapsed since
-     * {@link FollowUpListDTO#getScreeningDateTime()} ({@code ServiceRequest.authoredOn}).
-     * Patients become eligible from day 6 onward
-     * ({@code DateUtil.daysSincePast(screeningDateTime) > SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS}).
-     * Members without a screening/assessment ServiceRequest date are excluded.
+     * Restricts the SCREENED follow-up list to members who are not yet registered at a Health Facility.
+     * OVERDUE, MISSED_VISIT, and LTF require registered (enrolled) members only.
      */
-    private void applyScreenedGracePeriodFilter(Map<String, FollowUpListDTO> followUpByMemberId, String followUpType) {
-        if (!FhirConstants.SCREENED.equalsIgnoreCase(followUpType) || followUpByMemberId.isEmpty()) {
+    private String appendFollowUpTypeFilters(String url, String followUpType) {
+        FollowUpType type = FollowUpType.from(followUpType);
+        if (FollowUpType.SCREENED == type) {
+            return StringUtil.concatString(url, String.format(Constants.IDENTIFIER_NOT,
+                    FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE));
+        }
+        if (type != null && type.isTeleSupport()) {
+            return StringUtil.concatString(url, String.format(Constants.PATIENT_IDENTIFIER,
+                    StringUtil.concatString(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL,
+                            Constants.VERTICAL_BAR, Constants.STRING_TRUE)));
+        }
+        return url;
+    }
+
+    private void applyFollowUpTypeEligibilityFilter(Map<String, FollowUpListDTO> followUpByMemberId,
+            String followUpType) {
+        if (followUpByMemberId.isEmpty() || StringUtils.isBlank(followUpType)) {
             return;
         }
-        followUpByMemberId.entrySet().removeIf(entry -> !isEligibleForScreenedFollowUp(entry.getValue()));
+        FollowUpType type = FollowUpType.from(followUpType);
+        if (type == null) {
+            return;
+        }
+        if (FollowUpType.SCREENED == type) {
+            followUpByMemberId.entrySet().removeIf(entry -> !isEligibleForScreenedFollowUp(entry.getValue()));
+        } else if (type.isTeleSupport()) {
+            followUpByMemberId.entrySet()
+                    .removeIf(entry -> !isEligibleForTeleSupportFollowUp(entry.getValue(), type));
+        }
     }
 
     private boolean isEligibleForScreenedFollowUp(FollowUpListDTO followUp) {
@@ -7517,6 +7540,80 @@ public class PatientServiceImpl implements PatientService {
         }
         return DateUtil.daysSincePast(followUp.getScreeningDateTime())
                 > Constants.SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS;
+    }
+
+    /**
+     * Tele Support categories are derived only from {@code nextMedicalReviewDate}:
+     * OVERDUE (1-89 days), MISSED_VISIT (90-365 days), LTF (&gt;365 days).
+     */
+    private boolean isEligibleForTeleSupportFollowUp(FollowUpListDTO followUp, FollowUpType followUpType) {
+        if (Objects.isNull(followUp) || Objects.isNull(followUp.getNextMedicalReviewDate())) {
+            return false;
+        }
+        long overdueDays = DateUtil.daysSincePast(followUp.getNextMedicalReviewDate());
+        return followUpType.matchesTeleSupportEligibility(overdueDays);
+    }
+
+    private void enrichFollowUpListWithAppointments(Map<String, FollowUpListDTO> followUpByMemberId) {
+        List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
+        int chunkSize = 25;
+        for (int index = 0; index < memberIds.size(); index += chunkSize) {
+            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
+            Map<String, Map<String, Date>> appointmentDatesByMember = fetchAppointmentDatesByMemberId(chunk);
+            chunk.forEach(memberId -> {
+                FollowUpListDTO followUp = followUpByMemberId.get(memberId);
+                Map<String, Date> datesByType = appointmentDatesByMember.get(memberId);
+                if (Objects.isNull(followUp) || Objects.isNull(datesByType)) {
+                    return;
+                }
+                followUp.setNextMedicalReviewDate(
+                        datesByType.get(Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE));
+            });
+        }
+    }
+
+    private Map<String, Map<String, Date>> fetchAppointmentDatesByMemberId(List<String> memberIds) {
+        Map<String, Map<String, Date>> result = new HashMap<>();
+        if (memberIds.isEmpty()) {
+            return result;
+        }
+        String actorRefs = memberIds.stream()
+                .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                        Constants.FORWARD_SLASH, memberId))
+                .collect(Collectors.joining(Constants.COMMA));
+        String url = String.format(Constants.GET_APPOINTMENTS_BY_ACTORS, actorRefs);
+        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment FHIR GET -> ", url));
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
+            return result;
+        }
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Appointment.class::isInstance)
+                .map(Appointment.class::cast)
+                .forEach(appointment -> {
+                    String memberId = extractAppointmentRelatedPersonId(appointment);
+                    String appointmentType = extractAppointmentType(appointment);
+                    if (StringUtils.isBlank(memberId) || StringUtils.isBlank(appointmentType)
+                            || !appointment.hasStart()) {
+                        return;
+                    }
+                    result.computeIfAbsent(memberId, ignored -> new HashMap<>())
+                            .putIfAbsent(appointmentType, appointment.getStart());
+                });
+        return result;
+    }
+
+    private String extractAppointmentType(Appointment appointment) {
+        if (Objects.isNull(appointment.getIdentifier())) {
+            return null;
+        }
+        return appointment.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(null);
     }
 
     private FollowUpListDTO mapRelatedPersonToFollowUpList(RelatedPerson relatedPerson) {

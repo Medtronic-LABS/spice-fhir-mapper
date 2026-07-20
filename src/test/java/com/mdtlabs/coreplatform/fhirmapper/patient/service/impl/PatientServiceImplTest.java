@@ -14,6 +14,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
+import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -4429,6 +4430,240 @@ class PatientServiceImplTest {
         Assertions.assertEquals("498764", response.getData().get(0).getMemberId());
     }
 
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_requiresRegisteredMembersInFhirQuery() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.OVERDUE);
+        Bundle emptyBundle = new Bundle();
+        emptyBundle.setTotal(0);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+                && url.contains(StringUtil.concatString(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, Constants.STRING_TRUE))));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_returnsMemberWithOverdueMedicalReviewAppointment() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.OVERDUE);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment medicalReviewAppointment = buildFollowUpAppointment("appt-1", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(1, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(medicalReviewAppointment);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertNotNull(response.getData().get(0).getNextMedicalReviewDate());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_excludesFutureMedicalReviewAppointment() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.OVERDUE);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment medicalReviewAppointment = buildFollowUpAppointment("appt-1", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().plus(2, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(medicalReviewAppointment);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_excludesMissedVisitRange() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.OVERDUE);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment medicalReviewAppointment = buildFollowUpAppointment("appt-1", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(90, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(medicalReviewAppointment);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_missedVisitFollowUpType_returnsMemberWithDueMedicalReviewAppointment() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.MISSED_VISIT);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment medicalReviewAppointment = buildFollowUpAppointment("appt-2", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(90, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(medicalReviewAppointment);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertNotNull(response.getData().get(0).getNextMedicalReviewDate());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_missedVisitFollowUpType_excludesOverdueRange() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.MISSED_VISIT);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment medicalReviewAppointment = buildFollowUpAppointment("appt-2", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(89, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(medicalReviewAppointment);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_ltfFollowUpType_returnsMemberOverdueThreeSixtySixDays() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.LTF);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment medicalReviewAppointment = buildFollowUpAppointment("appt-3", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE,
+                Date.from(Instant.now().minus(366, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(medicalReviewAppointment);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertNotNull(response.getData().get(0).getNextMedicalReviewDate());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_ltfFollowUpType_excludesMissedVisitRange() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.LTF);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment medicalReviewAppointment = buildFollowUpAppointment("appt-4", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE,
+                Date.from(Instant.now().minus(365, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(medicalReviewAppointment);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
     private PatientRequestDTO buildFollowUpListRequest(List<Long> unionIds, String followUpType) {
         PatientRequestDTO request = new PatientRequestDTO();
         request.setUnionId(unionIds);
@@ -4460,6 +4695,25 @@ class PatientServiceImplTest {
                 .setValue("WARD NO. 08");
         relatedPerson.setAddress(List.of(new Address().setCity("GUARDPARA-00")));
         return relatedPerson;
+    }
+
+    private RelatedPerson buildRegisteredFollowUpRelatedPerson(String memberId, String firstName, String patientId) {
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson(memberId, firstName, patientId);
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)
+                .setValue(Constants.STRING_TRUE);
+        return relatedPerson;
+    }
+
+    private Appointment buildFollowUpAppointment(String appointmentId, String memberId, String appointmentType,
+            Date startDate) {
+        Appointment appointment = new Appointment();
+        appointment.setId(appointmentId);
+        appointment.setStart(startDate);
+        appointment.addIdentifier().setSystem(FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL)
+                .setValue(appointmentType);
+        Appointment.AppointmentParticipantComponent participant = appointment.addParticipant();
+        participant.setActor(new Reference("RelatedPerson/" + memberId));
+        return appointment;
     }
 
     private ServiceRequest buildFollowUpServiceRequest(String serviceRequestId, String memberId, String encounterId,

@@ -652,6 +652,17 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * Eligible when {@code daysSincePast(screeningDateTime) > SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS} (day 6 onward).
      */
     public static final int SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS = FIVE;
+    /** Minimum complete calendar days past {@code nextMedicalReviewDate} for OVERDUE (inclusive). */
+    public static final int TELE_SUPPORT_OVERDUE_MIN_DAYS = 1;
+    /** Maximum complete calendar days past {@code nextMedicalReviewDate} for OVERDUE (inclusive). */
+    public static final int TELE_SUPPORT_OVERDUE_MAX_DAYS = 89;
+    /** Minimum complete calendar days past {@code nextMedicalReviewDate} for MISSED_VISIT (inclusive). */
+    public static final int TELE_SUPPORT_MISSED_VISIT_MIN_DAYS = 90;
+    /** Maximum complete calendar days past {@code nextMedicalReviewDate} for MISSED_VISIT (inclusive). */
+    public static final int TELE_SUPPORT_MISSED_VISIT_MAX_DAYS = 365;
+    public static final String OVERDUE = "OVERDUE";
+    public static final String MISSED_VISIT = "MISSED_VISIT";
+    public static final String LTF = "LTF";
     public static final int TEN = 10;
     public static final int NINE_NINE_NINE_NINE = 9999;
     public static final String NOT_APPLICABLE = "N/A";
@@ -841,6 +852,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PATIENT_COVERAGE = "Coverage?beneficiary=Patient/%s";
     public static final String GET_PATIENT_APPOINTMENT = "Appointment?actor=RelatedPerson/%s&identifier=%s|%s&_sort=-_lastUpdated";
     public static final String GET_MEDICAL_REVIEW_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&identifier=%s|%s&_sort=-_lastUpdated";
+    public static final String GET_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&_sort=-_lastUpdated";
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_LATEST_MEDICAL_REVIEW_VISIT = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_sort=-date&_count=1";

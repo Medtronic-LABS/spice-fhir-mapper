@@ -48,7 +48,7 @@ public enum FollowUpType {
     }
 
     public boolean requiresPostFetchTotalCount() {
-        return this == SCREENED || isTeleSupport();
+        return this == SCREENED || this == REFERRED || isTeleSupport();
     }
 
     /**

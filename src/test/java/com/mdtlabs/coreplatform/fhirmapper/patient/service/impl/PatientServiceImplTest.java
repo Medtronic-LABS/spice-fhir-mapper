@@ -4246,7 +4246,7 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getFollowUpListByUnionIds_nonScreenedFollowUpType_doesNotApplyRegistrationExclusionFilter() {
+    void getFollowUpListByUnionIds_referredFollowUpType_excludesRegisteredMembersInFhirQuery() {
         PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
         Bundle emptyBundle = new Bundle();
         emptyBundle.setTotal(0);
@@ -4255,8 +4255,39 @@ class PatientServiceImplTest {
         patientService.getFollowUpListByUnionIds(request);
 
         verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
-                && !url.contains(String.format(Constants.IDENTIFIER_NOT,
+                && url.contains(String.format(Constants.IDENTIFIER_NOT,
                         FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE))));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_referredFollowUpType_excludesCompletedServiceRequest() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                Constants.REFERRED, "High BG");
+        serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            return new Bundle();
+        });
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
     }
 
     @Test
@@ -4758,6 +4789,10 @@ class PatientServiceImplTest {
         serviceRequest.setPatientInstruction(patientInstruction);
         serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
                 .setValue(patientStatus);
+        if (Constants.REFERRED.equalsIgnoreCase(patientStatus)) {
+            serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL)
+                    .setValue(Constants.NCD);
+        }
         return serviceRequest;
     }
 }

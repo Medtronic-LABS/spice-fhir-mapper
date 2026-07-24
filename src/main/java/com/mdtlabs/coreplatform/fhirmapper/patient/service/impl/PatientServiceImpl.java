@@ -7565,12 +7565,13 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Restricts the SCREENED follow-up list to members who are not yet registered at a Health Facility.
+     * Restricts the SCREENED and REFERRED follow-up lists to members who are not yet registered
+     * at a Health Facility (permanent exclusion after facility visit / enrollment).
      * OVERDUE, MISSED_VISIT, and LTF require registered (enrolled) members only.
      */
     private String appendFollowUpTypeFilters(String url, String followUpType) {
         FollowUpType type = FollowUpType.from(followUpType);
-        if (FollowUpType.SCREENED == type) {
+        if (FollowUpType.SCREENED == type || FollowUpType.REFERRED == type) {
             return StringUtil.concatString(url, String.format(Constants.IDENTIFIER_NOT,
                     FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE));
         }
@@ -7593,6 +7594,8 @@ public class PatientServiceImpl implements PatientService {
         }
         if (FollowUpType.SCREENED == type) {
             followUpByMemberId.entrySet().removeIf(entry -> !isEligibleForScreenedFollowUp(entry.getValue()));
+        } else if (FollowUpType.REFERRED == type) {
+            followUpByMemberId.entrySet().removeIf(entry -> !isEligibleForReferredFollowUp(entry.getValue()));
         } else if (type.isTeleSupport()) {
             followUpByMemberId.entrySet()
                     .removeIf(entry -> !isEligibleForTeleSupportFollowUp(entry.getValue(), type));
@@ -7605,6 +7608,20 @@ public class PatientServiceImpl implements PatientService {
         }
         return DateUtil.daysSincePast(followUp.getScreeningDateTime())
                 > Constants.SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS;
+    }
+
+    /**
+     * Referred tab: NCD referral ServiceRequest must be present and still active
+     * (facility visit not completed). Registered members are already excluded in the FHIR query.
+     */
+    private boolean isEligibleForReferredFollowUp(FollowUpListDTO followUp) {
+        if (Objects.isNull(followUp) || StringUtils.isBlank(followUp.getServiceRequestId())) {
+            return false;
+        }
+        if (Objects.isNull(followUp.getScreeningDateTime())) {
+            return false;
+        }
+        return Boolean.TRUE.equals(followUp.getReferAssessment());
     }
 
     /**
@@ -7967,7 +7984,22 @@ public class PatientServiceImpl implements PatientService {
                     && (FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)
                     || Constants.REFERRED.equalsIgnoreCase(patientStatus));
         }
+        if (Constants.REFERRED.equalsIgnoreCase(followUpType)) {
+            return Constants.REFERRED.equalsIgnoreCase(patientStatus)
+                    && isNcdTicketCategory(serviceRequest)
+                    && ServiceRequest.ServiceRequestStatus.ACTIVE.equals(serviceRequest.getStatus());
+        }
         return StringUtils.isNotBlank(patientStatus) && followUpType.equalsIgnoreCase(patientStatus);
+    }
+
+    private boolean isNcdTicketCategory(ServiceRequest serviceRequest) {
+        if (Objects.isNull(serviceRequest.getIdentifier())) {
+            return false;
+        }
+        return serviceRequest.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .anyMatch(category -> Constants.NCD.equalsIgnoreCase(category));
     }
 
     private String extractMemberIdFromServiceRequest(ServiceRequest serviceRequest) {

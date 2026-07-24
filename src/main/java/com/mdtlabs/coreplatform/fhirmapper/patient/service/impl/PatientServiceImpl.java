@@ -169,7 +169,8 @@ public class PatientServiceImpl implements PatientService {
             Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
 
     private static final Set<String> COMMUNITY_VITAL_RESPONSE_KEYS =
-            Set.of(Constants.BP, Constants.BG, Constants.HEIGHT, Constants.WEIGHT);
+            Set.of(Constants.BP, Constants.BG, Constants.HEIGHT, Constants.WEIGHT,
+                    Constants.CVD_RISK_LEVEL, Constants.CVD_RISK_SCORE);
 
     private static final String VITAL_OBSERVATION_IDENTIFIER_TOKENS = buildVitalObservationIdentifierTokens();
 
@@ -6835,8 +6836,24 @@ public class PatientServiceImpl implements PatientService {
             case Constants.BP -> formatBloodPressure(observation);
             case Constants.BG -> formatBloodGlucose(observation);
             case Constants.HEIGHT, Constants.WEIGHT -> formatQuantityObservationValue(observation);
+            case Constants.CVD_RISK_LEVEL -> formatStringObservationValue(observation);
+            case Constants.CVD_RISK_SCORE -> formatIntegerObservationValue(observation);
             default -> null;
         };
+    }
+
+    private String formatStringObservationValue(Observation observation) {
+        if (!observation.hasValueStringType() || observation.getValueStringType().getValue() == null) {
+            return null;
+        }
+        return observation.getValueStringType().getValue();
+    }
+
+    private String formatIntegerObservationValue(Observation observation) {
+        if (!observation.hasValueIntegerType() || observation.getValueIntegerType().getValue() == null) {
+            return null;
+        }
+        return String.valueOf(observation.getValueIntegerType().getValue());
     }
 
     private String formatBloodPressure(Observation observation) {

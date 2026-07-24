@@ -123,6 +123,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SearchPersonDetailsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
+import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
@@ -174,6 +175,9 @@ class PatientServiceImplTest {
 
     @Mock
     private SearchPersonDetailsConverter searchPersonDetailsConverter;
+
+    @Mock
+    private SymptomConverter symptomConverter;
 
     @Mock
     private PatientVisitService patientVisitService;
@@ -4077,11 +4081,25 @@ class PatientServiceImplTest {
     @Test
     void getFollowUpListByUnionIds_throwsBadRequestWhenUnionIdIsMissing() {
         PatientRequestDTO request = new PatientRequestDTO();
+        request.setFollowUpType(Constants.REFERRED);
 
         Assertions.assertThrows(BadRequestException.class,
                 () -> patientService.getFollowUpListByUnionIds(request));
 
         request.setUnionId(Collections.emptyList());
+        Assertions.assertThrows(BadRequestException.class,
+                () -> patientService.getFollowUpListByUnionIds(request));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_throwsBadRequestWhenSiteIdIsMissingForTeleSupport() {
+        PatientRequestDTO request = new PatientRequestDTO();
+        request.setFollowUpType(Constants.OVERDUE);
+
+        Assertions.assertThrows(BadRequestException.class,
+                () -> patientService.getFollowUpListByUnionIds(request));
+
+        request.setSiteId("   ");
         Assertions.assertThrows(BadRequestException.class,
                 () -> patientService.getFollowUpListByUnionIds(request));
     }
@@ -4432,7 +4450,7 @@ class PatientServiceImplTest {
 
     @Test
     void getFollowUpListByUnionIds_overdueFollowUpType_requiresRegisteredMembersInFhirQuery() {
-        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.OVERDUE);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
         Bundle emptyBundle = new Bundle();
         emptyBundle.setTotal(0);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
@@ -4440,13 +4458,16 @@ class PatientServiceImplTest {
         patientService.getFollowUpListByUnionIds(request);
 
         verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+                && url.contains(StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, "14"))
+                && !url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL)
                 && url.contains(StringUtil.concatString(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL,
                         Constants.VERTICAL_BAR, Constants.STRING_TRUE))));
     }
 
     @Test
     void getFollowUpListByUnionIds_overdueFollowUpType_returnsMemberWithOverdueMedicalReviewAppointment() {
-        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.OVERDUE);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
         RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
         Bundle relatedPersonBundle = new Bundle();
         relatedPersonBundle.setTotal(1);
@@ -4478,7 +4499,7 @@ class PatientServiceImplTest {
 
     @Test
     void getFollowUpListByUnionIds_overdueFollowUpType_excludesFutureMedicalReviewAppointment() {
-        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.OVERDUE);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
         RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
         Bundle relatedPersonBundle = new Bundle();
         relatedPersonBundle.setTotal(1);
@@ -4509,7 +4530,7 @@ class PatientServiceImplTest {
 
     @Test
     void getFollowUpListByUnionIds_overdueFollowUpType_excludesMissedVisitRange() {
-        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.OVERDUE);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
         RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
         Bundle relatedPersonBundle = new Bundle();
         relatedPersonBundle.setTotal(1);
@@ -4540,7 +4561,7 @@ class PatientServiceImplTest {
 
     @Test
     void getFollowUpListByUnionIds_missedVisitFollowUpType_returnsMemberWithDueMedicalReviewAppointment() {
-        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.MISSED_VISIT);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
         RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
         Bundle relatedPersonBundle = new Bundle();
         relatedPersonBundle.setTotal(1);
@@ -4571,7 +4592,7 @@ class PatientServiceImplTest {
 
     @Test
     void getFollowUpListByUnionIds_missedVisitFollowUpType_excludesOverdueRange() {
-        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.MISSED_VISIT);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
         RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
         Bundle relatedPersonBundle = new Bundle();
         relatedPersonBundle.setTotal(1);
@@ -4602,7 +4623,7 @@ class PatientServiceImplTest {
 
     @Test
     void getFollowUpListByUnionIds_ltfFollowUpType_returnsMemberOverdueThreeSixtySixDays() {
-        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.LTF);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.LTF);
         RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
         Bundle relatedPersonBundle = new Bundle();
         relatedPersonBundle.setTotal(1);
@@ -4634,7 +4655,7 @@ class PatientServiceImplTest {
 
     @Test
     void getFollowUpListByUnionIds_ltfFollowUpType_excludesMissedVisitRange() {
-        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.LTF);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.LTF);
         RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
         Bundle relatedPersonBundle = new Bundle();
         relatedPersonBundle.setTotal(1);
@@ -4667,6 +4688,15 @@ class PatientServiceImplTest {
     private PatientRequestDTO buildFollowUpListRequest(List<Long> unionIds, String followUpType) {
         PatientRequestDTO request = new PatientRequestDTO();
         request.setUnionId(unionIds);
+        request.setLimit(15);
+        request.setSkip(0);
+        request.setFollowUpType(followUpType);
+        return request;
+    }
+
+    private PatientRequestDTO buildTeleSupportFollowUpListRequest(String siteId, String followUpType) {
+        PatientRequestDTO request = new PatientRequestDTO();
+        request.setSiteId(siteId);
         request.setLimit(15);
         request.setSkip(0);
         request.setFollowUpType(followUpType);

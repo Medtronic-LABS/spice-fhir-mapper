@@ -235,7 +235,6 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private SearchPersonDetailsConverter searchPersonDetailsConverter;
 
-    @Autowired
     private SymptomConverter symptomConverter;
 
     @Autowired
@@ -275,6 +274,11 @@ public class PatientServiceImpl implements PatientService {
 
     @Value("${app.tb-confirmation-lab-test-id}")
     private String tbConfirmationLabTestId;
+
+    @Autowired
+    public void setSymptomConverter(SymptomConverter symptomConverter) {
+        this.symptomConverter = symptomConverter;
+    }
 
     @Autowired
     public void setEncounterConverter(EncounterConverter encounterConverter) {
@@ -7423,65 +7427,109 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(PatientRequestDTO patientRequestDTO) {
-        if (Objects.isNull(patientRequestDTO.getUnionId()) || patientRequestDTO.getUnionId().isEmpty()) {
-            throw new BadRequestException(1010);
-        }
+        FollowUpType followUpTypeEnum = FollowUpType.from(patientRequestDTO.getFollowUpType());
+        boolean isTeleSupportFollowUp = followUpTypeEnum != null && followUpTypeEnum.isTeleSupport();
+        validateFollowUpListRequest(patientRequestDTO, isTeleSupportFollowUp);
+
         int limit = patientRequestDTO.getLimit() > Constants.ZERO ? patientRequestDTO.getLimit() : 15;
         int skip = Math.max(patientRequestDTO.getSkip(), Constants.ZERO);
-
-        List<String> unionIdentifiers = patientRequestDTO.getUnionId().stream()
-                .map(unionId -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
-                        Constants.VERTICAL_BAR, String.valueOf(unionId)))
-                .toList();
-
-        String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, limit, skip);
-        url = StringUtil.concatString(url,
-                String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, unionIdentifiers)));
-        url = appendFollowUpTypeFilters(url, patientRequestDTO.getFollowUpType());
-        url = StringUtil.concatString(url, Constants.LAST_UPDATED_DESC_SORT);
-
+        String url = buildFollowUpRelatedPersonUrl(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
         Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ", url));
 
         Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
         FhirContext fhirContext = FhirContext.forR4();
-        Map<String, FollowUpListDTO> followUpByMemberId = new LinkedHashMap<>();
-
-        if (Objects.nonNull(relatedPersonBundle.getEntry())) {
-            relatedPersonBundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource)
-                    .filter(RelatedPerson.class::isInstance)
-                    .map(RelatedPerson.class::cast)
-                    .forEach(relatedPerson -> {
-                        FollowUpListDTO followUp = mapRelatedPersonToFollowUpList(relatedPerson);
-                        followUpByMemberId.put(relatedPerson.getIdElement().getIdPart(), followUp);
-                        String relatedPersonJson = fhirContext.newJsonParser().encodeResourceToString(relatedPerson);
-                        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson id=",
-                                relatedPerson.getIdElement().getIdPart(), " json=", relatedPersonJson));
-                    });
-        }
-
-        if (!followUpByMemberId.isEmpty()) {
-            String followUpType = patientRequestDTO.getFollowUpType();
-            if (isServiceRequestBasedFollowUpType(followUpType)) {
-                enrichFollowUpListWithServiceRequests(followUpByMemberId, followUpType, fhirContext);
-            }
-            if (isAppointmentBasedFollowUpType(followUpType)) {
-                enrichFollowUpListWithAppointments(followUpByMemberId);
-            }
-            applyFollowUpTypeEligibilityFilter(followUpByMemberId, followUpType);
-            enrichFollowUpListWithPatients(followUpByMemberId);
-        }
+        Map<String, FollowUpListDTO> followUpByMemberId =
+                mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
+        enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
 
         List<FollowUpListDTO> followUpList = new ArrayList<>(followUpByMemberId.values());
-        Long totalCount;
-        if (requiresPostFetchTotalCount(patientRequestDTO.getFollowUpType())) {
-            totalCount = (long) followUpList.size();
-        } else {
-            totalCount = relatedPersonBundle.hasTotal()
-                    ? (long) relatedPersonBundle.getTotal()
-                    : (long) followUpList.size();
-        }
+        Long totalCount = resolveFollowUpTotalCount(patientRequestDTO.getFollowUpType(), followUpList,
+                relatedPersonBundle);
         return new ResponseListDTO<>(followUpList, totalCount);
+    }
+
+    private void validateFollowUpListRequest(PatientRequestDTO patientRequestDTO, boolean isTeleSupportFollowUp) {
+        if (isTeleSupportFollowUp) {
+            if (StringUtils.isBlank(patientRequestDTO.getSiteId())) {
+                throw new BadRequestException(1010);
+            }
+            return;
+        }
+        if (Objects.isNull(patientRequestDTO.getUnionId()) || patientRequestDTO.getUnionId().isEmpty()) {
+            throw new BadRequestException(1010);
+        }
+    }
+
+    private String buildFollowUpRelatedPersonUrl(PatientRequestDTO patientRequestDTO,
+            boolean isTeleSupportFollowUp, int limit, int skip) {
+        String url = String.format(Constants.RELATED_PERSON_LIST_PARAMS, limit, skip);
+        if (isTeleSupportFollowUp) {
+            List<String> siteIdentifiers = Arrays.stream(patientRequestDTO.getSiteId().split(Constants.COMMA))
+                    .map(String::trim)
+                    .filter(StringUtils::isNotBlank)
+                    .map(siteId -> StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
+                            Constants.VERTICAL_BAR, siteId))
+                    .toList();
+            if (siteIdentifiers.isEmpty()) {
+                throw new BadRequestException(1010);
+            }
+            url = StringUtil.concatString(url,
+                    String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, siteIdentifiers)));
+        } else {
+            List<String> unionIdentifiers = patientRequestDTO.getUnionId().stream()
+                    .map(unionId -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
+                            Constants.VERTICAL_BAR, String.valueOf(unionId)))
+                    .toList();
+            url = StringUtil.concatString(url,
+                    String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, unionIdentifiers)));
+        }
+        url = appendFollowUpTypeFilters(url, patientRequestDTO.getFollowUpType());
+        return StringUtil.concatString(url, Constants.LAST_UPDATED_DESC_SORT);
+    }
+
+    private Map<String, FollowUpListDTO> mapRelatedPersonsToFollowUpList(Bundle relatedPersonBundle,
+            FhirContext fhirContext) {
+        Map<String, FollowUpListDTO> followUpByMemberId = new LinkedHashMap<>();
+        if (Objects.isNull(relatedPersonBundle.getEntry())) {
+            return followUpByMemberId;
+        }
+        relatedPersonBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(RelatedPerson.class::isInstance)
+                .map(RelatedPerson.class::cast)
+                .forEach(relatedPerson -> {
+                    FollowUpListDTO followUp = mapRelatedPersonToFollowUpList(relatedPerson);
+                    followUpByMemberId.put(relatedPerson.getIdElement().getIdPart(), followUp);
+                    String relatedPersonJson = fhirContext.newJsonParser().encodeResourceToString(relatedPerson);
+                    Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson id=",
+                            relatedPerson.getIdElement().getIdPart(), " json=", relatedPersonJson));
+                });
+        return followUpByMemberId;
+    }
+
+    private void enrichFollowUpListByType(Map<String, FollowUpListDTO> followUpByMemberId, String followUpType,
+            FhirContext fhirContext) {
+        if (followUpByMemberId.isEmpty()) {
+            return;
+        }
+        if (isServiceRequestBasedFollowUpType(followUpType)) {
+            enrichFollowUpListWithServiceRequests(followUpByMemberId, followUpType, fhirContext);
+        }
+        if (isAppointmentBasedFollowUpType(followUpType)) {
+            enrichFollowUpListWithAppointments(followUpByMemberId);
+        }
+        applyFollowUpTypeEligibilityFilter(followUpByMemberId, followUpType);
+        enrichFollowUpListWithPatients(followUpByMemberId);
+    }
+
+    private Long resolveFollowUpTotalCount(String followUpType, List<FollowUpListDTO> followUpList,
+            Bundle relatedPersonBundle) {
+        if (requiresPostFetchTotalCount(followUpType)) {
+            return (long) followUpList.size();
+        }
+        return relatedPersonBundle.hasTotal()
+                ? (long) relatedPersonBundle.getTotal()
+                : (long) followUpList.size();
     }
 
     private boolean isServiceRequestBasedFollowUpType(String followUpType) {

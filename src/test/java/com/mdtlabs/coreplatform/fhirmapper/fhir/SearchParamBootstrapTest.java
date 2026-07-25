@@ -61,8 +61,16 @@ class SearchParamBootstrapTest {
     @InjectMocks
     private SearchParamBootstrap searchParamBootstrap;
 
+    // FhirUtils.fhirIdentifierUrl is a global static that FhirIdentifierConstants.BASE_URL freezes
+    // into its *_SYSTEM_URL constants on first class-load. These tests deliberately set it to
+    // non-null bases, so it must be restored after each test - otherwise the pollution leaks into
+    // whichever test class first loads FhirIdentifierConstants, whose stubs assume a null base
+    // (e.g. PatientServiceImplTest's "nullunion-id" URLs), and that class fails order-dependently.
+    private Object originalFhirIdentifierUrl;
+
     @BeforeEach
     void setUp() {
+        originalFhirIdentifierUrl = ReflectionTestUtils.getField(FhirUtils.class, "fhirIdentifierUrl");
         ReflectionTestUtils.setField(searchParamBootstrap, "username", JOB_USERNAME);
         ReflectionTestUtils.setField(searchParamBootstrap, "encryptedPassword", JOB_PASSWORD);
         // @Value defaults don't apply in unit tests; a single attempt with a negligible delay keeps
@@ -78,6 +86,7 @@ class SearchParamBootstrapTest {
 
     @AfterEach
     void cleanUp() {
+        ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", originalFhirIdentifierUrl);
         TestDataProvider.cleanUp();
     }
 

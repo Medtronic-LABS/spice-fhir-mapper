@@ -856,6 +856,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_LATEST_MEDICAL_REVIEW_VISIT = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_sort=-date&_count=1";
+    /** Batch fetch ncdmedicalreview Encounters for follow-up patientType enrichment (latest first). */
+    public static final String GET_NCD_MEDICAL_REVIEW_ENCOUNTERS_BY_PARTICIPANTS =
+            "Encounter?participant=%s&identifier=%s|%s&_sort=-date&_count=%s";
     public static final String GET_NCD_MEDICAL_REVIEW_ENCOUNTER_COUNT_FOR_PATIENT =
             "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_summary=count";
     public static final String GET_LATEST_ANC_MEDICAL_REVIEW_DETAILS = "Encounter?identifier=%s|%s&identifier=%s|%s" +
@@ -1583,12 +1586,20 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COMMUNITY_CLINIC = "Community Clinic";
     public static final String UPAZILA_HEALTH_COMPLEX = "Upazila Health Complex";
 
-    /** BP/glucose-derived risk labels (aligned with bd-dev RISK_STATUS_QUERY). */
+    /** BP/glucose-derived risk labels for nurse follow-up (high / low / normal). */
     public static final String RISK_STATUS_INSUFFICIENT = "insufficient";
     public static final String RISK_STATUS_NORMAL = "normal";
     public static final String RISK_STATUS_OTHER = "other";
     public static final String RISK_STATUS_HIGH = CVD_RISK_HIGH;
     public static final String RISK_STATUS_LOW = CVD_RISK_LOW;
+
+    /** Follow-up list patientType filter / response values (normalized). */
+    public static final String PATIENT_TYPE_CONTROLLED = "controlled";
+    public static final String PATIENT_TYPE_UNCONTROLLED = "uncontrolled";
+    /** Values stamped on ncdmedicalreview Encounter via medical-review/create. */
+    public static final String PATIENT_STATUS_CONTROLLED = "CONTROLLED";
+    public static final String PATIENT_STATUS_UNCONTROLLED = "UN_CONTROLLED";
+    public static final String PATIENT_STATUS_UNCONTROLLED_COMPACT = "UNCONTROLLED";
 
     private Constants() {
 

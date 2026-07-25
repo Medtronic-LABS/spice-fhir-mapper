@@ -22,6 +22,7 @@ import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.IntegerType;
 import org.hl7.fhir.r4.model.HumanName;
@@ -4182,8 +4183,8 @@ class PatientServiceImplTest {
         Assertions.assertEquals(List.of("High risk pregnant woman, Gaps in ANC - ANC Visit  1"),
                 followUp.getReferredReasons());
         Assertions.assertTrue(followUp.getReferAssessment());
-        // No BP/glucose observations → RISK_STATUS_QUERY default (not Patient riskLevel)
-        Assertions.assertEquals(Constants.RISK_STATUS_INSUFFICIENT, followUp.getRiskStatus());
+        // No BP/glucose observations → normal (null vitals are treated as normal)
+        Assertions.assertEquals(Constants.RISK_STATUS_NORMAL, followUp.getRiskStatus());
         Assertions.assertEquals(FhirConstants.NATIONAL_ID, followUp.getIdentityType());
         Assertions.assertEquals(TestConstants.NATIONAL_ID, followUp.getIdentityValue());
         Assertions.assertEquals(TestConstants.NATIONAL_ID, followUp.getNationalId());
@@ -4285,12 +4286,12 @@ class PatientServiceImplTest {
 
         RelatedPerson highMember = buildFollowUpRelatedPerson("1", "High", "p1");
         RelatedPerson lowMember = buildFollowUpRelatedPerson("2", "Low", "p2");
-        RelatedPerson insufficientMember = buildFollowUpRelatedPerson("3", "None", "p3");
+        RelatedPerson normalMember = buildFollowUpRelatedPerson("3", "None", "p3");
         Bundle relatedPersonBundle = new Bundle();
         relatedPersonBundle.setTotal(3);
         relatedPersonBundle.addEntry().setResource(highMember);
         relatedPersonBundle.addEntry().setResource(lowMember);
-        relatedPersonBundle.addEntry().setResource(insufficientMember);
+        relatedPersonBundle.addEntry().setResource(normalMember);
 
         Bundle serviceRequestBundle = new Bundle();
         serviceRequestBundle.addEntry().setResource(
@@ -4855,6 +4856,138 @@ class PatientServiceImplTest {
         Assertions.assertTrue(response.getData().isEmpty());
     }
 
+    @Test
+    void getFollowUpListByUnionIds_filtersByPatientTypeControlled() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_CONTROLLED);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson controlledMember = buildRegisteredFollowUpRelatedPerson("1", "Controlled", "p1");
+        RelatedPerson uncontrolledMember = buildRegisteredFollowUpRelatedPerson("2", "Uncontrolled", "p2");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(2);
+        relatedPersonBundle.addEntry().setResource(controlledMember);
+        relatedPersonBundle.addEntry().setResource(uncontrolledMember);
+
+        Appointment controlledAppointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Appointment uncontrolledAppointment = buildFollowUpAppointment("appt-2", "2",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(controlledAppointment);
+        appointmentBundle.addEntry().setResource(uncontrolledAppointment);
+
+        Encounter controlledEncounter = buildNcdMedicalReviewEncounter("enc-1", "1",
+                Constants.PATIENT_STATUS_CONTROLLED);
+        Encounter uncontrolledEncounter = buildNcdMedicalReviewEncounter("enc-2", "2",
+                Constants.PATIENT_STATUS_UNCONTROLLED);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(controlledEncounter);
+        encounterBundle.addEntry().setResource(uncontrolledEncounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("RelatedPerson/2")).thenReturn("2");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("1", response.getData().get(0).getMemberId());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_CONTROLLED, response.getData().get(0).getPatientType());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_filtersByPatientTypeUncontrolled() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_UNCONTROLLED);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "Uncontrolled", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Encounter encounter = buildNcdMedicalReviewEncounter("enc-1", "1",
+                Constants.PATIENT_STATUS_UNCONTROLLED);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_patientTypeFilter_excludesWhenNoNcdStatus() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_CONTROLLED);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "NoStatus", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
     private PatientRequestDTO buildFollowUpListRequest(List<Long> unionIds, String followUpType) {
         PatientRequestDTO request = new PatientRequestDTO();
         request.setUnionId(unionIds);
@@ -4914,6 +5047,20 @@ class PatientServiceImplTest {
         Appointment.AppointmentParticipantComponent participant = appointment.addParticipant();
         participant.setActor(new Reference("RelatedPerson/" + memberId));
         return appointment;
+    }
+
+    private Encounter buildNcdMedicalReviewEncounter(String encounterId, String memberId, String patientStatus) {
+        Encounter encounter = new Encounter();
+        encounter.setId(encounterId);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
+        Encounter.EncounterParticipantComponent participant = encounter.addParticipant();
+        participant.setIndividual(new Reference("RelatedPerson/" + memberId));
+        Extension statusExtension = new Extension();
+        statusExtension.setUrl(FhirIdentifierConstants.NCD_PATIENT_STATUS_EXTENSION_URL);
+        statusExtension.setValue(new StringType(patientStatus));
+        encounter.addExtension(statusExtension);
+        return encounter;
     }
 
     private ServiceRequest buildFollowUpServiceRequest(String serviceRequestId, String memberId, String encounterId,

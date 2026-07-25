@@ -976,6 +976,19 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * Conditions for many patients in one request (enrollment entries in member assessment history).
      */
     public static final String GET_CONDITIONS_BY_PATIENT_REFS = "Condition?subject=%s&_count=9999";
+    /**
+     * Batch-fetch active Diabetes/Hypertension patient-diagnosis-status Conditions
+     * (written by confirm-diagnosis/update) for tele-support follow-up filters.
+     * subject = comma-separated Patient/{id}; identifier values = Diabetes,Hypertension.
+     */
+    public static final String GET_ACTIVE_NCD_DIAGNOSIS_CONDITIONS_BY_PATIENT_REFS =
+            "Condition?subject=%s&identifier=%s,%s&clinical-status=active&_count=9999";
+    /**
+     * Batch-fetch latest assessment CVD Observations for tele-support follow-up filters.
+     * identifier = bloodPressure / cvdRiskScore / cvdRiskLevel tokens; performer = RelatedPerson refs.
+     */
+    public static final String GET_CVD_OBSERVATIONS_BY_PERFORMERS =
+            "Observation?identifier=%s&performer=%s&_sort=-_lastUpdated&_count=%s";
     /** Max encounter refs per Observation batch GET to avoid oversized query URLs. */
     public static final int REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE = 25;
 

@@ -7472,6 +7472,10 @@ public class PatientServiceImpl implements PatientService {
                 mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
         enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
         enrichFollowUpListWithCvdRiskFromEncounters(followUpByMemberId);
+        if (isTeleSupportFollowUp) {
+            enrichFollowUpListWithLatestAssessmentCvd(followUpByMemberId, patientRequestDTO);
+            enrichFollowUpListWithConfirmDiagnosis(followUpByMemberId, patientRequestDTO);
+        }
         enrichFollowUpListWithPatientType(followUpByMemberId, patientRequestDTO);
         applyNurseFollowUpFilters(followUpByMemberId, patientRequestDTO);
 
@@ -7988,6 +7992,29 @@ public class PatientServiceImpl implements PatientService {
 
     private void applyPatientDetailsToFollowUp(FollowUpListDTO followUp, PatientDetailsDTO patientDetails,
             Patient patient) {
+        applyPatientReferenceAndEnrollment(followUp, patient);
+        applyRiskAndDiagnosisDetails(followUp, patientDetails);
+        applyIdentityDetails(followUp, patientDetails);
+    }
+
+    private void applyPatientReferenceAndEnrollment(FollowUpListDTO followUp, Patient patient) {
+        if (Objects.isNull(patient)) {
+            return;
+        }
+        if (Objects.nonNull(patient.getIdElement())) {
+            followUp.setPatientReference(patient.getIdElement().getIdPart());
+        }
+        if (Objects.nonNull(patient.getExtension())) {
+            patient.getExtension().stream()
+                    .filter(extension -> Constants.EXTENSION_ENROLLMENT_URL.equals(extension.getUrl()))
+                    .filter(extension -> extension.getValue() instanceof DateTimeType)
+                    .map(extension -> ((DateTimeType) extension.getValue()).getValue())
+                    .findFirst()
+                    .ifPresent(followUp::setEnrollmentAt);
+        }
+    }
+
+    private void applyRiskAndDiagnosisDetails(FollowUpListDTO followUp, PatientDetailsDTO patientDetails) {
         if (Objects.nonNull(patientDetails.getCvdRiskLevel())) {
             followUp.setCvdRiskLevel(patientDetails.getCvdRiskLevel());
         }
@@ -8003,14 +8030,9 @@ public class PatientServiceImpl implements PatientService {
                 && !patientDetails.getPatientConfirmDiagnosis().isEmpty()) {
             followUp.setComorbidities(patientDetails.getPatientConfirmDiagnosis());
         }
-        if (Objects.nonNull(patient.getExtension())) {
-            patient.getExtension().stream()
-                    .filter(extension -> Constants.EXTENSION_ENROLLMENT_URL.equals(extension.getUrl()))
-                    .filter(extension -> extension.getValue() instanceof DateTimeType)
-                    .map(extension -> ((DateTimeType) extension.getValue()).getValue())
-                    .findFirst()
-                    .ifPresent(followUp::setEnrollmentAt);
-        }
+    }
+
+    private void applyIdentityDetails(FollowUpListDTO followUp, PatientDetailsDTO patientDetails) {
         if (Objects.nonNull(patientDetails.getIdentityType()) && Objects.isNull(followUp.getIdentityType())) {
             followUp.setIdentityType(patientDetails.getIdentityType());
         }
@@ -8174,6 +8196,191 @@ public class PatientServiceImpl implements PatientService {
         return Objects.nonNull(request)
                 && Objects.nonNull(request.getPatientFilter())
                 && StringUtils.isNotBlank(request.getPatientFilter().getPatientType());
+    }
+
+    private boolean hasCvdRiskFilter(PatientRequestDTO request) {
+        return Objects.nonNull(request)
+                && Objects.nonNull(request.getPatientFilter())
+                && StringUtils.isNotBlank(request.getPatientFilter().getCvdRisk());
+    }
+
+    private boolean hasDiagnosisTypeFilter(PatientRequestDTO request) {
+        return Objects.nonNull(request)
+                && Objects.nonNull(request.getPatientFilter())
+                && StringUtils.isNotBlank(request.getPatientFilter().getDiagnosisType());
+    }
+
+    /**
+     * Loads CVD risk from each member's latest assessment Observations (BP components and/or
+     * standalone {@code vitals-type|cvdRisk*} Observations) when a cvdRisk filter is present.
+     * Used for tele-support tabs where {@code encounterId} is absent so
+     * {@link #enrichFollowUpListWithCvdRiskFromEncounters} cannot resolve CVD.
+     */
+    private void enrichFollowUpListWithLatestAssessmentCvd(Map<String, FollowUpListDTO> followUpByMemberId,
+            PatientRequestDTO request) {
+        if (followUpByMemberId.isEmpty() || !hasCvdRiskFilter(request)) {
+            return;
+        }
+        List<String> memberIdsNeedingCvd = followUpByMemberId.entrySet().stream()
+                .filter(entry -> Objects.nonNull(entry.getValue())
+                        && (StringUtils.isBlank(entry.getValue().getCvdRiskScore())
+                        || StringUtils.isBlank(entry.getValue().getCvdRiskLevel())))
+                .map(Map.Entry::getKey)
+                .toList();
+        if (memberIdsNeedingCvd.isEmpty()) {
+            return;
+        }
+        int chunkSize = 25;
+        for (int index = 0; index < memberIdsNeedingCvd.size(); index += chunkSize) {
+            List<String> chunk = memberIdsNeedingCvd.subList(index,
+                    Math.min(index + chunkSize, memberIdsNeedingCvd.size()));
+            applyLatestAssessmentCvdFromChunk(followUpByMemberId, chunk);
+        }
+    }
+
+    private void applyLatestAssessmentCvdFromChunk(Map<String, FollowUpListDTO> followUpByMemberId,
+            List<String> memberIds) {
+        String performerRefs = memberIds.stream()
+                .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                        Constants.FORWARD_SLASH, memberId))
+                .collect(Collectors.joining(Constants.COMMA));
+        String identifierTokens = buildCvdObservationIdentifierTokens();
+        String url = String.format(Constants.GET_CVD_OBSERVATIONS_BY_PERFORMERS, identifierTokens,
+                performerRefs, Math.max(memberIds.size() * 5, 25));
+        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] CVD Observation FHIR GET -> ", url));
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
+            return;
+        }
+        // Results are sorted by -_lastUpdated; apply first non-blank score/level per member.
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Observation.class::isInstance)
+                .map(Observation.class::cast)
+                .forEach(observation -> {
+                    String memberId = extractObservationRelatedPersonId(observation);
+                    if (StringUtils.isBlank(memberId)) {
+                        return;
+                    }
+                    FollowUpListDTO followUp = followUpByMemberId.get(memberId);
+                    if (Objects.isNull(followUp)) {
+                        return;
+                    }
+                    applyCvdRiskFromObservations(followUp, List.of(observation));
+                });
+    }
+
+    private String buildCvdObservationIdentifierTokens() {
+        return String.join(Constants.COMMA,
+                StringUtil.concatString(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, Constants.OBSERVATION_BLOOD_PRESSURE),
+                StringUtil.concatString(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, Constants.OBSERVATION_VITAL_SIGNS),
+                StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, Constants.CVD_RISK_SCORE),
+                StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, Constants.CVD_RISK_LEVEL),
+                StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, Constants.BP));
+    }
+
+    private String extractObservationRelatedPersonId(Observation observation) {
+        if (Objects.isNull(observation.getPerformer()) || observation.getPerformer().isEmpty()) {
+            return null;
+        }
+        return observation.getPerformer().stream()
+                .map(Reference::getReference)
+                .filter(StringUtils::isNotBlank)
+                .filter(reference -> reference.contains(String.valueOf(ResourceType.RelatedPerson)))
+                .map(reference -> fhirUtils.getIdFromReference(reference))
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Loads active Diabetes/Hypertension Conditions from confirm-diagnosis/update
+     * ({@code patient-diagnosis-status}) when a diagnosisType filter is present.
+     */
+    private void enrichFollowUpListWithConfirmDiagnosis(Map<String, FollowUpListDTO> followUpByMemberId,
+            PatientRequestDTO request) {
+        if (followUpByMemberId.isEmpty() || !hasDiagnosisTypeFilter(request)) {
+            return;
+        }
+        List<String> patientReferences = followUpByMemberId.values().stream()
+                .map(FollowUpListDTO::getPatientReference)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        if (patientReferences.isEmpty()) {
+            return;
+        }
+        Map<String, Set<String>> diagnosisTypesByPatientRef = new HashMap<>();
+        int chunkSize = 25;
+        for (int index = 0; index < patientReferences.size(); index += chunkSize) {
+            List<String> chunk = patientReferences.subList(index,
+                    Math.min(index + chunkSize, patientReferences.size()));
+            mergeActiveNcdDiagnosisTypesFromChunk(chunk, diagnosisTypesByPatientRef);
+        }
+        followUpByMemberId.values().forEach(followUp -> {
+            if (Objects.isNull(followUp) || StringUtils.isBlank(followUp.getPatientReference())) {
+                return;
+            }
+            Set<String> types = diagnosisTypesByPatientRef.getOrDefault(followUp.getPatientReference(), Set.of());
+            followUp.setHasDiabetes(types.contains(Constants.DIABETES));
+            followUp.setHasHypertension(types.contains(Constants.HYPERTENSION));
+        });
+    }
+
+    private void mergeActiveNcdDiagnosisTypesFromChunk(List<String> patientReferences,
+            Map<String, Set<String>> diagnosisTypesByPatientRef) {
+        String patientRefs = buildPatientRefs(patientReferences);
+        String url = String.format(Constants.GET_ACTIVE_NCD_DIAGNOSIS_CONDITIONS_BY_PATIENT_REFS, patientRefs,
+                Constants.DIABETES, Constants.HYPERTENSION);
+        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Diagnosis Condition FHIR GET -> ", url));
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
+            return;
+        }
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Condition.class::isInstance)
+                .map(Condition.class::cast)
+                .forEach(condition -> {
+                    String patientRef = fhirUtils.getIdFromReference(condition.getSubject().getReference());
+                    String diagnosisType = extractPatientStatusDiagnosisType(condition);
+                    if (StringUtils.isBlank(patientRef) || StringUtils.isBlank(diagnosisType)) {
+                        return;
+                    }
+                    diagnosisTypesByPatientRef
+                            .computeIfAbsent(patientRef, ignored -> new HashSet<>())
+                            .add(diagnosisType);
+                });
+    }
+
+    private String extractPatientStatusDiagnosisType(Condition condition) {
+        if (Objects.isNull(condition.getIdentifier()) || condition.getIdentifier().isEmpty()) {
+            return null;
+        }
+        return condition.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                        .equals(identifier.getSystem())
+                        || Constants.DIABETES.equalsIgnoreCase(identifier.getValue())
+                        || Constants.HYPERTENSION.equalsIgnoreCase(identifier.getValue()))
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .map(value -> {
+                    if (Constants.DIABETES.equalsIgnoreCase(value)) {
+                        return Constants.DIABETES;
+                    }
+                    if (Constants.HYPERTENSION.equalsIgnoreCase(value)) {
+                        return Constants.HYPERTENSION;
+                    }
+                    return null;
+                })
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
     }
 
     private Map<String, String> fetchLatestPatientTypeByMemberId(List<String> memberIds) {
@@ -8537,13 +8744,14 @@ public class PatientServiceImpl implements PatientService {
         String diagnosisType = Objects.nonNull(filter) ? filter.getDiagnosisType() : null;
         String riskStatus = Objects.nonNull(filter) ? filter.getRiskStatus() : null;
         String patientType = Objects.nonNull(filter) ? filter.getPatientType() : null;
+        boolean useConfirmDiagnosis = isAppointmentBasedFollowUpType(request.getFollowUpType());
 
         followUpByMemberId.entrySet().removeIf(entry -> !matchesNurseFollowUpFilters(entry.getValue(),
-                referredSite, cvdRisk, diagnosisType, riskStatus, patientType));
+                referredSite, cvdRisk, diagnosisType, riskStatus, patientType, useConfirmDiagnosis));
     }
 
     private boolean matchesNurseFollowUpFilters(FollowUpListDTO followUp, String referredSite, String cvdRisk,
-            String diagnosisType, String riskStatus, String patientType) {
+            String diagnosisType, String riskStatus, String patientType, boolean useConfirmDiagnosis) {
         if (Objects.isNull(followUp)) {
             return false;
         }
@@ -8553,8 +8761,8 @@ public class PatientServiceImpl implements PatientService {
         if (StringUtils.isNotBlank(cvdRisk) && !matchesCvdRiskFilter(followUp, cvdRisk)) {
             return false;
         }
-        if (StringUtils.isNotBlank(diagnosisType) && !matchesDiagnosisType(followUp.getReferredReasons(),
-                diagnosisType)) {
+        if (StringUtils.isNotBlank(diagnosisType)
+                && !matchesDiagnosisTypeFilter(followUp, diagnosisType, useConfirmDiagnosis)) {
             return false;
         }
         if (StringUtils.isNotBlank(patientType)
@@ -8672,6 +8880,31 @@ public class PatientServiceImpl implements PatientService {
             return 7.0;
         }
         return null;
+    }
+
+    private boolean matchesDiagnosisTypeFilter(FollowUpListDTO followUp, String diagnosisType,
+            boolean useConfirmDiagnosis) {
+        if (useConfirmDiagnosis) {
+            return matchesConfirmDiagnosisType(followUp, diagnosisType);
+        }
+        return matchesDiagnosisType(followUp.getReferredReasons(), diagnosisType);
+    }
+
+    /**
+     * Tele-support diagnosis filter: active confirm-diagnosis Conditions for Diabetes / Hypertension.
+     */
+    private boolean matchesConfirmDiagnosisType(FollowUpListDTO followUp, String diagnosisType) {
+        if (Objects.isNull(followUp) || StringUtils.isBlank(diagnosisType)) {
+            return false;
+        }
+        boolean hasHypertension = Boolean.TRUE.equals(followUp.getHasHypertension());
+        boolean hasDiabetes = Boolean.TRUE.equals(followUp.getHasDiabetes());
+        return switch (diagnosisType.trim().toLowerCase()) {
+            case Constants.DIAGNOSIS_TYPE_HYPERTENSION -> hasHypertension;
+            case Constants.DIAGNOSIS_TYPE_DIABETES -> hasDiabetes;
+            case Constants.DIAGNOSIS_TYPE_BOTH -> hasHypertension && hasDiabetes;
+            default -> false;
+        };
     }
 
     private boolean matchesDiagnosisType(List<String> referredReasons, String diagnosisType) {

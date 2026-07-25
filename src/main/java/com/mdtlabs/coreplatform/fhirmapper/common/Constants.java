@@ -1565,6 +1565,31 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             PNC_MOTHER_MEDICAL_REVIEW, PNC_CHILD_MEDICAL_REVIEW, NEONATE_OUTCOME, NEONATE_DEATH_RECORDED_BY_PHU,
             PNC_CREATED_DATE, NEONATE_PATIENT_ID, GRAVIDA, PARITY, NUMBER_OF_LIVING_CHILDREN);
 
+    // Nurse follow-up list filters
+    public static final String CVD_RISK_VERY_LOW = "veryLow";
+    public static final String CVD_RISK_LOW = "low";
+    public static final String CVD_RISK_MODERATE = "moderate";
+    public static final String CVD_RISK_HIGH = "high";
+    public static final String CVD_RISK_VERY_HIGH = "veryHigh";
+    public static final String DIAGNOSIS_TYPE_HYPERTENSION = "hypertension";
+    public static final String DIAGNOSIS_TYPE_DIABETES = "diabetes";
+    public static final String DIAGNOSIS_TYPE_BOTH = "both";
+    public static final String HIGH_BP_REASON = "HIGH BP";
+    public static final String HIGH_BG_REASON = "HIGH BG";
+    public static final String BP_REASON_CODE = "BP";
+    public static final String BG_REASON_CODE = "BG";
+    public static final String REFERRED_SITE_CC = "CC";
+    public static final String REFERRED_SITE_UHC = "UHC";
+    public static final String COMMUNITY_CLINIC = "Community Clinic";
+    public static final String UPAZILA_HEALTH_COMPLEX = "Upazila Health Complex";
+
+    /** BP/glucose-derived risk labels (aligned with bd-dev RISK_STATUS_QUERY). */
+    public static final String RISK_STATUS_INSUFFICIENT = "insufficient";
+    public static final String RISK_STATUS_NORMAL = "normal";
+    public static final String RISK_STATUS_OTHER = "other";
+    public static final String RISK_STATUS_HIGH = CVD_RISK_HIGH;
+    public static final String RISK_STATUS_LOW = CVD_RISK_LOW;
+
     private Constants() {
 
     }

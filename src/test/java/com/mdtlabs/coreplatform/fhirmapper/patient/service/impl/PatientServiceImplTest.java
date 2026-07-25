@@ -4144,7 +4144,6 @@ class PatientServiceImplTest {
         patientBundle.addEntry().setResource(patient);
 
         PatientDetailsDTO patientDetails = new PatientDetailsDTO();
-        patientDetails.setRiskLevel("High");
         patientDetails.setIsReferred(true);
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
@@ -4183,10 +4182,150 @@ class PatientServiceImplTest {
         Assertions.assertEquals(List.of("High risk pregnant woman, Gaps in ANC - ANC Visit  1"),
                 followUp.getReferredReasons());
         Assertions.assertTrue(followUp.getReferAssessment());
-        Assertions.assertEquals("High", followUp.getCvdRiskLevel());
+        // No BP/glucose observations → RISK_STATUS_QUERY default (not Patient riskLevel)
+        Assertions.assertEquals(Constants.RISK_STATUS_INSUFFICIENT, followUp.getRiskStatus());
         Assertions.assertEquals(FhirConstants.NATIONAL_ID, followUp.getIdentityType());
         Assertions.assertEquals(TestConstants.NATIONAL_ID, followUp.getIdentityValue());
         Assertions.assertEquals(TestConstants.NATIONAL_ID, followUp.getNationalId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_appliesNurseFollowUpFilters() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        request.setReferredSite(Constants.REFERRED_SITE_UHC);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setCvdRisk(Constants.CVD_RISK_HIGH);
+        patientFilter.setDiagnosisType(Constants.DIAGNOSIS_TYPE_BOTH);
+        patientFilter.setRiskStatus(Constants.RISK_STATUS_HIGH);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson matchingMember = buildFollowUpRelatedPerson("1", "Match", "p1");
+        RelatedPerson nonMatchingMember = buildFollowUpRelatedPerson("2", "Skip", "p2");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(2);
+        relatedPersonBundle.addEntry().setResource(matchingMember);
+        relatedPersonBundle.addEntry().setResource(nonMatchingMember);
+
+        ServiceRequest matchingRequest = buildFollowUpServiceRequest("10", "1", "100", "14",
+                Constants.REFERRED, "Symptoms, High BP, High BG");
+        matchingRequest.addIdentifier().setSystem(FhirIdentifierConstants.REFERRAL_FACILITY_TYPE_SYSTEM_URL)
+                .setValue(Constants.UPAZILA_HEALTH_COMPLEX);
+        ServiceRequest nonMatchingRequest = buildFollowUpServiceRequest("20", "2", "200", "14",
+                Constants.REFERRED, "High BG");
+        nonMatchingRequest.addIdentifier().setSystem(FhirIdentifierConstants.REFERRAL_FACILITY_TYPE_SYSTEM_URL)
+                .setValue(Constants.COMMUNITY_CLINIC);
+
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(matchingRequest);
+        serviceRequestBundle.addEntry().setResource(nonMatchingRequest);
+
+        Observation cvdScoreObservation = new Observation();
+        cvdScoreObservation.setEncounter(new Reference("Encounter/100"));
+        cvdScoreObservation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL)
+                .setValue(Constants.CVD_RISK_SCORE);
+        cvdScoreObservation.setValue(new IntegerType(22));
+        Observation cvdLevelObservation = new Observation();
+        cvdLevelObservation.setEncounter(new Reference("Encounter/100"));
+        cvdLevelObservation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL)
+                .setValue(Constants.CVD_RISK_LEVEL);
+        cvdLevelObservation.setValue(new StringType("High risk"));
+        Observation highRiskBpObservation = buildBpObservation("100", 165, 105);
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(cvdScoreObservation);
+        observationBundle.addEntry().setResource(cvdLevelObservation);
+        observationBundle.addEntry().setResource(highRiskBpObservation);
+
+        Patient patient = new Patient();
+        patient.setId("patient-resource");
+        Bundle patientBundle = new Bundle();
+        patientBundle.addEntry().setResource(patient);
+
+        PatientDetailsDTO matchingDetails = new PatientDetailsDTO();
+        matchingDetails.setCvdRiskScore("22");
+        matchingDetails.setCvdRiskLevel("High risk");
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/100")).thenReturn("100");
+        when(fhirUtils.getIdFromReference("Encounter/200")).thenReturn("200");
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(matchingDetails);
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals(1L, response.getTotalCount());
+        FollowUpListDTO followUp = response.getData().get(0);
+        Assertions.assertEquals("1", followUp.getMemberId());
+        Assertions.assertEquals(Constants.UPAZILA_HEALTH_COMPLEX, followUp.getReferredSite());
+        Assertions.assertEquals("22", followUp.getCvdRiskScore());
+        Assertions.assertEquals(Constants.RISK_STATUS_HIGH, followUp.getRiskStatus());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_filtersByComputedBpGlucoseRiskStatus() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setRiskStatus(Constants.RISK_STATUS_LOW);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson highMember = buildFollowUpRelatedPerson("1", "High", "p1");
+        RelatedPerson lowMember = buildFollowUpRelatedPerson("2", "Low", "p2");
+        RelatedPerson insufficientMember = buildFollowUpRelatedPerson("3", "None", "p3");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(3);
+        relatedPersonBundle.addEntry().setResource(highMember);
+        relatedPersonBundle.addEntry().setResource(lowMember);
+        relatedPersonBundle.addEntry().setResource(insufficientMember);
+
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(
+                buildFollowUpServiceRequest("10", "1", "100", "14", Constants.REFERRED, "High BP"));
+        serviceRequestBundle.addEntry().setResource(
+                buildFollowUpServiceRequest("20", "2", "200", "14", Constants.REFERRED, "High BP"));
+        serviceRequestBundle.addEntry().setResource(
+                buildFollowUpServiceRequest("30", "3", "300", "14", Constants.REFERRED, "Symptoms"));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("100", 165, 105));
+        observationBundle.addEntry().setResource(buildBpObservation("200", 145, 92));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/100")).thenReturn("100");
+        when(fhirUtils.getIdFromReference("Encounter/200")).thenReturn("200");
+        when(fhirUtils.getIdFromReference("Encounter/300")).thenReturn("300");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("2", response.getData().get(0).getMemberId());
+        Assertions.assertEquals(Constants.RISK_STATUS_LOW, response.getData().get(0).getRiskStatus());
     }
 
     @Test

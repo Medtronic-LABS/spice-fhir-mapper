@@ -73,4 +73,12 @@ public class PatientRequestDTO {
     private String followUpType;
 
     private Boolean medicineDispense;
+
+    private String callStatus;
+
+    private String referredSite;
+
+    private List<Integer> remainingAttempts;
+
+    private Boolean isSearchUserOrgPatient;
 }

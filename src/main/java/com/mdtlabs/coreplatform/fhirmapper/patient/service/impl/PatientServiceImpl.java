@@ -7458,10 +7458,13 @@ public class PatientServiceImpl implements PatientService {
         Map<String, FollowUpListDTO> followUpByMemberId =
                 mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
         enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
+        enrichFollowUpListWithCvdRiskFromEncounters(followUpByMemberId);
+        applyNurseFollowUpFilters(followUpByMemberId, patientRequestDTO);
 
         List<FollowUpListDTO> followUpList = new ArrayList<>(followUpByMemberId.values());
-        Long totalCount = resolveFollowUpTotalCount(patientRequestDTO.getFollowUpType(), followUpList,
-                relatedPersonBundle);
+        Long totalCount = hasNurseFollowUpFilters(patientRequestDTO)
+                ? (long) followUpList.size()
+                : resolveFollowUpTotalCount(patientRequestDTO.getFollowUpType(), followUpList, relatedPersonBundle);
         return new ResponseListDTO<>(followUpList, totalCount);
     }
 
@@ -7501,7 +7504,17 @@ public class PatientServiceImpl implements PatientService {
                     String.format(Constants.IDENTIFIER_QUERY, String.join(Constants.COMMA, unionIdentifiers)));
         }
         url = appendFollowUpTypeFilters(url, patientRequestDTO.getFollowUpType());
+        url = appendFollowUpVillageFilter(url, patientRequestDTO.getVillageId());
         return StringUtil.concatString(url, Constants.LAST_UPDATED_DESC_SORT);
+    }
+
+    private String appendFollowUpVillageFilter(String url, String villageId) {
+        if (StringUtils.isBlank(villageId)) {
+            return url;
+        }
+        String villageIdentifier = StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                Constants.VERTICAL_BAR, villageId.trim());
+        return StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY, villageIdentifier));
     }
 
     private Map<String, FollowUpListDTO> mapRelatedPersonsToFollowUpList(Bundle relatedPersonBundle,
@@ -7891,13 +7904,15 @@ public class PatientServiceImpl implements PatientService {
             followUp.setAssessmentDate(serviceRequest.getOccurrenceDateTimeType().getValue());
         }
         if (StringUtils.isNotBlank(serviceRequest.getPatientInstruction())) {
-            followUp.setReferredReasons(Arrays.stream(serviceRequest.getPatientInstruction()
-                            .split(Constants.FORWARD_SLASH))
-                    .filter(StringUtils::isNotBlank)
-                    .toList());
+            followUp.setReferredReasons(parseReferredReasons(serviceRequest.getPatientInstruction()));
         }
         followUp.setReferAssessment(ServiceRequest.ServiceRequestStatus.ACTIVE.equals(serviceRequest.getStatus()));
-        followUp.setReferredSite(extractReferredSiteId(serviceRequest));
+        String referralFacilityType = extractReferralFacilityType(serviceRequest);
+        if (StringUtils.isNotBlank(referralFacilityType)) {
+            followUp.setReferredSite(referralFacilityType);
+        } else {
+            followUp.setReferredSite(extractReferredSiteId(serviceRequest));
+        }
         String encounterId = extractEncounterIdFromServiceRequest(serviceRequest);
         if (StringUtils.isNotBlank(encounterId)) {
             followUp.setEncounterId(encounterId);
@@ -7908,6 +7923,32 @@ public class PatientServiceImpl implements PatientService {
         Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest id=",
                 serviceRequest.getIdElement().getIdPart(), " memberId=", followUp.getMemberId(), " json=",
                 serviceRequestJson));
+    }
+
+    private List<String> parseReferredReasons(String patientInstruction) {
+        if (StringUtils.isBlank(patientInstruction)) {
+            return List.of();
+        }
+        if (patientInstruction.contains(Constants.FORWARD_SLASH)) {
+            return Arrays.stream(patientInstruction.split(Constants.FORWARD_SLASH))
+                    .map(String::trim)
+                    .filter(StringUtils::isNotBlank)
+                    .toList();
+        }
+        return List.of(patientInstruction.trim());
+    }
+
+    private String extractReferralFacilityType(ServiceRequest serviceRequest) {
+        if (Objects.isNull(serviceRequest.getIdentifier())) {
+            return null;
+        }
+        return serviceRequest.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.REFERRAL_FACILITY_TYPE_SYSTEM_URL
+                        .equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(null);
     }
 
     private void enrichFollowUpListWithPatients(Map<String, FollowUpListDTO> followUpByMemberId) {
@@ -7933,9 +7974,14 @@ public class PatientServiceImpl implements PatientService {
 
     private void applyPatientDetailsToFollowUp(FollowUpListDTO followUp, PatientDetailsDTO patientDetails,
             Patient patient) {
-        if (Objects.nonNull(patientDetails.getRiskLevel())) {
-            followUp.setCvdRiskLevel(patientDetails.getRiskLevel());
+        if (Objects.nonNull(patientDetails.getCvdRiskLevel())) {
+            followUp.setCvdRiskLevel(patientDetails.getCvdRiskLevel());
         }
+        if (Objects.nonNull(patientDetails.getCvdRiskScore())) {
+            followUp.setCvdRiskScore(patientDetails.getCvdRiskScore());
+        }
+        // riskStatus for nurse follow-up filters is computed from BP/glucose vitals
+        // (bd-dev RISK_STATUS_QUERY), not from Patient riskLevel.
         if (Objects.nonNull(patientDetails.getIsReferred())) {
             followUp.setReferAssessment(patientDetails.getIsReferred());
         }
@@ -7999,7 +8045,7 @@ public class PatientServiceImpl implements PatientService {
         return serviceRequest.getIdentifier().stream()
                 .filter(identifier -> FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL.equals(identifier.getSystem()))
                 .map(Identifier::getValue)
-                .anyMatch(category -> Constants.NCD.equalsIgnoreCase(category));
+                .anyMatch(Constants.NCD::equalsIgnoreCase);
     }
 
     private String extractMemberIdFromServiceRequest(ServiceRequest serviceRequest) {
@@ -8043,6 +8089,545 @@ public class PatientServiceImpl implements PatientService {
             return subVillage;
         }
         return village;
+    }
+
+    private void enrichFollowUpListWithCvdRiskFromEncounters(Map<String, FollowUpListDTO> followUpByMemberId) {
+        List<String> encounterIds = followUpByMemberId.values().stream()
+                .map(FollowUpListDTO::getEncounterId)
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
+        if (!encounterIds.isEmpty()) {
+            int chunkSize = 25;
+            for (int index = 0; index < encounterIds.size(); index += chunkSize) {
+                List<String> chunk = encounterIds.subList(index, Math.min(index + chunkSize, encounterIds.size()));
+                String encounterRefs = chunk.stream()
+                        .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                                Constants.FORWARD_SLASH, id))
+                        .collect(Collectors.joining(Constants.COMMA));
+                Bundle observationBundle = restApiUtil.getBatchRequest(
+                        String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs));
+                Map<String, List<Observation>> observationsByEncounter = new HashMap<>();
+                mergeObservationsFromBundle(observationBundle, observationsByEncounter);
+                followUpByMemberId.values().forEach(followUp -> {
+                    if (StringUtils.isBlank(followUp.getEncounterId())) {
+                        return;
+                    }
+                    List<Observation> observations = observationsByEncounter.get(followUp.getEncounterId());
+                    if (Objects.isNull(observations) || observations.isEmpty()) {
+                        return;
+                    }
+                    applyCvdRiskFromObservations(followUp, observations);
+                    applyComputedRiskStatusFromObservations(followUp, observations);
+                });
+            }
+        }
+        followUpByMemberId.values().forEach(followUp -> {
+            if (StringUtils.isBlank(followUp.getRiskStatus())) {
+                followUp.setRiskStatus(Constants.RISK_STATUS_INSUFFICIENT);
+            }
+        });
+    }
+
+    private void applyCvdRiskFromObservations(FollowUpListDTO followUp, List<Observation> observations) {
+        for (Observation observation : observations) {
+            applyCvdRiskFromVitalObservation(followUp, observation);
+            applyCvdRiskFromObservationComponents(followUp, observation);
+        }
+    }
+
+    /**
+     * Computes nurse follow-up {@code riskStatus} from encounter BP/glucose/HbA1c using the same
+     * CASE rules as bd-dev {@code RISK_STATUS_QUERY} (not a stored Patient riskLevel).
+     */
+    private void applyComputedRiskStatusFromObservations(FollowUpListDTO followUp,
+            List<Observation> observations) {
+        Double avgSystolic = null;
+        Double avgDiastolic = null;
+        Double glucoseValue = null;
+        String glucoseType = null;
+        Double hba1c = null;
+
+        for (Observation observation : observations) {
+            Double[] bp = mergeBloodPressureFromObservation(observation);
+            avgSystolic = preferNonNull(bp[0], avgSystolic);
+            avgDiastolic = preferNonNull(bp[1], avgDiastolic);
+
+            Double extractedGlucose = mergeGlucoseValueFromObservation(observation);
+            glucoseValue = preferNonNull(extractedGlucose, glucoseValue);
+            glucoseType = preferNonBlank(extractGlucoseTypeIfPresent(observation), glucoseType);
+            hba1c = preferNonNull(mergeHba1cFromObservation(observation), hba1c);
+        }
+        followUp.setRiskStatus(computeBpGlucoseRiskStatus(avgSystolic, avgDiastolic, glucoseValue,
+                glucoseType, hba1c));
+    }
+
+    private Double[] mergeBloodPressureFromObservation(Observation observation) {
+        if (!isBloodPressureObservation(observation)) {
+            return new Double[] {null, null};
+        }
+        return extractAvgBloodPressure(observation);
+    }
+
+    private Double mergeGlucoseValueFromObservation(Observation observation) {
+        if (!isBloodGlucoseObservation(observation)) {
+            return null;
+        }
+        return extractGlucoseValue(observation);
+    }
+
+    private String extractGlucoseTypeIfPresent(Observation observation) {
+        if (!isBloodGlucoseObservation(observation)) {
+            return null;
+        }
+        return extractGlucoseType(observation);
+    }
+
+    private Double mergeHba1cFromObservation(Observation observation) {
+        if (!isBloodGlucoseObservation(observation)) {
+            return null;
+        }
+        return extractHba1c(observation);
+    }
+
+    private <T> T preferNonNull(T candidate, T current) {
+        return Objects.nonNull(candidate) ? candidate : current;
+    }
+
+    private String preferNonBlank(String candidate, String current) {
+        return StringUtils.isNotBlank(candidate) ? candidate : current;
+    }
+
+    private boolean isBloodPressureObservation(Observation observation) {
+        String vitalType = extractVitalsType(observation);
+        if (Constants.BP.equalsIgnoreCase(vitalType)
+                || Constants.OBSERVATION_BLOOD_PRESSURE.equalsIgnoreCase(vitalType)) {
+            return true;
+        }
+        return hasObservationType(observation, Constants.OBSERVATION_BLOOD_PRESSURE);
+    }
+
+    private boolean isBloodGlucoseObservation(Observation observation) {
+        String vitalType = extractVitalsType(observation);
+        if (Constants.BG.equalsIgnoreCase(vitalType)
+                || Constants.OBSERVATION_BLOOD_GLUCOSE.equalsIgnoreCase(vitalType)) {
+            return true;
+        }
+        return hasObservationType(observation, Constants.OBSERVATION_BLOOD_GLUCOSE);
+    }
+
+    private boolean hasObservationType(Observation observation, String observationType) {
+        if (Objects.isNull(observation.getIdentifier()) || StringUtils.isBlank(observationType)) {
+            return false;
+        }
+        return observation.getIdentifier().stream()
+                .anyMatch(identifier -> FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        .equals(identifier.getSystem())
+                        && observationType.equalsIgnoreCase(identifier.getValue()));
+    }
+
+    private Double[] extractAvgBloodPressure(Observation observation) {
+        Double systolic = readSystolicFromComponents(observation);
+        Double diastolic = readDiastolicFromComponents(observation);
+        if (isInvalidBloodPressure(systolic, diastolic)) {
+            Double[] fallback = readBloodPressureFromBpLog(observation);
+            systolic = preferNonNull(fallback[0], systolic);
+            diastolic = preferNonNull(fallback[1], diastolic);
+        }
+        return new Double[] {positiveOrNull(systolic), positiveOrNull(diastolic)};
+    }
+
+    private Double readSystolicFromComponents(Observation observation) {
+        if (Objects.isNull(observation.getComponent())) {
+            return null;
+        }
+        Double systolic = null;
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            Double value = readComponentQuantity(component);
+            if (Objects.isNull(value)) {
+                continue;
+            }
+            String text = component.getCode().getText();
+            if (MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(text)
+                    || text.startsWith(MetaCodeConstants.SYSTOLIC_BLOOD_PRESSURE)) {
+                systolic = value;
+            }
+        }
+        return systolic;
+    }
+
+    private Double readDiastolicFromComponents(Observation observation) {
+        if (Objects.isNull(observation.getComponent())) {
+            return null;
+        }
+        Double diastolic = null;
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            Double value = readComponentQuantity(component);
+            if (Objects.isNull(value)) {
+                continue;
+            }
+            String text = component.getCode().getText();
+            if (MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(text)
+                    || text.startsWith(MetaCodeConstants.DIASTOLIC_BLOOD_PRESSURE)) {
+                diastolic = value;
+            }
+        }
+        return diastolic;
+    }
+
+    private Double readComponentQuantity(Observation.ObservationComponentComponent component) {
+        if (Objects.isNull(component.getCode()) || StringUtils.isBlank(component.getCode().getText())
+                || !component.hasValueQuantity()
+                || Objects.isNull(component.getValueQuantity().getValue())) {
+            return null;
+        }
+        return component.getValueQuantity().getValue().doubleValue();
+    }
+
+    private boolean isInvalidBloodPressure(Double systolic, Double diastolic) {
+        return Objects.isNull(systolic) || Objects.isNull(diastolic) || systolic <= 0 || diastolic <= 0;
+    }
+
+    private Double[] readBloodPressureFromBpLog(Observation observation) {
+        BpLogDTO bpLogDTO = new BpLogDTO();
+        spiceConverter.setBpLogDTO(observation, bpLogDTO);
+        Double systolic = bpLogDTO.getAvgSystolic() > 0 ? bpLogDTO.getAvgSystolic() : null;
+        Double diastolic = bpLogDTO.getAvgDiastolic() > 0 ? bpLogDTO.getAvgDiastolic() : null;
+        return new Double[] {systolic, diastolic};
+    }
+
+    private Double positiveOrNull(Double value) {
+        return Objects.nonNull(value) && value > 0 ? value : null;
+    }
+
+    private Double extractGlucoseValue(Observation observation) {
+        if (observation.hasValueQuantity() && Objects.nonNull(observation.getValueQuantity().getValue())) {
+            return observation.getValueQuantity().getValue().doubleValue();
+        }
+        return null;
+    }
+
+    private String extractGlucoseType(Observation observation) {
+        if (Objects.isNull(observation.getComponent())) {
+            return null;
+        }
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            String glucoseType = resolveGlucoseTypeFromComponent(component);
+            if (StringUtils.isNotBlank(glucoseType)) {
+                return glucoseType;
+            }
+        }
+        return null;
+    }
+
+    private String resolveGlucoseTypeFromComponent(Observation.ObservationComponentComponent component) {
+        if (Objects.isNull(component.getCode()) || StringUtils.isBlank(component.getCode().getText())) {
+            return null;
+        }
+        String text = component.getCode().getText().trim();
+        if (MetaCodeConstants.GLUCOSE_TYPE_KEY.equalsIgnoreCase(text) && component.hasValueStringType()) {
+            return component.getValueStringType().getValue();
+        }
+        if (Constants.FBS.equalsIgnoreCase(text) || Constants.RBS.equalsIgnoreCase(text)) {
+            return text.toLowerCase();
+        }
+        return null;
+    }
+
+    private Double extractHba1c(Observation observation) {
+        if (Objects.isNull(observation.getComponent())) {
+            return null;
+        }
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            if (Objects.isNull(component.getCode()) || StringUtils.isBlank(component.getCode().getText())) {
+                continue;
+            }
+            if (MetaCodeConstants.HBA1c.equalsIgnoreCase(component.getCode().getText())
+                    && component.hasValueQuantity()
+                    && Objects.nonNull(component.getValueQuantity().getValue())) {
+                return component.getValueQuantity().getValue().doubleValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Mirrors bd-dev {@code PatientTrackerRepository.RISK_STATUS_QUERY} CASE labels.
+     */
+    private String computeBpGlucoseRiskStatus(Double avgSystolic, Double avgDiastolic, Double glucoseValue,
+            String glucoseType, Double hba1c) {
+        boolean hasBpPair = Objects.nonNull(avgSystolic) && Objects.nonNull(avgDiastolic);
+        boolean hasGlucose = Objects.nonNull(glucoseValue);
+        boolean hasHba1c = Objects.nonNull(hba1c);
+        if (!hasBpPair && !hasGlucose && !hasHba1c) {
+            return Constants.RISK_STATUS_INSUFFICIENT;
+        }
+        if (isHighBpGlucoseRisk(hasBpPair, avgSystolic, avgDiastolic, hasGlucose, glucoseValue)) {
+            return Constants.RISK_STATUS_HIGH;
+        }
+        String normalizedGlucoseType = StringUtils.isBlank(glucoseType) ? null : glucoseType.trim().toLowerCase();
+        if (isLowBpGlucoseRisk(hasBpPair, avgSystolic, avgDiastolic, hasGlucose, glucoseValue,
+                normalizedGlucoseType)) {
+            return Constants.RISK_STATUS_LOW;
+        }
+        if (isNormalBpGlucoseRisk(hasBpPair, avgSystolic, avgDiastolic, hasGlucose, glucoseValue,
+                normalizedGlucoseType, hasHba1c, hba1c)) {
+            return Constants.RISK_STATUS_NORMAL;
+        }
+        return Constants.RISK_STATUS_OTHER;
+    }
+
+    private boolean isHighBpGlucoseRisk(boolean hasBpPair, Double avgSystolic, Double avgDiastolic,
+            boolean hasGlucose, Double glucoseValue) {
+        return (hasBpPair && (avgSystolic >= 160 || avgDiastolic >= 100))
+                || (hasGlucose && glucoseValue >= 15);
+    }
+
+    private boolean isLowBpGlucoseRisk(boolean hasBpPair, Double avgSystolic, Double avgDiastolic,
+            boolean hasGlucose, Double glucoseValue, String normalizedGlucoseType) {
+        boolean lowGlucose = hasGlucose && (
+                (Constants.RBS.equals(normalizedGlucoseType)
+                        && glucoseValue >= 11.1 && glucoseValue <= 14.9)
+                        || (Constants.FBS.equals(normalizedGlucoseType)
+                        && glucoseValue >= 7.0 && glucoseValue <= 14.9));
+        boolean lowBp = hasBpPair && (
+                (avgSystolic >= 140 && avgSystolic <= 159)
+                        || (avgDiastolic >= 90 && avgDiastolic <= 99));
+        return lowBp || lowGlucose;
+    }
+
+    private boolean isNormalBpGlucoseRisk(boolean hasBpPair, Double avgSystolic, Double avgDiastolic,
+            boolean hasGlucose, Double glucoseValue, String normalizedGlucoseType, boolean hasHba1c,
+            Double hba1c) {
+        boolean normalBp = !hasBpPair || (avgSystolic < 140 && avgDiastolic < 90);
+        boolean normalGlucose = !hasGlucose || (
+                (Constants.FBS.equals(normalizedGlucoseType) && glucoseValue < 7.0)
+                        || (Constants.RBS.equals(normalizedGlucoseType) && glucoseValue < 11.1));
+        boolean normalHba1c = !hasHba1c || hba1c < 6.5;
+        return normalBp && normalGlucose && normalHba1c;
+    }
+
+    /**
+     * Community NCD assessments store CVD as standalone Observations with
+     * {@code vitals-type|cvdRiskScore} / {@code vitals-type|cvdRiskLevel} identifiers
+     * (see {@code addCommunityNcdRiskAndReferralVitals}), not as BP components.
+     */
+    private void applyCvdRiskFromVitalObservation(FollowUpListDTO followUp, Observation observation) {
+        String vitalType = extractVitalsType(observation);
+        if (StringUtils.isBlank(vitalType)) {
+            return;
+        }
+        if (Constants.CVD_RISK_SCORE.equals(vitalType) && StringUtils.isBlank(followUp.getCvdRiskScore())) {
+            String score = formatIntegerObservationValue(observation);
+            if (StringUtils.isBlank(score)) {
+                score = formatStringObservationValue(observation);
+            }
+            if (StringUtils.isBlank(score) && observation.hasValueQuantity()
+                    && Objects.nonNull(observation.getValueQuantity().getValue())) {
+                score = String.valueOf(observation.getValueQuantity().getValue());
+            }
+            if (StringUtils.isNotBlank(score)) {
+                followUp.setCvdRiskScore(score);
+            }
+        } else if (Constants.CVD_RISK_LEVEL.equals(vitalType) && StringUtils.isBlank(followUp.getCvdRiskLevel())) {
+            String level = formatStringObservationValue(observation);
+            if (StringUtils.isNotBlank(level)) {
+                followUp.setCvdRiskLevel(level);
+            }
+        }
+    }
+
+    private String extractVitalsType(Observation observation) {
+        if (Objects.isNull(observation.getIdentifier())) {
+            return null;
+        }
+        return observation.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void applyCvdRiskFromObservationComponents(FollowUpListDTO followUp, Observation observation) {
+        if (Objects.isNull(observation.getComponent())) {
+            return;
+        }
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            if (Objects.isNull(component.getCode()) || StringUtils.isBlank(component.getCode().getText())) {
+                continue;
+            }
+            String codeText = component.getCode().getText();
+            if (FhirConstants.CVD_RISK_SCORE.equals(codeText) && StringUtils.isBlank(followUp.getCvdRiskScore())) {
+                if (component.getValue() instanceof StringType stringType) {
+                    followUp.setCvdRiskScore(stringType.getValue());
+                } else if (component.hasValueIntegerType()) {
+                    followUp.setCvdRiskScore(component.getValueIntegerType().getValueAsString());
+                } else if (component.hasValueQuantity()) {
+                    followUp.setCvdRiskScore(String.valueOf(component.getValueQuantity().getValue()));
+                }
+            } else if (FhirConstants.CVD_RISK_LEVEL.equals(codeText)
+                    && StringUtils.isBlank(followUp.getCvdRiskLevel())
+                    && component.hasValueStringType()) {
+                followUp.setCvdRiskLevel(component.getValueStringType().getValue());
+            }
+        }
+    }
+
+    private boolean hasNurseFollowUpFilters(PatientRequestDTO request) {
+        if (Objects.isNull(request)) {
+            return false;
+        }
+        PatientFilterRequestDTO filter = request.getPatientFilter();
+        return StringUtils.isNotBlank(request.getVillageId())
+                || StringUtils.isNotBlank(request.getReferredSite())
+                || (Objects.nonNull(filter) && (StringUtils.isNotBlank(filter.getCvdRisk())
+                || StringUtils.isNotBlank(filter.getDiagnosisType())
+                || StringUtils.isNotBlank(filter.getRiskStatus())));
+    }
+
+    private void applyNurseFollowUpFilters(Map<String, FollowUpListDTO> followUpByMemberId,
+            PatientRequestDTO request) {
+        if (followUpByMemberId.isEmpty() || !hasNurseFollowUpFilters(request)) {
+            return;
+        }
+        PatientFilterRequestDTO filter = request.getPatientFilter();
+        String referredSite = request.getReferredSite();
+        String cvdRisk = Objects.nonNull(filter) ? filter.getCvdRisk() : null;
+        String diagnosisType = Objects.nonNull(filter) ? filter.getDiagnosisType() : null;
+        String riskStatus = Objects.nonNull(filter) ? filter.getRiskStatus() : null;
+
+        followUpByMemberId.entrySet().removeIf(entry -> !matchesNurseFollowUpFilters(entry.getValue(),
+                referredSite, cvdRisk, diagnosisType, riskStatus));
+    }
+
+    private boolean matchesNurseFollowUpFilters(FollowUpListDTO followUp, String referredSite, String cvdRisk,
+            String diagnosisType, String riskStatus) {
+        if (Objects.isNull(followUp)) {
+            return false;
+        }
+        if (StringUtils.isNotBlank(referredSite) && !matchesReferredSite(followUp.getReferredSite(), referredSite)) {
+            return false;
+        }
+        if (StringUtils.isNotBlank(cvdRisk) && !matchesCvdRiskFilter(followUp, cvdRisk)) {
+            return false;
+        }
+        if (StringUtils.isNotBlank(diagnosisType) && !matchesDiagnosisType(followUp.getReferredReasons(),
+                diagnosisType)) {
+            return false;
+        }
+        return StringUtils.isBlank(riskStatus) || matchesRiskStatus(followUp.getRiskStatus(), riskStatus);
+    }
+
+    private boolean matchesReferredSite(String actual, String filterValue) {
+        if (StringUtils.isBlank(actual)) {
+            return false;
+        }
+        Set<String> expected = expandReferredSiteAliases(filterValue);
+        String normalizedActual = actual.trim().toLowerCase();
+        return expected.stream().anyMatch(value -> value.equalsIgnoreCase(normalizedActual)
+                || normalizedActual.contains(value.toLowerCase()));
+    }
+
+    private Set<String> expandReferredSiteAliases(String filterValue) {
+        Set<String> aliases = new HashSet<>();
+        if (StringUtils.isBlank(filterValue)) {
+            return aliases;
+        }
+        aliases.add(filterValue.trim());
+        if (Constants.REFERRED_SITE_CC.equalsIgnoreCase(filterValue.trim())) {
+            aliases.add(Constants.COMMUNITY_CLINIC);
+        } else if (Constants.REFERRED_SITE_UHC.equalsIgnoreCase(filterValue.trim())) {
+            aliases.add(Constants.UPAZILA_HEALTH_COMPLEX);
+        } else if (Constants.COMMUNITY_CLINIC.equalsIgnoreCase(filterValue.trim())) {
+            aliases.add(Constants.REFERRED_SITE_CC);
+        } else if (Constants.UPAZILA_HEALTH_COMPLEX.equalsIgnoreCase(filterValue.trim())) {
+            aliases.add(Constants.REFERRED_SITE_UHC);
+        }
+        return aliases;
+    }
+
+    private boolean matchesCvdRiskFilter(FollowUpListDTO followUp, String cvdRiskFilter) {
+        Double score = parseCvdRiskScore(followUp.getCvdRiskScore());
+        if (Objects.isNull(score)) {
+            score = inferCvdScoreFromLevel(followUp.getCvdRiskLevel());
+        }
+        if (Objects.isNull(score)) {
+            return false;
+        }
+        return switch (cvdRiskFilter.trim()) {
+            case Constants.CVD_RISK_VERY_LOW -> score >= 0 && score < 5;
+            case Constants.CVD_RISK_LOW -> score >= 5 && score < 10;
+            case Constants.CVD_RISK_MODERATE -> score >= 10 && score < 20;
+            case Constants.CVD_RISK_HIGH -> score >= 20 && score < 30;
+            case Constants.CVD_RISK_VERY_HIGH -> score >= 30;
+            default -> false;
+        };
+    }
+
+    private Double parseCvdRiskScore(String score) {
+        if (StringUtils.isBlank(score)) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(score.trim().replace("%", Constants.EMPTY_STRING).trim());
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private Double inferCvdScoreFromLevel(String level) {
+        if (StringUtils.isBlank(level)) {
+            return null;
+        }
+        String normalized = level.trim().toLowerCase().replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING);
+        if (normalized.contains("verylow")) {
+            return 2.0;
+        }
+        if (normalized.contains("veryhigh")) {
+            return 35.0;
+        }
+        if (normalized.contains("high")) {
+            return 25.0;
+        }
+        if (normalized.contains("moderate") || normalized.contains("medium")) {
+            return 15.0;
+        }
+        if (normalized.contains("low")) {
+            return 7.0;
+        }
+        return null;
+    }
+
+    private boolean matchesDiagnosisType(List<String> referredReasons, String diagnosisType) {
+        if (Objects.isNull(referredReasons) || referredReasons.isEmpty()) {
+            return false;
+        }
+        String joined = String.join(Constants.COMMA, referredReasons).toUpperCase();
+        boolean hasBp = joined.contains(Constants.HIGH_BP_REASON)
+                || containsReasonToken(referredReasons, Constants.BP_REASON_CODE);
+        boolean hasBg = joined.contains(Constants.HIGH_BG_REASON)
+                || containsReasonToken(referredReasons, Constants.BG_REASON_CODE);
+        return switch (diagnosisType.trim().toLowerCase()) {
+            case Constants.DIAGNOSIS_TYPE_HYPERTENSION -> hasBp;
+            case Constants.DIAGNOSIS_TYPE_DIABETES -> hasBg;
+            case Constants.DIAGNOSIS_TYPE_BOTH -> hasBp && hasBg;
+            default -> false;
+        };
+    }
+
+    private boolean containsReasonToken(List<String> referredReasons, String token) {
+        return referredReasons.stream()
+                .filter(StringUtils::isNotBlank)
+                .map(String::trim)
+                .anyMatch(reason -> reason.equalsIgnoreCase(token));
+    }
+
+    private boolean matchesRiskStatus(String actualRiskStatus, String filterRiskStatus) {
+        if (StringUtils.isBlank(actualRiskStatus) || StringUtils.isBlank(filterRiskStatus)) {
+            return false;
+        }
+        return actualRiskStatus.trim().equalsIgnoreCase(filterRiskStatus.trim());
     }
 
     private Long parseLongSafely(String value) {

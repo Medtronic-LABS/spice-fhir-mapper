@@ -141,6 +141,6 @@ public class PatientVisitServiceImpl implements PatientVisitService {
      */
     public boolean getPatientMedicalReviewStatus(String memberReference) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(IS_INITIAL_REVIEWED, memberReference, FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEWED));
-        return !bundle.getEntry().isEmpty();
+        return Objects.nonNull(bundle) && Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty();
     }
 }

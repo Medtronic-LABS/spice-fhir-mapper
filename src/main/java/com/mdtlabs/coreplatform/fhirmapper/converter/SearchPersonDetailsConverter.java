@@ -38,6 +38,8 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * <p>
@@ -190,64 +192,74 @@ public class SearchPersonDetailsConverter {
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
-        boolean isAssessment = type.equalsIgnoreCase(Constants.ASSESSMENT);
-        boolean isDispense = type.equalsIgnoreCase(Constants.DISPENSE);
+        String resolvedType = Objects.nonNull(type) ? type : Constants.EMPTY_STRING;
+        applyObservationBioMetrics(searchPersonDetailsDTO, bioMetricsDTO);
+        applyRelatedPersonDetails(searchPersonDetailsDTO, patientDetailsDTO, bioMetricsDTO, bioDataDTO, resolvedType);
+        setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
+        applyPatientLandmark(patientDetailsDTO, searchPersonDetailsDTO.getPatient());
+        applyPatientOrRelatedPersonIdentifiers(searchPersonDetailsDTO, patientDetailsDTO, resolvedType);
+        if (resolvedType.equalsIgnoreCase(Constants.DISPENSE)) {
+            setLastRefillDetails(patientDetailsDTO, searchPersonDetailsDTO.getPatient());
+            return patientDetailsDTO;
+        }
+        applyClinicalObservationDetails(searchPersonDetailsDTO, patientDetailsDTO);
+        applyBpAndGlucoseDetails(searchPersonDetailsDTO, patientDetailsDTO,
+                resolvedType.equalsIgnoreCase(Constants.ASSESSMENT));
+        return patientDetailsDTO;
+    }
+
+    private void applyObservationBioMetrics(SearchPersonDetailsDTO searchPersonDetailsDTO,
+                                            BioMetricsDTO bioMetricsDTO) {
         spiceConverter.setRegularSmokerDetails(searchPersonDetailsDTO.getRegularSmokerObservation(),
                 bioMetricsDTO);
         spiceConverter.setBmiDetails(searchPersonDetailsDTO.getBmiObservation(), bioMetricsDTO);
         spiceConverter.setHeightDetails(searchPersonDetailsDTO.getHeightObservation(), bioMetricsDTO);
         spiceConverter.setWeightDetails(searchPersonDetailsDTO.getWeightObservation(), bioMetricsDTO);
+    }
 
-        if (Objects.nonNull(searchPersonDetailsDTO.getRelatedPerson())) {
-            spiceConverter.setBioDataDetails(searchPersonDetailsDTO.getRelatedPerson(),
-                    bioMetricsDTO, bioDataDTO);
-            this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
-            this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
-            if (!Constants.OFFLINE_ASSESSMENT.equals(type)) {
-                this.setNextMedicalReviewDate(patientDetailsDTO, searchPersonDetailsDTO.getRelatedPerson());
-            }
-            patientDetailsDTO.setId(searchPersonDetailsDTO.getRelatedPerson().getIdPart());
-            patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(searchPersonDetailsDTO.getRelatedPerson().getPatient().getReference()));
+    private void applyRelatedPersonDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
+                                           PatientDetailsDTO patientDetailsDTO,
+                                           BioMetricsDTO bioMetricsDTO,
+                                           BioDataDTO bioDataDTO,
+                                           String resolvedType) {
+        if (Objects.isNull(searchPersonDetailsDTO.getRelatedPerson())) {
+            return;
         }
-        setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
-        if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
-            searchPersonDetailsDTO.getPatient().getAddress().forEach(address -> {
-                if (!Objects.isNull(address.getUse()) && address.getUse().equals(Address.AddressUse.TEMP)) {
-                    patientDetailsDTO.setLandmark(address.getText());
-                }
-            });
+        RelatedPerson relatedPerson = searchPersonDetailsDTO.getRelatedPerson();
+        spiceConverter.setBioDataDetails(relatedPerson, bioMetricsDTO, bioDataDTO);
+        this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
+        this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
+        if (!Constants.OFFLINE_ASSESSMENT.equals(resolvedType)) {
+            this.setNextMedicalReviewDate(patientDetailsDTO, relatedPerson);
         }
+        patientDetailsDTO.setId(relatedPerson.getIdPart());
+        if (relatedPerson.hasPatient()
+                && Objects.nonNull(relatedPerson.getPatient().getReference())) {
+            patientDetailsDTO.setPatientId(fhirUtils.getIdFromReference(
+                    relatedPerson.getPatient().getReference()));
+        }
+    }
 
-        if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
-            searchPersonDetailsDTO.getPatient().getIdentifier()
-                    .forEach(identifier -> {
-                        if (FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL.equals(identifier.getSystem())) {
-                            patientDetailsDTO.setProgramId(identifier.getValue());
-                        } else if (FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem())) {
-                            patientDetailsDTO.setIdentityValue(identifier.getValue());
-                        } else if (FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
-                            patientDetailsDTO.setIdentityType(identifier.getValue());
-                        }
-                    });
-            patientDetailsDTO.setPatientId(searchPersonDetailsDTO.getPatient().getIdPart());
-            searchPersonDetailsDTO.getPatient().getIdentifier().stream()
-                    .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
-                            .equals(identifier.getSystem()))
-                    .map(Identifier::getValue)
-                    .findFirst()
-                    .ifPresent(patientDetailsDTO::setPatientStatus);
-            searchPersonDetailsDTO.getPatient().getIdentifier().stream()
-                    .filter(identifier -> FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL
-                            .equals(identifier.getSystem()))
-                    .map(Identifier::getValue)
-                    .findFirst()
-                    .ifPresent(patientDetailsDTO::setProgramId);
-            setEnrolledDate(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
-            setPatientOccupation(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
-            if (!Constants.OFFLINE_ASSESSMENT.equals(type)) {
-                setPatientHealthInsuranceDetails(searchPersonDetailsDTO.getPatient(), patientDetailsDTO);
+    private void applyPatientLandmark(PatientDetailsDTO patientDetailsDTO, Patient patient) {
+        if (Objects.isNull(patient)) {
+            return;
+        }
+        patient.getAddress().forEach(address -> {
+            if (!Objects.isNull(address.getUse()) && address.getUse().equals(Address.AddressUse.TEMP)) {
+                patientDetailsDTO.setLandmark(address.getText());
             }
-        } else {
+        });
+    }
+
+    private void applyPatientOrRelatedPersonIdentifiers(SearchPersonDetailsDTO searchPersonDetailsDTO,
+                                                        PatientDetailsDTO patientDetailsDTO,
+                                                        String resolvedType) {
+        if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
+            applyPatientIdentifiers(searchPersonDetailsDTO.getPatient(), patientDetailsDTO, resolvedType);
+            return;
+        }
+        if (Objects.nonNull(searchPersonDetailsDTO.getRelatedPerson())
+                && Objects.nonNull(searchPersonDetailsDTO.getRelatedPerson().getIdentifier())) {
             searchPersonDetailsDTO.getRelatedPerson().getIdentifier().stream()
                     .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
                             .equals(identifier.getSystem()))
@@ -255,37 +267,75 @@ public class SearchPersonDetailsConverter {
                     .findFirst()
                     .ifPresent(patientDetailsDTO::setPatientStatus);
         }
-        if (isDispense) {
-            setLastRefillDetails(patientDetailsDTO, searchPersonDetailsDTO.getPatient());
-            return patientDetailsDTO;
+    }
+
+    private void applyPatientIdentifiers(Patient patient, PatientDetailsDTO patientDetailsDTO,
+                                         String resolvedType) {
+        patient.getIdentifier()
+                .forEach(identifier -> {
+                    if (FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL.equals(identifier.getSystem())) {
+                        patientDetailsDTO.setProgramId(identifier.getValue());
+                    } else if (FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem())) {
+                        patientDetailsDTO.setIdentityValue(identifier.getValue());
+                    } else if (FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL.equals(identifier.getSystem())) {
+                        patientDetailsDTO.setIdentityType(identifier.getValue());
+                    }
+                });
+        patientDetailsDTO.setPatientId(patient.getIdPart());
+        patient.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL
+                        .equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .ifPresent(patientDetailsDTO::setPatientStatus);
+        patient.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL
+                        .equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .ifPresent(patientDetailsDTO::setProgramId);
+        setEnrolledDate(patient, patientDetailsDTO);
+        setPatientOccupation(patient, patientDetailsDTO);
+        if (!Constants.OFFLINE_ASSESSMENT.equals(resolvedType)) {
+            setPatientHealthInsuranceDetails(patient, patientDetailsDTO);
         }
+    }
+
+    private void applyClinicalObservationDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
+                                                 PatientDetailsDTO patientDetailsDTO) {
         this.setSuicideDetails(patientDetailsDTO, searchPersonDetailsDTO.getSuicideScreenerObservation());
         this.setSubstanceDetails(patientDetailsDTO, searchPersonDetailsDTO.getSubstanceAbuseObservation());
         this.setMentalHealthDetails(patientDetailsDTO, searchPersonDetailsDTO.getMentalHealthObservation());
         this.setRedRiskDetails(patientDetailsDTO, searchPersonDetailsDTO.getRedRiskObservation());
         this.setPregnancyDetails(patientDetailsDTO, searchPersonDetailsDTO.getPregnancyObservation());
+    }
 
+    private void applyBpAndGlucoseDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
+                                          PatientDetailsDTO patientDetailsDTO,
+                                          boolean isAssessment) {
         if (isAssessment) {
-            if (Objects.nonNull(searchPersonDetailsDTO.getBpObservation())
-                    && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBpObservation())) {
-                this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
-            } else {
-                this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
-                patientDetailsDTO.setBpLogDetails(null);
-                patientDetailsDTO.setIsHtnDiagnosis(null);
-                patientDetailsDTO.setAvgSystolic(null);
-                patientDetailsDTO.setAvgDiastolic(null);
-                patientDetailsDTO.setAvgBloodPressure(null);
-            }
+            applyAssessmentBpDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
             if (Objects.nonNull(searchPersonDetailsDTO.getBgObservation())
                     && isEffectiveDateTimeWithinLast24Hours(searchPersonDetailsDTO.getBgObservation())) {
                 this.setGlucoseLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBgObservation());
             }
-        } else {
-            this.setGlucoseLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBgObservation());
-            this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
+            return;
         }
-        return patientDetailsDTO;
+        this.setGlucoseLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBgObservation());
+        this.setBpLogDetails(patientDetailsDTO, searchPersonDetailsDTO.getBpObservation());
+    }
+
+    private void applyAssessmentBpDetails(PatientDetailsDTO patientDetailsDTO, Observation bpObservation) {
+        if (Objects.nonNull(bpObservation) && isEffectiveDateTimeWithinLast24Hours(bpObservation)) {
+            this.setBpLogDetails(patientDetailsDTO, bpObservation);
+            return;
+        }
+        this.setBpLogDetails(patientDetailsDTO, bpObservation);
+        patientDetailsDTO.setBpLogDetails(null);
+        patientDetailsDTO.setIsHtnDiagnosis(null);
+        patientDetailsDTO.setAvgSystolic(null);
+        patientDetailsDTO.setAvgDiastolic(null);
+        patientDetailsDTO.setAvgBloodPressure(null);
     }
 
     /**
@@ -501,7 +551,9 @@ public class SearchPersonDetailsConverter {
     private void setSearchPersonBioDataDetails(PatientDetailsDTO patientDetailsDTO,
                                                BioMetricsDTO bioMetricsDTO, BioDataDTO bioDataDTO) {
 
-        patientDetailsDTO.setGender(bioMetricsDTO.getGender().toLowerCase());
+        if (Objects.nonNull(bioMetricsDTO.getGender())) {
+            patientDetailsDTO.setGender(bioMetricsDTO.getGender().toLowerCase());
+        }
         patientDetailsDTO.setAge(bioMetricsDTO.getAge());
         patientDetailsDTO.setDateOfBirth(bioMetricsDTO.getDateOfBirth());
         patientDetailsDTO.setFirstName(bioDataDTO.getFirstName());
@@ -510,16 +562,17 @@ public class SearchPersonDetailsConverter {
             patientDetailsDTO.setName(bioDataDTO.getFirstName() + Constants.EMPTY_SPACE +
                     bioDataDTO.getMiddleName() + Constants.EMPTY_SPACE + bioDataDTO.getLastName());
             patientDetailsDTO.setMiddleName(bioDataDTO.getMiddleName());
-        } else {
-            patientDetailsDTO.setName(bioDataDTO.getFirstName() +
-                    Constants.EMPTY_SPACE + bioDataDTO.getLastName());
+        } else if (Objects.nonNull(bioDataDTO.getFirstName()) || Objects.nonNull(bioDataDTO.getLastName())) {
+            patientDetailsDTO.setName(Stream.of(bioDataDTO.getFirstName(), bioDataDTO.getLastName())
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining(Constants.EMPTY_SPACE)));
         }
         patientDetailsDTO.setIdentityType(bioDataDTO.getIdentityType());
         patientDetailsDTO.setIdentityValue(bioDataDTO.getIdentityValue());
-        if (Objects.nonNull(bioDataDTO.getVillage().getId())) {
+        if (Objects.nonNull(bioDataDTO.getVillage()) && Objects.nonNull(bioDataDTO.getVillage().getId())) {
             patientDetailsDTO.setVillageId(bioDataDTO.getVillage().getId().toString());
         }
-        if (Objects.nonNull(bioDataDTO.getVillage().getName())) {
+        if (Objects.nonNull(bioDataDTO.getVillage()) && Objects.nonNull(bioDataDTO.getVillage().getName())) {
             patientDetailsDTO.setVillage(bioDataDTO.getVillage().getName());
         }
         patientDetailsDTO.setPhoneNumber(bioDataDTO.getPhoneNumber());

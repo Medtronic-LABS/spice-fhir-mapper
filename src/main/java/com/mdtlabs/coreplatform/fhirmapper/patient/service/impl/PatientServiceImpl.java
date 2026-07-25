@@ -4945,7 +4945,10 @@ public class PatientServiceImpl implements PatientService {
                 addMentalHealthDetails(patientDetailsDTO, null);
             }
             patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
-            patientDetailsDTO.setProvisionalDiagnosis(getProvisionalDiagnosisDetails(searchPersonDetailsDTO.getRelatedPerson().getIdPart()));
+            if (Objects.nonNull(searchPersonDetailsDTO.getRelatedPerson())) {
+                patientDetailsDTO.setProvisionalDiagnosis(
+                        getProvisionalDiagnosisDetails(searchPersonDetailsDTO.getRelatedPerson().getIdPart()));
+            }
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
         }
@@ -5066,12 +5069,10 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(confirmDiagnosisDTO) || (Objects.nonNull(confirmDiagnosisDTO)
                 && (Objects.isNull(confirmDiagnosisDTO.getMentalHealthLevels())
                 || confirmDiagnosisDTO.getMentalHealthLevels().isEmpty()))) {
-            if ((!Objects.isNull(patientDetailsDTO.getPhq4FirstScore())
-                    && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4FirstScore()))) {
+            if (isPhqScoreAtOrAbove(patientDetailsDTO.getPhq4FirstScore(), Constants.TWO)) {
                 mentalLevels.add(Constants.GAD7);
             }
-            if ((!Objects.isNull(patientDetailsDTO.getPhq4SecondScore())
-                    && Constants.TWO <= (int) Double.parseDouble(patientDetailsDTO.getPhq4SecondScore()))) {
+            if (isPhqScoreAtOrAbove(patientDetailsDTO.getPhq4SecondScore(), Constants.TWO)) {
                 mentalLevels.add(Constants.PHQ9);
             }
         }
@@ -5084,6 +5085,18 @@ public class PatientServiceImpl implements PatientService {
         }
         patientDetailsDTO.setMentalHealthLevels(mentalLevels);
         return confirmDiagnosisDTO;
+    }
+
+    private boolean isPhqScoreAtOrAbove(String score, int threshold) {
+        if (Objects.isNull(score) || score.isBlank()) {
+            return false;
+        }
+        try {
+            return threshold <= (int) Double.parseDouble(score.trim());
+        } catch (NumberFormatException exception) {
+            Logger.logError("Invalid PHQ score value: " + score, exception);
+            return false;
+        }
     }
 
     /**
@@ -8371,7 +8384,7 @@ public class PatientServiceImpl implements PatientService {
             return Constants.RISK_STATUS_LOW;
         }
         if (isNormalBpGlucoseRisk(hasBpPair, avgSystolic, avgDiastolic, hasGlucose, glucoseValue,
-                normalizedGlucoseType, hasHba1c, hba1c)) {
+                normalizedGlucoseType, hba1c)) {
             return Constants.RISK_STATUS_NORMAL;
         }
         return Constants.RISK_STATUS_OTHER;
@@ -8397,13 +8410,12 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private boolean isNormalBpGlucoseRisk(boolean hasBpPair, Double avgSystolic, Double avgDiastolic,
-            boolean hasGlucose, Double glucoseValue, String normalizedGlucoseType, boolean hasHba1c,
-            Double hba1c) {
+            boolean hasGlucose, Double glucoseValue, String normalizedGlucoseType, Double hba1c) {
         boolean normalBp = !hasBpPair || (avgSystolic < 140 && avgDiastolic < 90);
         boolean normalGlucose = !hasGlucose || (
                 (Constants.FBS.equals(normalizedGlucoseType) && glucoseValue < 7.0)
                         || (Constants.RBS.equals(normalizedGlucoseType) && glucoseValue < 11.1));
-        boolean normalHba1c = !hasHba1c || hba1c < 6.5;
+        boolean normalHba1c = Objects.isNull(hba1c) || hba1c < 6.5;
         return normalBp && normalGlucose && normalHba1c;
     }
 

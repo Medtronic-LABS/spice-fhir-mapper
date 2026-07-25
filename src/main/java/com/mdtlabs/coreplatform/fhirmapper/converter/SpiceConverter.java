@@ -58,7 +58,7 @@ public class SpiceConverter {
     public void setHeightDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
         if (Objects.nonNull(observation)) {
             Quantity quantity = observation.getValueQuantity();
-            if (Objects.nonNull(quantity)) {
+            if (Objects.nonNull(quantity) && Objects.nonNull(quantity.getValue())) {
                 bioMetricsDTO.setHeight(quantity.getValue().doubleValue());
             }
         }
@@ -76,7 +76,7 @@ public class SpiceConverter {
     public void setWeightDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
         if (Objects.nonNull(observation)) {
             Quantity quantity = observation.getValueQuantity();
-            if (Objects.nonNull(quantity)) {
+            if (Objects.nonNull(quantity) && Objects.nonNull(quantity.getValue())) {
                 bioMetricsDTO.setWeight(quantity.getValue().doubleValue());
             }
         }
@@ -94,12 +94,14 @@ public class SpiceConverter {
     public void setBmiDetails(Observation observation, BioMetricsDTO bioMetricsDTO) {
         if (Objects.nonNull(observation)) {
             Quantity quantity = observation.getValueQuantity();
-            if (Objects.nonNull(quantity)) {
+            if (Objects.nonNull(quantity) && Objects.nonNull(quantity.getValue())) {
                 bioMetricsDTO.setBmi(quantity.getValue().doubleValue());
             }
             if (!observation.getComponent().isEmpty()
-                    && observation.getComponent().get(Constants.ZERO).getCode()
-                    .getText().equals(MetaCodeConstants.BMI_CATEGORY_KEY)) {
+                    && Objects.nonNull(observation.getComponent().get(Constants.ZERO).getCode())
+                    && MetaCodeConstants.BMI_CATEGORY_KEY.equals(
+                            observation.getComponent().get(Constants.ZERO).getCode().getText())
+                    && Objects.nonNull(observation.getComponent().get(Constants.ZERO).getValue())) {
                 bioMetricsDTO.setBmiCategory(observation
                         .getComponent().get(Constants.ZERO).getValue().toString());
             }
@@ -135,7 +137,13 @@ public class SpiceConverter {
     public void setSuicideScreenerDetails(Observation observation, Map<String, String> suicideDetails) {
         if (!observation.getComponent().isEmpty()) {
             for (Observation.ObservationComponentComponent component: observation.getComponent()) {
-                    suicideDetails.put(component.getCode().getText(), component.getValueCodeableConcept().getText().toLowerCase());
+                if (Objects.isNull(component.getCode()) || Objects.isNull(component.getCode().getText())
+                        || !component.hasValueCodeableConcept()
+                        || Objects.isNull(component.getValueCodeableConcept().getText())) {
+                    continue;
+                }
+                suicideDetails.put(component.getCode().getText(),
+                        component.getValueCodeableConcept().getText().toLowerCase());
             }
         }
     }
@@ -441,27 +449,28 @@ public class SpiceConverter {
     public void setBioDataDetails(RelatedPerson relatedPerson,
                                   BioMetricsDTO bioMetricsDTO,
                                   BioDataDTO bioDataDTO) {
-        bioMetricsDTO.setGender(getSpiceGender(relatedPerson.getGender()).toLowerCase());
-        bioDataDTO.setFirstName(relatedPerson.getName().getFirst().getGiven().getFirst().getValue());
-        bioDataDTO.setLastName(relatedPerson.getName().getFirst().getGiven().getLast().getValue());
-
-        if (Constants.TWO < relatedPerson.getName().getFirst().getGiven().size()) {
-            bioDataDTO.setMiddleName(relatedPerson.getName().getFirst()
-                    .getGiven().get(Constants.ONE).getValue());
+        String gender = getSpiceGender(relatedPerson.getGender());
+        if (Objects.nonNull(gender)) {
+            bioMetricsDTO.setGender(gender.toLowerCase());
         }
-        relatedPerson.getTelecom().stream()
-                .filter(contactPoint -> ContactPoint.ContactPointSystem.PHONE.getDisplay()
-                        .equals(contactPoint.getSystem().getDisplay()))
-                .map(ContactPoint::getValue)
-                .findFirst()
-                .ifPresent(bioDataDTO::setPhoneNumber);
-        Optional<ContactPoint.ContactPointUse> phoneNumberCategory = relatedPerson.getTelecom().stream()
-                .filter(contactPoint -> ContactPoint.ContactPointSystem.PHONE.getDisplay()
-                        .equals(contactPoint.getSystem().getDisplay()))
-                .map(ContactPoint::getUse).filter(Objects::nonNull).findFirst();
-        if (phoneNumberCategory.isPresent()) {
-            bioDataDTO.setPhoneNumberCategory(
-                    this.getSpicePhoneNumberCategory(phoneNumberCategory.get()));
+        applyRelatedPersonName(relatedPerson, bioDataDTO);
+        if (Objects.nonNull(relatedPerson.getTelecom())) {
+            relatedPerson.getTelecom().stream()
+                    .filter(contactPoint -> Objects.nonNull(contactPoint.getSystem())
+                            && ContactPoint.ContactPointSystem.PHONE.getDisplay()
+                            .equals(contactPoint.getSystem().getDisplay()))
+                    .map(ContactPoint::getValue)
+                    .findFirst()
+                    .ifPresent(bioDataDTO::setPhoneNumber);
+            Optional<ContactPoint.ContactPointUse> phoneNumberCategory = relatedPerson.getTelecom().stream()
+                    .filter(contactPoint -> Objects.nonNull(contactPoint.getSystem())
+                            && ContactPoint.ContactPointSystem.PHONE.getDisplay()
+                            .equals(contactPoint.getSystem().getDisplay()))
+                    .map(ContactPoint::getUse).filter(Objects::nonNull).findFirst();
+            if (phoneNumberCategory.isPresent()) {
+                bioDataDTO.setPhoneNumberCategory(
+                        this.getSpicePhoneNumberCategory(phoneNumberCategory.get()));
+            }
         }
         bioDataDTO.setIdentityType(FhirConstants.NATIONAL_ID);
         BioDataDTO.DataDTO village = new BioDataDTO.DataDTO();
@@ -469,19 +478,77 @@ public class SpiceConverter {
                 !relatedPerson.getAddress().isEmpty()) {
             village.setName(relatedPerson.getAddress().getFirst().getText());
         }
-        relatedPerson.getIdentifier().stream()
-                .filter(identifier -> FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem()))
-                .map(Identifier::getValue)
-                .findFirst()
-                .ifPresent(bioDataDTO::setIdentityValue);
-        relatedPerson.getIdentifier().stream()
-                .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
-                .map(Identifier::getValue)
-                .map(Long::parseLong)
-                .findFirst()
-                .ifPresent(village::setId);
+        if (Objects.nonNull(relatedPerson.getIdentifier())) {
+            relatedPerson.getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem()))
+                    .map(Identifier::getValue)
+                    .findFirst()
+                    .ifPresent(bioDataDTO::setIdentityValue);
+            relatedPerson.getIdentifier().stream()
+                    .filter(identifier -> FhirIdentifierConstants.VILLAGE_SYSTEM_URL.equals(identifier.getSystem()))
+                    .map(Identifier::getValue)
+                    .filter(Objects::nonNull)
+                    .filter(value -> !value.isBlank())
+                    .map(value -> {
+                        try {
+                            return Long.parseLong(value);
+                        } catch (NumberFormatException exception) {
+                            Logger.logError("Failed to parse village id: " + value, exception);
+                            return null;
+                        }
+                    })
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .ifPresent(village::setId);
+        }
         bioDataDTO.setVillage(village);
         bioMetricsDTO.setDateOfBirth(relatedPerson.getBirthDate());
+    }
+
+    private void applyRelatedPersonName(RelatedPerson relatedPerson, BioDataDTO bioDataDTO) {
+        if (Objects.isNull(relatedPerson.getName()) || relatedPerson.getName().isEmpty()
+                || Objects.isNull(relatedPerson.getName().getFirst())) {
+            return;
+        }
+        List<StringType> givenNames = relatedPerson.getName().getFirst().getGiven();
+        if (Objects.nonNull(givenNames) && !givenNames.isEmpty()) {
+            applyGivenNames(givenNames, relatedPerson.getName().getFirst().getFamily(), bioDataDTO);
+            return;
+        }
+        applyNameFromTextOrFamily(relatedPerson.getName().getFirst().getText(),
+                relatedPerson.getName().getFirst().getFamily(), bioDataDTO);
+    }
+
+    private void applyGivenNames(List<StringType> givenNames, String familyName, BioDataDTO bioDataDTO) {
+        if (Objects.nonNull(givenNames.getFirst()) && Objects.nonNull(givenNames.getFirst().getValue())) {
+            bioDataDTO.setFirstName(givenNames.getFirst().getValue());
+        }
+        if (givenNames.size() > Constants.ONE
+                && Objects.nonNull(givenNames.getLast())
+                && Objects.nonNull(givenNames.getLast().getValue())) {
+            bioDataDTO.setLastName(givenNames.getLast().getValue());
+        } else if (Objects.nonNull(familyName)) {
+            bioDataDTO.setLastName(familyName);
+        }
+        if (Constants.TWO < givenNames.size()
+                && Objects.nonNull(givenNames.get(Constants.ONE))
+                && Objects.nonNull(givenNames.get(Constants.ONE).getValue())) {
+            bioDataDTO.setMiddleName(givenNames.get(Constants.ONE).getValue());
+        }
+    }
+
+    private void applyNameFromTextOrFamily(String fullName, String familyName, BioDataDTO bioDataDTO) {
+        if (Objects.isNull(fullName) || fullName.isBlank()) {
+            if (Objects.nonNull(familyName)) {
+                bioDataDTO.setLastName(familyName);
+            }
+            return;
+        }
+        String[] nameParts = fullName.trim().split(Constants.EMPTY_SPACE, Constants.TWO);
+        bioDataDTO.setFirstName(nameParts[Constants.ZERO]);
+        if (nameParts.length > Constants.ONE) {
+            bioDataDTO.setLastName(nameParts[Constants.ONE]);
+        }
     }
 
     /**
@@ -569,6 +636,9 @@ public class SpiceConverter {
      *
      */
     private String getSpiceGender(Enumerations.AdministrativeGender gender) {
+        if (Objects.isNull(gender)) {
+            return null;
+        }
         switch (gender) {
             case Enumerations.AdministrativeGender.MALE -> {
                 return Constants.MALE;

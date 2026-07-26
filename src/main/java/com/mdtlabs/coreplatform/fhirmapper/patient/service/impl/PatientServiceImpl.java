@@ -56,6 +56,7 @@ import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Immunization;
 import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
@@ -6275,7 +6276,107 @@ public class PatientServiceImpl implements PatientService {
                 ncdPatientStatusByEncounterId);
         enrichAssessmentHistoryFacilities(result, facilityIdByEncounterId);
         enrichAssessmentHistoryNextFollowUpDates(result);
+        enrichChildImmunizationHistory(result);
         return result;
+    }
+
+    /**
+     * Fills {@code immunization} on CHILD_IMMUNIZATION items by reading the Immunization FHIR
+     * resources tied to each encounter directly (vaccine name, given/missed status, date given,
+     * missed reason) — full fidelity, no JSON blob, kept separate from the generic
+     * {@code observations} map so it can't affect any other assessment type.
+     */
+    private void enrichChildImmunizationHistory(List<AssessmentHistoryItemDTO> items) {
+        List<AssessmentHistoryItemDTO> childImmunizationItems = items.stream()
+                .filter(item -> Constants.CHILD_IMMUNIZATION.equals(item.getServiceProvided()))
+                .filter(item -> StringUtils.isNotBlank(item.getEncounterId()))
+                .toList();
+        if (childImmunizationItems.isEmpty()) {
+            return;
+        }
+        Set<String> encounterIds = childImmunizationItems.stream()
+                .map(AssessmentHistoryItemDTO::getEncounterId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, List<Immunization>> immunizationsByEncounter = fetchImmunizationsGroupedByEncounterId(encounterIds);
+        for (AssessmentHistoryItemDTO item : childImmunizationItems) {
+            List<Immunization> immunizations = immunizationsByEncounter.getOrDefault(item.getEncounterId(), List.of());
+            item.setImmunization(immunizations.stream().map(this::mapImmunizationToChildVaccinationDTO).toList());
+        }
+    }
+
+    private Map<String, List<Immunization>> fetchImmunizationsGroupedByEncounterId(Collection<String> encounterIdParts) {
+        Map<String, List<Immunization>> result = new HashMap<>();
+        if (encounterIdParts == null || encounterIdParts.isEmpty()) {
+            return result;
+        }
+        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
+        for (String encounterId : encounterIdParts) {
+            if (StringUtils.isBlank(encounterId)) {
+                continue;
+            }
+            batch.add(encounterId);
+            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+                mergeImmunizationsFromChunk(batch, result);
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            mergeImmunizationsFromChunk(batch, result);
+        }
+        return result;
+    }
+
+    private void mergeImmunizationsFromChunk(List<String> chunk, Map<String, List<Immunization>> result) {
+        String encounterRefs = buildEncounterRefs(chunk);
+        String url = String.format(Constants.GET_IMMUNIZATION_BY_ENCOUNTER_REFS, encounterRefs);
+        mergeImmunizationsFromBundle(restApiUtil.getBatchRequest(url), result);
+    }
+
+    private void mergeImmunizationsFromBundle(Bundle immunizationBundle, Map<String, List<Immunization>> result) {
+        if (immunizationBundle == null || immunizationBundle.getEntry() == null) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : immunizationBundle.getEntry()) {
+            if (entry.getResource() instanceof Immunization immunization
+                    && immunization.hasEncounter() && immunization.getEncounter().hasReference()) {
+                String encId = fhirUtils.getIdFromReference(immunization.getEncounter().getReference());
+                if (StringUtils.isNotBlank(encId)) {
+                    result.computeIfAbsent(encId, k -> new ArrayList<>()).add(immunization);
+                }
+            }
+        }
+    }
+
+    private ChildVaccinationDTO mapImmunizationToChildVaccinationDTO(Immunization immunization) {
+        ChildVaccinationDTO dto = new ChildVaccinationDTO();
+        if (immunization.hasVaccineCode() && immunization.getVaccineCode().hasCoding()) {
+            dto.setVaccineName(immunization.getVaccineCode().getCodingFirstRep().getCode());
+        }
+        dto.setStatus(mapImmunizationStatusToChildVaccinationStatus(immunization.getStatus()));
+        if (immunization.hasOccurrenceDateTimeType()) {
+            dto.setVaccinatedDate(immunization.getOccurrenceDateTimeType().getValue());
+        }
+        if (immunization.hasStatusReason() && immunization.getStatusReason().hasCoding()) {
+            dto.setReason(immunization.getStatusReason().getCodingFirstRep().getCode());
+        }
+        return dto;
+    }
+
+    /**
+     * Mirrors ImmunisationServiceImpl's private status mapping — duplicated (not shared) because
+     * ImmunisationServiceImpl already depends on PatientService, so injecting ImmunisationService
+     * here would create a circular dependency.
+     */
+    private String mapImmunizationStatusToChildVaccinationStatus(Immunization.ImmunizationStatus status) {
+        if (Objects.isNull(status)) {
+            return null;
+        }
+        return switch (status) {
+            case COMPLETED -> Constants.VACCINATED;
+            case ENTEREDINERROR -> Constants.MISSED;
+            case NOTDONE -> Constants.UPCOMING;
+            default -> null;
+        };
     }
 
     /**

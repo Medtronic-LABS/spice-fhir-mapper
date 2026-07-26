@@ -79,6 +79,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
     public static final String PWPROFILE = "PWPROFILE";
     public static final String PREGNANCYOUTCOME = "PREGNANCYOUTCOME";
+    public static final String CHILD_IMMUNIZATION = "CHILD_IMMUNIZATION";
     public static final String ICCM_UNDER_2M = "UNDER_TWO_MONTHS";
     public static final String ICCM_ABOVE_2M_5Y = "UNDER_FIVE_YEARS";
     //Medical Review
@@ -964,6 +965,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * Comma-separated Encounter/{id} values (OR). Used to batch-fetch observations for many encounters in one request.
      */
     public static final String GET_OBSERVATION_BY_ENCOUNTER_REFS = "Observation?encounter=%s&_count=9999";
+    /**
+     * Comma-separated Encounter/{id} values (OR). Used to batch-fetch Immunization resources for
+     * many encounters in one request (assessment-history CHILD_IMMUNIZATION detail enrichment).
+     */
+    public static final String GET_IMMUNIZATION_BY_ENCOUNTER_REFS = "Immunization?encounter=%s&_count=9999";
     /**
      * Comma-separated identifier tokens (OR) plus comma-separated Encounter/{id} refs.
      * Used to fetch only referral-facility-related observations instead of all encounter observations.

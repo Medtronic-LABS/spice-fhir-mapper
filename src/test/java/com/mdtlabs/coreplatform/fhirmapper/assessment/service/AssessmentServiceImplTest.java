@@ -90,6 +90,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ChildImmunizationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ChildVaccinationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareSectionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
@@ -102,6 +104,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.immunisation.service.ImmunisationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
@@ -175,6 +178,9 @@ public class AssessmentServiceImplTest {
 
     @Mock
     private NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
+
+    @Mock
+    private ImmunisationService immunisationService;
 
     @Test
     void createNcdAssessmentException() {
@@ -1504,6 +1510,93 @@ public class AssessmentServiceImplTest {
         Map<String, Object> appliedGeneralInfo = generalInfoCaptor.getValue();
         Assertions.assertEquals("2026-05-03T00:00:00+00:00", appliedGeneralInfo.get("camp_date"));
         Assertions.assertEquals("Standalone", appliedGeneralInfo.get("camp_type"));
+    }
+
+    @Test
+    void createAssessmentWithChildImmunization_MixedVaccinations_ReferralCreated() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CHILD_IMMUNIZATION);
+        assessmentDTO.setPatientStatus(Constants.REFERRED);
+
+        ChildVaccinationDTO vaccinated = new ChildVaccinationDTO();
+        vaccinated.setVaccineName("BCG");
+        vaccinated.setStatus(Constants.VACCINATED);
+        vaccinated.setVaccinatedDate(new Date());
+
+        ChildVaccinationDTO missed = new ChildVaccinationDTO();
+        missed.setVaccineName("OPV-1");
+        missed.setStatus(Constants.MISSED);
+        missed.setReason("Child was sick on scheduled date");
+
+        ChildImmunizationDTO childImmunizationDTO = new ChildImmunizationDTO();
+        childImmunizationDTO.setVaccinations(List.of(vaccinated, missed));
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setChildImmunization(childImmunizationDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+        when(patientService.createReferralTicket(any(), any(), anyBoolean(), anyBoolean(), any()))
+                .thenReturn(new com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO());
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        ArgumentCaptor<ChildVaccinationDTO> vaccinationCaptor = ArgumentCaptor.forClass(ChildVaccinationDTO.class);
+        verify(immunisationService, times(2)).addImmunizationEntry(any(), any(), any(), any(),
+                vaccinationCaptor.capture(), any(List.class), any(List.class));
+        List<String> capturedNames = vaccinationCaptor.getAllValues().stream()
+                .map(ChildVaccinationDTO::getVaccineName).toList();
+        Assertions.assertTrue(capturedNames.containsAll(List.of("BCG", "OPV-1")));
+        verify(immunisationService, times(1)).addImmunizationSummaryObservation(any(), any(), any(), any(),
+                any(List.class), any(List.class));
+        verify(patientService, times(1)).createReferralTicket(any(), any(), anyBoolean(), anyBoolean(), any());
+    }
+
+    @Test
+    void createAssessmentWithChildImmunization_EmptyVaccinationList_NoImmunizationResourcesCreated() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CHILD_IMMUNIZATION);
+
+        ChildImmunizationDTO childImmunizationDTO = new ChildImmunizationDTO();
+        childImmunizationDTO.setVaccinations(Collections.emptyList());
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setChildImmunization(childImmunizationDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(immunisationService, never()).addImmunizationEntry(any(), any(), any(), any(), any(), any(List.class), any(List.class));
+        verify(immunisationService, never()).addImmunizationSummaryObservation(any(), any(), any(), any(), any(List.class), any(List.class));
+    }
+
+    @Test
+    void createAssessmentWithChildImmunization_NotReferred_NoReferralTicketCreated() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.CHILD_IMMUNIZATION);
+        assessmentDTO.setPatientStatus(Constants.RECOVERED);
+
+        ChildVaccinationDTO vaccinated = new ChildVaccinationDTO();
+        vaccinated.setVaccineName("BCG");
+        vaccinated.setStatus(Constants.VACCINATED);
+        vaccinated.setVaccinatedDate(new Date());
+
+        ChildImmunizationDTO childImmunizationDTO = new ChildImmunizationDTO();
+        childImmunizationDTO.setVaccinations(List.of(vaccinated));
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setChildImmunization(childImmunizationDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(immunisationService, times(1)).addImmunizationEntry(any(), any(), any(), any(), any(), any(List.class), any(List.class));
+        verify(immunisationService, times(1)).addImmunizationSummaryObservation(any(), any(), any(), any(), any(List.class), any(List.class));
+        verify(patientService, never()).createReferralTicket(any(), any(), anyBoolean(), anyBoolean(), any());
     }
 
     @Test

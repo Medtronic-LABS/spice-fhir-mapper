@@ -31,6 +31,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptable
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ChildVaccinationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ImmunisationDTO;
@@ -170,38 +171,91 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      */
     private Immunization mapImmunization(ImmunisationDTO immunisationDTO, String encounterId, String patientId,
                                          List<String> vaccinatedDose, List<String> missedDose, String missedReason) {
-        Immunization immunization = new Immunization();
-
-        if (Objects.nonNull(immunisationDTO)) {
-            immunization.setStatus(mapStatus(immunisationDTO.getStatus()));
-            immunization.setEncounter(new Reference(encounterId));
-            immunization.setPatient(new Reference(patientId));
-
-            if (immunisationDTO.getStatus().equals(Constants.VACCINATED)) {
-                vaccinatedDose.add(immunisationDTO.getVaccineName());
-            } else if (immunisationDTO.getStatus().equals(Constants.MISSED)) {
-                missedDose.add(immunisationDTO.getVaccineName());
-                if (StringUtil.isNotBlank(missedReason)) {
-                    createStatusReason(missedReason, immunization);
-                }
-            }
-
-            if (Objects.nonNull(immunisationDTO.getVaccinatedDate())) {
-                immunization.setOccurrence(new DateTimeType(immunisationDTO.getVaccinatedDate()));
-            }
-            CodeableConcept vaccineCode = new CodeableConcept()
-                    .addCoding(new Coding()
-                            .setSystem(FhirIdentifierConstants.IMMUNIZATION).setCode(immunisationDTO.getVaccineName()));
-            immunization.setVaccineCode(vaccineCode);
-            //Extension to save additional Info.
-            immunization.addExtension().setUrl(FhirIdentifierConstants.EXTENSION_AGE_GROUP_TYPE)
-                    .setValue(new StringType(immunisationDTO.getType()));
-            immunization.addExtension().setUrl(FhirIdentifierConstants.EXTENSION_AGE_GROUP_VALUE)
-                    .setValue(new IntegerType(immunisationDTO.getValue()));
-            immunization.addExtension().setUrl(FhirIdentifierConstants.EXTENSION_SCHEDULED_DATE)
-                    .setValue(new DateTimeType(immunisationDTO.getScheduledDate()));
+        if (Objects.isNull(immunisationDTO)) {
+            return new Immunization();
         }
+        ChildVaccinationDTO vaccination = new ChildVaccinationDTO();
+        vaccination.setVaccineName(immunisationDTO.getVaccineName());
+        vaccination.setStatus(immunisationDTO.getStatus());
+        vaccination.setVaccinatedDate(immunisationDTO.getVaccinatedDate());
+        vaccination.setReason(missedReason);
+        Immunization immunization = buildCoreImmunization(vaccination, encounterId, patientId, vaccinatedDose, missedDose);
+        //Extension to save additional Info.
+        immunization.addExtension().setUrl(FhirIdentifierConstants.EXTENSION_AGE_GROUP_TYPE)
+                .setValue(new StringType(immunisationDTO.getType()));
+        immunization.addExtension().setUrl(FhirIdentifierConstants.EXTENSION_AGE_GROUP_VALUE)
+                .setValue(new IntegerType(immunisationDTO.getValue()));
+        immunization.addExtension().setUrl(FhirIdentifierConstants.EXTENSION_SCHEDULED_DATE)
+                .setValue(new DateTimeType(immunisationDTO.getScheduledDate()));
         return immunization;
+    }
+
+    /**
+     * <p>
+     *     Method used to build the core Immunization resource fields shared by both the EPI-schedule
+     *     create path and any other caller building a plain historical vaccination record (no
+     *     age-group/scheduled-date extensions).
+     * </p>
+     *
+     * @param vaccination    - Vaccine name/status/date/reason for this dose
+     * @param encounterId    - Encounter ID
+     * @param patientId      - Patient ID
+     * @param vaccinatedDose - Accumulator list of vaccinated vaccine names
+     * @param missedDose     - Accumulator list of missed vaccine names
+     * @return               - Returns the built Immunization resource.
+     */
+    private Immunization buildCoreImmunization(ChildVaccinationDTO vaccination, String encounterId, String patientId,
+                                               List<String> vaccinatedDose, List<String> missedDose) {
+        String vaccineName = vaccination.getVaccineName();
+        String status = vaccination.getStatus();
+        Immunization immunization = new Immunization();
+        immunization.setStatus(mapStatus(status));
+        immunization.setEncounter(new Reference(encounterId));
+        immunization.setPatient(new Reference(patientId));
+
+        if (Constants.VACCINATED.equals(status)) {
+            vaccinatedDose.add(vaccineName);
+        } else if (Constants.MISSED.equals(status)) {
+            missedDose.add(vaccineName);
+            if (StringUtil.isNotBlank(vaccination.getReason())) {
+                createStatusReason(vaccination.getReason(), immunization);
+            }
+        }
+
+        if (Objects.nonNull(vaccination.getVaccinatedDate())) {
+            immunization.setOccurrence(new DateTimeType(vaccination.getVaccinatedDate()));
+        }
+        CodeableConcept vaccineCode = new CodeableConcept()
+                .addCoding(new Coding().setSystem(FhirIdentifierConstants.IMMUNIZATION).setCode(vaccineName));
+        immunization.setVaccineCode(vaccineCode);
+        return immunization;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void addImmunizationEntry(Bundle bundle, ProvenanceDTO provenanceDTO, String encounterId, String patientId,
+                                     ChildVaccinationDTO vaccination, List<String> vaccinatedDose,
+                                     List<String> missedDose) {
+        Immunization immunization = buildCoreImmunization(vaccination, encounterId, patientId, vaccinatedDose,
+                missedDose);
+        String uuid = fhirUtils.getUniqueId();
+        String id = StringUtil.concatString(Constants.FHIR_RESOURCE_IMMUNIZATION,
+                Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
+        fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
+                Bundle.HTTPVerb.POST, immunization, bundle, provenanceDTO);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void addImmunizationSummaryObservation(Bundle bundle, String encounterId, String patientId,
+                                                  EncounterDetailsDTO encounterDetailsDTO,
+                                                  List<String> vaccinatedDose, List<String> missedDose) {
+        createSummaryObservation(bundle, encounterId, patientId, encounterDetailsDTO, null, vaccinatedDose,
+                missedDose, null);
     }
 
     /**

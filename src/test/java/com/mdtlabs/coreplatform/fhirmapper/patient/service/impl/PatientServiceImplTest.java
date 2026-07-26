@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Coverage;
 import org.hl7.fhir.r4.model.DateTimeType;
@@ -24,6 +25,7 @@ import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Immunization;
 import org.hl7.fhir.r4.model.IntegerType;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Address;
@@ -87,6 +89,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ChildVaccinationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BpLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
@@ -3407,6 +3410,74 @@ class PatientServiceImplTest {
         Assertions.assertEquals(MetaCodeConstants.FBS, observations.get(Constants.BG_TYPE));
         Assertions.assertEquals("155", observations.get(Constants.HEIGHT));
         Assertions.assertEquals("76", observations.get(Constants.WEIGHT));
+        verify(restApiUtil, times(2)).getBatchRequest(anyString());
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesImmunizationForChildImmunizationEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500712");
+        request.setSkip(0);
+        request.setLimit(10);
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/823151");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.CHILD_IMMUNIZATION);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500712"));
+        encounter.addParticipant().setIndividual(new Reference("Practitioner/496426"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Date vaccinatedDate = new Date();
+        Immunization vaccinated = new Immunization();
+        vaccinated.setId("Immunization/1");
+        vaccinated.setStatus(Immunization.ImmunizationStatus.COMPLETED);
+        vaccinated.setVaccineCode(new CodeableConcept().addCoding(new Coding().setCode("BCG")));
+        vaccinated.setOccurrence(new DateTimeType(vaccinatedDate));
+        vaccinated.setEncounter(new Reference("Encounter/823151"));
+
+        Immunization missed = new Immunization();
+        missed.setId("Immunization/2");
+        missed.setStatus(Immunization.ImmunizationStatus.ENTEREDINERROR);
+        missed.setVaccineCode(new CodeableConcept().addCoding(new Coding().setCode("OPV-1")));
+        missed.setStatusReason(new CodeableConcept().addCoding(new Coding().setCode("Child was sick")));
+        missed.setEncounter(new Reference("Encounter/823151"));
+
+        Bundle immunizationBundle = new Bundle();
+        immunizationBundle.addEntry().setResource(vaccinated);
+        immunizationBundle.addEntry().setResource(missed);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Immunization?encounter="))))
+                .thenReturn(immunizationBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500712")).thenReturn("500712");
+        when(fhirUtils.getIdFromReference("Practitioner/496426")).thenReturn("496426");
+        when(fhirUtils.getIdFromReference(argThat(ref -> ref != null && ref.contains("Encounter/823151"))))
+                .thenReturn("823151");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        AssessmentHistoryItemDTO item = result.get(0);
+        Assertions.assertNull(item.getObservations());
+        Assertions.assertNotNull(item.getImmunization());
+        Assertions.assertEquals(2, item.getImmunization().size());
+
+        ChildVaccinationDTO vaccinatedEntry = item.getImmunization().stream()
+                .filter(v -> "BCG".equals(v.getVaccineName())).findFirst().orElseThrow();
+        Assertions.assertEquals(Constants.VACCINATED, vaccinatedEntry.getStatus());
+        Assertions.assertEquals(vaccinatedDate, vaccinatedEntry.getVaccinatedDate());
+        Assertions.assertNull(vaccinatedEntry.getReason());
+
+        ChildVaccinationDTO missedEntry = item.getImmunization().stream()
+                .filter(v -> "OPV-1".equals(v.getVaccineName())).findFirst().orElseThrow();
+        Assertions.assertEquals(Constants.MISSED, missedEntry.getStatus());
+        Assertions.assertNull(missedEntry.getVaccinatedDate());
+        Assertions.assertEquals("Child was sick", missedEntry.getReason());
+
         verify(restApiUtil, times(2)).getBatchRequest(anyString());
     }
 

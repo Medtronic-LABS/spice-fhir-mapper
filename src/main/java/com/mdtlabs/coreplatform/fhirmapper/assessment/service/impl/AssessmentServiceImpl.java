@@ -118,6 +118,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareSectionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CataractDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ChildImmunizationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ChildVaccinationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.immunisation.service.ImmunisationService;
 
 /**
  * <p>
@@ -168,6 +171,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final SpiceServiceApiInterface spiceServiceApiInterface;
     private final TbMedicalReviewService tbMedicalReviewService;
     private final NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
+    private final ImmunisationService immunisationService;
 
     public AssessmentServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, RestApiUtil restApiUtil, MentalHealthService mentalHealthService, PatientService patientService, HouseholdService householdService, BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                  EncounterConverter encounterConverter,
@@ -178,7 +182,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                                  PatientTreatmentPlanService patientTreatmentPlanService,
                                  SpiceServiceApiInterface spiceServiceApiInterface, SpiceConverter spiceConverter,
                                  MedicalReviewPregnancyANCService medicalReviewANCService, TbMedicalReviewService tbMedicalReviewService,
-                                 NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver) {
+                                 NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver,
+                                 ImmunisationService immunisationService) {
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -201,6 +206,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         this.medicalReviewANCService = medicalReviewANCService;
         this.tbMedicalReviewService = tbMedicalReviewService;
         this.ncdMedicalReviewEncounterResolver = ncdMedicalReviewEncounterResolver;
+        this.immunisationService = immunisationService;
     }
 
 
@@ -1347,7 +1353,38 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createReferralTicket(assessmentDTO, bundle);
                 }
                 break;
+            case Constants.CHILD_IMMUNIZATION:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getChildImmunization())) {
+                    createChildImmunizationAssessment(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.CHILD_IMMUNIZATION);
+                    createReferralTicket(assessmentDTO, bundle);
+                }
+                break;
         }
+    }
+
+    /**
+     * Creates one Immunization resource per historical vaccination entry on the shared assessment
+     * Encounter, plus a summary Observation with the vaccinated/missed vaccine name lists.
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        Bundle Object
+     */
+    private void createChildImmunizationAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
+        ChildImmunizationDTO childImmunization = assessmentDTO.getAssessmentDetails().getChildImmunization();
+        if (Objects.isNull(childImmunization.getVaccinations()) || childImmunization.getVaccinations().isEmpty()) {
+            return;
+        }
+        EncounterDetailsDTO encounter = assessmentDTO.getEncounter();
+        List<String> vaccinatedDose = new ArrayList<>();
+        List<String> missedDose = new ArrayList<>();
+        for (ChildVaccinationDTO vaccination : childImmunization.getVaccinations()) {
+            immunisationService.addImmunizationEntry(bundle, encounter.getProvenance(), encounter.getId(),
+                    encounter.getPatientReference(), vaccination, vaccinatedDose, missedDose);
+        }
+        immunisationService.addImmunizationSummaryObservation(bundle, encounter.getId(),
+                encounter.getPatientReference(), encounter, vaccinatedDose, missedDose);
     }
 
     /**

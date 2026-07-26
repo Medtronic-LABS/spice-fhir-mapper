@@ -663,6 +663,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OVERDUE = "OVERDUE";
     public static final String MISSED_VISIT = "MISSED_VISIT";
     public static final String LTF = "LTF";
+    public static final String FOLLOWUP_DAILY = "daily";
+    public static final String FOLLOWUP_WEEKLY = "weekly";
+    public static final String FOLLOWUP_MONTHLY = "monthly";
+    public static final String FOLLOWUP_CUSTOM = "custom";
     public static final int TEN = 10;
     public static final int NINE_NINE_NINE_NINE = 9999;
     public static final String NOT_APPLICABLE = "N/A";

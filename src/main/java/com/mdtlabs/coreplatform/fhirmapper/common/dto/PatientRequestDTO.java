@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
+import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import lombok.Data;
 
@@ -81,4 +83,8 @@ public class PatientRequestDTO {
     private List<Integer> remainingAttempts;
 
     private Boolean isSearchUserOrgPatient;
+
+    private String dateRange;
+
+    private Map<String, Date> customDate;
 }

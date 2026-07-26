@@ -76,12 +76,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -7463,10 +7465,8 @@ public class PatientServiceImpl implements PatientService {
 
         int limit = patientRequestDTO.getLimit() > Constants.ZERO ? patientRequestDTO.getLimit() : 15;
         int skip = Math.max(patientRequestDTO.getSkip(), Constants.ZERO);
-        String url = buildFollowUpRelatedPersonUrl(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ", url));
-
-        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        Bundle relatedPersonBundle =
+                fetchFollowUpRelatedPersons(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
         FhirContext fhirContext = FhirContext.forR4();
         Map<String, FollowUpListDTO> followUpByMemberId =
                 mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
@@ -7475,6 +7475,7 @@ public class PatientServiceImpl implements PatientService {
         if (isTeleSupportFollowUp) {
             enrichFollowUpListWithLatestAssessmentCvd(followUpByMemberId, patientRequestDTO);
             enrichFollowUpListWithConfirmDiagnosis(followUpByMemberId, patientRequestDTO);
+            applyTeleSupportDateRangeFilter(followUpByMemberId, patientRequestDTO);
         }
         enrichFollowUpListWithPatientType(followUpByMemberId, patientRequestDTO);
         applyNurseFollowUpFilters(followUpByMemberId, patientRequestDTO);
@@ -7484,6 +7485,139 @@ public class PatientServiceImpl implements PatientService {
                 ? (long) followUpList.size()
                 : resolveFollowUpTotalCount(patientRequestDTO.getFollowUpType(), followUpList, relatedPersonBundle);
         return new ResponseListDTO<>(followUpList, totalCount);
+    }
+
+    private Bundle fetchFollowUpRelatedPersons(PatientRequestDTO patientRequestDTO,
+            boolean isTeleSupportFollowUp, int limit, int skip) {
+        String baseUrl = buildFollowUpRelatedPersonUrl(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
+        if (!isTeleSupportFollowUp || StringUtils.isBlank(patientRequestDTO.getSearchText())) {
+            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
+                    baseUrl));
+            return restApiUtil.getBatchRequest(baseUrl);
+        }
+        List<String> urls = buildFollowUpSearchQueryUrls(baseUrl, patientRequestDTO.getSearchText());
+        Bundle mergedBundle = new Bundle();
+        if (urls.isEmpty()) {
+            return mergedBundle;
+        }
+        for (String url : urls) {
+            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
+                    url));
+            Bundle page = restApiUtil.getBatchRequest(url);
+            if (Objects.nonNull(page) && Objects.nonNull(page.getEntry())) {
+                getMergedBundle(page, mergedBundle);
+            }
+        }
+        return mergedBundle;
+    }
+
+    /**
+     * Expands free-text search into RelatedPerson query URLs using the same classification as
+     * {@link #searchPatient(PatientRequestDTO)} (national id / phone / name).
+     */
+    private List<String> buildFollowUpSearchQueryUrls(String baseUrl, String searchText) {
+        List<String> urls = new ArrayList<>();
+        if (CommonUtil.isAllNumeric(searchText)) {
+            urls.add(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
+            urls.add(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_TELECOM, searchText)));
+        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
+            urls.add(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
+        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
+            urls.add(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_NAME, searchText)));
+            if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
+                urls.add(StringUtil.concatString(baseUrl,
+                        String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
+            }
+        }
+        return urls;
+    }
+
+    /**
+     * Resolves {@code dateRange} / {@code customDate} for tele-support follow-ups and keeps members
+     * whose {@code nextMedicalReviewDate} falls within the resolved window (inclusive).
+     */
+    private void applyTeleSupportDateRangeFilter(Map<String, FollowUpListDTO> followUpByMemberId,
+            PatientRequestDTO request) {
+        if (followUpByMemberId.isEmpty()) {
+            return;
+        }
+        Map<String, Date> dateFilter = resolveFollowUpDateFilter(request);
+        Date startDate = dateFilter.get(Constants.START_DATE);
+        Date endDate = dateFilter.get(Constants.END_DATE);
+        if (Objects.isNull(startDate) && Objects.isNull(endDate)) {
+            return;
+        }
+        followUpByMemberId.entrySet().removeIf(entry -> !matchesNextMedicalReviewDateRange(
+                entry.getValue(), startDate, endDate));
+    }
+
+    private boolean matchesNextMedicalReviewDateRange(FollowUpListDTO followUp, Date startDate, Date endDate) {
+        if (Objects.isNull(followUp) || Objects.isNull(followUp.getNextMedicalReviewDate())) {
+            return false;
+        }
+        Date nextMedicalReviewDate = followUp.getNextMedicalReviewDate();
+        if (Objects.nonNull(startDate) && nextMedicalReviewDate.before(startDate)) {
+            return false;
+        }
+        return Objects.isNull(endDate) || !nextMedicalReviewDate.after(endDate);
+    }
+
+    /**
+     * Resolves start/end for tele-support date filters: daily, weekly, monthly, or customDate.
+     * Returns an empty map when no date filter should be applied.
+     */
+    private Map<String, Date> resolveFollowUpDateFilter(PatientRequestDTO request) {
+        Map<String, Date> dateFilter = new HashMap<>();
+        if (Objects.isNull(request)) {
+            return dateFilter;
+        }
+        String userTimezone = resolveUserTimezoneOffset();
+        String dateRange = request.getDateRange();
+        if (Constants.FOLLOWUP_DAILY.equalsIgnoreCase(dateRange)) {
+            dateFilter.put(Constants.START_DATE, DateUtil.formatDate(
+                    DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.FALSE)));
+            dateFilter.put(Constants.END_DATE, DateUtil.formatDate(
+                    DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.TRUE)));
+        } else if (Constants.FOLLOWUP_WEEKLY.equalsIgnoreCase(dateRange)) {
+            String startDate = DateUtil.getStartDayOfWeekByUserTimeZone(userTimezone);
+            String endDate = DateUtil.ConvertDateToString(
+                    DateUtil.addDateWithTimezone(DateUtil.formatDate(startDate), Constants.INT_SEVEN,
+                            userTimezone));
+            dateFilter.put(Constants.START_DATE, DateUtil.formatDate(startDate));
+            dateFilter.put(Constants.END_DATE, DateUtil.formatDate(endDate));
+        } else if (Constants.FOLLOWUP_MONTHLY.equalsIgnoreCase(dateRange)) {
+            dateFilter.put(Constants.START_DATE, DateUtil.formatDate(
+                    DateUtil.getStartDayOfMonthByUserTimeZone(userTimezone)));
+            dateFilter.put(Constants.END_DATE, DateUtil.formatDate(
+                    DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.TRUE)));
+        } else if (hasCompleteCustomFollowUpDate(request)) {
+            dateFilter.put(Constants.START_DATE, request.getCustomDate().get(Constants.START_DATE));
+            dateFilter.put(Constants.END_DATE, request.getCustomDate().get(Constants.END_DATE));
+        }
+        return dateFilter;
+    }
+
+    private boolean hasCompleteCustomFollowUpDate(PatientRequestDTO request) {
+        return Objects.nonNull(request.getCustomDate())
+                && Objects.nonNull(request.getCustomDate().get(Constants.START_DATE))
+                && Objects.nonNull(request.getCustomDate().get(Constants.END_DATE));
+    }
+
+    private String resolveUserTimezoneOffset() {
+        try {
+            UserContextDTO user = UserContextHolder.getUserDto();
+            if (Objects.nonNull(user) && Objects.nonNull(user.getTimezone())
+                    && StringUtils.isNotBlank(user.getTimezone().getOffset())) {
+                return user.getTimezone().getOffset();
+            }
+        } catch (Exception ignored) {
+            // Fall back to default timezone when user context is unavailable.
+        }
+        return Constants.BD_TIMEZONE_OFFSET;
     }
 
     private void validateFollowUpListRequest(PatientRequestDTO patientRequestDTO, boolean isTeleSupportFollowUp) {
@@ -8725,12 +8859,21 @@ public class PatientServiceImpl implements PatientService {
             return false;
         }
         PatientFilterRequestDTO filter = request.getPatientFilter();
-        return StringUtils.isNotBlank(request.getVillageId())
+        boolean hasPatientFilters = StringUtils.isNotBlank(request.getVillageId())
                 || StringUtils.isNotBlank(request.getReferredSite())
                 || (Objects.nonNull(filter) && (StringUtils.isNotBlank(filter.getCvdRisk())
                 || StringUtils.isNotBlank(filter.getDiagnosisType())
                 || StringUtils.isNotBlank(filter.getRiskStatus())
                 || StringUtils.isNotBlank(filter.getPatientType())));
+        if (hasPatientFilters) {
+            return true;
+        }
+        FollowUpType followUpType = FollowUpType.from(request.getFollowUpType());
+        if (followUpType == null || !followUpType.isTeleSupport()) {
+            return false;
+        }
+        return StringUtils.isNotBlank(request.getSearchText())
+                || !resolveFollowUpDateFilter(request).isEmpty();
     }
 
     private void applyNurseFollowUpFilters(Map<String, FollowUpListDTO> followUpByMemberId,

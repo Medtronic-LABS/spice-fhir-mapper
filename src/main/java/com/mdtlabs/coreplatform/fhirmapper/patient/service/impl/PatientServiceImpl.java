@@ -172,7 +172,7 @@ public class PatientServiceImpl implements PatientService {
             Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
 
     private static final Set<String> COMMUNITY_VITAL_RESPONSE_KEYS =
-            Set.of(Constants.BP, Constants.BG, Constants.HEIGHT, Constants.WEIGHT,
+            Set.of(Constants.BP, Constants.BG, Constants.HEIGHT, Constants.WEIGHT, Constants.BMI,
                     Constants.CVD_RISK_LEVEL, Constants.CVD_RISK_SCORE);
 
     private static final String VITAL_OBSERVATION_IDENTIFIER_TOKENS = buildVitalObservationIdentifierTokens();
@@ -6951,9 +6951,9 @@ public class PatientServiceImpl implements PatientService {
         return switch (vitalKey) {
             case Constants.BP -> formatBloodPressure(observation);
             case Constants.BG -> formatBloodGlucose(observation);
-            case Constants.HEIGHT, Constants.WEIGHT -> formatQuantityObservationValue(observation);
+            case Constants.HEIGHT, Constants.WEIGHT, Constants.BMI -> formatQuantityObservationValue(observation);
             case Constants.CVD_RISK_LEVEL -> formatStringObservationValue(observation);
-            case Constants.CVD_RISK_SCORE -> formatIntegerObservationValue(observation);
+            case Constants.CVD_RISK_SCORE -> formatCvdRiskScoreObservationValue(observation);
             default -> null;
         };
     }
@@ -6970,6 +6970,17 @@ public class PatientServiceImpl implements PatientService {
             return null;
         }
         return String.valueOf(observation.getValueIntegerType().getValue());
+    }
+
+    /**
+     * Community CVD score may be stored as integer or quantity depending on the write path.
+     */
+    private String formatCvdRiskScoreObservationValue(Observation observation) {
+        String integerValue = formatIntegerObservationValue(observation);
+        if (StringUtils.isNotBlank(integerValue)) {
+            return integerValue;
+        }
+        return formatQuantityObservationValue(observation);
     }
 
     private String formatBloodPressure(Observation observation) {

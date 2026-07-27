@@ -7647,6 +7647,9 @@ public class PatientServiceImpl implements PatientService {
         Map<String, FollowUpListDTO> followUpByMemberId =
                 mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
         enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
+        if (isTeleSupportFollowUp) {
+            enrichFollowUpListWithLatestNcdMedicalReviewEncounter(followUpByMemberId);
+        }
         enrichFollowUpListWithCvdRiskFromEncounters(followUpByMemberId);
         if (isTeleSupportFollowUp) {
             enrichFollowUpListWithLatestAssessmentCvd(followUpByMemberId, patientRequestDTO);
@@ -8709,8 +8712,36 @@ public class PatientServiceImpl implements PatientService {
                 .orElse(null);
     }
 
-    private Map<String, String> fetchLatestPatientTypeByMemberId(List<String> memberIds) {
-        Map<String, String> result = new HashMap<>();
+    /**
+     * Sets {@code encounterId} on tele-support follow-ups from each member's latest
+     * {@code ncdmedicalreview} Encounter (sorted by -date in the FHIR query).
+     */
+    private void enrichFollowUpListWithLatestNcdMedicalReviewEncounter(
+            Map<String, FollowUpListDTO> followUpByMemberId) {
+        if (followUpByMemberId.isEmpty()) {
+            return;
+        }
+        List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
+        int chunkSize = 25;
+        for (int index = 0; index < memberIds.size(); index += chunkSize) {
+            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
+            Map<String, Encounter> latestEncounterByMemberId = fetchLatestNcdMedicalReviewEncountersByMemberId(chunk);
+            chunk.forEach(memberId -> {
+                FollowUpListDTO followUp = followUpByMemberId.get(memberId);
+                Encounter encounter = latestEncounterByMemberId.get(memberId);
+                if (Objects.isNull(followUp) || Objects.isNull(encounter) || Objects.isNull(encounter.getIdElement())) {
+                    return;
+                }
+                String encounterId = encounter.getIdElement().getIdPart();
+                if (StringUtils.isNotBlank(encounterId)) {
+                    followUp.setEncounterId(encounterId);
+                }
+            });
+        }
+    }
+
+    private Map<String, Encounter> fetchLatestNcdMedicalReviewEncountersByMemberId(List<String> memberIds) {
+        Map<String, Encounter> result = new LinkedHashMap<>();
         if (memberIds.isEmpty()) {
             return result;
         }
@@ -8726,7 +8757,7 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return result;
         }
-        // Results are sorted by -date; keep the first (latest) status per member.
+        // Results are sorted by -date; keep the first (latest) Encounter per member.
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Encounter.class::isInstance)
@@ -8736,11 +8767,18 @@ public class PatientServiceImpl implements PatientService {
                     if (StringUtils.isBlank(memberId) || result.containsKey(memberId)) {
                         return;
                     }
-                    extractNcdPatientStatus(encounter)
-                            .map(this::normalizePatientType)
-                            .filter(StringUtils::isNotBlank)
-                            .ifPresent(patientType -> result.put(memberId, patientType));
+                    result.put(memberId, encounter);
                 });
+        return result;
+    }
+
+    private Map<String, String> fetchLatestPatientTypeByMemberId(List<String> memberIds) {
+        Map<String, String> result = new HashMap<>();
+        fetchLatestNcdMedicalReviewEncountersByMemberId(memberIds).forEach((memberId, encounter) ->
+                extractNcdPatientStatus(encounter)
+                        .map(this::normalizePatientType)
+                        .filter(StringUtils::isNotBlank)
+                        .ifPresent(patientType -> result.put(memberId, patientType)));
         return result;
     }
 

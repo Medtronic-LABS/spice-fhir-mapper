@@ -266,7 +266,8 @@ public class SpiceConverter {
             case MetaCodeConstants.HAVE_YOU_BEEN_DIAGNOSED_WITH_HIGH_BLOOD_SUGAR_BEFORE_KEY ->
                     glucoseLogDTO.setIsBeforeDiabetesDiagnosis(
                             Constants.YES.equals(component.getValueCodeableConcept().getText()));
-            default -> Logger.logInfo(component.getCode().getText());
+            default -> { /* not a recognized diabetes-symptom component (e.g. the fbs/rbs glucose-type
+                           component handled separately above) — no diabetes symptom to record */ }
         }
         return diabetesDTO;
     }

@@ -5,10 +5,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import ca.uhn.fhir.context.FhirContext;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,6 +30,11 @@ class FhirUtilsTest {
 
     @InjectMocks
     FhirUtils fhirUtils;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(fhirUtils, "fhirContext", FhirContext.forR4());
+    }
 
     @Test
     void getFhirIdsFromResponse() {

@@ -6,6 +6,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
@@ -56,6 +59,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
@@ -1169,9 +1173,43 @@ public class ScreeningServiceImpl implements ScreeningService {
         }
         Map<String, String> dateRange = getDateFilter(requestDTO);
         String userRef = Constants.USER_PRACTIONER.concat(requestDTO.getUserId());
+        return fetchDashboardCountsInParallel(userRef, dateRange);
+    }
+
+    /**
+     * <p>
+     *  Fans the two independent dashboard count queries (registered/enrollment and
+     *  ncdmedicalreview) out onto separate threads so their FHIR round-trips overlap instead
+     *  of running back-to-back, then joins on both before returning.
+     * </p>
+     * @param userRef - Practitioner reference of the user.
+     * @param dateRange - Map contains start and end date.
+     * @return - Returns the combined dashboard counts.
+     */
+    private DashboardDetails fetchDashboardCountsInParallel(String userRef, Map<String, String> dateRange) {
+        CompletableFuture<Long> registeredF = UserContextAsync.supplyAsync(
+                () -> getEncounterTypeCount(userRef, dateRange, PatientStatusConstants.ENROLLMENT));
+        CompletableFuture<Long> medicalReviewF = UserContextAsync.supplyAsync(
+                () -> getNcdMedicalReviewCount(userRef, dateRange));
         DashboardDetails dashboardDetails = new DashboardDetails();
-        dashboardDetails.setRegistered(getEncounterTypeCount(userRef, dateRange, PatientStatusConstants.ENROLLMENT));
-        dashboardDetails.setMedicalReview(getNcdMedicalReviewCount(userRef, dateRange));
+        try {
+            CompletableFuture.allOf(registeredF, medicalReviewF).join();
+            dashboardDetails.setRegistered(registeredF.get());
+            dashboardDetails.setMedicalReview(medicalReviewF.get());
+        } catch (CompletionException | InterruptedException | ExecutionException e) {
+            if (e instanceof InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException("Interrupted while fetching dashboard counts", ie);
+            }
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            if (cause instanceof Error err) {
+                throw err;
+            }
+            if (cause instanceof RuntimeException re) {
+                throw re;
+            }
+            throw new CompletionException("Failed to fetch dashboard counts in parallel", cause);
+        }
         return dashboardDetails;
     }
 
@@ -1188,8 +1226,8 @@ public class ScreeningServiceImpl implements ScreeningService {
     private long getEncounterTypeCount(String userRef, Map<String, String> dateRange, String encounterType) {
         String url = String.format(Constants.ENCOUNTER_TYPE_COUNT,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, encounterType,
-                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
-                userRef);
+                userRef,
+                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
         Logger.logInfo("The url to fetch " + encounterType + " count is: " + url);
         return restApiUtil.getBatchRequest(url).getTotal();
     }
@@ -1208,8 +1246,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         String url = String.format(Constants.NCD_MEDICAL_REVIEW_COUNT,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
                 FhirIdentifierConstants.NCD_IS_INITIAL_REVIEW_SYSTEM_URL,
-                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
-                userRef);
+                userRef,
+                dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
         Logger.logInfo("The url to fetch ncdmedicalreview count is: " + url);
         return restApiUtil.getBatchRequest(url).getTotal();
     }

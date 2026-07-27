@@ -73,6 +73,12 @@ public class FhirUtils {
     @Autowired
     private SpiceServiceApiInterface spiceServiceApiInterface;
 
+    private final FhirContext fhirContext;
+
+    public FhirUtils(FhirContext fhirContext) {
+        this.fhirContext = fhirContext;
+    }
+
     /** System property / env var backing the FHIR identifier base URL. {@code app.fhir-identifier-url}
      *  is mapped from {@code HAPI_IDENTIFIER_URL} in application.yml. */
     private static final String FHIR_IDENTIFIER_URL_PROPERTY = "app.fhir-identifier-url";
@@ -161,7 +167,6 @@ public class FhirUtils {
      * @return An instance of IGenericClient configured for the specified server.
      */
     public IGenericClient getClient(String url, String clientValue, String token) {
-        FhirContext fhirContext = FhirContext.forR4();
         // Create a FHIR client
         IGenericClient client = fhirContext.newRestfulGenericClient(url);
         client.registerInterceptor(new SimpleRequestHeaderInterceptor(Constants.CLIENT, clientValue));
@@ -178,7 +183,6 @@ public class FhirUtils {
      * @return A ValidationResult object containing the outcome of the validation.
      */
     public ValidationResult getFhirValidationResult(Resource resource) {
-        FhirContext fhirContext = FhirContext.forR4();
         FhirValidator validator = fhirContext.newValidator();
         return validator.validateWithResult(resource);
     }
@@ -574,7 +578,6 @@ public class FhirUtils {
      * @return The JSON string representation of the FHIR Bundle.
      */
     public String toString(Bundle bundle) {
-        FhirContext fhirContext = FhirContext.forR4();
         IParser parser = fhirContext.newJsonParser();
         return parser.encodeResourceToString(bundle);
     }

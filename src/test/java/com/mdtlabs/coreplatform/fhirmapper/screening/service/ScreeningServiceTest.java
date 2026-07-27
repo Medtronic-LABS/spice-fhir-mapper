@@ -37,6 +37,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
@@ -420,6 +421,31 @@ class ScreeningServiceTest {
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
 
         Assertions.assertNotNull(result);
+        dateUtil.close();
+        userContextHolder.close();
+    }
+
+    @Test
+    void testGetPatientCountOfUsersPropagatesFailureFromEitherBranch() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
+        requestDTO.setUserId("user123");
+        requestDTO.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.contains(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE))))
+                .thenThrow(new RuntimeException("fhir down"));
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && !url.contains(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE))))
+                .thenReturn(getSampleBundle());
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+
+        assertThrows(RuntimeException.class, () -> screeningServiceImpl.getPatientCountOfUsers(requestDTO));
+
         dateUtil.close();
         userContextHolder.close();
     }

@@ -3,9 +3,13 @@ package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
+import jakarta.annotation.PostConstruct;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
@@ -26,8 +30,10 @@ import org.springframework.web.client.RestTemplate;
 import org.apache.commons.lang3.StringUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.config.FhirClientProperties;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import org.slf4j.Logger;
@@ -52,10 +58,63 @@ public class RestApiUtil {
     @Autowired
     private FhirUtils fhirUtils;
 
+    private final FhirContext fhirContext;
+
+    private final FhirClientProperties fhirClientProperties;
+
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
     private static final Logger log = LoggerFactory.getLogger(RestApiUtil.class);
+
+    public RestApiUtil(FhirContext fhirContext, FhirClientProperties fhirClientProperties) {
+        this.fhirContext = fhirContext;
+        this.fhirClientProperties = fhirClientProperties;
+    }
+
+    /**
+     * Bounds the number of outbound FHIR HTTP calls in flight at once, so a burst of concurrent
+     * callers (e.g. a future parallel-fetch feature) can't overwhelm fhirserver's accept queue.
+     * Sized from {@code fhir.client.max-concurrent-requests} (default 80) — comfortably above
+     * today's actual concurrency, so under current call patterns a permit is always immediately
+     * available and this has no observable effect on behavior or latency.
+     */
+    private Semaphore inFlightLimiter;
+
+    @PostConstruct
+    private void initInFlightLimiter() {
+        inFlightLimiter = new Semaphore(fhirClientProperties.getMaxConcurrentRequests());
+    }
+
+    /**
+     * Runs {@code action} while holding a permit from {@link #inFlightLimiter}, blocking up to
+     * {@code fhir.client.acquire-timeout-ms} for one to free up.
+     */
+    private <T> T withFhirClientPermit(String callLabel, Supplier<T> action) {
+        boolean acquired;
+        try {
+            acquired = inFlightLimiter.tryAcquire(fhirClientProperties.getAcquireTimeoutMs(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ServicesException(1006, "Interrupted waiting for a FHIR client permit: " + callLabel);
+        }
+        if (!acquired) {
+            throw new ServicesException(1006, "Timed out waiting for a free FHIR client slot (max-concurrent-requests="
+                    + fhirClientProperties.getMaxConcurrentRequests() + "): " + callLabel);
+        }
+        try {
+            return action.get();
+        } finally {
+            inFlightLimiter.release();
+        }
+    }
+
+    private void withFhirClientPermit(String callLabel, Runnable action) {
+        withFhirClientPermit(callLabel, () -> {
+            action.run();
+            return null;
+        });
+    }
 
     /**
      * Sends a POST request to the specified URL with the given request entity and returns the response.
@@ -70,7 +129,8 @@ public class RestApiUtil {
      * @return A {@link ResponseEntity} containing the response from the FHIR server.
      */
     public ResponseEntity<FhirResponseDTO> postBatchRequest(String url, HttpEntity requestEntity) {
-        return restTemplate.postForEntity(url, requestEntity, FhirResponseDTO.class);
+        return withFhirClientPermit("postBatchRequest " + url,
+                () -> restTemplate.postForEntity(url, requestEntity, FhirResponseDTO.class));
     }
 
     /**
@@ -88,21 +148,22 @@ public class RestApiUtil {
         String requestUri = StringUtil.concatString(fhirServerUrl, url.trim());
         log.info("[getBatchRequest] FHIR GET -> {}", requestUri);
         HttpEntity<?> requestEntity = constructRequestEntityWithoutBundle();
-        try {
-            HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
-                    String.class);
-            FhirContext ctx = FhirContext.forR4();
-            Bundle bundle = ctx.newJsonParser().parseResource(Bundle.class, res.getBody());
-            int entryCount = (bundle != null && bundle.getEntry() != null) ? bundle.getEntry().size() : 0;
-            log.info("[getBatchRequest] FHIR responded 200, entry count={}, url={}", entryCount, requestUri);
-            return bundle;
-        } catch (HttpClientErrorException.NotFound e) {
-            log.warn("[getBatchRequest] FHIR returned 404 (no resources at offset), treating as empty bundle. url={}, responseBody={}", requestUri, e.getResponseBodyAsString());
-            return new Bundle();
-        } catch (HttpClientErrorException e) {
-            log.error("[getBatchRequest] FHIR returned HTTP {} for url={}, responseBody={}", e.getStatusCode(), requestUri, e.getResponseBodyAsString());
-            return new Bundle();
-        }
+        return withFhirClientPermit("getBatchRequest " + requestUri, () -> {
+            try {
+                HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
+                        String.class);
+                Bundle bundle = fhirContext.newJsonParser().parseResource(Bundle.class, res.getBody());
+                int entryCount = (bundle != null && bundle.getEntry() != null) ? bundle.getEntry().size() : 0;
+                log.info("[getBatchRequest] FHIR responded 200, entry count={}, url={}", entryCount, requestUri);
+                return bundle;
+            } catch (HttpClientErrorException.NotFound e) {
+                log.warn("[getBatchRequest] FHIR returned 404 (no resources at offset), treating as empty bundle. url={}, responseBody={}", requestUri, e.getResponseBodyAsString());
+                return new Bundle();
+            } catch (HttpClientErrorException e) {
+                log.error("[getBatchRequest] FHIR returned HTTP {} for url={}, responseBody={}", e.getStatusCode(), requestUri, e.getResponseBodyAsString());
+                return new Bundle();
+            }
+        });
     }
 
     /**
@@ -154,7 +215,6 @@ public class RestApiUtil {
      * @return An {@link HttpEntity} containing the serialized FHIR {@link Bundle} and necessary headers.
      */
     public HttpEntity constructRequestEntity(Bundle bundle) {
-        FhirContext fhirContext = FhirContext.forR4();
         IParser parser = fhirContext.newJsonParser();
         String bundleDto = parser.encodeResourceToString(bundle);
         log.info("FHIR bundle: {}", bundleDto);
@@ -162,21 +222,24 @@ public class RestApiUtil {
     }
 
     public void delete(String url) {
-        HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
-        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.DELETE, entity, String.class);
+        withFhirClientPermit("delete " + url, () -> {
+            HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
+            restTemplate.exchange(url, HttpMethod.DELETE, entity, String.class);
+        });
     }
 
     public Patient getPatientById(String url) {
-        HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
+        return withFhirClientPermit("getPatientById " + url, () -> {
+            HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
-        // Use the exchange method to send the GET request with headers
-        ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
+            // Use the exchange method to send the GET request with headers
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
 
-        // Return the body of the response
-        FhirContext ctx = FhirContext.forR4();
-        // Parse the JSON string
-        return Objects.isNull(response.getBody()) ?
-                null : ctx.newJsonParser().parseResource(Patient.class, response.getBody());
+            // Return the body of the response
+            // Parse the JSON string
+            return Objects.isNull(response.getBody()) ?
+                    null : fhirContext.newJsonParser().parseResource(Patient.class, response.getBody());
+        });
     }
 
     /**
@@ -187,16 +250,17 @@ public class RestApiUtil {
      * @return An {@link Encounter} the encounter of the incoming id
      */
     public Encounter getEncounterById(String id) {
-        HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
+        return withFhirClientPermit("getEncounterById " + id, () -> {
+            HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
-        // Use the exchange method to send the GET request with headers
-        ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Encounter/", id), HttpMethod.GET, entity, String.class);
+            // Use the exchange method to send the GET request with headers
+            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Encounter/", id), HttpMethod.GET, entity, String.class);
 
-        // Return the body of the response
-        FhirContext ctx = FhirContext.forR4();
-        // Parse the JSON string
-        return Objects.isNull(response.getBody()) ?
-                null : ctx.newJsonParser().parseResource(Encounter.class, response.getBody());
+            // Return the body of the response
+            // Parse the JSON string
+            return Objects.isNull(response.getBody()) ?
+                    null : fhirContext.newJsonParser().parseResource(Encounter.class, response.getBody());
+        });
     }
 
     /**
@@ -207,16 +271,17 @@ public class RestApiUtil {
      * @return An {@link org.hl7.fhir.r4.model.Observation} the observation of the incoming id
      */
     public Observation getObservationById(String id) {
-        HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
+        return withFhirClientPermit("getObservationById " + id, () -> {
+            HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
-        // Use the exchange method to send the GET request with headers
-        ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Observation/", id), HttpMethod.GET, entity, String.class);
+            // Use the exchange method to send the GET request with headers
+            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Observation/", id), HttpMethod.GET, entity, String.class);
 
-        // Return the body of the response
-        FhirContext ctx = FhirContext.forR4();
-        // Parse the JSON string
-        return Objects.isNull(response.getBody()) ?
-                null : ctx.newJsonParser().parseResource(Observation.class, response.getBody());
+            // Return the body of the response
+            // Parse the JSON string
+            return Objects.isNull(response.getBody()) ?
+                    null : fhirContext.newJsonParser().parseResource(Observation.class, response.getBody());
+        });
     }
 
     /**
@@ -227,18 +292,19 @@ public class RestApiUtil {
      * @return response FHIR Bundle entity
      */
     public Bundle getBundle(Bundle requestBundle) {
-        HttpEntity<Bundle> entity = constructRequestEntity(requestBundle);
-        ResponseEntity<String> response = restTemplate.exchange(
-                fhirServerUrl,
-                HttpMethod.POST,
-                entity,
-                String.class
-        );
-        // Return the body of the response
-        FhirContext ctx = FhirContext.forR4();
-        // Parse the JSON string
-        return Objects.isNull(response.getBody()) ?
-                null : ctx.newJsonParser().parseResource(Bundle.class, response.getBody());
+        return withFhirClientPermit("getBundle", () -> {
+            HttpEntity<Bundle> entity = constructRequestEntity(requestBundle);
+            ResponseEntity<String> response = restTemplate.exchange(
+                    fhirServerUrl,
+                    HttpMethod.POST,
+                    entity,
+                    String.class
+            );
+            // Return the body of the response
+            // Parse the JSON string
+            return Objects.isNull(response.getBody()) ?
+                    null : fhirContext.newJsonParser().parseResource(Bundle.class, response.getBody());
+        });
     }
 
     /**

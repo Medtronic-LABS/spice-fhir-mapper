@@ -1,6 +1,10 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.util.concurrent.Semaphore;
+
+import ca.uhn.fhir.context.FhirContext;
 import org.hl7.fhir.r4.model.Bundle;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +26,7 @@ import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.config.FhirClientProperties;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 
 /**
@@ -42,6 +47,14 @@ public class RestApiUtilTest {
 
     @InjectMocks
     private RestApiUtil restApiUtil;
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(restApiUtil, "restTemplate", restTemplate);
+        ReflectionTestUtils.setField(restApiUtil, "fhirContext", FhirContext.forR4());
+        ReflectionTestUtils.setField(restApiUtil, "fhirClientProperties", new FhirClientProperties());
+        ReflectionTestUtils.setField(restApiUtil, "inFlightLimiter", new Semaphore(80));
+    }
 
     @Test
     void postBatchRequest() {

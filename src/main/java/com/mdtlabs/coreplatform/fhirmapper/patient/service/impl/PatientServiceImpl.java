@@ -177,6 +177,10 @@ public class PatientServiceImpl implements PatientService {
 
     private static final String VITAL_OBSERVATION_IDENTIFIER_TOKENS = buildVitalObservationIdentifierTokens();
 
+    /** Same 8 identifier tokens as {@link #VITAL_OBSERVATION_IDENTIFIER_TOKENS}, split for client-side matching. */
+    private static final Set<String> VITAL_OBSERVATION_IDENTIFIER_TOKEN_SET =
+            Set.of(VITAL_OBSERVATION_IDENTIFIER_TOKENS.split(Constants.COMMA));
+
     /**
      * Max RelatedPerson participants per batched PNC fallback {@link Constants#PNC_MOTHER_ENCOUNTERS_BY_MEMBERS_QUERY}
      * request to bound URL length while avoiding per-member round-trips.
@@ -189,8 +193,14 @@ public class PatientServiceImpl implements PatientService {
      */
     private static final int MEMBER_ASSESSMENT_MEMBER_BATCH_SIZE = PNC_FALLBACK_MEMBER_BATCH_SIZE;
 
-    /** Matches spice-service offline sync page size when callers omit {@code limit}. */
-    private static final int DEFAULT_ASSESSMENT_HISTORY_PAGE_LIMIT = 1000;
+    /**
+     * Default page size when callers omit {@code limit}. Lowered from 1000 to keep a full page's
+     * _revinclude Observations / _include Organizations comfortably under HAPI's default
+     * include-count cap (see review on UHIS-1649). Note: spice-service's offline sync always
+     * sends an explicit {@code limit} (currently 1000), so this default doesn't apply to that
+     * traffic — it only bounds callers that don't set a limit.
+     */
+    private static final int DEFAULT_ASSESSMENT_HISTORY_PAGE_LIMIT = 500;
 
     /**
      * Max RelatedPerson performers per batched FINAL ANC_VISIT_NUMBER backfill request to bound URL length
@@ -226,6 +236,12 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private RestApiUtil restApiUtil;
+
+    private final FhirContext fhirContext;
+
+    public PatientServiceImpl(FhirContext fhirContext) {
+        this.fhirContext = fhirContext;
+    }
 
     @Autowired
     private HouseholdService householdService;
@@ -6263,8 +6279,11 @@ public class PatientServiceImpl implements PatientService {
             return List.of();
         }
         Map<String, List<ServiceRequest>> encounterIdToServiceRequests = new HashMap<>();
+        Map<String, List<Observation>> encounterIdToObservations = new HashMap<>();
+        Map<String, Organization> organizationById = new HashMap<>();
         List<Encounter> encounters = new ArrayList<>();
-        classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests);
+        classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests, encounterIdToObservations,
+                organizationById);
         Map<String, String> pregnancyEpisodeIdByEncounterId = new HashMap<>();
         Map<String, String> patientReferenceByEncounterId = new HashMap<>();
         Map<String, String> facilityIdByEncounterId = new HashMap<>();
@@ -6273,8 +6292,8 @@ public class PatientServiceImpl implements PatientService {
                 pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId, facilityIdByEncounterId,
                 ncdPatientStatusByEncounterId);
         enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId,
-                ncdPatientStatusByEncounterId);
-        enrichAssessmentHistoryFacilities(result, facilityIdByEncounterId);
+                ncdPatientStatusByEncounterId, encounterIdToObservations);
+        enrichAssessmentHistoryFacilities(result, facilityIdByEncounterId, organizationById);
         enrichAssessmentHistoryNextFollowUpDates(result);
         enrichChildImmunizationHistory(result);
         return result;
@@ -6330,6 +6349,13 @@ public class PatientServiceImpl implements PatientService {
         String encounterRefs = buildEncounterRefs(chunk);
         String url = String.format(Constants.GET_IMMUNIZATION_BY_ENCOUNTER_REFS, encounterRefs);
         mergeImmunizationsFromBundle(restApiUtil.getBatchRequest(url), result);
+    }
+
+    private String buildEncounterRefs(List<String> encounterIds) {
+        return encounterIds.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                        Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
     }
 
     private void mergeImmunizationsFromBundle(Bundle immunizationBundle, Map<String, List<Immunization>> result) {
@@ -6460,23 +6486,56 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Batch-resolves the FHIR Organization referenced by each Encounter's serviceProvider into a
-     * facility name, mirroring the Organization lookup already used for referral site names in
-     * {@code enrichFollowUpListWithServiceRequests}.
+     * Resolves each Encounter's serviceProvider Organization into a facility name. The Organization
+     * resources normally arrive already included on the initial Encounter search (see
+     * {@link Constants#ASSESSMENT_HISTORY_ENCOUNTER_INCLUDES}), grouped by id into
+     * {@code organizationById} by {@link #classifyBundleEntries} — no separate FHIR call needed.
+     * If the server-side include yields nothing (e.g. an include cap on a large bundle), falls
+     * back to a dedicated Organization batch fetch so facility names aren't silently dropped.
      */
     private void enrichAssessmentHistoryFacilities(List<AssessmentHistoryItemDTO> items,
-            Map<String, String> facilityIdByEncounterId) {
+            Map<String, String> facilityIdByEncounterId, Map<String, Organization> organizationById) {
         if (items.isEmpty() || facilityIdByEncounterId.isEmpty()) {
             return;
         }
-        List<String> facilityIds = facilityIdByEncounterId.values().stream().distinct().toList();
+        Map<String, String> facilityNameById = new HashMap<>();
+        organizationById.forEach((id, organization) -> {
+            if (StringUtils.isNotBlank(organization.getName())) {
+                facilityNameById.put(id, organization.getName());
+            }
+        });
+        if (facilityNameById.isEmpty()) {
+            facilityNameById.putAll(fetchFacilityNamesByIds(
+                    facilityIdByEncounterId.values().stream().distinct().toList()));
+        }
+        if (facilityNameById.isEmpty()) {
+            return;
+        }
+        for (AssessmentHistoryItemDTO item : items) {
+            String facilityId = facilityIdByEncounterId.get(item.getEncounterId());
+            String facilityName = StringUtils.isNotBlank(facilityId) ? facilityNameById.get(facilityId) : null;
+            if (StringUtils.isNotBlank(facilityName)) {
+                item.setFacilityName(facilityName);
+            }
+        }
+    }
+
+    /**
+     * Fallback batch-resolve of Organization names by id, mirroring the lookup used for referral
+     * site names in {@code enrichFollowUpListWithServiceRequests}. Only invoked when the
+     * assessment-history include didn't return the Organizations inline.
+     */
+    private Map<String, String> fetchFacilityNamesByIds(List<String> facilityIds) {
+        Map<String, String> facilityNameById = new HashMap<>();
+        if (facilityIds.isEmpty()) {
+            return facilityNameById;
+        }
         Bundle organizationBundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS,
                 String.join(Constants.COMMA, facilityIds)));
         if (Objects.isNull(organizationBundle) || Objects.isNull(organizationBundle.getEntry())
                 || organizationBundle.getEntry().isEmpty()) {
-            return;
+            return facilityNameById;
         }
-        Map<String, String> facilityNameById = new HashMap<>();
         organizationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Organization.class::isInstance)
@@ -6486,13 +6545,7 @@ public class PatientServiceImpl implements PatientService {
                         facilityNameById.put(organization.getIdElement().getIdPart(), organization.getName());
                     }
                 });
-        for (AssessmentHistoryItemDTO item : items) {
-            String facilityId = facilityIdByEncounterId.get(item.getEncounterId());
-            String facilityName = StringUtils.isNotBlank(facilityId) ? facilityNameById.get(facilityId) : null;
-            if (StringUtils.isNotBlank(facilityName)) {
-                item.setFacilityName(facilityName);
-            }
-        }
+        return facilityNameById;
     }
 
     private List<AssessmentHistoryItemDTO> getMemberAssessmentHistoryPaginatedAcrossMemberIdChunks(
@@ -6526,10 +6579,14 @@ public class PatientServiceImpl implements PatientService {
         int skip = 0;
         List<AssessmentHistoryItemDTO> pageItems = fetchAssessmentHistoryPageForParticipants(
                 participantRefs, request, skip, pageLimit);
+        allItems.addAll(pageItems);
+        // NOTE: do NOT break on size<pageLimit. FHIR _count is a hint and HAPI can return
+        // fewer matches than _count on a non-final page. Only an empty page is a correct
+        // termination signal (mirrors spice-service PatientServiceImpl#getMemberAssessmentHistory).
         while (!pageItems.isEmpty()) {
-            allItems.addAll(pageItems);
             skip += pageLimit;
             pageItems = fetchAssessmentHistoryPageForParticipants(participantRefs, request, skip, pageLimit);
+            allItems.addAll(pageItems);
         }
         return allItems;
     }
@@ -6585,9 +6642,18 @@ public class PatientServiceImpl implements PatientService {
                 .collect(Collectors.joining(Constants.COMMA));
     }
 
+    /**
+     * Vitals/RMNCH Observations are no longer fetched from FHIR here — they arrive already
+     * revincluded on the initial Encounter search (see
+     * {@link Constants#ASSESSMENT_HISTORY_ENCOUNTER_INCLUDES}), grouped by encounter id into
+     * {@code encounterIdToObservations} by {@link #classifyBundleEntries}. Only Condition
+     * (keyed by Patient, not Encounter — can't be revincluded off the Encounter search) still
+     * requires a separate FHIR call.
+     */
     private void enrichAssessmentHistoryObservations(List<AssessmentHistoryItemDTO> items,
             Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId,
-            Map<String, String> ncdPatientStatusByEncounterId) {
+            Map<String, String> ncdPatientStatusByEncounterId,
+            Map<String, List<Observation>> encounterIdToObservations) {
         if (items == null || items.isEmpty()) {
             return;
         }
@@ -6601,9 +6667,9 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
         Map<String, List<Observation>> vitalObservationsByEncounter =
-                fetchVitalObservationsGroupedByEncounterId(vitalEncounterIds);
+                fetchVitalObservationsGroupedByEncounterId(vitalEncounterIds, encounterIdToObservations);
         Map<String, List<Observation>> rmnchObservationsByEncounter =
-                fetchEncounterObservationsGroupedByEncounterId(rmnchEncounterIds);
+                fetchEncounterObservationsGroupedByEncounterId(rmnchEncounterIds, encounterIdToObservations);
         Map<String, List<Condition>> conditionsByPatientReference =
                 fetchConditionsGroupedByPatientReference(enrollmentPatientReferences);
         applyAssessmentHistoryObservations(enrichableItems, vitalObservationsByEncounter, rmnchObservationsByEncounter,
@@ -6698,70 +6764,64 @@ public class PatientServiceImpl implements PatientService {
         return Constants.ENROLLMENT.equals(serviceProvided);
     }
 
+    /**
+     * Filters the already-revincluded {@code encounterIdToObservations} down to the vitals-type
+     * encounters, keeping only Observations matching the same 8 identifier tokens
+     * ({@link #VITAL_OBSERVATION_IDENTIFIER_TOKEN_SET}) the old server-side
+     * {@code identifier=} query filter used — replicates that filter client-side since
+     * {@code _revinclude} has no equivalent "and filter by identifier" option.
+     */
     private Map<String, List<Observation>> fetchVitalObservationsGroupedByEncounterId(
-            Collection<String> encounterIdParts) {
+            Collection<String> encounterIdParts, Map<String, List<Observation>> encounterIdToObservations) {
         Map<String, List<Observation>> result = new HashMap<>();
         if (encounterIdParts == null || encounterIdParts.isEmpty()) {
             return result;
         }
-        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
         for (String encounterId : encounterIdParts) {
             if (StringUtils.isBlank(encounterId)) {
                 continue;
             }
-            batch.add(encounterId);
-            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
-                mergeVitalObservationsFromChunk(batch, result);
-                batch.clear();
+            List<Observation> matching = encounterIdToObservations.getOrDefault(encounterId, List.of()).stream()
+                    .filter(this::isVitalObservation)
+                    .toList();
+            if (!matching.isEmpty()) {
+                result.put(encounterId, matching);
             }
-        }
-        if (!batch.isEmpty()) {
-            mergeVitalObservationsFromChunk(batch, result);
         }
         return result;
     }
 
-    private void mergeVitalObservationsFromChunk(List<String> chunk, Map<String, List<Observation>> result) {
-        String encounterRefs = buildEncounterRefs(chunk);
-        String url = String.format(Constants.GET_VITAL_OBSERVATIONS_BY_ENCOUNTER_REFS,
-                VITAL_OBSERVATION_IDENTIFIER_TOKENS, encounterRefs);
-        mergeObservationsFromBundle(restApiUtil.getBatchRequest(url), result);
+    private boolean isVitalObservation(Observation observation) {
+        if (!observation.hasIdentifier()) {
+            return false;
+        }
+        return observation.getIdentifier().stream()
+                .filter(Identifier::hasSystem)
+                .filter(Identifier::hasValue)
+                .anyMatch(identifier -> VITAL_OBSERVATION_IDENTIFIER_TOKEN_SET.contains(StringUtil.concatString(
+                        identifier.getSystem(), Constants.VERTICAL_BAR, identifier.getValue())));
     }
 
+    /**
+     * Filters the already-revincluded {@code encounterIdToObservations} down to the RMNCH-type
+     * encounters — unfiltered by identifier, same as the old server-side query for this bucket.
+     */
     private Map<String, List<Observation>> fetchEncounterObservationsGroupedByEncounterId(
-            Collection<String> encounterIdParts) {
+            Collection<String> encounterIdParts, Map<String, List<Observation>> encounterIdToObservations) {
         Map<String, List<Observation>> result = new HashMap<>();
         if (encounterIdParts == null || encounterIdParts.isEmpty()) {
             return result;
         }
-        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
         for (String encounterId : encounterIdParts) {
             if (StringUtils.isBlank(encounterId)) {
                 continue;
             }
-            batch.add(encounterId);
-            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
-                mergeEncounterObservationsFromChunk(batch, result);
-                batch.clear();
+            List<Observation> observations = encounterIdToObservations.get(encounterId);
+            if (observations != null && !observations.isEmpty()) {
+                result.put(encounterId, observations);
             }
         }
-        if (!batch.isEmpty()) {
-            mergeEncounterObservationsFromChunk(batch, result);
-        }
         return result;
-    }
-
-    private void mergeEncounterObservationsFromChunk(List<String> chunk, Map<String, List<Observation>> result) {
-        String encounterRefs = buildEncounterRefs(chunk);
-        String url = String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs);
-        mergeObservationsFromBundle(restApiUtil.getBatchRequest(url), result);
-    }
-
-    private String buildEncounterRefs(List<String> encounterIds) {
-        return encounterIds.stream()
-                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
-                        Constants.FORWARD_SLASH, id))
-                .collect(Collectors.joining(Constants.COMMA));
     }
 
     /**
@@ -6821,21 +6881,6 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
-    private void mergeObservationsFromBundle(Bundle obsBundle, Map<String, List<Observation>> result) {
-        if (obsBundle == null || obsBundle.getEntry() == null) {
-            return;
-        }
-        for (Bundle.BundleEntryComponent entry : obsBundle.getEntry()) {
-            if (entry.getResource() instanceof Observation observation
-                    && observation.hasEncounter()
-                    && observation.getEncounter().hasReference()) {
-                String encId = fhirUtils.getIdFromReference(observation.getEncounter().getReference());
-                if (StringUtils.isNotBlank(encId)) {
-                    result.computeIfAbsent(encId, k -> new ArrayList<>()).add(observation);
-                }
-            }
-        }
-    }
 
     /**
      * FHIR identifier tokens for vital observations across app types:
@@ -7351,7 +7396,8 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(url)) {
             return null;
         }
-        return appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
+        url = appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
+        return StringUtil.concatString(url, Constants.ASSESSMENT_HISTORY_ENCOUNTER_INCLUDES);
     }
 
     private String appendPractitionerParticipantFilter(String url, String practitionerId) {
@@ -7384,8 +7430,18 @@ public class PatientServiceImpl implements PatientService {
         return url;
     }
 
+    /**
+     * Splits the Encounter-search response bundle into its constituent resource types. The query
+     * (see {@link Constants#ASSESSMENT_HISTORY_ENCOUNTER_INCLUDES}) revincludes Observations and
+     * includes each Encounter's service-provider Organization in the same bundle, so both are
+     * grouped here too — {@code encounterIdToObservations} and {@code organizationById} replace what
+     * used to be separate follow-up FHIR calls in {@link #enrichAssessmentHistoryObservations} and
+     * {@link #enrichAssessmentHistoryFacilities}.
+     */
     private void classifyBundleEntries(Bundle bundle, List<Encounter> encounters,
-                                        Map<String, List<ServiceRequest>> encounterIdToServiceRequests) {
+                                        Map<String, List<ServiceRequest>> encounterIdToServiceRequests,
+                                        Map<String, List<Observation>> encounterIdToObservations,
+                                        Map<String, Organization> organizationById) {
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             Resource resource = entry.getResource();
             if (resource instanceof Encounter encounter) {
@@ -7393,6 +7449,14 @@ public class PatientServiceImpl implements PatientService {
             } else if (resource instanceof ServiceRequest serviceRequest && serviceRequest.hasEncounter()) {
                 String encId = fhirUtils.getIdFromReference(serviceRequest.getEncounter().getReference());
                 encounterIdToServiceRequests.computeIfAbsent(encId, k -> new ArrayList<>()).add(serviceRequest);
+            } else if (resource instanceof Observation observation && observation.hasEncounter()
+                    && observation.getEncounter().hasReference()) {
+                String encId = fhirUtils.getIdFromReference(observation.getEncounter().getReference());
+                if (StringUtils.isNotBlank(encId)) {
+                    encounterIdToObservations.computeIfAbsent(encId, k -> new ArrayList<>()).add(observation);
+                }
+            } else if (resource instanceof Organization organization) {
+                organizationById.put(organization.getIdElement().getIdPart(), organization);
             }
         }
     }
@@ -7579,7 +7643,6 @@ public class PatientServiceImpl implements PatientService {
         int skip = Math.max(patientRequestDTO.getSkip(), Constants.ZERO);
         Bundle relatedPersonBundle =
                 fetchFollowUpRelatedPersons(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
-        FhirContext fhirContext = FhirContext.forR4();
         Map<String, FollowUpListDTO> followUpByMemberId =
                 mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
         enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
@@ -8371,6 +8434,22 @@ public class PatientServiceImpl implements PatientService {
             return subVillage;
         }
         return village;
+    }
+
+    private void mergeObservationsFromBundle(Bundle obsBundle, Map<String, List<Observation>> result) {
+        if (obsBundle == null || obsBundle.getEntry() == null) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : obsBundle.getEntry()) {
+            if (entry.getResource() instanceof Observation observation
+                    && observation.hasEncounter()
+                    && observation.getEncounter().hasReference()) {
+                String encId = fhirUtils.getIdFromReference(observation.getEncounter().getReference());
+                if (StringUtils.isNotBlank(encId)) {
+                    result.computeIfAbsent(encId, k -> new ArrayList<>()).add(observation);
+                }
+            }
+        }
     }
 
     private void enrichFollowUpListWithCvdRiskFromEncounters(Map<String, FollowUpListDTO> followUpByMemberId) {

@@ -776,10 +776,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_TOTAL_PARAMS = "Patient?_count=99999&active=true";
     public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?_count=99999&active=true";
     public static final String HAS_ACTIVE_MEDICATION_REQUEST = "&_has:MedicationRequest:requester:status=active";
-    public static final String ENCOUNTER_TYPE_COUNT = "Encounter?identifier=%s|%s&date=ge%s&date=le%s&_has:Provenance:target:agent=%s&_summary=count";
+    public static final String ENCOUNTER_TYPE_COUNT = "Encounter?identifier=%s|%s&participant=%s&date=ge%s&date=le%s&_summary=count";
     // Excludes each patient's first-ever NCD medical review (ncd-is-initial-review=false) so the
     // dashboard's medicalReview count reflects follow-up reviews only.
-    public static final String NCD_MEDICAL_REVIEW_COUNT = "Encounter?identifier=%s|%s&identifier=%s|false&date=ge%s&date=le%s&_has:Provenance:target:agent=%s&_summary=count";
+    public static final String NCD_MEDICAL_REVIEW_COUNT = "Encounter?identifier=%s|%s&identifier=%s|false&participant=%s&date=ge%s&date=le%s&_summary=count";
     public static final String PATIENT_IDENTIFIER = "&identifier=%s";
     public static final String PATIENT_STATUS_FILTER_PARAM = "&status=%s";
     public static final String PATIENT_ACTIVE_STATUS = "&active=true";
@@ -977,11 +977,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_REFERRAL_FACILITY_OBSERVATIONS_BY_ENCOUNTER_REFS =
             "Observation?identifier=%s&encounter=%s&_count=9999";
     /**
-     * Batched vitals fetch (bloodPressure, bloodGlucose, height, weight) for member assessment history.
-     */
-    public static final String GET_VITAL_OBSERVATIONS_BY_ENCOUNTER_REFS =
-            "Observation?identifier=%s&encounter=%s&_count=9999";
-    /**
      * Comma-separated Patient/{id} values (OR). Used to batch-fetch health-history/confirm-diagnosis
      * Conditions for many patients in one request (enrollment entries in member assessment history).
      */
@@ -1047,6 +1042,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "Encounter?participant=Practitioner/%s&_sort=-date&_count=%s&_getpagesoffset=%s"
                     + "&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
     public static final String ENCOUNTER_PARTICIPANT_PRACTITIONER_PARAM = "participant=Practitioner/%s";
+    /**
+     * Appended to every member-assessment-history Encounter query so vitals/RMNCH Observations and
+     * the Encounter's service-provider Organization ride along in the same response bundle instead
+     * of needing separate follow-up FHIR calls.
+     */
+    public static final String ASSESSMENT_HISTORY_ENCOUNTER_INCLUDES =
+            "&_revinclude=Observation:encounter&_include=Encounter:service-provider";
     public static final String PATIENT_HIV_CARE_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";
     public static final String PATIENT_CD4_HISTORY = "Observation?identifier=%s&subject=Patient/%s&_sort=-_lastUpdated";
 

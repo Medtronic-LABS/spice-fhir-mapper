@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
+import ca.uhn.fhir.context.FhirContext;
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Attachment;
 import org.hl7.fhir.r4.model.Bundle;
@@ -61,7 +62,7 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 class CommonConverterTest {
 
     @Spy
-    FhirUtils fhirUtils;
+    FhirUtils fhirUtils = new FhirUtils(FhirContext.forR4());
 
     @Mock
     RestApiUtil restApiUtil;

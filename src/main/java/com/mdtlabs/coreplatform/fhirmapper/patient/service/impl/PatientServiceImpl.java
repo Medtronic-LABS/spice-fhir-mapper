@@ -896,6 +896,7 @@ public class PatientServiceImpl implements PatientService {
             }
             extractNcdCompliance(encounter).ifPresent(patientDetailsDTO::setCompliance);
             extractNcdHasSymptoms(encounter).map(Boolean::parseBoolean).ifPresent(patientDetailsDTO::setHasSymptoms);
+            extractNcdPatientStatus(encounter).ifPresent(patientDetailsDTO::setNcdStatus);
             patientDetailsDTO.setSymptoms(fetchNcdSymptoms(encounter.getIdPart()));
         }
     }

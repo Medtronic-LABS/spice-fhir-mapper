@@ -7669,7 +7669,7 @@ public class PatientServiceImpl implements PatientService {
     private Bundle fetchFollowUpRelatedPersons(PatientRequestDTO patientRequestDTO,
             boolean isTeleSupportFollowUp, int limit, int skip) {
         String baseUrl = buildFollowUpRelatedPersonUrl(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
-        if (!isTeleSupportFollowUp || StringUtils.isBlank(patientRequestDTO.getSearchText())) {
+        if (StringUtils.isBlank(patientRequestDTO.getSearchText())) {
             Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
                     baseUrl));
             return restApiUtil.getBatchRequest(baseUrl);

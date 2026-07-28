@@ -4857,6 +4857,46 @@ class PatientServiceImplTest {
 
         Assertions.assertEquals(1, response.getData().size());
         Assertions.assertEquals("ncd-enc-99", response.getData().get(0).getEncounterId());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_CONTROLLED, response.getData().get(0).getPatientType());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_setsPatientTypeWithoutFilter() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment medicalReviewAppointment = buildFollowUpAppointment("appt-1", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(1, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(medicalReviewAppointment);
+
+        Encounter ncdMedicalReviewEncounter = buildNcdMedicalReviewEncounter("ncd-enc-1", "498764",
+                Constants.PATIENT_STATUS_UNCONTROLLED);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(ncdMedicalReviewEncounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
     }
 
     @Test

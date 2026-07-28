@@ -8713,8 +8713,8 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Sets {@code encounterId} on tele-support follow-ups from each member's latest
-     * {@code ncdmedicalreview} Encounter (sorted by -date in the FHIR query).
+     * Sets {@code encounterId} and {@code patientType} on tele-support follow-ups from each
+     * member's latest {@code ncdmedicalreview} Encounter (sorted by -date in the FHIR query).
      */
     private void enrichFollowUpListWithLatestNcdMedicalReviewEncounter(
             Map<String, FollowUpListDTO> followUpByMemberId) {
@@ -8736,6 +8736,10 @@ public class PatientServiceImpl implements PatientService {
                 if (StringUtils.isNotBlank(encounterId)) {
                     followUp.setEncounterId(encounterId);
                 }
+                extractNcdPatientStatus(encounter)
+                        .map(this::normalizePatientType)
+                        .filter(StringUtils::isNotBlank)
+                        .ifPresent(followUp::setPatientType);
             });
         }
     }

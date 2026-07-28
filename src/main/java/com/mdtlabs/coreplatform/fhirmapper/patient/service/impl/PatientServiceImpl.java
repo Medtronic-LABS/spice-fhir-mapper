@@ -4958,9 +4958,11 @@ public class PatientServiceImpl implements PatientService {
                     .constructSearchPersonDetails(searchPersonDetailsDTO, requestDTO.getType());
             if (!Objects.isNull(searchPersonDetailsDTO.getPatient())) {
                 requestDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
+                patientDetailsDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
                 ConfirmDiagnosisDTO confirmDiagnosisDTO = getPatientDiagnosisDetails(requestDTO, Boolean.TRUE);
                 ConfirmDiagnosisDTO diagnosisDTOS = addMentalHealthDetails(patientDetailsDTO, confirmDiagnosisDTO);
                 patientDetailsDTO.setConfirmDiagnosis(diagnosisDTOS);
+                patientDetailsDTO.setPatientConfirmDiagnosis(extractConfirmDiagnosisNames(diagnosisDTOS));
             } else {
                 addMentalHealthDetails(patientDetailsDTO, null);
             }
@@ -5105,6 +5107,21 @@ public class PatientServiceImpl implements PatientService {
         }
         patientDetailsDTO.setMentalHealthLevels(mentalLevels);
         return confirmDiagnosisDTO;
+    }
+
+    /**
+     * Flattens confirm-diagnosis map entries to display names for {@code patientConfirmDiagnosis}.
+     */
+    private List<String> extractConfirmDiagnosisNames(ConfirmDiagnosisDTO confirmDiagnosisDTO) {
+        if (Objects.isNull(confirmDiagnosisDTO) || Objects.isNull(confirmDiagnosisDTO.getDiagnosis())
+                || confirmDiagnosisDTO.getDiagnosis().isEmpty()) {
+            return new ArrayList<>();
+        }
+        return confirmDiagnosisDTO.getDiagnosis().stream()
+                .map(diagnosis -> diagnosis.get(Constants.NAME))
+                .filter(StringUtils::isNotBlank)
+                .distinct()
+                .toList();
     }
 
     private boolean isPhqScoreAtOrAbove(String score, int threshold) {

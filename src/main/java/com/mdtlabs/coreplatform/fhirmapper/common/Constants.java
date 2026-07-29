@@ -707,6 +707,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String COMPLETED_SMALLER_CASE = "completed";
     public static final String PERSONAL = "personal";
     public static final String MEDICAL_REVIEW = "medicalReview";
+    public static final String PRESCRIBED_FACILITY_UPDATE = "Prescribed Facility Update";
     public static final String ASSESSMENT = "assessment";
     public static final String DISPENSE = "dispense";
     public static final String REGISTRATION = "registration";

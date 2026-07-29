@@ -227,4 +227,19 @@ public class PrescriptionRequestController {
     public PrescriptionPredictionDTO getPrescriptionPrediction(@RequestBody RequestDTO request) {
         return intensificationAlgorithm.getMedicationSuggestion(request.getMemberId());
     }
+
+    /**
+     * Records a prescribed-facility update transaction for a member.
+     * <p>
+     * This endpoint accepts a {@link RequestDTO} containing the member id and health
+     * facility id, and creates a completed {@code ServiceRequest} recording the transaction.
+     * </p>
+     *
+     * @param requestDTO The {@link RequestDTO} containing the member id and health facility id.
+     * @return {@code true} once the transaction has been recorded.
+     */
+    @PostMapping("/update-prescribed-facility")
+    public boolean updatePrescribedFacility(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.updatePrescribedFacility(requestDTO);
+    }
 }

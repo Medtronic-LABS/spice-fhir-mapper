@@ -131,6 +131,14 @@ public interface PrescriptionRequestService {
     Map<String, String> updateDispensePrescription(PrescriptionRequestDTO prescriptionRequestDTO);
 
     /**
+     * Records a prescribed-facility update transaction for a member.
+     *
+     * @param requestDTO the request DTO containing the member id and health facility id.
+     * @return {@code true} once the transaction has been recorded.
+     */
+    boolean updatePrescribedFacility(RequestDTO requestDTO);
+
+    /**
      * Get prescription dispense history by prescriptionId.
      *
      * @param requestDTO it contains prescription request details

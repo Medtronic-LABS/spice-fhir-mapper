@@ -16,7 +16,9 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -1132,5 +1134,72 @@ class PrescriptionRequestServiceImplTest {
                 requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE));
         verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
                 requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE));
+    }
+
+    @Test
+    void updatePrescribedFacility() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId("383597");
+        requestDTO.setHealthFacilityId(1297L);
+        requestDTO.setProvenance(TestDataProvider.getProvenance());
+
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId(requestDTO.getMemberId());
+        relatedPerson.setPatient(new Reference("Patient/543498"));
+
+        Bundle relatedPersonBundle = new Bundle();
+        List<Bundle.BundleEntryComponent> entry = new ArrayList<>();
+        Bundle.BundleEntryComponent bundleEntryComponent = new Bundle.BundleEntryComponent();
+        bundleEntryComponent.setResource(relatedPerson);
+        entry.add(bundleEntryComponent);
+        relatedPersonBundle.setEntry(entry);
+
+        String bundleDto = new String();
+        HttpHeaders headers = new HttpHeaders();
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(HttpStatus.OK);
+
+        ReflectionTestUtils.setField(prescriptionRequestService, "fhirServerUrl", "fhirServerUrl");
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, requestDTO.getMemberId())))
+                .thenReturn(relatedPersonBundle);
+        when(fhirUtils.getUniqueId()).thenReturn("uuid-123");
+        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+
+        //then
+        boolean result = prescriptionRequestService.updatePrescribedFacility(requestDTO);
+        Assertions.assertTrue(result);
+
+        ArgumentCaptor<Resource> resourceCaptor = ArgumentCaptor.forClass(Resource.class);
+        verify(fhirUtils).setBundle(anyString(), anyString(), eq(Bundle.HTTPVerb.POST), resourceCaptor.capture(),
+                any(Bundle.class), eq(requestDTO.getProvenance()));
+
+        ServiceRequest serviceRequest = (ServiceRequest) resourceCaptor.getValue();
+        Assertions.assertEquals(ServiceRequest.ServiceRequestStatus.COMPLETED, serviceRequest.getStatus());
+        Assertions.assertEquals(ServiceRequest.ServiceRequestIntent.ORDER, serviceRequest.getIntent());
+        Assertions.assertEquals("Patient/543498", serviceRequest.getSubject().getReference());
+        List<String> performerReferences = serviceRequest.getPerformer().stream()
+                .map(Reference::getReference).toList();
+        Assertions.assertTrue(performerReferences.contains("RelatedPerson/383597"));
+        Assertions.assertTrue(performerReferences.contains("Organization/1297"));
+    }
+
+    @Test
+    void updatePrescribedFacility_MemberNotFound_ThrowsException() {
+        //given
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId("999999999");
+        requestDTO.setHealthFacilityId(1297L);
+        requestDTO.setProvenance(TestDataProvider.getProvenance());
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, requestDTO.getMemberId())))
+                .thenReturn(new Bundle());
+
+        //then
+        Assertions.assertThrows(DataNotAcceptableException.class,
+                () -> prescriptionRequestService.updatePrescribedFacility(requestDTO));
     }
 }

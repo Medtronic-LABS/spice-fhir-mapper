@@ -26,6 +26,7 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
+import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -1427,6 +1428,37 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         });
         setMedicationDetails(prescriptionDTOList);
         return prescriptionDTOList;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean updatePrescribedFacility(RequestDTO requestDTO) {
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, requestDTO.getMemberId()));
+        if (relatedPersonBundle.getEntry().isEmpty()) {
+            throw new DataNotAcceptableException(2004);
+        }
+        RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
+        String patientFhirId = relatedPerson.getPatient().getReferenceElement().getIdPart();
+
+        ServiceRequest serviceRequest = new ServiceRequest();
+        serviceRequest.setStatus(ServiceRequest.ServiceRequestStatus.COMPLETED);
+        serviceRequest.setIntent(ServiceRequest.ServiceRequestIntent.ORDER);
+        serviceRequest.getCode().setText(Constants.PRESCRIBED_FACILITY_UPDATE);
+        serviceRequest.setSubject(new Reference(String.format(FhirConstants.PATIENT_ID, patientFhirId)));
+        serviceRequest.addPerformer(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, requestDTO.getMemberId())));
+        serviceRequest.addPerformer(new Reference(String.format(FhirConstants.ORGANIZATION_ID, requestDTO.getHealthFacilityId())));
+        serviceRequest.setAuthoredOn(requestDTO.getProvenance().getModifiedDate());
+
+        Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        String uuid = fhirUtils.getUniqueId();
+        fhirUtils.setBundle(
+                StringUtil.concatString(String.valueOf(ResourceType.ServiceRequest), Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid),
+                StringUtil.concatString(Constants.FHIR_BASE_URL, uuid),
+                Bundle.HTTPVerb.POST, serviceRequest, bundle, requestDTO.getProvenance());
+        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        return true;
     }
 
     /**

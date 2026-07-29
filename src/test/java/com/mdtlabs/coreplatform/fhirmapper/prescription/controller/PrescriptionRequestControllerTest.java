@@ -255,4 +255,16 @@ class PrescriptionRequestControllerTest {
         verify(prescriptionRequestService, times(1)).getNcdPrescribedDetails(requestDTO);
         assertEquals(prescriptionHistoryDTO, response);
     }
+
+    @Test
+    void updatePrescribedFacility() {
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setHealthFacilityId(1297L);
+
+        when(prescriptionRequestService.updatePrescribedFacility(requestDTO)).thenReturn(true);
+
+        boolean response = prescriptionRequestController.updatePrescribedFacility(requestDTO);
+        verify(prescriptionRequestService, times(1)).updatePrescribedFacility(requestDTO);
+        assertEquals(true, response);
+    }
 }

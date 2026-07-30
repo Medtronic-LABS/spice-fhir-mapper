@@ -9294,8 +9294,8 @@ public class PatientServiceImpl implements PatientService {
         boolean hasHypertension = Boolean.TRUE.equals(followUp.getHasHypertension());
         boolean hasDiabetes = Boolean.TRUE.equals(followUp.getHasDiabetes());
         return switch (diagnosisType.trim().toLowerCase()) {
-            case Constants.DIAGNOSIS_TYPE_HYPERTENSION -> hasHypertension;
-            case Constants.DIAGNOSIS_TYPE_DIABETES -> hasDiabetes;
+            case Constants.DIAGNOSIS_TYPE_HYPERTENSION -> hasHypertension && !hasDiabetes;
+            case Constants.DIAGNOSIS_TYPE_DIABETES -> hasDiabetes && !hasHypertension;
             case Constants.DIAGNOSIS_TYPE_BOTH -> hasHypertension && hasDiabetes;
             default -> false;
         };
@@ -9311,8 +9311,8 @@ public class PatientServiceImpl implements PatientService {
         boolean hasBg = joined.contains(Constants.HIGH_BG_REASON)
                 || containsReasonToken(referredReasons, Constants.BG_REASON_CODE);
         return switch (diagnosisType.trim().toLowerCase()) {
-            case Constants.DIAGNOSIS_TYPE_HYPERTENSION -> hasBp;
-            case Constants.DIAGNOSIS_TYPE_DIABETES -> hasBg;
+            case Constants.DIAGNOSIS_TYPE_HYPERTENSION -> hasBp && !hasBg;
+            case Constants.DIAGNOSIS_TYPE_DIABETES -> hasBg && !hasBp;
             case Constants.DIAGNOSIS_TYPE_BOTH -> hasBp && hasBg;
             default -> false;
         };

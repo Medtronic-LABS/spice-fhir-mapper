@@ -4430,6 +4430,124 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getFollowUpListByUnionIds_filtersReferredListByDiagnosisTypeHypertensionOnly() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setDiagnosisType(Constants.DIAGNOSIS_TYPE_HYPERTENSION);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson bothMember = buildFollowUpRelatedPerson("1", "Both", "p1");
+        RelatedPerson hypertensionOnlyMember = buildFollowUpRelatedPerson("2", "HtnOnly", "p2");
+        RelatedPerson diabetesOnlyMember = buildFollowUpRelatedPerson("3", "DiabetesOnly", "p3");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(3);
+        relatedPersonBundle.addEntry().setResource(bothMember);
+        relatedPersonBundle.addEntry().setResource(hypertensionOnlyMember);
+        relatedPersonBundle.addEntry().setResource(diabetesOnlyMember);
+
+        ServiceRequest bothRequest = buildFollowUpServiceRequest("10", "1", "100", "14",
+                Constants.REFERRED, "Symptoms, High BP, High BG");
+        ServiceRequest hypertensionRequest = buildFollowUpServiceRequest("20", "2", "200", "14",
+                Constants.REFERRED, "Symptoms, High BP");
+        ServiceRequest diabetesRequest = buildFollowUpServiceRequest("30", "3", "300", "14",
+                Constants.REFERRED, "Symptoms, High BG");
+
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(bothRequest);
+        serviceRequestBundle.addEntry().setResource(hypertensionRequest);
+        serviceRequestBundle.addEntry().setResource(diabetesRequest);
+
+        Patient patient = new Patient();
+        patient.setId("patient-resource");
+        Bundle patientBundle = new Bundle();
+        patientBundle.addEntry().setResource(patient);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/100")).thenReturn("100");
+        when(fhirUtils.getIdFromReference("Encounter/200")).thenReturn("200");
+        when(fhirUtils.getIdFromReference("Encounter/300")).thenReturn("300");
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("2", response.getData().get(0).getMemberId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_filtersReferredListByDiagnosisTypeDiabetesOnly() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setDiagnosisType(Constants.DIAGNOSIS_TYPE_DIABETES);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson bothMember = buildFollowUpRelatedPerson("1", "Both", "p1");
+        RelatedPerson hypertensionOnlyMember = buildFollowUpRelatedPerson("2", "HtnOnly", "p2");
+        RelatedPerson diabetesOnlyMember = buildFollowUpRelatedPerson("3", "DiabetesOnly", "p3");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(3);
+        relatedPersonBundle.addEntry().setResource(bothMember);
+        relatedPersonBundle.addEntry().setResource(hypertensionOnlyMember);
+        relatedPersonBundle.addEntry().setResource(diabetesOnlyMember);
+
+        ServiceRequest bothRequest = buildFollowUpServiceRequest("10", "1", "100", "14",
+                Constants.REFERRED, "Symptoms, High BP, High BG");
+        ServiceRequest hypertensionRequest = buildFollowUpServiceRequest("20", "2", "200", "14",
+                Constants.REFERRED, "Symptoms, High BP");
+        ServiceRequest diabetesRequest = buildFollowUpServiceRequest("30", "3", "300", "14",
+                Constants.REFERRED, "Symptoms, High BG");
+
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(bothRequest);
+        serviceRequestBundle.addEntry().setResource(hypertensionRequest);
+        serviceRequestBundle.addEntry().setResource(diabetesRequest);
+
+        Patient patient = new Patient();
+        patient.setId("patient-resource");
+        Bundle patientBundle = new Bundle();
+        patientBundle.addEntry().setResource(patient);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("Encounter/100")).thenReturn("100");
+        when(fhirUtils.getIdFromReference("Encounter/200")).thenReturn("200");
+        when(fhirUtils.getIdFromReference("Encounter/300")).thenReturn("300");
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("3", response.getData().get(0).getMemberId());
+    }
+
+    @Test
     void getFollowUpListByUnionIds_filtersByComputedBpGlucoseRiskStatus() {
         PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
         PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
@@ -5342,6 +5460,178 @@ class PatientServiceImplTest {
         Assertions.assertEquals("1", response.getData().get(0).getMemberId());
         Assertions.assertTrue(response.getData().get(0).getHasDiabetes());
         Assertions.assertTrue(response.getData().get(0).getHasHypertension());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_filtersByConfirmDiagnosisTypeHypertensionOnly() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setDiagnosisType(Constants.DIAGNOSIS_TYPE_HYPERTENSION);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson bothMember = buildRegisteredFollowUpRelatedPerson("1", "Both", "p1");
+        RelatedPerson hypertensionOnlyMember = buildRegisteredFollowUpRelatedPerson("2", "HtnOnly", "p2");
+        RelatedPerson diabetesOnlyMember = buildRegisteredFollowUpRelatedPerson("3", "DiabetesOnly", "p3");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(3);
+        relatedPersonBundle.addEntry().setResource(bothMember);
+        relatedPersonBundle.addEntry().setResource(hypertensionOnlyMember);
+        relatedPersonBundle.addEntry().setResource(diabetesOnlyMember);
+
+        Appointment bothAppointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Appointment hypertensionAppointment = buildFollowUpAppointment("appt-2", "2",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Appointment diabetesAppointment = buildFollowUpAppointment("appt-3", "3",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(bothAppointment);
+        appointmentBundle.addEntry().setResource(hypertensionAppointment);
+        appointmentBundle.addEntry().setResource(diabetesAppointment);
+
+        Patient patientBoth = new Patient();
+        patientBoth.setId("fhir-1");
+        Patient patientHypertension = new Patient();
+        patientHypertension.setId("fhir-2");
+        Patient patientDiabetes = new Patient();
+        patientDiabetes.setId("fhir-3");
+
+        Condition hypertensionBoth = buildActiveDiagnosisCondition("fhir-1", Constants.HYPERTENSION);
+        Condition diabetesBoth = buildActiveDiagnosisCondition("fhir-1", Constants.DIABETES);
+        Condition hypertensionOnly = buildActiveDiagnosisCondition("fhir-2", Constants.HYPERTENSION);
+        Condition diabetesOnly = buildActiveDiagnosisCondition("fhir-3", Constants.DIABETES);
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry().setResource(hypertensionBoth);
+        conditionBundle.addEntry().setResource(diabetesBoth);
+        conditionBundle.addEntry().setResource(hypertensionOnly);
+        conditionBundle.addEntry().setResource(diabetesOnly);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                if (url.contains("|p1")) {
+                    patientBundle.addEntry().setResource(patientBoth);
+                } else if (url.contains("|p2")) {
+                    patientBundle.addEntry().setResource(patientHypertension);
+                } else if (url.contains("|p3")) {
+                    patientBundle.addEntry().setResource(patientDiabetes);
+                }
+                return patientBundle;
+            }
+            if (url.startsWith("Condition")) {
+                return conditionBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("RelatedPerson/2")).thenReturn("2");
+        when(fhirUtils.getIdFromReference("RelatedPerson/3")).thenReturn("3");
+        when(fhirUtils.getIdFromReference("Patient/fhir-1")).thenReturn("fhir-1");
+        when(fhirUtils.getIdFromReference("Patient/fhir-2")).thenReturn("fhir-2");
+        when(fhirUtils.getIdFromReference("Patient/fhir-3")).thenReturn("fhir-3");
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("2", response.getData().get(0).getMemberId());
+        Assertions.assertTrue(response.getData().get(0).getHasHypertension());
+        Assertions.assertFalse(response.getData().get(0).getHasDiabetes());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_filtersByConfirmDiagnosisTypeDiabetesOnly() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setDiagnosisType(Constants.DIAGNOSIS_TYPE_DIABETES);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson bothMember = buildRegisteredFollowUpRelatedPerson("1", "Both", "p1");
+        RelatedPerson hypertensionOnlyMember = buildRegisteredFollowUpRelatedPerson("2", "HtnOnly", "p2");
+        RelatedPerson diabetesOnlyMember = buildRegisteredFollowUpRelatedPerson("3", "DiabetesOnly", "p3");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(3);
+        relatedPersonBundle.addEntry().setResource(bothMember);
+        relatedPersonBundle.addEntry().setResource(hypertensionOnlyMember);
+        relatedPersonBundle.addEntry().setResource(diabetesOnlyMember);
+
+        Appointment bothAppointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Appointment hypertensionAppointment = buildFollowUpAppointment("appt-2", "2",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Appointment diabetesAppointment = buildFollowUpAppointment("appt-3", "3",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(bothAppointment);
+        appointmentBundle.addEntry().setResource(hypertensionAppointment);
+        appointmentBundle.addEntry().setResource(diabetesAppointment);
+
+        Patient patientBoth = new Patient();
+        patientBoth.setId("fhir-1");
+        Patient patientHypertension = new Patient();
+        patientHypertension.setId("fhir-2");
+        Patient patientDiabetes = new Patient();
+        patientDiabetes.setId("fhir-3");
+
+        Condition hypertensionBoth = buildActiveDiagnosisCondition("fhir-1", Constants.HYPERTENSION);
+        Condition diabetesBoth = buildActiveDiagnosisCondition("fhir-1", Constants.DIABETES);
+        Condition hypertensionOnly = buildActiveDiagnosisCondition("fhir-2", Constants.HYPERTENSION);
+        Condition diabetesOnly = buildActiveDiagnosisCondition("fhir-3", Constants.DIABETES);
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry().setResource(hypertensionBoth);
+        conditionBundle.addEntry().setResource(diabetesBoth);
+        conditionBundle.addEntry().setResource(hypertensionOnly);
+        conditionBundle.addEntry().setResource(diabetesOnly);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                if (url.contains("|p1")) {
+                    patientBundle.addEntry().setResource(patientBoth);
+                } else if (url.contains("|p2")) {
+                    patientBundle.addEntry().setResource(patientHypertension);
+                } else if (url.contains("|p3")) {
+                    patientBundle.addEntry().setResource(patientDiabetes);
+                }
+                return patientBundle;
+            }
+            if (url.startsWith("Condition")) {
+                return conditionBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("RelatedPerson/2")).thenReturn("2");
+        when(fhirUtils.getIdFromReference("RelatedPerson/3")).thenReturn("3");
+        when(fhirUtils.getIdFromReference("Patient/fhir-1")).thenReturn("fhir-1");
+        when(fhirUtils.getIdFromReference("Patient/fhir-2")).thenReturn("fhir-2");
+        when(fhirUtils.getIdFromReference("Patient/fhir-3")).thenReturn("fhir-3");
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("3", response.getData().get(0).getMemberId());
+        Assertions.assertTrue(response.getData().get(0).getHasDiabetes());
+        Assertions.assertFalse(response.getData().get(0).getHasHypertension());
     }
 
     @Test

@@ -604,6 +604,58 @@ public class HouseholdServiceImplTest {
     }
 
     @Test
+    void updateHouseholdMemberPassesPractitionerIdToPatientUpdate() {
+        //given - patient lookup returns an existing patient (total > 0), so the updatePatient branch runs.
+        //Regression for UHIS-1862: the practitioner id must come from provenance, never a hardcoded null.
+        HouseholdMemberDTO householdMemberDTO = new HouseholdMemberDTO();
+        householdMemberDTO.setName(TestConstants.NAME);
+        householdMemberDTO.setGender(TestConstants.MALE);
+        householdMemberDTO.setDateOfBirth(new Date());
+        householdMemberDTO.setPatientId(TestConstants.STRING_THREE);
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+        householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
+
+        HumanName name = new HumanName();
+        name.setText(householdMemberDTO.getName());
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setName(List.of(name));
+
+        List<String> ids = List.of(householdMemberDTO.getId());
+        Bundle memberBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        Bundle.BundleEntryComponent memberEntry = new Bundle.BundleEntryComponent();
+        memberEntry.setResource(relatedPerson);
+        memberBundle.addEntry(memberEntry);
+
+        Patient patient = new Patient();
+        patient.setId(TestConstants.STRING_THREE);
+        Bundle patientBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        patientBundle.addEntry().setResource(patient);
+        patientBundle.setTotal(1);
+
+        String bundleDto = new String();
+        HttpHeaders headers = new HttpHeaders();
+        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
+
+        //when
+        when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST,
+                String.join(Constants.COMMA, ids), ids.size()))).thenReturn(memberBundle);
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
+                FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId())))
+                .thenReturn(patientBundle);
+        when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
+        when(restApiUtil.constructRequestEntity(any(Bundle.class)))
+                .thenReturn(new HttpEntity<>(bundleDto, headers));
+        when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers)))
+                .thenReturn(new ResponseEntity<>(TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                        String.valueOf(ResourceType.RelatedPerson), householdMemberDTO), HttpStatus.OK));
+
+        //then
+        householdService.updateHouseholdMember(householdMemberDTO);
+        verify(fhirAssessmentMapper).setPatient(patient, householdMemberDTO,
+                householdMemberDTO.getProvenance().getUserId());
+    }
+
+    @Test
     void getHouseholdByMemberPatientId() {
         //given
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);

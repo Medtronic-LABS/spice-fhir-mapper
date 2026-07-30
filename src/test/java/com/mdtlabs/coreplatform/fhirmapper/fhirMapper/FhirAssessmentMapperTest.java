@@ -124,6 +124,44 @@ class FhirAssessmentMapperTest {
     }
 
     @Test
+    void setPatientAddsGeneralPractitionerWhenUserIdPresent() {
+        //given
+        Patient patient = new Patient();
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        //then
+        Patient result = fhirAssessmentMapper.setPatient(patient, householdMemberDTO, TestConstants.ADMIN);
+        assertNotNull(result);
+        assertEquals(1, result.getGeneralPractitioner().size());
+        assertEquals(String.valueOf(ResourceType.Practitioner) + Constants.FORWARD_SLASH + TestConstants.ADMIN,
+                result.getGeneralPractitioner().get(0).getReference());
+    }
+
+    @Test
+    void setPatientSkipsGeneralPractitionerWhenUserIdNull() {
+        //given (HouseholdMemberMap update path passes a null practitioner id — must not emit Practitioner/null)
+        Patient patient = new Patient();
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        //then
+        Patient result = fhirAssessmentMapper.setPatient(patient, householdMemberDTO, null);
+        assertNotNull(result);
+        assertTrue(result.getGeneralPractitioner().isEmpty());
+    }
+
+    @Test
+    void setPatientSkipsGeneralPractitionerWhenUserIdBlank() {
+        //given
+        Patient patient = new Patient();
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+
+        //then
+        Patient result = fhirAssessmentMapper.setPatient(patient, householdMemberDTO, "   ");
+        assertNotNull(result);
+        assertTrue(result.getGeneralPractitioner().isEmpty());
+    }
+
+    @Test
     void createEncounter() {
         //given
         TestDataProvider.init();

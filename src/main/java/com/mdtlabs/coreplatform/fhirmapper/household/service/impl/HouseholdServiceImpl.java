@@ -530,7 +530,9 @@ public class HouseholdServiceImpl implements HouseholdService {
         Bundle patientBundle = getPatientDetailsByPatientId(id);
         if (Constants.ZERO < patientBundle.getTotal()) {
             Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
-            fhirAssessmentMapper.setPatient(patient, householdMemberDTO, null);
+            String practitionerId = Objects.nonNull(householdMemberDTO.getProvenance())
+                    ? householdMemberDTO.getProvenance().getUserId() : null;
+            fhirAssessmentMapper.setPatient(patient, householdMemberDTO, practitionerId);
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH,
                             patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()), Bundle.HTTPVerb.PUT,
                     patient, bundle, householdMemberDTO.getProvenance());

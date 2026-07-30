@@ -54,6 +54,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -161,6 +162,11 @@ public class FhirAssessmentMapper {
 
     private void ensureGeneralPractitionerReference(Patient patient, String userId) {
         if (patient.getGeneralPractitioner().isEmpty()) {
+            if (org.apache.commons.lang3.StringUtils.isBlank(userId)) {
+                Logger.logWarn("Skipping Patient.generalPractitioner: practitioner userId is null/blank; "
+                        + "avoiding an invalid Practitioner/null reference.");
+                return;
+            }
             patient.addGeneralPractitioner(new Reference(
                     StringUtil.concatString(String.valueOf(ResourceType.Practitioner), Constants.FORWARD_SLASH, userId)));
         }

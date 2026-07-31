@@ -3921,6 +3921,9 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         RelatedPerson relatedPerson = householdService.getRelatedPersonByPatientId(patientId);
+        if (Objects.isNull(relatedPerson)) {
+            return;
+        }
         if (Objects.nonNull(pregnancyStatus)) {
             relatedPerson = (RelatedPerson) fhirAssessmentMapper.setPregnancyStatus(pregnancyStatus, relatedPerson);
         }
@@ -5750,8 +5753,46 @@ public class PatientServiceImpl implements PatientService {
     @Override
     public void updatePatientDeceased(HouseholdMemberDTO householdMemberDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        String deceasedReason = StringUtils.isNotBlank(householdMemberDTO.getDeceasedReason())
+                ? householdMemberDTO.getDeceasedReason()
+                : Constants.DIED;
+        String patientId = StringUtils.isNotBlank(householdMemberDTO.getPatientId())
+                ? householdMemberDTO.getPatientId()
+                : householdMemberDTO.getPatientReference();
+        if (StringUtils.isBlank(patientId)) {
+            Patient patient = fetchPatientByMemberId(householdMemberDTO.getId());
+            if (Objects.nonNull(patient)) {
+                patientId = patient.getIdPart();
+            }
+        }
+        if (StringUtils.isNotBlank(patientId)) {
+            updatePatientStatus(bundle, null, householdMemberDTO.getProvenance(), patientId,
+                    Boolean.FALSE, deceasedReason);
+        } else if (StringUtils.isNotBlank(householdMemberDTO.getId())) {
+            markRelatedPersonInactive(bundle, householdMemberDTO.getId(),
+                    householdMemberDTO.getProvenance(), deceasedReason);
+        }
         handlePatientDeath(null, bundle, householdMemberDTO.getId(), null, householdMemberDTO.getProvenance());
         restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+    }
+
+    /**
+     * Marks a RelatedPerson inactive (and records deceased reason) when Patient id is unavailable.
+     * Tele Support lists query {@code RelatedPerson?active=true}, so this removes deceased members.
+     */
+    private void markRelatedPersonInactive(Bundle bundle, String memberId, ProvenanceDTO provenance,
+            String deceasedReason) {
+        RelatedPerson relatedPerson = householdService.getRelatedPersonById(memberId);
+        if (Objects.isNull(relatedPerson)) {
+            return;
+        }
+        relatedPerson.setActive(Boolean.FALSE);
+        if (StringUtils.isNotBlank(deceasedReason)) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DECEASED_REASON_URL)
+                    .setValue(deceasedReason);
+        }
+        fhirUtils.setBundleUsingId(relatedPerson.getIdPart(), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
+                relatedPerson, bundle, provenance);
     }
 
     private void createPatientStatus(PregnancyDetailsDTO pregnancyDetailsDTO, Bundle bundle) {

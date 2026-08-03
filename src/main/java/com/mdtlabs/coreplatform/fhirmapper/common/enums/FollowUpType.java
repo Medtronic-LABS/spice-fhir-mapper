@@ -7,7 +7,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 
 /**
  * Nurse follow-up list categories. Tele Support types (OVERDUE, MISSED_VISIT, LTF) are
- * calculated dynamically from {@code nextMedicalReviewDate}.
+ * calculated dynamically from {@code lastReviewDate}, once {@code nextMedicalReviewDate}
+ * has been missed.
  */
 public enum FollowUpType {
 
@@ -52,7 +53,7 @@ public enum FollowUpType {
     }
 
     /**
-     * @param overdueDays complete calendar days since {@code nextMedicalReviewDate}
+     * @param overdueDays complete calendar days since {@code lastReviewDate}
      */
     public boolean matchesTeleSupportEligibility(long overdueDays) {
         return switch (this) {

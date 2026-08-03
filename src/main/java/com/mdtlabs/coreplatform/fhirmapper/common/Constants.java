@@ -653,13 +653,17 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * Eligible when {@code daysSincePast(screeningDateTime) > SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS} (day 6 onward).
      */
     public static final int SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS = FIVE;
-    /** Minimum complete calendar days past {@code nextMedicalReviewDate} for OVERDUE (inclusive). */
+    /**
+     * Minimum complete calendar days past {@code lastReviewDate} for OVERDUE (inclusive). Also the
+     * minimum days past {@code nextMedicalReviewDate} before a member counts as having missed the
+     * visit at all, which gates entry into OVERDUE / MISSED_VISIT / LTF alike.
+     */
     public static final int TELE_SUPPORT_OVERDUE_MIN_DAYS = 1;
-    /** Maximum complete calendar days past {@code nextMedicalReviewDate} for OVERDUE (inclusive). */
+    /** Maximum complete calendar days past {@code lastReviewDate} for OVERDUE (inclusive). */
     public static final int TELE_SUPPORT_OVERDUE_MAX_DAYS = 89;
-    /** Minimum complete calendar days past {@code nextMedicalReviewDate} for MISSED_VISIT (inclusive). */
+    /** Minimum complete calendar days past {@code lastReviewDate} for MISSED_VISIT (inclusive). */
     public static final int TELE_SUPPORT_MISSED_VISIT_MIN_DAYS = 90;
-    /** Maximum complete calendar days past {@code nextMedicalReviewDate} for MISSED_VISIT (inclusive). */
+    /** Maximum complete calendar days past {@code lastReviewDate} for MISSED_VISIT (inclusive). */
     public static final int TELE_SUPPORT_MISSED_VISIT_MAX_DAYS = 365;
     public static final String OVERDUE = "OVERDUE";
     public static final String MISSED_VISIT = "MISSED_VISIT";

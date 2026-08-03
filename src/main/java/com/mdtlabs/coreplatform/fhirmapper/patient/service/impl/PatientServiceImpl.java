@@ -7705,9 +7705,6 @@ public class PatientServiceImpl implements PatientService {
         Map<String, FollowUpListDTO> followUpByMemberId =
                 mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
         enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
-        if (isTeleSupportFollowUp) {
-            enrichFollowUpListWithLatestNcdMedicalReviewEncounter(followUpByMemberId);
-        }
         enrichFollowUpListWithCvdRiskFromEncounters(followUpByMemberId);
         if (isTeleSupportFollowUp) {
             enrichFollowUpListWithLatestAssessmentCvd(followUpByMemberId, patientRequestDTO);
@@ -7936,6 +7933,8 @@ public class PatientServiceImpl implements PatientService {
         }
         if (isAppointmentBasedFollowUpType(followUpType)) {
             enrichFollowUpListWithAppointments(followUpByMemberId);
+            // Resolves lastReviewDate, which the tele-support eligibility filter below buckets on.
+            enrichFollowUpListWithLatestNcdMedicalReviewEncounter(followUpByMemberId);
         }
         applyFollowUpTypeEligibilityFilter(followUpByMemberId, followUpType);
         enrichFollowUpListWithPatients(followUpByMemberId);
@@ -8027,15 +8026,26 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Tele Support categories are derived only from {@code nextMedicalReviewDate}:
-     * OVERDUE (1-89 days), MISSED_VISIT (90-365 days), LTF (&gt;365 days).
+     * Tele Support categories are bucketed by days since {@code lastReviewDate}:
+     * OVERDUE (1-89 days), MISSED_VISIT (90-365 days), LTF (366+ days).
+     * <p>
+     * {@code nextMedicalReviewDate} only gates entry into the three categories — a patient who
+     * still has an upcoming review has not missed a visit and belongs in none of them. It is not
+     * used to pick the category; the card's "days overdue" indicator is still derived from it
+     * separately (see {@code applyReferredDateSince} in spice-service).
+     * </p>
      */
     private boolean isEligibleForTeleSupportFollowUp(FollowUpListDTO followUp, FollowUpType followUpType) {
-        if (Objects.isNull(followUp) || Objects.isNull(followUp.getNextMedicalReviewDate())) {
+        if (Objects.isNull(followUp) || Objects.isNull(followUp.getNextMedicalReviewDate())
+                || Objects.isNull(followUp.getLastReviewDate())) {
             return false;
         }
-        long overdueDays = DateUtil.daysSincePast(followUp.getNextMedicalReviewDate());
-        return followUpType.matchesTeleSupportEligibility(overdueDays);
+        if (DateUtil.daysSincePast(followUp.getNextMedicalReviewDate())
+                < Constants.TELE_SUPPORT_OVERDUE_MIN_DAYS) {
+            return false;
+        }
+        return followUpType.matchesTeleSupportEligibility(
+                DateUtil.daysSincePast(followUp.getLastReviewDate()));
     }
 
     private void enrichFollowUpListWithAppointments(Map<String, FollowUpListDTO> followUpByMemberId) {
@@ -8771,8 +8781,11 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Sets {@code encounterId} and {@code patientType} on tele-support follow-ups from each
-     * member's latest {@code ncdmedicalreview} Encounter (sorted by -date in the FHIR query).
+     * Sets {@code encounterId}, {@code patientType} and {@code lastReviewDate} on tele-support
+     * follow-ups from each member's latest {@code ncdmedicalreview} Encounter (sorted by -date in
+     * the FHIR query). The Encounter's {@code period.start} is the date of the last review — the
+     * same source {@code setLastReviewDate} uses on the patient-details path — and it decides which
+     * of OVERDUE / MISSED_VISIT / LTF the member falls into.
      */
     private void enrichFollowUpListWithLatestNcdMedicalReviewEncounter(
             Map<String, FollowUpListDTO> followUpByMemberId) {
@@ -8793,6 +8806,9 @@ public class PatientServiceImpl implements PatientService {
                 String encounterId = encounter.getIdElement().getIdPart();
                 if (StringUtils.isNotBlank(encounterId)) {
                     followUp.setEncounterId(encounterId);
+                }
+                if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {
+                    followUp.setLastReviewDate(encounter.getPeriod().getStart());
                 }
                 extractNcdPatientStatus(encounter)
                         .map(this::normalizePatientType)

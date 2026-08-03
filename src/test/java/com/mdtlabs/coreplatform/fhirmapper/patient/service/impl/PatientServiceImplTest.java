@@ -8,6 +8,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -36,6 +37,7 @@ import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
@@ -140,6 +142,9 @@ import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitServ
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class PatientServiceImplTest {
+
+    /** Days since the last NCD review that place a member squarely inside the OVERDUE bucket. */
+    private static final int DEFAULT_LAST_REVIEW_DAYS_AGO = 30;
 
     @InjectMocks
     private PatientServiceImpl patientService;
@@ -4919,6 +4924,8 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("498764");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -4926,6 +4933,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -4936,6 +4946,7 @@ class PatientServiceImplTest {
         Assertions.assertEquals(1L, response.getTotalCount());
         Assertions.assertEquals(1, response.getData().size());
         Assertions.assertNotNull(response.getData().get(0).getNextMedicalReviewDate());
+        Assertions.assertNotNull(response.getData().get(0).getLastReviewDate());
     }
 
     @Test
@@ -5030,6 +5041,9 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
+        // Last review is in OVERDUE range, so only the not-yet-missed next visit can exclude here.
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("498764");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5037,6 +5051,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5061,6 +5078,10 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "498764",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(90)));
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5068,6 +5089,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5092,6 +5116,10 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "498764",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(90)));
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5099,6 +5127,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5123,6 +5154,10 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "498764",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(89)));
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5130,6 +5165,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5155,6 +5193,10 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "498764",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(366)));
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5162,6 +5204,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5187,6 +5232,10 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "498764",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(365)));
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5194,6 +5243,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5203,6 +5255,97 @@ class PatientServiceImplTest {
 
         Assertions.assertEquals(0L, response.getTotalCount());
         Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    /**
+     * A member reviewed 110 days ago whose next visit was scheduled 80 days ago is 80 days past the
+     * appointment but 110 days past the last visit, so the last visit date puts them in
+     * MISSED_VISIT even though the next visit date alone would have said OVERDUE.
+     */
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_excludesMemberWhoseLastReviewIsInMissedVisitRange() {
+        ResponseListDTO<FollowUpListDTO> response = executeTeleSupportCategorization(Constants.OVERDUE,
+                daysAgo(80), daysAgo(110));
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_missedVisitFollowUpType_includesMemberWhoseLastReviewIsInMissedVisitRange() {
+        ResponseListDTO<FollowUpListDTO> response = executeTeleSupportCategorization(Constants.MISSED_VISIT,
+                daysAgo(80), daysAgo(110));
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals("498764", response.getData().get(0).getMemberId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_ltfFollowUpType_includesMemberWhoseLastReviewIsPastThreeSixtyFiveDays() {
+        ResponseListDTO<FollowUpListDTO> response = executeTeleSupportCategorization(Constants.LTF,
+                daysAgo(355), daysAgo(385));
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals("498764", response.getData().get(0).getMemberId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_missedVisitFollowUpType_excludesMemberWithUpcomingNextVisit() {
+        ResponseListDTO<FollowUpListDTO> response = executeTeleSupportCategorization(Constants.MISSED_VISIT,
+                Date.from(Instant.now().plus(5, ChronoUnit.DAYS)), daysAgo(200));
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_excludesMemberWithoutNcdMedicalReviewEncounter() {
+        ResponseListDTO<FollowUpListDTO> response = executeTeleSupportCategorization(Constants.OVERDUE,
+                daysAgo(5), null);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    /**
+     * Runs the tele-support follow-up list for a single member with the given next visit date
+     * (Appointment.start) and last visit date (latest ncdmedicalreview Encounter.period.start).
+     * A null {@code lastReviewDate} stands for a member with no NCD medical review on record.
+     */
+    private ResponseListDTO<FollowUpListDTO> executeTeleSupportCategorization(String followUpType,
+            Date nextVisitDate, Date lastReviewDate) {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", followUpType);
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry()
+                .setResource(buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029"));
+
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(buildFollowUpAppointment("appt-1", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, nextVisitDate));
+
+        Bundle encounterBundle = new Bundle();
+        if (Objects.nonNull(lastReviewDate)) {
+            encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "498764",
+                    Constants.PATIENT_STATUS_CONTROLLED, lastReviewDate));
+        }
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        return patientService.getFollowUpListByUnionIds(request);
     }
 
     @Test
@@ -5319,6 +5462,10 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(appointment);
 
+        // Reviewed within the OVERDUE window, but with no NCD patient status recorded.
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "1", null));
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5326,6 +5473,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5365,6 +5515,8 @@ class PatientServiceImplTest {
         observationBundle.addEntry().setResource(highRiskCvd);
         observationBundle.addEntry().setResource(lowRiskCvd);
 
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("1", "2");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5372,6 +5524,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             if (url.startsWith("Observation")) {
                 return observationBundle;
@@ -5424,6 +5579,8 @@ class PatientServiceImplTest {
         conditionBundle.addEntry().setResource(diabetesBoth);
         conditionBundle.addEntry().setResource(diabetesOnly);
 
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("1", "2");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5431,6 +5588,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             if (url.startsWith("Patient?")) {
                 Bundle patientBundle = new Bundle();
@@ -5506,6 +5666,8 @@ class PatientServiceImplTest {
         conditionBundle.addEntry().setResource(hypertensionOnly);
         conditionBundle.addEntry().setResource(diabetesOnly);
 
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("1", "2", "3");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5513,6 +5675,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             if (url.startsWith("Patient?")) {
                 Bundle patientBundle = new Bundle();
@@ -5592,6 +5757,8 @@ class PatientServiceImplTest {
         conditionBundle.addEntry().setResource(hypertensionOnly);
         conditionBundle.addEntry().setResource(diabetesOnly);
 
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("1", "2", "3");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5599,6 +5766,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             if (url.startsWith("Patient?")) {
                 Bundle patientBundle = new Bundle();
@@ -5656,6 +5826,8 @@ class PatientServiceImplTest {
         Bundle patientBundle = new Bundle();
         patientBundle.addEntry().setResource(patient);
 
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("1");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5663,6 +5835,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             if (url.startsWith("Patient?")) {
                 return patientBundle;
@@ -5709,6 +5884,8 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(olderAppointment);
 
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("1");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5716,6 +5893,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5750,6 +5930,8 @@ class PatientServiceImplTest {
         appointmentBundle.addEntry().setResource(inRangeAppointment);
         appointmentBundle.addEntry().setResource(outOfRangeAppointment);
 
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("1", "2");
+
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("RelatedPerson")) {
@@ -5757,6 +5939,9 @@ class PatientServiceImplTest {
             }
             if (url.startsWith("Appointment")) {
                 return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
             }
             return new Bundle();
         });
@@ -5832,17 +6017,47 @@ class PatientServiceImplTest {
     }
 
     private Encounter buildNcdMedicalReviewEncounter(String encounterId, String memberId, String patientStatus) {
+        return buildNcdMedicalReviewEncounter(encounterId, memberId, patientStatus,
+                daysAgo(DEFAULT_LAST_REVIEW_DAYS_AGO));
+    }
+
+    /**
+     * @param lastReviewDate becomes {@code period.start}, the last visit date the tele-support
+     *                       OVERDUE / MISSED_VISIT / LTF categorization buckets on.
+     */
+    private Encounter buildNcdMedicalReviewEncounter(String encounterId, String memberId, String patientStatus,
+            Date lastReviewDate) {
         Encounter encounter = new Encounter();
         encounter.setId(encounterId);
+        encounter.setPeriod(new Period().setStart(lastReviewDate));
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
                 .setValue(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
         Encounter.EncounterParticipantComponent participant = encounter.addParticipant();
         participant.setIndividual(new Reference("RelatedPerson/" + memberId));
-        Extension statusExtension = new Extension();
-        statusExtension.setUrl(FhirIdentifierConstants.NCD_PATIENT_STATUS_EXTENSION_URL);
-        statusExtension.setValue(new StringType(patientStatus));
-        encounter.addExtension(statusExtension);
+        if (Objects.nonNull(patientStatus)) {
+            Extension statusExtension = new Extension();
+            statusExtension.setUrl(FhirIdentifierConstants.NCD_PATIENT_STATUS_EXTENSION_URL);
+            statusExtension.setValue(new StringType(patientStatus));
+            encounter.addExtension(statusExtension);
+        }
         return encounter;
+    }
+
+    /**
+     * Latest-{@code ncdmedicalreview}-Encounter bundle placing every given member squarely inside
+     * the OVERDUE bucket, for tests whose subject is a filter other than the categorization itself.
+     */
+    private Bundle buildNcdMedicalReviewEncounterBundle(String... memberIds) {
+        Bundle bundle = new Bundle();
+        for (String memberId : memberIds) {
+            bundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-" + memberId, memberId,
+                    Constants.PATIENT_STATUS_CONTROLLED));
+        }
+        return bundle;
+    }
+
+    private Date daysAgo(int days) {
+        return Date.from(Instant.now().minus(days, ChronoUnit.DAYS));
     }
 
     private Observation buildCvdScoreObservation(String memberId, int score) {

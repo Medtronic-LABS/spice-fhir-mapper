@@ -4844,6 +4844,72 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getFollowUpListByUnionIds_screenedFollowUpType_backfillsPastIneligibleFirstPage() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        int pageSize = Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE;
+
+        Bundle firstPage = new Bundle();
+        Bundle serviceRequestBundle = new Bundle();
+        for (int i = 0; i < pageSize; i++) {
+            String memberId = "ineligible-" + i;
+            firstPage.addEntry().setResource(buildFollowUpRelatedPerson(memberId, "Recent" + i, "p" + i));
+            ServiceRequest recentSr = buildFollowUpServiceRequest("sr-in-" + i, memberId, "enc-in-" + i, "14",
+                    FhirConstants.SCREENED, "Screened recently");
+            recentSr.setAuthoredOn(new Date());
+            serviceRequestBundle.addEntry().setResource(recentSr);
+        }
+        firstPage.setTotal(pageSize + 1);
+
+        RelatedPerson eligibleMember = buildFollowUpRelatedPerson("345248", "Mahamuda", "0550008870030");
+        Bundle secondPage = new Bundle();
+        secondPage.setTotal(pageSize + 1);
+        secondPage.addEntry().setResource(eligibleMember);
+
+        ServiceRequest eligibleSr = buildFollowUpServiceRequest("sr-eligible", "345248", "enc-eligible", "14",
+                FhirConstants.SCREENED, "Screened past grace");
+        eligibleSr.setAuthoredOn(Date.from(Instant.now().minus(6, ChronoUnit.DAYS)));
+        serviceRequestBundle.addEntry().setResource(eligibleSr);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                if (url.contains("_getpagesoffset=0")) {
+                    return firstPage;
+                }
+                if (url.contains("_getpagesoffset=" + pageSize)) {
+                    return secondPage;
+                }
+                return new Bundle();
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("345248", response.getData().get(0).getMemberId());
+        verify(restApiUtil, atLeastOnce()).getBatchRequest(argThat(url ->
+                url.startsWith("RelatedPerson") && url.contains("_getpagesoffset=" + pageSize)
+                        && !url.contains(Constants.LAST_UPDATED_DESC_SORT)
+                        && !url.contains("_sort=-_lastUpdated")));
+    }
+
+    @Test
     void getFollowUpListByUnionIds_nonScreenedFollowUpType_doesNotApplyGracePeriodFilter() {
         PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
         RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");

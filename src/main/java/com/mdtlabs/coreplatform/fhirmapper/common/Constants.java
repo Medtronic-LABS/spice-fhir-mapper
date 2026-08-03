@@ -654,6 +654,22 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      */
     public static final int SCREENED_FOLLOWUP_GRACE_PERIOD_DAYS = FIVE;
     /**
+     * FHIR RelatedPerson page size used when backfilling follow-up lists after in-memory eligibility
+     * filters (SCREENED grace period, REFERRED active referral, tele-support overdue windows).
+     */
+    public static final int FOLLOW_UP_BACKFILL_PAGE_SIZE = 50;
+    /**
+     * Safety cap on RelatedPerson pages scanned while collecting eligible follow-ups
+     * ({@code FOLLOW_UP_BACKFILL_PAGE_SIZE} × this value).
+     */
+    public static final int FOLLOW_UP_BACKFILL_MAX_PAGES = 40;
+    /** Minimum complete calendar days past {@code nextMedicalReviewDate} for OVERDUE (inclusive). */
+    /**
+     * Minimum complete calendar days past {@code lastReviewDate} for OVERDUE (inclusive). Also the
+     * minimum days past {@code nextMedicalReviewDate} before a member counts as having missed the
+     * visit at all, which gates entry into OVERDUE / MISSED_VISIT / LTF alike.
+     */
+    /**
      * Minimum complete calendar days past {@code lastReviewDate} for OVERDUE (inclusive). Also the
      * minimum days past {@code nextMedicalReviewDate} before a member counts as having missed the
      * visit at all, which gates entry into OVERDUE / MISSED_VISIT / LTF alike.

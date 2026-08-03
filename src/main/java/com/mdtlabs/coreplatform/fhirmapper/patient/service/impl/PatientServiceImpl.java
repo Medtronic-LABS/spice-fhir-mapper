@@ -7691,6 +7691,12 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Eligibility for SCREENED / REFERRED / tele-support is decided after FHIR fetch. RelatedPersons
+     * are scanned in pages, filtered, then {@code skip}/{@code limit} are applied on the eligible
+     * set. Scanning stops once {@code skip + limit} eligible members are found (or the safety cap /
+     * end of results is hit) so large unions do not always walk every page.
+     * </p>
      */
     @Override
     public ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(PatientRequestDTO patientRequestDTO) {
@@ -7700,10 +7706,72 @@ public class PatientServiceImpl implements PatientService {
 
         int limit = patientRequestDTO.getLimit() > Constants.ZERO ? patientRequestDTO.getLimit() : 15;
         int skip = Math.max(patientRequestDTO.getSkip(), Constants.ZERO);
-        Bundle relatedPersonBundle =
-                fetchFollowUpRelatedPersons(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
-        Map<String, FollowUpListDTO> followUpByMemberId =
-                mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
+        Map<String, FollowUpListDTO> eligibleByMemberId = collectEligibleFollowUps(
+                patientRequestDTO, isTeleSupportFollowUp, limit, skip);
+
+        List<FollowUpListDTO> allEligible = new ArrayList<>(eligibleByMemberId.values());
+        int fromIndex = Math.min(skip, allEligible.size());
+        int toIndex = Math.min(skip + limit, allEligible.size());
+        List<FollowUpListDTO> followUpList = new ArrayList<>(allEligible.subList(fromIndex, toIndex));
+        return new ResponseListDTO<>(followUpList, (long) allEligible.size());
+    }
+
+    /**
+     * Scans RelatedPerson pages, applies type-specific enrichment and eligibility filters, and
+     * returns eligible members in FHIR result order. Stops early once enough members exist to
+     * satisfy {@code skip + limit}.
+     */
+    private Map<String, FollowUpListDTO> collectEligibleFollowUps(PatientRequestDTO patientRequestDTO,
+            boolean isTeleSupportFollowUp, int limit, int skip) {
+        Map<String, FollowUpListDTO> eligibleByMemberId = new LinkedHashMap<>();
+        Set<String> seenMemberIds = new HashSet<>();
+        int pageSize = Math.max(limit, Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE);
+        int neededEligible = skip + limit;
+        int fhirSkip = 0;
+
+        // Name / id search already narrows the FHIR set; one larger page is enough.
+        if (StringUtils.isNotBlank(patientRequestDTO.getSearchText())) {
+            int searchFetchSize = Math.max(pageSize, neededEligible);
+            Bundle searchBundle = fetchFollowUpRelatedPersons(patientRequestDTO, isTeleSupportFollowUp,
+                    searchFetchSize, Constants.ZERO);
+            Map<String, FollowUpListDTO> batch =
+                    mapRelatedPersonsToFollowUpList(searchBundle, fhirContext);
+            enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp);
+            return batch;
+        }
+
+        for (int page = 0; page < Constants.FOLLOW_UP_BACKFILL_MAX_PAGES; page++) {
+            Bundle relatedPersonBundle = fetchFollowUpRelatedPersons(patientRequestDTO,
+                    isTeleSupportFollowUp, pageSize, fhirSkip);
+            Map<String, FollowUpListDTO> batch =
+                    mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
+            if (batch.isEmpty()) {
+                break;
+            }
+
+            int rawCount = batch.size();
+            batch.keySet().removeIf(seenMemberIds::contains);
+            if (batch.isEmpty()) {
+                break;
+            }
+            seenMemberIds.addAll(batch.keySet());
+
+            enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp);
+            eligibleByMemberId.putAll(batch);
+
+            fhirSkip += pageSize;
+            if (eligibleByMemberId.size() >= neededEligible || rawCount < pageSize) {
+                break;
+            }
+        }
+        return eligibleByMemberId;
+    }
+
+    private void enrichAndFilterFollowUpBatch(Map<String, FollowUpListDTO> followUpByMemberId,
+            PatientRequestDTO patientRequestDTO, boolean isTeleSupportFollowUp) {
+        if (followUpByMemberId.isEmpty()) {
+            return;
+        }
         enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext);
         enrichFollowUpListWithCvdRiskFromEncounters(followUpByMemberId);
         if (isTeleSupportFollowUp) {
@@ -7713,12 +7781,6 @@ public class PatientServiceImpl implements PatientService {
         }
         enrichFollowUpListWithPatientType(followUpByMemberId, patientRequestDTO);
         applyNurseFollowUpFilters(followUpByMemberId, patientRequestDTO);
-
-        List<FollowUpListDTO> followUpList = new ArrayList<>(followUpByMemberId.values());
-        Long totalCount = hasNurseFollowUpFilters(patientRequestDTO)
-                ? (long) followUpList.size()
-                : resolveFollowUpTotalCount(patientRequestDTO.getFollowUpType(), followUpList, relatedPersonBundle);
-        return new ResponseListDTO<>(followUpList, totalCount);
     }
 
     private Bundle fetchFollowUpRelatedPersons(PatientRequestDTO patientRequestDTO,
@@ -7891,7 +7953,7 @@ public class PatientServiceImpl implements PatientService {
         }
         url = appendFollowUpTypeFilters(url, patientRequestDTO.getFollowUpType());
         url = appendFollowUpVillageFilter(url, patientRequestDTO.getVillageId());
-        return StringUtil.concatString(url, Constants.LAST_UPDATED_DESC_SORT);
+        return url;
     }
 
     private String appendFollowUpVillageFilter(String url, String villageId) {
@@ -7940,16 +8002,6 @@ public class PatientServiceImpl implements PatientService {
         enrichFollowUpListWithPatients(followUpByMemberId);
     }
 
-    private Long resolveFollowUpTotalCount(String followUpType, List<FollowUpListDTO> followUpList,
-            Bundle relatedPersonBundle) {
-        if (requiresPostFetchTotalCount(followUpType)) {
-            return (long) followUpList.size();
-        }
-        return relatedPersonBundle.hasTotal()
-                ? (long) relatedPersonBundle.getTotal()
-                : (long) followUpList.size();
-    }
-
     private boolean isServiceRequestBasedFollowUpType(String followUpType) {
         FollowUpType type = FollowUpType.from(followUpType);
         return type != null && type.isServiceRequestBased();
@@ -7958,11 +8010,6 @@ public class PatientServiceImpl implements PatientService {
     private boolean isAppointmentBasedFollowUpType(String followUpType) {
         FollowUpType type = FollowUpType.from(followUpType);
         return type != null && type.isTeleSupport();
-    }
-
-    private boolean requiresPostFetchTotalCount(String followUpType) {
-        FollowUpType type = FollowUpType.from(followUpType);
-        return type != null && type.requiresPostFetchTotalCount();
     }
 
     /**

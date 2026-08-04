@@ -7740,29 +7740,27 @@ public class PatientServiceImpl implements PatientService {
             return batch;
         }
 
-        for (int page = 0; page < Constants.FOLLOW_UP_BACKFILL_MAX_PAGES; page++) {
+        int page = 0;
+        boolean morePages = true;
+        while (morePages && page < Constants.FOLLOW_UP_BACKFILL_MAX_PAGES) {
             Bundle relatedPersonBundle = fetchFollowUpRelatedPersons(patientRequestDTO,
                     isTeleSupportFollowUp, pageSize, fhirSkip);
             Map<String, FollowUpListDTO> batch =
                     mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
-            if (batch.isEmpty()) {
-                break;
-            }
-
             int rawCount = batch.size();
-            batch.keySet().removeIf(seenMemberIds::contains);
+            if (!batch.isEmpty()) {
+                batch.keySet().removeIf(seenMemberIds::contains);
+            }
             if (batch.isEmpty()) {
-                break;
+                morePages = false;
+            } else {
+                seenMemberIds.addAll(batch.keySet());
+                enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp);
+                eligibleByMemberId.putAll(batch);
+                fhirSkip += pageSize;
+                morePages = eligibleByMemberId.size() < neededEligible && rawCount >= pageSize;
             }
-            seenMemberIds.addAll(batch.keySet());
-
-            enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp);
-            eligibleByMemberId.putAll(batch);
-
-            fhirSkip += pageSize;
-            if (eligibleByMemberId.size() >= neededEligible || rawCount < pageSize) {
-                break;
-            }
+            page++;
         }
         return eligibleByMemberId;
     }
@@ -7780,6 +7778,7 @@ public class PatientServiceImpl implements PatientService {
             applyTeleSupportDateRangeFilter(followUpByMemberId, patientRequestDTO);
         }
         enrichFollowUpListWithPatientType(followUpByMemberId, patientRequestDTO);
+        enrichFollowUpListWithRedRiskDetails(followUpByMemberId, patientRequestDTO);
         applyNurseFollowUpFilters(followUpByMemberId, patientRequestDTO);
     }
 
@@ -8578,33 +8577,49 @@ public class PatientServiceImpl implements PatientService {
                 .distinct()
                 .toList();
         if (!encounterIds.isEmpty()) {
-            int chunkSize = 25;
-            for (int index = 0; index < encounterIds.size(); index += chunkSize) {
-                List<String> chunk = encounterIds.subList(index, Math.min(index + chunkSize, encounterIds.size()));
-                String encounterRefs = chunk.stream()
-                        .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
-                                Constants.FORWARD_SLASH, id))
-                        .collect(Collectors.joining(Constants.COMMA));
-                Bundle observationBundle = restApiUtil.getBatchRequest(
-                        String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs));
-                Map<String, List<Observation>> observationsByEncounter = new HashMap<>();
-                mergeObservationsFromBundle(observationBundle, observationsByEncounter);
-                followUpByMemberId.values().forEach(followUp -> {
-                    if (StringUtils.isBlank(followUp.getEncounterId())) {
-                        return;
-                    }
-                    List<Observation> observations = observationsByEncounter.get(followUp.getEncounterId());
-                    if (Objects.isNull(observations) || observations.isEmpty()) {
-                        return;
-                    }
-                    applyCvdRiskFromObservations(followUp, observations);
-                    applyComputedRiskStatusFromObservations(followUp, observations);
-                });
-            }
+            applyCvdRiskFromEncounterChunks(followUpByMemberId, encounterIds);
         }
+        applyDefaultRiskFields(followUpByMemberId);
+    }
+
+    private void applyCvdRiskFromEncounterChunks(Map<String, FollowUpListDTO> followUpByMemberId,
+            List<String> encounterIds) {
+        int chunkSize = 25;
+        for (int index = 0; index < encounterIds.size(); index += chunkSize) {
+            List<String> chunk = encounterIds.subList(index, Math.min(index + chunkSize, encounterIds.size()));
+            String encounterRefs = chunk.stream()
+                    .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                            Constants.FORWARD_SLASH, id))
+                    .collect(Collectors.joining(Constants.COMMA));
+            Bundle observationBundle = restApiUtil.getBatchRequest(
+                    String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs));
+            Map<String, List<Observation>> observationsByEncounter = new HashMap<>();
+            mergeObservationsFromBundle(observationBundle, observationsByEncounter);
+            followUpByMemberId.values().forEach(followUp ->
+                    applyCvdRiskForEncounterObservations(followUp, observationsByEncounter));
+        }
+    }
+
+    private void applyCvdRiskForEncounterObservations(FollowUpListDTO followUp,
+            Map<String, List<Observation>> observationsByEncounter) {
+        if (StringUtils.isBlank(followUp.getEncounterId())) {
+            return;
+        }
+        List<Observation> observations = observationsByEncounter.get(followUp.getEncounterId());
+        if (Objects.isNull(observations) || observations.isEmpty()) {
+            return;
+        }
+        applyCvdRiskFromObservations(followUp, observations);
+        applyComputedRiskStatusFromObservations(followUp, observations);
+    }
+
+    private void applyDefaultRiskFields(Map<String, FollowUpListDTO> followUpByMemberId) {
         followUpByMemberId.values().forEach(followUp -> {
             if (StringUtils.isBlank(followUp.getRiskStatus())) {
                 followUp.setRiskStatus(Constants.RISK_STATUS_NORMAL);
+            }
+            if (Objects.isNull(followUp.getCrisisLastReading())) {
+                followUp.setCrisisLastReading(Boolean.FALSE);
             }
         });
     }
@@ -8642,6 +8657,126 @@ public class PatientServiceImpl implements PatientService {
                 && StringUtils.isNotBlank(request.getPatientFilter().getPatientType());
     }
 
+    private boolean hasRedRiskPatientTypeFilter(PatientRequestDTO request) {
+        return hasPatientTypeFilter(request)
+                && Constants.PATIENT_TYPE_RED_RISK.equals(
+                normalizePatientType(request.getPatientFilter().getPatientType()));
+    }
+
+    /**
+     * Loads Missed Visit / LTF Red Risk compound-path inputs: NCD medical-review visit count,
+     * earliest medical-review date (tenure), and hasSymptoms when not already set.
+     * OVERDUE only needs crisis last-reading (already set from encounter Observations).
+     */
+    private void enrichFollowUpListWithRedRiskDetails(Map<String, FollowUpListDTO> followUpByMemberId,
+            PatientRequestDTO request) {
+        if (followUpByMemberId.isEmpty() || !hasRedRiskPatientTypeFilter(request)) {
+            return;
+        }
+        FollowUpType followUpType = FollowUpType.from(request.getFollowUpType());
+        if (Objects.isNull(followUpType) || !followUpType.isTeleSupport()) {
+            return;
+        }
+        if (FollowUpType.OVERDUE == followUpType) {
+            return;
+        }
+        List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
+        int chunkSize = 25;
+        for (int index = 0; index < memberIds.size(); index += chunkSize) {
+            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
+            applyRedRiskEncounterMetadataFromChunk(followUpByMemberId, chunk);
+        }
+    }
+
+    private void applyRedRiskEncounterMetadataFromChunk(Map<String, FollowUpListDTO> followUpByMemberId,
+            List<String> memberIds) {
+        if (memberIds.isEmpty()) {
+            return;
+        }
+        String participantRefs = memberIds.stream()
+                .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                        Constants.FORWARD_SLASH, memberId))
+                .collect(Collectors.joining(Constants.COMMA));
+        // Fetch enough history to count visits and resolve the earliest medical-review date.
+        String url = String.format(Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTERS_BY_PARTICIPANTS,
+                participantRefs, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, Math.max(memberIds.size() * 20, 50));
+        Logger.logInfo(StringUtil.concatString(
+                "[getFollowUpListByUnionIds] Red Risk NCD Encounter FHIR GET -> ", url));
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
+            return;
+        }
+
+        Map<String, Integer> visitCountByMemberId = new HashMap<>();
+        Map<String, Date> firstMedicalReviewByMemberId = new HashMap<>();
+        Map<String, Boolean> hasSymptomsByMemberId = new HashMap<>();
+        Map<String, String> patientTypeByMemberId = new HashMap<>();
+
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Encounter.class::isInstance)
+                .map(Encounter.class::cast)
+                .forEach(encounter -> accumulateRedRiskEncounterMetadata(encounter, followUpByMemberId,
+                        visitCountByMemberId, firstMedicalReviewByMemberId, hasSymptomsByMemberId,
+                        patientTypeByMemberId));
+
+        memberIds.forEach(memberId -> applyRedRiskMetadataToFollowUp(followUpByMemberId.get(memberId),
+                memberId, visitCountByMemberId, firstMedicalReviewByMemberId, hasSymptomsByMemberId,
+                patientTypeByMemberId));
+    }
+
+    private void accumulateRedRiskEncounterMetadata(Encounter encounter,
+            Map<String, FollowUpListDTO> followUpByMemberId,
+            Map<String, Integer> visitCountByMemberId,
+            Map<String, Date> firstMedicalReviewByMemberId,
+            Map<String, Boolean> hasSymptomsByMemberId,
+            Map<String, String> patientTypeByMemberId) {
+        String memberId = extractRelatedPersonId(encounter);
+        if (StringUtils.isBlank(memberId) || !followUpByMemberId.containsKey(memberId)) {
+            return;
+        }
+        visitCountByMemberId.merge(memberId, 1, Integer::sum);
+        if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {
+            Date start = encounter.getPeriod().getStart();
+            firstMedicalReviewByMemberId.merge(memberId, start,
+                    (existing, candidate) -> candidate.before(existing) ? candidate : existing);
+        }
+        // Bundle is sorted by -date; first time we see a member is the latest encounter.
+        if (!hasSymptomsByMemberId.containsKey(memberId)) {
+            extractNcdHasSymptoms(encounter)
+                    .map(Boolean::parseBoolean)
+                    .ifPresent(value -> hasSymptomsByMemberId.put(memberId, value));
+        }
+        if (!patientTypeByMemberId.containsKey(memberId)) {
+            extractNcdPatientStatus(encounter)
+                    .map(this::normalizePatientType)
+                    .filter(StringUtils::isNotBlank)
+                    .ifPresent(value -> patientTypeByMemberId.put(memberId, value));
+        }
+    }
+
+    private void applyRedRiskMetadataToFollowUp(FollowUpListDTO followUp, String memberId,
+            Map<String, Integer> visitCountByMemberId,
+            Map<String, Date> firstMedicalReviewByMemberId,
+            Map<String, Boolean> hasSymptomsByMemberId,
+            Map<String, String> patientTypeByMemberId) {
+        if (Objects.isNull(followUp)) {
+            return;
+        }
+        followUp.setNcdMedicalReviewCount(visitCountByMemberId.getOrDefault(memberId, Constants.ZERO));
+        Date firstMedicalReviewDate = firstMedicalReviewByMemberId.get(memberId);
+        if (Objects.nonNull(firstMedicalReviewDate)) {
+            followUp.setFirstMedicalReviewDate(firstMedicalReviewDate);
+        }
+        if (Objects.isNull(followUp.getHasSymptoms()) && hasSymptomsByMemberId.containsKey(memberId)) {
+            followUp.setHasSymptoms(hasSymptomsByMemberId.get(memberId));
+        }
+        if (StringUtils.isBlank(followUp.getPatientType()) && patientTypeByMemberId.containsKey(memberId)) {
+            followUp.setPatientType(patientTypeByMemberId.get(memberId));
+        }
+    }
+
     private boolean hasCvdRiskFilter(PatientRequestDTO request) {
         return Objects.nonNull(request)
                 && Objects.nonNull(request.getPatientFilter())
@@ -8662,7 +8797,8 @@ public class PatientServiceImpl implements PatientService {
      */
     private void enrichFollowUpListWithLatestAssessmentCvd(Map<String, FollowUpListDTO> followUpByMemberId,
             PatientRequestDTO request) {
-        if (followUpByMemberId.isEmpty() || !hasCvdRiskFilter(request)) {
+        if (followUpByMemberId.isEmpty()
+                || (!hasCvdRiskFilter(request) && !hasRedRiskPatientTypeFilter(request))) {
             return;
         }
         List<String> memberIdsNeedingCvd = followUpByMemberId.entrySet().stream()
@@ -8861,6 +8997,9 @@ public class PatientServiceImpl implements PatientService {
                         .map(this::normalizePatientType)
                         .filter(StringUtils::isNotBlank)
                         .ifPresent(followUp::setPatientType);
+                extractNcdHasSymptoms(encounter)
+                        .map(Boolean::parseBoolean)
+                        .ifPresent(followUp::setHasSymptoms);
             });
         }
     }
@@ -8935,6 +9074,7 @@ public class PatientServiceImpl implements PatientService {
             glucoseType = preferNonBlank(extractGlucoseTypeIfPresent(observation), glucoseType);
         }
         followUp.setRiskStatus(computeBpGlucoseRiskStatus(avgSystolic, avgDiastolic, glucoseValue, glucoseType));
+        followUp.setCrisisLastReading(isCrisisLastReading(avgSystolic, avgDiastolic, glucoseValue));
     }
 
     private Double[] mergeBloodPressureFromObservation(Observation observation) {
@@ -9129,6 +9269,18 @@ public class PatientServiceImpl implements PatientService {
                 || (hasGlucose && glucoseValue >= 15);
     }
 
+    /**
+     * Red Risk crisis last reading: SBP ≥ 160 OR DBP ≥ 110 OR glucose ≥ 15.
+     * Either BP component alone is enough (unlike {@link #isHighBpGlucoseRisk}, which requires a pair).
+     */
+    private boolean isCrisisLastReading(Double avgSystolic, Double avgDiastolic, Double glucoseValue) {
+        boolean bpCrisis = (Objects.nonNull(avgSystolic) && avgSystolic >= Constants.RED_RISK_SBP_THRESHOLD)
+                || (Objects.nonNull(avgDiastolic) && avgDiastolic >= Constants.RED_RISK_DBP_THRESHOLD);
+        boolean glucoseCrisis = Objects.nonNull(glucoseValue)
+                && glucoseValue >= Constants.RED_RISK_GLUCOSE_THRESHOLD;
+        return bpCrisis || glucoseCrisis;
+    }
+
     private boolean isLowBpGlucoseRisk(boolean hasBpPair, Double avgSystolic, Double avgDiastolic,
             boolean hasGlucose, Double glucoseValue, String normalizedGlucoseType) {
         boolean lowGlucose = hasGlucose && (
@@ -9236,6 +9388,16 @@ public class PatientServiceImpl implements PatientService {
         if (followUpByMemberId.isEmpty() || !hasNurseFollowUpFilters(request)) {
             return;
         }
+        FollowUpType followUpType = FollowUpType.from(request.getFollowUpType());
+        followUpByMemberId.entrySet().removeIf(entry ->
+                !matchesNurseFollowUpFilters(entry.getValue(), request, followUpType));
+    }
+
+    private boolean matchesNurseFollowUpFilters(FollowUpListDTO followUp, PatientRequestDTO request,
+            FollowUpType followUpType) {
+        if (Objects.isNull(followUp)) {
+            return false;
+        }
         PatientFilterRequestDTO filter = request.getPatientFilter();
         String referredSite = request.getReferredSite();
         String cvdRisk = Objects.nonNull(filter) ? filter.getCvdRisk() : null;
@@ -9244,15 +9406,6 @@ public class PatientServiceImpl implements PatientService {
         String patientType = Objects.nonNull(filter) ? filter.getPatientType() : null;
         boolean useConfirmDiagnosis = isAppointmentBasedFollowUpType(request.getFollowUpType());
 
-        followUpByMemberId.entrySet().removeIf(entry -> !matchesNurseFollowUpFilters(entry.getValue(),
-                referredSite, cvdRisk, diagnosisType, riskStatus, patientType, useConfirmDiagnosis));
-    }
-
-    private boolean matchesNurseFollowUpFilters(FollowUpListDTO followUp, String referredSite, String cvdRisk,
-            String diagnosisType, String riskStatus, String patientType, boolean useConfirmDiagnosis) {
-        if (Objects.isNull(followUp)) {
-            return false;
-        }
         if (StringUtils.isNotBlank(referredSite) && !matchesReferredSite(followUp.getReferredSite(), referredSite)) {
             return false;
         }
@@ -9264,10 +9417,68 @@ public class PatientServiceImpl implements PatientService {
             return false;
         }
         if (StringUtils.isNotBlank(patientType)
-                && !matchesPatientType(followUp.getPatientType(), patientType)) {
+                && !matchesPatientTypeFilter(followUp, patientType, followUpType)) {
             return false;
         }
         return StringUtils.isBlank(riskStatus) || matchesRiskStatus(followUp.getRiskStatus(), riskStatus);
+    }
+
+    private boolean matchesPatientTypeFilter(FollowUpListDTO followUp, String filterPatientType,
+            FollowUpType followUpType) {
+        String normalizedFilter = normalizePatientType(filterPatientType);
+        if (Constants.PATIENT_TYPE_RED_RISK.equals(normalizedFilter)) {
+            return matchesRedRisk(followUp, followUpType);
+        }
+        return matchesPatientType(followUp.getPatientType(), filterPatientType);
+    }
+
+    /**
+     * Red Risk filter:
+     * <ul>
+     *   <li>OVERDUE — last reading crisis only (BP ≥ 160/110 OR RBS/FBS ≥ 15)</li>
+     *   <li>MISSED_VISIT / LTF — uncontrolled compound path OR crisis last reading</li>
+     * </ul>
+     */
+    private boolean matchesRedRisk(FollowUpListDTO followUp, FollowUpType followUpType) {
+        if (Objects.isNull(followUp) || Objects.isNull(followUpType) || !followUpType.isTeleSupport()) {
+            return false;
+        }
+        boolean crisis = Boolean.TRUE.equals(followUp.getCrisisLastReading());
+        if (FollowUpType.OVERDUE == followUpType) {
+            return crisis;
+        }
+        return matchesRedRiskCompoundPath(followUp) || crisis;
+    }
+
+    /**
+     * Missed Visit / LTF compound path:
+     * Uncontrolled + ≥3 months since medical review + ≥1 follow-up visit
+     * + (CVD &gt; 10% OR any symptom). Readings above threshold are represented by Uncontrolled.
+     */
+    private boolean matchesRedRiskCompoundPath(FollowUpListDTO followUp) {
+        if (!Constants.PATIENT_TYPE_UNCONTROLLED.equals(normalizePatientType(followUp.getPatientType()))) {
+            return false;
+        }
+        Date medicalReviewDate = Objects.nonNull(followUp.getFirstMedicalReviewDate())
+                ? followUp.getFirstMedicalReviewDate()
+                : followUp.getLastReviewDate();
+        if (Objects.isNull(medicalReviewDate)
+                || DateUtil.daysSincePastInMonths(medicalReviewDate) < Constants.RED_RISK_MIN_MONTHS_IN_SYSTEM) {
+            return false;
+        }
+        Integer visitCount = followUp.getNcdMedicalReviewCount();
+        if (Objects.isNull(visitCount) || visitCount < Constants.RED_RISK_MIN_FOLLOW_UP_VISITS) {
+            return false;
+        }
+        return hasCvdRiskAboveTenPercent(followUp) || Boolean.TRUE.equals(followUp.getHasSymptoms());
+    }
+
+    private boolean hasCvdRiskAboveTenPercent(FollowUpListDTO followUp) {
+        Double score = parseCvdRiskScore(followUp.getCvdRiskScore());
+        if (Objects.isNull(score)) {
+            score = inferCvdScoreFromLevel(followUp.getCvdRiskLevel());
+        }
+        return Objects.nonNull(score) && score > Constants.RED_RISK_CVD_SCORE_THRESHOLD;
     }
 
     private boolean matchesPatientType(String actualPatientType, String filterPatientType) {
@@ -9281,7 +9492,7 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Maps medical-review {@code patientStatus} (CONTROLLED / UN_CONTROLLED) and filter values
-     * ({@code controlled} / {@code uncontrolled}) to a single normalized form.
+     * ({@code controlled} / {@code uncontrolled} / {@code redRisk}) to a single normalized form.
      */
     private String normalizePatientType(String value) {
         if (StringUtils.isBlank(value)) {
@@ -9296,6 +9507,10 @@ public class PatientServiceImpl implements PatientService {
                 || Constants.PATIENT_STATUS_UNCONTROLLED_COMPACT.equals(normalized)
                 || Constants.PATIENT_TYPE_UNCONTROLLED.equalsIgnoreCase(value.trim())) {
             return Constants.PATIENT_TYPE_UNCONTROLLED;
+        }
+        String compact = normalized.replace(Constants.UNDER_SCORE, Constants.EMPTY_STRING);
+        if ("REDRISK".equals(compact) || Constants.PATIENT_TYPE_RED_RISK.equalsIgnoreCase(value.trim())) {
+            return Constants.PATIENT_TYPE_RED_RISK;
         }
         return value.trim().toLowerCase();
     }

@@ -5554,6 +5554,331 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getFollowUpListByUnionIds_redRiskOverdue_includesCrisisBpOrGlucoseOnly() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_RED_RISK);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson crisisMember = buildRegisteredFollowUpRelatedPerson("1", "Crisis", "p1");
+        RelatedPerson normalMember = buildRegisteredFollowUpRelatedPerson("2", "Normal", "p2");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(2);
+        relatedPersonBundle.addEntry().setResource(crisisMember);
+        relatedPersonBundle.addEntry().setResource(normalMember);
+
+        Appointment crisisAppointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Appointment normalAppointment = buildFollowUpAppointment("appt-2", "2",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(crisisAppointment);
+        appointmentBundle.addEntry().setResource(normalAppointment);
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(30)));
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-2", "2",
+                Constants.PATIENT_STATUS_UNCONTROLLED, daysAgo(30)));
+
+        Bundle observationBundle = new Bundle();
+        // SBP alone at crisis threshold qualifies (OR logic).
+        observationBundle.addEntry().setResource(buildBpObservation("enc-1", 165, 80));
+        observationBundle.addEntry().setResource(buildBpObservation("enc-2", 130, 85));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("RelatedPerson/2")).thenReturn("2");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-2")).thenReturn("enc-2");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals("1", response.getData().get(0).getMemberId());
+        Assertions.assertTrue(response.getData().get(0).getCrisisLastReading());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_redRiskOverdue_includesWhenDiastolicAloneIs110() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_RED_RISK);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "DbpCrisis", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(30)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("enc-1", 120, 110));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().get(0).getCrisisLastReading());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_redRiskMissedVisit_includesCompoundUncontrolledPath() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_RED_RISK);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "Compound", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(100, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        // Latest first (sort -date), then earlier visit ≥ 4 months ago for tenure.
+        Encounter latest = buildNcdMedicalReviewEncounter("enc-latest", "1",
+                Constants.PATIENT_STATUS_UNCONTROLLED, daysAgo(100), false);
+        Encounter earlier = buildNcdMedicalReviewEncounter("enc-earlier", "1",
+                Constants.PATIENT_STATUS_UNCONTROLLED, monthsAgo(4), false);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(latest);
+        encounterBundle.addEntry().setResource(earlier);
+
+        // No crisis vitals; compound path relies on CVD > 10.
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildCvdScoreObservation("1", 15));
+        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 130, 85));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-latest")).thenReturn("enc-latest");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals("1", response.getData().get(0).getMemberId());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
+        Assertions.assertEquals(2, response.getData().get(0).getNcdMedicalReviewCount());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_redRiskMissedVisit_includesWhenSymptomsWithoutHighCvd() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_RED_RISK);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "Symptoms", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(100, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Encounter latest = buildNcdMedicalReviewEncounter("enc-latest", "1",
+                Constants.PATIENT_STATUS_UNCONTROLLED, daysAgo(100), true);
+        Encounter earlier = buildNcdMedicalReviewEncounter("enc-earlier", "1",
+                Constants.PATIENT_STATUS_UNCONTROLLED, monthsAgo(5), true);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(latest);
+        encounterBundle.addEntry().setResource(earlier);
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildCvdScoreObservation("1", 5));
+        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 120, 80));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-latest")).thenReturn("enc-latest");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().get(0).getHasSymptoms());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_redRiskMissedVisit_excludesUncontrolledWithoutCvdOrSymptomsOrCrisis() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_RED_RISK);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "NotRed", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(100, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Encounter latest = buildNcdMedicalReviewEncounter("enc-latest", "1",
+                Constants.PATIENT_STATUS_UNCONTROLLED, daysAgo(100), false);
+        Encounter earlier = buildNcdMedicalReviewEncounter("enc-earlier", "1",
+                Constants.PATIENT_STATUS_UNCONTROLLED, monthsAgo(4), false);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(latest);
+        encounterBundle.addEntry().setResource(earlier);
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildCvdScoreObservation("1", 8));
+        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 130, 85));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-latest")).thenReturn("enc-latest");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_redRiskMissedVisit_includesCrisisEvenWhenControlled() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_RED_RISK);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "CrisisOnly", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(100, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(100), false));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBgObservation("enc-1", 16, Constants.RBS));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().get(0).getCrisisLastReading());
+    }
+
+    @Test
     void getFollowUpListByUnionIds_filtersByCvdRiskFromLatestAssessment() {
         PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
         PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
@@ -6084,7 +6409,7 @@ class PatientServiceImplTest {
 
     private Encounter buildNcdMedicalReviewEncounter(String encounterId, String memberId, String patientStatus) {
         return buildNcdMedicalReviewEncounter(encounterId, memberId, patientStatus,
-                daysAgo(DEFAULT_LAST_REVIEW_DAYS_AGO));
+                daysAgo(DEFAULT_LAST_REVIEW_DAYS_AGO), null);
     }
 
     /**
@@ -6093,6 +6418,11 @@ class PatientServiceImplTest {
      */
     private Encounter buildNcdMedicalReviewEncounter(String encounterId, String memberId, String patientStatus,
             Date lastReviewDate) {
+        return buildNcdMedicalReviewEncounter(encounterId, memberId, patientStatus, lastReviewDate, null);
+    }
+
+    private Encounter buildNcdMedicalReviewEncounter(String encounterId, String memberId, String patientStatus,
+            Date lastReviewDate, Boolean hasSymptoms) {
         Encounter encounter = new Encounter();
         encounter.setId(encounterId);
         encounter.setPeriod(new Period().setStart(lastReviewDate));
@@ -6106,7 +6436,17 @@ class PatientServiceImplTest {
             statusExtension.setValue(new StringType(patientStatus));
             encounter.addExtension(statusExtension);
         }
+        if (Objects.nonNull(hasSymptoms)) {
+            Extension symptomsExtension = new Extension();
+            symptomsExtension.setUrl(FhirIdentifierConstants.NCD_HAS_SYMPTOMS_EXTENSION_URL);
+            symptomsExtension.setValue(new StringType(String.valueOf(hasSymptoms)));
+            encounter.addExtension(symptomsExtension);
+        }
         return encounter;
+    }
+
+    private Date monthsAgo(int months) {
+        return Date.from(LocalDate.now().minusMonths(months).atStartOfDay(ZoneOffset.UTC).toInstant());
     }
 
     /**

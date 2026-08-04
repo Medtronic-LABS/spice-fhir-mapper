@@ -1642,10 +1642,21 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     /** Follow-up list patientType filter / response values (normalized). */
     public static final String PATIENT_TYPE_CONTROLLED = "controlled";
     public static final String PATIENT_TYPE_UNCONTROLLED = "uncontrolled";
+    public static final String PATIENT_TYPE_RED_RISK = "redRisk";
     /** Values stamped on ncdmedicalreview Encounter via medical-review/create. */
     public static final String PATIENT_STATUS_CONTROLLED = "CONTROLLED";
     public static final String PATIENT_STATUS_UNCONTROLLED = "UN_CONTROLLED";
     public static final String PATIENT_STATUS_UNCONTROLLED_COMPACT = "UNCONTROLLED";
+
+    /** Red Risk crisis last-reading thresholds (SBP ≥ 160 OR DBP ≥ 110 OR glucose ≥ 15). */
+    public static final int RED_RISK_SBP_THRESHOLD = 160;
+    public static final int RED_RISK_DBP_THRESHOLD = 110;
+    public static final int RED_RISK_GLUCOSE_THRESHOLD = 15;
+    /** CVD score must be strictly greater than this for the Missed Visit / LTF compound path. */
+    public static final double RED_RISK_CVD_SCORE_THRESHOLD = 10;
+    /** Minimum months since first/latest medical review for Red Risk compound path. */
+    public static final int RED_RISK_MIN_MONTHS_IN_SYSTEM = THREE;
+    public static final int RED_RISK_MIN_FOLLOW_UP_VISITS = 1;
 
     private Constants() {
 

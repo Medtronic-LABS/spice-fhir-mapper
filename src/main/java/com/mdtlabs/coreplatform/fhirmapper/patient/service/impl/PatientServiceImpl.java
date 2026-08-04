@@ -6684,6 +6684,7 @@ public class PatientServiceImpl implements PatientService {
         if (enrichableItems.isEmpty()) {
             return;
         }
+        backfillMissingRevincludedObservations(vitalEncounterIds, rmnchEncounterIds, encounterIdToObservations);
         Map<String, List<Observation>> vitalObservationsByEncounter =
                 fetchVitalObservationsGroupedByEncounterId(vitalEncounterIds, encounterIdToObservations);
         Map<String, List<Observation>> rmnchObservationsByEncounter =
@@ -6693,6 +6694,85 @@ public class PatientServiceImpl implements PatientService {
         applyAssessmentHistoryObservations(enrichableItems, vitalObservationsByEncounter, rmnchObservationsByEncounter,
                 conditionsByPatientReference, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId,
                 ncdPatientStatusByEncounterId);
+    }
+
+    /**
+     * The shared Encounter search's {@code _revinclude=Observation:encounter} can silently
+     * truncate when a page pulls in more combined resources than HAPI's default include-count
+     * cap allows — this gets worse the larger the batch (e.g. a village-scoped sync covering
+     * many members at once), independent of the Encounter {@code _count} page size. When that
+     * happens, an encounter that genuinely has Observations ends up with none in
+     * {@code encounterIdToObservations}, indistinguishable from an encounter that legitimately
+     * has none. HAPI gives no error/warning when it truncates, so rather than trying to detect
+     * truncation directly, backfill every encounter that came back empty with a small dedicated
+     * (non-revinclude) Observation fetch scoped to just those ids — cheap, and immune to the same
+     * cap since it's not combined with an Encounter search.
+     */
+    private void backfillMissingRevincludedObservations(Set<String> vitalEncounterIds,
+            Set<String> rmnchEncounterIds, Map<String, List<Observation>> encounterIdToObservations) {
+        Set<String> missingEncounterIds = new LinkedHashSet<>();
+        for (String encounterId : vitalEncounterIds) {
+            if (isObservationBucketEmpty(encounterId, encounterIdToObservations)) {
+                missingEncounterIds.add(encounterId);
+            }
+        }
+        for (String encounterId : rmnchEncounterIds) {
+            if (isObservationBucketEmpty(encounterId, encounterIdToObservations)) {
+                missingEncounterIds.add(encounterId);
+            }
+        }
+        if (missingEncounterIds.isEmpty()) {
+            return;
+        }
+        fetchObservationsGroupedByEncounterId(missingEncounterIds)
+                .forEach((encounterId, observations) -> encounterIdToObservations.merge(encounterId, observations,
+                        (existing, fetched) -> fetched));
+    }
+
+    private boolean isObservationBucketEmpty(String encounterId,
+            Map<String, List<Observation>> encounterIdToObservations) {
+        List<Observation> observations = encounterIdToObservations.get(encounterId);
+        return observations == null || observations.isEmpty();
+    }
+
+    private Map<String, List<Observation>> fetchObservationsGroupedByEncounterId(Collection<String> encounterIdParts) {
+        Map<String, List<Observation>> result = new HashMap<>();
+        if (encounterIdParts == null || encounterIdParts.isEmpty()) {
+            return result;
+        }
+        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
+        for (String encounterId : encounterIdParts) {
+            if (StringUtils.isBlank(encounterId)) {
+                continue;
+            }
+            batch.add(encounterId);
+            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+                mergeObservationsFromEncounterChunk(batch, result);
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            mergeObservationsFromEncounterChunk(batch, result);
+        }
+        return result;
+    }
+
+    private void mergeObservationsFromEncounterChunk(List<String> chunk, Map<String, List<Observation>> result) {
+        String encounterRefs = buildEncounterRefs(chunk);
+        String url = String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs);
+        Bundle bundle = restApiUtil.getBatchRequest(url);
+        if (bundle == null || bundle.getEntry() == null) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof Observation observation
+                    && observation.hasEncounter() && observation.getEncounter().hasReference()) {
+                String encId = fhirUtils.getIdFromReference(observation.getEncounter().getReference());
+                if (StringUtils.isNotBlank(encId)) {
+                    result.computeIfAbsent(encId, k -> new ArrayList<>()).add(observation);
+                }
+            }
+        }
     }
 
     private void collectAssessmentHistoryEnrichmentTargets(List<AssessmentHistoryItemDTO> items,

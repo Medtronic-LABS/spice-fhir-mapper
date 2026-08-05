@@ -7799,7 +7799,12 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Scans RelatedPerson pages, applies type-specific enrichment and eligibility filters, and
      * returns eligible members in FHIR result order. Stops early once enough members exist to
-     * satisfy {@code skip + limit}.
+     * satisfy {@code skip + limit}, or once RelatedPerson results are exhausted.
+     * <p>
+     * Pages are walked via the FHIR server's own {@code Bundle.link("next")} (a stable, persisted
+     * search cursor) rather than recomputed {@code _getpagesoffset} math, so concurrent writes during
+     * a scan can't shift the underlying result set and cause pages to be skipped or repeated.
+     * </p>
      */
     private Map<String, FollowUpListDTO> collectEligibleFollowUps(PatientRequestDTO patientRequestDTO,
             boolean isTeleSupportFollowUp, int limit, int skip) {
@@ -7807,7 +7812,6 @@ public class PatientServiceImpl implements PatientService {
         Set<String> seenMemberIds = new HashSet<>();
         int pageSize = Math.max(limit, Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE);
         int neededEligible = skip + limit;
-        int fhirSkip = 0;
 
         // Name / id search already narrows the FHIR set; one larger page is enough.
         if (StringUtils.isNotBlank(patientRequestDTO.getSearchText())) {
@@ -7821,26 +7825,52 @@ public class PatientServiceImpl implements PatientService {
         }
 
         int page = 0;
-        boolean morePages = true;
-        while (morePages && page < Constants.FOLLOW_UP_BACKFILL_MAX_PAGES) {
-            Bundle relatedPersonBundle = fetchFollowUpRelatedPersons(patientRequestDTO,
-                    isTeleSupportFollowUp, pageSize, fhirSkip);
+        long scanStartMs = System.currentTimeMillis();
+        Bundle relatedPersonBundle = fetchFollowUpRelatedPersons(patientRequestDTO, isTeleSupportFollowUp,
+                pageSize, Constants.ZERO);
+        boolean continueScanning = Objects.nonNull(relatedPersonBundle);
+        while (continueScanning) {
             Map<String, FollowUpListDTO> batch =
                     mapRelatedPersonsToFollowUpList(relatedPersonBundle, fhirContext);
-            int rawCount = batch.size();
-            if (!batch.isEmpty()) {
-                batch.keySet().removeIf(seenMemberIds::contains);
-            }
+            batch.keySet().removeIf(seenMemberIds::contains);
+            page++;
             if (batch.isEmpty()) {
-                morePages = false;
+                continueScanning = false;
             } else {
                 seenMemberIds.addAll(batch.keySet());
                 enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp);
                 eligibleByMemberId.putAll(batch);
-                fhirSkip += pageSize;
-                morePages = eligibleByMemberId.size() < neededEligible && rawCount >= pageSize;
+                if (eligibleByMemberId.size() >= neededEligible) {
+                    continueScanning = false;
+                } else if (page >= Constants.FOLLOW_UP_BACKFILL_MAX_PAGES) {
+                    Logger.logError(StringUtil.concatString(
+                            "[getFollowUpListByUnionIds] Backfill scan hit the safety cap of ",
+                            String.valueOf(Constants.FOLLOW_UP_BACKFILL_MAX_PAGES),
+                            " pages before finding enough eligible follow-ups (found ",
+                            String.valueOf(eligibleByMemberId.size()), ", needed ",
+                            String.valueOf(neededEligible),
+                            ") - response is incomplete. followUpType=", patientRequestDTO.getFollowUpType(),
+                            " unionId=", String.valueOf(patientRequestDTO.getUnionId()),
+                            " siteId=", patientRequestDTO.getSiteId()));
+                    continueScanning = false;
+                } else if (System.currentTimeMillis() - scanStartMs
+                        >= Constants.FOLLOW_UP_BACKFILL_MAX_DURATION_MS) {
+                    Logger.logError(StringUtil.concatString(
+                            "[getFollowUpListByUnionIds] Backfill scan hit the safety time cap of ",
+                            String.valueOf(Constants.FOLLOW_UP_BACKFILL_MAX_DURATION_MS),
+                            "ms after ", String.valueOf(page),
+                            " pages before finding enough eligible follow-ups (found ",
+                            String.valueOf(eligibleByMemberId.size()), ", needed ",
+                            String.valueOf(neededEligible),
+                            ") - response is incomplete. followUpType=", patientRequestDTO.getFollowUpType(),
+                            " unionId=", String.valueOf(patientRequestDTO.getUnionId()),
+                            " siteId=", patientRequestDTO.getSiteId()));
+                    continueScanning = false;
+                } else {
+                    relatedPersonBundle = restApiUtil.getNextPage(relatedPersonBundle);
+                    continueScanning = Objects.nonNull(relatedPersonBundle);
+                }
             }
-            page++;
         }
         return eligibleByMemberId;
     }
@@ -8477,24 +8507,59 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void enrichFollowUpListWithPatients(Map<String, FollowUpListDTO> followUpByMemberId) {
-        followUpByMemberId.values().stream()
-                .filter(dto -> Objects.nonNull(dto.getPatientId()))
-                .forEach(dto -> {
-                    Bundle patientBundle = getPatientDetailsByPatientId(dto.getPatientId());
-                    if (Objects.isNull(patientBundle.getEntry()) || patientBundle.getEntry().isEmpty()) {
+        List<FollowUpListDTO> withPatientId = followUpByMemberId.values().stream()
+                .filter(dto -> StringUtils.isNotBlank(dto.getPatientId()))
+                .toList();
+        int chunkSize = 25;
+        for (int index = 0; index < withPatientId.size(); index += chunkSize) {
+            List<FollowUpListDTO> chunk = withPatientId.subList(index,
+                    Math.min(index + chunkSize, withPatientId.size()));
+            applyPatientDetailsFromChunk(chunk);
+        }
+    }
+
+    /**
+     * Batches the per-member Patient lookup into a single FHIR identifier-OR search per chunk
+     * instead of one HTTP round-trip per member (previously an N+1 call pattern).
+     */
+    private void applyPatientDetailsFromChunk(List<FollowUpListDTO> chunk) {
+        Map<String, FollowUpListDTO> followUpByPatientId = new HashMap<>();
+        chunk.forEach(dto -> followUpByPatientId.putIfAbsent(dto.getPatientId(), dto));
+        String identifiers = followUpByPatientId.keySet().stream()
+                .map(patientId -> StringUtil.concatString(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL,
+                        Constants.VERTICAL_BAR, patientId))
+                .collect(Collectors.joining(Constants.COMMA));
+        Bundle patientBundle = restApiUtil.getBatchRequest(
+                String.format(Constants.GET_PATIENTS_BY_IDENTIFIERS, identifiers));
+        if (Objects.isNull(patientBundle) || Objects.isNull(patientBundle.getEntry())) {
+            return;
+        }
+        patientBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Patient.class::isInstance)
+                .map(Patient.class::cast)
+                .forEach(patient -> {
+                    String patientId = extractPatientIdIdentifier(patient);
+                    FollowUpListDTO followUp = followUpByPatientId.get(patientId);
+                    if (Objects.isNull(followUp)) {
                         return;
                     }
-                    patientBundle.getEntry().stream()
-                            .map(Bundle.BundleEntryComponent::getResource)
-                            .filter(Patient.class::isInstance)
-                            .map(Patient.class::cast)
-                            .findFirst()
-                            .ifPresent(patient -> {
-                                PatientDetailsDTO patientDetails = patientConverter.convertToPatientDetails(patient,
-                                        new PatientDetailsDTO());
-                                applyPatientDetailsToFollowUp(dto, patientDetails, patient);
-                            });
+                    PatientDetailsDTO patientDetails = patientConverter.convertToPatientDetails(patient,
+                            new PatientDetailsDTO());
+                    applyPatientDetailsToFollowUp(followUp, patientDetails, patient);
                 });
+    }
+
+    private String extractPatientIdIdentifier(Patient patient) {
+        if (Objects.isNull(patient.getIdentifier())) {
+            return null;
+        }
+        return patient.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(null);
     }
 
     private void applyPatientDetailsToFollowUp(FollowUpListDTO followUp, PatientDetailsDTO patientDetails,

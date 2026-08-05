@@ -4876,9 +4876,6 @@ class PatientServiceImplTest {
                 if (url.contains("_getpagesoffset=0")) {
                     return firstPage;
                 }
-                if (url.contains("_getpagesoffset=" + pageSize)) {
-                    return secondPage;
-                }
                 return new Bundle();
             }
             if (url.startsWith("ServiceRequest")) {
@@ -4891,6 +4888,7 @@ class PatientServiceImplTest {
             }
             return new Bundle();
         });
+        when(restApiUtil.getNextPage(firstPage)).thenReturn(secondPage);
         when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
             String reference = invocation.getArgument(0);
             return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
@@ -4903,10 +4901,7 @@ class PatientServiceImplTest {
         Assertions.assertEquals(1L, response.getTotalCount());
         Assertions.assertEquals(1, response.getData().size());
         Assertions.assertEquals("345248", response.getData().get(0).getMemberId());
-        verify(restApiUtil, atLeastOnce()).getBatchRequest(argThat(url ->
-                url.startsWith("RelatedPerson") && url.contains("_getpagesoffset=" + pageSize)
-                        && !url.contains(Constants.LAST_UPDATED_DESC_SORT)
-                        && !url.contains("_sort=-_lastUpdated")));
+        verify(restApiUtil, atLeastOnce()).getNextPage(firstPage);
     }
 
     @Test
@@ -5959,8 +5954,10 @@ class PatientServiceImplTest {
 
         Patient patientBoth = new Patient();
         patientBoth.setId("fhir-1");
+        patientBoth.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue("p1");
         Patient patientDiabetes = new Patient();
         patientDiabetes.setId("fhir-2");
+        patientDiabetes.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue("p2");
 
         Condition hypertension = buildActiveDiagnosisCondition("fhir-1", Constants.HYPERTENSION);
         Condition diabetesBoth = buildActiveDiagnosisCondition("fhir-1", Constants.DIABETES);
@@ -5987,7 +5984,8 @@ class PatientServiceImplTest {
                 Bundle patientBundle = new Bundle();
                 if (url.contains("|p1")) {
                     patientBundle.addEntry().setResource(patientBoth);
-                } else if (url.contains("|p2")) {
+                }
+                if (url.contains("|p2")) {
                     patientBundle.addEntry().setResource(patientDiabetes);
                 }
                 return patientBundle;
@@ -6042,10 +6040,13 @@ class PatientServiceImplTest {
 
         Patient patientBoth = new Patient();
         patientBoth.setId("fhir-1");
+        patientBoth.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue("p1");
         Patient patientHypertension = new Patient();
         patientHypertension.setId("fhir-2");
+        patientHypertension.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue("p2");
         Patient patientDiabetes = new Patient();
         patientDiabetes.setId("fhir-3");
+        patientDiabetes.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue("p3");
 
         Condition hypertensionBoth = buildActiveDiagnosisCondition("fhir-1", Constants.HYPERTENSION);
         Condition diabetesBoth = buildActiveDiagnosisCondition("fhir-1", Constants.DIABETES);
@@ -6074,9 +6075,11 @@ class PatientServiceImplTest {
                 Bundle patientBundle = new Bundle();
                 if (url.contains("|p1")) {
                     patientBundle.addEntry().setResource(patientBoth);
-                } else if (url.contains("|p2")) {
+                }
+                if (url.contains("|p2")) {
                     patientBundle.addEntry().setResource(patientHypertension);
-                } else if (url.contains("|p3")) {
+                }
+                if (url.contains("|p3")) {
                     patientBundle.addEntry().setResource(patientDiabetes);
                 }
                 return patientBundle;
@@ -6133,10 +6136,13 @@ class PatientServiceImplTest {
 
         Patient patientBoth = new Patient();
         patientBoth.setId("fhir-1");
+        patientBoth.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue("p1");
         Patient patientHypertension = new Patient();
         patientHypertension.setId("fhir-2");
+        patientHypertension.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue("p2");
         Patient patientDiabetes = new Patient();
         patientDiabetes.setId("fhir-3");
+        patientDiabetes.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL).setValue("p3");
 
         Condition hypertensionBoth = buildActiveDiagnosisCondition("fhir-1", Constants.HYPERTENSION);
         Condition diabetesBoth = buildActiveDiagnosisCondition("fhir-1", Constants.DIABETES);
@@ -6165,9 +6171,11 @@ class PatientServiceImplTest {
                 Bundle patientBundle = new Bundle();
                 if (url.contains("|p1")) {
                     patientBundle.addEntry().setResource(patientBoth);
-                } else if (url.contains("|p2")) {
+                }
+                if (url.contains("|p2")) {
                     patientBundle.addEntry().setResource(patientHypertension);
-                } else if (url.contains("|p3")) {
+                }
+                if (url.contains("|p3")) {
                     patientBundle.addEntry().setResource(patientDiabetes);
                 }
                 return patientBundle;

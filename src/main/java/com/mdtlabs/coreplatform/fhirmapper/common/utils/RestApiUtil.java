@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import jakarta.annotation.PostConstruct;
+import org.hl7.fhir.instance.model.api.IBaseBundle;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
@@ -146,6 +147,43 @@ public class RestApiUtil {
      */
     public Bundle getBatchRequest(String url) {
         String requestUri = StringUtil.concatString(fhirServerUrl, url.trim());
+        return fetchBundle(requestUri);
+    }
+
+    /**
+     * Fetches the page following {@code currentPage} via its {@code Bundle.link("next")} (the
+     * stable, persisted search cursor the FHIR server returns), or {@code null} once there is no
+     * further page. Prefer this over recomputing {@code _getpagesoffset} by hand, since a fresh
+     * offset-based query can drift under concurrent writes to the underlying resource.
+     */
+    public Bundle getNextPage(Bundle currentPage) {
+        if (Objects.isNull(currentPage)) {
+            return null;
+        }
+        Bundle.BundleLinkComponent nextLink = currentPage.getLink(IBaseBundle.LINK_NEXT);
+        if (Objects.isNull(nextLink) || StringUtils.isBlank(nextLink.getUrl())) {
+            return null;
+        }
+        if (!isResourceSearchUrl(nextLink.getUrl())) {
+            log.warn("[getNextPage] Ignoring malformed 'next' link from FHIR server (missing resource path): {}",
+                    nextLink.getUrl());
+            return null;
+        }
+        return fetchBundle(nextLink.getUrl());
+    }
+
+    /**
+     * True if {@code url} has an actual resource path segment after "/fhir/" (e.g. "RelatedPerson"),
+     * as opposed to a bare base-endpoint URL. A "next" link missing its resource segment would
+     * otherwise be sent as-is and rejected outright by the FHIR server's auth interceptor, turning a
+     * normal end-of-pagination case into a spurious request failure.
+     */
+    private boolean isResourceSearchUrl(String url) {
+        int fhirSegmentIndex = url.indexOf("/fhir/");
+        return fhirSegmentIndex >= 0 && url.length() > fhirSegmentIndex + "/fhir/".length();
+    }
+
+    private Bundle fetchBundle(String requestUri) {
         log.info("[getBatchRequest] FHIR GET -> {}", requestUri);
         HttpEntity<?> requestEntity = constructRequestEntityWithoutBundle();
         return withFhirClientPermit("getBatchRequest " + requestUri, () -> {

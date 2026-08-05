@@ -657,12 +657,22 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * FHIR RelatedPerson page size used when backfilling follow-up lists after in-memory eligibility
      * filters (SCREENED grace period, REFERRED active referral, tele-support overdue windows).
      */
-    public static final int FOLLOW_UP_BACKFILL_PAGE_SIZE = 50;
+    public static final int FOLLOW_UP_BACKFILL_PAGE_SIZE = 200;
     /**
      * Safety cap on RelatedPerson pages scanned while collecting eligible follow-ups
-     * ({@code FOLLOW_UP_BACKFILL_PAGE_SIZE} × this value).
+     * ({@code FOLLOW_UP_BACKFILL_PAGE_SIZE} × this value). This is a runaway-loop backstop, not an
+     * expected ceiling — hitting it is logged as an error because it means eligible follow-ups exist
+     * beyond the scanned window and are missing from the response. Unions large enough to hit this
+     * routinely should move to FHIR-side eligibility filtering instead of raising it further.
      */
-    public static final int FOLLOW_UP_BACKFILL_MAX_PAGES = 40;
+    public static final int FOLLOW_UP_BACKFILL_MAX_PAGES = 500;
+    /**
+     * Wall-clock safety cap (in addition to {@code FOLLOW_UP_BACKFILL_MAX_PAGES}) on time spent
+     * scanning RelatedPerson pages for follow-up eligibility. A sparse-match search across many pages
+     * can otherwise run long enough to outlive the caller's auth token, turning a slow request into a
+     * downstream 401 partway through instead of a bounded, gracefully incomplete response.
+     */
+    public static final long FOLLOW_UP_BACKFILL_MAX_DURATION_MS = 60_000L;
     /** Minimum complete calendar days past {@code nextMedicalReviewDate} for OVERDUE (inclusive). */
     /**
      * Minimum complete calendar days past {@code lastReviewDate} for OVERDUE (inclusive). Also the
@@ -812,7 +822,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final Map<String, String> PATIENT_STATUS_FHIR_FILTER_MAPPING = Map.of(Constants.REFERRED, Constants.ACTIVE,
             Constants.ON_TREATMENT, Constants.ON_HOLD);
     public static final String PATIENT_VISIT_DATE_FILTER_PARAM = "&_has:ServiceRequest:subject:occurrence=%s";
-    public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true";
+    public static final String RELATED_PERSON_LIST_PARAMS = "RelatedPerson?_count=%s&_getpagesoffset=%s&active=true&_sort=-_lastUpdated";
     public static final String PAGINATE_PARAMS = "_count=%s&_getpagesoffset=%s";
     public static final String LAST_UPDATED_DESC_SORT = "&_sort=-_lastUpdated";
     public static final String FILTER_PARAM = "_filter=";
@@ -878,7 +888,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PATIENT_COVERAGE = "Coverage?beneficiary=Patient/%s";
     public static final String GET_PATIENT_APPOINTMENT = "Appointment?actor=RelatedPerson/%s&identifier=%s|%s&_sort=-_lastUpdated";
     public static final String GET_MEDICAL_REVIEW_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&identifier=%s|%s&_sort=-_lastUpdated";
-    public static final String GET_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&_sort=-_lastUpdated";
+    public static final String GET_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&_sort=-_lastUpdated&_count=9999";
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_LATEST_MEDICAL_REVIEW_VISIT = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_sort=-date&_count=1";
@@ -892,6 +902,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_MEDICAL_DISPENSE_ENCOUNTER_BY_PATIENT = "MedicationDispense?subject=%s" +
             "&_sort=-whenhandedover&_include=MedicationDispense:context&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
+    public static final String GET_PATIENTS_BY_IDENTIFIERS = "Patient?_count=9999&identifier=%s";
     public static final String GET_PATIENT_BY_IDENTIFIER_COUNT_ONE = "Patient?identifier=%s|%s&_count=1";
     public static final String GET_RELATED_PERSON_BY_PHONE_COUNT = "RelatedPerson?phone-search=%s&active=true&_count=50";
     public static final String GET_RELATED_PERSON_BY_IDENTIFIER_COUNT = "RelatedPerson?identifier=%s|%s&active=true&_count=50";
@@ -918,7 +929,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String HOUSEHOLD_MEMBER_LIST = "RelatedPerson?_id=%s&_count=%s";
     public static final String DEVICE_LIST = "Device?_id=%s&_count=%s";
     public static final String PRACTIIONER_PARAMS = "Practitioner?_id=%s";
-    public static final String ORGANIZATION_PARAMS = "Organization?_id=%s";
+    public static final String ORGANIZATION_PARAMS = "Organization?_id=%s&_count=9999";
     public static final String COVERAGE_BY_PATIENT_PARAMS = "Coverage?patient=%s";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
             "&status=preliminary&_count=9999";

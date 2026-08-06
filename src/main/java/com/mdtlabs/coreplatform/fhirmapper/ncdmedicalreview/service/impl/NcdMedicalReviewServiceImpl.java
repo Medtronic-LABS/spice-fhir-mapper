@@ -237,7 +237,9 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             // labTest/prescription sub-calls for this same visit can create this shared Encounter
             // before this finalize step ever runs, so it's frequently "existing" rather than "new"
             // here — PUT whenever one of these values was provided, so the latest call always wins.
-            if (patientStatusApplied || complianceApplied || hasSymptomsApplied) {
+            // Also PUT when period.start was advanced to a newer Last Visit Date (Tele Support).
+            if (patientStatusApplied || complianceApplied || hasSymptomsApplied
+                    || resolvedEncounter.needsUpdate()) {
                 fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, ncdEncounter.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, ncdEncounter.getIdPart()),
                         Bundle.HTTPVerb.PUT, ncdEncounter, transactionBundle, request.getProvenance());

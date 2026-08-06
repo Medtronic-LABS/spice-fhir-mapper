@@ -1,10 +1,12 @@
 package com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.impl;
 
+import java.util.Date;
 import java.util.Objects;
 import java.util.Optional;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -54,7 +56,9 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
                                             String villageId, ProvenanceDTO provenance) {
         Optional<Encounter> existingEncounter = findExisting(visitId);
         if (existingEncounter.isPresent()) {
-            return new ResolvedEncounter(existingEncounter.get(), false);
+            Encounter encounter = existingEncounter.get();
+            boolean needsUpdate = applyNewerVisitDate(encounter, provenance);
+            return new ResolvedEncounter(encounter, false, needsUpdate);
         }
         Encounter encounter = encounterConverter.createEncounter(patientReference, memberReference,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
@@ -66,6 +70,32 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.NCD_IS_INITIAL_REVIEW_SYSTEM_URL)
                 .setValue(String.valueOf(isFirstNcdMedicalReviewForPatient(memberReference)));
         return new ResolvedEncounter(encounter, true);
+    }
+
+    /**
+     * Advances {@code Encounter.period} when provenance carries a strictly later visit date than
+     * the one already stored. Tele Support Last Visit Date / Missed Visit bucketing read this
+     * period.start, so a later Nurse Follow-up that reuses the same visit must refresh it —
+     * otherwise the first follow-up's date sticks forever while Next Visit Date alone updates.
+     *
+     * @return {@code true} when period was changed and the Encounter must be PUT
+     */
+    private boolean applyNewerVisitDate(Encounter encounter, ProvenanceDTO provenance) {
+        if (Objects.isNull(provenance) || Objects.isNull(provenance.getModifiedDate())) {
+            return false;
+        }
+        Date newVisitDate = provenance.getModifiedDate();
+        Date currentStart = encounter.hasPeriod() && encounter.getPeriod().hasStart()
+                ? encounter.getPeriod().getStart()
+                : null;
+        if (Objects.nonNull(currentStart) && !newVisitDate.after(currentStart)) {
+            return false;
+        }
+        Period period = encounter.hasPeriod() ? encounter.getPeriod() : new Period();
+        period.setStart(newVisitDate);
+        period.setEnd(newVisitDate);
+        encounter.setPeriod(period);
+        return true;
     }
 
     /**

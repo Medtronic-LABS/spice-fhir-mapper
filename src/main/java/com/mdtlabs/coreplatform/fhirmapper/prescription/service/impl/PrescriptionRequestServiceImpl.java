@@ -123,7 +123,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                     encounterDetails.getProvenance());
             transactionBundle.getEntry().getLast().getRequest().setIfNoneExist(
                     ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(encounterDetails.getPatientVisitId()));
-        } else if (!hasPrescriptionStatus) {
+        } else if (!hasPrescriptionStatus || resolvedEncounter.needsUpdate()) {
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounter.getIdPart()),
                     StringUtil.concatString(Constants.FHIR_BASE_URL, encounter.getIdPart()),
                     Bundle.HTTPVerb.PUT, encounter, transactionBundle, encounterDetails.getProvenance());

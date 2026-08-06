@@ -378,14 +378,22 @@ public class AssessmentServiceImpl implements AssessmentService {
                     .resolveOrBuild(ncdVisitId, assessmentDTO.getPatientReference(), assessmentDTO.getMemberReference(),
                             assessmentDTO.getVillageId(), provenanceDTO);
             encounter = resolvedEncounter.encounter();
-            encounterNeedsPersisting = resolvedEncounter.isNew();
-            if (encounterNeedsPersisting) {
+            encounterNeedsPersisting = resolvedEncounter.needsPersisting();
+            if (resolvedEncounter.isNew()) {
                 ncdEncounterConditionalCreateMatchUrl = ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(ncdVisitId);
             }
-            if (encounterNeedsPersisting && Objects.isNull(encounter.getSubject())) {
+            if (resolvedEncounter.isNew() && Objects.isNull(encounter.getSubject())) {
                 encounter.setSubject(Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())
                         ? new Reference(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()))
                         : new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
+            }
+            // Existing encounter with an advanced Last Visit Date must be PUT, not POSTed.
+            if (resolvedEncounter.needsUpdate() && !resolvedEncounter.isNew()) {
+                fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                                Constants.FORWARD_SLASH, encounter.getIdPart()),
+                        StringUtil.concatString(Constants.FHIR_BASE_URL, encounter.getIdPart()),
+                        Bundle.HTTPVerb.PUT, encounter, bundle, provenanceDTO);
+                encounterNeedsPersisting = false;
             }
         } else {
             encounter = encounterConverter.createEncounter(patient, relatedPerson, location,

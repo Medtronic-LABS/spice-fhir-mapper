@@ -27,7 +27,10 @@ public interface NcdMedicalReviewEncounterResolver {
      * @param patientReference the FHIR Patient reference
      * @param memberReference  the FHIR RelatedPerson reference
      * @param villageId        the village identifier, may be {@code null}
-     * @param provenance       provenance to stamp onto a newly built Encounter
+     * @param provenance       provenance to stamp onto a newly built Encounter; when an existing
+     *                         Encounter is found, a strictly later {@code modifiedDate} advances
+     *                         {@code period.start}/{@code period.end} (Last Visit Date) and sets
+     *                         {@link ResolvedEncounter#needsUpdate()}
      * @return the resolved Encounter and whether it still needs to be persisted
      */
     ResolvedEncounter resolveOrBuild(String visitId, String patientReference, String memberReference,
@@ -58,9 +61,20 @@ public interface NcdMedicalReviewEncounterResolver {
     /**
      * Result of {@link #resolveOrBuild}.
      *
-     * @param encounter the existing (persisted) or newly built (unpersisted) Encounter
-     * @param isNew     {@code true} when {@code encounter} still needs to be added to a bundle and POSTed
+     * @param encounter   the existing (persisted) or newly built (unpersisted) Encounter
+     * @param isNew       {@code true} when {@code encounter} still needs to be added to a bundle and POSTed
+     * @param needsUpdate {@code true} when an existing Encounter was mutated (e.g. period.start advanced
+     *                    to a newer visit date) and must be PUT back
      */
-    record ResolvedEncounter(Encounter encounter, boolean isNew) {
+    record ResolvedEncounter(Encounter encounter, boolean isNew, boolean needsUpdate) {
+
+        public ResolvedEncounter(Encounter encounter, boolean isNew) {
+            this(encounter, isNew, false);
+        }
+
+        /** {@code true} when the Encounter must be written (POST if new, PUT if updated). */
+        public boolean needsPersisting() {
+            return isNew || needsUpdate;
+        }
     }
 }

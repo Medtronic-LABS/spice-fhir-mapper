@@ -886,11 +886,20 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(memberReference)) {
             return;
         }
-        Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_MEDICAL_REVIEW_VISIT,
-                memberReference, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));
+        // Fetch enough ncdmedicalreview Encounters to pick the true latest by period.start.
+        // Relying on _sort=-date&_count=1 alone can return an older visit when the index/sort
+        // order disagrees with period.start (Tele Support then sticks on the first follow-up).
+        String participantRef = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                Constants.FORWARD_SLASH, memberReference);
+        Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(
+                Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTERS_BY_PARTICIPANTS,
+                participantRef, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE));
         if (Objects.nonNull(encounterBundle) && !encounterBundle.getEntry().isEmpty()) {
-            Encounter encounter = (Encounter) encounterBundle.getEntry().getFirst().getResource();
+            Encounter encounter = selectLatestNcdMedicalReviewEncounter(encounterBundle);
+            if (Objects.isNull(encounter)) {
+                return;
+            }
             if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {
                 patientDetailsDTO.setLastReviewDate(encounter.getPeriod().getStart());
             }
@@ -9166,19 +9175,57 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return result;
         }
-        // Results are sorted by -date; keep the first (latest) Encounter per member.
+        // Prefer the Encounter with the latest period.start per member. Do not trust FHIR _sort alone:
+        // an older first follow-up must not win over a newer Nurse Follow-up when sort order drifts.
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Encounter.class::isInstance)
                 .map(Encounter.class::cast)
                 .forEach(encounter -> {
                     String memberId = extractRelatedPersonId(encounter);
-                    if (StringUtils.isBlank(memberId) || result.containsKey(memberId)) {
+                    if (StringUtils.isBlank(memberId)) {
                         return;
                     }
-                    result.put(memberId, encounter);
+                    Encounter current = result.get(memberId);
+                    if (Objects.isNull(current) || isLaterNcdMedicalReview(encounter, current)) {
+                        result.put(memberId, encounter);
+                    }
                 });
         return result;
+    }
+
+    /**
+     * Picks the ncdmedicalreview Encounter with the latest {@code period.start} from a bundle.
+     */
+    private Encounter selectLatestNcdMedicalReviewEncounter(Bundle encounterBundle) {
+        Encounter latest = null;
+        for (Bundle.BundleEntryComponent entry : encounterBundle.getEntry()) {
+            if (!(entry.getResource() instanceof Encounter encounter)) {
+                continue;
+            }
+            if (Objects.isNull(latest) || isLaterNcdMedicalReview(encounter, latest)) {
+                latest = encounter;
+            }
+        }
+        return latest;
+    }
+
+    /**
+     * {@code true} when {@code candidate}'s period.start is strictly after {@code current}'s.
+     * Encounters without a period.start never displace one that has a date.
+     */
+    private boolean isLaterNcdMedicalReview(Encounter candidate, Encounter current) {
+        Date candidateStart = candidate.hasPeriod() && candidate.getPeriod().hasStart()
+                ? candidate.getPeriod().getStart() : null;
+        Date currentStart = current.hasPeriod() && current.getPeriod().hasStart()
+                ? current.getPeriod().getStart() : null;
+        if (Objects.isNull(candidateStart)) {
+            return false;
+        }
+        if (Objects.isNull(currentStart)) {
+            return true;
+        }
+        return candidateStart.after(currentStart);
     }
 
     private Map<String, String> fetchLatestPatientTypeByMemberId(List<String> memberIds) {

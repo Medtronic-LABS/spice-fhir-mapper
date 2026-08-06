@@ -1,0 +1,122 @@
+package com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.impl;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+
+import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Period;
+import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.ResourceType;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
+import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewEncounterResolver.ResolvedEncounter;
+
+@ExtendWith(MockitoExtension.class)
+class NcdMedicalReviewEncounterResolverImplTest {
+
+    @InjectMocks
+    private NcdMedicalReviewEncounterResolverImpl resolver;
+
+    @Mock
+    private FhirUtils fhirUtils;
+
+    @Mock
+    private RestApiUtil restApiUtil;
+
+    @Mock
+    private EncounterConverter encounterConverter;
+
+    @Test
+    void resolveOrBuild_existingEncounter_advancesPeriodWhenProvenanceHasNewerVisitDate() {
+        Date olderVisit = Date.from(Instant.now().minus(90, ChronoUnit.DAYS));
+        Date newerVisit = Date.from(Instant.now().minus(70, ChronoUnit.DAYS));
+
+        Encounter existing = new Encounter();
+        existing.setId("ncd-1");
+        existing.setPeriod(new Period().setStart(olderVisit).setEnd(olderVisit));
+
+        Bundle existingBundle = new Bundle();
+        existingBundle.addEntry().setResource(existing);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(existingBundle);
+
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        provenance.setModifiedDate(newerVisit);
+
+        ResolvedEncounter resolved = resolver.resolveOrBuild("visit-1", "patient-1", "member-1",
+                "village-1", provenance);
+
+        Assertions.assertFalse(resolved.isNew());
+        Assertions.assertTrue(resolved.needsUpdate());
+        Assertions.assertTrue(resolved.needsPersisting());
+        Assertions.assertEquals(newerVisit, resolved.encounter().getPeriod().getStart());
+        Assertions.assertEquals(newerVisit, resolved.encounter().getPeriod().getEnd());
+    }
+
+    @Test
+    void resolveOrBuild_existingEncounter_doesNotRetreatPeriodWhenProvenanceIsOlder() {
+        Date newerVisit = Date.from(Instant.now().minus(70, ChronoUnit.DAYS));
+        Date olderVisit = Date.from(Instant.now().minus(90, ChronoUnit.DAYS));
+
+        Encounter existing = new Encounter();
+        existing.setId("ncd-1");
+        existing.setPeriod(new Period().setStart(newerVisit).setEnd(newerVisit));
+
+        Bundle existingBundle = new Bundle();
+        existingBundle.addEntry().setResource(existing);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(existingBundle);
+
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        provenance.setModifiedDate(olderVisit);
+
+        ResolvedEncounter resolved = resolver.resolveOrBuild("visit-1", "patient-1", "member-1",
+                "village-1", provenance);
+
+        Assertions.assertFalse(resolved.isNew());
+        Assertions.assertFalse(resolved.needsUpdate());
+        Assertions.assertEquals(newerVisit, resolved.encounter().getPeriod().getStart());
+    }
+
+    @Test
+    void resolveOrBuild_newEncounter_buildsViaConverter() {
+        Encounter built = new Encounter();
+        built.setPeriod(new Period().setStart(new Date()).setEnd(new Date()));
+
+        Bundle emptyFind = new Bundle();
+        Bundle countBundle = new Bundle();
+        countBundle.setTotal(0);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyFind, countBundle);
+        when(encounterConverter.createEncounter(anyString(), anyString(), anyString(), anyString(),
+                any(), anyString())).thenReturn(built);
+        when(fhirUtils.getReferenceUrl(eq(ResourceType.Encounter), eq("visit-1")))
+                .thenReturn(new Reference("Encounter/visit-1"));
+
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        provenance.setModifiedDate(new Date());
+
+        ResolvedEncounter resolved = resolver.resolveOrBuild("visit-1", "patient-1", "member-1",
+                "village-1", provenance);
+
+        Assertions.assertTrue(resolved.isNew());
+        Assertions.assertTrue(resolved.needsPersisting());
+        Assertions.assertFalse(resolved.needsUpdate());
+        verify(encounterConverter).createEncounter(anyString(), anyString(), anyString(), anyString(),
+                any(), anyString());
+    }
+}

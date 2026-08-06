@@ -5359,6 +5359,58 @@ class PatientServiceImplTest {
         Assertions.assertTrue(response.getData().isEmpty());
     }
 
+    /**
+     * When FHIR returns ncdmedicalreview Encounters with the older first follow-up before the newer
+     * one (sort drift), Tele Support must still use the latest period.start so a second Nurse
+     * Follow-up at 70 days ago moves the member out of MISSED_VISIT into OVERDUE.
+     */
+    @Test
+    void getFollowUpListByUnionIds_picksLatestLastReviewDateWhenEncounterBundleOrderIsOldestFirst() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry()
+                .setResource(buildRegisteredFollowUpRelatedPerson("498764", "Tia", "0550008870029"));
+
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(buildFollowUpAppointment("appt-1", "498764",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, daysAgo(10)));
+
+        Date firstFollowUp = daysAgo(90);
+        Date secondFollowUp = daysAgo(70);
+        Bundle encounterBundle = new Bundle();
+        // Deliberately oldest-first — the opposite of _sort=-date — to prove client-side max wins.
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-old", "498764",
+                Constants.PATIENT_STATUS_CONTROLLED, firstFollowUp));
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-new", "498764",
+                Constants.PATIENT_STATUS_CONTROLLED, secondFollowUp));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+
+        ResponseListDTO<FollowUpListDTO> overdue = patientService.getFollowUpListByUnionIds(request);
+        Assertions.assertEquals(1L, overdue.getTotalCount());
+        Assertions.assertEquals("ncd-enc-new", overdue.getData().get(0).getEncounterId());
+        Assertions.assertEquals(secondFollowUp, overdue.getData().get(0).getLastReviewDate());
+
+        request.setFollowUpType(Constants.MISSED_VISIT);
+        ResponseListDTO<FollowUpListDTO> missedVisit = patientService.getFollowUpListByUnionIds(request);
+        Assertions.assertEquals(0L, missedVisit.getTotalCount());
+        Assertions.assertTrue(missedVisit.getData().isEmpty());
+    }
+
     @Test
     void getFollowUpListByUnionIds_overdueFollowUpType_excludesMemberWithoutNcdMedicalReviewEncounter() {
         ResponseListDTO<FollowUpListDTO> response = executeTeleSupportCategorization(Constants.OVERDUE,

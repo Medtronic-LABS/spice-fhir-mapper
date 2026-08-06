@@ -160,7 +160,7 @@ public class InvestigationServiceImpl implements InvestigationService {
             encounterDetails.setId(FhirConstants.ENCOUNTER_IDENTIFIER_URL);
             return FhirConstants.ENCOUNTER_IDENTIFIER_URL;
         }
-        if (!hasInvestigationStatus) {
+        if (!hasInvestigationStatus || resolvedEncounter.needsUpdate()) {
             fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounter.getIdPart()),
                     StringUtil.concatString(Constants.FHIR_BASE_URL, encounter.getIdPart()),
                     Bundle.HTTPVerb.PUT, encounter, bundle, encounterDetails.getProvenance());

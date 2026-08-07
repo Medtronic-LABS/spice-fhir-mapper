@@ -335,6 +335,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String SIGNS = "signs";
     public static final String SIGNS_DISPLAY_NAME = "Signs";
+    /** Observation map key for tele-support / assessment-history symptom lists. */
+    public static final String ASSESSMENT_HISTORY_SYMPTOMS = "symptoms";
     public static final String IS_TAKEN_TO_CLINIC = "isTakenToClinic";
     public static final String NEAREST_PHU_REFERRED_TO = "nearestPHUReferredTo";
     public static final String NEXT_VISIT_DATE = "nextVisitDate";

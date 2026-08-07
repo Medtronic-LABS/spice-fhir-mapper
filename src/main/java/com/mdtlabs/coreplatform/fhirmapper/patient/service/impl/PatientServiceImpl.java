@@ -6744,6 +6744,7 @@ public class PatientServiceImpl implements PatientService {
         applyAssessmentHistoryObservations(enrichableItems, vitalObservationsByEncounter, rmnchObservationsByEncounter,
                 conditionsByPatientReference, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId,
                 ncdPatientStatusByEncounterId);
+        applyAssessmentHistorySymptoms(enrichableItems, encounterIdToObservations);
     }
 
     /**
@@ -6861,6 +6862,93 @@ public class PatientServiceImpl implements PatientService {
             applyNcdPatientStatusToObservationMap(item, observationMap, ncdPatientStatusByEncounterId);
             if (!observationMap.isEmpty()) {
                 item.setObservations(observationMap);
+            }
+        }
+    }
+
+    private void applyAssessmentHistorySymptoms(List<AssessmentHistoryItemDTO> enrichableItems,
+            Map<String, List<Observation>> encounterIdToObservations) {
+        for (AssessmentHistoryItemDTO item : enrichableItems) {
+            if (!isSymptomEnrichmentEncounter(item.getServiceProvided())) {
+                continue;
+            }
+            Map<String, String> observationMap = item.getObservations();
+            if (observationMap == null) {
+                observationMap = new HashMap<>();
+            }
+            appendSymptomsToObservationMap(observationMap, item.getEncounterId(), encounterIdToObservations);
+            if (!observationMap.isEmpty()) {
+                item.setObservations(observationMap);
+            }
+        }
+    }
+
+    private boolean isSymptomEnrichmentEncounter(String serviceProvided) {
+        if (StringUtils.isBlank(serviceProvided)) {
+            return false;
+        }
+        return Constants.NCD.equalsIgnoreCase(serviceProvided)
+                || Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE.equalsIgnoreCase(serviceProvided);
+    }
+
+    private void appendSymptomsToObservationMap(Map<String, String> observationMap, String encounterId,
+            Map<String, List<Observation>> encounterIdToObservations) {
+        if (StringUtils.isBlank(encounterId) || encounterIdToObservations == null) {
+            return;
+        }
+        List<String> symptoms = extractSymptomTextsFromObservations(
+                encounterIdToObservations.getOrDefault(encounterId, List.of()));
+        if (!symptoms.isEmpty()) {
+            observationMap.put(Constants.ASSESSMENT_HISTORY_SYMPTOMS,
+                    String.join(StringUtil.concatString(Constants.COMMA, Constants.EMPTY_SPACE), symptoms));
+        }
+    }
+
+    private List<String> extractSymptomTextsFromObservations(List<Observation> observations) {
+        List<String> symptoms = new ArrayList<>();
+        for (Observation observation : observations) {
+            if (Observation.ObservationStatus.CANCELLED.equals(observation.getStatus())) {
+                continue;
+            }
+            if (isSignsObservation(observation)) {
+                appendSignsObservationComponents(observation, symptoms);
+            } else if (isNcdSymptomObservation(observation)) {
+                Bundle bundle = new Bundle();
+                bundle.addEntry().setResource(observation);
+                symptoms.addAll(symptomConverter.getSymptomListByBundle(bundle, true));
+            }
+        }
+        return symptoms.stream().filter(StringUtils::isNotBlank).distinct().toList();
+    }
+
+    private boolean isSignsObservation(Observation observation) {
+        return hasObservationTypeIdentifier(observation, Constants.SIGNS);
+    }
+
+    private boolean isNcdSymptomObservation(Observation observation) {
+        return hasObservationTypeIdentifier(observation,
+                StringUtil.concatString(Constants.OBSERVATION_PATIENT_SYMPTOM, Constants.NCD_SYMPTOM));
+    }
+
+    private boolean hasObservationTypeIdentifier(Observation observation, String typeValue) {
+        if (!observation.hasIdentifier()) {
+            return false;
+        }
+        return observation.getIdentifier().stream()
+                .filter(Identifier::hasSystem)
+                .filter(Identifier::hasValue)
+                .anyMatch(identifier -> FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.equals(identifier.getSystem())
+                        && typeValue.equals(identifier.getValue()));
+    }
+
+    private void appendSignsObservationComponents(Observation observation, List<String> symptoms) {
+        for (Observation.ObservationComponentComponent component : observation.getComponent()) {
+            if (!component.hasCode() || StringUtils.isBlank(component.getCode().getText())) {
+                continue;
+            }
+            String sign = component.getCode().getText().trim();
+            if (!Constants.YES.equalsIgnoreCase(sign) && !Constants.NO.equalsIgnoreCase(sign)) {
+                symptoms.add(symptomConverter.resolveSymptomDisplayName(sign));
             }
         }
     }

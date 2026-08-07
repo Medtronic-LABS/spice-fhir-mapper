@@ -3500,6 +3500,53 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getMemberAssessmentHistory_populatesSymptomsForNcdEncounterWithSignsObservation() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+        request.setSkip(0);
+        request.setLimit(10);
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.NCD);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Observation signsObservation = new Observation();
+        signsObservation.setStatus(Observation.ObservationStatus.FINAL);
+        signsObservation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.SIGNS);
+        signsObservation.setEncounter(new Reference("Encounter/500175"));
+        Observation.ObservationComponentComponent headache = signsObservation.addComponent();
+        headache.getCode().setText("unableToSpeakSlurredSpeech");
+        Observation.ObservationComponentComponent dizziness = signsObservation.addComponent();
+        dizziness.getCode().setText("palpitations");
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+        encounterBundle.addEntry().setResource(buildBpObservation("500175", 190, 90));
+        encounterBundle.addEntry().setResource(signsObservation);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Practitioner/201675")).thenReturn("201675");
+        when(fhirUtils.getIdFromReference(argThat(ref -> ref != null && ref.contains("Encounter/500175")))).thenReturn("500175");
+        when(symptomConverter.resolveSymptomDisplayName("unableToSpeakSlurredSpeech"))
+                .thenReturn("Unable to speak, Slurred speech");
+        when(symptomConverter.resolveSymptomDisplayName("palpitations"))
+                .thenReturn("Palpitations (heart racing)");
+        stubSpiceConverterForVitals();
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertNotNull(observations);
+        Assertions.assertEquals("Unable to speak, Slurred speech, Palpitations (heart racing)",
+                observations.get(Constants.ASSESSMENT_HISTORY_SYMPTOMS));
+    }
+
+    @Test
     void getMemberAssessmentHistory_populatesImmunizationForChildImmunizationEncounter() {
         RequestDTO request = new RequestDTO();
         request.setMemberId("500712");

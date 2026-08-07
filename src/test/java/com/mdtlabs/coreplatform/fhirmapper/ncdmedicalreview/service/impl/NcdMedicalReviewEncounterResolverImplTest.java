@@ -18,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -104,7 +103,7 @@ class NcdMedicalReviewEncounterResolverImplTest {
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyFind, countBundle);
         when(encounterConverter.createEncounter(anyString(), anyString(), anyString(), anyString(),
                 any(), anyString())).thenReturn(built);
-        when(fhirUtils.getReferenceUrl(eq(ResourceType.Encounter), eq("visit-1")))
+        when(fhirUtils.getReferenceUrl(ResourceType.Encounter, "visit-1"))
                 .thenReturn(new Reference("Encounter/visit-1"));
 
         ProvenanceDTO provenance = new ProvenanceDTO();

@@ -13,6 +13,7 @@ import org.hl7.fhir.r4.model.StringType;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -179,5 +180,69 @@ public class SymptomConverter {
             }
         }
         return null;
+    }
+
+    /**
+     * Resolves a stored symptom code (e.g. {@code unableToSpeakSlurredSpeech}) to its display name
+     * (e.g. {@code Unable to speak, Slurred speech}) using Redis meta {@code symptom} rows first,
+     * then {@link FhirUtils#getText(String)}. Falls back to the raw code when no mapping exists.
+     *
+     * @param symptomValue symptom {@code value} code from FHIR Observation component text
+     * @return human-readable symptom name, or the original code if unresolved
+     */
+    public String resolveSymptomDisplayName(String symptomValue) {
+        if (Objects.isNull(symptomValue) || symptomValue.isBlank()) {
+            return symptomValue;
+        }
+        String trimmed = symptomValue.trim();
+        String fromSymptomTable = findSymptomDisplayNameInMeta(trimmed);
+        if (Objects.nonNull(fromSymptomTable) && !fromSymptomTable.isBlank()) {
+            return fromSymptomTable;
+        }
+        String fromMetaCode = fhirUtils.getText(trimmed);
+        return Objects.nonNull(fromMetaCode) && !fromMetaCode.isBlank() ? fromMetaCode : trimmed;
+    }
+
+    private String findSymptomDisplayNameInMeta(String symptomValue) {
+        Map<String, List<MetaDataDTO>> valuesMap = metaRedisTemplate.opsForValue().get(Constants.META);
+        if (Objects.isNull(valuesMap) || valuesMap.isEmpty()) {
+            return null;
+        }
+        List<MetaDataDTO> symptoms = valuesMap.get(Constants.SYMPTOM);
+        if (Objects.isNull(symptoms) || symptoms.isEmpty()) {
+            return null;
+        }
+        String anyMatch = null;
+        for (MetaDataDTO metaDataDTO : symptoms) {
+            if (matchesSymptomValue(metaDataDTO, symptomValue)) {
+                String display = resolveMetaSymptomName(metaDataDTO);
+                if (Objects.nonNull(display) && !display.isBlank()) {
+                    if (Constants.NCD_SYMPTOM.equals(metaDataDTO.getType())) {
+                        return display;
+                    }
+                    if (Objects.isNull(anyMatch)) {
+                        anyMatch = display;
+                    }
+                }
+            }
+        }
+        return anyMatch;
+    }
+
+    private String resolveMetaSymptomName(MetaDataDTO metaDataDTO) {
+        if (Objects.nonNull(UserContextHolder.getUserDto())) {
+            String display = metaDataDTO.getDisplayValue();
+            if (Objects.nonNull(display) && !display.isBlank()) {
+                return display;
+            }
+        }
+        return metaDataDTO.getName();
+    }
+
+    private boolean matchesSymptomValue(MetaDataDTO metaDataDTO, String symptomValue) {
+        if (Objects.isNull(metaDataDTO.getValue())) {
+            return false;
+        }
+        return symptomValue.equals(String.valueOf(metaDataDTO.getValue()));
     }
 }

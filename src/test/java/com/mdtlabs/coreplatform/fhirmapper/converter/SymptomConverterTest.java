@@ -107,6 +107,38 @@ class SymptomConverterTest {
     }
 
     @Test
+    void resolveSymptomDisplayName_prefersNcdSymptomNameFromMeta() {
+        MetaDataDTO ncdSymptom = new MetaDataDTO();
+        ncdSymptom.setValue("unableToSpeakSlurredSpeech");
+        ncdSymptom.setType(Constants.NCD_SYMPTOM);
+        ncdSymptom.setName("Unable to speak, Slurred speech");
+
+        MetaDataDTO otherType = new MetaDataDTO();
+        otherType.setValue("unableToSpeakSlurredSpeech");
+        otherType.setType(Constants.HYPERTENSION);
+        otherType.setName("Wrong type name");
+
+        Map<String, List<MetaDataDTO>> valueMap = new HashMap<>();
+        valueMap.put(Constants.SYMPTOM, List.of(otherType, ncdSymptom));
+
+        when(metaRedisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(Constants.META)).thenReturn(valueMap);
+
+        Assertions.assertEquals("Unable to speak, Slurred speech",
+                symptomConverter.resolveSymptomDisplayName("unableToSpeakSlurredSpeech"));
+    }
+
+    @Test
+    void resolveSymptomDisplayName_fallsBackToFhirUtilsGetText() {
+        when(metaRedisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(Constants.META)).thenReturn(Map.of());
+        when(fhirUtils.getText("palpitations")).thenReturn("Palpitations (heart racing)");
+
+        Assertions.assertEquals("Palpitations (heart racing)",
+                symptomConverter.resolveSymptomDisplayName("palpitations"));
+    }
+
+    @Test
     void createSymptomObservation() {
         //given
         GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();

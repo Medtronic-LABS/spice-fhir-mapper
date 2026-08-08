@@ -894,9 +894,15 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_LATEST_MEDICAL_REVIEW_VISIT = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_sort=-date&_count=1";
+    /**
+     * Batch fetch Encounters by type ({@code assessment} / {@code ncdmedicalreview}) for RelatedPerson
+     * participants (latest first). Used for follow-up riskStatus/cvdRisk and patientType enrichment.
+     */
+    public static final String GET_ENCOUNTERS_BY_TYPE_AND_PARTICIPANTS =
+            "Encounter?participant=%s&identifier=%s|%s&_sort=-date&_count=%s";
     /** Batch fetch ncdmedicalreview Encounters for follow-up patientType enrichment (latest first). */
     public static final String GET_NCD_MEDICAL_REVIEW_ENCOUNTERS_BY_PARTICIPANTS =
-            "Encounter?participant=%s&identifier=%s|%s&_sort=-date&_count=%s";
+            GET_ENCOUNTERS_BY_TYPE_AND_PARTICIPANTS;
     public static final String GET_NCD_MEDICAL_REVIEW_ENCOUNTER_COUNT_FOR_PATIENT =
             "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_summary=count";
     public static final String GET_LATEST_ANC_MEDICAL_REVIEW_DETAILS = "Encounter?identifier=%s|%s&identifier=%s|%s" +

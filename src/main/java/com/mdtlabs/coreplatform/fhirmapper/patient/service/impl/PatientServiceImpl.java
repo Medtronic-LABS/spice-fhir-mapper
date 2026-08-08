@@ -203,6 +203,16 @@ public class PatientServiceImpl implements PatientService {
     private static final int DEFAULT_ASSESSMENT_HISTORY_PAGE_LIMIT = 500;
 
     /**
+     * Encounter types that may carry BP/glucose/CVD for nurse follow-up riskStatus/cvdRisk.
+     * Community offline sync stamps {@code NCD}; older paths use {@code assessment};
+     * facility reviews use {@code ncdmedicalreview}.
+     */
+    private static final List<String> FOLLOW_UP_VITALS_ENCOUNTER_TYPES = List.of(
+            Constants.ASSESSMENT,
+            Constants.NCD,
+            Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
+
+    /**
      * Max RelatedPerson performers per batched FINAL ANC_VISIT_NUMBER backfill request to bound URL length
      * while eliminating the previous one-request-per-member pattern.
      */
@@ -8812,20 +8822,97 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
+    /**
+     * Sets {@code riskStatus} and CVD fields from Observations on each member's latest vitals
+     * Encounter — the later of community/clinical assessment types ({@code assessment}, {@code NCD})
+     * or {@code ncdmedicalreview} by {@code period.start}. Ticket/ServiceRequest {@code encounterId}
+     * is left unchanged for call-register matching; when no candidate exists, falls back to that
+     * encounterId.
+     * <p>
+     * Community offline NCD assessments stamp encounter-type {@code NCD} (not {@code assessment}),
+     * so both types must be considered.
+     */
     private void enrichFollowUpListWithCvdRiskFromEncounters(Map<String, FollowUpListDTO> followUpByMemberId) {
-        List<String> encounterIds = followUpByMemberId.values().stream()
-                .map(FollowUpListDTO::getEncounterId)
+        Map<String, String> vitalsEncounterIdByMemberId = resolveLatestVitalsEncounterIds(followUpByMemberId);
+        List<String> encounterIds = vitalsEncounterIdByMemberId.values().stream()
                 .filter(StringUtils::isNotBlank)
                 .distinct()
                 .toList();
         if (!encounterIds.isEmpty()) {
-            applyCvdRiskFromEncounterChunks(followUpByMemberId, encounterIds);
+            applyCvdRiskFromEncounterChunks(followUpByMemberId, vitalsEncounterIdByMemberId, encounterIds);
         }
         applyDefaultRiskFields(followUpByMemberId);
     }
 
+    /**
+     * Resolves the Encounter id to use for riskStatus/CVD: later of latest assessment / community
+     * NCD / ncdmedicalreview per member, else the follow-up's existing {@code encounterId}.
+     */
+    private Map<String, String> resolveLatestVitalsEncounterIds(Map<String, FollowUpListDTO> followUpByMemberId) {
+        Map<String, String> result = new HashMap<>();
+        if (followUpByMemberId.isEmpty()) {
+            return result;
+        }
+        List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
+        int chunkSize = 25;
+        for (int index = 0; index < memberIds.size(); index += chunkSize) {
+            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
+            Map<String, Encounter> latestVitalsByMemberId = fetchLatestVitalsCandidateEncountersByMemberId(chunk);
+            chunk.forEach(memberId -> putResolvedVitalsEncounterId(
+                    result, followUpByMemberId, latestVitalsByMemberId, memberId));
+        }
+        return result;
+    }
+
+    /**
+     * Resolves one member's vitals Encounter id from the latest candidate map, falling back to the
+     * follow-up's existing {@code encounterId}, and stores it when non-blank.
+     */
+    private void putResolvedVitalsEncounterId(Map<String, String> result,
+            Map<String, FollowUpListDTO> followUpByMemberId,
+            Map<String, Encounter> latestVitalsByMemberId, String memberId) {
+        Encounter latest = latestVitalsByMemberId.get(memberId);
+        String vitalsEncounterId = Objects.nonNull(latest) && Objects.nonNull(latest.getIdElement())
+                ? latest.getIdElement().getIdPart() : null;
+        if (StringUtils.isBlank(vitalsEncounterId)) {
+            FollowUpListDTO followUp = followUpByMemberId.get(memberId);
+            if (Objects.nonNull(followUp)) {
+                vitalsEncounterId = followUp.getEncounterId();
+            }
+        }
+        if (StringUtils.isNotBlank(vitalsEncounterId)) {
+            result.put(memberId, vitalsEncounterId);
+        }
+    }
+
+    /**
+     * Fetches the latest Encounter per member across assessment-family and ncdmedicalreview types.
+     */
+    private Map<String, Encounter> fetchLatestVitalsCandidateEncountersByMemberId(List<String> memberIds) {
+        Map<String, Encounter> latestByMemberId = new HashMap<>();
+        for (String encounterType : FOLLOW_UP_VITALS_ENCOUNTER_TYPES) {
+            Map<String, Encounter> latestOfType = fetchLatestEncountersByMemberId(memberIds, encounterType);
+            latestOfType.forEach((memberId, encounter) ->
+                    latestByMemberId.merge(memberId, encounter, this::pickLaterEncounter));
+        }
+        return latestByMemberId;
+    }
+
+    /**
+     * Returns the Encounter with the later {@code period.start}; nulls lose to non-null.
+     */
+    private Encounter pickLaterEncounter(Encounter first, Encounter second) {
+        if (Objects.isNull(first)) {
+            return second;
+        }
+        if (Objects.isNull(second)) {
+            return first;
+        }
+        return isLaterNcdMedicalReview(second, first) ? second : first;
+    }
+
     private void applyCvdRiskFromEncounterChunks(Map<String, FollowUpListDTO> followUpByMemberId,
-            List<String> encounterIds) {
+            Map<String, String> vitalsEncounterIdByMemberId, List<String> encounterIds) {
         int chunkSize = 25;
         for (int index = 0; index < encounterIds.size(); index += chunkSize) {
             List<String> chunk = encounterIds.subList(index, Math.min(index + chunkSize, encounterIds.size()));
@@ -8837,20 +8924,26 @@ public class PatientServiceImpl implements PatientService {
                     String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs));
             Map<String, List<Observation>> observationsByEncounter = new HashMap<>();
             mergeObservationsFromBundle(observationBundle, observationsByEncounter);
-            followUpByMemberId.values().forEach(followUp ->
-                    applyCvdRiskForEncounterObservations(followUp, observationsByEncounter));
+            followUpByMemberId.forEach((memberId, followUp) ->
+                    applyCvdRiskForEncounterObservations(followUp, observationsByEncounter,
+                            vitalsEncounterIdByMemberId.get(memberId)));
         }
     }
 
     private void applyCvdRiskForEncounterObservations(FollowUpListDTO followUp,
-            Map<String, List<Observation>> observationsByEncounter) {
-        if (StringUtils.isBlank(followUp.getEncounterId())) {
+            Map<String, List<Observation>> observationsByEncounter, String vitalsEncounterId) {
+        if (Objects.isNull(followUp) || StringUtils.isBlank(vitalsEncounterId)) {
             return;
         }
-        List<Observation> observations = observationsByEncounter.get(followUp.getEncounterId());
+        List<Observation> observations = observationsByEncounter.get(vitalsEncounterId);
         if (Objects.isNull(observations) || observations.isEmpty()) {
             return;
         }
+        // Overwrite ticket/patient CVD so riskStatus and cvdRisk reflect the latest vitals encounter.
+        followUp.setCvdRiskScore(null);
+        followUp.setCvdRiskLevel(null);
+        followUp.setRiskStatus(null);
+        followUp.setCrisisLastReading(null);
         applyCvdRiskFromObservations(followUp, observations);
         applyComputedRiskStatusFromObservations(followUp, observations);
     }
@@ -9033,9 +9126,8 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Loads CVD risk from each member's latest assessment Observations (BP components and/or
-     * standalone {@code vitals-type|cvdRisk*} Observations) when a cvdRisk filter is present.
-     * Used for tele-support tabs where {@code encounterId} is absent so
-     * {@link #enrichFollowUpListWithCvdRiskFromEncounters} cannot resolve CVD.
+     * standalone {@code vitals-type|cvdRisk*} Observations) when a cvdRisk filter is present and
+     * encounter-based enrichment left score/level blank. Fallback for tele-support tabs.
      */
     private void enrichFollowUpListWithLatestAssessmentCvd(Map<String, FollowUpListDTO> followUpByMemberId,
             PatientRequestDTO request) {
@@ -9247,28 +9339,36 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private Map<String, Encounter> fetchLatestNcdMedicalReviewEncountersByMemberId(List<String> memberIds) {
+        return fetchLatestEncountersByMemberId(memberIds, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
+    }
+
+    /**
+     * Batch-fetches Encounters of the given type for RelatedPerson participants and keeps the
+     * one with the latest {@code period.start} per member.
+     */
+    private Map<String, Encounter> fetchLatestEncountersByMemberId(List<String> memberIds, String encounterType) {
         Map<String, Encounter> result = new LinkedHashMap<>();
-        if (memberIds.isEmpty()) {
+        if (memberIds.isEmpty() || StringUtils.isBlank(encounterType)) {
             return result;
         }
         String participantRefs = memberIds.stream()
                 .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                         Constants.FORWARD_SLASH, memberId))
                 .collect(Collectors.joining(Constants.COMMA));
-        String url = String.format(Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTERS_BY_PARTICIPANTS,
+        String url = String.format(Constants.GET_ENCOUNTERS_BY_TYPE_AND_PARTICIPANTS,
                 participantRefs, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, Math.max(memberIds.size() * 5, 25));
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] NCD Encounter FHIR GET -> ", url));
+                encounterType, Math.max(memberIds.size() * 5, 25));
+        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Encounter type=", encounterType,
+                " FHIR GET -> ", url));
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return result;
         }
-        // Prefer the Encounter with the latest period.start per member. Do not trust FHIR _sort alone:
-        // an older first follow-up must not win over a newer Nurse Follow-up when sort order drifts.
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Encounter.class::isInstance)
                 .map(Encounter.class::cast)
+                .filter(encounter -> hasEncounterTypeIdentifier(encounter, encounterType))
                 .forEach(encounter -> {
                     String memberId = extractRelatedPersonId(encounter);
                     if (StringUtils.isBlank(memberId)) {
@@ -9280,6 +9380,15 @@ public class PatientServiceImpl implements PatientService {
                     }
                 });
         return result;
+    }
+
+    private boolean hasEncounterTypeIdentifier(Encounter encounter, String encounterType) {
+        if (Objects.isNull(encounter) || !encounter.hasIdentifier() || StringUtils.isBlank(encounterType)) {
+            return false;
+        }
+        return encounter.getIdentifier().stream()
+                .anyMatch(identifier -> FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem())
+                        && encounterType.equalsIgnoreCase(identifier.getValue()));
     }
 
     /**

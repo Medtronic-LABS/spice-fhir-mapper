@@ -6453,6 +6453,252 @@ class PatientServiceImplTest {
         Assertions.assertEquals("1", response.getData().get(0).getMemberId());
     }
 
+    @Test
+    void getFollowUpListByUnionIds_screened_usesLatestAssessmentForRiskStatusAndCvd() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("1", "LatestAssessment", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("sr-1", "1", "ticket-enc", "14",
+                FhirConstants.SCREENED, "Screened reason");
+        serviceRequest.setAuthoredOn(Date.from(Instant.now().minus(10, ChronoUnit.DAYS)));
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+
+        Bundle assessmentBundle = new Bundle();
+        assessmentBundle.addEntry().setResource(
+                buildAssessmentEncounter("latest-assessment", "1", daysAgo(2)));
+
+        Bundle observationBundle = new Bundle();
+        // Ticket encounter vitals (stale) — must not win.
+        observationBundle.addEntry().setResource(buildBpObservation("ticket-enc", 165, 105));
+        observationBundle.addEntry().setResource(buildCvdScoreObservationForEncounter("ticket-enc", 25));
+        // Latest assessment vitals.
+        observationBundle.addEntry().setResource(buildBpObservation("latest-assessment", 145, 92));
+        observationBundle.addEntry().setResource(buildCvdScoreObservationForEncounter("latest-assessment", 8));
+        observationBundle.addEntry().setResource(
+                buildCvdLevelObservationForEncounter("latest-assessment", "Low risk"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.ASSESSMENT)) {
+                return assessmentBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/ticket-enc")).thenReturn("ticket-enc");
+        when(fhirUtils.getIdFromReference("Encounter/latest-assessment")).thenReturn("latest-assessment");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        FollowUpListDTO followUp = response.getData().get(0);
+        Assertions.assertEquals("ticket-enc", followUp.getEncounterId());
+        Assertions.assertEquals(Constants.RISK_STATUS_LOW, followUp.getRiskStatus());
+        Assertions.assertEquals("8", followUp.getCvdRiskScore());
+        Assertions.assertEquals("Low risk", followUp.getCvdRiskLevel());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_referred_prefersLaterMedicalReviewOverAssessmentForRiskAndCvd() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), Constants.REFERRED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("1", "LaterMr", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("sr-1", "1", "ticket-enc", "14",
+                Constants.REFERRED, "High BP");
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+
+        Bundle assessmentBundle = new Bundle();
+        assessmentBundle.addEntry().setResource(
+                buildAssessmentEncounter("older-assessment", "1", daysAgo(20)));
+
+        Bundle medicalReviewBundle = new Bundle();
+        medicalReviewBundle.addEntry().setResource(
+                buildNcdMedicalReviewEncounter("newer-mr", "1", Constants.PATIENT_STATUS_CONTROLLED, daysAgo(3)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("older-assessment", 165, 105));
+        observationBundle.addEntry().setResource(buildCvdScoreObservationForEncounter("older-assessment", 25));
+        observationBundle.addEntry().setResource(buildBpObservation("newer-mr", 145, 92));
+        observationBundle.addEntry().setResource(buildCvdScoreObservationForEncounter("newer-mr", 7));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.ASSESSMENT)) {
+                return assessmentBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE)) {
+                return medicalReviewBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/ticket-enc")).thenReturn("ticket-enc");
+        when(fhirUtils.getIdFromReference("Encounter/older-assessment")).thenReturn("older-assessment");
+        when(fhirUtils.getIdFromReference("Encounter/newer-mr")).thenReturn("newer-mr");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        FollowUpListDTO followUp = response.getData().get(0);
+        Assertions.assertEquals("ticket-enc", followUp.getEncounterId());
+        Assertions.assertEquals(Constants.RISK_STATUS_LOW, followUp.getRiskStatus());
+        Assertions.assertEquals("7", followUp.getCvdRiskScore());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdue_prefersLaterAssessmentOverMedicalReviewForRiskAndCvd() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("1", "LaterAssessment", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle assessmentBundle = new Bundle();
+        assessmentBundle.addEntry().setResource(
+                buildAssessmentEncounter("newer-assessment", "1", daysAgo(2)));
+
+        Bundle medicalReviewBundle = new Bundle();
+        medicalReviewBundle.addEntry().setResource(
+                buildNcdMedicalReviewEncounter("older-mr", "1", Constants.PATIENT_STATUS_CONTROLLED, daysAgo(30)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("older-mr", 120, 80));
+        observationBundle.addEntry().setResource(buildCvdScoreObservationForEncounter("older-mr", 5));
+        observationBundle.addEntry().setResource(buildBpObservation("newer-assessment", 165, 105));
+        observationBundle.addEntry().setResource(buildCvdScoreObservationForEncounter("newer-assessment", 22));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.ASSESSMENT)) {
+                return assessmentBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE)) {
+                return medicalReviewBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/older-mr")).thenReturn("older-mr");
+        when(fhirUtils.getIdFromReference("Encounter/newer-assessment")).thenReturn("newer-assessment");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        FollowUpListDTO followUp = response.getData().get(0);
+        Assertions.assertEquals("older-mr", followUp.getEncounterId());
+        Assertions.assertEquals(Constants.RISK_STATUS_HIGH, followUp.getRiskStatus());
+        Assertions.assertEquals("22", followUp.getCvdRiskScore());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdue_prefersLaterCommunityNcdAssessmentOverMedicalReview() {
+        // Community offline sync stamps encounter-type NCD (not assessment) — must drive riskStatus.
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setRiskStatus(Constants.RISK_STATUS_HIGH);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("843442", "Kiara", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "843442",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle communityNcdBundle = new Bundle();
+        communityNcdBundle.addEntry().setResource(
+                buildTypedEncounter("community-ncd", "843442", Constants.NCD, daysAgo(2)));
+
+        Bundle medicalReviewBundle = new Bundle();
+        medicalReviewBundle.addEntry().setResource(
+                buildNcdMedicalReviewEncounter("older-mr", "843442", Constants.PATIENT_STATUS_UNCONTROLLED,
+                        daysAgo(30)));
+
+        Bundle observationBundle = new Bundle();
+        // Older MR vitals → low risk if incorrectly selected.
+        observationBundle.addEntry().setResource(buildBpObservation("older-mr", 130, 95));
+        // Community NCD assessment: BP alone is low-band, glucose 29 → high.
+        observationBundle.addEntry().setResource(buildBpObservation("community-ncd", 142, 87));
+        observationBundle.addEntry().setResource(buildBgObservation("community-ncd", 29, Constants.FBS));
+        observationBundle.addEntry().setResource(buildCvdScoreObservationForEncounter("community-ncd", 20));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.NCD)) {
+                return communityNcdBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE)) {
+                return medicalReviewBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/843442")).thenReturn("843442");
+        when(fhirUtils.getIdFromReference("Encounter/older-mr")).thenReturn("older-mr");
+        when(fhirUtils.getIdFromReference("Encounter/community-ncd")).thenReturn("community-ncd");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        FollowUpListDTO followUp = response.getData().get(0);
+        Assertions.assertEquals("843442", followUp.getMemberId());
+        Assertions.assertEquals("older-mr", followUp.getEncounterId());
+        Assertions.assertEquals(Constants.RISK_STATUS_HIGH, followUp.getRiskStatus());
+        Assertions.assertTrue(followUp.getCrisisLastReading());
+        Assertions.assertEquals("20", followUp.getCvdRiskScore());
+    }
+
     private PatientRequestDTO buildFollowUpListRequest(List<Long> unionIds, String followUpType) {
         PatientRequestDTO request = new PatientRequestDTO();
         request.setUnionId(unionIds);
@@ -6550,6 +6796,44 @@ class PatientServiceImplTest {
             encounter.addExtension(symptomsExtension);
         }
         return encounter;
+    }
+
+    private Encounter buildAssessmentEncounter(String encounterId, String memberId, Date assessmentDate) {
+        return buildTypedEncounter(encounterId, memberId, Constants.ASSESSMENT, assessmentDate);
+    }
+
+    private Encounter buildTypedEncounter(String encounterId, String memberId, String encounterType,
+            Date periodStart) {
+        Encounter encounter = new Encounter();
+        encounter.setId(encounterId);
+        encounter.setPeriod(new Period().setStart(periodStart));
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(encounterType);
+        Encounter.EncounterParticipantComponent participant = encounter.addParticipant();
+        participant.setIndividual(new Reference("RelatedPerson/" + memberId));
+        return encounter;
+    }
+
+    private boolean isEncounterTypeQuery(String url, String encounterType) {
+        return url.startsWith("Encounter") && url.contains("|" + encounterType + "&");
+    }
+
+    private Observation buildCvdScoreObservationForEncounter(String encounterId, int score) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL)
+                .setValue(Constants.CVD_RISK_SCORE);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        observation.setValue(new IntegerType(score));
+        return observation;
+    }
+
+    private Observation buildCvdLevelObservationForEncounter(String encounterId, String level) {
+        Observation observation = new Observation();
+        observation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL)
+                .setValue(Constants.CVD_RISK_LEVEL);
+        observation.setEncounter(new Reference("Encounter/" + encounterId));
+        observation.setValue(new StringType(level));
+        return observation;
     }
 
     private Date monthsAgo(int months) {

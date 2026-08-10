@@ -21,7 +21,6 @@ import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -75,26 +74,32 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @Service
 public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
-    @Autowired
-    private FhirUtils fhirUtils;
+    private final FhirUtils fhirUtils;
 
-    @Autowired
-    private FhirAssessmentMapper fhirAssessmentMapper;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    @Autowired
-    private PatientService patientService;
+    private final PatientService patientService;
 
-    @Autowired
-    private HouseholdService householdService;
+    private final HouseholdService householdService;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final RestApiUtil restApiUtil;
 
-    @Autowired
-    private PrescriptionRequestService prescriptionService;
+    private final PrescriptionRequestService prescriptionService;
 
-    @Autowired
-    private InvestigationService investigationService;
+    private final InvestigationService investigationService;
+
+    public IccmMedicalReviewServiceImpl(FhirUtils fhirUtils, FhirAssessmentMapper fhirAssessmentMapper,
+                                        PatientService patientService, HouseholdService householdService,
+                                        RestApiUtil restApiUtil, PrescriptionRequestService prescriptionService,
+                                        InvestigationService investigationService) {
+        this.fhirUtils = fhirUtils;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.patientService = patientService;
+        this.householdService = householdService;
+        this.restApiUtil = restApiUtil;
+        this.prescriptionService = prescriptionService;
+        this.investigationService = investigationService;
+    }
 
     /**
      * {@inheritDoc}

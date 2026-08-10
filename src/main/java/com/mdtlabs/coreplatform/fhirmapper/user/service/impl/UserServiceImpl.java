@@ -13,7 +13,6 @@ import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -42,11 +41,14 @@ public class UserServiceImpl implements UserService {
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    @Autowired
-    private FhirUtils fhirUtils;
+    private final FhirUtils fhirUtils;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final RestApiUtil restApiUtil;
+
+    public UserServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil) {
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+    }
 
     /**
      * {@inheritDoc}

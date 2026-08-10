@@ -27,7 +27,6 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -69,35 +68,42 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 @Service
 public class PrescriptionRequestServiceImpl implements PrescriptionRequestService {
 
-    @Autowired
-    PatientService patientService;
+    private final PatientService patientService;
 
-    @Autowired
-    private FhirUtils fhirUtils;
+    private final FhirUtils fhirUtils;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final RestApiUtil restApiUtil;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    @Autowired
-    private FhirAssessmentMapper fhirAssessmentMapper;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    @Autowired
-    private FhirMapper fhirMapper;
+    private final FhirMapper fhirMapper;
 
-    @Autowired
-    private CommonConverter commonConverter;
+    private final CommonConverter commonConverter;
 
-    @Autowired
-    private PatientConverter patientConverter;
+    private final PatientConverter patientConverter;
 
-    @Autowired
-    private AdminServiceApiInterface adminServiceApiInterface;
+    private final AdminServiceApiInterface adminServiceApiInterface;
 
-    @Autowired
-    private NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
+    private final NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver;
+
+    public PrescriptionRequestServiceImpl(PatientService patientService, FhirUtils fhirUtils, RestApiUtil restApiUtil,
+                                          FhirAssessmentMapper fhirAssessmentMapper, FhirMapper fhirMapper,
+                                          CommonConverter commonConverter, PatientConverter patientConverter,
+                                          AdminServiceApiInterface adminServiceApiInterface,
+                                          NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver) {
+        this.patientService = patientService;
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.fhirMapper = fhirMapper;
+        this.commonConverter = commonConverter;
+        this.patientConverter = patientConverter;
+        this.adminServiceApiInterface = adminServiceApiInterface;
+        this.ncdMedicalReviewEncounterResolver = ncdMedicalReviewEncounterResolver;
+    }
 
     /**
      * Resolves the single shared {@code ncdmedicalreview} Encounter for the given visit and tags it

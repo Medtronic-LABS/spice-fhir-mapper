@@ -221,18 +221,16 @@ public class SymptomConverter {
     private String findMatchingSymptomDisplay(List<MetaDataDTO> symptoms, String symptomValue) {
         String anyMatch = null;
         for (MetaDataDTO metaDataDTO : symptoms) {
-            if (!matchesSymptomValue(metaDataDTO, symptomValue)) {
-                continue;
-            }
-            String display = resolveMetaSymptomName(metaDataDTO);
-            if (Objects.isNull(display) || display.isBlank()) {
-                continue;
-            }
-            if (Constants.NCD_SYMPTOM.equals(metaDataDTO.getType())) {
-                return display;
-            }
-            if (Objects.isNull(anyMatch)) {
-                anyMatch = display;
+            if (matchesSymptomValue(metaDataDTO, symptomValue)) {
+                String display = resolveMetaSymptomName(metaDataDTO);
+                if (Objects.nonNull(display) && !display.isBlank()) {
+                    if (Constants.NCD_SYMPTOM.equals(metaDataDTO.getType())) {
+                        return display;
+                    }
+                    if (Objects.isNull(anyMatch)) {
+                        anyMatch = display;
+                    }
+                }
             }
         }
         return anyMatch;

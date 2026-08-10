@@ -14,7 +14,6 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -50,32 +49,39 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @Service
 public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregnancyANCService {
 
-    @Autowired
-    private FhirAssessmentMapper fhirAssessmentMapper;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    @Autowired
-    private FhirUtils fhirUtils;
+    private final FhirUtils fhirUtils;
 
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final RestApiUtil restApiUtil;
 
-    @Autowired
-    private PatientService patientService;
+    private final PatientService patientService;
 
-    @Autowired
-    private PrescriptionRequestService prescriptionService;
+    private final PrescriptionRequestService prescriptionService;
 
     @Value("${app.smart-anc}")
     private Boolean isSmartAnc;
 
-    @Autowired
-    private CqlApiInterface cqlApiInterface;
+    private final CqlApiInterface cqlApiInterface;
 
-    @Autowired
-    private InvestigationService investigationService;
+    private final InvestigationService investigationService;
+
+    public MedicalReviewPregnancyANCServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils,
+                                                RestApiUtil restApiUtil, PatientService patientService,
+                                                PrescriptionRequestService prescriptionService,
+                                                CqlApiInterface cqlApiInterface,
+                                                InvestigationService investigationService) {
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+        this.patientService = patientService;
+        this.prescriptionService = prescriptionService;
+        this.cqlApiInterface = cqlApiInterface;
+        this.investigationService = investigationService;
+    }
 
     /**
      * Creates a new value observation in the FHIR database.

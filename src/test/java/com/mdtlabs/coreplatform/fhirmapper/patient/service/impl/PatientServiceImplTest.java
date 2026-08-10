@@ -6406,6 +6406,51 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_dailyDateRangeKeepsYesterdayAppointmentsOnly() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        request.setDateRange(Constants.FOLLOWUP_DAILY);
+
+        RelatedPerson yesterdayMember = buildRegisteredFollowUpRelatedPerson("1", "Yesterday", "p1");
+        RelatedPerson olderMember = buildRegisteredFollowUpRelatedPerson("2", "Older", "p2");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(2);
+        relatedPersonBundle.addEntry().setResource(yesterdayMember);
+        relatedPersonBundle.addEntry().setResource(olderMember);
+
+        Appointment yesterdayAppointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(1, ChronoUnit.DAYS)));
+        Appointment olderAppointment = buildFollowUpAppointment("appt-2", "2",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(yesterdayAppointment);
+        appointmentBundle.addEntry().setResource(olderAppointment);
+
+        Bundle encounterBundle = buildNcdMedicalReviewEncounterBundle("1", "2");
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("RelatedPerson/2")).thenReturn("2");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("1", response.getData().get(0).getMemberId());
+    }
+
+    @Test
     void getFollowUpListByUnionIds_overdueFollowUpType_filtersByCustomDateRange() {
         PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
         request.setDateRange(Constants.FOLLOWUP_CUSTOM);

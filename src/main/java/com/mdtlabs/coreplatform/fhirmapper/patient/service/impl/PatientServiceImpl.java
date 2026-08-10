@@ -8051,6 +8051,8 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Resolves {@code dateRange} / {@code customDate} for tele-support follow-ups and keeps members
      * whose {@code nextMedicalReviewDate} falls within the resolved window (inclusive).
+     * For {@code daily}, the window is yesterday in the user timezone (see
+     * {@link #resolveFollowUpDateFilter}).
      */
     private void applyTeleSupportDateRangeFilter(Map<String, FollowUpListDTO> followUpByMemberId,
             PatientRequestDTO request) {
@@ -8081,6 +8083,12 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Resolves start/end for tele-support date filters: daily, weekly, monthly, or customDate.
      * Returns an empty map when no date filter should be applied.
+     * <p>
+     * {@code daily} is intentionally mapped to <strong>yesterday</strong> (user timezone), not today:
+     * tele-support eligibility already requires {@code nextMedicalReviewDate} to be at least one
+     * complete day in the past, so a "today" window can never match. Mobile clients still send
+     * {@code "daily"}.
+     * </p>
      */
     private Map<String, Date> resolveFollowUpDateFilter(PatientRequestDTO request) {
         Map<String, Date> dateFilter = new HashMap<>();
@@ -8091,9 +8099,9 @@ public class PatientServiceImpl implements PatientService {
         String dateRange = request.getDateRange();
         if (Constants.FOLLOWUP_DAILY.equalsIgnoreCase(dateRange)) {
             dateFilter.put(Constants.START_DATE, DateUtil.formatDate(
-                    DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.FALSE)));
+                    DateUtil.getUserTimezoneTime(userTimezone, Constants.ONE, Boolean.FALSE)));
             dateFilter.put(Constants.END_DATE, DateUtil.formatDate(
-                    DateUtil.getUserTimezoneTime(userTimezone, Constants.ZERO, Boolean.TRUE)));
+                    DateUtil.getUserTimezoneTime(userTimezone, Constants.ONE, Boolean.TRUE)));
         } else if (Constants.FOLLOWUP_WEEKLY.equalsIgnoreCase(dateRange)) {
             String startDate = DateUtil.getStartDayOfWeekByUserTimeZone(userTimezone);
             String endDate = DateUtil.ConvertDateToString(

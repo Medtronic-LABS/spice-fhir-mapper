@@ -48,6 +48,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ContinuousMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CurrentMedicationDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.InitialMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
@@ -173,6 +174,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
             patient = createPatient(request, patient, relatedPerson, transactionBundle);
         }
         addNcdEncounterToBundle(request, transactionBundle);
+        addCvdRiskVitals(request, transactionBundle);
         if (!Objects.isNull(request.getInitialMedicalReview())) {
             createInitialEncounter(request, transactionBundle, patient, relatedPerson);
         } 
@@ -209,6 +211,54 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
                 .findFirst()
                 .ifPresent(id -> request.setVillageId(id.getValue()));
         }
+    }
+
+    /**
+     * Persists optional CVD risk fields as standalone vital Observations on the
+     * ncdmedicalreview Encounter (same shape as community NCD assessment vitals),
+     * keeping them out of the BP Observation.
+     *
+     * @param request           NCD medical review request
+     * @param transactionBundle FHIR transaction bundle
+     */
+    private void addCvdRiskVitals(NCDMedicalReviewDTO request, Bundle transactionBundle) {
+        boolean hasLevel = StringUtils.isNotBlank(request.getCvdRiskLevel());
+        boolean hasScore = Objects.nonNull(request.getCvdRiskScore()) && request.getCvdRiskScore() != 0;
+        boolean hasDisplay = StringUtils.isNotBlank(request.getCvdRiskScoreDisplay());
+        if (!hasLevel && !hasScore && !hasDisplay) {
+            return;
+        }
+        EncounterDetailsDTO encounter = buildEncounterDetailsForVitals(request);
+        String patientReference = request.getPatientReference();
+        if (hasLevel) {
+            fhirAssessmentMapper.createVitalObservation(transactionBundle, encounter, Constants.CVD_RISK_LEVEL,
+                    request.getCvdRiskLevel(), patientReference);
+        }
+        if (hasScore) {
+            fhirAssessmentMapper.createVitalObservation(transactionBundle, encounter, Constants.CVD_RISK_SCORE,
+                    request.getCvdRiskScore(), patientReference);
+        }
+        if (hasDisplay) {
+            fhirAssessmentMapper.createVitalObservation(transactionBundle, encounter,
+                    FhirConstants.CVD_RISK_SCORE_DISPLAY, request.getCvdRiskScoreDisplay(), patientReference);
+        }
+    }
+
+    /**
+     * Builds the encounter context required by {@link FhirAssessmentMapper#createVitalObservation}.
+     * Uses the ncdmedicalreview Encounter id resolved by {@link #addNcdEncounterToBundle}.
+     *
+     * @param request NCD medical review request
+     * @return encounter details for vital Observation creation
+     */
+    private EncounterDetailsDTO buildEncounterDetailsForVitals(NCDMedicalReviewDTO request) {
+        EncounterDetailsDTO encounter = new EncounterDetailsDTO();
+        encounter.setId(fhirUtils.getIdFromReference(request.getEncounterReference()));
+        encounter.setPatientReference(request.getPatientReference());
+        encounter.setMemberId(request.getMemberReference());
+        encounter.setProvenance(request.getProvenance());
+        encounter.setType(Constants.MEDICAL_REVIEW);
+        return encounter;
     }
 
     /**

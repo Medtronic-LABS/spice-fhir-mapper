@@ -39,7 +39,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,7 +50,9 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundExcep
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.CurrentMedicationDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LifestyleResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewMetaDTO;
@@ -250,6 +255,92 @@ class NcdMedicalReviewServiceImplTest {
         Assertions.assertEquals(matchUrl, capturedBundle.get().getEntry().stream()
                 .filter(entry -> entry.getResource() instanceof Encounter)
                 .findFirst().orElseThrow().getRequest().getIfNoneExist());
+    }
+
+    @Test
+    void createNcdMedicalReview_WithCvdRisk_CreatesVitalObservations() {
+        NCDMedicalReviewDTO ncdMedicalReviewDTO = TestDataProvider.getNCDMedicalReviewDTO();
+        ncdMedicalReviewDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        ncdMedicalReviewDTO.setEncounterReference(TestConstants.ENCOUNTER_REFERENCE);
+        ncdMedicalReviewDTO.setInitialMedicalReview(null);
+        ncdMedicalReviewDTO.setContinuousMedicalReview(null);
+        ncdMedicalReviewDTO.setCvdRiskLevel("Low risk");
+        ncdMedicalReviewDTO.setCvdRiskScore(6);
+        ncdMedicalReviewDTO.setCvdRiskScoreDisplay("6% - Low risk");
+
+        Encounter existingEncounter = new Encounter();
+        existingEncounter.setId("Encounter/ncd-encounter-1");
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId("12345");
+        fhirResponseDTO.setEntry(List.of(new Object()));
+        FhirContext fhirContext = FhirContext.forR4();
+        IParser parser = fhirContext.newJsonParser();
+        String bundleDto = parser.encodeResourceToString(TestDataProvider.getEncounterBundle());
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> fhirResponse = new HashMap<>();
+        fhirResponse.put("Encounter", Arrays.asList("Encounter"));
+        fhirResponse.put("Patient", Arrays.asList("Patient"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
+        when(fhirUtils.getIdFromReference(anyString())).thenReturn("ncd-encounter-1");
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(existingEncounter, false));
+        when(patientVisitService.updatePatientVisitStatus(any(), any(Boolean.class), any(Boolean.class),
+                any(Boolean.class), any())).thenReturn(new Encounter());
+
+        Map<String, String> response = ncdMedicalReviewService.createNcdMedicalReview(ncdMedicalReviewDTO);
+
+        Assertions.assertNotNull(response);
+        verify(fhirAssessmentMapper, times(1)).createVitalObservation(any(Bundle.class),
+                any(EncounterDetailsDTO.class), eq(Constants.CVD_RISK_LEVEL), eq("Low risk"), any());
+        verify(fhirAssessmentMapper, times(1)).createVitalObservation(any(Bundle.class),
+                any(EncounterDetailsDTO.class), eq(Constants.CVD_RISK_SCORE), eq(6), any());
+        verify(fhirAssessmentMapper, times(1)).createVitalObservation(any(Bundle.class),
+                any(EncounterDetailsDTO.class), eq(FhirConstants.CVD_RISK_SCORE_DISPLAY),
+                eq("6% - Low risk"), any());
+    }
+
+    @Test
+    void createNcdMedicalReview_WithoutCvdRisk_SkipsVitalObservations() {
+        NCDMedicalReviewDTO ncdMedicalReviewDTO = TestDataProvider.getNCDMedicalReviewDTO();
+        ncdMedicalReviewDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        ncdMedicalReviewDTO.setEncounterReference(TestConstants.ENCOUNTER_REFERENCE);
+        ncdMedicalReviewDTO.setInitialMedicalReview(null);
+        ncdMedicalReviewDTO.setContinuousMedicalReview(null);
+
+        Encounter existingEncounter = new Encounter();
+        existingEncounter.setId("Encounter/ncd-encounter-1");
+
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId("12345");
+        fhirResponseDTO.setEntry(List.of(new Object()));
+        FhirContext fhirContext = FhirContext.forR4();
+        IParser parser = fhirContext.newJsonParser();
+        String bundleDto = parser.encodeResourceToString(TestDataProvider.getEncounterBundle());
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> fhirResponse = new HashMap<>();
+        fhirResponse.put("Encounter", Arrays.asList("Encounter"));
+        fhirResponse.put("Patient", Arrays.asList("Patient"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
+        when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(existingEncounter, false));
+        when(patientVisitService.updatePatientVisitStatus(any(), any(Boolean.class), any(Boolean.class),
+                any(Boolean.class), any())).thenReturn(new Encounter());
+
+        ncdMedicalReviewService.createNcdMedicalReview(ncdMedicalReviewDTO);
+
+        verify(fhirAssessmentMapper, never()).createVitalObservation(any(Bundle.class),
+                any(EncounterDetailsDTO.class), eq(Constants.CVD_RISK_LEVEL), anyString(), any());
+        verify(fhirAssessmentMapper, never()).createVitalObservation(any(Bundle.class),
+                any(EncounterDetailsDTO.class), eq(Constants.CVD_RISK_SCORE), org.mockito.ArgumentMatchers.anyInt(), any());
     }
 
     @Test

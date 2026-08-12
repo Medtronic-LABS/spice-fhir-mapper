@@ -86,6 +86,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptable
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
+import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -6417,10 +6418,15 @@ class PatientServiceImplTest {
         relatedPersonBundle.addEntry().setResource(yesterdayMember);
         relatedPersonBundle.addEntry().setResource(olderMember);
 
+        // Use the same daily window resolution as production (BD timezone yesterday), not
+        // Instant.now()-1 day, which drifts outside the window depending on CI clock/TZ.
+        Date yesterdayAppointmentDate = midPointOfFollowUpDailyWindow();
+        Date olderAppointmentDate = Date.from(yesterdayAppointmentDate.toInstant().minus(5, ChronoUnit.DAYS));
+
         Appointment yesterdayAppointment = buildFollowUpAppointment("appt-1", "1",
-                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(1, ChronoUnit.DAYS)));
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, yesterdayAppointmentDate);
         Appointment olderAppointment = buildFollowUpAppointment("appt-2", "2",
-                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, olderAppointmentDate);
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(yesterdayAppointment);
         appointmentBundle.addEntry().setResource(olderAppointment);
@@ -6900,6 +6906,19 @@ class PatientServiceImplTest {
 
     private Date daysAgo(int days) {
         return Date.from(Instant.now().minus(days, ChronoUnit.DAYS));
+    }
+
+    /**
+     * Midpoint of the same tele-support {@code daily} window that
+     * {@code PatientServiceImpl#resolveFollowUpDateFilter} builds (yesterday in BD timezone via
+     * {@link DateUtil#getUserTimezoneTime}). Using this avoids flakes from {@code Instant.now()-1 day}.
+     */
+    private Date midPointOfFollowUpDailyWindow() {
+        Date start = DateUtil.formatDate(
+                DateUtil.getUserTimezoneTime(Constants.BD_TIMEZONE_OFFSET, Constants.ONE, Boolean.FALSE));
+        Date end = DateUtil.formatDate(
+                DateUtil.getUserTimezoneTime(Constants.BD_TIMEZONE_OFFSET, Constants.ONE, Boolean.TRUE));
+        return new Date((start.getTime() + end.getTime()) / 2);
     }
 
     private Observation buildCvdScoreObservation(String memberId, int score) {

@@ -5,13 +5,13 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Binds the {@code fhir.client.*} properties in {@code application.yml} (backed by
- * {@code FHIR_CLIENT_MAX_CONCURRENT_REQUESTS} / {@code FHIR_CLIENT_ACQUIRE_TIMEOUT_MS}).
+ * {@code FHIR_CLIENT_MAX_CONCURRENT_REQUESTS} / {@code FHIR_CLIENT_ACQUIRE_TIMEOUT_MS} /
+ * {@code FHIR_CLIENT_IDLE_EVICT_SECONDS}).
  * <p>
- * These properties existed in configuration with comments describing an in-flight concurrency
- * limiter ("See RestApiUtil.inFlightLimiter") that was never actually implemented — this class
- * and the semaphore in {@code RestApiUtil} are that implementation. Only the two properties the
- * limiter uses are bound here; {@code idle-evict-seconds} and {@code retry.*} remain unbound
- * until something consumes them.
+ * {@code max-concurrent-requests} sizes both {@code RestApiUtil}'s in-flight semaphore and
+ * HAPI's {@code RestfulClientFactory} pool (see {@code FhirContextConfig}). The matching
+ * RestTemplate HttpClient 5 pool is sized via {@code app.http.pool.*}, which fhir-mapper's
+ * {@code application.yml} wires to the same env vars so the three layers stay aligned.
  * </p>
  */
 @Configuration
@@ -23,6 +23,12 @@ public class FhirClientProperties {
 
     /** How long a call waits to acquire a permit before giving up. */
     private long acquireTimeoutMs = 30000;
+
+    /**
+     * Idle HTTP connection eviction window (seconds). Bound for documentation / future use;
+     * RestTemplate reads the same value via {@code app.http.pool.idle-evict-seconds}.
+     */
+    private int idleEvictSeconds = 30;
 
     public int getMaxConcurrentRequests() {
         return maxConcurrentRequests;
@@ -38,5 +44,13 @@ public class FhirClientProperties {
 
     public void setAcquireTimeoutMs(long acquireTimeoutMs) {
         this.acquireTimeoutMs = acquireTimeoutMs;
+    }
+
+    public int getIdleEvictSeconds() {
+        return idleEvictSeconds;
+    }
+
+    public void setIdleEvictSeconds(int idleEvictSeconds) {
+        this.idleEvictSeconds = idleEvictSeconds;
     }
 }

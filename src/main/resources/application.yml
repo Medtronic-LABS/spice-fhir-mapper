@@ -43,6 +43,14 @@ springdoc:
 app:
   connectionTimeOut: 300000
   readTimeOut: 300000
+  # Shared RestTemplate (common-service) HttpClient 5 pool. Sized to the same
+  # FHIR_CLIENT_MAX_CONCURRENT_REQUESTS as RestApiUtil's semaphore so the pool
+  # is not a hidden throttle behind the application limiter.
+  http:
+    pool:
+      max-total: ${FHIR_CLIENT_MAX_CONCURRENT_REQUESTS:80}
+      max-per-route: ${FHIR_CLIENT_MAX_CONCURRENT_REQUESTS:80}
+      idle-evict-seconds: ${FHIR_CLIENT_IDLE_EVICT_SECONDS:30}
   fhir-server-url: ${HAPI_SERVER_URL}
   fhir-identifier-url: ${HAPI_IDENTIFIER_URL}
   auth-service: ${AUTH_SERVICE}
@@ -63,9 +71,11 @@ app:
     max-attempts: ${SEARCH_PARAM_BOOTSTRAP_MAX_ATTEMPTS:10}
     initial-retry-delay-millis: ${SEARCH_PARAM_BOOTSTRAP_RETRY_DELAY_MILLIS:2000}
 
-# fhir-mapper outbound HTTP client tuning. See RestApiUtil.inFlightLimiter.
+# fhir-mapper outbound HTTP client tuning. See RestApiUtil.inFlightLimiter,
+# app.http.pool (RestTemplate), and FhirContextConfig (HAPI client pool).
 # Cap concurrent in-flight calls to fhir-server so a burst of N parallel users
 # can't open hundreds of sockets and overflow fhir-server's accept queue.
+# Keep max-concurrent-requests aligned with app.http.pool.max-total / max-per-route.
 #
 # The retry envelope is sized to cover a full HAPI FHIR cold boot (~18-25s observed
 # locally on Docker Desktop). With max-attempts=6 and initial-backoff-ms=500 the

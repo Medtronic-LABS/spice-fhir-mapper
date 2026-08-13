@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import ca.uhn.fhir.context.FhirContext;
@@ -114,6 +116,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientSortRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -123,6 +126,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.enums.FollowUpType;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
@@ -6748,6 +6752,359 @@ class PatientServiceImplTest {
         Assertions.assertEquals(Constants.RISK_STATUS_HIGH, followUp.getRiskStatus());
         Assertions.assertTrue(followUp.getCrisisLastReading());
         Assertions.assertEquals("20", followUp.getCvdRiskScore());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_sortsScreenedByScreeningDueDateDescending() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        request.setPatientSort(sortBy(PatientSortRequestDTO::setIsScreeningDueDate, Boolean.TRUE));
+
+        mockScreenedSortFixture(request, List.of(
+                Map.entry("member-40d", 40), Map.entry("member-30d", 30),
+                Map.entry("member-20d", 20), Map.entry("member-10d", 10)));
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(4, response.getData().size());
+        assertMemberOrder(response, "member-10d", "member-20d", "member-30d", "member-40d");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_sortsScreenedByScreeningDueDateAscending() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        request.setPatientSort(sortBy(PatientSortRequestDTO::setIsScreeningDueDate, Boolean.FALSE));
+
+        mockScreenedSortFixture(request, List.of(
+                Map.entry("member-40d", 40), Map.entry("member-30d", 30),
+                Map.entry("member-20d", 20), Map.entry("member-10d", 10)));
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(4, response.getData().size());
+        assertMemberOrder(response, "member-40d", "member-30d", "member-20d", "member-10d");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_sortsByLastReviewDateDescending() {
+        assertTeleSupportSortOrder(Constants.OVERDUE, PatientSortRequestDTO::setIsLastReviewDate, Boolean.TRUE,
+                "member-10d", "member-30d", "member-60d");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_missedVisitFollowUpType_sortsByLastReviewDateDescending() {
+        assertTeleSupportSortOrder(Constants.MISSED_VISIT, PatientSortRequestDTO::setIsLastReviewDate, Boolean.TRUE,
+                "member-100d", "member-200d", "member-300d");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_missedVisitFollowUpType_sortsByLastReviewDateAscending() {
+        assertTeleSupportSortOrder(Constants.MISSED_VISIT, PatientSortRequestDTO::setIsLastReviewDate, Boolean.FALSE,
+                "member-300d", "member-200d", "member-100d");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_ltfFollowUpType_sortsByLastReviewDateDescending() {
+        assertTeleSupportSortOrder(Constants.LTF, PatientSortRequestDTO::setIsLastReviewDate, Boolean.TRUE,
+                "member-370d", "member-500d", "member-700d");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_sortsByNextReviewDateAscending() {
+        // lastReviewDate kept constant (all inside the OVERDUE bucket); only the Appointment-derived
+        // nextMedicalReviewDate varies across members, proving the comparator reads the right field.
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        request.setPatientSort(sortBy(PatientSortRequestDTO::setIsNextReviewDate, Boolean.FALSE));
+
+        List<String> memberIds = List.of("member-5d", "member-15d", "member-25d");
+        Map<String, Integer> nextReviewDaysAgo = Map.of("member-5d", 5, "member-15d", 15, "member-25d", 25);
+        mockTeleSupportSortFixture(memberIds, nextReviewDaysAgo,
+                memberIds.stream().collect(Collectors.toMap(m -> m, m -> 30)));
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(3, response.getData().size());
+        assertMemberOrder(response, "member-25d", "member-15d", "member-5d");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_sortSuppliedButNoDateFlags_fallsBackToStableMemberIdOrder() {
+        // isCVDRisk alone (no date-sort flag) must stay inert — same arrival-order-derived behavior
+        // as before this change, just routed through the tiebreak-only comparator branch.
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        PatientSortRequestDTO patientSort = new PatientSortRequestDTO();
+        patientSort.setCVDRisk(true);
+        request.setPatientSort(patientSort);
+
+        mockScreenedSortFixture(request, List.of(Map.entry("b-member", 10), Map.entry("a-member", 20)));
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(2, response.getData().size());
+        // isCVDRisk alone must not trigger the comparator at all — order stays exactly the
+        // RelatedPerson arrival order (b-member was inserted first), not a memberId tiebreak.
+        assertMemberOrder(response, "b-member", "a-member");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_sortedPagination_scansFullPopulationBeforeSlicing() {
+        // 4 eligible members split across two RelatedPerson pages of 2. With sorting requested, the
+        // scan must not stop after page 1 — otherwise skip=2/limit=2 would silently be missing the
+        // true 3rd/4th-ranked members even though skip+limit (=2) was already satisfied by page 1 alone.
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        request.setLimit(2);
+        request.setPatientSort(sortBy(PatientSortRequestDTO::setIsScreeningDueDate, Boolean.TRUE));
+
+        Bundle firstPage = new Bundle();
+        firstPage.addEntry().setResource(buildFollowUpRelatedPerson("member-40d", "A", "p-40"));
+        firstPage.addEntry().setResource(buildFollowUpRelatedPerson("member-30d", "B", "p-30"));
+
+        Bundle secondPage = new Bundle();
+        secondPage.addEntry().setResource(buildFollowUpRelatedPerson("member-20d", "C", "p-20"));
+        secondPage.addEntry().setResource(buildFollowUpRelatedPerson("member-10d", "D", "p-10"));
+
+        Bundle serviceRequestBundle = new Bundle();
+        Map.of("member-40d", 40, "member-30d", 30, "member-20d", 20, "member-10d", 10)
+                .forEach((memberId, daysAgo) -> {
+                    ServiceRequest sr = buildFollowUpServiceRequest("sr-" + memberId, memberId,
+                            "enc-" + memberId, "14", FhirConstants.SCREENED, "Screened reason");
+                    sr.setAuthoredOn(daysAgo(daysAgo));
+                    serviceRequestBundle.addEntry().setResource(sr);
+                });
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return firstPage;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(restApiUtil.getNextPage(firstPage)).thenReturn(secondPage);
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ResponseListDTO<FollowUpListDTO> firstResponse = patientService.getFollowUpListByUnionIds(request);
+        Assertions.assertEquals(4L, firstResponse.getTotalCount());
+        assertMemberOrder(firstResponse, "member-10d", "member-20d");
+
+        request.setSkip(2);
+        ResponseListDTO<FollowUpListDTO> secondResponse = patientService.getFollowUpListByUnionIds(request);
+        Assertions.assertEquals(4L, secondResponse.getTotalCount());
+        assertMemberOrder(secondResponse, "member-30d", "member-40d");
+        verify(restApiUtil, atLeastOnce()).getNextPage(firstPage);
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_noSortRequested_stopsEarlyAndSkipsSecondPage() {
+        // Regression guard: without a patientSort date flag, the pre-existing early-stop optimization
+        // must be unchanged — the second RelatedPerson page should never be fetched once skip+limit
+        // eligible members are already found on the first page.
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        request.setLimit(2);
+
+        Bundle firstPage = new Bundle();
+        firstPage.addEntry().setResource(buildFollowUpRelatedPerson("member-a", "A", "p-a"));
+        firstPage.addEntry().setResource(buildFollowUpRelatedPerson("member-b", "B", "p-b"));
+
+        Bundle serviceRequestBundle = new Bundle();
+        Map.of("member-a", 10, "member-b", 20).forEach((memberId, daysAgo) -> {
+            ServiceRequest sr = buildFollowUpServiceRequest("sr-" + memberId, memberId,
+                    "enc-" + memberId, "14", FhirConstants.SCREENED, "Screened reason");
+            sr.setAuthoredOn(daysAgo(daysAgo));
+            serviceRequestBundle.addEntry().setResource(sr);
+        });
+
+        Bundle secondPage = new Bundle();
+        secondPage.addEntry().setResource(buildFollowUpRelatedPerson("member-c", "C", "p-c"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return firstPage;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(restApiUtil.getNextPage(firstPage)).thenReturn(secondPage);
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(2L, response.getTotalCount());
+        verify(restApiUtil, never()).getNextPage(firstPage);
+    }
+
+    @Test
+    void buildFollowUpComparator_nullDatesSortLastRegardlessOfDirection() {
+        // Business eligibility rules already require screeningDateTime/lastReviewDate/
+        // nextMedicalReviewDate to be non-null for a row to qualify (see isEligibleForScreenedFollowUp /
+        // isEligibleForTeleSupportFollowUp), so this null path can't occur through the public API today.
+        // Testing the comparator directly guards the defensive nulls-last behavior in case that
+        // eligibility guarantee is ever relaxed.
+        PatientSortRequestDTO patientSort = sortBy(PatientSortRequestDTO::setIsLastReviewDate, Boolean.TRUE);
+
+        FollowUpListDTO withDate = new FollowUpListDTO();
+        withDate.setMemberId("has-date");
+        withDate.setLastReviewDate(daysAgo(10));
+        FollowUpListDTO withoutDate = new FollowUpListDTO();
+        withoutDate.setMemberId("no-date");
+
+        for (boolean descending : List.of(true, false)) {
+            patientSort.setIsLastReviewDate(descending);
+            List<FollowUpListDTO> rows = new ArrayList<>(List.of(withoutDate, withDate));
+            Comparator<FollowUpListDTO> comparator = ReflectionTestUtils.invokeMethod(
+                    patientService, "buildFollowUpComparator", patientSort, FollowUpType.OVERDUE);
+            rows.sort(comparator);
+            Assertions.assertEquals("has-date", rows.get(0).getMemberId(),
+                    "null lastReviewDate must sort last when descending=" + descending);
+            Assertions.assertEquals("no-date", rows.get(1).getMemberId());
+        }
+    }
+
+    @Test
+    void buildFollowUpComparator_stableTiebreakOnEqualDates() {
+        PatientSortRequestDTO patientSort = sortBy(PatientSortRequestDTO::setIsScreeningDueDate, Boolean.TRUE);
+        Date sameDate = daysAgo(10);
+        FollowUpListDTO memberB = new FollowUpListDTO();
+        memberB.setMemberId("member-b");
+        memberB.setScreeningDateTime(sameDate);
+        FollowUpListDTO memberA = new FollowUpListDTO();
+        memberA.setMemberId("member-a");
+        memberA.setScreeningDateTime(sameDate);
+
+        List<FollowUpListDTO> rows = new ArrayList<>(List.of(memberB, memberA));
+        Comparator<FollowUpListDTO> comparator = ReflectionTestUtils.invokeMethod(
+                patientService, "buildFollowUpComparator", patientSort, FollowUpType.SCREENED);
+        rows.sort(comparator);
+
+        Assertions.assertEquals("member-a", rows.get(0).getMemberId());
+        Assertions.assertEquals("member-b", rows.get(1).getMemberId());
+    }
+
+    private <T> PatientSortRequestDTO sortBy(java.util.function.BiConsumer<PatientSortRequestDTO, T> setter,
+            T value) {
+        PatientSortRequestDTO patientSort = new PatientSortRequestDTO();
+        setter.accept(patientSort, value);
+        return patientSort;
+    }
+
+    private void assertMemberOrder(ResponseListDTO<FollowUpListDTO> response, String... expectedMemberIdsInOrder) {
+        List<String> actual = response.getData().stream().map(FollowUpListDTO::getMemberId).toList();
+        Assertions.assertEquals(List.of(expectedMemberIdsInOrder), actual);
+    }
+
+    /** Builds a single-page SCREENED fixture where each member's ServiceRequest.authoredOn is
+     *  {@code daysAgo} in the past (all past the 5-day grace period), and wires the default mocks. */
+    private void mockScreenedSortFixture(PatientRequestDTO request, List<Map.Entry<String, Integer>> membersDaysAgo) {
+        Bundle relatedPersonBundle = new Bundle();
+        Bundle serviceRequestBundle = new Bundle();
+        for (Map.Entry<String, Integer> entry : membersDaysAgo) {
+            String memberId = entry.getKey();
+            relatedPersonBundle.addEntry().setResource(buildFollowUpRelatedPerson(memberId, memberId, "p-" + memberId));
+            ServiceRequest sr = buildFollowUpServiceRequest("sr-" + memberId, memberId, "enc-" + memberId, "14",
+                    FhirConstants.SCREENED, "Screened reason");
+            sr.setAuthoredOn(daysAgo(entry.getValue()));
+            serviceRequestBundle.addEntry().setResource(sr);
+        }
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+    }
+
+    /** Builds a tele-support fixture: every member gets a medicalreview Appointment (start
+     *  {@code nextReviewDaysAgo} in the past) and an ncdmedicalreview Encounter (period.start
+     *  {@code lastReviewDaysAgo} in the past), and wires the default mocks. */
+    private void mockTeleSupportSortFixture(List<String> memberIds, Map<String, Integer> nextReviewDaysAgo,
+            Map<String, Integer> lastReviewDaysAgo) {
+        Bundle relatedPersonBundle = new Bundle();
+        Bundle appointmentBundle = new Bundle();
+        Bundle encounterBundle = new Bundle();
+        for (String memberId : memberIds) {
+            relatedPersonBundle.addEntry().setResource(
+                    buildRegisteredFollowUpRelatedPerson(memberId, memberId, "p-" + memberId));
+            appointmentBundle.addEntry().setResource(buildFollowUpAppointment("appt-" + memberId, memberId,
+                    Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, daysAgo(nextReviewDaysAgo.get(memberId))));
+            encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-" + memberId, memberId,
+                    Constants.PATIENT_STATUS_CONTROLLED, daysAgo(lastReviewDaysAgo.get(memberId))));
+        }
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+    }
+
+    private void assertTeleSupportSortOrder(String followUpType,
+            java.util.function.BiConsumer<PatientSortRequestDTO, Boolean> setter, Boolean direction,
+            String... expectedMemberIdsInOrder) {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", followUpType);
+        request.setPatientSort(sortBy(setter, direction));
+
+        List<String> memberIds = Arrays.asList(expectedMemberIdsInOrder);
+        Map<String, Integer> lastReviewDaysAgo = memberIds.stream()
+                .collect(Collectors.toMap(m -> m, m -> Integer.parseInt(m.replaceAll("[^0-9]", ""))));
+        Map<String, Integer> nextReviewDaysAgo = memberIds.stream().collect(Collectors.toMap(m -> m, m -> 1));
+        mockTeleSupportSortFixture(memberIds, nextReviewDaysAgo, lastReviewDaysAgo);
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(expectedMemberIdsInOrder.length, response.getData().size());
+        assertMemberOrder(response, expectedMemberIdsInOrder);
     }
 
     private PatientRequestDTO buildFollowUpListRequest(List<Long> unionIds, String followUpType) {

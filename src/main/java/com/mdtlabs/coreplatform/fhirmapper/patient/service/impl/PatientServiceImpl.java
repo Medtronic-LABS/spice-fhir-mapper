@@ -27,6 +27,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -7881,8 +7882,11 @@ public class PatientServiceImpl implements PatientService {
      * <p>
      * Eligibility for SCREENED / REFERRED / tele-support is decided after FHIR fetch. RelatedPersons
      * are scanned in pages, filtered, then {@code skip}/{@code limit} are applied on the eligible
-     * set. Scanning stops once {@code skip + limit} eligible members are found (or the safety cap /
-     * end of results is hit) so large unions do not always walk every page.
+     * set. When no {@code patientSort} date field is requested, scanning stops once
+     * {@code skip + limit} eligible members are found (or the safety cap / end of results is hit) so
+     * large unions do not always walk every page. When a sort is requested, the full eligible
+     * population must be scanned first (still bounded by the safety cap) so the sort — and the
+     * resulting page boundary — reflects true global order rather than FHIR page-arrival order.
      * </p>
      */
     @Override
@@ -7893,10 +7897,14 @@ public class PatientServiceImpl implements PatientService {
 
         int limit = patientRequestDTO.getLimit() > Constants.ZERO ? patientRequestDTO.getLimit() : 15;
         int skip = Math.max(patientRequestDTO.getSkip(), Constants.ZERO);
+        boolean sortRequested = isFollowUpSortRequested(patientRequestDTO.getPatientSort());
         Map<String, FollowUpListDTO> eligibleByMemberId = collectEligibleFollowUps(
-                patientRequestDTO, isTeleSupportFollowUp, limit, skip);
+                patientRequestDTO, isTeleSupportFollowUp, limit, skip, sortRequested);
 
         List<FollowUpListDTO> allEligible = new ArrayList<>(eligibleByMemberId.values());
+        if (sortRequested) {
+            allEligible.sort(buildFollowUpComparator(patientRequestDTO.getPatientSort(), followUpTypeEnum));
+        }
         int fromIndex = Math.min(skip, allEligible.size());
         int toIndex = Math.min(skip + limit, allEligible.size());
         List<FollowUpListDTO> followUpList = new ArrayList<>(allEligible.subList(fromIndex, toIndex));
@@ -7904,9 +7912,66 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
+     * True when the caller asked for any date-based ordering ({@code isScreeningDueDate},
+     * {@code isLastReviewDate}, {@code isNextReviewDate}). When true, {@link #collectEligibleFollowUps}
+     * must scan the full eligible population (instead of stopping early at {@code skip + limit}) so the
+     * subsequent sort reflects true global order before pagination is applied.
+     */
+    private boolean isFollowUpSortRequested(PatientSortRequestDTO patientSort) {
+        return Objects.nonNull(patientSort)
+                && (Objects.nonNull(patientSort.getIsScreeningDueDate())
+                    || Objects.nonNull(patientSort.getIsLastReviewDate())
+                    || Objects.nonNull(patientSort.getIsNextReviewDate()));
+    }
+
+    /**
+     * Builds the comparator for the requested sort mode. SCREENED/REFERRED sort on
+     * {@code screeningDateTime}; the tele-support types (OVERDUE/MISSED_VISIT/LTF) share the same
+     * {@code lastReviewDate}/{@code nextMedicalReviewDate} comparator so the logic isn't triplicated.
+     * A stable {@code memberId} tiebreak is always appended so equal-date rows don't reorder
+     * nondeterministically across paginated requests.
+     */
+    private Comparator<FollowUpListDTO> buildFollowUpComparator(PatientSortRequestDTO patientSort,
+            FollowUpType followUpType) {
+        Comparator<FollowUpListDTO> comparator = null;
+        if (followUpType == FollowUpType.SCREENED || followUpType == FollowUpType.REFERRED) {
+            if (Objects.nonNull(patientSort.getIsScreeningDueDate())) {
+                comparator = dateComparator(FollowUpListDTO::getScreeningDateTime,
+                        patientSort.getIsScreeningDueDate());
+            }
+        } else if (Objects.nonNull(followUpType) && followUpType.isTeleSupport()) {
+            if (Objects.nonNull(patientSort.getIsLastReviewDate())) {
+                comparator = dateComparator(FollowUpListDTO::getLastReviewDate,
+                        patientSort.getIsLastReviewDate());
+            } else if (Objects.nonNull(patientSort.getIsNextReviewDate())) {
+                comparator = dateComparator(FollowUpListDTO::getNextMedicalReviewDate,
+                        patientSort.getIsNextReviewDate());
+            }
+        }
+        Comparator<FollowUpListDTO> tiebreak = Comparator.comparing(FollowUpListDTO::getMemberId,
+                Comparator.nullsLast(Comparator.naturalOrder()));
+        return Objects.nonNull(comparator) ? comparator.thenComparing(tiebreak) : tiebreak;
+    }
+
+    /**
+     * Nulls always sort last, regardless of direction. {@code descending} is built into the
+     * {@code Date} order before {@code nullsLast} wraps it, so reversing the direction never moves
+     * nulls to the front.
+     */
+    private static Comparator<FollowUpListDTO> dateComparator(
+            Function<FollowUpListDTO, Date> extractor, boolean descending) {
+        Comparator<Date> dateOrder = descending
+                ? Comparator.<Date>naturalOrder().reversed()
+                : Comparator.naturalOrder();
+        return Comparator.comparing(extractor, Comparator.nullsLast(dateOrder));
+    }
+
+    /**
      * Scans RelatedPerson pages, applies type-specific enrichment and eligibility filters, and
-     * returns eligible members in FHIR result order. Stops early once enough members exist to
-     * satisfy {@code skip + limit}, or once RelatedPerson results are exhausted.
+     * returns eligible members in FHIR result order. When {@code sortRequested} is false, stops early
+     * once enough members exist to satisfy {@code skip + limit}; when true, keeps scanning until
+     * RelatedPerson results are exhausted (bounded by the existing safety caps below) so the caller can
+     * sort the full eligible population before paginating.
      * <p>
      * Pages are walked via the FHIR server's own {@code Bundle.link("next")} (a stable, persisted
      * search cursor) rather than recomputed {@code _getpagesoffset} math, so concurrent writes during
@@ -7914,7 +7979,7 @@ public class PatientServiceImpl implements PatientService {
      * </p>
      */
     private Map<String, FollowUpListDTO> collectEligibleFollowUps(PatientRequestDTO patientRequestDTO,
-            boolean isTeleSupportFollowUp, int limit, int skip) {
+            boolean isTeleSupportFollowUp, int limit, int skip, boolean sortRequested) {
         Map<String, FollowUpListDTO> eligibleByMemberId = new LinkedHashMap<>();
         Set<String> seenMemberIds = new HashSet<>();
         int pageSize = Math.max(limit, Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE);
@@ -7947,7 +8012,7 @@ public class PatientServiceImpl implements PatientService {
                 seenMemberIds.addAll(batch.keySet());
                 enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp);
                 eligibleByMemberId.putAll(batch);
-                if (eligibleByMemberId.size() >= neededEligible) {
+                if (!sortRequested && eligibleByMemberId.size() >= neededEligible) {
                     continueScanning = false;
                 } else if (page >= Constants.FOLLOW_UP_BACKFILL_MAX_PAGES) {
                     Logger.logError(StringUtil.concatString(

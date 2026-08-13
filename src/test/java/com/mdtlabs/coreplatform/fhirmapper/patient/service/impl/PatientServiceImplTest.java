@@ -4222,11 +4222,19 @@ class PatientServiceImplTest {
     }
 
     private Observation buildBgObservation(String encounterId, int glucose, String glucoseType) {
+        return buildBgObservation(encounterId, BigDecimal.valueOf(glucose), glucoseType);
+    }
+
+    private Observation buildBgObservation(String encounterId, double glucose, String glucoseType) {
+        return buildBgObservation(encounterId, BigDecimal.valueOf(glucose), glucoseType);
+    }
+
+    private Observation buildBgObservation(String encounterId, BigDecimal glucose, String glucoseType) {
         Observation observation = new Observation();
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
                 .setValue(Constants.OBSERVATION_BLOOD_GLUCOSE);
         observation.setEncounter(new Reference("Encounter/" + encounterId));
-        observation.setValue(new Quantity().setValue(BigDecimal.valueOf(glucose)));
+        observation.setValue(new Quantity().setValue(glucose));
         if (glucoseType != null && !glucoseType.isBlank()) {
             Observation.ObservationComponentComponent typeComponent = observation.addComponent();
             typeComponent.getCode().setText(glucoseType);
@@ -5075,10 +5083,13 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
-        Encounter ncdMedicalReviewEncounter = buildNcdMedicalReviewEncounter("ncd-enc-99", "498764",
-                Constants.PATIENT_STATUS_CONTROLLED);
+        Encounter ncdMedicalReviewEncounter = buildNcdMedicalReviewEncounter("ncd-enc-99", "498764", null);
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(ncdMedicalReviewEncounter);
+
+        // patientType is now threshold-computed from BP/BG Observations, not the NCD status stamp.
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("ncd-enc-99", 120, 80));
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
@@ -5091,9 +5102,13 @@ class PatientServiceImplTest {
             if (url.startsWith("Encounter")) {
                 return encounterBundle;
             }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
             return new Bundle();
         });
         when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+        when(fhirUtils.getIdFromReference("Encounter/ncd-enc-99")).thenReturn("ncd-enc-99");
 
         ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
 
@@ -5115,10 +5130,13 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(medicalReviewAppointment);
 
-        Encounter ncdMedicalReviewEncounter = buildNcdMedicalReviewEncounter("ncd-enc-1", "498764",
-                Constants.PATIENT_STATUS_UNCONTROLLED);
+        Encounter ncdMedicalReviewEncounter = buildNcdMedicalReviewEncounter("ncd-enc-1", "498764", null);
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(ncdMedicalReviewEncounter);
+
+        // Uncontrolled BP on the latest vitals Encounter, captured with no role/user restriction.
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("ncd-enc-1", 165, 105));
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
@@ -5131,9 +5149,13 @@ class PatientServiceImplTest {
             if (url.startsWith("Encounter")) {
                 return encounterBundle;
             }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
             return new Bundle();
         });
         when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
+        when(fhirUtils.getIdFromReference("Encounter/ncd-enc-1")).thenReturn("ncd-enc-1");
 
         ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
 
@@ -5535,13 +5557,17 @@ class PatientServiceImplTest {
         appointmentBundle.addEntry().setResource(controlledAppointment);
         appointmentBundle.addEntry().setResource(uncontrolledAppointment);
 
-        Encounter controlledEncounter = buildNcdMedicalReviewEncounter("enc-1", "1",
-                Constants.PATIENT_STATUS_CONTROLLED);
-        Encounter uncontrolledEncounter = buildNcdMedicalReviewEncounter("enc-2", "2",
-                Constants.PATIENT_STATUS_UNCONTROLLED);
+        // patientType is now threshold-computed from BP/BG Observations on each member's latest
+        // vitals Encounter, captured by any user — not from the NCD patientStatus extension.
+        Encounter controlledEncounter = buildNcdMedicalReviewEncounter("enc-1", "1", null);
+        Encounter uncontrolledEncounter = buildNcdMedicalReviewEncounter("enc-2", "2", null);
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(controlledEncounter);
         encounterBundle.addEntry().setResource(uncontrolledEncounter);
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("enc-1", 120, 80));
+        observationBundle.addEntry().setResource(buildBpObservation("enc-2", 165, 105));
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
@@ -5554,10 +5580,15 @@ class PatientServiceImplTest {
             if (url.startsWith("Encounter")) {
                 return encounterBundle;
             }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
             return new Bundle();
         });
         when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
         when(fhirUtils.getIdFromReference("RelatedPerson/2")).thenReturn("2");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-2")).thenReturn("enc-2");
 
         ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
 
@@ -5584,10 +5615,13 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(appointment);
 
-        Encounter encounter = buildNcdMedicalReviewEncounter("enc-1", "1",
-                Constants.PATIENT_STATUS_UNCONTROLLED);
+        Encounter encounter = buildNcdMedicalReviewEncounter("enc-1", "1", null);
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(encounter);
+
+        // Uncontrolled via glucose this time (RBS >= 11.1), captured with no role restriction.
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBgObservation("enc-1", 12, Constants.RBS));
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
@@ -5600,9 +5634,13 @@ class PatientServiceImplTest {
             if (url.startsWith("Encounter")) {
                 return encounterBundle;
             }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
             return new Bundle();
         });
         when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
 
         ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
 
@@ -5627,7 +5665,8 @@ class PatientServiceImplTest {
         Bundle appointmentBundle = new Bundle();
         appointmentBundle.addEntry().setResource(appointment);
 
-        // Reviewed within the OVERDUE window, but with no NCD patient status recorded.
+        // Reviewed within the OVERDUE window, but no BP/BG Observation exists on that Encounter —
+        // patientType stays null (no recent reading), so the Controlled filter excludes the member.
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "1", null));
 
@@ -5650,6 +5689,278 @@ class PatientServiceImplTest {
 
         Assertions.assertEquals(0L, response.getTotalCount());
         Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_patientType_classifiesUncontrolledFromNonNcdAssessmentEncounter() {
+        // The member's ncdmedicalreview Encounter (which drives OVERDUE eligibility via
+        // lastReviewDate) has no useful status, but a MORE RECENT plain "assessment" encounter
+        // (not ncdmedicalreview) carries the BP — patientType must be computed from that reading
+        // since it's the latest one, regardless of visit type or who captured it.
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_UNCONTROLLED);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "AssessmentOnly", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle medicalReviewBundle = new Bundle();
+        medicalReviewBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "1", null,
+                daysAgo(10)));
+
+        // More recent than the ncdmedicalreview encounter above.
+        Bundle assessmentBundle = new Bundle();
+        assessmentBundle.addEntry().setResource(buildAssessmentEncounter("assess-1", "1", daysAgo(2)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("assess-1", 150, 95));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.ASSESSMENT)) {
+                return assessmentBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE)) {
+                return medicalReviewBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/assess-1")).thenReturn("assess-1");
+        when(fhirUtils.getIdFromReference("Encounter/ncd-enc-1")).thenReturn("ncd-enc-1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_patientType_excludesReadingOlderThanThreeMonths() {
+        // MISSED_VISIT (90-365 days since last review) — a bucket where, by definition, the
+        // patient's latest reading is typically also outside patientType's 3-month recency window.
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_UNCONTROLLED);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "Stale", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(100, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1", null, monthsAgo(6)));
+
+        // Otherwise-Uncontrolled BP, but the reading is 6 months old — outside the 3-month window.
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("enc-1", 150, 95));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_patientType_uncontrolledAtExactBoundaryValues() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_UNCONTROLLED);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson sbpBoundary = buildRegisteredFollowUpRelatedPerson("1", "SbpBoundary", "p1");
+        RelatedPerson rbsBoundary = buildRegisteredFollowUpRelatedPerson("2", "RbsBoundary", "p2");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(2);
+        relatedPersonBundle.addEntry().setResource(sbpBoundary);
+        relatedPersonBundle.addEntry().setResource(rbsBoundary);
+
+        Appointment appt1 = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Appointment appt2 = buildFollowUpAppointment("appt-2", "2",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appt1);
+        appointmentBundle.addEntry().setResource(appt2);
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1", null));
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-2", "2", null));
+
+        // Exactly at the SBP >= 140 boundary (diastolic kept well below its own 90 boundary), and
+        // exactly at the RBS >= 11.1 boundary — both must classify as Uncontrolled ("at or above").
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("enc-1", 140, 80));
+        observationBundle.addEntry().setResource(buildBgObservation("enc-2", 11.1, Constants.RBS));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("RelatedPerson/2")).thenReturn("2");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-2")).thenReturn("enc-2");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(2L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().stream()
+                .allMatch(followUp -> Constants.PATIENT_TYPE_UNCONTROLLED.equals(followUp.getPatientType())));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_patientType_noBpOrGlucoseObservationYieldsNullPatientType() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "NoVitals", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1", null));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertNull(response.getData().get(0).getPatientType());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_redRiskOverdue_extremeReadingFromNonNcdEncounterIsRedRisk() {
+        // Overdue Red Risk must depend solely on the latest reading, captured by any user on any
+        // visit type — no CVD/symptom/follow-up/tenure dependency.
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_RED_RISK);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "ExtremeAssessment", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(5, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        // An older ncdmedicalreview Encounter only establishes lastReviewDate for OVERDUE-window
+        // eligibility; no follow-up count / CVD / symptom enrichment happens for OVERDUE at all.
+        Bundle medicalReviewBundle = new Bundle();
+        medicalReviewBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("ncd-enc-1", "1", null,
+                daysAgo(10)));
+
+        // More recent than the ncdmedicalreview encounter — carries the extreme reading.
+        Bundle assessmentBundle = new Bundle();
+        assessmentBundle.addEntry().setResource(buildAssessmentEncounter("assess-1", "1", daysAgo(2)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("assess-1", 170, 115));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.ASSESSMENT)) {
+                return assessmentBundle;
+            }
+            if (isEncounterTypeQuery(url, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE)) {
+                return medicalReviewBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/assess-1")).thenReturn("assess-1");
+        when(fhirUtils.getIdFromReference("Encounter/ncd-enc-1")).thenReturn("ncd-enc-1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().get(0).getCrisisLastReading());
+        // OVERDUE skips follow-up-count/tenure/CVD/symptom enrichment entirely — never populated.
+        Assertions.assertNull(response.getData().get(0).getNcdMedicalReviewCount());
     }
 
     @Test
@@ -5788,10 +6099,11 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(latest);
         encounterBundle.addEntry().setResource(earlier);
 
-        // No crisis vitals; compound path relies on CVD > 10.
+        // No crisis vitals; BP crosses the 140/90 Uncontrolled threshold; compound path relies on
+        // CVD > 10. Uncontrolled is threshold-derived from this BP reading, any user, any visit type.
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(buildCvdScoreObservation("1", 15));
-        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 130, 85));
+        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 145, 92));
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
@@ -5816,7 +6128,10 @@ class PatientServiceImplTest {
 
         Assertions.assertEquals(1L, response.getTotalCount());
         Assertions.assertEquals("1", response.getData().get(0).getMemberId());
-        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
+        Assertions.assertTrue(response.getData().get(0).getUncontrolledFromLatestReading());
+        // The 100-day-old reading is outside the 3-month recency window, so the displayed
+        // patientType is null even though the ungated Red Risk compound path still matched.
+        Assertions.assertNull(response.getData().get(0).getPatientType());
         Assertions.assertEquals(2, response.getData().get(0).getNcdMedicalReviewCount());
     }
 
@@ -5845,9 +6160,11 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(latest);
         encounterBundle.addEntry().setResource(earlier);
 
+        // BP crosses the 140/90 Uncontrolled threshold; CVD stays <= 10, so this only qualifies
+        // via the symptom leg of condition 5.
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(buildCvdScoreObservation("1", 5));
-        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 120, 80));
+        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 145, 92));
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
@@ -5872,6 +6189,7 @@ class PatientServiceImplTest {
 
         Assertions.assertEquals(1L, response.getTotalCount());
         Assertions.assertTrue(response.getData().get(0).getHasSymptoms());
+        Assertions.assertTrue(response.getData().get(0).getUncontrolledFromLatestReading());
     }
 
     @Test
@@ -5899,9 +6217,11 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(latest);
         encounterBundle.addEntry().setResource(earlier);
 
+        // BP crosses the 140/90 Uncontrolled threshold (so condition 1 is genuinely satisfied),
+        // but CVD stays <= 10 and there are no symptoms/crisis — condition 5 fails, so still excluded.
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(buildCvdScoreObservation("1", 8));
-        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 130, 85));
+        observationBundle.addEntry().setResource(buildBpObservation("enc-latest", 145, 92));
 
         when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);

@@ -1677,6 +1677,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final int RED_RISK_MIN_MONTHS_IN_SYSTEM = THREE;
     public static final int RED_RISK_MIN_FOLLOW_UP_VISITS = 1;
 
+    /** Controlled/Uncontrolled patientType thresholds, derived from the latest BP/BG reading by any user. */
+    public static final int PATIENT_TYPE_SBP_THRESHOLD = 140;
+    public static final int PATIENT_TYPE_DBP_THRESHOLD = 90;
+    public static final double PATIENT_TYPE_FBS_THRESHOLD = 7.0;
+    public static final double PATIENT_TYPE_RBS_THRESHOLD = 11.1;
+
     private Constants() {
 
     }

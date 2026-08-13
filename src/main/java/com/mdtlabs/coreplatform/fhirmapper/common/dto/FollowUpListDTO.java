@@ -42,7 +42,11 @@ public class FollowUpListDTO {
     private String cvdRiskLevel;
     private String cvdRiskScore;
     private String riskStatus;
-    /** Normalized controlled / uncontrolled from latest ncdmedicalreview Encounter. */
+    /**
+     * Controlled / uncontrolled, computed from the latest BP/BG reading captured by any user on
+     * any visit type (not restricted to ncdmedicalreview or any role) — {@code null} when there is
+     * no reading at all, or the latest one is older than 3 months.
+     */
     private String patientType;
     /** Latest ncdmedicalreview {@code hasSymptoms} extension (true/false). */
     private Boolean hasSymptoms;
@@ -51,6 +55,13 @@ public class FollowUpListDTO {
      * (SBP ≥ 160 OR DBP ≥ 110 OR RBS/FBS ≥ 15).
      */
     private Boolean crisisLastReading;
+    /**
+     * Uncontrolled (SBP ≥ 140 / DBP ≥ 90 / FBS ≥ 7.0 / RBS ≥ 11.1, or crisis) from the latest BP/BG
+     * reading captured by any user — unlike {@link #patientType}, NOT gated by reading recency, so
+     * Missed Visit / LTF Red Risk (whose patients by definition lack a recent visit) can still use
+     * it. Internal to the Red Risk compound-path check; not itself a user-facing filter value.
+     */
+    private Boolean uncontrolledFromLatestReading;
     /** Count of {@code ncdmedicalreview} Encounters for this member. */
     private Integer ncdMedicalReviewCount;
     /** Earliest {@code ncdmedicalreview} period.start (tenure / “in the system”). */

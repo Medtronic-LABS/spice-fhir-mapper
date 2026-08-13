@@ -8059,7 +8059,6 @@ public class PatientServiceImpl implements PatientService {
             enrichFollowUpListWithConfirmDiagnosis(followUpByMemberId, patientRequestDTO);
             applyTeleSupportDateRangeFilter(followUpByMemberId, patientRequestDTO);
         }
-        enrichFollowUpListWithPatientType(followUpByMemberId, patientRequestDTO);
         enrichFollowUpListWithRedRiskDetails(followUpByMemberId, patientRequestDTO);
         applyNurseFollowUpFilters(followUpByMemberId, patientRequestDTO);
     }
@@ -8906,25 +8905,30 @@ public class PatientServiceImpl implements PatientService {
      * so both types must be considered.
      */
     private void enrichFollowUpListWithCvdRiskFromEncounters(Map<String, FollowUpListDTO> followUpByMemberId) {
-        Map<String, String> vitalsEncounterIdByMemberId = resolveLatestVitalsEncounterIds(followUpByMemberId);
+        Map<String, String> vitalsEncounterIdByMemberId = new HashMap<>();
+        Map<String, Date> vitalsEncounterDateByMemberId = new HashMap<>();
+        resolveLatestVitalsEncounterIds(followUpByMemberId, vitalsEncounterIdByMemberId,
+                vitalsEncounterDateByMemberId);
         List<String> encounterIds = vitalsEncounterIdByMemberId.values().stream()
                 .filter(StringUtils::isNotBlank)
                 .distinct()
                 .toList();
         if (!encounterIds.isEmpty()) {
-            applyCvdRiskFromEncounterChunks(followUpByMemberId, vitalsEncounterIdByMemberId, encounterIds);
+            applyCvdRiskFromEncounterChunks(followUpByMemberId, vitalsEncounterIdByMemberId,
+                    vitalsEncounterDateByMemberId, encounterIds);
         }
         applyDefaultRiskFields(followUpByMemberId);
     }
 
     /**
-     * Resolves the Encounter id to use for riskStatus/CVD: later of latest assessment / community
-     * NCD / ncdmedicalreview per member, else the follow-up's existing {@code encounterId}.
+     * Resolves the Encounter id (and its {@code period.start}, used to gate patientType recency)
+     * to use for riskStatus/CVD/patientType: later of latest assessment / community NCD /
+     * ncdmedicalreview per member, else the follow-up's existing {@code encounterId} with no date.
      */
-    private Map<String, String> resolveLatestVitalsEncounterIds(Map<String, FollowUpListDTO> followUpByMemberId) {
-        Map<String, String> result = new HashMap<>();
+    private void resolveLatestVitalsEncounterIds(Map<String, FollowUpListDTO> followUpByMemberId,
+            Map<String, String> vitalsEncounterIdByMemberId, Map<String, Date> vitalsEncounterDateByMemberId) {
         if (followUpByMemberId.isEmpty()) {
-            return result;
+            return;
         }
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
         int chunkSize = 25;
@@ -8932,21 +8936,23 @@ public class PatientServiceImpl implements PatientService {
             List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
             Map<String, Encounter> latestVitalsByMemberId = fetchLatestVitalsCandidateEncountersByMemberId(chunk);
             chunk.forEach(memberId -> putResolvedVitalsEncounterId(
-                    result, followUpByMemberId, latestVitalsByMemberId, memberId));
+                    vitalsEncounterIdByMemberId, vitalsEncounterDateByMemberId, followUpByMemberId,
+                    latestVitalsByMemberId, memberId));
         }
-        return result;
     }
 
     /**
-     * Resolves one member's vitals Encounter id from the latest candidate map, falling back to the
-     * follow-up's existing {@code encounterId}, and stores it when non-blank.
+     * Resolves one member's vitals Encounter id (and period.start) from the latest candidate map,
+     * falling back to the follow-up's existing {@code encounterId} (with no date) when absent.
      */
-    private void putResolvedVitalsEncounterId(Map<String, String> result,
+    private void putResolvedVitalsEncounterId(Map<String, String> idResult, Map<String, Date> dateResult,
             Map<String, FollowUpListDTO> followUpByMemberId,
             Map<String, Encounter> latestVitalsByMemberId, String memberId) {
         Encounter latest = latestVitalsByMemberId.get(memberId);
         String vitalsEncounterId = Objects.nonNull(latest) && Objects.nonNull(latest.getIdElement())
                 ? latest.getIdElement().getIdPart() : null;
+        Date vitalsEncounterDate = Objects.nonNull(latest) && latest.hasPeriod() && latest.getPeriod().hasStart()
+                ? latest.getPeriod().getStart() : null;
         if (StringUtils.isBlank(vitalsEncounterId)) {
             FollowUpListDTO followUp = followUpByMemberId.get(memberId);
             if (Objects.nonNull(followUp)) {
@@ -8954,7 +8960,10 @@ public class PatientServiceImpl implements PatientService {
             }
         }
         if (StringUtils.isNotBlank(vitalsEncounterId)) {
-            result.put(memberId, vitalsEncounterId);
+            idResult.put(memberId, vitalsEncounterId);
+            if (Objects.nonNull(vitalsEncounterDate)) {
+                dateResult.put(memberId, vitalsEncounterDate);
+            }
         }
     }
 
@@ -8985,7 +8994,8 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void applyCvdRiskFromEncounterChunks(Map<String, FollowUpListDTO> followUpByMemberId,
-            Map<String, String> vitalsEncounterIdByMemberId, List<String> encounterIds) {
+            Map<String, String> vitalsEncounterIdByMemberId, Map<String, Date> vitalsEncounterDateByMemberId,
+            List<String> encounterIds) {
         int chunkSize = 25;
         for (int index = 0; index < encounterIds.size(); index += chunkSize) {
             List<String> chunk = encounterIds.subList(index, Math.min(index + chunkSize, encounterIds.size()));
@@ -8999,12 +9009,13 @@ public class PatientServiceImpl implements PatientService {
             mergeObservationsFromBundle(observationBundle, observationsByEncounter);
             followUpByMemberId.forEach((memberId, followUp) ->
                     applyCvdRiskForEncounterObservations(followUp, observationsByEncounter,
-                            vitalsEncounterIdByMemberId.get(memberId)));
+                            vitalsEncounterIdByMemberId.get(memberId), vitalsEncounterDateByMemberId.get(memberId)));
         }
     }
 
     private void applyCvdRiskForEncounterObservations(FollowUpListDTO followUp,
-            Map<String, List<Observation>> observationsByEncounter, String vitalsEncounterId) {
+            Map<String, List<Observation>> observationsByEncounter, String vitalsEncounterId,
+            Date vitalsEncounterDate) {
         if (Objects.isNull(followUp) || StringUtils.isBlank(vitalsEncounterId)) {
             return;
         }
@@ -9018,7 +9029,7 @@ public class PatientServiceImpl implements PatientService {
         followUp.setRiskStatus(null);
         followUp.setCrisisLastReading(null);
         applyCvdRiskFromObservations(followUp, observations);
-        applyComputedRiskStatusFromObservations(followUp, observations);
+        applyComputedRiskStatusFromObservations(followUp, observations, vitalsEncounterDate);
     }
 
     private void applyDefaultRiskFields(Map<String, FollowUpListDTO> followUpByMemberId) {
@@ -9030,33 +9041,6 @@ public class PatientServiceImpl implements PatientService {
                 followUp.setCrisisLastReading(Boolean.FALSE);
             }
         });
-    }
-
-    /**
-     * Loads controlled/uncontrolled status from each member's latest {@code ncdmedicalreview}
-     * Encounter extension (stamped by medical-review/create) when a patientType filter is present.
-     */
-    private void enrichFollowUpListWithPatientType(Map<String, FollowUpListDTO> followUpByMemberId,
-            PatientRequestDTO request) {
-        if (followUpByMemberId.isEmpty() || !hasPatientTypeFilter(request)) {
-            return;
-        }
-        List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
-        int chunkSize = 25;
-        for (int index = 0; index < memberIds.size(); index += chunkSize) {
-            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
-            Map<String, String> patientTypeByMemberId = fetchLatestPatientTypeByMemberId(chunk);
-            chunk.forEach(memberId -> {
-                FollowUpListDTO followUp = followUpByMemberId.get(memberId);
-                if (Objects.isNull(followUp)) {
-                    return;
-                }
-                String patientType = patientTypeByMemberId.get(memberId);
-                if (StringUtils.isNotBlank(patientType)) {
-                    followUp.setPatientType(patientType);
-                }
-            });
-        }
     }
 
     private boolean hasPatientTypeFilter(PatientRequestDTO request) {
@@ -9119,27 +9103,23 @@ public class PatientServiceImpl implements PatientService {
         Map<String, Integer> visitCountByMemberId = new HashMap<>();
         Map<String, Date> firstMedicalReviewByMemberId = new HashMap<>();
         Map<String, Boolean> hasSymptomsByMemberId = new HashMap<>();
-        Map<String, String> patientTypeByMemberId = new HashMap<>();
 
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Encounter.class::isInstance)
                 .map(Encounter.class::cast)
                 .forEach(encounter -> accumulateRedRiskEncounterMetadata(encounter, followUpByMemberId,
-                        visitCountByMemberId, firstMedicalReviewByMemberId, hasSymptomsByMemberId,
-                        patientTypeByMemberId));
+                        visitCountByMemberId, firstMedicalReviewByMemberId, hasSymptomsByMemberId));
 
         memberIds.forEach(memberId -> applyRedRiskMetadataToFollowUp(followUpByMemberId.get(memberId),
-                memberId, visitCountByMemberId, firstMedicalReviewByMemberId, hasSymptomsByMemberId,
-                patientTypeByMemberId));
+                memberId, visitCountByMemberId, firstMedicalReviewByMemberId, hasSymptomsByMemberId));
     }
 
     private void accumulateRedRiskEncounterMetadata(Encounter encounter,
             Map<String, FollowUpListDTO> followUpByMemberId,
             Map<String, Integer> visitCountByMemberId,
             Map<String, Date> firstMedicalReviewByMemberId,
-            Map<String, Boolean> hasSymptomsByMemberId,
-            Map<String, String> patientTypeByMemberId) {
+            Map<String, Boolean> hasSymptomsByMemberId) {
         String memberId = extractRelatedPersonId(encounter);
         if (StringUtils.isBlank(memberId) || !followUpByMemberId.containsKey(memberId)) {
             return;
@@ -9156,19 +9136,12 @@ public class PatientServiceImpl implements PatientService {
                     .map(Boolean::parseBoolean)
                     .ifPresent(value -> hasSymptomsByMemberId.put(memberId, value));
         }
-        if (!patientTypeByMemberId.containsKey(memberId)) {
-            extractNcdPatientStatus(encounter)
-                    .map(this::normalizePatientType)
-                    .filter(StringUtils::isNotBlank)
-                    .ifPresent(value -> patientTypeByMemberId.put(memberId, value));
-        }
     }
 
     private void applyRedRiskMetadataToFollowUp(FollowUpListDTO followUp, String memberId,
             Map<String, Integer> visitCountByMemberId,
             Map<String, Date> firstMedicalReviewByMemberId,
-            Map<String, Boolean> hasSymptomsByMemberId,
-            Map<String, String> patientTypeByMemberId) {
+            Map<String, Boolean> hasSymptomsByMemberId) {
         if (Objects.isNull(followUp)) {
             return;
         }
@@ -9179,9 +9152,6 @@ public class PatientServiceImpl implements PatientService {
         }
         if (Objects.isNull(followUp.getHasSymptoms()) && hasSymptomsByMemberId.containsKey(memberId)) {
             followUp.setHasSymptoms(hasSymptomsByMemberId.get(memberId));
-        }
-        if (StringUtils.isBlank(followUp.getPatientType()) && patientTypeByMemberId.containsKey(memberId)) {
-            followUp.setPatientType(patientTypeByMemberId.get(memberId));
         }
     }
 
@@ -9371,11 +9341,15 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Sets {@code encounterId}, {@code patientType} and {@code lastReviewDate} on tele-support
-     * follow-ups from each member's latest {@code ncdmedicalreview} Encounter (sorted by -date in
-     * the FHIR query). The Encounter's {@code period.start} is the date of the last review — the
-     * same source {@code setLastReviewDate} uses on the patient-details path — and it decides which
-     * of OVERDUE / MISSED_VISIT / LTF the member falls into.
+     * Sets {@code encounterId} and {@code lastReviewDate} on tele-support follow-ups from each
+     * member's latest {@code ncdmedicalreview} Encounter (sorted by -date in the FHIR query). The
+     * Encounter's {@code period.start} is the date of the last review — the same source
+     * {@code setLastReviewDate} uses on the patient-details path — and it decides which of
+     * OVERDUE / MISSED_VISIT / LTF the member falls into.
+     * <p>
+     * {@code patientType} is set elsewhere ({@link #applyComputedRiskStatusFromObservations}) from
+     * the patient's latest BP/BG reading captured by any user, on any visit type — not from this
+     * NCD-review-specific Encounter.
      */
     private void enrichFollowUpListWithLatestNcdMedicalReviewEncounter(
             Map<String, FollowUpListDTO> followUpByMemberId) {
@@ -9400,10 +9374,6 @@ public class PatientServiceImpl implements PatientService {
                 if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {
                     followUp.setLastReviewDate(encounter.getPeriod().getStart());
                 }
-                extractNcdPatientStatus(encounter)
-                        .map(this::normalizePatientType)
-                        .filter(StringUtils::isNotBlank)
-                        .ifPresent(followUp::setPatientType);
                 extractNcdHasSymptoms(encounter)
                         .map(Boolean::parseBoolean)
                         .ifPresent(followUp::setHasSymptoms);
@@ -9498,16 +9468,6 @@ public class PatientServiceImpl implements PatientService {
         return candidateStart.after(currentStart);
     }
 
-    private Map<String, String> fetchLatestPatientTypeByMemberId(List<String> memberIds) {
-        Map<String, String> result = new HashMap<>();
-        fetchLatestNcdMedicalReviewEncountersByMemberId(memberIds).forEach((memberId, encounter) ->
-                extractNcdPatientStatus(encounter)
-                        .map(this::normalizePatientType)
-                        .filter(StringUtils::isNotBlank)
-                        .ifPresent(patientType -> result.put(memberId, patientType)));
-        return result;
-    }
-
     private void applyCvdRiskFromObservations(FollowUpListDTO followUp, List<Observation> observations) {
         for (Observation observation : observations) {
             applyCvdRiskFromVitalObservation(followUp, observation);
@@ -9518,9 +9478,23 @@ public class PatientServiceImpl implements PatientService {
     /**
      * Computes nurse follow-up {@code riskStatus} from encounter BP/glucose/HbA1c
      * (high / low / normal). Missing vitals count as normal, not a stored Patient riskLevel.
+     * <p>
+     * Also computes, from the same BP/glucose values — captured by any user, on any visit type,
+     * not just {@code ncdmedicalreview}:
+     * <ul>
+     * <li>{@code patientType} (Controlled/Uncontrolled), gated on {@code vitalsEncounterDate}
+     * (that Encounter's {@code period.start}) being within the last
+     * {@link Constants#RED_RISK_MIN_MONTHS_IN_SYSTEM} months — {@code null} when there is no
+     * reading at all, or the latest one is older than that, so the member is excluded from the
+     * Controlled/Uncontrolled filter rather than defaulting into either bucket.
+     * <li>{@code uncontrolledFromLatestReading}, the same Uncontrolled check but NOT gated by
+     * recency — Missed Visit / LTF Red Risk (see {@link #matchesRedRiskCompoundPath}) needs this
+     * ungated signal, since those patients by definition lack a recent visit and would otherwise
+     * never satisfy the compound path's Uncontrolled requirement.
+     * </ul>
      */
     private void applyComputedRiskStatusFromObservations(FollowUpListDTO followUp,
-            List<Observation> observations) {
+            List<Observation> observations, Date vitalsEncounterDate) {
         Double avgSystolic = null;
         Double avgDiastolic = null;
         Double glucoseValue = null;
@@ -9537,6 +9511,10 @@ public class PatientServiceImpl implements PatientService {
         }
         followUp.setRiskStatus(computeBpGlucoseRiskStatus(avgSystolic, avgDiastolic, glucoseValue, glucoseType));
         followUp.setCrisisLastReading(isCrisisLastReading(avgSystolic, avgDiastolic, glucoseValue));
+        followUp.setUncontrolledFromLatestReading(
+                isUncontrolledFromLatestReading(avgSystolic, avgDiastolic, glucoseValue, glucoseType));
+        followUp.setPatientType(computePatientTypeFromLatestReading(avgSystolic, avgDiastolic, glucoseValue,
+                glucoseType, vitalsEncounterDate));
     }
 
     private Double[] mergeBloodPressureFromObservation(Observation observation) {
@@ -9743,6 +9721,53 @@ public class PatientServiceImpl implements PatientService {
         return bpCrisis || glucoseCrisis;
     }
 
+    /**
+     * Controlled/Uncontrolled threshold check: SBP ≥ 140 OR DBP ≥ 90, or FBS ≥ 7.0 / RBS ≥ 11.1
+     * depending on glucose type. Independent of {@link #isCrisisLastReading}; callers OR the two
+     * together since a crisis-level reading is always also Uncontrolled.
+     */
+    private boolean isAtOrAboveControlThreshold(Double avgSystolic, Double avgDiastolic, Double glucoseValue,
+            String glucoseType) {
+        boolean bpUncontrolled = (Objects.nonNull(avgSystolic) && avgSystolic >= Constants.PATIENT_TYPE_SBP_THRESHOLD)
+                || (Objects.nonNull(avgDiastolic) && avgDiastolic >= Constants.PATIENT_TYPE_DBP_THRESHOLD);
+        String normalizedGlucoseType = StringUtils.isBlank(glucoseType) ? null : glucoseType.trim().toLowerCase();
+        boolean glucoseUncontrolled = Objects.nonNull(glucoseValue) && (
+                (Constants.FBS.equals(normalizedGlucoseType) && glucoseValue >= Constants.PATIENT_TYPE_FBS_THRESHOLD)
+                        || (Constants.RBS.equals(normalizedGlucoseType)
+                        && glucoseValue >= Constants.PATIENT_TYPE_RBS_THRESHOLD));
+        return bpUncontrolled || glucoseUncontrolled;
+    }
+
+    /**
+     * Uncontrolled (at/above the control threshold, or crisis) from the latest BP/BG reading,
+     * regardless of how old that reading is. Used both for {@code patientType} (which layers a
+     * recency gate on top, below) and directly for the Missed Visit / LTF Red Risk compound path,
+     * which must NOT gate on recency (see {@link #applyComputedRiskStatusFromObservations}).
+     */
+    private boolean isUncontrolledFromLatestReading(Double avgSystolic, Double avgDiastolic, Double glucoseValue,
+            String glucoseType) {
+        return isAtOrAboveControlThreshold(avgSystolic, avgDiastolic, glucoseValue, glucoseType)
+                || isCrisisLastReading(avgSystolic, avgDiastolic, glucoseValue);
+    }
+
+    /**
+     * Controlled/Uncontrolled from the latest BP/BG reading captured by any user, on any visit
+     * type — {@code null} when there is no reading at all, or {@code vitalsEncounterDate} is more
+     * than {@link Constants#RED_RISK_MIN_MONTHS_IN_SYSTEM} months old.
+     */
+    private String computePatientTypeFromLatestReading(Double avgSystolic, Double avgDiastolic, Double glucoseValue,
+            String glucoseType, Date vitalsEncounterDate) {
+        boolean hasAnyReading = Objects.nonNull(avgSystolic) || Objects.nonNull(avgDiastolic)
+                || Objects.nonNull(glucoseValue);
+        boolean withinRecencyWindow = Objects.nonNull(vitalsEncounterDate)
+                && DateUtil.daysSincePastInMonths(vitalsEncounterDate) < Constants.RED_RISK_MIN_MONTHS_IN_SYSTEM;
+        if (!hasAnyReading || !withinRecencyWindow) {
+            return null;
+        }
+        boolean uncontrolled = isUncontrolledFromLatestReading(avgSystolic, avgDiastolic, glucoseValue, glucoseType);
+        return uncontrolled ? Constants.PATIENT_TYPE_UNCONTROLLED : Constants.PATIENT_TYPE_CONTROLLED;
+    }
+
     private boolean isLowBpGlucoseRisk(boolean hasBpPair, Double avgSystolic, Double avgDiastolic,
             boolean hasGlucose, Double glucoseValue, String normalizedGlucoseType) {
         boolean lowGlucose = hasGlucose && (
@@ -9916,9 +9941,14 @@ public class PatientServiceImpl implements PatientService {
      * Missed Visit / LTF compound path:
      * Uncontrolled + ≥3 months since medical review + ≥1 follow-up visit
      * + (CVD &gt; 10% OR any symptom). Readings above threshold are represented by Uncontrolled.
+     * <p>
+     * Uses {@code uncontrolledFromLatestReading} rather than the recency-gated {@code patientType}
+     * — Missed Visit / LTF members by definition lack a recent visit, so gating this check on
+     * reading recency would make the compound path unreachable for exactly the population it
+     * targets. Recency-gating is a {@code patientType} display/filter concern, not a Red Risk one.
      */
     private boolean matchesRedRiskCompoundPath(FollowUpListDTO followUp) {
-        if (!Constants.PATIENT_TYPE_UNCONTROLLED.equals(normalizePatientType(followUp.getPatientType()))) {
+        if (!Boolean.TRUE.equals(followUp.getUncontrolledFromLatestReading())) {
             return false;
         }
         Date medicalReviewDate = Objects.nonNull(followUp.getFirstMedicalReviewDate())
@@ -9953,8 +9983,10 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Maps medical-review {@code patientStatus} (CONTROLLED / UN_CONTROLLED) and filter values
-     * ({@code controlled} / {@code uncontrolled} / {@code redRisk}) to a single normalized form.
+     * Maps legacy medical-review {@code patientStatus} values (CONTROLLED / UN_CONTROLLED, still
+     * read for {@code PatientDetailsDTO.ncdStatus}), the threshold-computed follow-up-list
+     * {@code patientType}, and filter values ({@code controlled} / {@code uncontrolled} /
+     * {@code redRisk}) to a single normalized form.
      */
     private String normalizePatientType(String value) {
         if (StringUtils.isBlank(value)) {

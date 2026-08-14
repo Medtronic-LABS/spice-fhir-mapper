@@ -5756,9 +5756,9 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getFollowUpListByUnionIds_patientType_excludesReadingOlderThanThreeMonths() {
-        // MISSED_VISIT (90-365 days since last review) — a bucket where, by definition, the
-        // patient's latest reading is typically also outside patientType's 3-month recency window.
+    void getFollowUpListByUnionIds_patientType_classifiesUncontrolledWithoutRecencyGate() {
+        // MISSED_VISIT members may have last readings older than 3 months — patientType must still
+        // classify from that latest reading with no recency gate.
         PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
         PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
         patientFilter.setPatientType(Constants.PATIENT_TYPE_UNCONTROLLED);
@@ -5777,7 +5777,6 @@ class PatientServiceImplTest {
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1", null, monthsAgo(6)));
 
-        // Otherwise-Uncontrolled BP, but the reading is 6 months old — outside the 3-month window.
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(buildBpObservation("enc-1", 150, 95));
 
@@ -5802,8 +5801,56 @@ class PatientServiceImplTest {
 
         ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
 
-        Assertions.assertEquals(0L, response.getTotalCount());
-        Assertions.assertTrue(response.getData().isEmpty());
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_patientType_classifiesControlledWithoutRecencyGate() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_CONTROLLED);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "ControlledStale", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(100, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1", null, monthsAgo(6)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("enc-1", 130, 80));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_CONTROLLED, response.getData().get(0).getPatientType());
     }
 
     @Test
@@ -6132,9 +6179,7 @@ class PatientServiceImplTest {
         Assertions.assertEquals(1L, response.getTotalCount());
         Assertions.assertEquals("1", response.getData().get(0).getMemberId());
         Assertions.assertTrue(response.getData().get(0).getUncontrolledFromLatestReading());
-        // The 100-day-old reading is outside the 3-month recency window, so the displayed
-        // patientType is null even though the ungated Red Risk compound path still matched.
-        Assertions.assertNull(response.getData().get(0).getPatientType());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
         Assertions.assertEquals(2, response.getData().get(0).getNcdMedicalReviewCount());
     }
 
